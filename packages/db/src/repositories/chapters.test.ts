@@ -325,6 +325,62 @@ describe('chapter release identity', () => {
     raw.close();
   });
 
+  it('Given a raw-id row without a release (v4 restore or pre-S8 write), When its release arrives, Then that row is adopted, even renumbered', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    // What a restored v4 backup or a pre-S8 binary after a rollback leaves behind.
+    raw.run(
+      `INSERT INTO chapters (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, title, chapter_index)
+       VALUES ('legacy-raw', ?, ?, 'prov-identity', 'raw-7', 'Old 7', 7)`,
+      [mangaId, mappingId],
+    );
+    await upsertChapterReadState(db, {
+      chapterId: toChapterId('legacy-raw'),
+      mangaId,
+      providerMappingId: mappingId,
+      progress: { readPercent: 0.4, lastPageIndex: 2, completed: false },
+    });
+
+    const resolved = await upsertChapterMetadata(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-7',
+      language: 'en',
+      title: 'Chapter 7.5',
+      index: 8,
+    });
+    expect(resolved.ok && resolved.value).toEqual({ chapterId: 'legacy-raw', created: false });
+    const rows = await listChapterWindow(db, { mangaId, limit: 10 });
+    expect(rows.map((row) => [row.id, row.releaseId, row.index, row.language])).toEqual([
+      ['legacy-raw', 'raw-7', 8, 'en'],
+    ]);
+    const states = await listChapterReadStatesForManga(db, mangaId);
+    expect(states.map((state) => state.chapterId)).toEqual(['legacy-raw']);
+    raw.close();
+  });
+
+  it('Given two raw-id rows without a release for one id, When that release arrives, Then neither is guessed', async () => {
+    const { db, raw, mangaId, mappingId } = await seedMapping();
+    raw.run(
+      `INSERT INTO chapters (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, title, chapter_index)
+       VALUES ('dup-a', ?, ?, 'prov-identity', 'raw-9', 'A', 9),
+              ('dup-b', ?, ?, 'prov-identity', 'raw-9', 'B', 10)`,
+      [mangaId, mappingId, mangaId, mappingId],
+    );
+    const result = await upsertChapterMetadata(db, {
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-identity',
+      providerChapterId: 'raw-9',
+      title: 'Nine',
+      index: 11,
+    });
+    expect(result.ok && result.value.created).toBe(true);
+    const ids = raw.exec('SELECT id FROM chapters WHERE release_id IS NULL ORDER BY id')[0]?.values;
+    expect(ids).toEqual([['dup-a'], ['dup-b']]);
+    raw.close();
+  });
+
   it('Given several releases at one number, When an input has no release, Then it is refused instead of guessed', async () => {
     const { db, raw, mangaId, mappingId } = await seedMapping();
     for (const releaseId of ['rel-a', 'rel-b']) {

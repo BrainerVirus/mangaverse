@@ -117,9 +117,11 @@ async function updateChapterRow(
  *
  * 1. a matching `(mapping, release id)` keeps the existing local id;
  * 2. an explicit app id matches that row and never retargets its release;
- * 3. a release with exactly one unresolved legacy row at the same number adopts
+ * 3. exactly one unresolved row under the mapping whose raw provider id equals the
+ *    release (or the input's raw id) adopts it, as 0013's backfill would have;
+ * 4. a release with exactly one unresolved legacy row at the same number adopts
  *    it, so an old profile keeps its progress;
- * 4. an input with no release identity falls back to the one row at that number,
+ * 5. an input with no release identity falls back to the one row at that number,
  *    and refuses to guess between several.
  */
 export async function upsertChapterMetadata(
@@ -176,6 +178,33 @@ export async function upsertChapterMetadata(
   }
 
   if (releaseId !== undefined) {
+    // 0013's backfill rule, applied to rows written after it ran: a pre-S8 binary (after a
+    // rollback) or a restored v4 backup leaves `release_id` NULL beside the raw id it had.
+    const rawIds = [
+      ...new Set(
+        [releaseId, cleanReleaseId(input.providerChapterId)].filter((id) => id !== undefined),
+      ),
+    ];
+    const byRawId = db
+      .select({
+        id: chapters.id,
+        releaseId: chapters.releaseId,
+        providerChapterId: chapters.providerChapterId,
+      })
+      .from(chapters)
+      .where(
+        and(
+          eq(chapters.providerMappingId, input.providerMappingId),
+          isNull(chapters.releaseId),
+          inArray(chapters.providerChapterId, rawIds),
+        ),
+      )
+      .all();
+    const onlyRaw = byRawId[0];
+    if (byRawId.length === 1 && onlyRaw !== undefined) {
+      return updateChapterRow(db, onlyRaw, input, releaseId, language, now);
+    }
+
     const unresolved = db
       .select({
         id: chapters.id,

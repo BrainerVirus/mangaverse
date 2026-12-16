@@ -613,6 +613,269 @@ test('the packaged app opens a cached chapter, turns a page, and resumes it offl
   await offline.close();
 });
 
+// S20 release proof on the artifact: a profile a pre-S8 binary left (journal at 0012), opened
+// offline by this package, then a v4 backup restored through the real Backup page and a v5
+// exported from it.
+const S20_TITLE = 'S20 Upgrade Title';
+const S20_CANARY = 'S20-CANARY';
+const PRE_S8_LAST_IDX = 12;
+
+/** Writes `mangaverse.sqlite` exactly as a pre-S8 build's migrator leaves it, with rows. */
+function seedPreS8Database(userDataDir: string): void {
+  const folder = join(dbPackageRoot, 'migrations');
+  const journal = JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf8')) as {
+    entries: { idx: number; tag: string; when: number }[];
+  };
+  const db = new DatabaseSync(join(userDataDir, DATABASE));
+  try {
+    db.exec('PRAGMA foreign_keys = ON');
+    db.exec(
+      'CREATE TABLE "__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)',
+    );
+    for (const entry of journal.entries.filter((candidate) => candidate.idx <= PRE_S8_LAST_IDX)) {
+      const sql = readFileSync(join(folder, `${entry.tag}.sql`), 'utf8');
+      for (const statement of sql.split('--> statement-breakpoint')) {
+        if (statement.trim() !== '') db.exec(statement);
+      }
+      // drizzle's migrator records sha256(file) and the journal's `when`.
+      db.prepare('INSERT INTO "__drizzle_migrations" (hash, created_at) VALUES (?, ?)').run(
+        createHash('sha256').update(sql).digest('hex'),
+        entry.when,
+      );
+    }
+    const now = '2026-11-01T00:00:00.000Z';
+    db.exec(`
+      INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id,
+         created_at, updated_at)
+      VALUES ('manga-s20', '${S20_TITLE}', 'ongoing', 'safe', 0, 'map-s20', '${now}', '${now}');
+      INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id)
+      VALUES ('map-s20', 'manga-s20', 'mangadex', 'remote-s20');
+      INSERT INTO chapters
+        (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, title,
+         chapter_index, created_at, updated_at)
+      VALUES ('s20-ch-1', 'manga-s20', 'map-s20', 'mangadex', 'rel-s20-1', 'S20 Chapter One', 1, '${now}', '${now}'),
+             ('s20-ch-2', 'manga-s20', 'map-s20', 'mangadex', 'rel-s20-2', 'S20 Chapter Two', 2, '${now}', '${now}');
+      INSERT INTO chapter_pages (id, chapter_id, page_index, image_url, width, height)
+      VALUES ('s20-p-0', 's20-ch-1', 0, 'https://uploads.mangadex.org/s20/0.png', 800, 1200);
+      INSERT INTO library_entries
+        (id, manga_id, favorite, status, unread_count, last_read_chapter_id, progress_percent,
+         added_at, updated_at)
+      VALUES ('lib-s20', 'manga-s20', 0, 'reading', 1, 's20-ch-1', 50, '${now}', '${now}');
+      INSERT INTO chapter_read_state
+        (chapter_id, manga_id, provider_mapping_id, read_percent, last_page_index, completed,
+         started_at, updated_at)
+      VALUES ('s20-ch-1', 'manga-s20', 'map-s20', 50, 3, 0, '${now}', '${now}');
+    `);
+    const setting = db.prepare('INSERT INTO app_settings (key, value_json) VALUES (?, ?)');
+    setting.run(
+      'onboarding',
+      JSON.stringify({
+        status: 'completed',
+        currentStep: 'provider',
+        completedSteps: ['welcome', 'theme', 'reading', 'preferences', 'provider'],
+        startedAt: now,
+        completedAt: now,
+      }),
+    );
+    // The pre-S8 blob (legacy language list), plus a device-only canary no backup may carry.
+    setting.run(
+      'global',
+      JSON.stringify({
+        explicitContent: false,
+        showProviderErrors: true,
+        preferredLanguages: ['en'],
+        lowMemoryMode: false,
+        reduceMotion: false,
+        reduceTransparency: false,
+        imageCacheLimitBytes: 524_288_000,
+        locale: 'system',
+        dnsResolver: 'system',
+        dnsCustomUrl: '',
+        s20Secret: `${S20_CANARY}-app`,
+      }),
+    );
+    db.prepare(
+      "INSERT INTO provider_settings (provider_id, label, settings_json) VALUES ('mangadex', 'MangaDex', ?)",
+    ).run(JSON.stringify({ preferredLanguages: ['en'], sessionCookie: `${S20_CANARY}-provider` }));
+  } finally {
+    db.close();
+  }
+}
+
+function inspectDatabase<T>(userDataDir: string, read: (db: DatabaseSync) => T): T {
+  const db = new DatabaseSync(join(userDataDir, DATABASE));
+  try {
+    return read(db);
+  } finally {
+    db.close();
+  }
+}
+
+/** Captures the Backup page's export bytes instead of letting the save dialog open. */
+async function captureNextBackupExport(page: Page): Promise<() => Promise<string>> {
+  await page.evaluate(() => {
+    const target = window as unknown as { __s20Exports: Blob[] };
+    target.__s20Exports = [];
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob: Blob | MediaSource) => {
+      if (blob instanceof Blob) target.__s20Exports.push(blob);
+      return create(blob);
+    };
+    const { prototype } = HTMLAnchorElement;
+    const click = Reflect.get(prototype, 'click') as (this: HTMLAnchorElement) => void;
+    prototype.click = function clickUnlessDownload(this: HTMLAnchorElement) {
+      if (this.hasAttribute('download')) return;
+      click.call(this);
+    };
+  });
+  return async () => {
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { __s20Exports: Blob[] }).__s20Exports.length),
+      )
+      .toBeGreaterThan(0);
+    return page.evaluate(() =>
+      (window as unknown as { __s20Exports: Blob[] }).__s20Exports.at(-1)!.text(),
+    );
+  };
+}
+
+test('S20: a pre-S8 profile upgrades offline, restores a v4 backup through the UI and exports v5', async () => {
+  const userDataDir = profile();
+  seedPreS8Database(userDataDir);
+
+  // Offline cold start on the profile the previous binary left: the bundled migrator runs.
+  const first = await launchPackaged(userDataDir);
+  await first.page.goto('app://app/library');
+  await expect(first.page.getByText(S20_TITLE).first()).toBeVisible({ timeout: 40_000 });
+  await first.page.goto('app://app/manga/manga-s20');
+  // The legacy ['en'] choice filters the migrated `und` rows; S12 says so instead of an
+  // empty list.
+  await expect(first.page.getByText(/2 chapters have unknown language/).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await first.close();
+
+  const upgraded = inspectDatabase(userDataDir, (db) => ({
+    migrations: (
+      db.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get() as { n: number }
+    ).n,
+    chapters: db
+      .prepare('SELECT id, release_id, language FROM chapters ORDER BY id')
+      .all()
+      .map((row) => Object.values(row)),
+    progress: db
+      .prepare('SELECT read_percent, last_page_index FROM chapter_read_state WHERE chapter_id = ?')
+      .get('s20-ch-1'),
+    pages: db
+      .prepare('SELECT count(*) AS n FROM chapter_pages WHERE locator_expires_at IS NULL')
+      .get(),
+    integrity: db.prepare('PRAGMA integrity_check').get(),
+    foreignKeys: db.prepare('PRAGMA foreign_key_check').all(),
+  }));
+  expect(upgraded).toEqual({
+    migrations: 15,
+    chapters: [
+      ['s20-ch-1', 'rel-s20-1', 'und'],
+      ['s20-ch-2', 'rel-s20-2', 'und'],
+    ],
+    progress: { read_percent: 50, last_page_index: 3 },
+    pages: { n: 1 },
+    integrity: { integrity_check: 'ok' },
+    foreignKeys: [],
+  });
+
+  // Restore the frozen pre-S8 (v4) backup through the real Backup page, offline.
+  const v4 = readFileSync(
+    join(desktopRoot, '../../packages/shared/src/__fixtures__/backup-v4-pre-s8.json'),
+  );
+  const restoring = await launchPackaged(userDataDir);
+  await restoring.page.goto('app://app/backup');
+  await restoring.page.locator('input[type="file"]').setInputFiles({
+    name: 'backup-v4.json',
+    mimeType: 'application/json',
+    buffer: v4,
+  });
+  await expect(restoring.page.getByText('Valid backup')).toBeVisible({ timeout: 30_000 });
+  await restoring.page.getByRole('button', { name: /^Restore \d+ titles?$/ }).click();
+  await restoring.page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^Restore \d+ titles?$/ })
+    .click();
+  await expect(restoring.page.getByText('Restore complete')).toBeVisible({ timeout: 30_000 });
+  await restoring.close();
+
+  // The user picks "all languages" (written while the app is closed, in the stored shape).
+  inspectDatabase(userDataDir, (db) => {
+    const row = db
+      .prepare("SELECT value_json AS v FROM app_settings WHERE key = 'global'")
+      .get() as {
+      v: string;
+    };
+    const value = { ...JSON.parse(row.v), contentLanguages: { kind: 'all' } };
+    delete value.preferredLanguages;
+    db.prepare("UPDATE app_settings SET value_json = ? WHERE key = 'global'").run(
+      JSON.stringify(value),
+    );
+    // The v4 file restored a MangaDex `['en']` override, which wins over the app choice:
+    // let the source inherit "all" too.
+    const provider = db
+      .prepare("SELECT settings_json AS v FROM provider_settings WHERE provider_id = 'mangadex'")
+      .get() as { v: string };
+    const settings = { ...JSON.parse(provider.v), contentSelection: { kind: 'inherit' } };
+    delete settings.preferredLanguages;
+    // The restore keeps local keys outside its allowlist, so the canary is still here.
+    expect(settings.sessionCookie).toBe(`${S20_CANARY}-provider`);
+    db.prepare("UPDATE provider_settings SET settings_json = ? WHERE provider_id = 'mangadex'").run(
+      JSON.stringify(settings),
+    );
+  });
+
+  // Restart, offline: the restored title, its `und` chapter and its progress are there.
+  const restarted = await launchPackaged(userDataDir);
+  await restarted.page.goto('app://app/library');
+  await expect(restarted.page.getByText('Legacy Manga').first()).toBeVisible({ timeout: 40_000 });
+  await restarted.page.goto('app://app/manga/manga-legacy');
+  await expect(restarted.page.getByRole('button', { name: /Chapter 1/ }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await restarted.page.goto('app://app/backup');
+  // The hooks live on the document, so they go in after the navigation.
+  const read = await captureNextBackupExport(restarted.page);
+  await restarted.page.getByRole('button', { name: 'Create backup' }).last().click();
+  const text = await read();
+  await restarted.close();
+
+  const doc = JSON.parse(text) as {
+    schemaVersion: number;
+    appSettings?: Record<string, unknown>;
+    chapters: {
+      id: string;
+      language: string;
+      releaseId: string | null;
+      providerChapterId?: string;
+    }[];
+    chapterReadStates: { chapterId: string; progress: { readPercent: number } }[];
+  };
+  expect(doc.schemaVersion).toBe(5);
+  expect(text).not.toContain(S20_CANARY);
+  // Device-local settings stay on the device.
+  expect(doc.appSettings).not.toHaveProperty('dnsResolver');
+  expect(doc.appSettings).not.toHaveProperty('imageCacheLimitBytes');
+  expect(doc.appSettings).toMatchObject({ contentLanguages: { kind: 'all' } });
+  expect(doc.chapters.find((chapter) => chapter.id === 'chapter-legacy-1')).toMatchObject({
+    language: 'und',
+    releaseId: null,
+    providerChapterId: 'remote-ch-1',
+  });
+  expect(
+    doc.chapterReadStates.find((state) => state.chapterId === 'chapter-legacy-1')?.progress
+      .readPercent,
+  ).toBe(35);
+});
+
 /**
  * The shipped app, launched exactly as installed (the unmodified unzipped artifact). `logs`
  * collects its stdout and stderr; `ended()` describes how it exited (or null while it runs), so
