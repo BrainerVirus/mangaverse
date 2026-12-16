@@ -408,3 +408,14 @@ export function readerScreenLabelsForLocale(i18n: I18n): ReaderScreenLabels {
   labelsByLocale.set(i18n.locale, labels);
   return labels;
 }
+
+/**
+ * The localized image-format failure sentence keyed by the shared codec code;
+ * an unknown code keeps the shared English fallback.
+ */
+export function readerFormatFailureText(code: string, fallback: string, i18n: I18n): string {
+  const descriptor = FORMAT_FAILURE_DESCRIPTORS[code as PageImageFormatFailureCode] as
+    | MessageDescriptor
+    | undefined;
+  return descriptor === undefined ? fallback : i18n._(descriptor);
+}
