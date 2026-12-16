@@ -1,4 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
 import { Alert, AlertDescription, AlertTitle, Button } from '@app/design-system';
+import { LocaleScope } from '../i18n/LocaleScope.js';
 
 import {
   useLocalDbError,
@@ -39,6 +41,15 @@ function ErrorBanner({ title, description, actionLabel, onRetry }: ErrorBannerPr
  * app never reports a save as durable when it is not.
  */
 export function PersistenceErrorBanner() {
+  return (
+    <LocaleScope>
+      <LocalizedPersistenceErrorBanner />
+    </LocaleScope>
+  );
+}
+
+function LocalizedPersistenceErrorBanner() {
+  const { t } = useLingui();
   const message = usePersistenceError();
   const retry = useRetryPersistence();
 
@@ -48,9 +59,12 @@ export function PersistenceErrorBanner() {
 
   return (
     <ErrorBanner
-      title="Saving locally failed"
-      description={`Recent changes are not stored on this device yet: ${message}`}
-      actionLabel="Retry"
+      title={t({ id: 'notices.persistence.title', message: 'Saving locally failed' })}
+      description={t({
+        id: 'notices.persistence.description',
+        message: `Recent changes are not stored on this device yet: ${message}`,
+      })}
+      actionLabel={t({ id: 'notices.persistence.retry', message: 'Retry' })}
       onRetry={retry}
     />
   );
@@ -62,6 +76,15 @@ export function PersistenceErrorBanner() {
  * the page header.
  */
 export function LocalDbErrorBanner() {
+  return (
+    <LocaleScope>
+      <LocalizedLocalDbErrorBanner />
+    </LocaleScope>
+  );
+}
+
+function LocalizedLocalDbErrorBanner() {
+  const { t } = useLingui();
   const status = useLocalDbStatus();
   const message = useLocalDbError();
   const retry = useLocalDbRetry();
@@ -72,9 +95,12 @@ export function LocalDbErrorBanner() {
 
   return (
     <ErrorBanner
-      title="Could not open the local library"
-      description={`Reading and saving are unavailable: ${message}`}
-      actionLabel="Reopen database"
+      title={t({ id: 'notices.localDb.title', message: 'Could not open the local library' })}
+      description={t({
+        id: 'notices.localDb.description',
+        message: `Reading and saving are unavailable: ${message}`,
+      })}
+      actionLabel={t({ id: 'notices.localDb.reopen', message: 'Reopen database' })}
       onRetry={retry}
     />
   );

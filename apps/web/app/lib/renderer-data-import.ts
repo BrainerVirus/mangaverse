@@ -6,7 +6,9 @@ import {
   type DesktopPlatformBridge,
   type RendererImportReport,
 } from '@app/platform';
+import { msg } from '@lingui/core/macro';
 import { createAppError, err, type AppResult } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
 import { actionFailureMessage, failureMessage } from './app-feedback.js';
 import { createIndexedDbPersistedBytesStore } from './persisted-bytes-idb.js';
 
@@ -299,7 +301,15 @@ export async function runRendererDataImport(
   if (!marker.ok) {
     const failure = new RendererDataImportError(
       'marker',
-      actionFailureMessage(marker.error, 'The import status could not be read.'),
+      actionFailureMessage(
+        marker.error,
+        i18n._(
+          msg({
+            id: 'rendererImport.error.marker',
+            message: 'The import status could not be read.',
+          }),
+        ),
+      ),
     );
     setUiState({ phase: 'failed', errorMessage: failure.message, report: null });
     return { status: 'failed', failure, hostOpened: false, openResult: null };
@@ -321,7 +331,15 @@ export async function runRendererDataImport(
         ? movedResult.error
         : new RendererDataImportError(
             'blob',
-            failureMessage(movedResult.error, 'The cached images did not move.'),
+            failureMessage(
+              movedResult.error,
+              i18n._(
+                msg({
+                  id: 'rendererImport.error.blobs',
+                  message: 'The cached images did not move.',
+                }),
+              ),
+            ),
             { cause: movedResult.error },
           );
     setUiState({ phase: 'failed', errorMessage: failure.message, report: null });
@@ -335,7 +353,15 @@ export async function runRendererDataImport(
   if (!listed.ok) {
     const failure = new RendererDataImportError(
       'blob',
-      actionFailureMessage(listed.error, 'The stored covers could not be read.'),
+      actionFailureMessage(
+        listed.error,
+        i18n._(
+          msg({
+            id: 'rendererImport.error.coversRead',
+            message: 'The stored covers could not be read.',
+          }),
+        ),
+      ),
     );
     setUiState({ phase: 'failed', errorMessage: failure.message, report: null });
     return { status: 'failed', failure, hostOpened: false, openResult: null };
@@ -356,7 +382,15 @@ export async function runRendererDataImport(
         ? coversChecked.error
         : new RendererDataImportError(
             'blob',
-            failureMessage(coversChecked.error, 'The stored covers could not be verified.'),
+            failureMessage(
+              coversChecked.error,
+              i18n._(
+                msg({
+                  id: 'rendererImport.error.coversVerify',
+                  message: 'The stored covers could not be verified.',
+                }),
+              ),
+            ),
             { cause: coversChecked.error },
           );
     setUiState({ phase: 'failed', errorMessage: failure.message, report: null });
@@ -368,7 +402,15 @@ export async function runRendererDataImport(
   if (!openResult.ok) {
     const failure = new RendererDataImportError(
       'database',
-      actionFailureMessage(openResult.error, 'The native database could not be created.'),
+      actionFailureMessage(
+        openResult.error,
+        i18n._(
+          msg({
+            id: 'rendererImport.error.database',
+            message: 'The native database could not be created.',
+          }),
+        ),
+      ),
     );
     setUiState({ phase: 'failed', errorMessage: failure.message, report: null });
     return { status: 'failed', failure, hostOpened: false, openResult };
@@ -386,7 +428,15 @@ export async function runRendererDataImport(
   if (!rewrote.ok) {
     const failure = new RendererDataImportError(
       'pointer',
-      failureMessage(rewrote.error, 'The cache pointers could not be rewritten.'),
+      failureMessage(
+        rewrote.error,
+        i18n._(
+          msg({
+            id: 'rendererImport.error.pointers',
+            message: 'The cache pointers could not be rewritten.',
+          }),
+        ),
+      ),
       { cause: rewrote.error },
     );
     setUiState({ phase: 'failed', errorMessage: failure.message, report: null });
@@ -408,7 +458,15 @@ export async function runRendererDataImport(
   if (!recorded.ok) {
     const failure = new RendererDataImportError(
       'marker',
-      actionFailureMessage(recorded.error, 'The verified import could not be recorded.'),
+      actionFailureMessage(
+        recorded.error,
+        i18n._(
+          msg({
+            id: 'rendererImport.error.record',
+            message: 'The verified import could not be recorded.',
+          }),
+        ),
+      ),
     );
     setUiState({ phase: 'failed', errorMessage: failure.message, report: null });
     return { status: 'failed', failure, hostOpened: true, openResult };
@@ -553,7 +611,12 @@ export async function exportOldRendererData(): Promise<AppResult<string | undefi
     return err(
       createAppError({
         code: 'renderer-import.unavailable',
-        message: 'The old local data is only available in the app window.',
+        message: i18n._(
+          msg({
+            id: 'rendererImport.error.windowOnly',
+            message: 'The old local data is only available in the app window.',
+          }),
+        ),
       }),
     );
   }
