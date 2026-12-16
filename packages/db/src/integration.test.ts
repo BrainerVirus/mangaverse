@@ -1275,6 +1275,7 @@ describe('backup v4 library organization and reading state', () => {
       chapterReadStates: 1,
       readingHistory: 1,
       migrationHistory: 1,
+      libraryViews: 0,
     });
     expect(preview.previewIssues.filter((issue) => issue.severity === 'error')).toEqual([]);
 

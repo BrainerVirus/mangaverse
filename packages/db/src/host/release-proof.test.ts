@@ -1,6 +1,6 @@
 // S20 release proof, schema level: a profile created by a previous binary (journal stopped at
 // 0012, before S8/S14b) is opened by this build's data host, and a profile this build migrated
-// to 0014 is opened again by the previous binary's migrator and query shapes.
+// to 0015 is opened again by the previous binary's migrator and query shapes.
 //
 // "Previous binary" here is not a checkout of an old commit. The native migrator is the same
 // code since #286 (`open-native.ts`), so it runs with a migrations folder truncated to the
@@ -44,7 +44,7 @@ afterEach(() => {
 });
 
 const PRE_S8_LAST_IDX = 12;
-const LATEST_MIGRATIONS = 15;
+const LATEST_MIGRATIONS = 16;
 
 function scratch(prefix: string): string {
   const directory = mkdtempSync(join(tmpdir(), prefix));
@@ -468,7 +468,7 @@ describe('S20 drill 1: a pre-S8 (0012) profile opened by this build', () => {
   });
 });
 
-describe('S20 drill 2: a 0014 profile opened again by the previous binary', () => {
+describe('S20 drill 2: a 0015 profile opened again by the previous binary', () => {
   it('Given a profile this build migrated, When the pre-S8 migrator opens it, Then it boots without migrating, crashing or changing the schema', async () => {
     const { databasePath, previous } = previousEraProfile();
     (await hostOn(databasePath)).close();
