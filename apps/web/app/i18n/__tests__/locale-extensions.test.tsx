@@ -29,11 +29,11 @@ describe('extensions package label seam catalogs', () => {
     expect(en.detail.reportStatus('degraded')).toBe('degraded');
     expect(en.detail.checkStatus('fail')).toBe('fail');
     expect(en.detail.logLevel('warn')).toBe('warn');
-    expect(en.detail.updateCheckMessage('available', '2.0.0', undefined)).toBe(
+    expect(en.detail.updateCheckMessage('available', '2.0.0', 'Update available: v2.0.0.')).toBe(
       'Update available: v2.0.0.',
     );
     expect(en.detail.updateCheckMessage('up-to-date', '1.0.0', undefined)).toBe(
-      'Provider is up to date at v1.0.0.',
+      'Update check: up-to-date.',
     );
     expect(en.detail.activityEmpty('warn')).toBe('No warnings recorded for this provider.');
     expect(en.detail.lastCheck('Jan 2')).toBe('Last check: Jan 2');

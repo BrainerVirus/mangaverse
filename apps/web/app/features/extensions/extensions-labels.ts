@@ -1445,6 +1445,11 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     noManifestUrl: t(D.detailNoManifestUrl),
     updateCheckFailedTitle: t(D.detailUpdateCheckFailed),
     updateCheckMessage: (status, remoteVersion, fallback) => {
+      // English keeps the provider-check message exactly as rendered before the
+      // seam (the core fallback, or the package's status fallback).
+      if (i18n.locale === 'en') {
+        return fallback ?? tv(D.detailUpdateCheckGeneric, { status });
+      }
       if (status === 'available' && remoteVersion !== undefined) {
         return tv(D.detailUpdateCheckAvailable, { remoteVersion });
       }
