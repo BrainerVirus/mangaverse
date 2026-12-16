@@ -7,9 +7,13 @@ import {
   createMangaIdentityWithInitialMapping,
   createSqlJsHarness,
 } from '@/data/testing';
-import { toProviderId } from '@app/shared';
+import { toMangaId, toProviderId } from '@app/shared';
 import { DEFAULT_LIBRARY_VIEW_STATE } from './view-state.js';
-import { fetchLibraryPage } from './fetch-library-page.js';
+import {
+  fetchExistingLibraryMangaIds,
+  fetchLibraryPage,
+  fetchLibraryTitleMatches,
+} from './fetch-library-page.js';
 
 describe('fetchLibraryPage', () => {
   it('returns library items with manga identities from local db', async () => {
@@ -103,6 +107,54 @@ describe('fetchLibraryPage', () => {
       filter: { query: 'missing' },
     });
     expect(none.items).toHaveLength(0);
+  });
+});
+
+describe('palette title search helpers', () => {
+  it('matches local library titles by query, bounded and blank-safe', async () => {
+    const { db } = await createSqlJsHarness();
+    for (const title of ['Dorohedoro', 'Blame!', 'Dorohedoro Extra', 'Berserk']) {
+      const created = await createMangaIdentityWithInitialMapping(db, {
+        canonicalTitle: title,
+        status: 'ongoing',
+        contentRating: 'safe',
+        providerId: toProviderId('prov-a'),
+        providerMangaId: title.toLowerCase().replaceAll(' ', '-'),
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) continue;
+      await addLibraryEntry(db, { mangaId: created.value.mangaId, status: 'reading' });
+    }
+
+    expect(await fetchLibraryTitleMatches(db, '   ', 8)).toEqual([]);
+    const matches = await fetchLibraryTitleMatches(db, 'doro', 1);
+    expect(matches).toHaveLength(1);
+    expect(matches[0]?.manga.canonicalTitle).toBe('Dorohedoro');
+    const all = await fetchLibraryTitleMatches(db, 'doro', 8);
+    expect(all.map((item) => item.manga.canonicalTitle)).toEqual([
+      'Dorohedoro',
+      'Dorohedoro Extra',
+    ]);
+  });
+
+  it('reports which stored title ids still belong to the library', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'In Library',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-a'),
+      providerMangaId: 'in-library',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    await addLibraryEntry(db, { mangaId: created.value.mangaId, status: 'reading' });
+
+    const missing = toMangaId('removed-title');
+    expect(await fetchExistingLibraryMangaIds(db, [created.value.mangaId, missing])).toEqual([
+      created.value.mangaId,
+    ]);
+    expect(await fetchExistingLibraryMangaIds(db, [])).toEqual([]);
   });
 });
 

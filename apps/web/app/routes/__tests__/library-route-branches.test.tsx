@@ -308,6 +308,12 @@ describe('/library route branches', () => {
     expect(Object.hasOwn(mocks.runLibraryUpdateQueue.mock.calls[0]![1] as object, 'entryIds')).toBe(
       false,
     );
+    await act(async () => {
+      resolveQueue();
+    });
+    await waitFor(() =>
+      expect((mocks.captured!.updates as { status: string }).status).toBe('idle'),
+    );
 
     await act(async () => {
       await (updates.onClearReport as () => Promise<void>)();

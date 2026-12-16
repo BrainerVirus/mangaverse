@@ -2,6 +2,7 @@ import type { AppDrizzleDb } from '@app/db';
 import {
   fetchLibraryMangaIds,
   fetchLibraryOverview,
+  fetchLibraryTitleMatches,
   fetchRecentLibrary,
   libraryQueryKeys,
   readLibraryUpdateReport,
@@ -16,6 +17,18 @@ export function recentLibraryQueryOptions(db: AppDrizzleDb, limit = RECENT_LIBRA
     queryKey: libraryQueryKeys.recent(limit),
     queryFn: () => fetchRecentLibrary(db, limit),
     staleTime: QUERY_STALE_TIMES.library,
+    gcTime: QUERY_GC_TIMES.library,
+  });
+}
+
+/** Bounded local title search for the palette's Open title commands; blank never queries. */
+export function libraryTitleSearchQueryOptions(db: AppDrizzleDb, query: string, limit: number) {
+  const trimmed = query.trim();
+  return queryOptions({
+    queryKey: libraryQueryKeys.titleSearch(trimmed, limit),
+    queryFn: () => fetchLibraryTitleMatches(db, trimmed, limit),
+    enabled: trimmed.length > 0,
+    staleTime: 0,
     gcTime: QUERY_GC_TIMES.library,
   });
 }

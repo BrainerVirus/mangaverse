@@ -1,12 +1,11 @@
 import { createLazyFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLingui } from '@lingui/react/macro';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useStateReducer } from '@app/design-system';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
-  clearLibraryUpdateReport,
   createSavedLibraryView,
   deleteSavedLibraryView,
   editEntriesOptimistically,
@@ -14,11 +13,9 @@ import {
   LibraryPage,
   libraryQueryKeys,
   renameSavedLibraryView,
-  runLibraryUpdateQueue,
   useLibraryList,
   type LibraryMigrationSelection,
   type LibraryOrganizationAction,
-  type LibraryUpdateReport,
 } from '@/features/library';
 import {
   librarySearchFromViewState,
@@ -27,7 +24,6 @@ import {
 import { MIGRATION_BATCH_LIMIT } from '@/features/migration/index.js';
 import type {
   ChapterId,
-  LibraryEntryId,
   LibraryFilter,
   LibraryViewId,
   LibraryViewState,
@@ -45,7 +41,7 @@ import {
 import { runSourceAction } from '../lib/manga-source.js';
 import { feedback } from '../lib/app-feedback.js';
 import { saveFeedback } from '../lib/feedback.js';
-import { createLibraryUpdateProviderResolver } from '../lib/library-update-provider.js';
+import { useLibraryUpdateCheck } from '../lib/library-update-check.js';
 import { subscribeToLocalChanges } from '../lib/local-db.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
@@ -54,28 +50,6 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 export const Route = createLazyFileRoute('/library')({
   component: LibraryRoute,
 });
-
-async function runLibraryUpdates(
-  db: LocalDataHandle,
-  queryClient: QueryClient,
-  controller: AbortController,
-  entryIds: readonly LibraryEntryId[] | undefined,
-  onProgress: (report: LibraryUpdateReport) => void,
-  explicitContent: boolean,
-): Promise<void> {
-  try {
-    await runLibraryUpdateQueue(db, {
-      resolveProvider: createLibraryUpdateProviderResolver(db, explicitContent),
-      signal: controller.signal,
-      onProgress,
-      ...(entryIds === undefined ? {} : { entryIds }),
-    });
-  } catch {
-    // A storage failure also fails the library query; keep the last report.
-  } finally {
-    void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
-  }
-}
 
 type SavedViewCommand =
   | {
@@ -151,9 +125,6 @@ function LibraryRouteContent({
     },
     [navigate],
   );
-  const [progress, setProgress] = useState<LibraryUpdateReport | undefined>(undefined);
-  const [isChecking, setIsChecking] = useState(false);
-  const abortRef = useRef<AbortController | null>(null);
   const organizeMutation = useMutation(createLibraryOrganizationMutationOptions(db, queryClient));
 
   const openManga = useCallback(
@@ -226,19 +197,11 @@ function LibraryRouteContent({
   });
   const runSavedView = (command: SavedViewCommand): Promise<void> =>
     runSavedViewCommand(db, queryClient, command);
-
-  const runCheck = useCallback(
-    async (entryIds?: readonly LibraryEntryId[]) => {
-      if (db === null || abortRef.current !== null) return;
-      const controller = new AbortController();
-      abortRef.current = controller;
-      setIsChecking(true);
-      await runLibraryUpdates(db, queryClient, controller, entryIds, setProgress, explicitContent);
-      abortRef.current = null;
-      setIsChecking(false);
-    },
-    [db, queryClient, explicitContent],
-  );
+  const updateCheck = useLibraryUpdateCheck({
+    db: dbReady ? db : null,
+    queryClient,
+    explicitContent,
+  });
 
   /**
    * Status and favorite edits apply to the list at once and roll back if the host refuses them;
@@ -269,13 +232,6 @@ function LibraryRouteContent({
     );
   };
 
-  const clearReport = useCallback(async () => {
-    if (db === null) return;
-    setProgress(undefined);
-    await clearLibraryUpdateReport(db);
-    queryClient.removeQueries({ queryKey: libraryQueryKeys.updateReport() });
-  }, [db, queryClient]);
-
   return (
     <LibraryPage
       data={data}
@@ -297,12 +253,12 @@ function LibraryRouteContent({
       {...(overview.data === undefined ? {} : { overview: overview.data })}
       isOverviewLoading={isOverviewLoading}
       updates={{
-        status: isChecking ? 'running' : 'idle',
-        report: progress ?? savedReport.data ?? undefined,
-        onCheck: () => void runCheck(),
-        onCancel: () => abortRef.current?.abort(),
-        onRetry: (entryIds) => void runCheck(entryIds),
-        onClearReport: () => void clearReport(),
+        status: updateCheck.running ? 'running' : 'idle',
+        report: updateCheck.report ?? savedReport.data ?? undefined,
+        onCheck: () => void updateCheck.check(),
+        onCancel: updateCheck.cancel,
+        onRetry: (entryIds) => void updateCheck.retry(entryIds),
+        onClearReport: () => void updateCheck.clearReport(),
       }}
       {...(hasMore ? { onLoadMore: loadMore } : {})}
       onOrganize={(action) => organize(action)}
