@@ -441,7 +441,7 @@ msgstr "Keine Konflikte festgestellt. Nach der Bestätigung können Sie dieses B
 #. placeholder {0}: summary.infoCount
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.noteCount"
-msgstr "{0, plural, one {# Notizen} other {# Notizen}}"
+msgstr "{0, plural, one {# Notiz} other {# Notizen}}"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -481,7 +481,7 @@ msgstr "Wiederherstellen"
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.restoreTitles"
-msgstr "{count, plural, one {Stellen Sie den Titel # wieder her} other {Stellen Sie # Titel wieder her}}"
+msgstr "{count, plural, one {# Titel wiederherstellen} other {# Titel wiederherstellen}}"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -527,7 +527,7 @@ msgstr "Gültiges Backup"
 #. placeholder {0}: summary.warningCount
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.warningCount"
-msgstr "{0, plural, one {# Warnungen} other {# Warnungen}}"
+msgstr "{0, plural, one {# Warnung} other {# Warnungen}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -597,7 +597,7 @@ msgstr "Der Download ist fehlgeschlagen"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.download.failedPages"
-msgstr "{failedPages, plural, one {Die Seite # konnte nicht heruntergeladen werden} other {# Seiten konnten nicht heruntergeladen werden}}"
+msgstr "{failedPages, plural, one {# Seite konnte nicht heruntergeladen werden} other {# Seiten konnten nicht heruntergeladen werden}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -773,12 +773,12 @@ msgstr "Keine Kapitel in den von Ihnen ausgewählten Sprachen"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.unknownSentence"
-msgstr "{unknownCount, plural, one {Das Kapitel # hat eine unbekannte Sprache (und).} other {# Kapitel haben eine unbekannte Sprache (und).}}"
+msgstr "{unknownCount, plural, one {# Kapitel hat eine unbekannte Sprache (und).} other {# Kapitel haben eine unbekannte Sprache (und).}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.noMatch.unknownSummary"
-msgstr "{unknownCount, plural, one {Das Kapitel # hat eine unbekannte Sprache.} other {# Kapitel haben eine unbekannte Sprache.}}"
+msgstr "{unknownCount, plural, one {# Kapitel hat eine unbekannte Sprache.} other {# Kapitel haben eine unbekannte Sprache.}}"
 
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
@@ -1018,7 +1018,7 @@ msgstr "Zum Hinzufügen freigeben"
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 msgid "chrome.fileInput.remove"
-msgstr "Entfernen Sie {fileName}"
+msgstr "{fileName} entfernen"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
@@ -1048,7 +1048,7 @@ msgstr "Nicht hinzugefügt: {list}"
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 msgid "chrome.tokenInput.remove"
-msgstr "Entfernen Sie {label}"
+msgstr "{label} entfernen"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: latest.manga.canonicalTitle
@@ -2233,7 +2233,7 @@ msgstr "Die lokale Bibliothek konnte nicht geöffnet werden. Versuchen Sie es er
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.loadFailed"
-msgstr "Der Discovery-Feed konnte nicht geladen werden"
+msgstr "Der Feed in Entdecken konnte nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2272,12 +2272,12 @@ msgstr "Vorherige {sectionTitle}"
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.providerLoadFailed"
-msgstr "{providerName} konnte Discover nicht laden"
+msgstr "{providerName} konnte Entdecken nicht laden."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.providers"
-msgstr "Entdecken Sie Anbieter"
+msgstr "Anbieter in Entdecken"
 
 #. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
@@ -2326,7 +2326,7 @@ msgstr "Einstellungen konnten nicht gelesen werden"
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.settingsFailedMessage"
-msgstr "Discover zeigt nur sichere Inhalte an. Versuchen Sie erneut, Ihre Inhaltseinstellungen zu laden."
+msgstr "Entdecken zeigt nur sichere Inhalte an. Versuchen Sie erneut, Ihre Inhaltseinstellungen zu laden."
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
@@ -2485,7 +2485,7 @@ msgstr "Für dieses Kapitel gibt es keinen Anbieter, von dem es heruntergeladen 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
 msgid "downloads.outsideSelection"
-msgstr "{count, plural, one {Der von # gespeicherte Download liegt außerhalb Ihrer aktuellen Inhaltssprachen und bleibt zum Offline-Lesen verfügbar.} other {# gespeicherte Downloads liegen außerhalb Ihrer aktuellen Inhaltssprachen und bleiben zum Offline-Lesen verfügbar.}}"
+msgstr "{count, plural, one {# gespeicherter Download liegt außerhalb Ihrer aktuellen Inhaltssprachen und bleibt zum Offline-Lesen verfügbar.} other {# gespeicherte Downloads liegen außerhalb Ihrer aktuellen Inhaltssprachen und bleiben zum Offline-Lesen verfügbar.}}"
 
 #. js-lingui-explicit-id
 #: app/components/DownloadSelectionNotice.tsx
@@ -2913,7 +2913,7 @@ msgstr "Die Stille zwischen den Kapiteln"
 #. js-lingui-explicit-id
 #: app/features/landing/AppEntryPage.tsx
 msgid "entry.discover"
-msgstr "Durchsuchen Entdecken"
+msgstr "Entdecken durchsuchen"
 
 #. js-lingui-explicit-id
 #: app/features/landing/AppEntryPage.tsx
@@ -6162,7 +6162,7 @@ msgstr "Beginnen Sie mit dem Lesen vor Ort"
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.actionsForSelected"
-msgstr "{selectedCount, plural, one {Aktionen für den von # ausgewählten Titel} other {Aktionen für # ausgewählte Titel}}"
+msgstr "{selectedCount, plural, one {Aktionen für # ausgewählten Titel} other {Aktionen für # ausgewählte Titel}}"
 
 #. Accessible name of the active filter count badge.
 #. js-lingui-explicit-id
@@ -6210,7 +6210,7 @@ msgstr "Massenkategorien"
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.bulkCategoriesHelp"
-msgstr "{selectedCount, plural, one {Fügen Sie Kategorien für den Titel # hinzu oder entfernen Sie sie.} other {Kategorien für #-Titel hinzufügen oder entfernen.}}"
+msgstr "{selectedCount, plural, one {Fügen Sie Kategorien für # ausgewählten Titel hinzu oder entfernen Sie sie.} other {Fügen Sie Kategorien für # ausgewählte Titel hinzu oder entfernen Sie sie.}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
@@ -6853,7 +6853,7 @@ msgstr "{count, plural, one {# erledigt} other {# erledigt}}"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.count.failed"
-msgstr "{count, plural, one {# ist fehlgeschlagen} other {# ist fehlgeschlagen}}"
+msgstr "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
@@ -6878,7 +6878,7 @@ msgstr "Fehlgeschlagen"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.failedCount"
-msgstr "{failed, plural, one {# ist fehlgeschlagen} other {# ist fehlgeschlagen}}"
+msgstr "{failed, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
@@ -6971,7 +6971,7 @@ msgstr "Aktualisierungen"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.updatedChapters"
-msgstr "{updatedChapters, plural, one {# Kapitel aktualisiert} other {# aktualisierte Kapitel}}"
+msgstr "{updatedChapters, plural, one {# aktualisiertes Kapitel} other {# aktualisierte Kapitel}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryLoadingRegion.tsx
@@ -7362,7 +7362,7 @@ msgstr "Ausgewählte Titel übersprungen"
 #. placeholder {0}: skippedRequestedIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.skippedBody"
-msgstr "{0, plural, one {Der Titel # befindet sich nicht mehr in der Bibliothek oder hat keine Zuordnung zu {sourceProviderName}.} other {#-Titel befinden sich nicht mehr in der Bibliothek oder haben keine Zuordnung zu {sourceProviderName}.}}"
+msgstr "{0, plural, one {# Titel befindet sich nicht mehr in der Bibliothek oder hat keine Zuordnung zu {sourceProviderName}.} other {# Titel befinden sich nicht mehr in der Bibliothek oder haben keine Zuordnung zu {sourceProviderName}.}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -7388,7 +7388,7 @@ msgstr "Dieser Link enthält zu viele Titel. eine Charge akzeptiert höchstens {
 #. placeholder {0}: requestedMangaIds.length
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.handoff.unavailableBody"
-msgstr "{0, plural, one {{providerId} ist nicht installiert oder aktiviert, daher kann der von # ausgewählte Titel nicht davon migriert werden. Installieren oder aktivieren Sie den Anbieter, wählen Sie eine andere Quelle oder starten Sie erneut von der Bibliothek aus.} other {{providerId} ist nicht installiert oder aktiviert, daher können die von # ausgewählten Titel nicht davon migriert werden. Installieren oder aktivieren Sie den Anbieter, wählen Sie eine andere Quelle oder starten Sie erneut von der Bibliothek aus.}}"
+msgstr "{0, plural, one {{providerId} ist nicht installiert oder aktiviert, daher kann # ausgewählter Titel nicht davon migriert werden. Installieren oder aktivieren Sie den Anbieter, wählen Sie eine andere Quelle oder starten Sie erneut von der Bibliothek aus.} other {{providerId} ist nicht installiert oder aktiviert, daher können # ausgewählte Titel nicht davon migriert werden. Installieren oder aktivieren Sie den Anbieter, wählen Sie eine andere Quelle oder starten Sie erneut von der Bibliothek aus.}}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8418,7 +8418,7 @@ msgstr "Aktuelle Auswahl: {choice}"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.description"
-msgstr "Schnelle Auswahl für diesen Titel beim Lesen."
+msgstr "Schnelle Auswahl für diesen Titel im Reader."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -8664,7 +8664,7 @@ msgstr "Titelüberschreibung:"
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.pages"
-msgstr "{value, plural, one {#-Seite} other {# Seiten}}"
+msgstr "{value, plural, one {# Seite} other {# Seiten}}"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/ReaderSettingsPage.tsx
@@ -9624,7 +9624,7 @@ msgstr "Anbietersuche nicht verfügbar"
 #. placeholder {0}: failedStatuses.length
 #: app/features/search/components/SearchPage.tsx
 msgid "search.providerUnavailableSummary"
-msgstr "{0, plural, one {Lokale Ergebnisse haben keine Übereinstimmung gefunden und der #-Anbieter ist fehlgeschlagen.} other {Lokale Ergebnisse ergaben keine Übereinstimmung und #-Anbieter schlugen fehl.}}"
+msgstr "{0, plural, one {Lokale Ergebnisse haben keine Übereinstimmung gefunden und # Anbieter ist fehlgeschlagen.} other {Lokale Ergebnisse ergaben keine Übereinstimmung und # Anbieter schlugen fehl.}}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -10077,7 +10077,7 @@ msgstr "Anstößige Inhalte zulassen"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.allowHelp"
-msgstr "Wenn diese Option deaktiviert ist, werden nicht jugendfreie Ergebnisse aus der Suche und Erkennung herausgefiltert."
+msgstr "Wenn diese Option deaktiviert ist, werden nicht jugendfreie Ergebnisse aus der Suche und dem Entdecken herausgefiltert."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -10664,13 +10664,13 @@ msgstr "Provider-Cache leeren"
 #. placeholder {0}: result.clearedCount
 #: app/routes/storage.lazy.tsx
 msgid "storage.clear.providerCacheFailureLead"
-msgstr "{0, plural, one {# Cache-Einträge gelöscht} other {# Cache-Einträge gelöscht}}"
+msgstr "{0, plural, one {# Cache-Eintrag gelöscht} other {# Cache-Einträge gelöscht}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
 #: app/routes/storage.lazy.tsx
 msgid "storage.clear.providerCacheSuccess"
-msgstr "{0, plural, one {# Cache-Einträge gelöscht.} other {# Cache-Einträge gelöscht.}}"
+msgstr "{0, plural, one {# Cache-Eintrag gelöscht.} other {# Cache-Einträge gelöscht.}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.reclaimedBlobs
@@ -10692,13 +10692,13 @@ msgstr "Suchverlauf löschen"
 #. placeholder {0}: result.clearedCount
 #: app/routes/storage.lazy.tsx
 msgid "storage.clear.searchHistoryFailureLead"
-msgstr "{0, plural, one {# Suchverlaufseinträge gelöscht} other {# Suchverlaufseinträge gelöscht}}"
+msgstr "{0, plural, one {# Suchverlaufseintrag gelöscht} other {# Suchverlaufseinträge gelöscht}}"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: result.clearedCount
 #: app/routes/storage.lazy.tsx
 msgid "storage.clear.searchHistorySuccess"
-msgstr "{0, plural, one {# Suchverlaufseinträge gelöscht.} other {# Suchverlaufseinträge gelöscht.}}"
+msgstr "{0, plural, one {# Suchverlaufseintrag gelöscht.} other {# Suchverlaufseinträge gelöscht.}}"
 
 #. js-lingui-explicit-id
 #: app/routes/storage.lazy.tsx
@@ -10719,7 +10719,7 @@ msgstr "Entlassen"
 #. placeholder {0}: result.removedPages
 #: app/routes/storage.lazy.tsx
 msgid "storage.downloadRemoved"
-msgstr "{0, plural, one {Der Download wurde entfernt: #-Seite freigegeben.} other {Der Download wurde entfernt: # Seiten freigegeben.}}"
+msgstr "{0, plural, one {Der Download wurde entfernt: # Seite freigegeben.} other {Der Download wurde entfernt: # Seiten freigegeben.}}"
 
 #. js-lingui-explicit-id
 #: app/routes/storage.lazy.tsx
@@ -11765,7 +11765,7 @@ msgstr "Wählen Sie eine visuelle Voreinstellung oder eines Ihrer benutzerdefini
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.duplicateLabel"
-msgstr "Dupliziertes {name}-Design"
+msgstr "{name}-Design duplizieren"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -11850,7 +11850,7 @@ msgstr "{pairNames}. Sie können immer noch sparen; In der Vorschau werden diese
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.attention.title"
-msgstr "{count, plural, one {Das Paar # erfordert Aufmerksamkeit} other {#-Paare erfordern Aufmerksamkeit}}"
+msgstr "{count, plural, one {# Paar erfordert Aufmerksamkeit} other {# Paare erfordern Aufmerksamkeit}}"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -11951,7 +11951,7 @@ msgstr "{ratio}:1 · {status}"
 #. placeholder {0}: pinned.length
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.pinned.description"
-msgstr "{0, plural, other {Diese #-Token werden durch die Voreinstellung festgelegt und nicht von den Seeds abgeleitet. Wenn Sie die Seeds also bearbeiten, bleiben sie unverändert. Geben Sie sie im erweiterten Editor frei.}}"
+msgstr "{0, plural, other {Diese # Token werden durch die Voreinstellung festgelegt und nicht von den Seeds abgeleitet. Wenn Sie die Seeds also bearbeiten, bleiben sie unverändert. Geben Sie sie im erweiterten Editor frei.}}"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
