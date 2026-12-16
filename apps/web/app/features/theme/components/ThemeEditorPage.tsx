@@ -9,12 +9,12 @@ import {
   ListRow,
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
   LoadingState,
   PageContainer,
   PageHeader,
 } from '@app/design-system';
+import { TabsList } from '@/components/LocalizedChrome';
 import type { ThemeDefinition, ThemeDefinitionIssue } from '@app/shared';
 
 import { buildThemeCssVariables } from '../apply-theme.js';

@@ -16,7 +16,6 @@ import {
   Badge,
   Button,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -25,13 +24,13 @@ import {
   DividedRow,
   Fact,
   FactList,
-  FileInput,
   LoadingState,
   SettingsSection,
   PageContainer,
   PageHeader,
   useStateReducer,
 } from '@app/design-system';
+import { DialogContent, FileInput } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 
 import { summarizeRestorePreview } from '../summarize-restore-preview.js';

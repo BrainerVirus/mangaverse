@@ -7,7 +7,6 @@ import {
   Button,
   Dialog,
   DialogBody,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -16,6 +15,7 @@ import {
   Label,
   ListRow,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 import { ArrowDown, ArrowUp, Pencil, Pin, PinOff, Plus, Trash2 } from 'lucide-react';
 import type { CategoryId, LibraryCategory } from '@app/shared';
 

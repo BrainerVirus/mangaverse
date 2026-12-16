@@ -3,12 +3,12 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 
 export interface SyncDeleteDialogProps {
   readonly open: boolean;

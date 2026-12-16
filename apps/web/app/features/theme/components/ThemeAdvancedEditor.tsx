@@ -12,9 +12,9 @@ import {
   SettingsSection,
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
 } from '@app/design-system';
+import { TabsList } from '@/components/LocalizedChrome';
 import type { ThemeOverrideToken } from '@app/shared';
 import { linter, type Diagnostic } from '@codemirror/lint';
 import { json } from '@codemirror/lang-json';

@@ -16,7 +16,6 @@ import {
   CoverGlow,
   FactList,
   Fact as DesignFact,
-  ExpandableText,
   LoadingState,
   Skeleton,
   Select,
@@ -27,11 +26,11 @@ import {
   PageContainer,
   Tabs,
   TabsContent,
-  TabsList,
   TabsTrigger,
   cn,
   useStateReducer,
 } from '@app/design-system';
+import { ExpandableText, TabsList } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import { useCoverMorph, useSkeletonReveal } from '@app/design-system/motion';

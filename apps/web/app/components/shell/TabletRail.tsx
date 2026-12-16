@@ -3,13 +3,13 @@ import { Moon, PanelLeftOpen, Sun } from 'lucide-react';
 import {
   Button,
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
   Tooltip,
   cn,
 } from '@app/design-system';
+import { SheetContent } from '@/components/LocalizedChrome';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { useTheme } from '@/providers/theme-provider.js';

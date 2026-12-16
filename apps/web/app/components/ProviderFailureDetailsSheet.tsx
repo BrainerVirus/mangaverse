@@ -1,12 +1,12 @@
 import {
   Button,
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
   useStateReducer,
 } from '@app/design-system';
+import { SheetContent } from '@/components/LocalizedChrome';
 
 import { copyText, useCopyDetails } from '../lib/copy-details.js';
 import {

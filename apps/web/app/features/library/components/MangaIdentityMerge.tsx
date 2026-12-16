@@ -7,7 +7,6 @@ import {
   Button,
   Dialog,
   DialogBody,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -21,6 +20,7 @@ import {
   SelectValue,
   SettingsSection,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import {

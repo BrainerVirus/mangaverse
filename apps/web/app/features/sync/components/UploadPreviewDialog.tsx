@@ -3,7 +3,6 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -11,6 +10,7 @@ import {
   DividedList,
   DividedRow,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 import type { PendingSignIn, SignInChoice } from '../actions.js';
 import { uploadRows } from '../format.js';
 

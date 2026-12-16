@@ -10,17 +10,16 @@ import {
   Card,
   ListRow,
   Rail,
-  RailControls,
   RailItem,
   SectionHeader,
   Sheet,
-  SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
   useRailController,
   useStateReducer,
 } from '@app/design-system';
+import { RailControls, SheetContent } from '@/components/LocalizedChrome';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';

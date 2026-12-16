@@ -1,7 +1,6 @@
 import {
   Button,
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
@@ -9,6 +8,7 @@ import {
   Input,
   Label,
 } from '@app/design-system';
+import { DialogContent } from '@/components/LocalizedChrome';
 
 export type RevokeAction = 'disable' | 'remove';
 
