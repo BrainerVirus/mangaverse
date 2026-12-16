@@ -35,7 +35,10 @@ import type {
   ExtensionLogEntry,
   ExtensionLogLevel,
   ProviderHealthCheckReport,
+  ProviderHealthCheckStatus,
+  ProviderHealthStatus,
   ProviderUpdateCheck,
+  ProviderUpdateStatus,
 } from '../core/index.js';
 import type { ContentSelection, NetworkCause, ProviderSettingsValues } from '@app/shared';
 import { networkCausePhrase } from '@app/shared';
@@ -43,12 +46,22 @@ import { ExternalLink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { downloadJson } from '../download-json.js';
 import type { ProviderDetailData } from '../types.js';
-import { ProviderSettingsForm, type ProviderSettingsFormProps } from './ProviderSettingsForm.js';
 import {
+  DEFAULT_PROVIDER_SETTINGS_FORM_LABELS,
+  ProviderSettingsForm,
+  type ProviderSettingsFormLabels,
+  type ProviderSettingsFormProps,
+} from './ProviderSettingsForm.js';
+import {
+  DEFAULT_PROVIDER_TRUST_BADGE_LABELS,
+  DEFAULT_PROVIDER_TRUST_NOTICE_LABELS,
   ProviderTrustBadge,
   ProviderTrustNotice,
   type ProviderTrustActions,
+  type ProviderTrustBadgeLabels,
+  type ProviderTrustNoticeLabels,
 } from './ProviderTrustNotice.js';
+import { withLabelDefaults } from './label-defaults.js';
 
 export type ActivityLevelFilter = 'all' | ExtensionLogLevel;
 
@@ -109,7 +122,240 @@ export interface ProviderDetailPageProps {
   onRetryLoad?: () => void;
   /** S15 cutover actions for an unverified, held or revoked provider. */
   trustActions?: ProviderTrustActions;
+  /** Caller-supplied copy; each key falls back to the English default. */
+  labels?: Partial<ProviderDetailPageLabels> | undefined;
 }
+
+type ProviderHealthKey = ProviderDetailData['provider']['health'];
+type ContentFlagKey = 'nsfw' | 'suggestive' | 'violence';
+
+const DEFAULT_ACTIVITY_LEVEL_NAME: Readonly<Record<ActivityLevelFilter, string>> = {
+  all: 'activity',
+  info: 'info',
+  warn: 'warnings',
+  error: 'errors',
+};
+
+const DEFAULT_PROVIDER_HEALTH_LABELS: Readonly<Record<ProviderHealthKey, string>> = {
+  ok: 'Healthy',
+  degraded: 'Degraded',
+  broken: 'Broken',
+  unknown: 'Unknown',
+};
+
+const DEFAULT_CONTENT_FLAG_NAMES: Readonly<Record<ContentFlagKey, string>> = {
+  nsfw: 'NSFW',
+  suggestive: 'Suggestive',
+  violence: 'Violence',
+};
+
+function defaultCheckStatus(status: ProviderHealthCheckStatus): string {
+  return status;
+}
+
+function defaultReportStatus(status: ProviderHealthStatus): string {
+  return status;
+}
+
+function defaultLogLevel(level: ExtensionLogLevel): string {
+  return level;
+}
+
+function defaultUpdateCheckMessage(
+  status: ProviderUpdateStatus,
+  _remoteVersion: string | undefined,
+  fallback: string | undefined,
+): string {
+  return fallback ?? `Update check: ${status}.`;
+}
+
+export interface ProviderDetailPageLabels {
+  readonly trustBadge: ProviderTrustBadgeLabels;
+  readonly trustNotice: ProviderTrustNoticeLabels;
+  readonly settingsForm: ProviderSettingsFormLabels;
+  readonly providerHealth: Readonly<Record<ProviderHealthKey, string>>;
+  /** Display text keyed by the health report's overall status code. */
+  readonly reportStatus: (status: ProviderHealthStatus) => string;
+  /** Display text keyed by a health-check item's status code. */
+  readonly checkStatus: (status: ProviderHealthCheckStatus) => string;
+  /** Display text keyed by an activity log entry's level code. */
+  readonly logLevel: (level: ExtensionLogLevel) => string;
+  readonly providerDetails: string;
+  readonly backToExtensions: string;
+  readonly unreachableBadge: string;
+  /** Screen-reader badge label for a provider and its classified unreachable cause. */
+  readonly unreachableAria: (providerName: string, cause: NetworkCause) => string;
+  readonly uninstallTitle: (providerName: string) => string;
+  readonly uninstallBody: string;
+  readonly cancel: string;
+  readonly uninstalling: string;
+  readonly uninstallProvider: string;
+  readonly uninstall: string;
+  readonly healthCheckTitle: string;
+  readonly healthCheckDescription: string;
+  readonly checking: string;
+  readonly retryHealthCheck: string;
+  readonly runHealthCheck: string;
+  readonly includeNetworkCheck: string;
+  readonly noHealthCheckYet: string;
+  /** The already-formatted local date/time of the last check. */
+  readonly lastCheck: (formattedDate: string) => string;
+  readonly healthCheckFailedTitle: string;
+  readonly healthCheckResults: string;
+  readonly overall: string;
+  readonly updatesTitle: string;
+  readonly updatesDescription: string;
+  readonly retryUpdateCheck: string;
+  readonly checkForUpdates: string;
+  readonly updateToVersion: (version: string | undefined) => string;
+  readonly noManifestUrl: string;
+  readonly updateCheckFailedTitle: string;
+  /** Keyed by the update check status code, remote version and core fallback message. */
+  readonly updateCheckMessage: (
+    status: ProviderUpdateStatus,
+    remoteVersion: string | undefined,
+    fallback: string | undefined,
+  ) => string;
+  readonly noUpdateCheckYet: string;
+  readonly updateConfirmTitle: (providerName: string, version: string | undefined) => string;
+  readonly updateConfirmBody: string;
+  readonly updating: string;
+  readonly updateProvider: string;
+  readonly filterByLevel: string;
+  readonly filterAllLevels: string;
+  readonly filterInfo: string;
+  readonly filterWarnings: string;
+  readonly filterErrors: string;
+  readonly activityEmpty: (level: ActivityLevelFilter) => string;
+  readonly activityTitle: string;
+  readonly activityDescription: string;
+  readonly exportActivity: string;
+  readonly clearing: string;
+  readonly clearActivity: string;
+  readonly activityLoadFailedTitle: string;
+  readonly activityEntries: string;
+  readonly webAccess: string;
+  readonly desktopAppOnly: string;
+  readonly checksumIntegrityOnly: string;
+  readonly recipe: string;
+  readonly enabled: string;
+  readonly disabled: string;
+  readonly disableProvider: string;
+  readonly enableProvider: string;
+  readonly viewSource: string;
+  readonly providerWarningsTitle: string;
+  readonly overviewTitle: string;
+  readonly overviewDescription: string;
+  readonly publisher: string;
+  readonly unknown: string;
+  readonly platforms: string;
+  readonly languages: string;
+  readonly installed: string;
+  readonly loadErrorTitle: string;
+  readonly loadErrorMessage: string;
+  readonly capabilitiesTitle: string;
+  readonly capabilitiesDescription: string;
+  readonly noEnabledCapabilities: string;
+  readonly disabledCapabilities: (labels: readonly string[]) => string;
+  readonly permissionsTitle: string;
+  readonly permissionsDescription: string;
+  readonly contentFlagsTitle: string;
+  readonly contentFlagsDescription: string;
+  readonly contentFlagNames: Readonly<Record<ContentFlagKey, string>>;
+  readonly contentFlagAria: (flag: ContentFlagKey) => string;
+}
+
+export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
+  trustBadge: DEFAULT_PROVIDER_TRUST_BADGE_LABELS,
+  trustNotice: DEFAULT_PROVIDER_TRUST_NOTICE_LABELS,
+  settingsForm: DEFAULT_PROVIDER_SETTINGS_FORM_LABELS,
+  providerHealth: DEFAULT_PROVIDER_HEALTH_LABELS,
+  reportStatus: defaultReportStatus,
+  checkStatus: defaultCheckStatus,
+  logLevel: defaultLogLevel,
+  providerDetails: 'Provider details',
+  backToExtensions: 'Back to extensions',
+  unreachableBadge: 'Unreachable',
+  unreachableAria: (providerName, cause) =>
+    `${providerName} unreachable: ${networkCausePhrase(cause)}`,
+  uninstallTitle: (providerName) => `Uninstall ${providerName}?`,
+  uninstallBody:
+    'This removes the provider record and its saved settings from this device. Your library, manga entries, and reading progress stay. You can install the provider again from its manifest URL.',
+  cancel: 'Cancel',
+  uninstalling: 'Uninstalling…',
+  uninstallProvider: 'Uninstall provider',
+  uninstall: 'Uninstall',
+  healthCheckTitle: 'Health check',
+  healthCheckDescription:
+    "Runs static checks on the install, runtime binding and declared capabilities. The optional network check runs the provider's search once and is off by default.",
+  checking: 'Checking…',
+  retryHealthCheck: 'Retry health check',
+  runHealthCheck: 'Run health check',
+  includeNetworkCheck: 'Include network check (runs provider search)',
+  noHealthCheckYet: 'No health check has run yet.',
+  lastCheck: (formattedDate) => `Last check: ${formattedDate}`,
+  healthCheckFailedTitle: 'Health check failed',
+  healthCheckResults: 'Health check results',
+  overall: 'Overall',
+  updatesTitle: 'Updates',
+  updatesDescription:
+    'Checks the recorded manifest URL; nothing is installed until you confirm.',
+  retryUpdateCheck: 'Retry update check',
+  checkForUpdates: 'Check for updates',
+  updateToVersion: (version) => `Update to v${version}`,
+  noManifestUrl: 'No manifest URL is recorded for this provider, so updates cannot be checked.',
+  updateCheckFailedTitle: 'Update check failed',
+  updateCheckMessage: defaultUpdateCheckMessage,
+  noUpdateCheckYet: 'No update check has run yet.',
+  updateConfirmTitle: (providerName, version) => `Update ${providerName} to v${version}?`,
+  updateConfirmBody:
+    'The provider manifest is replaced with the validated remote manifest. Enabled state and saved settings stay as they are.',
+  updating: 'Updating…',
+  updateProvider: 'Update provider',
+  filterByLevel: 'Filter activity by level',
+  filterAllLevels: 'All levels',
+  filterInfo: 'Info',
+  filterWarnings: 'Warnings',
+  filterErrors: 'Errors',
+  activityEmpty: (level) => `No ${DEFAULT_ACTIVITY_LEVEL_NAME[level]} recorded for this provider.`,
+  activityTitle: 'Recent activity',
+  activityDescription:
+    'Provider operations, failures and health checks stored on this device.',
+  exportActivity: 'Export activity',
+  clearing: 'Clearing…',
+  clearActivity: 'Clear activity',
+  activityLoadFailedTitle: 'Could not load activity',
+  activityEntries: 'Provider activity entries',
+  webAccess: 'Web access',
+  desktopAppOnly: 'Desktop app only',
+  checksumIntegrityOnly: 'Checksum (integrity only)',
+  recipe: 'Recipe',
+  enabled: 'Enabled',
+  disabled: 'Disabled',
+  disableProvider: 'Disable provider',
+  enableProvider: 'Enable provider',
+  viewSource: 'View source',
+  providerWarningsTitle: 'Provider warnings',
+  overviewTitle: 'Overview',
+  overviewDescription: 'Install metadata and supported platforms.',
+  publisher: 'Publisher',
+  unknown: 'Unknown',
+  platforms: 'Platforms',
+  languages: 'Languages',
+  installed: 'Installed',
+  loadErrorTitle: 'Could not load provider',
+  loadErrorMessage: 'Provider details failed to load. Try again in a moment.',
+  capabilitiesTitle: 'Capabilities',
+  capabilitiesDescription: 'Features exposed by this provider.',
+  noEnabledCapabilities: 'No enabled capabilities.',
+  disabledCapabilities: (labels) => `Disabled: ${labels.join(', ')}`,
+  permissionsTitle: 'Permissions',
+  permissionsDescription: 'Network and storage access requested by the provider.',
+  contentFlagsTitle: 'Content flags',
+  contentFlagsDescription: 'Mature content support declared in the manifest.',
+  contentFlagNames: DEFAULT_CONTENT_FLAG_NAMES,
+  contentFlagAria: (flag) => `${DEFAULT_CONTENT_FLAG_NAMES[flag]} content flag`,
+};
 
 function UninstallProviderDialog({
   open,
@@ -117,12 +363,14 @@ function UninstallProviderDialog({
   providerName,
   isUpdating,
   onConfirm,
+  labels,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   providerName: string;
   isUpdating: boolean;
   onConfirm: () => void;
+  labels: ProviderDetailPageLabels;
 }) {
   return (
     <Dialog
@@ -134,12 +382,8 @@ function UninstallProviderDialog({
     >
       <DialogContent role="alertdialog" size="sm">
         <DialogHeader>
-          <DialogTitle>Uninstall {providerName}?</DialogTitle>
-          <DialogDescription>
-            This removes the provider record and its saved settings from this device. Your library,
-            manga entries, and reading progress stay. You can install the provider again from its
-            manifest URL.
-          </DialogDescription>
+          <DialogTitle>{labels.uninstallTitle(providerName)}</DialogTitle>
+          <DialogDescription>{labels.uninstallBody}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button
@@ -148,7 +392,7 @@ function UninstallProviderDialog({
             onClick={() => onOpenChange(false)}
             disabled={isUpdating}
           >
-            Cancel
+            {labels.cancel}
           </Button>
           <Button
             type="button"
@@ -159,7 +403,7 @@ function UninstallProviderDialog({
               onConfirm();
             }}
           >
-            {isUpdating ? 'Uninstalling…' : 'Uninstall provider'}
+            {isUpdating ? labels.uninstalling : labels.uninstallProvider}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -175,30 +419,36 @@ function healthBadgeVariant(
   return 'secondary';
 }
 
-function healthLabel(health: ProviderDetailData['provider']['health']): string {
-  if (health === 'broken') return 'Broken';
-  if (health === 'degraded') return 'Degraded';
-  if (health === 'unknown') return 'Unknown';
-  return 'Healthy';
-}
-
 /**
  * The page frame: a standalone detail route gets the `read` PageContainer, while the
  * master-detail pane is already inside the extensions page frame and adds only its section.
  */
-function DetailFrame({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+function DetailFrame({
+  embedded,
+  labels,
+  children,
+}: {
+  embedded: boolean;
+  labels: ProviderDetailPageLabels;
+  children: ReactNode;
+}) {
   const section = (
-    <section aria-label="Provider details" className="@container flex flex-col gap-6">
+    <section aria-label={labels.providerDetails} className="@container flex flex-col gap-6">
       {children}
     </section>
   );
   return embedded ? section : <PageContainer variant="read">{section}</PageContainer>;
 }
 
-function backAction(onBack: (() => void) | undefined): {
+function backAction(
+  onBack: (() => void) | undefined,
+  labels: ProviderDetailPageLabels,
+): {
   action?: { label: string; onClick: () => void };
 } {
-  return onBack === undefined ? {} : { action: { label: 'Back to extensions', onClick: onBack } };
+  return onBack === undefined
+    ? {}
+    : { action: { label: labels.backToExtensions, onClick: onBack } };
 }
 
 function checkBadgeVariant(
@@ -228,24 +478,29 @@ function logBadgeVariant(level: ExtensionLogLevel): 'secondary' | 'outline' | 'd
 function UnreachableBadge({
   providerName,
   cause,
+  labels,
 }: {
   providerName: string;
   cause: NetworkCause | undefined;
+  labels: ProviderDetailPageLabels;
 }) {
   if (cause === undefined) return null;
   return (
-    <output aria-label={`${providerName} unreachable: ${networkCausePhrase(cause)}`}>
-      <Badge variant="destructive">Unreachable</Badge>
+    <output aria-label={labels.unreachableAria(providerName, cause)}>
+      <Badge variant="destructive">{labels.unreachableBadge}</Badge>
     </output>
   );
 }
 
-function HealthCheckSection({ health }: { health: ProviderHealthState }) {
+function HealthCheckSection({
+  health,
+  labels,
+}: {
+  health: ProviderHealthState;
+  labels: ProviderDetailPageLabels;
+}) {
   return (
-    <SettingsSection
-      title="Health check"
-      description="Runs static checks on the install, runtime binding and declared capabilities. The optional network check runs the provider's search once and is off by default."
-    >
+    <SettingsSection title={labels.healthCheckTitle} description={labels.healthCheckDescription}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <Button
@@ -255,14 +510,14 @@ function HealthCheckSection({ health }: { health: ProviderHealthState }) {
             disabled={health.isChecking}
           >
             {health.isChecking
-              ? 'Checking…'
+              ? labels.checking
               : health.error !== null
-                ? 'Retry health check'
-                : 'Run health check'}
+                ? labels.retryHealthCheck
+                : labels.runHealthCheck}
           </Button>
           {health.isChecking && health.onCancel !== undefined ? (
             <Button type="button" variant="outline" onClick={health.onCancel}>
-              Cancel
+              {labels.cancel}
             </Button>
           ) : null}
           {health.canRunNetworkCheck ? (
@@ -270,32 +525,32 @@ function HealthCheckSection({ health }: { health: ProviderHealthState }) {
               <Switch
                 checked={health.includeNetwork}
                 onCheckedChange={health.onIncludeNetworkChange}
-                aria-label="Include network check (runs provider search)"
+                aria-label={labels.includeNetworkCheck}
               />
-              <span>Include network check (runs provider search)</span>
+              <span>{labels.includeNetworkCheck}</span>
             </div>
           ) : null}
         </div>
 
         <p className="text-sm text-muted-foreground">
           {health.lastCheckedAt === null
-            ? 'No health check has run yet.'
-            : `Last check: ${new Date(health.lastCheckedAt).toLocaleString()}`}
+            ? labels.noHealthCheckYet
+            : labels.lastCheck(new Date(health.lastCheckedAt).toLocaleString())}
         </p>
 
         {health.error !== null ? (
           <Alert variant="destructive">
-            <AlertTitle>Health check failed</AlertTitle>
+            <AlertTitle>{labels.healthCheckFailedTitle}</AlertTitle>
             <AlertDescription>{health.error}</AlertDescription>
           </Alert>
         ) : null}
 
         {health.report !== null ? (
-          <output aria-label="Health check results" className="flex flex-col gap-3">
+          <output aria-label={labels.healthCheckResults} className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">Overall</span>
+              <span className="text-sm font-medium">{labels.overall}</span>
               <Badge variant={reportBadgeVariant(health.report.status)}>
-                {health.report.status}
+                {labels.reportStatus(health.report.status)}
               </Badge>
             </div>
             <DividedList>
@@ -307,7 +562,9 @@ function HealthCheckSection({ health }: { health: ProviderHealthState }) {
                 >
                   <span className="font-medium">{item.label}</span>
                   <span className="flex flex-col gap-1 sm:items-end">
-                    <Badge variant={checkBadgeVariant(item.status)}>{item.status}</Badge>
+                    <Badge variant={checkBadgeVariant(item.status)}>
+                      {labels.checkStatus(item.status)}
+                    </Badge>
                     {item.reason !== undefined ? (
                       <span className="text-sm text-muted-foreground">{item.reason}</span>
                     ) : null}
@@ -328,20 +585,19 @@ function UpdateSection({
   confirmOpen,
   onConfirmOpenChange,
   providerName,
+  labels,
 }: {
   data: ProviderDetailData;
   update: ProviderUpdateState;
   confirmOpen: boolean;
   onConfirmOpenChange: (open: boolean) => void;
   providerName: string;
+  labels: ProviderDetailPageLabels;
 }) {
   const hasManifestUrl = data.provider.manifestUrl !== undefined;
   const available = update.check?.remoteManifest;
   return (
-    <SettingsSection
-      title="Updates"
-      description="Checks the recorded manifest URL; nothing is installed until you confirm."
-    >
+    <SettingsSection title={labels.updatesTitle} description={labels.updatesDescription}>
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <Button
@@ -351,47 +607,44 @@ function UpdateSection({
             disabled={update.isChecking || !hasManifestUrl}
           >
             {update.isChecking
-              ? 'Checking…'
+              ? labels.checking
               : update.error !== null
-                ? 'Retry update check'
-                : 'Check for updates'}
+                ? labels.retryUpdateCheck
+                : labels.checkForUpdates}
           </Button>
           {update.check?.status === 'available' ? (
             <Button type="button" onClick={() => onConfirmOpenChange(true)}>
-              Update to v{update.check.remoteVersion}
+              {labels.updateToVersion(update.check.remoteVersion)}
             </Button>
           ) : null}
         </div>
         {!hasManifestUrl ? (
-          <p className="text-sm text-muted-foreground">
-            No manifest URL is recorded for this provider, so updates cannot be checked.
-          </p>
+          <p className="text-sm text-muted-foreground">{labels.noManifestUrl}</p>
         ) : null}
         {update.error !== null ? (
           <Alert variant="destructive">
-            <AlertTitle>Update check failed</AlertTitle>
+            <AlertTitle>{labels.updateCheckFailedTitle}</AlertTitle>
             <AlertDescription>{update.error}</AlertDescription>
           </Alert>
         ) : null}
         {update.check !== null ? (
           <output className="block text-sm text-muted-foreground">
-            {update.check.message ?? `Update check: ${update.check.status}.`}
+            {labels.updateCheckMessage(
+              update.check.status,
+              update.check.remoteVersion,
+              update.check.message,
+            )}
           </output>
         ) : (
-          <p className="text-sm text-muted-foreground">No update check has run yet.</p>
+          <p className="text-sm text-muted-foreground">{labels.noUpdateCheckYet}</p>
         )}
       </div>
 
       <Dialog open={confirmOpen} onOpenChange={onConfirmOpenChange}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>
-              Update {providerName} to v{available?.version}?
-            </DialogTitle>
-            <DialogDescription>
-              The provider manifest is replaced with the validated remote manifest. Enabled state
-              and saved settings stay as they are.
-            </DialogDescription>
+            <DialogTitle>{labels.updateConfirmTitle(providerName, available?.version)}</DialogTitle>
+            <DialogDescription>{labels.updateConfirmBody}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
@@ -400,7 +653,7 @@ function UpdateSection({
               onClick={() => onConfirmOpenChange(false)}
               disabled={update.isApplying}
             >
-              Cancel
+              {labels.cancel}
             </Button>
             <Button
               type="button"
@@ -410,7 +663,7 @@ function UpdateSection({
               }}
               disabled={update.isApplying}
             >
-              {update.isApplying ? 'Updating…' : 'Update provider'}
+              {update.isApplying ? labels.updating : labels.updateProvider}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -426,43 +679,35 @@ function levelCount(counts: ExtensionLogCounts, level: ActivityLevelFilter): num
   return counts.info;
 }
 
-const ACTIVITY_LEVEL_LABEL: Record<ActivityLevelFilter, string> = {
-  all: 'activity',
-  info: 'info',
-  warn: 'warnings',
-  error: 'errors',
-};
-
 function ActivityEmptyMessage({
   level,
   retained,
+  labels,
 }: {
   level: ActivityLevelFilter;
   retained: number;
+  labels: ProviderDetailPageLabels;
 }) {
   if (retained > 0) return null;
   return (
-    <p className="text-sm text-muted-foreground">
-      No {ACTIVITY_LEVEL_LABEL[level]} recorded for this provider.
-    </p>
+    <p className="text-sm text-muted-foreground">{labels.activityEmpty(level)}</p>
   );
 }
 
 function ActivitySection({
   providerId,
   activity,
+  labels,
 }: {
   providerId: string;
   activity: ProviderActivityState;
+  labels: ProviderDetailPageLabels;
 }) {
   const logs = activity.logs ?? [];
   const retainedForLevel = levelCount(activity.counts, activity.level);
 
   return (
-    <SettingsSection
-      title="Recent activity"
-      description="Provider operations, failures and health checks stored on this device."
-    >
+    <SettingsSection title={labels.activityTitle} description={labels.activityDescription}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Select
@@ -473,14 +718,14 @@ function ActivitySection({
               }
             }}
           >
-            <SelectTrigger aria-label="Filter activity by level" className="w-40">
+            <SelectTrigger aria-label={labels.filterByLevel} className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All levels</SelectItem>
-              <SelectItem value="info">Info</SelectItem>
-              <SelectItem value="warn">Warnings</SelectItem>
-              <SelectItem value="error">Errors</SelectItem>
+              <SelectItem value="all">{labels.filterAllLevels}</SelectItem>
+              <SelectItem value="info">{labels.filterInfo}</SelectItem>
+              <SelectItem value="warn">{labels.filterWarnings}</SelectItem>
+              <SelectItem value="error">{labels.filterErrors}</SelectItem>
             </SelectContent>
           </Select>
           <Button
@@ -498,7 +743,7 @@ function ActivitySection({
             }}
             disabled={logs.length === 0}
           >
-            Export activity
+            {labels.exportActivity}
           </Button>
           <Button
             type="button"
@@ -506,7 +751,7 @@ function ActivitySection({
             onClick={activity.onClear}
             disabled={activity.isClearing || activity.counts.total === 0}
           >
-            {activity.isClearing ? 'Clearing…' : 'Clear activity'}
+            {activity.isClearing ? labels.clearing : labels.clearActivity}
           </Button>
         </div>
 
@@ -514,17 +759,23 @@ function ActivitySection({
           <LoadingState type="list" count={3} />
         ) : activity.error !== null ? (
           <Alert variant="destructive">
-            <AlertTitle>Could not load activity</AlertTitle>
+            <AlertTitle>{labels.activityLoadFailedTitle}</AlertTitle>
             <AlertDescription>{activity.error}</AlertDescription>
           </Alert>
         ) : logs.length === 0 ? (
-          <ActivityEmptyMessage level={activity.level} retained={retainedForLevel} />
+          <ActivityEmptyMessage
+            level={activity.level}
+            retained={retainedForLevel}
+            labels={labels}
+          />
         ) : (
-          <DividedList aria-label="Provider activity entries">
+          <DividedList aria-label={labels.activityEntries}>
             {logs.map((entry) => (
               <DividedRow key={entry.id} layout="stacked">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={logBadgeVariant(entry.level)}>{entry.level}</Badge>
+                  <Badge variant={logBadgeVariant(entry.level)}>
+                    {labels.logLevel(entry.level)}
+                  </Badge>
                   <code className="text-xs text-muted-foreground">{entry.code}</code>
                   {/* react-doctor-disable-next-line react-doctor/no-locale-format-in-render -- ruling: extensions-activity-local-time: the section only renders from a client-side local DB query, so the reader's locale cannot mismatch SSR markup. */}
                   <span className="text-xs text-muted-foreground">
@@ -549,6 +800,7 @@ function ProviderOperationsSections({
   update,
   updateConfirmOpen,
   onUpdateConfirmOpenChange,
+  labels,
 }: {
   providerId: string;
   data: ProviderDetailData;
@@ -557,10 +809,11 @@ function ProviderOperationsSections({
   update?: ProviderUpdateState | undefined;
   updateConfirmOpen: boolean;
   onUpdateConfirmOpenChange: (open: boolean) => void;
+  labels: ProviderDetailPageLabels;
 }) {
   return (
     <>
-      {health !== undefined ? <HealthCheckSection health={health} /> : null}
+      {health !== undefined ? <HealthCheckSection health={health} labels={labels} /> : null}
       {update !== undefined ? (
         <UpdateSection
           data={data}
@@ -568,24 +821,31 @@ function ProviderOperationsSections({
           confirmOpen={updateConfirmOpen}
           onConfirmOpenChange={onUpdateConfirmOpenChange}
           providerName={data.provider.manifest.name}
+          labels={labels}
         />
       ) : null}
       {activity !== undefined ? (
-        <ActivitySection providerId={providerId} activity={activity} />
+        <ActivitySection providerId={providerId} activity={activity} labels={labels} />
       ) : null}
     </>
   );
 }
 
 /** The back link is static; the name, badges and actions wait for the provider's record. */
-function ProviderDetailLoading({ onBack }: { readonly onBack: (() => void) | undefined }) {
+function ProviderDetailLoading({
+  onBack,
+  labels,
+}: {
+  readonly onBack: (() => void) | undefined;
+  labels: ProviderDetailPageLabels;
+}) {
   return (
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
           {onBack !== undefined ? (
             <Button type="button" variant="ghost" className="w-fit px-0" onClick={onBack}>
-              Back to extensions
+              {labels.backToExtensions}
             </Button>
           ) : null}
           <div>
@@ -613,26 +873,38 @@ function ProviderDetailLoading({ onBack }: { readonly onBack: (() => void) | und
 }
 
 /** A recipe-backed provider is marked once in the header. */
-function RecipeBadge({ provider }: { provider: ProviderDetailData['provider'] }) {
+function RecipeBadge({
+  provider,
+  labels,
+}: {
+  provider: ProviderDetailData['provider'];
+  labels: ProviderDetailPageLabels;
+}) {
   if (provider.manifest.recipe === undefined) return null;
-  return <Badge variant="outline">Recipe</Badge>;
+  return <Badge variant="outline">{labels.recipe}</Badge>;
 }
 
 /** Recipe-only overview rows; a code provider renders nothing extra. */
-function ProviderOverviewRecipeRows({ provider }: { provider: ProviderDetailData['provider'] }) {
+function ProviderOverviewRecipeRows({
+  provider,
+  labels,
+}: {
+  provider: ProviderDetailData['provider'];
+  labels: ProviderDetailPageLabels;
+}) {
   if (provider.manifest.recipe === undefined && provider.checksum === undefined) return null;
   return (
     <>
       {provider.manifest.recipe !== undefined ? (
         <div>
           {/* Recipes are a desktop feature; a stored approval flag never runs one on the web. */}
-          <dt className="text-sm text-muted-foreground">Web access</dt>
-          <dd>Desktop app only</dd>
+          <dt className="text-sm text-muted-foreground">{labels.webAccess}</dt>
+          <dd>{labels.desktopAppOnly}</dd>
         </div>
       ) : null}
       {provider.checksum !== undefined ? (
         <div className="sm:col-span-2">
-          <dt className="text-sm text-muted-foreground">Checksum (integrity only)</dt>
+          <dt className="text-sm text-muted-foreground">{labels.checksumIntegrityOnly}</dt>
           <dd>
             <code className="break-all text-xs">{provider.checksum}</code>
           </dd>
@@ -650,6 +922,7 @@ function ProviderDetailHeader({
   isUpdating,
   onToggleEnabled,
   onUninstall,
+  labels,
 }: {
   provider: ProviderDetailData['provider'];
   trust: ProviderDetailData['trust'];
@@ -658,23 +931,30 @@ function ProviderDetailHeader({
   isUpdating: boolean;
   onToggleEnabled: (enabled: boolean) => void;
   onUninstall: () => void;
+  labels: ProviderDetailPageLabels;
 }) {
   return (
     <PageHeader
       title={provider.manifest.name}
       description={`v${provider.installedVersion} · ${provider.manifest.id}`}
-      {...(onBack === undefined ? {} : { back: { label: 'Back to extensions', onClick: onBack } })}
+      {...(onBack === undefined
+        ? {}
+        : { back: { label: labels.backToExtensions, onClick: onBack } })}
       meta={
         <>
           <Badge variant={provider.enabled ? 'default' : 'outline'}>
-            {provider.enabled ? 'Enabled' : 'Disabled'}
+            {provider.enabled ? labels.enabled : labels.disabled}
           </Badge>
           <Badge variant={healthBadgeVariant(provider.health)}>
-            {healthLabel(provider.health)}
+            {labels.providerHealth[provider.health]}
           </Badge>
-          <RecipeBadge provider={provider} />
-          <ProviderTrustBadge trust={trust} />
-          <UnreachableBadge providerName={provider.manifest.name} cause={unreachableCause} />
+          <RecipeBadge provider={provider} labels={labels} />
+          <ProviderTrustBadge trust={trust} labels={labels.trustBadge} />
+          <UnreachableBadge
+            providerName={provider.manifest.name}
+            cause={unreachableCause}
+            labels={labels}
+          />
         </>
       }
       actions={
@@ -685,10 +965,10 @@ function ProviderDetailHeader({
             disabled={isUpdating || provider.health === 'broken'}
             onClick={() => onToggleEnabled(!provider.enabled)}
           >
-            {provider.enabled ? 'Disable provider' : 'Enable provider'}
+            {provider.enabled ? labels.disableProvider : labels.enableProvider}
           </Button>
           <Button type="button" variant="destructive" disabled={isUpdating} onClick={onUninstall}>
-            Uninstall
+            {labels.uninstall}
           </Button>
           <a
             href={provider.sourceUrl}
@@ -696,7 +976,7 @@ function ProviderDetailHeader({
             rel="noreferrer"
             className={cn(buttonVariants.outline, buttonSizes.default, '[&_svg]:size-4')}
           >
-            View source
+            {labels.viewSource}
             <ExternalLink aria-hidden />
           </a>
         </>
@@ -705,11 +985,17 @@ function ProviderDetailHeader({
   );
 }
 
-function ProviderWarningsAlert({ provider }: { provider: ProviderDetailData['provider'] }) {
+function ProviderWarningsAlert({
+  provider,
+  labels,
+}: {
+  provider: ProviderDetailData['provider'];
+  labels: ProviderDetailPageLabels;
+}) {
   if (provider.warnings.length === 0) return null;
   return (
     <Alert variant="destructive">
-      <AlertTitle>Provider warnings</AlertTitle>
+      <AlertTitle>{labels.providerWarningsTitle}</AlertTitle>
       <AlertDescription>
         <ul className="list-disc pl-5">
           {provider.warnings.map((warning) => (
@@ -721,28 +1007,34 @@ function ProviderWarningsAlert({ provider }: { provider: ProviderDetailData['pro
   );
 }
 
-function ProviderOverviewSection({ provider }: { provider: ProviderDetailData['provider'] }) {
+function ProviderOverviewSection({
+  provider,
+  labels,
+}: {
+  provider: ProviderDetailData['provider'];
+  labels: ProviderDetailPageLabels;
+}) {
   return (
-    <SettingsSection title="Overview" description="Install metadata and supported platforms.">
+    <SettingsSection title={labels.overviewTitle} description={labels.overviewDescription}>
       <dl className="grid gap-4 @xl:grid-cols-2">
         <div>
-          <dt className="text-sm text-muted-foreground">Publisher</dt>
-          <dd>{provider.manifest.source.publisher ?? 'Unknown'}</dd>
+          <dt className="text-sm text-muted-foreground">{labels.publisher}</dt>
+          <dd>{provider.manifest.source.publisher ?? labels.unknown}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">Platforms</dt>
+          <dt className="text-sm text-muted-foreground">{labels.platforms}</dt>
           <dd>{provider.manifest.compatibility.platforms.join(', ')}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">Languages</dt>
+          <dt className="text-sm text-muted-foreground">{labels.languages}</dt>
           <dd>{provider.manifest.languages.join(', ') || '—'}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">Installed</dt>
+          <dt className="text-sm text-muted-foreground">{labels.installed}</dt>
           {/* react-doctor-disable-next-line react-doctor/no-locale-format-in-render -- ruling: extensions-installed-at-local-time: this row only renders after the client-side local DB query resolves (the server has no DB), so formatting the install timestamp in the reader's locale cannot mismatch SSR markup. */}
           <dd>{new Date(provider.installedAt).toLocaleString()}</dd>
         </div>
-        <ProviderOverviewRecipeRows provider={provider} />
+        <ProviderOverviewRecipeRows provider={provider} labels={labels} />
       </dl>
     </SettingsSection>
   );
@@ -770,24 +1062,26 @@ export function ProviderDetailPage({
   embedded = false,
   onRetryLoad,
   trustActions,
+  labels,
 }: ProviderDetailPageProps) {
+  const copy = withLabelDefaults(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS, labels);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
 
   if (isLoading) {
     return (
-      <DetailFrame embedded={embedded}>
-        <ProviderDetailLoading onBack={onBack} />
+      <DetailFrame embedded={embedded} labels={copy}>
+        <ProviderDetailLoading onBack={onBack} labels={copy} />
       </DetailFrame>
     );
   }
 
   if (isError) {
     return (
-      <DetailFrame embedded={embedded}>
+      <DetailFrame embedded={embedded} labels={copy}>
         <ErrorState
-          title="Could not load provider"
-          message="Provider details failed to load. Try again in a moment."
+          title={copy.loadErrorTitle}
+          message={copy.loadErrorMessage}
           {...(onRetryLoad === undefined ? {} : { onRetry: onRetryLoad })}
         />
       </DetailFrame>
@@ -796,8 +1090,8 @@ export function ProviderDetailPage({
 
   if (data === null || data === undefined) {
     return (
-      <DetailFrame embedded={embedded}>
-        <EmptyState type="provider-not-found" {...backAction(onBack)} />
+      <DetailFrame embedded={embedded} labels={copy}>
+        <EmptyState type="provider-not-found" {...backAction(onBack, copy)} />
       </DetailFrame>
     );
   }
@@ -807,7 +1101,7 @@ export function ProviderDetailPage({
   const disabledCapabilities = capabilities.filter((row) => !row.enabled);
 
   return (
-    <DetailFrame embedded={embedded}>
+    <DetailFrame embedded={embedded} labels={copy}>
       <ProviderDetailHeader
         provider={provider}
         trust={data.trust}
@@ -816,17 +1110,19 @@ export function ProviderDetailPage({
         isUpdating={isUpdating}
         onToggleEnabled={onToggleEnabled}
         onUninstall={() => setConfirmOpen(true)}
+        labels={copy}
       />
 
       <ProviderTrustNotice
         trust={data.trust}
         providerName={provider.manifest.name}
         {...trustActions}
+        labels={copy.trustNotice}
       />
 
-      <ProviderWarningsAlert provider={provider} />
+      <ProviderWarningsAlert provider={provider} labels={copy} />
 
-      <ProviderOverviewSection provider={provider} />
+      <ProviderOverviewSection provider={provider} labels={copy} />
 
       <ProviderOperationsSections
         providerId={providerId}
@@ -836,6 +1132,7 @@ export function ProviderDetailPage({
         update={update}
         updateConfirmOpen={updateConfirmOpen}
         onUpdateConfirmOpenChange={setUpdateConfirmOpen}
+        labels={copy}
       />
 
       <ProviderSettingsForm
@@ -848,9 +1145,10 @@ export function ProviderDetailPage({
         onSave={onSaveSettings}
         {...(appContentSelection === undefined ? {} : { appContentSelection })}
         {...(renderContentNoMatch === undefined ? {} : { renderContentNoMatch })}
+        labels={copy.settingsForm}
       />
 
-      <SettingsSection title="Capabilities" description="Features exposed by this provider.">
+      <SettingsSection title={copy.capabilitiesTitle} description={copy.capabilitiesDescription}>
         <div className="flex flex-col gap-4">
           {enabledCapabilities.length > 0 ? (
             <ul className="flex flex-wrap gap-2">
@@ -861,20 +1159,17 @@ export function ProviderDetailPage({
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-muted-foreground">No enabled capabilities.</p>
+            <p className="text-sm text-muted-foreground">{copy.noEnabledCapabilities}</p>
           )}
           {disabledCapabilities.length > 0 ? (
             <p className="text-sm text-muted-foreground">
-              Disabled: {disabledCapabilities.map((row) => row.label).join(', ')}
+              {copy.disabledCapabilities(disabledCapabilities.map((row) => row.label))}
             </p>
           ) : null}
         </div>
       </SettingsSection>
 
-      <SettingsSection
-        title="Permissions"
-        description="Network and storage access requested by the provider."
-      >
+      <SettingsSection title={copy.permissionsTitle} description={copy.permissionsDescription}>
         <ul className="flex flex-col gap-3">
           {permissions.map((row) => (
             <ListRow as="li" key={row.key} tone="plain" padding="md">
@@ -886,37 +1181,37 @@ export function ProviderDetailPage({
       </SettingsSection>
 
       <SettingsSection
-        title="Content flags"
-        description="Mature content support declared in the manifest."
+        title={copy.contentFlagsTitle}
+        description={copy.contentFlagsDescription}
       >
         <DividedList as="dl">
           <DividedRow as="div" data-testid="content-flag-tile">
-            <dt>NSFW</dt>
+            <dt>{copy.contentFlagNames.nsfw}</dt>
             <dd>
               <Switch
                 checked={provider.manifest.contentFlags.nsfw}
                 disabled
-                aria-label="NSFW content flag"
+                aria-label={copy.contentFlagAria('nsfw')}
               />
             </dd>
           </DividedRow>
           <DividedRow as="div" data-testid="content-flag-tile">
-            <dt>Suggestive</dt>
+            <dt>{copy.contentFlagNames.suggestive}</dt>
             <dd>
               <Switch
                 checked={provider.manifest.contentFlags.suggestive}
                 disabled
-                aria-label="Suggestive content flag"
+                aria-label={copy.contentFlagAria('suggestive')}
               />
             </dd>
           </DividedRow>
           <DividedRow as="div" data-testid="content-flag-tile">
-            <dt>Violence</dt>
+            <dt>{copy.contentFlagNames.violence}</dt>
             <dd>
               <Switch
                 checked={provider.manifest.contentFlags.violence}
                 disabled
-                aria-label="Violence content flag"
+                aria-label={copy.contentFlagAria('violence')}
               />
             </dd>
           </DividedRow>
@@ -929,6 +1224,7 @@ export function ProviderDetailPage({
         providerName={provider.manifest.name}
         isUpdating={isUpdating}
         onConfirm={onRemove}
+        labels={copy}
       />
     </DetailFrame>
   );
