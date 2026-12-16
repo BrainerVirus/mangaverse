@@ -124,6 +124,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- the reader ignores keys while composing text, Cmd/Ctrl+B no longer fires in text fields or open dialogs, and the shortcut recorder ignores bare modifier presses and lets Tab move focus
 - screen readers now announce search results, list updates, save status and loading states in your chosen language
 - uninstalling the built-in source now sticks — restarting the app no longer brings it back
 - the background provider-unreachable toast and its Details sheet are fully translated instead of mixing an English prefix and Details button with translated cause text
