@@ -1,4 +1,8 @@
+import type { I18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
   Dialog,
@@ -21,21 +25,38 @@ export interface MangaCustomCoverDialogProps {
   onReset: () => Promise<void> | void;
 }
 
-function validateCoverUrl(value: string): string | undefined {
+function validateCoverUrl(value: string, i18n: I18n): string | undefined {
   const trimmed = value.trim();
-  if (trimmed.length === 0) return 'Enter an image URL.';
+  if (trimmed.length === 0) {
+    return i18n._(msg({ id: 'detail.cover.emptyUrl', message: 'Enter an image URL.' }));
+  }
   try {
     const url = new URL(trimmed);
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      return 'Cover image URL must start with http:// or https://.';
+      return i18n._(
+        msg({
+          id: 'detail.cover.protocol',
+          message: 'Cover image URL must start with http:// or https://.',
+        }),
+      );
     }
     return undefined;
   } catch {
-    return 'Enter a valid cover image URL.';
+    return i18n._(
+      msg({ id: 'detail.cover.invalidUrl', message: 'Enter a valid cover image URL.' }),
+    );
   }
 }
 
-export function MangaCustomCoverDialog({
+export function MangaCustomCoverDialog(props: MangaCustomCoverDialogProps) {
+  return (
+    <LocaleScope>
+      <LocalizedMangaCustomCoverDialog {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedMangaCustomCoverDialog({
   open,
   initialUrl,
   hasCustomCover,
@@ -44,6 +65,7 @@ export function MangaCustomCoverDialog({
   onSave,
   onReset,
 }: MangaCustomCoverDialogProps) {
+  const { t, i18n } = useLingui();
   const [value, setValue] = useState(initialUrl ?? '');
   const [error, setError] = useState<string | undefined>();
 
@@ -63,14 +85,20 @@ export function MangaCustomCoverDialog({
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Custom cover</DialogTitle>
+          <DialogTitle>{t({ id: 'detail.customCover', message: 'Custom cover' })}</DialogTitle>
           <DialogDescription>
-            Paste an image URL to use your own cover. The override stays on this device.
+            {t({
+              id: 'detail.cover.description',
+              message:
+                'Paste an image URL to use your own cover. The override stays on this device.',
+            })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-2">
-          <Label htmlFor="custom-cover-url">Cover image URL</Label>
+          <Label htmlFor="custom-cover-url">
+            {t({ id: 'detail.cover.urlLabel', message: 'Cover image URL' })}
+          </Label>
           <Input
             id="custom-cover-url"
             type="url"
@@ -92,17 +120,17 @@ export function MangaCustomCoverDialog({
         <DialogFooter>
           {hasCustomCover ? (
             <Button type="button" variant="ghost" disabled={isSaving} onClick={() => run(onReset)}>
-              Reset to provider cover
+              {t({ id: 'detail.cover.reset', message: 'Reset to provider cover' })}
             </Button>
           ) : null}
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t({ id: 'sync.cancel', message: 'Cancel' })}
           </Button>
           <Button
             type="button"
             disabled={isSaving}
             onClick={() => {
-              const validationError = validateCoverUrl(value);
+              const validationError = validateCoverUrl(value, i18n);
               if (validationError !== undefined) {
                 setError(validationError);
                 return;
@@ -110,7 +138,7 @@ export function MangaCustomCoverDialog({
               run(() => onSave(value.trim()));
             }}
           >
-            Save cover
+            {t({ id: 'detail.cover.save', message: 'Save cover' })}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,4 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
 import { Badge, Button, DividedList, DividedRow, EmptyNote, ListRow } from '@app/design-system';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   humanizeProviderId,
   networkCausePhrase,
@@ -21,7 +23,15 @@ export interface MangaProviderSwitcherProps {
   onUnmergeMapping?: (mappingId: ProviderMappingId) => Promise<void> | void;
 }
 
-export function MangaProviderSwitcher({
+export function MangaProviderSwitcher(props: MangaProviderSwitcherProps) {
+  return (
+    <LocaleScope>
+      <LocalizedMangaProviderSwitcher {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedMangaProviderSwitcher({
   mappings,
   defaultMappingId,
   activeMappingId,
@@ -33,6 +43,7 @@ export function MangaProviderSwitcher({
   onSetPreferred,
   onUnmergeMapping,
 }: MangaProviderSwitcherProps) {
+  const { t } = useLingui();
   const unreachable = useProviderUnreachableMap();
   /**
    * A switch is a user's save: the caller's mutation reports a failure with its
@@ -43,11 +54,20 @@ export function MangaProviderSwitcher({
   }
 
   return (
-    <section aria-label="Providers" aria-busy={isPending} className="flex flex-col gap-3">
-      <h2 className="type-heading">Providers</h2>
+    <section
+      aria-label={t({ id: 'detail.providers.title', message: 'Providers' })}
+      aria-busy={isPending}
+      className="flex flex-col gap-3"
+    >
+      <h2 className="type-heading">{t({ id: 'detail.providers.title', message: 'Providers' })}</h2>
 
       {mappings.length === 0 ? (
-        <EmptyNote>No provider source is attached to this title.</EmptyNote>
+        <EmptyNote>
+          {t({
+            id: 'detail.providers.empty',
+            message: 'No provider source is attached to this title.',
+          })}
+        </EmptyNote>
       ) : (
         // One surface for the whole group and a hairline between providers: a bordered tile per
         // provider put a box inside a box for the common single-provider title.
@@ -66,14 +86,31 @@ export function MangaProviderSwitcher({
                   <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="min-w-0 font-medium break-words">{name}</span>
-                      {isDefault ? <Badge variant="secondary">Default</Badge> : null}
-                      {isPreferred ? <Badge variant="outline">Chapter source</Badge> : null}
-                      {isActive ? <Badge>Viewing</Badge> : null}
+                      {isDefault ? (
+                        <Badge variant="secondary">
+                          {t({ id: 'detail.providers.default', message: 'Default' })}
+                        </Badge>
+                      ) : null}
+                      {isPreferred ? (
+                        <Badge variant="outline">
+                          {t({ id: 'detail.providers.chapterSource', message: 'Chapter source' })}
+                        </Badge>
+                      ) : null}
+                      {isActive ? (
+                        <Badge>{t({ id: 'detail.providers.viewing', message: 'Viewing' })}</Badge>
+                      ) : null}
                       {failure === undefined ? null : (
                         <output
-                          aria-label={`${name} unreachable: ${networkCausePhrase(failure.cause)}`}
+                          aria-label={t({
+                            id: 'detail.providers.unreachableAria',
+                            comment:
+                              'Accessible name of an unreachable provider output; provider name and cause phrase follow.',
+                            message: `${name} unreachable: ${networkCausePhrase(failure.cause)}`,
+                          })}
                         >
-                          <Badge variant="destructive">Unreachable</Badge>
+                          <Badge variant="destructive">
+                            {t({ id: 'detail.providers.unreachable', message: 'Unreachable' })}
+                          </Badge>
                         </output>
                       )}
                     </div>
@@ -81,7 +118,9 @@ export function MangaProviderSwitcher({
                       title, so it stays, labelled as what it is and clipped to the row. The
                       provider id stays out of the UI because it is an implementation token. */}
                     <p className="flex min-w-0 gap-1 text-xs text-muted-foreground">
-                      <span className="shrink-0">Source ID</span>
+                      <span className="shrink-0">
+                        {t({ id: 'detail.providers.sourceId', message: 'Source ID' })}
+                      </span>
                       <span className="truncate font-mono" title={mapping.providerMangaId}>
                         {mapping.providerMangaId}
                       </span>
@@ -97,7 +136,7 @@ export function MangaProviderSwitcher({
                         disabled={isPending}
                         onClick={() => run(() => onSelectMapping(mapping.id))}
                       >
-                        View chapters
+                        {t({ id: 'detail.providers.viewChapters', message: 'View chapters' })}
                       </Button>
                     ) : null}
                     {!isDefault && onSetDefault !== undefined ? (
@@ -108,7 +147,7 @@ export function MangaProviderSwitcher({
                         disabled={isPending}
                         onClick={() => run(() => onSetDefault(mapping.id))}
                       >
-                        Set default
+                        {t({ id: 'detail.providers.setDefault', message: 'Set default' })}
                       </Button>
                     ) : null}
                     {!isPreferred && onSetPreferred !== undefined ? (
@@ -119,7 +158,7 @@ export function MangaProviderSwitcher({
                         disabled={isPending}
                         onClick={() => run(() => onSetPreferred(mapping.id))}
                       >
-                        Use for chapters
+                        {t({ id: 'detail.providers.useForChapters', message: 'Use for chapters' })}
                       </Button>
                     ) : null}
                     {mappings.length > 1 && onUnmergeMapping !== undefined ? (
@@ -130,7 +169,7 @@ export function MangaProviderSwitcher({
                         disabled={isPending}
                         onClick={() => run(() => onUnmergeMapping(mapping.id))}
                       >
-                        Split title
+                        {t({ id: 'detail.providers.split', message: 'Split title' })}
                       </Button>
                     ) : null}
                   </div>

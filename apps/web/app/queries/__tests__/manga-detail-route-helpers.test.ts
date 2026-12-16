@@ -615,21 +615,23 @@ describe('related-title gates and keys', () => {
 
 describe('error message helpers', () => {
   it('queryErrorMessage is undefined without an error and classified text with one', () => {
-    expect(queryErrorMessage(null)).toBeUndefined();
-    expect(queryErrorMessage(undefined)).toBeUndefined();
-    expect(queryErrorMessage(new UserFacingError('Source exploded.'))).toBe('Source exploded.');
+    expect(queryErrorMessage(null, 'The provider request failed.')).toBeUndefined();
+    expect(queryErrorMessage(undefined, 'The provider request failed.')).toBeUndefined();
+    expect(queryErrorMessage(new UserFacingError('Source exploded.'), 'Fallback.')).toBe(
+      'Source exploded.',
+    );
+    expect(queryErrorMessage(new Error('boom'), 'Fallback.')).toBe('Fallback.');
   });
 
   it('sourceLoadError stays silent until failure, and not-found becomes the not-found page', () => {
     const failure = new UserFacingError('Source exploded.');
-    expect(sourceLoadError(false, failure)).toBeUndefined();
+    const fallback = 'This title could not be loaded from its source. Try again.';
+    expect(sourceLoadError(false, failure, fallback)).toBeUndefined();
     expect(
-      sourceLoadError(true, new UserFacingError('No such title.', { kind: 'not-found' })),
+      sourceLoadError(true, new UserFacingError('No such title.', { kind: 'not-found' }), fallback),
     ).toBeUndefined();
-    expect(sourceLoadError(true, failure)).toBe('Source exploded.');
-    expect(sourceLoadError(true, new Error('boom'))).toBe(
-      'This title could not be loaded from its source. Try again.',
-    );
+    expect(sourceLoadError(true, failure, fallback)).toBe('Source exploded.');
+    expect(sourceLoadError(true, new Error('boom'), fallback)).toBe(fallback);
   });
 });
 
@@ -651,6 +653,7 @@ describe('pickRelatedProps', () => {
       canRelate: false,
       recommendations: query(),
       relatedTitles: query(),
+      fallbackMessage: 'The provider request failed.',
     });
     expect(props).toEqual({});
     expect(props).not.toHaveProperty('recommendations');
@@ -665,6 +668,7 @@ describe('pickRelatedProps', () => {
       canRelate: true,
       recommendations,
       relatedTitles,
+      fallbackMessage: 'The provider request failed.',
     });
 
     expect(props.recommendations?.items).toEqual([identity]);
@@ -681,6 +685,7 @@ describe('pickRelatedProps', () => {
       canRelate: false,
       recommendations: query({ isLoading: true }),
       relatedTitles: query(),
+      fallbackMessage: 'The provider request failed.',
     });
 
     expect(props.recommendations?.isLoading).toBe(true);
@@ -695,6 +700,7 @@ describe('pickRelatedProps', () => {
       relatedTitles: query({
         error: new UserFacingError('Related exploded.'),
       }),
+      fallbackMessage: 'The provider request failed.',
     });
 
     expect(props.relatedTitles?.error).toBe('Related exploded.');

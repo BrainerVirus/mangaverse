@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro';
 import { useState } from 'react';
 import type { UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import type { ProviderMappingId } from '@app/shared';
@@ -10,6 +11,7 @@ export interface UseUnmergeRequestInput {
 
 /** Preview + confirm state for splitting one provider source out of a title. */
 export function useUnmergeRequest({ loadPreview, onUnmerge }: UseUnmergeRequestInput) {
+  const { t } = useLingui();
   const [openMappingId, setOpenMappingId] = useState<ProviderMappingId | undefined>();
   const [preview, setPreview] = useState<UnmergeMappingPreview | undefined>();
   const [isLoading, setIsLoading] = useState(false);
@@ -20,7 +22,7 @@ export function useUnmergeRequest({ loadPreview, onUnmerge }: UseUnmergeRequestI
     setPreview(undefined);
     setError(undefined);
     if (loadPreview === undefined) {
-      setError('Split preview is unavailable.');
+      setError(t({ id: 'detail.unmerge.unavailable', message: 'Split preview is unavailable.' }));
       return;
     }
     setIsLoading(true);
@@ -28,12 +30,25 @@ export function useUnmergeRequest({ loadPreview, onUnmerge }: UseUnmergeRequestI
     try {
       const loaded = await loadPreview(mappingId);
       if (loaded === undefined) {
-        setError('That provider source no longer exists.');
+        setError(
+          t({
+            id: 'detail.unmerge.missing',
+            message: 'That provider source no longer exists.',
+          }),
+        );
         return;
       }
       setPreview(loaded);
     } catch (caught) {
-      setError(userFailureMessage(caught, 'Could not build the split preview.'));
+      setError(
+        userFailureMessage(
+          caught,
+          t({
+            id: 'detail.unmerge.previewError',
+            message: 'Could not build the split preview.',
+          }),
+        ),
+      );
     } finally {
       setIsLoading(false);
     }

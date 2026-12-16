@@ -1,5 +1,9 @@
+import type { I18n } from '@lingui/core';
+import { msg, plural } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { compareCategories } from '@/i18n/formatters';
 import { formatters } from '@/i18n/formatters';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { ReactNode } from 'react';
 import {
   ActionBar,
@@ -53,10 +57,7 @@ import {
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
 import { getDefaultProviderId, useCoverObjectUrl } from '@app/cache';
 import {
-  LIBRARY_STATUS_OPTIONS,
   getMangaCoverUrl,
-  libraryStatusLabel,
-  mangaStatusLabel,
   normalizeChapterLanguage,
   normalizeContentLanguages,
   providerDisplayName,
@@ -70,11 +71,13 @@ import {
   type MangaId,
   type MangaIdentity,
   type MangaProviderMapping,
+  type MangaStatus,
   type ProviderMappingId,
   type TrackingLink,
 } from '@app/shared';
 import { chaptersForMapping } from '../chapter-list.js';
 import { userFailureMessage } from '../failure-message.js';
+import { LIBRARY_STATUS_ENTRIES, localizeLibraryStatus } from '../status-labels.js';
 import type { ChapterWindowProps, MangaDetailData } from '../types.js';
 import type {
   ChapterDownloadState,
@@ -164,9 +167,48 @@ function formatDate(iso: string): string {
   return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
 }
 
-/** Stored enums (`ongoing`, `suggestive`) read as sentence labels, not raw data. */
-function sentenceLabel(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
+/** Localized provider-status badge copy keyed by the stored enum, never its label text. */
+function mangaStatusDisplay(status: MangaStatus, i18n: I18n): string | undefined {
+  switch (status) {
+    case 'ongoing':
+      return i18n._(msg({ id: 'detail.status.ongoing', message: 'Ongoing' }));
+    case 'completed':
+      return i18n._(msg({ id: 'detail.status.completed', message: 'Completed' }));
+    case 'hiatus':
+      return i18n._(msg({ id: 'detail.status.hiatus', message: 'Hiatus' }));
+    case 'cancelled':
+      return i18n._(msg({ id: 'detail.status.cancelled', message: 'Cancelled' }));
+    default:
+      return undefined;
+  }
+}
+
+interface DetailRating {
+  readonly label: string;
+  readonly explicit: boolean;
+}
+
+/** Localized content-rating copy keyed by the stored rating, never its label text. */
+function detailRating(rating: string, i18n: I18n): DetailRating | undefined {
+  switch (rating) {
+    case 'suggestive':
+      return {
+        label: i18n._(msg({ id: 'mangaCard.rating.suggestive', message: 'Suggestive' })),
+        explicit: false,
+      };
+    case 'mature':
+      return {
+        label: i18n._(msg({ id: 'mangaCard.rating.mature', message: 'Mature' })),
+        explicit: false,
+      };
+    case 'explicit':
+      return {
+        label: i18n._(msg({ id: 'mangaCard.rating.explicit', message: 'Explicit' })),
+        explicit: true,
+      };
+    default:
+      return undefined;
+  }
 }
 
 function formatPeople(names: readonly { name: string }[]): string | undefined {
@@ -187,6 +229,7 @@ function CategoryEditor({
   disabled,
   onChange,
 }: CategoryEditorProps) {
+  const { t } = useLingui();
   const [error, setError] = useStateReducer<string | undefined, string | undefined>(
     (_, next) => next,
     undefined,
@@ -202,13 +245,23 @@ function CategoryEditor({
     setError(undefined);
     // Keep the editor open and the current selection unchanged when the write fails.
     void Promise.resolve(onChange(next)).catch((caught: unknown) => {
-      setError(userFailureMessage(caught, 'Could not update categories.'));
+      setError(
+        userFailureMessage(
+          caught,
+          t({ id: 'detail.categoriesUpdateError', message: 'Could not update categories.' }),
+        ),
+      );
     });
   }
 
   return (
-    <fieldset className="flex flex-col gap-2" aria-label="Categories">
-      <legend className="text-sm font-medium text-muted-foreground">Categories</legend>
+    <fieldset
+      className="flex flex-col gap-2"
+      aria-label={t({ id: 'library.categories', message: 'Categories' })}
+    >
+      <legend className="text-sm font-medium text-muted-foreground">
+        {t({ id: 'library.categories', message: 'Categories' })}
+      </legend>
       <div className="flex flex-wrap gap-2">
         {ordered.map((category) => {
           const selected = selectedSet.has(category.id);
@@ -244,23 +297,25 @@ interface LibraryStatusPickerProps {
 
 /** Quick status change on the title itself; the library grid also supports it in bulk. */
 function LibraryStatusPicker({ status, disabled, onChange }: LibraryStatusPickerProps) {
+  const { t, i18n } = useLingui();
+  const label = t({ id: 'detail.readingStatus', message: 'Reading status' });
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-sm font-medium text-muted-foreground">Reading status</span>
+      <span className="text-sm font-medium text-muted-foreground">{label}</span>
       <Select
         value={status}
         onValueChange={(value) => {
-          const next = LIBRARY_STATUS_OPTIONS.find((option) => option.value === value);
+          const next = LIBRARY_STATUS_ENTRIES.find((option) => option.value === value);
           if (next !== undefined) onChange(next.value);
         }}
       >
-        <SelectTrigger className="h-9 w-40" aria-label="Reading status" disabled={disabled}>
-          <SelectValue placeholder={libraryStatusLabel(status)} />
+        <SelectTrigger className="h-9 w-40" aria-label={label} disabled={disabled}>
+          <SelectValue placeholder={localizeLibraryStatus(i18n, status)} />
         </SelectTrigger>
         <SelectContent>
-          {LIBRARY_STATUS_OPTIONS.map((option) => (
+          {LIBRARY_STATUS_ENTRIES.map((option) => (
             <SelectItem key={option.value} value={option.value}>
-              {option.label}
+              {i18n._(option.label)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -287,22 +342,31 @@ function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
  * provider re-check bumps `updatedAt` on unchanged chapters too.
  */
 function ReadingFacts({ entry, chapters }: ReadingFactsProps) {
+  const { t, i18n } = useLingui();
   const lastRead = chapters.find((chapter) => chapter.id === entry.lastReadChapterId);
   const newest = latestChapter(chapters);
   const updatedAt = newest?.publishedAt ?? newest?.createdAt;
 
   return (
-    <FactList aria-label="Reading progress">
-      <DesignFact term="Unread">
-        {entry.unreadCount === 1 ? '1 chapter' : `${entry.unreadCount} chapters`}
+    <FactList aria-label={t({ id: 'detail.readingProgress', message: 'Reading progress' })}>
+      <DesignFact term={t({ id: 'detail.fact.unread', message: 'Unread' })}>
+        {t({
+          id: 'detail.chapterCount',
+          comment: 'Unread chapter count in the title progress facts.',
+          message: plural(entry.unreadCount, { one: '# chapter', other: '# chapters' }),
+        })}
       </DesignFact>
-      <DesignFact term="Last read">{lastRead?.title ?? 'Not started'}</DesignFact>
+      <DesignFact term={t({ id: 'detail.fact.lastRead', message: 'Last read' })}>
+        {lastRead?.title ?? t({ id: 'detail.notStarted', message: 'Not started' })}
+      </DesignFact>
       {updatedAt !== undefined ? (
-        <DesignFact term="Last updated">
+        <DesignFact term={t({ id: 'detail.fact.lastUpdated', message: 'Last updated' })}>
           <time dateTime={updatedAt}>{formatDate(updatedAt)}</time>
         </DesignFact>
       ) : null}
-      <DesignFact term="Status">{libraryStatusLabel(entry.status)}</DesignFact>
+      <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>
+        {localizeLibraryStatus(i18n, entry.status)}
+      </DesignFact>
     </FactList>
   );
 }
@@ -317,9 +381,12 @@ function httpUrl(value: string): string | undefined {
 }
 
 function TrackingLinks({ links }: { links: readonly TrackingLink[] }) {
+  const { t } = useLingui();
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="font-medium text-muted-foreground">Tracking</dt>
+      <dt className="font-medium text-muted-foreground">
+        {t({ id: 'detail.fact.tracking', message: 'Tracking' })}
+      </dt>
       <dd className="min-w-0">
         <ul className="flex flex-col gap-1">
           {links.map((link) => {
@@ -346,7 +413,8 @@ function TrackingLinks({ links }: { links: readonly TrackingLink[] }) {
                 )}
                 {link.lastSyncedAt !== undefined ? (
                   <span className="text-xs text-muted-foreground">
-                    synced <time dateTime={link.lastSyncedAt}>{formatDate(link.lastSyncedAt)}</time>
+                    {t({ id: 'detail.tracking.synced', message: 'synced' })}{' '}
+                    <time dateTime={link.lastSyncedAt}>{formatDate(link.lastSyncedAt)}</time>
                   </span>
                 ) : null}
               </li>
@@ -358,13 +426,9 @@ function TrackingLinks({ links }: { links: readonly TrackingLink[] }) {
   );
 }
 
-/** The caution glyph per rating, the same mapping MangaCard's meta row uses. */
-function ratingIcon(rating: string): ReactNode {
-  return rating.toLowerCase() === 'explicit' ? (
-    <ShieldAlert aria-hidden="true" />
-  ) : (
-    <EyeOff aria-hidden="true" />
-  );
+/** The caution glyph per rating, keyed by the stored rating rather than its label text. */
+function ratingIcon(explicit: boolean): ReactNode {
+  return explicit ? <ShieldAlert aria-hidden="true" /> : <EyeOff aria-hidden="true" />;
 }
 
 function MangaSummaryHeader({
@@ -378,22 +442,18 @@ function MangaSummaryHeader({
   sourceName: string | undefined;
   onBack: (() => void) | undefined;
 }) {
+  const { t, i18n } = useLingui();
   // `unknown` is the absence of a provider status, so it gets no text.
-  const statusLabel = mangaStatusLabel(manga.status);
-  const sourceLine = [sourceName, statusLabel && sentenceLabel(statusLabel)]
-    .filter(Boolean)
-    .join(' · ');
-  const rating =
-    manga.contentRating === 'safe' || manga.contentRating === 'unknown'
-      ? undefined
-      : sentenceLabel(manga.contentRating);
+  const statusLabel = mangaStatusDisplay(manga.status, i18n);
+  const sourceLine = [sourceName, statusLabel].filter(Boolean).join(' · ');
+  const rating = detailRating(manga.contentRating, i18n);
 
   return (
     <div data-page-header className="flex min-w-0 flex-col gap-2">
       {onBack !== undefined ? (
         <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}>
           <ArrowLeft aria-hidden className="size-4" />
-          Back
+          {t({ id: 'setup.back', message: 'Back' })}
         </Button>
       ) : null}
       <h1 className="type-title break-words">{manga.canonicalTitle}</h1>
@@ -404,10 +464,12 @@ function MangaSummaryHeader({
       ) : null}
       {sourceLine !== '' ? <p className="text-sm text-muted-foreground">{sourceLine}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
-        {inLibrary ? <Badge variant="outline">In library</Badge> : null}
+        {inLibrary ? (
+          <Badge variant="outline">{t({ id: 'discover.inLibrary', message: 'In library' })}</Badge>
+        ) : null}
         {rating !== undefined ? (
-          <Badge variant="caution" icon={ratingIcon(manga.contentRating)}>
-            {rating}
+          <Badge variant="caution" icon={ratingIcon(rating.explicit)}>
+            {rating.label}
           </Badge>
         ) : null}
       </div>
@@ -441,12 +503,21 @@ function MangaFactRows({
   artists: string | undefined;
   sourceName: string | undefined;
 }) {
+  const { t } = useLingui();
   if (!hasMangaFacts(manga, authors, artists, sourceName)) return null;
   return (
-    <FactList aria-label="Manga facts">
-      {authors !== undefined ? <DesignFact term="Author">{authors}</DesignFact> : null}
-      {artists !== undefined ? <DesignFact term="Artist">{artists}</DesignFact> : null}
-      {sourceName !== undefined ? <DesignFact term="Source">{sourceName}</DesignFact> : null}
+    <FactList aria-label={t({ id: 'detail.factsLabel', message: 'Manga facts' })}>
+      {authors !== undefined ? (
+        <DesignFact term={t({ id: 'detail.fact.author', message: 'Author' })}>{authors}</DesignFact>
+      ) : null}
+      {artists !== undefined ? (
+        <DesignFact term={t({ id: 'detail.fact.artist', message: 'Artist' })}>{artists}</DesignFact>
+      ) : null}
+      {sourceName !== undefined ? (
+        <DesignFact term={t({ id: 'detail.fact.source', message: 'Source' })}>
+          {sourceName}
+        </DesignFact>
+      ) : null}
       {manga.trackingLinks !== undefined && manga.trackingLinks.length > 0 ? (
         <TrackingLinks links={manga.trackingLinks} />
       ) : null}
@@ -497,9 +568,6 @@ function MangaFacts({
     </>
   );
 }
-
-/** A title with no mapping has nothing for the migration page to bind, so it is not a no-op. */
-const MIGRATION_UNAVAILABLE_REASON = 'This title has no provider mapping to migrate from.';
 
 interface MangaDetailView {
   readonly data: MangaDetailData;
@@ -788,14 +856,10 @@ function MangaRelatedSections({
   return (
     <>
       {recommendations === undefined ? null : (
-        <MangaRelatedTitles
-          heading="Recommendations"
-          {...recommendations}
-          onOpenManga={openManga}
-        />
+        <MangaRelatedTitles kind="recommendations" {...recommendations} onOpenManga={openManga} />
       )}
       {relatedTitles === undefined ? null : (
-        <MangaRelatedTitles heading="Related titles" {...relatedTitles} onOpenManga={openManga} />
+        <MangaRelatedTitles kind="related" {...relatedTitles} onOpenManga={openManga} />
       )}
     </>
   );
@@ -822,14 +886,24 @@ function DetailTabs({
   readonly canUnmerge: boolean;
   onRequestUnmerge: (mappingId: ProviderMappingId) => void;
 }) {
+  const { t } = useLingui();
   return (
     <Tabs defaultValue="chapters" className="flex min-w-0 flex-col">
       <div className="sticky top-0 z-20 bg-background py-2">
-        <TabsList aria-label="Manga details" overflow="scroll">
-          <TabsTrigger value="chapters">Chapters</TabsTrigger>
-          <TabsTrigger value="about">About</TabsTrigger>
-          <TabsTrigger value="sources">Sources</TabsTrigger>
-          <TabsTrigger value="related">Related</TabsTrigger>
+        <TabsList
+          aria-label={t({ id: 'detail.label', message: 'Manga details' })}
+          overflow="scroll"
+        >
+          <TabsTrigger value="chapters">
+            {t({ id: 'chapters.title', message: 'Chapters' })}
+          </TabsTrigger>
+          <TabsTrigger value="about">{t({ id: 'detail.tab.about', message: 'About' })}</TabsTrigger>
+          <TabsTrigger value="sources">
+            {t({ id: 'detail.tab.sources', message: 'Sources' })}
+          </TabsTrigger>
+          <TabsTrigger value="related">
+            {t({ id: 'detail.tab.related', message: 'Related' })}
+          </TabsTrigger>
         </TabsList>
       </div>
       <TabsContent value="chapters" className="min-w-0">
@@ -1032,6 +1106,7 @@ function stickyDownloadAction(
   downloads: readonly ChapterDownloadState[] | undefined,
   onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined,
   isPending: boolean,
+  i18n: I18n,
 ): ReactNode {
   if (onDownloadCommand === undefined) return null;
   const state = downloads?.find((entry) => entry.chapterId === chapter.id);
@@ -1043,10 +1118,31 @@ function stickyDownloadAction(
         : 'download';
   const label =
     command === 'remove'
-      ? `Remove download: chapter ${chapter.index}`
+      ? i18n._(
+          msg({
+            id: 'detail.download.remove',
+            comment:
+              'Accessible name of the sticky download action that removes a stored chapter; chapter number follows.',
+            message: `Remove download: chapter ${chapter.index}`,
+          }),
+        )
       : command === 'cancel'
-        ? `Cancel download: chapter ${chapter.index}`
-        : `Download chapter ${chapter.index}`;
+        ? i18n._(
+            msg({
+              id: 'detail.download.cancel',
+              comment:
+                'Accessible name of the sticky download action that cancels a chapter download; chapter number follows.',
+              message: `Cancel download: chapter ${chapter.index}`,
+            }),
+          )
+        : i18n._(
+            msg({
+              id: 'detail.download.download',
+              comment:
+                'Accessible name of the sticky download action for a chapter; chapter number follows.',
+              message: `Download chapter ${chapter.index}`,
+            }),
+          );
   const Icon = command === 'remove' ? Trash2 : command === 'cancel' ? X : Download;
   return (
     <ActionBarButton
@@ -1069,6 +1165,7 @@ function stickyDownloadAction(
 function buildDetailMenuItems(
   props: MangaDetailPageProps,
   view: MangaDetailView,
+  i18n: I18n,
 ): readonly ActionMenuEntry[] {
   const entry = view.data.libraryEntry;
   const isLibraryPending = props.isLibraryActionPending ?? false;
@@ -1076,17 +1173,19 @@ function buildDetailMenuItems(
   if (entry !== undefined && props.onToggleFavorite !== undefined) {
     items.push({
       value: 'favorite',
-      label: entry.favorite ? 'Remove favorite' : 'Favorite',
+      label: entry.favorite
+        ? i18n._(msg({ id: 'detail.removeFavorite', message: 'Remove favorite' }))
+        : i18n._(msg({ id: 'library.favorite', message: 'Favorite' })),
       icon: <Heart className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />,
       disabled: isLibraryPending,
     });
   }
   if (entry !== undefined && props.onStatusChange !== undefined) {
     items.push({ type: 'separator' });
-    for (const option of LIBRARY_STATUS_OPTIONS) {
+    for (const option of LIBRARY_STATUS_ENTRIES) {
       items.push({
         value: `status:${option.value}`,
-        label: option.label,
+        label: i18n._(option.label),
         ...(option.value === entry.status ? { icon: <Check className="size-4" /> } : {}),
         disabled: isLibraryPending,
       });
@@ -1095,7 +1194,7 @@ function buildDetailMenuItems(
   if (props.onOpenMigration !== undefined) {
     items.push({
       value: 'migrate',
-      label: 'Migrate',
+      label: i18n._(msg({ id: 'detail.menu.migrate', message: 'Migrate' })),
       icon: <ArrowRightLeft className="size-4" />,
       ...(view.activeMapping === undefined ? { disabled: true } : {}),
     });
@@ -1103,21 +1202,24 @@ function buildDetailMenuItems(
   if (view.activeMapping !== undefined && props.onOpenProviderSettings !== undefined) {
     items.push({
       value: 'provider-settings',
-      label: 'Provider settings',
+      label: i18n._(msg({ id: 'detail.menu.providerSettings', message: 'Provider settings' })),
       icon: <Settings className="size-4" />,
     });
   }
   if (props.onOpenReaderSettings !== undefined) {
     items.push({
       value: 'reader-settings',
-      label: 'Reader settings',
+      label: i18n._(msg({ id: 'detail.menu.readerSettings', message: 'Reader settings' })),
       icon: <SlidersHorizontal className="size-4" />,
     });
   }
   if (props.onSetCoverImageUrl !== undefined) {
     items.push({
       value: 'custom-cover',
-      label: view.customCoverUrl === undefined ? 'Custom cover' : 'Change cover',
+      label:
+        view.customCoverUrl === undefined
+          ? i18n._(msg({ id: 'detail.customCover', message: 'Custom cover' }))
+          : i18n._(msg({ id: 'detail.changeCover', message: 'Change cover' })),
       icon: <Image className="size-4" />,
       disabled: props.isCoverActionPending ?? false,
     });
@@ -1126,7 +1228,7 @@ function buildDetailMenuItems(
     items.push({ type: 'separator' });
     items.push({
       value: 'remove',
-      label: 'Remove from library',
+      label: i18n._(msg({ id: 'mangaCard.removeFromLibrary', message: 'Remove from library' })),
       icon: <Trash2 className="size-4" />,
       destructive: true,
       disabled: isLibraryPending,
@@ -1170,6 +1272,7 @@ function ContinueAction({
   readonly onOpenChapter: (chapterId: ChapterId) => void;
   readonly setNode: (node: HTMLDivElement | null) => void;
 }) {
+  const { t } = useLingui();
   if (chapter === undefined) return null;
   return (
     <div ref={setNode} data-detail-reading-action="" className="flex min-w-0 flex-1 @2xl:flex-none">
@@ -1179,7 +1282,13 @@ function ContinueAction({
         onClick={() => onOpenChapter(chapter.id)}
       >
         <Play aria-hidden className="size-4" />
-        {isContinue ? `Continue Ch. ${chapter.index}` : 'Start reading'}
+        {isContinue
+          ? t({
+              id: 'detail.continueChapter',
+              comment: 'Continue reading button; chapter number follows Ch.',
+              message: `Continue Ch. ${chapter.index}`,
+            })
+          : t({ id: 'detail.startReading', message: 'Start reading' })}
       </Button>
     </div>
   );
@@ -1197,12 +1306,13 @@ function LibraryToggleAction({
   readonly onToggleFavorite: (() => void) | undefined;
   readonly disabled: boolean;
 }) {
+  const { t } = useLingui();
   if (entry === undefined) {
     if (onAddToLibrary === undefined) return null;
     return (
       <Button type="button" variant="outline" disabled={disabled} onClick={onAddToLibrary}>
         <Library aria-hidden className="size-4" />
-        Add to library
+        {t({ id: 'discover.addToLibrary', message: 'Add to library' })}
       </Button>
     );
   }
@@ -1216,7 +1326,9 @@ function LibraryToggleAction({
       onClick={onToggleFavorite}
     >
       <Heart aria-hidden className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />
-      {entry.favorite ? 'Favorited' : 'Favorite'}
+      {entry.favorite
+        ? t({ id: 'detail.favorited', message: 'Favorited' })
+        : t({ id: 'library.favorite', message: 'Favorite' })}
     </Button>
   );
 }
@@ -1230,19 +1342,32 @@ function DetailOverflowMenu({
   readonly title: string;
   readonly onAction: (action: string) => void;
 }) {
+  const { t } = useLingui();
   if (items.length === 0) return null;
   return (
     <ActionMenu
       items={items}
-      label={`Actions for ${title}`}
-      description={`Manage ${title}.`}
+      label={t({
+        id: 'detail.actionsFor',
+        comment: 'Accessible name of the title actions menu; title follows.',
+        message: `Actions for ${title}`,
+      })}
+      description={t({
+        id: 'detail.manageTitle',
+        comment: 'Title actions menu description; title follows.',
+        message: `Manage ${title}.`,
+      })}
       onAction={onAction}
       trigger={
         <Button
           type="button"
           variant="outline"
           size="icon"
-          aria-label={`More actions for ${title}`}
+          aria-label={t({
+            id: 'detail.moreActions',
+            comment: 'More actions button accessible name; title follows.',
+            message: `More actions for ${title}`,
+          })}
         >
           <MoreHorizontal aria-hidden />
         </Button>
@@ -1265,6 +1390,7 @@ function DetailPrimaryActions({
   readonly onMenuAction: (action: string) => void;
   readonly setHeroCtaNode: (node: HTMLDivElement | null) => void;
 }) {
+  const { t } = useLingui();
   return (
     <div
       data-detail-actions=""
@@ -1284,7 +1410,12 @@ function DetailPrimaryActions({
         disabled={props.isLibraryActionPending ?? false}
       />
       {props.onOpenMigration !== undefined && view.activeMapping === undefined ? (
-        <p className="sr-only">{MIGRATION_UNAVAILABLE_REASON}</p>
+        <p className="sr-only">
+          {t({
+            id: 'detail.migrationUnavailable',
+            message: 'This title has no provider mapping to migrate from.',
+          })}
+        </p>
       ) : null}
       <DetailOverflowMenu
         items={menuItems}
@@ -1311,32 +1442,40 @@ function StickyContinueCta({
   readonly view: MangaDetailView;
   readonly open: boolean;
 }) {
+  const { t, i18n } = useLingui();
   const [everOpened, setEverOpened] = useStateReducer<boolean, boolean>((_, next) => next, false);
   if (open && !everOpened) setEverOpened(true);
   const chapter = view.continueChapter;
   if (chapter === undefined || (!open && !everOpened)) return null;
   const isContinue = view.lastReadChapter !== undefined;
+  const label = t({ id: 'detail.continueReading', message: 'Continue reading' });
   return (
-    <ActionBar
-      label="Continue reading"
-      placement="bottom-floating"
-      open={open}
-      data-detail-sticky-cta
-    >
-      <ActionBarGroup label="Continue reading" className="flex-1">
+    <ActionBar label={label} placement="bottom-floating" open={open} data-detail-sticky-cta>
+      <ActionBarGroup label={label} className="flex-1">
         <ActionBarButton
           variant="default"
           className="flex-1"
           onClick={() => props.onOpenChapter(chapter.id)}
         >
           <Play aria-hidden className="size-4" />
-          {isContinue ? `Continue · Ch. ${chapter.index}` : `Start reading · Ch. ${chapter.index}`}
+          {isContinue
+            ? t({
+                id: 'detail.continueSticky',
+                comment: 'Sticky continue button; chapter number follows Ch.',
+                message: `Continue · Ch. ${chapter.index}`,
+              })
+            : t({
+                id: 'detail.startSticky',
+                comment: 'Sticky start-reading button; chapter number follows Ch.',
+                message: `Start reading · Ch. ${chapter.index}`,
+              })}
         </ActionBarButton>
         {stickyDownloadAction(
           chapter,
           props.downloads,
           props.onDownloadCommand,
           props.isDownloadPending ?? false,
+          i18n,
         )}
       </ActionBarGroup>
     </ActionBar>
@@ -1344,6 +1483,7 @@ function StickyContinueCta({
 }
 
 function MangaDetailContent(props: MangaDetailPageProps & { readonly data: MangaDetailData }) {
+  const { t, i18n } = useLingui();
   const [viewedMappingId, setViewedMappingId] = useStateReducer<
     ProviderMappingId | null,
     ProviderMappingId | null
@@ -1427,7 +1567,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     { dependencies: [heroCtaNode, continueChapterId] },
   );
 
-  const menuItems = buildDetailMenuItems(props, view);
+  const menuItems = buildDetailMenuItems(props, view, i18n);
   const runMenuAction = (action: string): void =>
     runDetailMenuAction(action, {
       props,
@@ -1443,7 +1583,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   return (
     <section
       ref={morphRef}
-      aria-label="Manga details"
+      aria-label={t({ id: 'detail.label', message: 'Manga details' })}
       className={cn('@container flex flex-col gap-4', continueChapter !== undefined && 'pb-24')}
     >
       <MangaDetailHeader view={view} providerLabels={props.providerLabels} onBack={props.onBack} />
@@ -1507,8 +1647,13 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
  * both states, so it never moves when the title arrives.
  */
 function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefined }) {
+  const { t } = useLingui();
   return (
-    <section aria-label="Manga details" aria-busy="true" className="@container flex flex-col gap-4">
+    <section
+      aria-label={t({ id: 'detail.label', message: 'Manga details' })}
+      aria-busy="true"
+      className="@container flex flex-col gap-4"
+    >
       <div data-detail-header className="flex flex-row items-start gap-3 @2xl:gap-6">
         <div
           data-detail-cover=""
@@ -1520,7 +1665,7 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
           {onBack !== undefined ? (
             <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}>
               <ArrowLeft aria-hidden />
-              Back
+              {t({ id: 'setup.back', message: 'Back' })}
             </Button>
           ) : null}
           <div className="type-title">
@@ -1545,11 +1690,15 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
 
 /** The page's states before there is a title to show: a failure, or not found. */
 function MangaDetailStatus({ props }: { readonly props: MangaDetailPageProps }) {
+  const { t } = useLingui();
   if (props.isError) {
     return (
       <ErrorState
-        title="Could not load manga"
-        message="Local data failed to load. Try again in a moment."
+        title={t({ id: 'detail.loadError', message: 'Could not load manga' })}
+        message={t({
+          id: 'library.localLoadError',
+          message: 'Local data failed to load. Try again in a moment.',
+        })}
         {...(props.onRetry === undefined ? {} : { onRetry: props.onRetry })}
         {...(props.onBack === undefined ? {} : { onBack: props.onBack })}
       />
@@ -1560,7 +1709,7 @@ function MangaDetailStatus({ props }: { readonly props: MangaDetailPageProps }) 
   if (props.sourceError !== undefined) {
     return (
       <ErrorState
-        title="Could not load this title"
+        title={t({ id: 'detail.loadSourceError', message: 'Could not load this title' })}
         message={props.sourceError}
         {...(props.onRetrySource === undefined ? {} : { onRetry: props.onRetrySource })}
         {...(props.onBack === undefined ? {} : { onBack: props.onBack })}
@@ -1573,12 +1722,26 @@ function MangaDetailStatus({ props }: { readonly props: MangaDetailPageProps }) 
       type="manga-not-found"
       {...(props.onBack === undefined
         ? {}
-        : { action: { label: 'Go Back', onClick: props.onBack } })}
+        : {
+            action: {
+              label: t({ id: 'detail.goBack', message: 'Go Back' }),
+              onClick: props.onBack,
+            },
+          })}
     />
   );
 }
 
 export function MangaDetailPage(props: MangaDetailPageProps) {
+  return (
+    <LocaleScope>
+      <MangaDetailPageContent {...props} />
+    </LocaleScope>
+  );
+}
+
+function MangaDetailPageContent(props: MangaDetailPageProps) {
+  const { t } = useLingui();
   const { data } = props;
   // Every branch keeps the same container, so the content fades in where the skeleton was.
   const revealRef = useSkeletonReveal(props.isLoading);
@@ -1592,7 +1755,7 @@ export function MangaDetailPage(props: MangaDetailPageProps) {
   if (props.isError || data === undefined || data === null) {
     return (
       <PageContainer ref={revealRef}>
-        <section aria-label="Manga details">
+        <section aria-label={t({ id: 'detail.label', message: 'Manga details' })}>
           <MangaDetailStatus props={props} />
         </section>
       </PageContainer>
