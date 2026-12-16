@@ -11581,3 +11581,960 @@ msgstr "Introduce al menos un idioma para una lista de idiomas o elige otra opci
 #: app/features/extensions/extensions-labels.ts:402
 msgid "extensions.settingsForm.validation.badRateLimit"
 msgstr "El límite de peticiones debe ser un número no negativo."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:101
+msgid "error.summary.cause"
+msgstr "Causa"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:95
+msgid "error.summary.cause.blocked"
+msgstr "bloqueado"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:88
+msgid "error.summary.cause.dns"
+msgstr "dns"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:87
+msgid "error.summary.cause.offline"
+msgstr "sin conexión"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:93
+msgid "error.summary.cause.rateLimited"
+msgstr "límite de peticiones"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:90
+msgid "error.summary.cause.refused"
+msgstr "rechazado"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:91
+msgid "error.summary.cause.reset"
+msgstr "conexión reiniciada"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:94
+msgid "error.summary.cause.server"
+msgstr "error del servidor"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:89
+msgid "error.summary.cause.timeout"
+msgstr "tiempo agotado"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:92
+msgid "error.summary.cause.tls"
+msgstr "tls"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:96
+msgid "error.summary.cause.unknown"
+msgstr "desconocido"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:102
+msgid "error.summary.code"
+msgstr "Código"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:103
+msgid "error.summary.status"
+msgstr "Estado"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:104
+msgid "error.summary.unknown"
+msgstr "desconocido"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:282
+msgid "extensions.activity.failure"
+msgstr "La operación del proveedor falló."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:222
+#: app/features/extensions/extensions-data-copy.ts:226
+#: app/features/extensions/extensions-data-copy.ts:230
+msgid "extensions.activity.health"
+msgstr "Comprobación de estado: {passed} correctas, {failed} fallidas, {degraded} degradadas."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:234
+msgid "extensions.activity.installed"
+msgstr "Instalado v{version}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:246
+msgid "extensions.activity.legacyDeclined"
+msgstr "Se mantuvo este proveedor sin verificar por elección explícita."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:250
+msgid "extensions.activity.legacyHeld"
+msgstr "Se puso este proveedor sin verificar en espera hasta reinstalarlo."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:242
+msgid "extensions.activity.uninstalled"
+msgstr "Proveedor desinstalado."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:254
+msgid "extensions.activity.updateCheck.available"
+msgstr "Comprobación de actualización: hay una actualización disponible."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:278
+msgid "extensions.activity.updateCheck.cancelled"
+msgstr "Comprobación de actualización cancelada."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:270
+msgid "extensions.activity.updateCheck.invalid"
+msgstr "Comprobación de actualización: el resultado no es válido."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:274
+msgid "extensions.activity.updateCheck.networkError"
+msgstr "Comprobación de actualización: error de red."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:266
+msgid "extensions.activity.updateCheck.noManifestUrl"
+msgstr "Comprobación de actualización: no hay URL de manifiesto registrada."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:262
+msgid "extensions.activity.updateCheck.older"
+msgstr "Comprobación de actualización: la versión remota es anterior a la instalada."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:258
+msgid "extensions.activity.updateCheck.upToDate"
+msgstr "Comprobación de actualización: el proveedor está actualizado."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:238
+msgid "extensions.activity.updated"
+msgstr "Actualizado a v{version}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:50
+msgid "extensions.capability.auth.library"
+msgstr "Biblioteca remota"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:48
+msgid "extensions.capability.auth.login"
+msgstr "Iniciar sesión"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:49
+msgid "extensions.capability.auth.logout"
+msgstr "Cerrar sesión"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:54
+msgid "extensions.capability.content.nsfw"
+msgstr "Contenido para adultos"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:55
+msgid "extensions.capability.content.ratingFilter"
+msgstr "Filtros de clasificación de contenido"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:59
+msgid "extensions.capability.content.tagFilter"
+msgstr "Filtros de etiquetas"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:10
+msgid "extensions.capability.discovery.advancedSearch"
+msgstr "Búsqueda avanzada"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:22
+msgid "extensions.capability.discovery.browse"
+msgstr "Explorar catálogos"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:14
+msgid "extensions.capability.discovery.latest"
+msgstr "Últimas actualizaciones"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:18
+msgid "extensions.capability.discovery.popular"
+msgstr "Títulos populares"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:9
+msgid "extensions.capability.discovery.search"
+msgstr "Búsqueda"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:63
+msgid "extensions.capability.download.chapters"
+msgstr "Descargas de capítulos"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:67
+msgid "extensions.capability.download.pages"
+msgstr "Descargas de páginas"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:30
+msgid "extensions.capability.metadata.chapters"
+msgstr "Listas de capítulos"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:26
+msgid "extensions.capability.metadata.details"
+msgstr "Detalles de la serie"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:44
+msgid "extensions.capability.metadata.languages"
+msgstr "Idiomas"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:34
+msgid "extensions.capability.metadata.pages"
+msgstr "Imágenes de página"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:35
+msgid "extensions.capability.metadata.recommendations"
+msgstr "Recomendaciones"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:39
+msgid "extensions.capability.metadata.relatedTitles"
+msgstr "Títulos relacionados"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:43
+msgid "extensions.capability.metadata.tags"
+msgstr "Etiquetas"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:84
+msgid "extensions.capability.ops.antiBot"
+msgstr "Medidas antibots"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:79
+msgid "extensions.capability.ops.officialApi"
+msgstr "API oficial"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:83
+msgid "extensions.capability.ops.scraping"
+msgstr "Raspado web"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:75
+msgid "extensions.capability.tracking.link"
+msgstr "Enlaces de seguimiento externos"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:71
+msgid "extensions.capability.tracking.sync"
+msgstr "Sincronización de progreso"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:351
+msgid "extensions.coreError.catalog.artifactDigestMismatch"
+msgstr "El artefacto de la receta no coincide con el resumen del descriptor firmado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:347
+msgid "extensions.coreError.catalog.artifactMismatch"
+msgstr "El documento no coincide con su descriptor firmado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:343
+msgid "extensions.coreError.catalog.artifactRequired"
+msgstr "Un descriptor firmado necesita el artefacto de la receta o su URL."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:331
+msgid "extensions.coreError.catalog.cryptoUnsupported"
+msgstr "Este entorno de ejecución no admite la verificación de claves del editor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:315
+msgid "extensions.coreError.catalog.descriptorExpired"
+msgstr "El descriptor ha caducado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:311
+msgid "extensions.coreError.catalog.descriptorInvalid"
+msgstr "El descriptor firmado no es válido."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:319
+msgid "extensions.coreError.catalog.descriptorNotYetValid"
+msgstr "El descriptor aún no es válido."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:323
+msgid "extensions.coreError.catalog.digestRevoked"
+msgstr "Este resumen del descriptor ha sido revocado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:359
+msgid "extensions.coreError.catalog.hostTooOld"
+msgstr "Este descriptor firmado requiere una versión más reciente de la aplicación."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:355
+msgid "extensions.coreError.catalog.hostVersionInvalid"
+msgstr "La versión de la aplicación no puede verificar la versión mínima de este descriptor firmado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:271
+msgid "extensions.coreError.catalog.keyConflict"
+msgstr "Hay registros en conflicto para un mismo id de clave del editor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:283
+msgid "extensions.coreError.catalog.keyExpired"
+msgstr "La clave del editor ha caducado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:267
+msgid "extensions.coreError.catalog.keyFingerprintMismatch"
+msgstr "La huella confirmada no coincide con la clave del editor presentada."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:279
+msgid "extensions.coreError.catalog.keyNotYetValid"
+msgstr "La clave del editor aún no es válida."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:287
+msgid "extensions.coreError.catalog.keyPublisherMismatch"
+msgstr "La clave de firma no pertenece al editor del descriptor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:263
+msgid "extensions.coreError.catalog.keyRevoked"
+msgstr "La clave del editor ha sido revocada."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:291
+msgid "extensions.coreError.catalog.keyRotationInvalid"
+msgstr "La cadena de rotación de la clave del editor no es válida."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:258
+msgid "extensions.coreError.catalog.keySubstitution"
+msgstr "La clave del editor no coincide con la clave de confianza o fijada. Posible sustitución de clave (ataque de intermediario); la clave se rechazó."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:275
+msgid "extensions.coreError.catalog.keyUnknown"
+msgstr "El id de clave del descriptor no es de confianza."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:245
+msgid "extensions.coreError.catalog.publisherKeyInvalid"
+msgstr "La clave del editor no es válida. Introduce identificadores acotados y base64url canónico para una clave pública Ed25519 de 32 bytes; solo claves públicas."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:250
+msgid "extensions.coreError.catalog.publisherKeyPrivate"
+msgstr "Nunca se aceptan ni se almacenan claves privadas. Introduce solo la clave pública del editor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:254
+msgid "extensions.coreError.catalog.publisherKeyUnknownField"
+msgstr "Solo se aceptan publisherId, keyId y publicKey; los campos desconocidos se rechazan."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:339
+msgid "extensions.coreError.catalog.revisionConflict"
+msgstr "Otro resumen del descriptor ya usa esta revisión."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:335
+msgid "extensions.coreError.catalog.revisionRollback"
+msgstr "Ya se aceptó una revisión más reciente del descriptor para este editor y proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:327
+msgid "extensions.coreError.catalog.signatureInvalid"
+msgstr "La firma del descriptor no es válida para esta clave del editor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:307
+msgid "extensions.coreError.catalog.signatureRequired"
+msgstr "Un descriptor firmado requiere una firma del editor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:295
+msgid "extensions.coreError.catalog.trustRootInvalid"
+msgstr "La raíz de confianza del editor no es válida."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:299
+msgid "extensions.coreError.catalog.trustStateInvalid"
+msgstr "El estado de confianza del catálogo guardado no es válido; las instalaciones firmadas siguen rechazándose."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:303
+msgid "extensions.coreError.catalog.trustStoreFailed"
+msgstr "No se pudo acceder al estado de confianza del catálogo del dispositivo."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:229
+msgid "extensions.coreError.db.staleReview"
+msgstr "El proveedor instalado cambió. Revisa la receta de nuevo antes de instalar."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:15
+msgid "extensions.coreError.fetch.aborted"
+msgstr "No se pudo completar la solicitud: se canceló."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:35
+msgid "extensions.coreError.fetch.bodyTooLarge"
+msgstr "El documento supera los {limit} bytes."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:27
+msgid "extensions.coreError.fetch.codeResponse"
+msgstr "Se rechazó una respuesta que parece código ejecutable."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:19
+msgid "extensions.coreError.fetch.failed"
+msgstr "No se pudo obtener el documento."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:23
+msgid "extensions.coreError.fetch.httpError"
+msgstr "El servidor respondió con HTTP {status}."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:39
+msgid "extensions.coreError.fetch.invalidJson"
+msgstr "La respuesta no es un JSON válido."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:31
+msgid "extensions.coreError.fetch.timeout"
+msgstr "La solicitud agotó el tiempo de espera."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:115
+msgid "extensions.coreError.import.failed"
+msgstr "No se pudieron importar las extensiones."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:119
+msgid "extensions.coreError.import.invalid"
+msgstr "El documento de importación no es válido."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:123
+msgid "extensions.coreError.import.notExtensionList"
+msgstr "Solo una exportación de extensiones puede instalar proveedores."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:131
+msgid "extensions.coreError.import.providerSkipped"
+msgstr "No se pudo revisar el proveedor y se omitirá."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:127
+msgid "extensions.coreError.import.unsupportedVersion"
+msgstr "La versión de la exportación de extensiones debe ser 1 o 2."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:135
+msgid "extensions.coreError.install.badState"
+msgstr "La instalación debe estar pendiente de confirmación con un manifiesto resuelto."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:193
+msgid "extensions.coreError.install.decisionNotApplicable"
+msgstr "Este proveedor está verificado o ya tiene esta decisión."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:183
+msgid "extensions.coreError.install.held"
+msgstr "Este proveedor está en espera hasta que lo mantengas o lo reinstales desde una fuente verificada. Los capítulos guardados siguen siendo legibles."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:201
+msgid "extensions.coreError.install.lifecycleStoreFailed"
+msgstr "No se pudieron leer o guardar las decisiones de instalación del dispositivo."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:197
+msgid "extensions.coreError.install.lifecycleStoreInvalid"
+msgstr "Las decisiones de instalación del dispositivo no son válidas."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:143
+msgid "extensions.coreError.install.recipeConflict"
+msgstr "Un proveedor ya usa este ID. Revisa las actualizaciones de recetas en Instalar receta."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:205
+msgid "extensions.coreError.install.reinstallSubstitution"
+msgstr "Esta receta es para otro proveedor. La reinstalación debe reemplazar el mismo proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:209
+msgid "extensions.coreError.install.reinstallUnsigned"
+msgstr "La reinstalación necesita una receta firmada que supere la verificación del editor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:139
+msgid "extensions.coreError.install.reviewChanged"
+msgstr "El manifiesto cambió después de la revisión. Revísalo de nuevo antes de instalar."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:188
+msgid "extensions.coreError.install.revoked"
+msgstr "Este proveedor está revocado. Los capítulos guardados siguen siendo legibles; se rechazan las nuevas llamadas al proveedor."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:363
+msgid "extensions.coreError.logs.failure"
+msgstr "La operación del proveedor falló."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:47
+msgid "extensions.coreError.manifest.badUrl"
+msgstr "La URL del manifiesto no es una URL válida."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:55
+msgid "extensions.coreError.manifest.codeUrl"
+msgstr "Las URL de código ejecutable no se pueden usar como instalaciones de manifiesto en esta fase."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:51
+msgid "extensions.coreError.manifest.unsafeScheme"
+msgstr "La URL del manifiesto debe usar https."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:95
+msgid "extensions.coreError.policy.appVersionTooHigh"
+msgstr "Esta extensión requiere una versión anterior de la aplicación."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:91
+msgid "extensions.coreError.policy.appVersionTooLow"
+msgstr "Esta extensión requiere una versión más reciente de la aplicación."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:87
+msgid "extensions.coreError.policy.invalidVersion"
+msgstr "La versión de compatibilidad debe usar segmentos numéricos separados por puntos."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:75
+msgid "extensions.coreError.policy.recipeDesktopOnly"
+msgstr "Las recetas de la comunidad solo se pueden instalar y ejecutar en la aplicación de escritorio."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:79
+msgid "extensions.coreError.policy.runtimeMismatch"
+msgstr "Esta extensión no es compatible con esta plataforma."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:43
+msgid "extensions.coreError.policy.unsafeOrigin"
+msgstr "Las URL de manifiesto deben apuntar a un host HTTPS público sin credenciales."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:83
+msgid "extensions.coreError.policy.unsupportedPermission"
+msgstr "Esta extensión solicita un permiso que la aplicación no admite."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:99
+msgid "extensions.coreError.protocol.badUrl"
+msgstr "La URL de instalación pendiente no es una URL de manifiesto https compatible."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:59
+msgid "extensions.coreError.provider.manifestInvalid"
+msgstr "El manifiesto del proveedor no es válido."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:147
+msgid "extensions.coreError.providers.listFailed"
+msgstr "No se pudieron listar los proveedores instalados."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:155
+msgid "extensions.coreError.providers.manifestIdMismatch"
+msgstr "El id de proveedor del manifiesto debe coincidir con el id de la extensión instalada."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:151
+msgid "extensions.coreError.providers.notFound"
+msgstr "No se encontró el proveedor instalado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:159
+msgid "extensions.coreError.providers.recipeUpdateRequiresReview"
+msgstr "Revisa y actualiza este proveedor mediante Instalar receta."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:213
+msgid "extensions.coreError.recipe.checksumChanged"
+msgstr "La receta cambió después de la revisión. Revísala de nuevo antes de instalar."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:71
+msgid "extensions.coreError.recipe.documentTooLarge"
+msgstr "El documento de la receta es demasiado grande."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:217
+msgid "extensions.coreError.recipe.idConflict"
+msgstr "Un proveedor ya usa este ID."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:63
+msgid "extensions.coreError.recipe.invalid"
+msgstr "La receta no es válida."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:225
+msgid "extensions.coreError.recipe.invalidStored"
+msgstr "La receta guardada ya no coincide con su registro de instalación. Revísala y reinstálala."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:221
+msgid "extensions.coreError.recipe.previousInvalid"
+msgstr "La receta instalada ya no es válida, así que no se puede actualizar de forma segura."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:67
+msgid "extensions.coreError.recipe.unsupportedVersion"
+msgstr "La versión del esquema de la receta no es compatible."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:111
+msgid "extensions.coreError.registry.exportFailed"
+msgstr "No se pudieron exportar las extensiones instaladas."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:107
+msgid "extensions.coreError.registry.invalid"
+msgstr "El documento del registro no es válido."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:103
+msgid "extensions.coreError.registry.missingManifestUrl"
+msgstr "La entrada del registro requiere una URL de manifiesto."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:163
+msgid "extensions.coreError.settings.badLanguages"
+msgstr "Introduce al menos un idioma para una lista de idiomas o elige otra opción de idioma."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:167
+msgid "extensions.coreError.settings.badRateLimit"
+msgstr "El límite de peticiones debe ser un número no negativo."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:175
+msgid "extensions.coreError.settings.invalid"
+msgstr "Los ajustes del proveedor no son válidos."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:171
+msgid "extensions.coreError.settings.rateLimitTooHigh"
+msgstr "El límite de peticiones debe ser como máximo {max}."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:179
+msgid "extensions.coreError.settings.unsupported"
+msgstr "Este proveedor no admite esa opción."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:233
+msgid "extensions.coreError.update.notInstalled"
+msgstr "El proveedor no está instalado."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:237
+msgid "extensions.coreError.update.notNewer"
+msgstr "El manifiesto remoto no es una versión válida más reciente."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:241
+msgid "extensions.coreError.update.reviewChanged"
+msgstr "La actualización cambió o no se revisó. Busca actualizaciones de nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:136
+msgid "extensions.healthCheck.label.capabilities"
+msgstr "Capacidades"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:134
+msgid "extensions.healthCheck.label.enabled"
+msgstr "Activado"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:126
+msgid "extensions.healthCheck.label.installed"
+msgstr "Registro de instalación"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:127
+msgid "extensions.healthCheck.label.manifest"
+msgstr "Manifiesto"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:130
+msgid "extensions.healthCheck.label.manifestUrl"
+msgstr "URL del manifiesto"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:137
+msgid "extensions.healthCheck.label.network"
+msgstr "Red"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:135
+msgid "extensions.healthCheck.label.runtime"
+msgstr "Enlace de ejecución"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:129
+msgid "extensions.healthCheck.label.sourceUrl"
+msgstr "URL de origen"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:128
+msgid "extensions.healthCheck.label.version"
+msgstr "Versión"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:162
+msgid "extensions.healthCheck.reason.capabilityCount"
+msgstr "{count, plural, one {# capacidad declarada.} other {# capacidades declaradas.}}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:158
+msgid "extensions.healthCheck.reason.capabilityDetailsUndeclared"
+msgstr "Los detalles de capacidad declaran {key}, que el manifiesto no activa."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:154
+msgid "extensions.healthCheck.reason.duplicateCapabilityDetails"
+msgstr "Hay detalles de capacidad duplicados para {key}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:146
+msgid "extensions.healthCheck.reason.manifestInvalid"
+msgstr "El manifiesto no es válido."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:150
+msgid "extensions.healthCheck.reason.manifestNoCapability"
+msgstr "El manifiesto no declara ninguna capacidad activada."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:186
+msgid "extensions.healthCheck.reason.manifestUrlInvalid"
+msgstr "La URL del manifiesto debe ser una URL http(s)."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:182
+msgid "extensions.healthCheck.reason.manifestUrlMissing"
+msgstr "No se registró ninguna URL de manifiesto; las actualizaciones no están disponibles."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:210
+msgid "extensions.healthCheck.reason.networkCheckCancelled"
+msgstr "La comprobación de red se canceló."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:202
+msgid "extensions.healthCheck.reason.networkCheckUnavailable"
+msgstr "La comprobación de red no está disponible mientras el proveedor está desactivado o estructuralmente roto."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:214
+msgid "extensions.healthCheck.reason.networkRequestFailed"
+msgstr "No se pudo completar la solicitud al proveedor."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:206
+msgid "extensions.healthCheck.reason.networkResponded"
+msgstr "El proveedor respondió."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:142
+msgid "extensions.healthCheck.reason.notInstalled"
+msgstr "El proveedor no está instalado."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:190
+msgid "extensions.healthCheck.reason.providerDisabledChecksSkipped"
+msgstr "El proveedor está desactivado; se omiten las comprobaciones remotas."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:198
+msgid "extensions.healthCheck.reason.runtimeBindingMissing"
+msgstr "No hay ningún enlace de ejecución registrado."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:194
+msgid "extensions.healthCheck.reason.runtimeRegistryMissing"
+msgstr "No se proporcionó ningún registro de ejecución."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:178
+msgid "extensions.healthCheck.reason.sourceUrlInvalid"
+msgstr "La URL de origen debe ser una URL http(s)."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:166
+msgid "extensions.healthCheck.reason.versionInvalidSemver"
+msgstr "La versión instalada no es un semver válido."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:170
+msgid "extensions.healthCheck.reason.versionMismatch"
+msgstr "La versión instalada no coincide con la versión del manifiesto."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:174
+msgid "extensions.healthCheck.reason.versionValue"
+msgstr "v{version}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:91
+msgid "extensions.permission.network.http"
+msgstr "Red HTTP"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:102
+msgid "extensions.permission.network.http.description"
+msgstr "Accede a servidores remotos mediante HTTP o HTTPS."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:92
+msgid "extensions.permission.network.websocket"
+msgstr "Red WebSocket"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:106
+msgid "extensions.permission.network.websocket.description"
+msgstr "Usa conexiones WebSocket."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:96
+msgid "extensions.permission.storage.local"
+msgstr "Almacenamiento local"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:110
+msgid "extensions.permission.storage.local.description"
+msgstr "Guarda pequeñas cantidades de datos localmente."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:97
+msgid "extensions.permission.storage.read"
+msgstr "Leer almacenamiento"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:114
+msgid "extensions.permission.storage.read.description"
+msgstr "Lee los datos guardados del proveedor."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:98
+msgid "extensions.permission.storage.write"
+msgstr "Escribir almacenamiento"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:118
+msgid "extensions.permission.storage.write.description"
+msgstr "Escribe los datos guardados del proveedor."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:338
+msgid "extensions.warning.export.missingManifestUrl"
+msgstr "{name} no tiene una URL de manifiesto registrada y se omitirá al importar. Reinstálalo desde su URL de manifiesto para incluirlo."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:334
+msgid "extensions.warning.import.providerFailed"
+msgstr "No se pudo instalar {name}."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:326
+msgid "extensions.warning.import.providerInvalidManifestUrl"
+msgstr "{name} tiene una URL de manifiesto no válida y se omitirá."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:322
+msgid "extensions.warning.import.providerMissingManifestUrl"
+msgstr "{name} no tiene una URL de manifiesto registrada y se omitirá."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:318
+msgid "extensions.warning.import.providerMissingName"
+msgstr "A la extensión {index} le falta el nombre del proveedor."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:330
+msgid "extensions.warning.import.providerSkipped"
+msgstr "No se pudo revisar {name} y se omitirá."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:314
+msgid "extensions.warning.import.registryInvalidUrl"
+msgstr "El registro {index} tiene una URL no válida."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:310
+msgid "extensions.warning.import.registryNeedsNameUrl"
+msgstr "El registro {index} necesita un nombre y una URL."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:306
+msgid "extensions.warning.import.registryNotObject"
+msgstr "El registro {index} no es un objeto."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:302
+msgid "extensions.warning.registry.entryInvalidManifestUrl"
+msgstr "La entrada {index} tiene una URL de manifiesto no válida."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:298
+msgid "extensions.warning.registry.entryMissingManifestUrl"
+msgstr "A la entrada {index} le falta la URL del manifiesto."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:294
+msgid "extensions.warning.registry.entryMissingName"
+msgstr "A la entrada {index} le falta el nombre del proveedor."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:290
+msgid "extensions.warning.registry.entryNotObject"
+msgstr "La entrada {index} no es un objeto."

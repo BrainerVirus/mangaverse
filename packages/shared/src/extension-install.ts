@@ -22,8 +22,16 @@ export type ExtensionHealthStatus = 'ok' | 'degraded' | 'broken' | 'unknown';
 
 export interface ExtensionInstallWarning {
   readonly code: string;
+  /** Core-owned English fallback for logs and hosts without a catalog. */
   readonly message: string;
   readonly severity?: 'info' | 'warning' | 'error';
+  /**
+   * Optional descriptor key for UI copy. When present, a surface with a catalog
+   * renders localized text keyed by this code and `params`, falling back to
+   * `message` for unknown keys.
+   */
+  readonly messageKey?: string;
+  readonly params?: Readonly<Record<string, string | number | null>>;
 }
 
 export interface ExtensionRegistryEntry {

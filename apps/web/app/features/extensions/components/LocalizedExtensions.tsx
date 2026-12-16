@@ -13,6 +13,7 @@ import {
   type RecipeInstallDialogProps,
   type RegistryImportDialogProps,
 } from '@app/extensions';
+import { coreErrorMessage } from '../../../lib/core-error-copy.js';
 import { extensionsPackageLabelsForLocale } from '../extensions-labels.js';
 
 /**
@@ -54,5 +55,12 @@ export function LocalizedRegistryImportDialog(props: RegistryImportDialogProps) 
 export function LocalizedManualPublisherKeyDialog(props: ManualPublisherKeyDialogProps) {
   const { i18n } = useLingui();
   const labels = extensionsPackageLabelsForLocale(i18n);
-  return <ManualPublisherKeyDialog {...props} labels={labels.manualKey} />;
+  const error =
+    props.error === null
+      ? null
+      : {
+          ...props.error,
+          message: coreErrorMessage(props.error.code, props.error.message, props.error.details),
+        };
+  return <ManualPublisherKeyDialog {...props} error={error} labels={labels.manualKey} />;
 }

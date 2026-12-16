@@ -7,11 +7,41 @@ import { recordExtensionLog, sanitizeLogMessage } from './extension-logs.js';
 
 export type ProviderHealthCheckStatus = 'pass' | 'fail' | 'degraded' | 'skipped';
 
+/**
+ * Stable reason codes for core-written health check explanations. `label` and
+ * `reason` stay the internal English fallback; a UI with a catalog renders
+ * localized copy keyed by `id` and these codes.
+ */
+export type ProviderHealthCheckReasonCode =
+  | 'not_installed'
+  | 'manifest_invalid'
+  | 'manifest_no_capability'
+  | 'duplicate_capability_details'
+  | 'capability_details_undeclared'
+  | 'capability_count'
+  | 'version_invalid_semver'
+  | 'version_mismatch'
+  | 'version_value'
+  | 'source_url_invalid'
+  | 'manifest_url_missing'
+  | 'manifest_url_invalid'
+  | 'provider_disabled_checks_skipped'
+  | 'runtime_registry_missing'
+  | 'runtime_binding_missing'
+  | 'network_check_unavailable'
+  | 'network_responded'
+  | 'network_check_cancelled'
+  | 'network_request_failed';
+
+export type ProviderHealthCheckReasonParams = Readonly<Record<string, string | number>>;
+
 export interface ProviderHealthCheckItem {
   readonly id: string;
   readonly label: string;
   readonly status: ProviderHealthCheckStatus;
   readonly reason?: string;
+  readonly reasonCode?: ProviderHealthCheckReasonCode;
+  readonly reasonParams?: ProviderHealthCheckReasonParams;
 }
 
 export type ProviderHealthStatus = 'ok' | 'degraded' | 'broken';
@@ -114,8 +144,17 @@ function check(
   label: string,
   status: ProviderHealthCheckStatus,
   reason?: string,
+  reasonCode?: ProviderHealthCheckReasonCode,
+  reasonParams?: ProviderHealthCheckReasonParams,
 ): ProviderHealthCheckItem {
-  return { id, label, status, ...(reason !== undefined ? { reason } : {}) };
+  return {
+    id,
+    label,
+    status,
+    ...(reason !== undefined ? { reason } : {}),
+    ...(reasonCode !== undefined ? { reasonCode } : {}),
+    ...(reasonParams !== undefined ? { reasonParams } : {}),
+  };
 }
 
 function capabilityCheck(manifest: ExtensionInstallMetadata['manifest']): ProviderHealthCheckItem {
@@ -126,6 +165,7 @@ function capabilityCheck(manifest: ExtensionInstallMetadata['manifest']): Provid
       'Capabilities',
       'fail',
       'Manifest declares no enabled capability.',
+      'manifest_no_capability',
     );
   }
 
@@ -138,6 +178,8 @@ function capabilityCheck(manifest: ExtensionInstallMetadata['manifest']): Provid
         'Capabilities',
         'fail',
         `Duplicate capability details for ${detail.key}.`,
+        'duplicate_capability_details',
+        { key: detail.key },
       );
     }
     seen.add(detail.key);
@@ -147,6 +189,8 @@ function capabilityCheck(manifest: ExtensionInstallMetadata['manifest']): Provid
         'Capabilities',
         'fail',
         `Capability details declare ${detail.key}, which the manifest does not enable.`,
+        'capability_details_undeclared',
+        { key: detail.key },
       );
     }
   }
@@ -155,6 +199,8 @@ function capabilityCheck(manifest: ExtensionInstallMetadata['manifest']): Provid
     'Capabilities',
     'pass',
     `${enabled.length} declared ${enabled.length === 1 ? 'capability' : 'capabilities'}.`,
+    'capability_count',
+    { count: enabled.length },
   );
 }
 
@@ -183,7 +229,9 @@ export async function runProviderHealthCheck(
   const installed = await listInstalledExtensions(deps.db);
   const metadata = installed.find((entry) => String(entry.id) === providerId);
   if (metadata === undefined) {
-    checks.push(check('installed', 'Install record', 'fail', 'Provider is not installed.'));
+    checks.push(
+      check('installed', 'Install record', 'fail', 'Provider is not installed.', 'not_installed'),
+    );
     return {
       providerId,
       checkedAt,
@@ -197,26 +245,56 @@ export async function runProviderHealthCheck(
   const manifestResult = validateProviderManifest(metadata.manifest);
   if (!manifestResult.ok) {
     checks.push(
-      check('manifest', 'Manifest', 'fail', sanitizeLogMessage(manifestResult.error.message)),
+      check(
+        'manifest',
+        'Manifest',
+        'fail',
+        sanitizeLogMessage(manifestResult.error.message),
+        'manifest_invalid',
+      ),
     );
   } else {
     checks.push(check('manifest', 'Manifest', 'pass'));
   }
 
   if (parseSemver(metadata.installedVersion) === null) {
-    checks.push(check('version', 'Version', 'fail', 'Installed version is not valid semver.'));
+    checks.push(
+      check(
+        'version',
+        'Version',
+        'fail',
+        'Installed version is not valid semver.',
+        'version_invalid_semver',
+      ),
+    );
   } else if (manifestResult.ok && metadata.installedVersion !== manifestResult.value.version) {
     checks.push(
-      check('version', 'Version', 'fail', 'Installed version does not match the manifest version.'),
+      check(
+        'version',
+        'Version',
+        'fail',
+        'Installed version does not match the manifest version.',
+        'version_mismatch',
+      ),
     );
   } else {
-    checks.push(check('version', 'Version', 'pass', `v${metadata.installedVersion}`));
+    checks.push(
+      check('version', 'Version', 'pass', `v${metadata.installedVersion}`, 'version_value', {
+        version: metadata.installedVersion,
+      }),
+    );
   }
 
   checks.push(
     isHttpUrl(metadata.sourceUrl)
       ? check('source-url', 'Source URL', 'pass')
-      : check('source-url', 'Source URL', 'fail', 'Source URL must be an http(s) URL.'),
+      : check(
+          'source-url',
+          'Source URL',
+          'fail',
+          'Source URL must be an http(s) URL.',
+          'source_url_invalid',
+        ),
   );
 
   if (metadata.manifestUrl === undefined) {
@@ -226,39 +304,70 @@ export async function runProviderHealthCheck(
         'Manifest URL',
         'skipped',
         'No manifest URL recorded; updates are unavailable.',
+        'manifest_url_missing',
       ),
     );
   } else {
     checks.push(
       isHttpUrl(metadata.manifestUrl)
         ? check('manifest-url', 'Manifest URL', 'pass')
-        : check('manifest-url', 'Manifest URL', 'fail', 'Manifest URL must be an http(s) URL.'),
+        : check(
+            'manifest-url',
+            'Manifest URL',
+            'fail',
+            'Manifest URL must be an http(s) URL.',
+            'manifest_url_invalid',
+          ),
     );
   }
 
   checks.push(
     metadata.enabled
       ? check('enabled', 'Enabled', 'pass')
-      : check('enabled', 'Enabled', 'skipped', 'Provider is disabled; remote checks are skipped.'),
+      : check(
+          'enabled',
+          'Enabled',
+          'skipped',
+          'Provider is disabled; remote checks are skipped.',
+          'provider_disabled_checks_skipped',
+        ),
   );
 
   const runtimeAvailable = deps.runtimeAvailable?.(providerId);
   if (runtimeAvailable === undefined) {
     checks.push(
-      check('runtime', 'Runtime binding', 'skipped', 'No runtime registry was supplied.'),
+      check(
+        'runtime',
+        'Runtime binding',
+        'skipped',
+        'No runtime registry was supplied.',
+        'runtime_registry_missing',
+      ),
     );
   } else {
     checks.push(
       runtimeAvailable
         ? check('runtime', 'Runtime binding', 'pass')
-        : check('runtime', 'Runtime binding', 'fail', 'No runtime binding is registered.'),
+        : check(
+            'runtime',
+            'Runtime binding',
+            'fail',
+            'No runtime binding is registered.',
+            'runtime_binding_missing',
+          ),
     );
   }
 
   checks.push(
     manifestResult.ok
       ? capabilityCheck(manifestResult.value)
-      : check('capabilities', 'Capabilities', 'skipped', 'Manifest is invalid.'),
+      : check(
+          'capabilities',
+          'Capabilities',
+          'skipped',
+          'Manifest is invalid.',
+          'manifest_invalid',
+        ),
   );
 
   const structuralFailure = checks.some((item) => item.status === 'fail');
@@ -279,6 +388,7 @@ export async function runProviderHealthCheck(
           'Network',
           'skipped',
           'Network check is unavailable while the provider is disabled or structurally broken.',
+          'network_check_unavailable',
         ),
       );
     } else if (networkProbe !== undefined) {
@@ -289,13 +399,31 @@ export async function runProviderHealthCheck(
       networkChecked = true;
       try {
         await networkProbe(controller.signal);
-        checks.push(check('network', 'Network', 'pass', 'Provider responded.'));
+        checks.push(
+          check('network', 'Network', 'pass', 'Provider responded.', 'network_responded'),
+        );
       } catch (error) {
         if (controller.signal.aborted) {
-          checks.push(check('network', 'Network', 'degraded', 'Network check was cancelled.'));
+          checks.push(
+            check(
+              'network',
+              'Network',
+              'degraded',
+              'Network check was cancelled.',
+              'network_check_cancelled',
+            ),
+          );
         } else {
           const message = error instanceof Error ? error.message : 'Provider request failed.';
-          checks.push(check('network', 'Network', 'degraded', sanitizeLogMessage(message)));
+          checks.push(
+            check(
+              'network',
+              'Network',
+              'degraded',
+              sanitizeLogMessage(message),
+              'network_request_failed',
+            ),
+          );
         }
       } finally {
         deps.signal?.removeEventListener('abort', forwardAbort);
@@ -327,7 +455,14 @@ export async function runProviderHealthCheck(
     level: status === 'broken' ? 'error' : status === 'degraded' ? 'warn' : 'info',
     code: `extensions.health.${status}`,
     message: `Health check: ${passed} passed, ${failed} failed, ${degraded} degraded.`,
-    details: { operation: 'health', checks: checks.length, version: metadata.installedVersion },
+    details: {
+      operation: 'health',
+      checks: checks.length,
+      version: metadata.installedVersion,
+      passed,
+      failed,
+      degraded,
+    },
   });
 
   return { providerId, checkedAt, status, checks, networkChecked };

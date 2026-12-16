@@ -35,6 +35,8 @@ import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
+import { coreErrorMessage } from '../lib/core-error-copy.js';
+import { extensionWarningText } from '../features/extensions/extensions-data-copy.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { createUserInitiatedFetch } from '../lib/provider-fetch.js';
 import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
@@ -310,7 +312,7 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
     },
     onSuccess: (result: ExtensionListImportResult) => {
       reset();
-      setImportWarnings(result.warnings.map((warning) => warning.message));
+      setImportWarnings(result.warnings.map((warning) => extensionWarningText(warning)));
       if (db !== null) void syncProviderNetworkAllowlistReported(db);
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
       void queryClient.invalidateQueries({ queryKey: searchQueryKeys.providers() });
@@ -360,7 +362,7 @@ function useRegistryImport(db: LocalDataHandle | null, queryClient: QueryClient)
       setPreview(null);
       setPreparation(null);
       document.current = undefined;
-      setError(result.error.message);
+      setError(coreErrorMessage(result.error.code, result.error.message, result.error.details));
       return;
     }
     document.current = parsed;
@@ -440,7 +442,7 @@ function useExtensionExport(db: LocalDataHandle | null) {
     },
     onSuccess: (data) => {
       setError(null);
-      setWarnings(data.warnings.map((warning) => warning.message));
+      setWarnings(data.warnings.map((warning) => extensionWarningText(warning)));
       downloadJson(
         `mangaverse-extensions-${new Date().toISOString().slice(0, 10)}.json`,
         JSON.stringify(data, null, 2),
@@ -771,7 +773,13 @@ function LocalizedExtensionsRoute() {
     onSuccess: (session) => {
       setInstallSession(session);
       if (session.step === 'manifestInvalid' && session.lastError !== undefined) {
-        setInstallError(session.lastError.message);
+        setInstallError(
+          coreErrorMessage(
+            session.lastError.code,
+            session.lastError.message,
+            session.lastError.details,
+          ),
+        );
       } else {
         setInstallError(null);
       }

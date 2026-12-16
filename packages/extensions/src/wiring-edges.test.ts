@@ -224,11 +224,8 @@ describe('display, policy, settings draft and persistence edges', () => {
       capabilities: { 'unknown.cap': true } as never,
       permissions: ['unknown.permission'] as never,
     });
-    expect(buildCapabilityDisplay(m)[0]).toMatchObject({ label: 'unknown.cap', enabled: true });
-    expect(buildPermissionDisplay(m)[0]).toMatchObject({
-      label: 'unknown.permission',
-      description: '',
-    });
+    expect(buildCapabilityDisplay(m)[0]).toMatchObject({ key: 'unknown.cap', enabled: true });
+    expect(buildPermissionDisplay(m)[0]).toMatchObject({ key: 'unknown.permission' });
   });
 
   it('detects desktop policy from the platform bridge and validates version edges', () => {

@@ -83,6 +83,8 @@ export { parseSemver, compareSemver, runProviderHealthCheck } from './health-che
 export type {
   ProviderHealthCheckDependencies,
   ProviderHealthCheckItem,
+  ProviderHealthCheckReasonCode,
+  ProviderHealthCheckReasonParams,
   ProviderHealthCheckReport,
   ProviderHealthCheckStatus,
   ProviderHealthStatus,

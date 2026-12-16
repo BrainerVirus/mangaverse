@@ -12,6 +12,7 @@ import {
   type ExtensionInstallMetadata,
   type ProviderManifest,
 } from '@app/shared';
+import { coreErrorMessage } from './core-error-copy.js';
 import { currentProviderRefusal, getProviderBinding } from './provider-registry.js';
 import { loadProviderCallSelection } from './provider-selection.js';
 import { reportBackgroundProviderFailure } from './provider-failure-report.js';
@@ -57,7 +58,10 @@ export function createLibraryUpdateProviderResolver(
     // S15: a held or revoked provider makes no library-update call.
     const refusal = await currentProviderRefusal(db, String(providerId));
     if (refusal !== null) {
-      return { status: 'unavailable', reason: refusal.message };
+      return {
+        status: 'unavailable',
+        reason: coreErrorMessage(refusal.code, refusal.message, refusal.details),
+      };
     }
     const binding = getProviderBinding(String(providerId));
     if (binding === null) {

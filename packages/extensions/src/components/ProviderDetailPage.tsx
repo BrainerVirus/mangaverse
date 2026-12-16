@@ -34,13 +34,22 @@ import type {
   ExtensionLogCounts,
   ExtensionLogEntry,
   ExtensionLogLevel,
+  ProviderHealthCheckReasonCode,
+  ProviderHealthCheckReasonParams,
   ProviderHealthCheckReport,
   ProviderHealthCheckStatus,
   ProviderHealthStatus,
   ProviderUpdateCheck,
   ProviderUpdateStatus,
 } from '../core/index.js';
-import type { ContentSelection, NetworkCause, ProviderSettingsValues } from '@app/shared';
+import type {
+  ContentSelection,
+  ExtensionInstallWarning,
+  NetworkCause,
+  ProviderCapabilityKey,
+  ProviderPermission,
+  ProviderSettingsValues,
+} from '@app/shared';
 import { networkCausePhrase } from '@app/shared';
 import { ExternalLink } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -149,6 +158,72 @@ const DEFAULT_CONTENT_FLAG_NAMES: Readonly<Record<ContentFlagKey, string>> = {
   violence: 'Violence',
 };
 
+/** Package English defaults for capability enum keys; unknown keys stay verbatim. */
+const DEFAULT_CAPABILITY_LABELS: Readonly<Record<ProviderCapabilityKey, string>> = {
+  'discovery.search': 'Search',
+  'discovery.advancedSearch': 'Advanced search',
+  'discovery.latest': 'Latest updates',
+  'discovery.popular': 'Popular titles',
+  'discovery.browse': 'Browse catalogs',
+  'metadata.details': 'Series details',
+  'metadata.chapters': 'Chapter lists',
+  'metadata.pages': 'Page images',
+  'metadata.recommendations': 'Recommendations',
+  'metadata.relatedTitles': 'Related titles',
+  'metadata.tags': 'Tags',
+  'metadata.languages': 'Languages',
+  'auth.login': 'Login',
+  'auth.logout': 'Logout',
+  'auth.library': 'Remote library',
+  'content.nsfw': 'Mature content',
+  'content.ratingFilter': 'Content rating filters',
+  'content.tagFilter': 'Tag filters',
+  'download.chapters': 'Chapter downloads',
+  'download.pages': 'Page downloads',
+  'tracking.sync': 'Progress sync',
+  'tracking.link': 'External tracking links',
+  'ops.officialApi': 'Official API',
+  'ops.scraping': 'Web scraping',
+  'ops.antiBot': 'Anti-bot measures',
+};
+
+const DEFAULT_PERMISSION_LABELS: Readonly<
+  Record<ProviderPermission, { readonly label: string; readonly description: string }>
+> = {
+  'network.http': {
+    label: 'HTTP network',
+    description: 'Access remote servers over HTTP or HTTPS.',
+  },
+  'network.websocket': {
+    label: 'WebSocket network',
+    description: 'Use WebSocket connections.',
+  },
+  'storage.local': {
+    label: 'Local storage',
+    description: 'Persist small amounts of data locally.',
+  },
+  'storage.read': {
+    label: 'Read storage',
+    description: 'Read stored provider data.',
+  },
+  'storage.write': {
+    label: 'Write storage',
+    description: 'Write stored provider data.',
+  },
+};
+
+function defaultCapabilityLabel(key: string): string {
+  return DEFAULT_CAPABILITY_LABELS[key as ProviderCapabilityKey] ?? key;
+}
+
+function defaultPermissionLabel(key: string): string {
+  return DEFAULT_PERMISSION_LABELS[key as ProviderPermission]?.label ?? key;
+}
+
+function defaultPermissionDescription(key: string): string {
+  return DEFAULT_PERMISSION_LABELS[key as ProviderPermission]?.description ?? '';
+}
+
 function defaultCheckStatus(status: ProviderHealthCheckStatus): string {
   return status;
 }
@@ -178,8 +253,22 @@ export interface ProviderDetailPageLabels {
   readonly reportStatus: (status: ProviderHealthStatus) => string;
   /** Display text keyed by a health-check item's status code. */
   readonly checkStatus: (status: ProviderHealthCheckStatus) => string;
+  /** Display label for a health-check item, keyed by its stable check id. */
+  readonly healthCheckLabel: (checkId: string, fallback: string) => string;
+  /** Display reason for a health-check item, keyed by its stable reason code. */
+  readonly healthCheckReason: (
+    code: ProviderHealthCheckReasonCode | undefined,
+    params: ProviderHealthCheckReasonParams | undefined,
+    fallback: string | undefined,
+  ) => string;
   /** Display text keyed by an activity log entry's level code. */
   readonly logLevel: (level: ExtensionLogLevel) => string;
+  /** Display message for one activity entry, keyed by its stable log code. */
+  readonly activityMessage: (entry: {
+    readonly code: string;
+    readonly message: string;
+    readonly details: Record<string, unknown> | null;
+  }) => string;
   readonly providerDetails: string;
   readonly backToExtensions: string;
   readonly unreachableBadge: string;
@@ -244,6 +333,8 @@ export interface ProviderDetailPageLabels {
   readonly enableProvider: string;
   readonly viewSource: string;
   readonly providerWarningsTitle: string;
+  /** Display message for one stored install warning, keyed by its code. */
+  readonly warningText: (warning: ExtensionInstallWarning) => string;
   readonly overviewTitle: string;
   readonly overviewDescription: string;
   readonly publisher: string;
@@ -261,8 +352,13 @@ export interface ProviderDetailPageLabels {
   readonly capabilitiesDescription: string;
   readonly noEnabledCapabilities: string;
   readonly disabledCapabilities: (labels: readonly string[]) => string;
+  /** Display label for a capability row, keyed by its stored capability id. */
+  readonly capabilityLabel: (key: string) => string;
   readonly permissionsTitle: string;
   readonly permissionsDescription: string;
+  /** Display label/description for a permission row, keyed by its stored id. */
+  readonly permissionLabel: (key: string) => string;
+  readonly permissionDescription: (key: string) => string;
   readonly contentFlagsTitle: string;
   readonly contentFlagsDescription: string;
   readonly contentFlagNames: Readonly<Record<ContentFlagKey, string>>;
@@ -276,7 +372,10 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   providerHealth: DEFAULT_PROVIDER_HEALTH_LABELS,
   reportStatus: defaultReportStatus,
   checkStatus: defaultCheckStatus,
+  healthCheckLabel: (_checkId, fallback) => fallback,
+  healthCheckReason: (_code, _params, fallback) => fallback ?? '',
   logLevel: defaultLogLevel,
+  activityMessage: (entry) => entry.message,
   providerDetails: 'Provider details',
   backToExtensions: 'Back to extensions',
   unreachableBadge: 'Unreachable',
@@ -338,6 +437,7 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   enableProvider: 'Enable provider',
   viewSource: 'View source',
   providerWarningsTitle: 'Provider warnings',
+  warningText: (warning) => warning.message,
   overviewTitle: 'Overview',
   overviewDescription: 'Install metadata and supported platforms.',
   publisher: 'Publisher',
@@ -356,8 +456,11 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   capabilitiesDescription: 'Features exposed by this provider.',
   noEnabledCapabilities: 'No enabled capabilities.',
   disabledCapabilities: (labels) => `Disabled: ${labels.join(', ')}`,
+  capabilityLabel: defaultCapabilityLabel,
   permissionsTitle: 'Permissions',
   permissionsDescription: 'Network and storage access requested by the provider.',
+  permissionLabel: defaultPermissionLabel,
+  permissionDescription: defaultPermissionDescription,
   contentFlagsTitle: 'Content flags',
   contentFlagsDescription: 'Mature content support declared in the manifest.',
   contentFlagNames: DEFAULT_CONTENT_FLAG_NAMES,
@@ -567,13 +670,17 @@ function HealthCheckSection({
                   layout="stacked"
                   className="sm:flex-row sm:items-baseline sm:justify-between"
                 >
-                  <span className="font-medium">{item.label}</span>
+                  <span className="font-medium">
+                    {labels.healthCheckLabel(item.id, item.label)}
+                  </span>
                   <span className="flex flex-col gap-1 sm:items-end">
                     <Badge variant={checkBadgeVariant(item.status)}>
                       {labels.checkStatus(item.status)}
                     </Badge>
                     {item.reason !== undefined ? (
-                      <span className="text-sm text-muted-foreground">{item.reason}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {labels.healthCheckReason(item.reasonCode, item.reasonParams, item.reason)}
+                      </span>
                     ) : null}
                   </span>
                 </DividedRow>
@@ -787,7 +894,7 @@ function ActivitySection({
                     {new Date(entry.createdAt).toLocaleString()}
                   </span>
                 </div>
-                <p className="break-words text-sm">{entry.message}</p>
+                <p className="break-words text-sm">{labels.activityMessage(entry)}</p>
               </DividedRow>
             ))}
           </DividedList>
@@ -1004,7 +1111,7 @@ function ProviderWarningsAlert({
       <AlertDescription>
         <ul className="list-disc pl-5">
           {provider.warnings.map((warning) => (
-            <li key={warning.code}>{warning.message}</li>
+            <li key={warning.code}>{labels.warningText(warning)}</li>
           ))}
         </ul>
       </AlertDescription>
@@ -1165,7 +1272,7 @@ export function ProviderDetailPage({
             <ul className="flex flex-wrap gap-2">
               {enabledCapabilities.map((row) => (
                 <li key={row.key}>
-                  <Badge>{row.label}</Badge>
+                  <Badge>{copy.capabilityLabel(row.key)}</Badge>
                 </li>
               ))}
             </ul>
@@ -1174,7 +1281,9 @@ export function ProviderDetailPage({
           )}
           {disabledCapabilities.length > 0 ? (
             <p className="text-sm text-muted-foreground">
-              {copy.disabledCapabilities(disabledCapabilities.map((row) => row.label))}
+              {copy.disabledCapabilities(
+                disabledCapabilities.map((row) => copy.capabilityLabel(row.key)),
+              )}
             </p>
           ) : null}
         </div>
@@ -1184,8 +1293,8 @@ export function ProviderDetailPage({
         <ul className="flex flex-col gap-3">
           {permissions.map((row) => (
             <ListRow as="li" key={row.key} tone="plain" padding="md">
-              <p className="font-medium">{row.label}</p>
-              <p className="text-sm text-muted-foreground">{row.description}</p>
+              <p className="font-medium">{copy.permissionLabel(row.key)}</p>
+              <p className="text-sm text-muted-foreground">{copy.permissionDescription(row.key)}</p>
             </ListRow>
           ))}
         </ul>

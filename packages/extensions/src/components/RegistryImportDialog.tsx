@@ -98,6 +98,8 @@ export interface RegistryImportDialogLabels {
   readonly previewButton: string;
   readonly importRegistry: string;
   readonly importExtensions: string;
+  /** Display message for one import warning, keyed by its message key/code. */
+  readonly warningText: (warning: ExtensionInstallWarning) => string;
 }
 
 export const DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS: RegistryImportDialogLabels = {
@@ -142,14 +144,17 @@ export const DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS: RegistryImportDialogLabels =
   previewButton: 'Preview',
   importRegistry: 'Import registry',
   importExtensions: 'Import extensions',
+  warningText: (warning) => warning.message,
 };
 
 function WarningList({
   warnings,
   title,
+  warningText,
 }: {
   warnings: readonly ExtensionInstallWarning[];
   title: string;
+  warningText: (warning: ExtensionInstallWarning) => string;
 }) {
   if (warnings.length === 0) return null;
   return (
@@ -158,7 +163,7 @@ function WarningList({
       <AlertDescription>
         <ul className="list-disc pl-5">
           {warnings.map((warning) => (
-            <li key={`${warning.code}-${warning.message}`}>{warning.message}</li>
+            <li key={`${warning.code}-${warning.message}`}>{warningText(warning)}</li>
           ))}
         </ul>
       </AlertDescription>
@@ -253,7 +258,11 @@ function RegistryPreview({
           labels={labels.keyTrust}
         />
       ))}
-      <WarningList title={labels.skippedTitle} warnings={preview.warnings} />
+      <WarningList
+        title={labels.skippedTitle}
+        warnings={preview.warnings}
+        warningText={labels.warningText}
+      />
       <div className="flex flex-wrap gap-2">
         <Badge variant="secondary">{labels.registryOnly}</Badge>
         <span className="text-sm text-muted-foreground">{labels.registryOnlyBody}</span>
@@ -325,7 +334,11 @@ function ExtensionListPreview({
           ))}
         </ul>
       ) : null}
-      <WarningList title={labels.skippedTitle} warnings={warnings} />
+      <WarningList
+        title={labels.skippedTitle}
+        warnings={warnings}
+        warningText={labels.warningText}
+      />
     </ListRow>
   );
 }

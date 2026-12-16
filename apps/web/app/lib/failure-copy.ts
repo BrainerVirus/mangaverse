@@ -1,6 +1,12 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
-import type { AppErrorKind, ClassifiedAppError, NetworkCause } from '@app/shared';
+import {
+  redactedFailureSummary,
+  type AppErrorKind,
+  type ClassifiedAppError,
+  type FailureSummaryCopy,
+  type NetworkCause,
+} from '@app/shared';
 import { i18n } from '@/i18n/runtime';
 
 /**
@@ -76,6 +82,45 @@ const CAUSE_PHRASES: Readonly<Record<NetworkCause, MessageDescriptor>> = {
 };
 
 const APP_ERROR_KINDS = new Set<string>(Object.keys(KIND_MESSAGES));
+
+const SUMMARY_CAUSE_LABELS: Readonly<Record<NetworkCause, MessageDescriptor>> = {
+  offline: msg({ id: 'error.summary.cause.offline', message: 'offline' }),
+  dns: msg({ id: 'error.summary.cause.dns', message: 'dns' }),
+  timeout: msg({ id: 'error.summary.cause.timeout', message: 'timeout' }),
+  refused: msg({ id: 'error.summary.cause.refused', message: 'refused' }),
+  reset: msg({ id: 'error.summary.cause.reset', message: 'connection reset' }),
+  tls: msg({ id: 'error.summary.cause.tls', message: 'tls' }),
+  'rate-limited': msg({ id: 'error.summary.cause.rateLimited', message: 'rate limited' }),
+  server: msg({ id: 'error.summary.cause.server', message: 'server error' }),
+  blocked: msg({ id: 'error.summary.cause.blocked', message: 'blocked' }),
+  unknown: msg({ id: 'error.summary.cause.unknown', message: 'unknown' }),
+};
+
+function failureSummaryCopy(): FailureSummaryCopy {
+  return {
+    causeLabel: i18n._(msg({ id: 'error.summary.cause', message: 'Cause' })),
+    codeLabel: i18n._(msg({ id: 'error.summary.code', message: 'Code' })),
+    statusLabel: i18n._(msg({ id: 'error.summary.status', message: 'Status' })),
+    unknownCause: i18n._(msg({ id: 'error.summary.unknown', message: 'unknown' })),
+    causes: {
+      offline: i18n._(SUMMARY_CAUSE_LABELS.offline),
+      dns: i18n._(SUMMARY_CAUSE_LABELS.dns),
+      timeout: i18n._(SUMMARY_CAUSE_LABELS.timeout),
+      refused: i18n._(SUMMARY_CAUSE_LABELS.refused),
+      reset: i18n._(SUMMARY_CAUSE_LABELS.reset),
+      tls: i18n._(SUMMARY_CAUSE_LABELS.tls),
+      'rate-limited': i18n._(SUMMARY_CAUSE_LABELS['rate-limited']),
+      server: i18n._(SUMMARY_CAUSE_LABELS.server),
+      blocked: i18n._(SUMMARY_CAUSE_LABELS.blocked),
+      unknown: i18n._(SUMMARY_CAUSE_LABELS.unknown),
+    },
+  };
+}
+
+/** The localized redacted one-liner shown and copied from failure details. */
+export function failureDetailsText(failure: ClassifiedAppError): string {
+  return redactedFailureSummary(failure, failureSummaryCopy());
+}
 
 /** The localized generic copy for a failure kind. */
 export function failureKindMessage(kind: AppErrorKind): string {

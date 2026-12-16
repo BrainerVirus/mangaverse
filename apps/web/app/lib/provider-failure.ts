@@ -1,11 +1,6 @@
-import {
-  classifyAppError,
-  redactedFailureSummary,
-  type AppErrorKind,
-  type NetworkCause,
-} from '@app/shared';
+import { classifyAppError, type AppErrorKind, type NetworkCause } from '@app/shared';
 import { normalizeProviderError } from '@app/extensions-sdk/errors';
-import { classifiedFailureText } from './failure-copy.js';
+import { classifiedFailureText, failureDetailsText } from './failure-copy.js';
 
 /**
  * A provider failure as the UI may show it. The message is classified copy and
@@ -52,7 +47,7 @@ export function describeProviderFailure(error: unknown, fallbackMessage?: string
     message: classifiedFailureText(classified),
     ...(classified.networkCause === undefined ? {} : { networkCause: classified.networkCause }),
     ...(dnsHostname === undefined ? {} : { dnsHostname }),
-    details: redactedFailureSummary(classified),
+    details: failureDetailsText(classified),
   };
 }
 

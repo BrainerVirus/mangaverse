@@ -401,12 +401,10 @@ describe('extensions package label seam', () => {
         warnings: [],
       },
       capabilities: [
-        { key: 'metadata.languages', label: 'Languages', enabled: true },
-        { key: 'content.nsfw', label: 'Mature content', enabled: false },
+        { key: 'metadata.languages', enabled: true },
+        { key: 'content.nsfw', enabled: false },
       ],
-      permissions: [
-        { key: 'network.http', label: 'HTTP network', description: 'Access remote servers.' },
-      ],
+      permissions: [{ key: 'network.http' }],
       settings: {},
     };
     const activity = {
@@ -693,6 +691,7 @@ describe('extensions package label seam', () => {
             matureContentTitle: 'Contenido adulto',
             matureContentBody: (flags) => `Contenido: ${flags.join(' / ')}`,
             reviewWarningsTitle: 'Avisos de revisión',
+            warningText: (warning) => warning.message,
           },
         }}
       />,

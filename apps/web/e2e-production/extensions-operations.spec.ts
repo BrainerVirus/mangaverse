@@ -275,6 +275,8 @@ test('Given Spanish, When a provider is installed and operated, Then extension c
   await expect(health).toContainText('General');
   await expect(health).toContainText('roto');
   await expect(health).toContainText('fallido');
+  await expect(health).toContainText('Enlace de ejecución');
+  await expect(health).toContainText('No hay ningún enlace de ejecución registrado.');
   await expect(page.getByText(/Última comprobación:/)).toBeVisible();
 
   // Update check: Spanish status copy and confirmation dialog.
@@ -302,6 +304,9 @@ test('Given Spanish, When a provider is installed and operated, Then extension c
   await page.getByLabel('Filtrar actividad por nivel').click();
   await page.getByRole('option', { name: 'Errores' }).click();
   await expect(page.getByText('extensions.health.broken')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Comprobación de estado: \d+ correctas/)).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByLabel('Filtrar actividad por nivel').click();
   await page.getByRole('option', { name: 'Todos los niveles' }).click();
   await page.getByRole('button', { name: 'Limpiar actividad' }).click();

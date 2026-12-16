@@ -249,10 +249,8 @@ describe('extensions package label seam catalogs', () => {
         health: 'degraded',
         warnings: [],
       },
-      capabilities: [{ key: 'discovery.search', label: 'Search', enabled: true }],
-      permissions: [
-        { key: 'network.http', label: 'HTTP network', description: 'Access remote servers.' },
-      ],
+      capabilities: [{ key: 'discovery.search', enabled: true }],
+      permissions: [{ key: 'network.http' }],
       settings: {},
     };
     const health = {

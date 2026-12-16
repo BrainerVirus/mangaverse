@@ -3,11 +3,10 @@ import {
   classifyAppError,
   failureLogText,
   isCancellationError,
-  redactedFailureSummary,
   type ClassifiedAppError,
   type NetworkCause,
 } from '@app/shared';
-import { classifiedFailureText } from './failure-copy.js';
+import { classifiedFailureText, failureDetailsText } from './failure-copy.js';
 
 /** How long a save may run before "Saving…" appears; faster saves show nothing. */
 export const SAVING_INDICATOR_DELAY_MS = 300;
@@ -163,7 +162,7 @@ export function createFeedback(deps: FeedbackDeps): Feedback {
       providerId,
       cause: networkCause,
       message: classifiedFailureText(failure),
-      details: redactedFailureSummary(failure),
+      details: failureDetailsText(failure),
     });
   }
 

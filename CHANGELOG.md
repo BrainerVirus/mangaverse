@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- localized core-produced extension and failure copy at the web boundary: capability and permission labels, health-check labels and reasons, activity log messages, install/registry warnings, the core AppError catalog (including the provider rate-limit save error and manual publisher-key errors), redacted failure summaries and cover image-format messages, keyed by stable codes/enums with English fallbacks preserved in the packages
 - localized the provider settings validation errors and the package design-system dialog, error and empty-state chrome, with Spanish provider capability counts agreeing in the singular and the Suggestive rating named consistently
 - complete Spanish translations for the extensions package's providers page, provider detail and operations sections, settings form, install preview, recipe and registry dialogs, publisher key trust prompt and manual key entry, with the web wrappers providing catalog labels and the package keeping its English defaults
 - complete Spanish translations for the reader package's chrome, progress rail, back pill, quick settings sheet, chapter actions and transition, diagnostics panel, shortcuts help, loading/error/offline/empty gates and page-image failure states, with the web wrapper providing catalog labels and the package keeping its English defaults

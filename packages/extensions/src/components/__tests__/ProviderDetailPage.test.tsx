@@ -32,10 +32,8 @@ const data: ProviderDetailData = {
     health: 'ok',
     warnings: [],
   },
-  capabilities: [{ key: 'discovery.search', label: 'Search', enabled: true }],
-  permissions: [
-    { key: 'network.http', label: 'Network access', description: 'Fetch provider data.' },
-  ],
+  capabilities: [{ key: 'discovery.search', enabled: true }],
+  permissions: [{ key: 'network.http' }],
   settings: {},
 };
 
@@ -413,8 +411,8 @@ describe('ProviderDetailPage frame and state variants', () => {
         manifest: { ...manifest, languages: [] },
       },
       capabilities: [
-        { key: 'discovery.search', label: 'Search', enabled: false },
-        { key: 'metadata.details', label: 'Series details', enabled: true },
+        { key: 'discovery.search', enabled: false },
+        { key: 'metadata.details', enabled: true },
       ],
     };
     const { onToggleEnabled } = renderDetail({ data: disabledData });

@@ -272,6 +272,8 @@ function normalizeEntry(
         code: 'extensions.core.registry.bad_entry',
         message: `Entry ${index} is not an object.`,
         severity: 'warning',
+        messageKey: 'extensions.warning.registry.entryNotObject',
+        params: { index },
       },
     };
   }
@@ -282,6 +284,8 @@ function normalizeEntry(
         code: 'extensions.core.registry.bad_entry',
         message: `Entry ${index} is missing a provider name.`,
         severity: 'warning',
+        messageKey: 'extensions.warning.registry.entryMissingName',
+        params: { index },
       },
     };
   }
@@ -291,6 +295,8 @@ function normalizeEntry(
         code: 'extensions.core.registry.bad_entry',
         message: `Entry ${index} is missing a manifest URL.`,
         severity: 'warning',
+        messageKey: 'extensions.warning.registry.entryMissingManifestUrl',
+        params: { index },
       },
     };
   }
@@ -301,6 +307,8 @@ function normalizeEntry(
         code: 'extensions.core.registry.bad_entry',
         message: `Entry ${index} has invalid manifest URL: ${urlCheck.error.message}`,
         severity: 'warning',
+        messageKey: 'extensions.warning.registry.entryInvalidManifestUrl',
+        params: { index },
       },
     };
   }
@@ -392,6 +400,8 @@ function normalizeRegistryMetadata(
       code: 'extensions.core.import.bad_registry',
       message: `Registry ${index} is not an object.`,
       severity: 'warning',
+      messageKey: 'extensions.warning.import.registryNotObject',
+      params: { index },
     });
     return undefined;
   }
@@ -400,6 +410,8 @@ function normalizeRegistryMetadata(
       code: 'extensions.core.import.bad_registry',
       message: `Registry ${index} needs a name and URL.`,
       severity: 'warning',
+      messageKey: 'extensions.warning.import.registryNeedsNameUrl',
+      params: { index },
     });
     return undefined;
   }
@@ -409,6 +421,8 @@ function normalizeRegistryMetadata(
       code: 'extensions.core.import.bad_registry',
       message: `Registry ${index} has an invalid URL: ${urlCheck.error.message}`,
       severity: 'warning',
+      messageKey: 'extensions.warning.import.registryInvalidUrl',
+      params: { index },
     });
     return undefined;
   }
@@ -429,6 +443,8 @@ function normalizeProviderEntry(
       code: 'extensions.core.import.bad_provider',
       message: `Extension ${index} is missing a provider name.`,
       severity: 'warning',
+      messageKey: 'extensions.warning.import.providerMissingName',
+      params: { index },
     });
     return undefined;
   }
@@ -440,6 +456,8 @@ function normalizeProviderEntry(
       code: 'extensions.core.import.missing_manifest_url',
       message: `${name} has no recorded manifest URL and will be skipped.`,
       severity: 'warning',
+      messageKey: 'extensions.warning.import.providerMissingManifestUrl',
+      params: { name },
     });
   } else {
     const urlCheck = validateManifestOrigin(String(raw['manifestUrl']));
@@ -448,6 +466,8 @@ function normalizeProviderEntry(
         code: 'extensions.core.import.bad_manifest_url',
         message: `${name} has an invalid manifest URL and will be skipped: ${urlCheck.error.message}`,
         severity: 'warning',
+        messageKey: 'extensions.warning.import.providerInvalidManifestUrl',
+        params: { name },
       });
     } else {
       manifestUrl = urlCheck.value;
@@ -763,6 +783,12 @@ export async function prepareExtensionImport(
         prepared.value.lastError?.message ??
         `${entry.name} could not be reviewed and will be skipped.`,
       severity: 'warning',
+      ...(prepared.value.lastError === undefined
+        ? {
+            messageKey: 'extensions.warning.import.providerSkipped',
+            params: { name: entry.name },
+          }
+        : {}),
     });
   }
 
@@ -794,6 +820,8 @@ export async function confirmExtensionImport(
           code: confirmed.error.code,
           message: `${entry.name}: ${confirmed.error.message}`,
           severity: 'warning',
+          messageKey: 'extensions.warning.import.providerFailed',
+          params: { name: entry.name },
         });
         continue;
       }
@@ -832,6 +860,8 @@ export async function exportExtensionRegistryData(deps: {
           code: 'extensions.core.export.missing_manifest_url',
           message: `${provider.manifest.name} has no recorded manifest URL and will be skipped on import. Reinstall it from its manifest URL to include it.`,
           severity: 'warning',
+          messageKey: 'extensions.warning.export.missingManifestUrl',
+          params: { name: provider.manifest.name },
         });
       }
       return {
