@@ -299,6 +299,37 @@ describe('ManualPublisherKeyDialog', () => {
     expect(screen.getByTestId('manual-key-error')).toHaveTextContent('revoked');
   });
 
+  it('Given a key conflict, Then the conflict title is shown', () => {
+    renderDialog({
+      error: {
+        code: 'extensions.catalog.key_conflict',
+        message: 'This key id is already pinned to another publisher.',
+        details: { keyId: 'custom-key-1' },
+      },
+    });
+
+    expect(screen.getByTestId('manual-key-error')).toHaveTextContent('Publisher key conflict');
+    expect(screen.getByTestId('manual-key-error')).toHaveTextContent(
+      'This key id is already pinned to another publisher.',
+    );
+  });
+
+  it('Given an unrecognized trust error, Then the fallback title is shown', () => {
+    renderDialog({
+      error: {
+        code: 'extensions.catalog.store_unavailable',
+        message: 'The trust store could not be read.',
+      },
+    });
+
+    expect(screen.getByTestId('manual-key-error')).toHaveTextContent(
+      'Could not trust publisher key',
+    );
+    expect(screen.getByTestId('manual-key-error')).toHaveTextContent(
+      'The trust store could not be read.',
+    );
+  });
+
   it('Given dismiss or cancel, Then nothing is trusted and the dialog closes', async () => {
     const user = userEvent.setup();
     const { onOpenChange, onTrustKey } = renderDialog();
