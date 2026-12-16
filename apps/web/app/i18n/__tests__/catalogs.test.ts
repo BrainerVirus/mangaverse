@@ -20,6 +20,70 @@ function readCatalog(locale: string): Catalog {
   return entries;
 }
 
+interface PluralBranch {
+  readonly selector: string;
+  readonly body: string;
+}
+
+/** Parses a single top-level ICU plural/select message into its branch bodies. */
+function pluralBranches(message: string): PluralBranch[] | null {
+  const header = /^\{\s*[\w.]+\s*,\s*(?:plural|select|selectordinal)\s*,/.exec(message);
+  if (header === null) return null;
+  const branches: PluralBranch[] = [];
+  let index = header[0].length;
+  while (index < message.length) {
+    while (index < message.length && /[\s,]/.test(message[index] ?? '')) index++;
+    if (message[index] === '}') {
+      return message.slice(index + 1).trim() === '' ? branches : null;
+    }
+    const selector = /^(=\d+|zero|one|two|few|many|other|[A-Za-z][\w-]*)\s*\{/.exec(
+      message.slice(index),
+    );
+    if (selector === null) return null;
+    const bodyStart = index + selector[0].length;
+    let depth = 1;
+    let cursor = bodyStart;
+    while (cursor < message.length && depth > 0) {
+      if (message[cursor] === '{') depth++;
+      else if (message[cursor] === '}') depth--;
+      cursor++;
+    }
+    if (depth !== 0) return null;
+    branches.push({ selector: selector[1] ?? '', body: message.slice(bodyStart, cursor - 1) });
+    index = cursor;
+  }
+  return null;
+}
+
+/**
+ * A count that leads its English branch (`# chapters`) must lead the translated branch too;
+ * moving it after the noun reads as a label/number rather than a count.
+ */
+function leadingCountMismatches(catalog: Catalog): string[] {
+  const mismatches: string[] = [];
+  for (const [id, source] of en) {
+    const sourceBranches = pluralBranches(source);
+    if (sourceBranches === null) continue;
+    const targetBranches = pluralBranches(catalog.get(id) ?? '');
+    if (targetBranches === null) {
+      mismatches.push(`${id}: not a plural`);
+      continue;
+    }
+    for (const sourceBranch of sourceBranches) {
+      if (!sourceBranch.body.trim().startsWith('#')) continue;
+      const targetBranch = targetBranches.find(
+        (branch) => branch.selector === sourceBranch.selector,
+      );
+      if (targetBranch === undefined) {
+        mismatches.push(`${id} [${sourceBranch.selector}]: missing branch`);
+      } else if (!targetBranch.body.trim().startsWith('#')) {
+        mismatches.push(`${id} [${sourceBranch.selector}]: ${targetBranch.body.trim()}`);
+      }
+    }
+  }
+  return mismatches;
+}
+
 /** Top-level ICU argument names (`{name}`, `{n, plural, …}`); plural branch bodies are skipped. */
 function argumentNames(message: string): string[] {
   const names = new Set<string>();
@@ -60,6 +124,10 @@ const CATALOG_LOADERS: Record<
 
 const en = readCatalog('en');
 const pseudo = readCatalog('en-XA');
+// Spanish predates this slice and uses verb-first phrasing for two plural messages; its
+// existing text stays append-only, so the strict leading-count guard covers every locale
+// added or wired in this slice (plus the source catalog itself).
+const STRICT_LEADING_COUNT_LOCALES = SUPPORTED_LOCALES.filter((locale) => locale !== 'es');
 
 describe('catalog parity', () => {
   it('wires every real locale into Lingui config and keeps en-XA as the pseudo-locale', () => {
@@ -109,6 +177,12 @@ describe('catalog parity', () => {
     it(`compiles the ${locale} catalog through the Lingui loader`, async () => {
       const { messages } = await CATALOG_LOADERS[locale]();
       expect(Object.keys(messages)).toHaveLength(en.size);
+    });
+  }
+
+  for (const locale of STRICT_LEADING_COUNT_LOCALES) {
+    it(`keeps every ${locale} leading plural count at the start of its branch`, () => {
+      expect(leadingCountMismatches(readCatalog(locale))).toEqual([]);
     });
   }
 });
