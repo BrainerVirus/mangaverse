@@ -4,15 +4,17 @@ import {
   AlertTitle,
   Badge,
   Button,
-  ErrorState,
   DividedList,
   DividedRow,
   LoadingState,
   SettingsSection,
   PageHeader,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import type { PlatformCapabilities } from '@app/platform';
+import { useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { formatDiagnosticsReport, formatStorageBytes } from '../format-diagnostics-report.js';
 import type { DiagnosticsReport } from '../types.js';
@@ -36,19 +38,40 @@ function InfoRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+function YesNo({ value }: { value: boolean }) {
+  const { t } = useLingui();
+  return value
+    ? t({ id: 'diagnostics.yes', message: 'yes' })
+    : t({ id: 'diagnostics.no', message: 'no' });
+}
+
+function useYesNo(): (value: boolean) => string {
+  const { t } = useLingui();
+  return (value) =>
+    value
+      ? t({ id: 'diagnostics.yes', message: 'yes' })
+      : t({ id: 'diagnostics.no', message: 'no' });
+}
+
 function CapabilityGrid({ capabilities }: { capabilities: PlatformCapabilities }) {
+  const { t } = useLingui();
   const entries = useMemo(() => {
     const { runtime: _runtime, ...flags } = capabilities;
     return Object.entries(flags).sort(([left], [right]) => left.localeCompare(right));
   }, [capabilities]);
 
   return (
-    <DividedList as="dl" aria-label="Platform capabilities">
+    <DividedList
+      as="dl"
+      aria-label={t({ id: 'diagnostics.capabilities.aria', message: 'Platform capabilities' })}
+    >
       {entries.map(([key, enabled]) => (
         <DividedRow as="div" key={key}>
           <dt className="text-muted-foreground">{key}</dt>
           <dd>
-            <Badge variant={enabled ? 'secondary' : 'outline'}>{enabled ? 'yes' : 'no'}</Badge>
+            <Badge variant={enabled ? 'secondary' : 'outline'}>
+              <YesNo value={enabled} />
+            </Badge>
           </dd>
         </DividedRow>
       ))}
@@ -57,17 +80,27 @@ function CapabilityGrid({ capabilities }: { capabilities: PlatformCapabilities }
 }
 
 function PlatformSection({ report }: { report: DiagnosticsReport }) {
+  const { t } = useLingui();
   return (
     <SettingsSection
-      title="Platform"
-      description="Environment snapshot from the active platform adapter."
+      title={t({ id: 'diagnostics.platform.title', message: 'Platform' })}
+      description={t({
+        id: 'diagnostics.platform.description',
+        message: 'Environment snapshot from the active platform adapter.',
+      })}
     >
       <dl className="divide-y divide-border">
         {report.platformSnapshot.platform !== undefined ? (
-          <InfoRow label="Platform" value={String(report.platformSnapshot.platform)} />
+          <InfoRow
+            label={t({ id: 'diagnostics.platform.title', message: 'Platform' })}
+            value={String(report.platformSnapshot.platform)}
+          />
         ) : null}
         {report.platformSnapshot.arch !== undefined ? (
-          <InfoRow label="Architecture" value={report.platformSnapshot.arch} />
+          <InfoRow
+            label={t({ id: 'diagnostics.platform.arch', message: 'Architecture' })}
+            value={report.platformSnapshot.arch}
+          />
         ) : null}
         {report.platformSnapshot.electronVersion !== undefined ? (
           <InfoRow label="Electron" value={report.platformSnapshot.electronVersion} />
@@ -80,8 +113,12 @@ function PlatformSection({ report }: { report: DiagnosticsReport }) {
         ) : null}
         {report.platformSnapshot.userDataConfigured !== undefined ? (
           <InfoRow
-            label="User data path"
-            value={report.platformSnapshot.userDataConfigured ? 'configured' : 'not configured'}
+            label={t({ id: 'diagnostics.platform.userData', message: 'User data path' })}
+            value={
+              report.platformSnapshot.userDataConfigured
+                ? t({ id: 'diagnostics.platform.configured', message: 'configured' })
+                : t({ id: 'diagnostics.platform.notConfigured', message: 'not configured' })
+            }
           />
         ) : null}
       </dl>
@@ -90,22 +127,40 @@ function PlatformSection({ report }: { report: DiagnosticsReport }) {
 }
 
 function StorageSection({ report }: { report: DiagnosticsReport }) {
+  const { t } = useLingui();
+  const yesNo = useYesNo();
+  const bytes = (value: number | undefined) =>
+    value === undefined || Number.isNaN(value)
+      ? t({ id: 'diagnostics.storage.unknownSize', message: 'unknown' })
+      : formatStorageBytes(value);
   return (
     <SettingsSection
-      title="Storage"
-      description="Browser or desktop storage estimates when available."
+      title={t({ id: 'diagnostics.storage.title', message: 'Storage' })}
+      description={t({
+        id: 'diagnostics.storage.description',
+        message: 'Browser or desktop storage estimates when available.',
+      })}
     >
       {report.storageEstimate === null ? (
         <p className="text-sm text-muted-foreground">
-          Storage estimates are not available on this runtime.
+          {t({
+            id: 'diagnostics.storage.unavailable',
+            message: 'Storage estimates are not available on this runtime.',
+          })}
         </p>
       ) : (
         <dl className="divide-y divide-border">
-          <InfoRow label="Quota" value={formatStorageBytes(report.storageEstimate.quota)} />
-          <InfoRow label="Usage" value={formatStorageBytes(report.storageEstimate.usage)} />
           <InfoRow
-            label="Persisted"
-            value={report.storageEstimate.persisted === true ? 'yes' : 'no'}
+            label={t({ id: 'diagnostics.storage.quota', message: 'Quota' })}
+            value={bytes(report.storageEstimate.quota)}
+          />
+          <InfoRow
+            label={t({ id: 'diagnostics.storage.usage', message: 'Usage' })}
+            value={bytes(report.storageEstimate.usage)}
+          />
+          <InfoRow
+            label={t({ id: 'diagnostics.storage.persisted', message: 'Persisted' })}
+            value={yesNo(report.storageEstimate.persisted === true)}
           />
         </dl>
       )}
@@ -114,16 +169,24 @@ function StorageSection({ report }: { report: DiagnosticsReport }) {
 }
 
 function LocalDatabaseSection({ report }: { report: DiagnosticsReport }) {
+  const { t } = useLingui();
+  const title = t({ id: 'diagnostics.database.title', message: 'Local database' });
+  const description = t({
+    id: 'diagnostics.database.description',
+    message: 'Counts from your on-device SQLite library.',
+  });
   if (!report.localDatabaseReady || report.localData === null) {
     return (
-      <SettingsSection
-        title="Local database"
-        description="Counts from your on-device SQLite library."
-      >
+      <SettingsSection title={title} description={description}>
         <Alert variant="destructive">
-          <AlertTitle>Database unavailable</AlertTitle>
+          <AlertTitle>
+            {t({ id: 'diagnostics.database.unavailableTitle', message: 'Database unavailable' })}
+          </AlertTitle>
           <AlertDescription>
-            Local SQLite is not ready. Library counts cannot be collected.
+            {t({
+              id: 'diagnostics.database.unavailable',
+              message: 'Local SQLite is not ready. Library counts cannot be collected.',
+            })}
           </AlertDescription>
         </Alert>
       </SettingsSection>
@@ -132,46 +195,98 @@ function LocalDatabaseSection({ report }: { report: DiagnosticsReport }) {
 
   const localData = report.localData;
   return (
-    <SettingsSection
-      title="Local database"
-      description="Counts from your on-device SQLite library."
-    >
+    <SettingsSection title={title} description={description}>
       <dl className="divide-y divide-border">
-        <InfoRow label="Library entries" value={String(localData.libraryEntryCount)} />
-        <InfoRow label="Manga identities" value={String(localData.mangaIdentityCount)} />
-        <InfoRow label="Installed extensions" value={String(localData.installedExtensionCount)} />
-        <InfoRow label="Enabled extensions" value={String(localData.enabledExtensionCount)} />
-        <InfoRow label="Broken extensions" value={String(localData.brokenExtensionCount)} />
-        <InfoRow label="Categories" value={String(localData.categoryCount)} />
-        <InfoRow label="Provider settings" value={String(localData.providerSettingsCount)} />
-        <InfoRow label="Extension log entries" value={String(localData.extensionLogCount)} />
-        <InfoRow label="Extension errors logged" value={String(localData.extensionErrorLogCount)} />
-      </dl>
-    </SettingsSection>
-  );
-}
-
-function LocalServiceSection({ report }: { report: DiagnosticsReport }) {
-  if (report.localService === null) return null;
-
-  return (
-    <SettingsSection title="Local service" description="Desktop-only helper service status.">
-      <dl className="divide-y divide-border">
-        <InfoRow label="Running" value={report.localService.running ? 'yes' : 'no'} />
-        <InfoRow label="Host" value={report.localService.host ?? 'n/a'} />
         <InfoRow
-          label="Port"
-          value={report.localService.port !== null ? String(report.localService.port) : 'n/a'}
+          label={t({ id: 'diagnostics.database.libraryEntries', message: 'Library entries' })}
+          value={String(localData.libraryEntryCount)}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.database.mangaIdentities', message: 'Manga identities' })}
+          value={String(localData.mangaIdentityCount)}
+        />
+        <InfoRow
+          label={t({
+            id: 'diagnostics.database.installedExtensions',
+            message: 'Installed extensions',
+          })}
+          value={String(localData.installedExtensionCount)}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.database.enabledExtensions', message: 'Enabled extensions' })}
+          value={String(localData.enabledExtensionCount)}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.database.brokenExtensions', message: 'Broken extensions' })}
+          value={String(localData.brokenExtensionCount)}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.database.categories', message: 'Categories' })}
+          value={String(localData.categoryCount)}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.database.providerSettings', message: 'Provider settings' })}
+          value={String(localData.providerSettingsCount)}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.database.extensionLogs', message: 'Extension log entries' })}
+          value={String(localData.extensionLogCount)}
+        />
+        <InfoRow
+          label={t({
+            id: 'diagnostics.database.extensionErrors',
+            message: 'Extension errors logged',
+          })}
+          value={String(localData.extensionErrorLogCount)}
         />
       </dl>
     </SettingsSection>
   );
 }
 
-const DIAGNOSTICS_DESCRIPTION =
-  'About MangaVerse, platform details, storage usage, and local database health for troubleshooting.';
+function LocalServiceSection({ report }: { report: DiagnosticsReport }) {
+  const { t } = useLingui();
+  const yesNo = useYesNo();
+  if (report.localService === null) return null;
+  const notApplicable = t({ id: 'diagnostics.notApplicable', message: 'n/a' });
 
-export function DiagnosticsPage({
+  return (
+    <SettingsSection
+      title={t({ id: 'diagnostics.service.title', message: 'Local service' })}
+      description={t({
+        id: 'diagnostics.service.description',
+        message: 'Desktop-only helper service status.',
+      })}
+    >
+      <dl className="divide-y divide-border">
+        <InfoRow
+          label={t({ id: 'diagnostics.service.running', message: 'Running' })}
+          value={yesNo(report.localService.running)}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.service.host', message: 'Host' })}
+          value={report.localService.host ?? notApplicable}
+        />
+        <InfoRow
+          label={t({ id: 'diagnostics.service.port', message: 'Port' })}
+          value={
+            report.localService.port !== null ? String(report.localService.port) : notApplicable
+          }
+        />
+      </dl>
+    </SettingsSection>
+  );
+}
+
+export function DiagnosticsPage(props: DiagnosticsPageProps) {
+  return (
+    <LocaleScope>
+      <LocalizedDiagnosticsPage {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedDiagnosticsPage({
   isLoading,
   isError,
   isRefreshing = false,
@@ -180,14 +295,27 @@ export function DiagnosticsPage({
   onRefresh,
   onCopyReport,
 }: DiagnosticsPageProps) {
+  const { t } = useLingui();
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const pageTitle = t({ id: 'diagnostics.title', message: 'Diagnostics' });
+  const pageDescription = t({
+    id: 'diagnostics.description',
+    message:
+      'About MangaVerse, platform details, storage usage, and local database health for troubleshooting.',
+  });
+  const refreshLabel = t({ id: 'diagnostics.refresh', message: 'Refresh diagnostics' });
+  const copyLabel = t({ id: 'diagnostics.copyReport', message: 'Copy report' });
 
   if (isError) {
     return (
-      <section aria-label="Diagnostics">
+      <section aria-label={pageTitle}>
         <ErrorState
-          title="Could not load diagnostics"
-          message="Local database or platform information is unavailable. Try reloading the page."
+          title={t({ id: 'diagnostics.loadFailedTitle', message: 'Could not load diagnostics' })}
+          message={t({
+            id: 'diagnostics.loadFailed',
+            message:
+              'Local database or platform information is unavailable. Try reloading the page.',
+          })}
         />
       </section>
     );
@@ -198,15 +326,15 @@ export function DiagnosticsPage({
   // jumped into view and back out when the report arrived.
   if (isLoading || report === null) {
     return (
-      <section aria-label="Diagnostics" className="flex flex-col gap-6">
+      <section aria-label={pageTitle} className="flex flex-col gap-6">
         <PageHeader
-          title="Diagnostics"
-          description={DIAGNOSTICS_DESCRIPTION}
+          title={pageTitle}
+          description={pageDescription}
           actions={
             <>
-              <Button disabled>Refresh diagnostics</Button>
+              <Button disabled>{refreshLabel}</Button>
               <Button variant="outline" disabled>
-                Copy report
+                {copyLabel}
               </Button>
             </>
           }
@@ -219,14 +347,16 @@ export function DiagnosticsPage({
   const formattedReport = formatDiagnosticsReport(report);
 
   return (
-    <section aria-label="Diagnostics" className="flex flex-col gap-6">
+    <section aria-label={pageTitle} className="flex flex-col gap-6">
       <PageHeader
-        title="Diagnostics"
-        description={DIAGNOSTICS_DESCRIPTION}
+        title={pageTitle}
+        description={pageDescription}
         actions={
           <>
             <Button onClick={onRefresh} disabled={isRefreshing}>
-              {isRefreshing ? 'Refreshing…' : 'Refresh diagnostics'}
+              {isRefreshing
+                ? t({ id: 'diagnostics.refreshing', message: 'Refreshing…' })
+                : refreshLabel}
             </Button>
             <Button
               variant="outline"
@@ -236,32 +366,57 @@ export function DiagnosticsPage({
                   .catch(() => setCopyState('failed'));
               }}
             >
-              Copy report
+              {copyLabel}
             </Button>
             {copyState === 'copied' ? (
-              <output className="text-sm text-muted-foreground">Copied to clipboard</output>
+              <output className="text-sm text-muted-foreground">
+                {t({ id: 'diagnostics.copied', message: 'Copied to clipboard' })}
+              </output>
             ) : null}
             {copyState === 'failed' ? (
-              <output className="text-sm text-destructive">Could not copy report</output>
+              <output className="text-sm text-destructive">
+                {t({ id: 'diagnostics.copyFailed', message: 'Could not copy report' })}
+              </output>
             ) : null}
           </>
         }
       />
 
-      <SettingsSection title="About" description="Application identity and build information.">
+      <SettingsSection
+        title={t({ id: 'diagnostics.about.title', message: 'About' })}
+        description={t({
+          id: 'diagnostics.about.description',
+          message: 'Application identity and build information.',
+        })}
+      >
         <dl className="divide-y divide-border">
-          <InfoRow label="App" value={report.appName} />
-          <InfoRow label="Version" value={report.appVersion} />
-          <InfoRow label="Runtime" value={report.runtime} />
-          <InfoRow label="Generated" value={report.generatedAt} />
+          <InfoRow
+            label={t({ id: 'diagnostics.about.app', message: 'App' })}
+            value={report.appName}
+          />
+          <InfoRow
+            label={t({ id: 'diagnostics.about.version', message: 'Version' })}
+            value={report.appVersion}
+          />
+          <InfoRow
+            label={t({ id: 'diagnostics.about.runtime', message: 'Runtime' })}
+            value={report.runtime}
+          />
+          <InfoRow
+            label={t({ id: 'diagnostics.about.generated', message: 'Generated' })}
+            value={report.generatedAt}
+          />
         </dl>
       </SettingsSection>
 
       <PlatformSection report={report} />
 
       <SettingsSection
-        title="Capabilities"
-        description="Features available on this device and runtime."
+        title={t({ id: 'diagnostics.capabilities.title', message: 'Capabilities' })}
+        description={t({
+          id: 'diagnostics.capabilities.description',
+          message: 'Features available on this device and runtime.',
+        })}
       >
         <CapabilityGrid capabilities={capabilities} />
       </SettingsSection>

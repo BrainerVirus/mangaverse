@@ -158,4 +158,14 @@ describe('EmptyState', () => {
     const container = screen.getByText('Your library is empty').parentElement;
     expect(container?.tagName).toBe('DIV');
   });
+
+  it('renders a caller-supplied title and description over the type defaults', () => {
+    render(
+      <EmptyState type="no-results" title="Sin resultados" description="Prueba otra búsqueda." />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Sin resultados' })).toBeInTheDocument();
+    expect(screen.getByText('Prueba otra búsqueda.')).toBeInTheDocument();
+    expect(screen.queryByText('No results found')).not.toBeInTheDocument();
+  });
 });

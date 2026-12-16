@@ -4976,3 +4976,1991 @@ msgstr "Usage"
 #: app/features/storage/components/StoragePage.tsx:431
 msgid "storage.yes"
 msgstr "yes"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.alreadyRestoredCount
+#: app/features/migration/components/MigrationPage.tsx:922
+msgid "migration.undone.alreadyRestored"
+msgstr " {0} already matched the previous state."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.skippedCount
+#: app/features/migration/components/MigrationPage.tsx:930
+msgid "migration.undone.skipped"
+msgstr " {0} could not be restored."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1151
+msgid "migration.handoff.showing"
+msgstr " Showing {selectedName}."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: requestedMangaIds.length
+#: app/features/migration/components/MigrationPage.tsx:1208
+msgid "migration.handoff.unavailableBody"
+msgstr "{0, plural, one {{providerId} is not installed or enabled, so the # selected title cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.} other {{providerId} is not installed or enabled, so the # selected titles cannot be migrated from it. Install or enable the provider, choose another source, or start again from the library.}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.infoCount
+#: app/features/backup/components/BackupPage.tsx:226
+msgid "backup.noteCount"
+msgstr "{0, plural, one {# notes} other {# notes}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: requestedMangaIds.length
+#: app/features/migration/components/MigrationPage.tsx:1166
+msgid "migration.handoff.selectionOnSource"
+msgstr "{0, plural, one {# selected title with a mapping on {sourceName}. Only mappings for this batch are offered.} other {# selected titles with a mapping on {sourceName}. Only mappings for this batch are offered.}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: requestedMangaIds.length
+#: app/features/migration/components/MigrationPage.tsx:1175
+msgid "migration.handoff.selection"
+msgstr "{0, plural, one {# selected title. Only mappings for this batch are offered.} other {# selected titles. Only mappings for this batch are offered.}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: skippedRequestedIds.length
+#: app/features/migration/components/MigrationPage.tsx:1241
+msgid "migration.handoff.skippedBody"
+msgstr "{0, plural, one {# title is no longer in the library or have no mapping on {sourceProviderName}.} other {# titles are no longer in the library or have no mapping on {sourceProviderName}.}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.warningCount
+#: app/features/backup/components/BackupPage.tsx:213
+msgid "backup.warningCount"
+msgstr "{0, plural, one {# warnings} other {# warnings}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.selectedCount
+#. placeholder {1}: summary.totalCount
+#. placeholder {2}: summary.matchedCount
+#. placeholder {3}: summary.blockedCount
+#: app/features/migration/components/MigrationPage.tsx:656
+msgid "migration.candidates.summary"
+msgstr "{0} of {1} selected · {2} with matches · {3} blocked"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: applyReport.appliedCount
+#. placeholder {1}: applyReport.skippedCount
+#: app/features/migration/components/MigrationPage.tsx:994
+msgid "migration.report.summary"
+msgstr "{0} title(s) migrated. {1} skipped."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.appliedCount
+#. placeholder {1}: summary.skippedCount
+#: app/features/migration/components/MigrationPage.tsx:235
+msgid "migration.preview.summary"
+msgstr "{0} title(s) ready to migrate. {1} blocked."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: summary.restoredCount
+#: app/features/migration/components/MigrationPage.tsx:915
+msgid "migration.undone.restored"
+msgstr "{0} title(s) restored."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: readyItems.length
+#. placeholder {1}: blockedItems.length
+#: app/features/migration/components/MigrationPage.tsx:769
+msgid "migration.summary.description"
+msgstr "{0} title(s) will be mapped. {1} will be skipped."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:153
+msgid "backup.restoreTitles"
+msgstr "{count, plural, one {Restore # title} other {Restore # titles}}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:170
+msgid "migration.matchPercent"
+msgstr "{percent}% match"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:60
+msgid "diagnostics.events.durationMs"
+msgstr "{value} ms"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:22
+msgid "backup.issue.remoteCollision"
+msgstr "A backup provider remote id already exists in the local database under a different manga identity."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:129
+msgid "backup.issue.libraryRemoved"
+msgstr "A manga currently in the local library is not present in the backup library list."
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:33
+msgid "notices.update.title"
+msgstr "A new version is ready"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:142
+msgid "backup.issue.recipeNotRestored"
+msgstr "A recipe-backed extension in this backup is not restored or executed; install it again through the recipe review flow to run it."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:386
+msgid "diagnostics.about.title"
+msgstr "About"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:301
+msgid "diagnostics.description"
+msgstr "About MangaVerse, platform details, storage usage, and local database health for troubleshooting."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:412
+msgid "migration.badge.active"
+msgstr "active"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:78
+msgid "notices.install.iosTitle"
+msgstr "Add MangaVerse to your Home Screen"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:90
+#: app/components/InstallGuidance.tsx:111
+msgid "notices.install.addToHome"
+msgstr "Add to Home Screen"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:24
+msgid "diagnostics.events.filter.all"
+msgstr "All"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:125
+msgid "backup.issue.identityTitleConflict"
+msgstr "An identity with the same id already exists with a different canonical title."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:394
+msgid "diagnostics.about.app"
+msgstr "App"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:387
+msgid "diagnostics.about.description"
+msgstr "Application identity and build information."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1020
+msgid "migration.status.applied"
+msgstr "applied"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1068
+msgid "migration.history.description"
+msgstr "Applied migrations recorded in the local database."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:874
+msgid "migration.applying"
+msgstr "Applying…"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:101
+msgid "diagnostics.platform.arch"
+msgstr "Architecture"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:779
+msgid "migration.summary.backupTitle"
+msgstr "Back up first"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:270
+msgid "backup.title"
+msgstr "Backup & Restore"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:367
+#: app/features/backup/components/BackupPage.tsx:408
+msgid "backup.aria"
+msgstr "Backup and restore"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:14
+msgid "backup.issue.duplicateRemoteMapping"
+msgstr "Backup contains duplicate provider remote ids."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:55
+msgid "backup.issue.libraryDuplicatesMerged"
+msgstr "Backup contains more than one library entry for the same manga; they are merged into one on restore."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:73
+msgid "backup.issue.duplicateReadState"
+msgstr "Backup contains read state for the same chapter more than once."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:27
+msgid "backup.issue.duplicateCategory"
+msgstr "Backup contains the same category id more than once."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:31
+msgid "backup.issue.duplicateChapter"
+msgstr "Backup contains the same chapter id more than once."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:113
+msgid "backup.issue.duplicateMigrationHistory"
+msgstr "Backup contains the same migration-history id more than once."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:18
+msgid "backup.issue.duplicateMappingId"
+msgstr "Backup contains the same provider mapping id more than once."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:93
+msgid "backup.issue.duplicateReadingHistory"
+msgstr "Backup contains the same reading-history id more than once."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:35
+msgid "backup.issue.duplicateChapterRelease"
+msgstr "Backup contains two chapters for the same provider mapping and release id."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:235
+msgid "backup.contentsAria"
+msgstr "Backup contents"
+
+#. js-lingui-explicit-id
+#: app/features/backup/parse-backup-file.ts:17
+msgid "backup.error.invalidJson"
+msgstr "Backup file is not valid JSON."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:121
+msgid "backup.issue.missingInstalledProvider"
+msgstr "Backup references a provider mapping without a matching source reference."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:147
+msgid "backup.issue.providerNotInstalled"
+msgstr "Backup references a provider that is not installed on this device; reinstall it manually to use it."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:211
+msgid "backup.issue.settingRefused"
+msgstr "Backup setting {path} is not eligible for restore and was refused."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:225
+#: app/features/migration/components/MigrationPage.tsx:417
+msgid "migration.badge.blocked"
+msgstr "blocked"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:816
+msgid "migration.summary.blockedAria"
+msgstr "Blocked mappings"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: blockedItems.length
+#: app/features/migration/components/MigrationPage.tsx:819
+msgid "migration.summary.blocked"
+msgstr "Blocked or skipped ({0})"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:220
+msgid "diagnostics.database.brokenExtensions"
+msgstr "Broken extensions"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:139
+msgid "diagnostics.storage.description"
+msgstr "Browser or desktop storage estimates when available."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:616
+msgid "migration.candidates.downloadsBody"
+msgstr "Cached or downloaded chapter files and provider-specific data stay with the source provider. Export a backup before a large migration."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:45
+msgid "error.cause.dns"
+msgstr "Can't reach the source. Your network or DNS may be blocking it."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:870
+msgid "migration.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:595
+msgid "backup.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:208
+msgid "backup.cannotRestore"
+msgstr "Cannot restore"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:325
+msgid "backup.cannotRestoreThis"
+msgstr "Cannot restore this backup"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:415
+msgid "diagnostics.capabilities.title"
+msgstr "Capabilities"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:224
+msgid "diagnostics.database.categories"
+msgstr "Categories"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:172
+#: app/features/backup/components/BackupPage.tsx:494
+msgid "backup.count.categories"
+msgstr "Categories"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:113
+msgid "migration.preserved.categories"
+msgstr "Categories and collections"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:260
+msgid "backup.included.categories"
+msgstr "Categories and links"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:177
+msgid "backup.count.categoryLinks"
+msgstr "Category links"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:86
+msgid "state.empty.chapterNotFound.title"
+msgstr "Chapter not found"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:187
+#: app/features/backup/components/BackupPage.tsx:261
+#: app/features/backup/components/BackupPage.tsx:497
+msgid "backup.count.chapterProgress"
+msgstr "Chapter progress"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:47
+msgid "backup.issue.readStateRequiresChapters"
+msgstr "Chapter progress requires the backup chapter section."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:81
+msgid "backup.issue.readStateChapterMismatch"
+msgstr "Chapter read state belongs to a different manga identity than its chapter."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:77
+msgid "backup.issue.readStateChapterMissing"
+msgstr "Chapter read state points at a chapter missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:85
+msgid "backup.issue.readStateMissingIdentity"
+msgstr "Chapter read state references a manga identity missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:89
+msgid "backup.issue.readStateMappingMissing"
+msgstr "Chapter read state references a provider mapping missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:39
+msgid "backup.issue.chapterMissingIdentity"
+msgstr "Chapter references a manga identity missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:43
+msgid "backup.issue.chapterMappingMissing"
+msgstr "Chapter references a provider mapping missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:182
+msgid "backup.count.chapters"
+msgstr "Chapters"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:34
+msgid "notices.install.stepAdd"
+msgstr "Choose \"Add to Home Screen\""
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:519
+msgid "backup.import.choose"
+msgstr "Choose backup file"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:302
+msgid "migration.providers.description"
+msgstr "Choose where titles come from and where they should move."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:524
+msgid "backup.import.chosen"
+msgstr "Chosen backup file"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:120
+msgid "diagnostics.events.clear"
+msgstr "Clear log"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:701
+msgid "migration.clearPreview"
+msgstr "Clear preview"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:547
+msgid "backup.clearPreview"
+msgstr "Clear preview"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1297
+msgid "migration.handoff.clear"
+msgstr "Clear this link"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:119
+msgid "diagnostics.platform.configured"
+msgstr "configured"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:875
+msgid "migration.confirm"
+msgstr "Confirm migration"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:359
+msgid "backup.confirmRestore"
+msgstr "Confirm restore"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:724
+msgid "migration.review.description"
+msgstr "Confirm warnings before applying migration."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:35
+msgid "state.error.copied"
+msgstr "Copied"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:373
+msgid "diagnostics.copied"
+msgstr "Copied to clipboard"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:307
+msgid "diagnostics.copyReport"
+msgstr "Copy report"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:378
+msgid "diagnostics.copyFailed"
+msgstr "Could not copy report"
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx:144
+msgid "backup.error.export"
+msgstr "Could not create backup."
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:95
+msgid "rendererImport.title"
+msgstr "Could not import your existing data"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:369
+msgid "backup.loadFailedTitle"
+msgstr "Could not load backup tools"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:313
+msgid "diagnostics.loadFailedTitle"
+msgstr "Could not load diagnostics"
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:98
+msgid "notices.localDb.title"
+msgstr "Could not open the local library"
+
+#. js-lingui-explicit-id
+#: app/queries/use-migration-controller.ts:303
+msgid "migration.error.preview"
+msgstr "Could not preview migration."
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx:79
+msgid "backup.error.read"
+msgstr "Could not read backup file."
+
+#. js-lingui-explicit-id
+#: app/queries/use-migration-controller.ts:389
+msgid "migration.error.rollback"
+msgstr "Could not undo migration."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:36
+msgid "state.error.copyFailed"
+msgstr "Couldn’t copy"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:292
+msgid "backup.exportFailed"
+msgstr "Couldn’t create backup"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:174
+msgid "diagnostics.database.description"
+msgstr "Counts from your on-device SQLite library."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:110
+msgid "state.empty.noBackups.description"
+msgstr "Create a backup to restore your library and settings later."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:468
+msgid "backup.export.create"
+msgstr "Create backup"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:467
+msgid "backup.export.creating"
+msgstr "Creating backup…"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:183
+msgid "diagnostics.database.unavailableTitle"
+msgstr "Database unavailable"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:407
+msgid "migration.badge.default"
+msgstr "default"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:152
+msgid "backup.issue.defaultMappingChange"
+msgstr "Default provider mapping differs between backup and local database."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:639
+msgid "migration.candidates.deselectAll"
+msgstr "Deselect all"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:256
+msgid "diagnostics.service.description"
+msgstr "Desktop-only helper service status."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:300
+msgid "diagnostics.title"
+msgstr "Diagnostics"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1050
+msgid "migration.dismiss"
+msgstr "Dismiss"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:134
+msgid "backup.dismiss"
+msgstr "Dismiss"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:457
+msgid "backup.export.description"
+msgstr "Download a JSON snapshot of library entries, categories, chapter progress, reading history, migration history, manga identities, installed providers, and settings."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:610
+msgid "migration.candidates.downloadsTitle"
+msgstr "Downloaded chapters may not migrate"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:123
+msgid "migration.notMigrated.files"
+msgstr "Downloaded or cached chapter files"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:33
+msgid "migration.issue.sourceChapters"
+msgstr "Downloaded or cached chapters from the source provider may not transfer automatically."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:520
+msgid "backup.import.hint"
+msgstr "Drop a MangaVerse backup file here, or choose one"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:216
+msgid "diagnostics.database.enabledExtensions"
+msgstr "Enabled extensions"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:87
+msgid "diagnostics.platform.description"
+msgstr "Environment snapshot from the active platform adapter."
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:46
+msgid "migration.severity.error"
+msgstr "error"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:225
+msgid "backup.severity.error"
+msgstr "error"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:25
+msgid "diagnostics.events.filter.errors"
+msgstr "Errors"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:100
+#: app/features/diagnostics/components/EventLogSection.tsx:104
+msgid "diagnostics.events.title"
+msgstr "Event log"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:56
+msgid "migration.band.exact"
+msgstr "exact"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:456
+msgid "backup.export.title"
+msgstr "Export backup"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:117
+msgid "diagnostics.events.export"
+msgstr "Export log"
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:109
+msgid "rendererImport.export"
+msgstr "Export old data"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:271
+msgid "backup.description"
+msgstr "Export your library, categories, reading progress, providers, and settings to a local file. Import a backup to replace current local data."
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:76
+msgid "rendererImport.exported"
+msgstr "Exported the old local data."
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:108
+msgid "rendererImport.exporting"
+msgstr "Exporting…"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:236
+msgid "diagnostics.database.extensionErrors"
+msgstr "Extension errors logged"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:232
+msgid "diagnostics.database.extensionLogs"
+msgstr "Extension log entries"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:114
+msgid "migration.preserved.library"
+msgstr "Favorite and library entry"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:416
+msgid "diagnostics.capabilities.description"
+msgstr "Features available on this device and runtime."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:125
+msgid "diagnostics.events.filterAria"
+msgstr "Filter events by kind"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:146
+msgid "notices.install.body"
+msgstr "For full-screen reading, and to keep your library safe."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:406
+msgid "diagnostics.about.generated"
+msgstr "Generated"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:33
+msgid "state.error.back"
+msgstr "Go Back"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:651
+msgid "migration.candidates.hideBlocked"
+msgstr "Hide blocked"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:57
+msgid "migration.band.high"
+msgstr "high"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:267
+msgid "diagnostics.service.host"
+msgstr "Host"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:509
+msgid "backup.import.title"
+msgstr "Import backup"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:441
+msgid "migration.candidate.include"
+msgstr "Include"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:428
+msgid "migration.candidate.includeAria"
+msgstr "Include {title} in migration"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:482
+msgid "backup.included.value"
+msgstr "Included"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:48
+msgid "migration.severity.info"
+msgstr "info"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:227
+msgid "backup.severity.info"
+msgstr "info"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:153
+msgid "notices.install.install"
+msgstr "Install"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:58
+msgid "state.empty.noProvider.description"
+msgstr "Install a provider to start discovering and reading manga."
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:143
+msgid "notices.install.title"
+msgstr "Install MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:209
+msgid "diagnostics.database.installedExtensions"
+msgstr "Installed extensions"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1276
+msgid "migration.handoff.invalidTitle"
+msgstr "Invalid migration link"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:487
+#: app/features/backup/components/BackupPage.tsx:488
+msgid "backup.lastExport"
+msgstr "Last export"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:47
+msgid "notices.update.later"
+msgstr "Later"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:201
+msgid "diagnostics.database.libraryEntries"
+msgstr "Library entries"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:167
+#: app/features/backup/components/BackupPage.tsx:259
+#: app/features/backup/components/BackupPage.tsx:491
+msgid "backup.count.libraryEntries"
+msgstr "Library entries"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:195
+msgid "backup.issue.categoryMissing"
+msgstr "Library entry references a category missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:201
+msgid "backup.issue.categoryLinkSkipped"
+msgstr "Library entry references a category that is neither in this older backup nor in the local database; the link is skipped on restore."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:60
+msgid "backup.issue.libraryMissingIdentity"
+msgstr "Library entry references a manga identity missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:64
+msgid "backup.issue.libraryChapterMissing"
+msgstr "Library entry resume chapter is missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:68
+msgid "backup.issue.libraryResumeChapterDropped"
+msgstr "Library entry resume chapter is not kept by this older backup; the resume pointer is cleared on restore."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1161
+msgid "migration.handoff.selectionTitle"
+msgstr "Library selection"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:601
+msgid "migration.candidates.title"
+msgstr "Library titles"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:173
+msgid "diagnostics.database.title"
+msgstr "Local database"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1484
+msgid "migration.unavailable"
+msgstr "Local database is not ready. Try again after the app finishes initializing."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:370
+msgid "backup.loadFailed"
+msgstr "Local database is unavailable. Try reloading the page."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:314
+msgid "diagnostics.loadFailed"
+msgstr "Local database or platform information is unavailable. Try reloading the page."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:255
+msgid "diagnostics.service.title"
+msgstr "Local service"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:186
+msgid "diagnostics.database.unavailable"
+msgstr "Local SQLite is not ready. Library counts cannot be collected."
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:59
+msgid "migration.band.low"
+msgstr "low"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:205
+msgid "diagnostics.database.mangaIdentities"
+msgstr "Manga identities"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:17
+msgid "migration.issue.mangaMissing"
+msgstr "Manga identity was not found."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:78
+msgid "state.empty.mangaNotFound.title"
+msgstr "Manga not found"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:58
+msgid "migration.band.medium"
+msgstr "medium"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:134
+#: app/features/migration/components/MigrationPage.tsx:1439
+msgid "migration.title"
+msgstr "Migration"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:991
+msgid "migration.report.title"
+msgstr "Migration applied"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:664
+msgid "migration.candidates.aria"
+msgstr "Migration candidates"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:782
+msgid "migration.summary.backupBody"
+msgstr "Migration cannot be undone once the target mappings change again. Export a backup before applying."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1005
+msgid "migration.report.failed"
+msgstr "Migration failed"
+
+#. js-lingui-explicit-id
+#: app/queries/use-migration-controller.ts:356
+msgid "migration.error.apply"
+msgstr "Migration failed."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1078
+msgid "migration.history.aria"
+msgstr "Migration history"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:197
+#: app/features/backup/components/BackupPage.tsx:263
+msgid "backup.count.migrationHistory"
+msgstr "Migration history"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:117
+msgid "backup.issue.migrationMissingIdentity"
+msgstr "Migration history references a manga identity missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:231
+msgid "migration.preview.title"
+msgstr "Migration preview"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:247
+msgid "migration.preview.itemsAria"
+msgstr "Migration preview items"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:985
+msgid "migration.report.aria"
+msgstr "Migration report"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1013
+msgid "migration.report.itemsAria"
+msgstr "Migration report items"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1483
+msgid "migration.unavailableTitle"
+msgstr "Migration unavailable"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:911
+msgid "migration.undone.title"
+msgstr "Migration undone"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:135
+msgid "migration.description"
+msgstr "Move library titles from one provider to another. Review matches before applying changes."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1138
+msgid "migration.handoff.multipleTitle"
+msgstr "Multiple source providers in this selection"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:251
+msgid "diagnostics.notApplicable"
+msgstr "n/a"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:64
+msgid "error.phrase.dns"
+msgstr "network or DNS"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:45
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:53
+msgid "diagnostics.no"
+msgstr "no"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:109
+msgid "state.empty.noBackups.title"
+msgstr "No backups found"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:102
+msgid "state.empty.noChapters.title"
+msgstr "No chapters available"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:82
+msgid "backup.noConflicts"
+msgstr "No conflicts detected. You can restore this backup after confirming."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:145
+msgid "diagnostics.events.empty"
+msgstr "No events recorded."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:626
+msgid "migration.candidates.empty"
+msgstr "No library titles are linked to the selected source provider."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:211
+msgid "migration.search.noMatches"
+msgstr "No matches on {providerName}. Enter the target id manually."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1075
+msgid "migration.history.empty"
+msgstr "No migrations recorded yet."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:57
+msgid "state.empty.noProvider.title"
+msgstr "No provider installed"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:64
+msgid "state.empty.noResults.title"
+msgstr "No results found"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:239
+msgid "migration.preview.none"
+msgstr "No titles can be migrated with the current selections."
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:120
+msgid "diagnostics.platform.notConfigured"
+msgstr "not configured"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:892
+msgid "migration.summary.notEligible"
+msgstr "Not eligible for migration."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:857
+msgid "migration.summary.notMigrated"
+msgstr "Not migrated"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:851
+msgid "migration.summary.notMigratedAria"
+msgstr "Not migrated data"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:93
+#: app/components/InstallGuidance.tsx:156
+msgid "notices.install.notNow"
+msgstr "Not now"
+
+#. js-lingui-explicit-id
+#: app/features/migration/summarize-migration.ts:57
+msgid "migration.undone.notRestored"
+msgstr "Not restored."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:788
+msgid "migration.summary.openBackup"
+msgstr "Open backup"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:38
+msgid "notices.install.stepOpen"
+msgstr "Open MangaVerse from your Home Screen"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:162
+msgid "diagnostics.storage.persisted"
+msgstr "Persisted"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:86
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:95
+msgid "diagnostics.platform.title"
+msgstr "Platform"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:66
+msgid "diagnostics.capabilities.aria"
+msgstr "Platform capabilities"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:271
+msgid "diagnostics.service.port"
+msgstr "Port"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:842
+msgid "migration.summary.preserved"
+msgstr "Preserved"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:839
+msgid "migration.summary.preservedAria"
+msgstr "Preserved data"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:697
+msgid "migration.preview"
+msgstr "Preview migration"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:696
+msgid "migration.previewing"
+msgstr "Previewing…"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:94
+msgid "state.empty.providerNotFound.title"
+msgstr "Provider not found"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:228
+msgid "diagnostics.database.providerSettings"
+msgstr "Provider settings"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:128
+msgid "migration.notMigrated.urls"
+msgstr "Provider-specific URLs and page caches"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:301
+msgid "migration.providers.title"
+msgstr "Providers"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:500
+msgid "backup.providers"
+msgstr "Providers"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:264
+msgid "backup.included.providers"
+msgstr "Providers and settings"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:154
+msgid "diagnostics.storage.quota"
+msgstr "Quota"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:119
+msgid "migration.preserved.reader"
+msgstr "Reader settings and per-title overrides"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:32
+msgid "diagnostics.events.filter.readerTiming"
+msgstr "Reader timing"
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:99
+msgid "notices.localDb.description"
+msgstr "Reading and saving are unavailable: {message}"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:192
+#: app/features/backup/components/BackupPage.tsx:262
+msgid "backup.count.readingHistory"
+msgstr "Reading history"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:101
+msgid "backup.issue.historyChapterMismatch"
+msgstr "Reading history belongs to a different manga identity than its chapter."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:97
+msgid "backup.issue.historyChapterMissing"
+msgstr "Reading history points at a chapter missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:105
+msgid "backup.issue.historyMissingIdentity"
+msgstr "Reading history references a manga identity missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:109
+msgid "backup.issue.historyMappingMissing"
+msgstr "Reading history references a provider mapping missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:51
+msgid "backup.issue.historyRequiresChapters"
+msgstr "Reading history requires the backup chapter section."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:112
+msgid "migration.preserved.progress"
+msgstr "Reading progress and read state"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:257
+msgid "migration.badge.ready"
+msgstr "ready"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:80
+#: app/features/backup/components/BackupPage.tsx:324
+msgid "backup.ready"
+msgstr "Ready to restore"
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:63
+msgid "notices.persistence.description"
+msgstr "Recent changes are not stored on this device yet: {message}"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:105
+msgid "diagnostics.events.description"
+msgstr "Recent errors and timings, with credentials removed. Stored only on this device and never sent anywhere."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1067
+msgid "migration.history.title"
+msgstr "Recent migrations"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:306
+msgid "diagnostics.refresh"
+msgstr "Refresh diagnostics"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:358
+msgid "diagnostics.refreshing"
+msgstr "Refreshing…"
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:103
+msgid "notices.localDb.reopen"
+msgstr "Reopen database"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:571
+msgid "backup.confirm.title"
+msgstr "Replace local data?"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:327
+msgid "backup.restoreGroup"
+msgstr "Restore"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:316
+msgid "backup.actionsAria"
+msgstr "Restore actions"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:334
+msgid "backup.restoreBackup"
+msgstr "Restore backup"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:123
+msgid "backup.restoreComplete"
+msgstr "Restore complete"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:142
+#: app/features/backup/components/BackupPage.tsx:584
+msgid "backup.restoreFailed"
+msgstr "Restore failed"
+
+#. js-lingui-explicit-id
+#: app/routes/backup.lazy.tsx:126
+msgid "backup.error.restore"
+msgstr "Restore failed."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:92
+msgid "backup.issuesAria"
+msgstr "Restore preview issues"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:133
+msgid "backup.issue.themesRemoved"
+msgstr "Restoring this backup would remove every local custom theme."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:156
+msgid "backup.issue.categoriesRemoved"
+msgstr "Restoring this backup would remove local categories the backup does not contain."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:172
+msgid "backup.issue.chaptersReplaced"
+msgstr "Restoring this backup would replace local chapter metadata with the backup copy."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:160
+msgid "backup.issue.readStateReplaced"
+msgstr "Restoring this backup would replace local chapter progress with the backup copy."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:168
+msgid "backup.issue.migrationHistoryReplaced"
+msgstr "Restoring this backup would replace local migration history with the backup copy."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:164
+msgid "backup.issue.readingHistoryReplaced"
+msgstr "Restoring this backup would replace local reading history with the backup copy."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:354
+msgid "backup.restoring"
+msgstr "Restoring…"
+
+#. js-lingui-explicit-id
+#: app/lib/app-feedback.ts:34
+msgid "feedback.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:202
+msgid "migration.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:296
+msgid "backup.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:34
+msgid "state.error.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:67
+msgid "notices.persistence.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:112
+msgid "rendererImport.retry"
+msgstr "Retry import"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:356
+msgid "backup.retryRestore"
+msgstr "Retry restore"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:723
+msgid "migration.review.title"
+msgstr "Review"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:735
+msgid "migration.review.apply"
+msgstr "Review and apply"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:766
+msgid "migration.summary.title"
+msgstr "Review migration"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:263
+msgid "diagnostics.service.running"
+msgstr "Running"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:402
+msgid "diagnostics.about.runtime"
+msgstr "Runtime"
+
+#. js-lingui-explicit-id
+#: app/lib/app-feedback.ts:38
+msgid "feedback.saved"
+msgstr "Saved"
+
+#. js-lingui-explicit-id
+#: app/components/PersistenceErrorBanner.tsx:62
+msgid "notices.persistence.title"
+msgstr "Saving locally failed"
+
+#. js-lingui-explicit-id
+#: app/lib/app-feedback.ts:37
+msgid "feedback.saving"
+msgstr "Saving…"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:458
+msgid "migration.candidate.searchPlaceholder"
+msgstr "Search {targetProviderName} by title"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:453
+msgid "migration.candidate.searchOn"
+msgstr "Search on {targetProviderName}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:602
+msgid "migration.candidates.description"
+msgstr "Search the target provider for each title, review the match, then choose what to migrate."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:71
+msgid "state.empty.searchPrompt.title"
+msgstr "Search your manga"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:190
+msgid "migration.search.searching"
+msgstr "Searching {providerName}…"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:510
+msgid "backup.import.description"
+msgstr "Select a MangaVerse backup file. The app validates format, shows what the backup carries, and previews conflicts before replacing data."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:520
+msgid "migration.candidate.targetIdPlaceholder"
+msgstr "Select a match or enter an id"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:636
+msgid "migration.candidates.selectAll"
+msgstr "Select all matched"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:316
+msgid "migration.providers.selectSource"
+msgstr "Select source provider"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:342
+msgid "migration.providers.selectTarget"
+msgstr "Select target provider"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:503
+msgid "migration.badge.selected"
+msgstr "selected"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:794
+msgid "migration.summary.selectedAria"
+msgstr "Selected mappings"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: readyItems.length
+#: app/features/migration/components/MigrationPage.tsx:797
+msgid "migration.summary.selected"
+msgstr "Selected mappings ({0})"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1201
+msgid "migration.handoff.unavailableTitle"
+msgstr "Selected source provider is unavailable"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1021
+msgid "migration.status.skipped"
+msgstr "skipped"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1105
+msgid "migration.handoff.skippedAria"
+msgstr "Skipped selected titles"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/EventLogSection.tsx:28
+msgid "diagnostics.events.filter.slowCalls"
+msgstr "Slow calls"
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:82
+msgid "notices.install.iosBody"
+msgstr "So your library and progress aren't deleted after 7 days without a visit."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1237
+msgid "migration.handoff.skippedTitle"
+msgstr "Some selected titles were skipped"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:35
+msgid "error.kind.unexpected"
+msgstr "Something went wrong. Try again."
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:13
+msgid "migration.issue.sameProvider"
+msgstr "Source and target providers must be different."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: candidate.sourceProviderMangaId
+#: app/features/migration/components/MigrationPage.tsx:445
+msgid "migration.candidate.sourceId"
+msgstr "Source id: {0}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:297
+msgid "migration.providers.source"
+msgstr "Source provider"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:124
+msgid "migration.notMigrated.providerData"
+msgstr "Source provider ids, auth and provider-only metadata"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:51
+msgid "state.empty.noLibrary.description"
+msgstr "Start by adding manga to your library from a provider."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: index + 1
+#: app/components/InstallGuidance.tsx:128
+msgid "notices.install.step"
+msgstr "Step {0}"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:138
+msgid "diagnostics.storage.title"
+msgstr "Storage"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:146
+msgid "diagnostics.storage.unavailable"
+msgstr "Storage estimates are not available on this runtime."
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:31
+msgid "notices.install.stepShare"
+msgstr "Tap the Share button"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:475
+msgid "migration.candidate.matchesAria"
+msgstr "Target matches for {title}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:298
+msgid "migration.providers.target"
+msgstr "Target provider"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:514
+msgid "migration.candidate.targetId"
+msgstr "Target provider manga id"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:25
+msgid "migration.issue.targetCollision"
+msgstr "Target provider manga id is already linked to a different title."
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:29
+msgid "migration.issue.targetExists"
+msgstr "Target provider mapping already exists for this title."
+
+#. js-lingui-explicit-id
+#: app/features/migration/search-migration-targets.ts:20
+msgid "migration.search.failed"
+msgstr "Target provider search failed."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:462
+msgid "migration.candidate.searchAria"
+msgstr "Target search for {title}"
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:434
+msgid "rendererImport.error.pointers"
+msgstr "The cache pointers could not be rewritten."
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:337
+msgid "rendererImport.error.blobs"
+msgstr "The cached images did not move."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:59
+msgid "error.phrase.refused"
+msgstr "the connection was refused"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:38
+msgid "error.cause.refused"
+msgstr "The connection was refused or dropped."
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:307
+msgid "rendererImport.error.marker"
+msgstr "The import status could not be read."
+
+#. js-lingui-explicit-id
+#: app/providers/local-db-provider.tsx:65
+msgid "notices.localDb.openFailed"
+msgstr "The local library could not be opened."
+
+#. js-lingui-explicit-id
+#: app/lib/local-db.ts:178
+msgid "notices.localDb.reopenFailed"
+msgstr "The local library could not be reopened."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:26
+msgid "error.kind.database"
+msgstr "The local library couldn't be read or saved. Try again."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:30
+msgid "error.kind.outcomeUnknown"
+msgstr "The local library restarted, so this change may or may not have been saved. Check before doing it again."
+
+#. js-lingui-explicit-id
+#: app/lib/local-db.ts:194
+msgid "notices.localDb.restarted"
+msgstr "The local library stopped and was restarted. Saved changes are safe. A change that was saving may not have been saved, so check it."
+
+#. js-lingui-explicit-id
+#: app/lib/local-db.ts:441
+msgid "notices.persistence.saveUnfinished"
+msgstr "The local save did not finish."
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:408
+msgid "rendererImport.error.database"
+msgstr "The native database could not be created."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:74
+msgid "error.phrase.blocked"
+msgstr "the network is blocking it"
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:23
+msgid "rendererImport.exportFailed"
+msgstr "The old data could not be exported."
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:615
+msgid "rendererImport.error.windowOnly"
+msgstr "The old local data is only available in the app window."
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:37
+msgid "notices.update.body"
+msgstr "The reader stays on this chapter until you update."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:68
+msgid "error.phrase.tls"
+msgstr "the secure connection failed"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:52
+msgid "error.cause.tls"
+msgstr "The secure connection failed."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1375
+msgid "migration.handoff.selectedSource"
+msgstr "the selected source provider"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:75
+msgid "error.phrase.unknown"
+msgstr "the source did not respond"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:54
+msgid "error.cause.server"
+msgstr "The source had a problem."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:17
+msgid "error.kind.rateLimited"
+msgstr "The source is limiting requests. Wait a moment and try again."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:69
+msgid "error.phrase.rateLimited"
+msgstr "the source is rate limiting requests"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:13
+msgid "error.kind.providerUnavailable"
+msgstr "The source isn't responding. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:73
+msgid "error.phrase.server"
+msgstr "the source returned an error"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:65
+msgid "error.phrase.timeout"
+msgstr "the source timed out"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:49
+msgid "error.cause.timeout"
+msgstr "The source took too long to respond."
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:359
+msgid "rendererImport.error.coversRead"
+msgstr "The stored covers could not be read."
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:388
+msgid "rendererImport.error.coversVerify"
+msgstr "The stored covers could not be verified."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1465
+msgid "migration.targetFallback"
+msgstr "the target provider"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1289
+msgid "migration.handoff.invalidBody"
+msgstr "The title list in this link could not be read, so no batch was loaded. Return to the library and choose Migrate selected again."
+
+#. js-lingui-explicit-id
+#: app/lib/renderer-data-import.ts:464
+msgid "rendererImport.error.record"
+msgstr "The verified import could not be recorded."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:176
+msgid "backup.issue.legacySectionsPreserved"
+msgstr "This backup predates categories, chapter metadata, chapter progress, reading history and migration history. Local records for those sections are kept."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:246
+msgid "backup.legacyNote"
+msgstr "This backup predates categories, chapter progress, reading history and migration history. Existing local records for those sections are kept."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: sourceNames.join(', ')
+#: app/features/migration/components/MigrationPage.tsx:1145
+msgid "migration.handoff.multipleBody"
+msgstr "This batch groups titles by their preferred provider mapping across {0}. Migration works one source mapping at a time: choose the provider whose mappings you want to migrate. Titles without a mapping on that provider are skipped and listed below."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:87
+msgid "state.empty.chapterNotFound.description"
+msgstr "This chapter is not saved on this device. It may have been removed, or the link is wrong."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:22
+msgid "error.kind.storageFull"
+msgstr "This device is out of storage. Free some space and try again."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1285
+msgid "migration.handoff.tooManyBody"
+msgstr "This link carries {idCount} titles; one batch accepts at most {limit}. Reduce the selection in the library and try again."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1281
+msgid "migration.handoff.tooManyUnknown"
+msgstr "This link carries too many titles; one batch accepts at most {limit}. Reduce the selection in the library and try again."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:103
+msgid "state.empty.noChapters.description"
+msgstr "This manga doesn't have any chapters from this provider yet."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:55
+msgid "error.cause.blocked"
+msgstr "This network is blocking the source."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:95
+msgid "state.empty.providerNotFound.description"
+msgstr "This provider is not installed on this device. It may have been removed, or the link is wrong."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:137
+msgid "backup.issue.legacyUnverifiedReference"
+msgstr "This source was an unverified (unsigned) recipe on the exporting device. Restore keeps it as a reference only and never installs or trusts it; reinstall it from a signed source to verify it."
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:21
+msgid "migration.issue.sourceMappingMissing"
+msgstr "This title is not linked to the selected source provider."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:79
+msgid "state.empty.mangaNotFound.description"
+msgstr "This title is not saved on this device. It may have been removed, or the link is wrong."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:574
+msgid "backup.confirm.description"
+msgstr "This will replace your current library, categories and category links, chapter progress, reading history, migration history, installed provider records, and backup-covered settings. Older backups that do not carry the newer sections keep their local records. This action cannot be undone automatically."
+
+#. js-lingui-explicit-id
+#: app/components/InstallGuidance.tsx:114
+msgid "notices.install.sheetDescription"
+msgstr "Three quick steps in Safari."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1272
+msgid "migration.handoff.tooManyTitle"
+msgstr "Too many titles for one migration batch"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:115
+msgid "migration.preserved.tracking"
+msgstr "Tracking links where the target supports them"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:65
+msgid "state.empty.noResults.description"
+msgstr "Try adjusting your search or browse for different content."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:72
+msgid "state.empty.searchPrompt.description"
+msgstr "Type a title to search your library and your enabled sources."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1043
+msgid "migration.undo.window"
+msgstr "Undo is only available until these mappings change again."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1039
+msgid "migration.undo.action"
+msgstr "Undo this migration"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:952
+msgid "migration.undo.unavailable"
+msgstr "Undo unavailable"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx:1038
+msgid "migration.undo.undoing"
+msgstr "Undoing…"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:134
+msgid "diagnostics.storage.unknownSize"
+msgstr "unknown"
+
+#. js-lingui-explicit-id
+#: app/components/UpdatePrompt.tsx:44
+msgid "notices.update.now"
+msgstr "Update now"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:158
+msgid "diagnostics.storage.usage"
+msgstr "Usage"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:116
+msgid "diagnostics.platform.userData"
+msgstr "User data path"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:207
+msgid "backup.valid"
+msgstr "Valid backup"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:398
+msgid "diagnostics.about.version"
+msgstr "Version"
+
+#. js-lingui-explicit-id
+#: app/features/migration/migration-copy.ts:47
+msgid "migration.severity.warning"
+msgstr "warning"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts:226
+msgid "backup.severity.warning"
+msgstr "warning"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:21
+msgid "error.kind.notFound"
+msgstr "We couldn't find that."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:477
+msgid "backup.included.aria"
+msgstr "What's included"
+
+#. js-lingui-explicit-id
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:44
+#: app/features/diagnostics/components/DiagnosticsPage.tsx:52
+msgid "diagnostics.yes"
+msgstr "yes"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:63
+msgid "error.phrase.offline"
+msgstr "you're offline"
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:12
+msgid "error.kind.offline"
+msgstr "You're offline. Reconnect and try again."
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx:50
+msgid "state.empty.noLibrary.title"
+msgstr "Your library is empty"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx:127
+msgid "backup.restoreCompleteBody"
+msgstr "Your local library, categories, chapter progress, migration history and the settings this backup carries were replaced. Sections missing from older backups are kept."
+
+#. js-lingui-explicit-id
+#: app/components/RendererImportBanner.tsx:98
+msgid "rendererImport.body"
+msgstr "Your old data is untouched and the app is still usable."
+
+#. js-lingui-explicit-id
+#: app/queries/migration-query-options.ts:67
+msgid "migration.search.noSearch"
+msgstr "{providerId} does not support search."
+
+#. js-lingui-explicit-id
+#: app/queries/migration-query-options.ts:56
+msgid "migration.search.notInstalled"
+msgstr "{providerId} is not installed or enabled."
+
+#. js-lingui-explicit-id
+#: app/queries/migration-query-options.ts:134
+msgid "migration.search.noTarget"
+msgstr "Select a target provider first."

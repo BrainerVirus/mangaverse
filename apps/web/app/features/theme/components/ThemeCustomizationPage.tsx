@@ -5,7 +5,6 @@ import {
   AlertTitle,
   Badge,
   Button,
-  ErrorState,
   LoadingState,
   DividedList,
   SettingsSection,
@@ -16,6 +15,7 @@ import {
   PageContainer,
   PageHeader,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 
 import { THEME_PRESETS } from '../presets.js';

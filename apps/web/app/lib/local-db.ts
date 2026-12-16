@@ -5,8 +5,10 @@ import type {
   DataHostClientPort,
   PersistentDatabase,
 } from '@app/db/browser';
+import { msg } from '@lingui/core/macro';
 import { notify } from '@app/design-system';
 import type { AppResult } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
 import { failureMessage, feedback } from './app-feedback.js';
 import type { MergingSnapshotStore } from './browser-data-host/fallback-snapshot-merge.js';
 import type { BrowserDataHostClient } from './browser-data-host/index.js';
@@ -170,7 +172,15 @@ async function reconnectDataHost(client: DataHostClient, port: MessagePort): Pro
     const { DataHostError } = await import('@app/db/browser');
     feedback.onFailure(new DataHostError(reopened.error), {
       source: 'data-host.reconnect',
-      feedback: { surface: 'toast', message: 'The local library could not be reopened.' },
+      feedback: {
+        surface: 'toast',
+        message: i18n._(
+          msg({
+            id: 'notices.localDb.reopenFailed',
+            message: 'The local library could not be reopened.',
+          }),
+        ),
+      },
     });
     return;
   }
@@ -180,8 +190,13 @@ async function reconnectDataHost(client: DataHostClient, port: MessagePort): Pro
   );
   notify.failure({
     key: 'data-host.restarted',
-    message:
-      'The local library stopped and was restarted. Saved changes are safe. A change that was saving may not have been saved, so check it.',
+    message: i18n._(
+      msg({
+        id: 'notices.localDb.restarted',
+        message:
+          'The local library stopped and was restarted. Saved changes are safe. A change that was saving may not have been saved, so check it.',
+      }),
+    ),
   });
 }
 
@@ -419,7 +434,17 @@ export async function flushLocalDb(): Promise<void> {
     persistenceErrorHandler?.(null);
   } catch (error) {
     // Surface the failure for the UI and keep it out of unhandled rejections.
-    persistenceErrorHandler?.(failureMessage(error, 'The local save did not finish.'));
+    persistenceErrorHandler?.(
+      failureMessage(
+        error,
+        i18n._(
+          msg({
+            id: 'notices.persistence.saveUnfinished',
+            message: 'The local save did not finish.',
+          }),
+        ),
+      ),
+    );
     // oxlint-disable-next-line no-console -- ruling: web-console-diagnostics: the handler above forwards only the message to the banner; the Error object here keeps the stack for a dev.
     // react-doctor-disable-next-line eslint/no-console -- ruling: web-console-diagnostics: the handler above forwards only the message to the banner; the Error object here keeps the stack for a dev.
     console.error('[local-db] Failed to persist database snapshot:', error);

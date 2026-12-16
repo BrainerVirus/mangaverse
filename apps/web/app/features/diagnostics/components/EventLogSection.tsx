@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import {
   Badge,
   Button,
@@ -8,6 +11,7 @@ import {
   TabsTrigger,
 } from '@app/design-system';
 
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { DiagnosticEvent, DiagnosticEventKind } from '../event-log.js';
 
 export interface EventLogSectionProps {
@@ -17,11 +21,17 @@ export interface EventLogSectionProps {
 }
 
 const FILTERS = [
-  { value: 'all', label: 'All' },
-  { value: 'error', label: 'Errors' },
-  { value: 'slow-provider-call', label: 'Slow calls' },
-  { value: 'reader-timing', label: 'Reader timing' },
-] as const satisfies readonly { value: 'all' | DiagnosticEventKind; label: string }[];
+  { value: 'all', label: msg({ id: 'diagnostics.events.filter.all', message: 'All' }) },
+  { value: 'error', label: msg({ id: 'diagnostics.events.filter.errors', message: 'Errors' }) },
+  {
+    value: 'slow-provider-call',
+    label: msg({ id: 'diagnostics.events.filter.slowCalls', message: 'Slow calls' }),
+  },
+  {
+    value: 'reader-timing',
+    label: msg({ id: 'diagnostics.events.filter.readerTiming', message: 'Reader timing' }),
+  },
+] as const satisfies readonly { value: 'all' | DiagnosticEventKind; label: MessageDescriptor }[];
 
 const REVOKE_DELAY_MS = 1000;
 
@@ -45,6 +55,11 @@ function downloadEventLog(text: string): void {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }
 
+function DurationMs({ value }: { value: number }) {
+  const { t } = useLingui();
+  return t({ id: 'diagnostics.events.durationMs', message: `${value} ms` });
+}
+
 function EventRow({ event }: { event: DiagnosticEvent }) {
   return (
     <li className="flex flex-col gap-1 py-2 text-sm">
@@ -58,7 +73,7 @@ function EventRow({ event }: { event: DiagnosticEvent }) {
         ) : null}
         {event.durationMs !== undefined ? (
           <span className="font-mono text-xs text-muted-foreground">
-            {Math.round(event.durationMs)} ms
+            <DurationMs value={Math.round(event.durationMs)} />
           </span>
         ) : null}
       </div>
@@ -70,12 +85,28 @@ function EventRow({ event }: { event: DiagnosticEvent }) {
   );
 }
 
-export function EventLogSection({ events, onClear, onExport }: EventLogSectionProps) {
+export function EventLogSection(props: EventLogSectionProps) {
   return (
-    <section aria-label="Event log" className="mt-6">
+    <LocaleScope>
+      <LocalizedEventLogSection {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedEventLogSection({ events, onClear, onExport }: EventLogSectionProps) {
+  const { t, i18n } = useLingui();
+  return (
+    <section
+      aria-label={t({ id: 'diagnostics.events.title', message: 'Event log' })}
+      className="mt-6"
+    >
       <SettingsSection
-        title="Event log"
-        description="Recent errors and timings, with credentials removed. Stored only on this device and never sent anywhere."
+        title={t({ id: 'diagnostics.events.title', message: 'Event log' })}
+        description={t({
+          id: 'diagnostics.events.description',
+          message:
+            'Recent errors and timings, with credentials removed. Stored only on this device and never sent anywhere.',
+        })}
       >
         <div className="mb-3 flex flex-wrap gap-3">
           <Button
@@ -83,17 +114,22 @@ export function EventLogSection({ events, onClear, onExport }: EventLogSectionPr
             disabled={events.length === 0}
             onClick={() => void onExport().then(downloadEventLog)}
           >
-            Export log
+            {t({ id: 'diagnostics.events.export', message: 'Export log' })}
           </Button>
           <Button variant="outline" disabled={events.length === 0} onClick={() => void onClear()}>
-            Clear log
+            {t({ id: 'diagnostics.events.clear', message: 'Clear log' })}
           </Button>
         </div>
         <Tabs defaultValue="all">
-          <TabsList aria-label="Filter events by kind">
+          <TabsList
+            aria-label={t({
+              id: 'diagnostics.events.filterAria',
+              message: 'Filter events by kind',
+            })}
+          >
             {FILTERS.map((filter) => (
               <TabsTrigger key={filter.value} value={filter.value}>
-                {filter.label}
+                {i18n._(filter.label)}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -105,7 +141,9 @@ export function EventLogSection({ events, onClear, onExport }: EventLogSectionPr
             return (
               <TabsContent key={filter.value} value={filter.value}>
                 {shown.length === 0 ? (
-                  <p className="py-2 text-sm text-muted-foreground">No events recorded.</p>
+                  <p className="py-2 text-sm text-muted-foreground">
+                    {t({ id: 'diagnostics.events.empty', message: 'No events recorded.' })}
+                  </p>
                 ) : (
                   <ul className="divide-y divide-border">
                     {shown.map((event) => (

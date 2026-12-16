@@ -1,6 +1,8 @@
 import type { AppDrizzleDb } from '@app/db';
 import { applyExplicitContentGate, loadProviderSettings } from '@app/extensions';
-import { contentSelectionNoMatchError } from '@app/shared';
+import { msg } from '@lingui/core/macro';
+import { contentSelectionNoMatchError, UserFacingError } from '@app/shared';
+import { i18n } from '@/i18n/runtime';
 import type { MigrationSearchCandidate } from '@/features/migration/index.js';
 import { migrationQueryKeys, searchMigrationTargets } from '@/features/migration/index.js';
 import { queryOptions } from '@tanstack/react-query';
@@ -49,11 +51,22 @@ export async function searchProviderMangaTargets(
 
   const provider = await resolveInstalledProvider(db, providerId);
   if (provider === null) {
-    throw new Error(`${providerId} is not installed or enabled.`);
+    throw new UserFacingError(
+      i18n._(
+        msg({
+          id: 'migration.search.notInstalled',
+          message: `${providerId} is not installed or enabled.`,
+        }),
+      ),
+    );
   }
   const search = provider.search;
   if (search === undefined) {
-    throw new Error(`${providerId} does not support search.`);
+    throw new UserFacingError(
+      i18n._(
+        msg({ id: 'migration.search.noSearch', message: `${providerId} does not support search.` }),
+      ),
+    );
   }
   const settings = applyExplicitContentGate(
     await loadProviderSettings(db, providerId),
@@ -116,7 +129,11 @@ export function migrationTargetSearchQueryOptions(
     queryFn: ({ signal }) => {
       if (providerId === null) {
         return searchMigrationTargets(trimmed, async () => {
-          throw new Error('Select a target provider first.');
+          throw new UserFacingError(
+            i18n._(
+              msg({ id: 'migration.search.noTarget', message: 'Select a target provider first.' }),
+            ),
+          );
         });
       }
       return searchMigrationTargets(trimmed, (title) =>

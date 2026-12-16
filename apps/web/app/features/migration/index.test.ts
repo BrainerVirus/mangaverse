@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { UserFacingError } from '@app/shared';
 import { createSqlJsHarness } from '@/data/testing';
 
 import type { MigrationApplyReport } from '@/data/testing';
@@ -144,12 +145,23 @@ describe('searchMigrationTargets', () => {
     expect(outcome.results[0]?.providerMangaId).toBe('exact');
   });
 
-  it('turns a provider failure into a single row error', async () => {
+  it('turns a provider failure into a single row error without the provider text', async () => {
     const outcome = await searchMigrationTargets('Naruto', async () => {
-      throw new Error('provider unavailable');
+      throw new Error('provider unavailable at https://host.test/?token=secret');
     });
 
-    expect(outcome).toEqual({ status: 'error', message: 'provider unavailable' });
+    expect(outcome).toEqual({
+      status: 'error',
+      message: "The source isn't responding. Try again in a moment.",
+    });
+  });
+
+  it('keeps a user-facing failure message as written', async () => {
+    const outcome = await searchMigrationTargets('Naruto', async () => {
+      throw new UserFacingError('mangadex does not support search.');
+    });
+
+    expect(outcome).toEqual({ status: 'error', message: 'mangadex does not support search.' });
   });
 });
 
@@ -171,7 +183,7 @@ describe('toMigrationTargetSearchState', () => {
         isFetching: false,
         error: new Error('network down'),
       }),
-    ).toEqual({ isLoading: false, error: 'network down', results: [] });
+    ).toEqual({ isLoading: false, error: 'Target provider search failed.', results: [] });
 
     expect(
       toMigrationTargetSearchState({

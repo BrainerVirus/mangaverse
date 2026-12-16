@@ -7,6 +7,7 @@ import {
   type ClassifiedAppError,
   type NetworkCause,
 } from '@app/shared';
+import { classifiedFailureText } from './failure-copy.js';
 
 /** How long a save may run before "Saving…" appears; faster saves show nothing. */
 export const SAVING_INDICATOR_DELAY_MS = 300;
@@ -161,7 +162,7 @@ export function createFeedback(deps: FeedbackDeps): Feedback {
     deps.onProviderFailure({
       providerId,
       cause: networkCause,
-      message: failure.message,
+      message: classifiedFailureText(failure),
       details: redactedFailureSummary(failure),
     });
   }
@@ -195,7 +196,7 @@ export function createFeedback(deps: FeedbackDeps): Feedback {
       if (feedback?.surface !== 'toast' || hasCachedData || isReading()) return;
       deps.notify.failure({
         key: failure.code,
-        message: failure.message,
+        message: classifiedFailureText(failure),
         ...(failure.retryable && onRetry !== undefined ? { onRetry } : {}),
       });
     },

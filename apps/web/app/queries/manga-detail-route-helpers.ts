@@ -36,6 +36,7 @@ import {
 } from '@app/shared';
 import { i18n } from '@/i18n/runtime';
 import { failureMessage } from '../lib/app-feedback.js';
+import { classifiedFailureText } from '../lib/failure-copy.js';
 import type { ProviderRelatedKind } from './provider-query-options.js';
 
 export type ProviderAction =
@@ -251,7 +252,7 @@ export function sourceLoadError(
     online: globalThis.navigator.onLine,
     fallbackMessage,
   });
-  return failure.code === 'not-found' ? undefined : failure.message;
+  return failure.code === 'not-found' ? undefined : classifiedFailureText(failure);
 }
 
 export function relatedQueryKey(

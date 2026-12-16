@@ -1,5 +1,6 @@
 import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import { buttonSizes, buttonVariants, cn, ErrorState } from '@app/design-system';
+import { buttonSizes, buttonVariants, cn } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 
 import { failureMessage } from '../lib/app-feedback.js';
 

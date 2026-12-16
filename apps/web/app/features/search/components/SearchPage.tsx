@@ -1,6 +1,4 @@
 import {
-  EmptyState,
-  ErrorState,
   Input,
   LoadingState,
   PageContainer,
@@ -38,6 +36,7 @@ import {
   useStateReducer,
   type ComboboxOption,
 } from '@app/design-system';
+import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import type { SavedSearchEntry } from '@/data/search-repository';

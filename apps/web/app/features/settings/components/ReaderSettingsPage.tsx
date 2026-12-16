@@ -6,7 +6,6 @@ import {
   Button,
   DividedList,
   DividedRow,
-  ErrorState,
   Input,
   Label,
   LoadingState,
@@ -22,6 +21,7 @@ import {
   Slider,
   Switch,
 } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import { useReducedMotion } from '@app/design-system/motion';
 import {
   resolveReaderPresentation,

@@ -1,6 +1,8 @@
 import { createLazyFileRoute } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { msg } from '@lingui/core/macro';
+import { i18n } from '@/i18n/runtime';
 import type { RestorePreviewReport } from '@/data/backup-repository';
 import { UserFacingError, type BackupDocumentV1 } from '@app/shared';
 import {
@@ -71,7 +73,12 @@ function BackupRoute() {
     onError: (error) => {
       setPendingDocument(null);
       setPreview(null);
-      setRestoreError(failureMessage(error, 'Could not read backup file.'));
+      setRestoreError(
+        failureMessage(
+          error,
+          i18n._(msg({ id: 'backup.error.read', message: 'Could not read backup file.' })),
+        ),
+      );
     },
   });
 
@@ -113,7 +120,12 @@ function BackupRoute() {
     },
     onError: (error) => {
       setRestoreSuccess(false);
-      setRestoreError(failureMessage(error, 'Restore failed.'));
+      setRestoreError(
+        failureMessage(
+          error,
+          i18n._(msg({ id: 'backup.error.restore', message: 'Restore failed.' })),
+        ),
+      );
     },
   });
 
@@ -127,7 +139,10 @@ function BackupRoute() {
       isExporting={exportMutation.isPending}
       exportError={
         exportMutation.isError
-          ? failureMessage(exportMutation.error, 'Could not create backup.')
+          ? failureMessage(
+              exportMutation.error,
+              i18n._(msg({ id: 'backup.error.export', message: 'Could not create backup.' })),
+            )
           : null
       }
       isRestoring={restoreMutation.isPending || previewMutation.isPending}

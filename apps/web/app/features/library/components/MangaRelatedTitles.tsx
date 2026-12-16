@@ -2,7 +2,8 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
-import { EmptyNote, ErrorState, LoadingState, RELATED_GRID_CLASSES } from '@app/design-system';
+import { EmptyNote, LoadingState, RELATED_GRID_CLASSES } from '@app/design-system';
+import { ErrorState } from '@/components/LocalizedStates';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { MangaId, MangaIdentity } from '@app/shared';
 

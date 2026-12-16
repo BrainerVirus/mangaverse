@@ -48,14 +48,17 @@ export interface NotifyFailureInput {
   readonly onRetry?: () => void;
   /** Replaces the retry action, for a failure whose next step is not a retry. */
   readonly action?: NotifyAction;
+  /** Localised label for the retry action; defaults to English "Retry". */
+  readonly retryLabel?: string;
 }
 
 // react-doctor-disable-next-line react-doctor/only-export-components -- ruling: toast-single-module: spec F4 keeps Sonner behind one wrapper file, and no fast-refresh boundary depends on this module.
 export const notify = {
   /** Sonner replaces a toast that keeps its id, which is what deduplicates. */
-  failure(this: void, { key, message, onRetry, action }: NotifyFailureInput): void {
+  failure(this: void, { key, message, onRetry, action, retryLabel }: NotifyFailureInput): void {
     const resolvedAction =
-      action ?? (onRetry === undefined ? undefined : { label: 'Retry', onClick: onRetry });
+      action ??
+      (onRetry === undefined ? undefined : { label: retryLabel ?? 'Retry', onClick: onRetry });
     sonner.error(message, {
       id: `failure:${key}:${message}`,
       ...(resolvedAction === undefined ? {} : { action: resolvedAction }),
@@ -64,11 +67,13 @@ export const notify = {
   success(this: void, message: string): void {
     sonner.success(message, { id: `success:${message}` });
   },
-  saving(this: void): void {
-    sonner.loading('Saving…', { id: SAVING_TOAST_ID });
+  /** `label` is the localised "Saving…"; English when omitted. */
+  saving(this: void, label = 'Saving…'): void {
+    sonner.loading(label, { id: SAVING_TOAST_ID });
   },
-  saved(this: void): void {
-    sonner.success('Saved', { id: SAVING_TOAST_ID });
+  /** `label` is the localised "Saved"; English when omitted. */
+  saved(this: void, label = 'Saved'): void {
+    sonner.success(label, { id: SAVING_TOAST_ID });
   },
   dismissSaving(this: void): void {
     sonner.dismiss(SAVING_TOAST_ID);
