@@ -1,4 +1,6 @@
+import { useLingui } from '@lingui/react/macro';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import type { MangaCardProps } from '@/components/manga/manga-card.js';
 import type { MangaIdentity } from '@app/shared';
 import { Check } from 'lucide-react';
@@ -16,7 +18,15 @@ export interface ResultCardProps {
 }
 
 /** Search/discover result presentation: the browse frame plus provider attribution. */
-export function ResultCard({
+export function ResultCard(props: ResultCardProps) {
+  return (
+    <LocaleScope>
+      <LocalizedResultCard {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedResultCard({
   manga,
   sourceLabel,
   inLibrary = false,
@@ -26,20 +36,26 @@ export function ResultCard({
   density = 'grid',
   pressButtonProps,
 }: ResultCardProps) {
+  const { t } = useLingui();
   const menuItems: NonNullable<MangaCardProps['menuItems']> = [
-    { value: 'open', label: 'Open title' },
+    { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
     { type: 'separator' },
     ...(inLibrary
       ? [
           {
             value: 'in-library',
-            label: 'In library',
+            label: t({ id: 'discover.inLibrary', message: 'In library' }),
             icon: <Check aria-hidden="true" />,
             disabled: true,
           } as const,
         ]
-      : [{ value: 'add-to-library', label: 'Add to library' } as const]),
-    { value: 'open-source', label: 'Open source' },
+      : [
+          {
+            value: 'add-to-library',
+            label: t({ id: 'discover.addToLibrary', message: 'Add to library' }),
+          } as const,
+        ]),
+    { value: 'open-source', label: t({ id: 'mangaCard.openSource', message: 'Open source' }) },
   ];
   return (
     <CachedMangaCard

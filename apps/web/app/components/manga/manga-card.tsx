@@ -1,8 +1,12 @@
 import { useRef } from 'react';
+import type { I18n } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
+import { useLingui } from '@lingui/react/macro';
 import { getMangaCoverUrl, type MangaIdentity } from '@app/shared';
 import { ActionMenu, Badge, Button, cn, Progress, type ActionMenuEntry } from '@app/design-system';
 import { captureCoverFlip } from '@app/design-system/motion';
 import { Check, Download, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
 interface MangaCardPressButtonProps {
@@ -41,9 +45,32 @@ export interface MangaCardProps {
 
 type Density = NonNullable<MangaCardProps['variant']>;
 
-function ratingLabel(manga: MangaIdentity): string | undefined {
-  if (manga.contentRating === 'safe' || manga.contentRating === 'unknown') return undefined;
-  return `${manga.contentRating.charAt(0).toUpperCase()}${manga.contentRating.slice(1)}`;
+interface CardRating {
+  readonly label: string;
+  readonly explicit: boolean;
+}
+
+/** Localized rating badge copy keyed by the stored content rating, never its label text. */
+function ratingFor(manga: MangaIdentity, i18n: I18n): CardRating | undefined {
+  switch (manga.contentRating) {
+    case 'suggestive':
+      return {
+        label: i18n._(msg({ id: 'mangaCard.rating.suggestive', message: 'Suggestive' })),
+        explicit: false,
+      };
+    case 'mature':
+      return {
+        label: i18n._(msg({ id: 'mangaCard.rating.mature', message: 'Mature' })),
+        explicit: false,
+      };
+    case 'explicit':
+      return {
+        label: i18n._(msg({ id: 'mangaCard.rating.explicit', message: 'Explicit' })),
+        explicit: true,
+      };
+    default:
+      return undefined;
+  }
 }
 
 const COVER_DENSITIES: readonly Density[] = ['grid', 'rail'];
@@ -95,19 +122,21 @@ function CoverArt({
 
 /** Cover badge plates. Never takes a tap. The offline glyph sits bottom-end: top-end is the overflow button's spot, and z-30 would occlude a top-end plate whenever the menu is wired. */
 function CoverBadges({ unreadCount, offline }: { unreadCount?: number; offline: boolean }) {
+  const { t } = useLingui();
+  const count = unreadCount ?? 0;
   const hasUnread = unreadCount !== undefined && unreadCount > 0;
   if (!hasUnread && !offline) return null;
   return (
     <>
       {hasUnread ? (
         <div className="pointer-events-none absolute left-2 top-2 z-20">
-          <Badge as="span">{unreadCount} unread</Badge>
+          <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
         </div>
       ) : null}
       {offline ? (
         <div className="pointer-events-none absolute right-2 bottom-2 z-20">
           <Badge as="span" variant="secondary" icon={<Download aria-hidden="true" />}>
-            Offline
+            {t({ id: 'mangaCard.offline', message: 'Offline' })}
           </Badge>
         </div>
       ) : null}
@@ -116,24 +145,20 @@ function CoverBadges({ unreadCount, offline }: { unreadCount?: number; offline: 
 }
 
 /** Content rating in the meta row as `caution` (DESIGN.md §7.3): glyph + word, never colour alone. */
-function RatingBadge({ label }: { label: string }) {
-  const icon =
-    label.toLowerCase() === 'explicit' ? (
-      <ShieldAlert aria-hidden="true" />
-    ) : (
-      <EyeOff aria-hidden="true" />
-    );
+function RatingBadge({ rating }: { rating: CardRating }) {
+  const icon = rating.explicit ? <ShieldAlert aria-hidden="true" /> : <EyeOff aria-hidden="true" />;
   return (
     <Badge as="span" variant="caution" size="meta" icon={icon}>
-      {label}
+      {rating.label}
     </Badge>
   );
 }
 
 function InLibraryBadge() {
+  const { t } = useLingui();
   return (
     <Badge as="span" variant="secondary" size="meta" icon={<Check aria-hidden="true" />}>
-      In library
+      {t({ id: 'discover.inLibrary', message: 'In library' })}
     </Badge>
   );
 }
@@ -144,7 +169,7 @@ interface MetaRowProps {
   statusLabel?: string;
   inLibrary: boolean;
   unreadCount?: number;
-  rating?: string;
+  rating?: CardRating;
 }
 
 /** Source · status · in-library · unread (row densities) · rating, joined by middots. */
@@ -156,6 +181,7 @@ function MetaRow({
   unreadCount,
   rating,
 }: MetaRowProps) {
+  const { t } = useLingui();
   const segments: React.ReactNode[] = [];
   const push = (node: React.ReactNode) => {
     if (segments.length > 0)
@@ -180,13 +206,14 @@ function MetaRow({
     );
   if (inLibrary) push(<InLibraryBadge key="in-library" />);
   if (!isCoverDensity(density) && unreadCount !== undefined && unreadCount > 0) {
+    const count = unreadCount;
     push(
       <Badge key="unread" as="span" size="meta">
-        {unreadCount} unread
+        {t({ id: 'library.unreadCount', message: `${count} unread` })}
       </Badge>,
     );
   }
-  if (rating) push(<RatingBadge key="rating" label={rating} />);
+  if (rating) push(<RatingBadge key="rating" rating={rating} />);
 
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 type-meta text-muted-foreground">
@@ -202,7 +229,7 @@ interface CardTextProps {
   statusLabel?: string;
   inLibrary: boolean;
   unreadCount?: number;
-  rating?: string;
+  rating?: CardRating;
   progressPercent?: number;
 }
 
@@ -217,6 +244,7 @@ function CardText({
   rating,
   progressPercent,
 }: CardTextProps) {
+  const { t } = useLingui();
   const coverDensity = isCoverDensity(density);
   const showTags = manga.tags.length > 0 && density !== 'compact' && density !== 'rail';
   return (
@@ -254,26 +282,16 @@ function CardText({
           size="xs"
           tone="primary"
           value={Math.min(100, Math.max(0, progressPercent))}
-          aria-label={`${manga.canonicalTitle} reading progress`}
+          aria-label={t({
+            id: 'mangaCard.readingProgress',
+            comment: 'Accessible name of the reading progress bar on a title card.',
+            message: `${manga.canonicalTitle} reading progress`,
+          })}
         />
       ) : null}
     </div>
   );
 }
-
-const DEFAULT_ACTIONS: readonly ActionMenuEntry[] = [
-  { value: 'open', label: 'Open title' },
-  { type: 'separator' },
-  { value: 'add-to-library', label: 'Add to library' },
-  { value: 'open-source', label: 'Open source' },
-];
-
-const LIBRARY_ACTIONS: readonly ActionMenuEntry[] = [
-  { value: 'open', label: 'Open title' },
-  { type: 'separator' },
-  { value: 'remove-from-library', label: 'Remove from library', destructive: true },
-  { value: 'open-source', label: 'Open source' },
-];
 
 interface OverflowMenuProps {
   title: string;
@@ -288,20 +306,33 @@ interface OverflowMenuProps {
  * or right-click (see the card button's handlers).
  */
 function OverflowMenu({ title, items, onAction, triggerRef }: OverflowMenuProps) {
+  const { t } = useLingui();
   return (
     <div className="pointer-coarse:opacity-100 absolute right-2 top-2 z-30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
       <ActionMenu
         items={items}
         onAction={onAction}
-        label={`Actions for ${title}`}
-        description={`Choose an action for ${title}.`}
+        label={t({
+          id: 'mangaCard.actionsFor',
+          comment: 'Accessible name of the card actions menu; title follows.',
+          message: `Actions for ${title}`,
+        })}
+        description={t({
+          id: 'mangaCard.chooseAction',
+          comment: 'Card actions menu description; title follows.',
+          message: `Choose an action for ${title}.`,
+        })}
         trigger={
           <Button
             ref={triggerRef}
             type="button"
             variant="ghost"
             size="icon"
-            aria-label={`More actions for ${title}`}
+            aria-label={t({
+              id: 'mangaCard.moreActions',
+              comment: 'Overflow button accessible name; title follows.',
+              message: `More actions for ${title}`,
+            })}
             onClick={(event) => event.stopPropagation()}
           >
             <MoreHorizontal aria-hidden="true" />
@@ -353,7 +384,7 @@ interface CardPressAreaProps {
   progressPercent?: number;
   offline: boolean;
   inLibrary: boolean;
-  rating?: string;
+  rating?: CardRating;
   menuTrigger: React.RefObject<HTMLButtonElement | null>;
   onShiftClick?: (() => void) | undefined;
 }
@@ -456,7 +487,7 @@ function optionalPressAreaProps(input: {
   sourceLabel: string | undefined;
   statusLabel: string | undefined;
   progressPercent: number | undefined;
-  rating: string | undefined;
+  rating: CardRating | undefined;
 }): Partial<CardPressAreaProps> {
   return {
     ...(input.onClick === undefined ? {} : { onClick: input.onClick }),
@@ -470,7 +501,15 @@ function optionalPressAreaProps(input: {
   };
 }
 
-export function MangaCard({
+export function MangaCard(props: MangaCardProps) {
+  return (
+    <LocaleScope>
+      <LocalizedMangaCard {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedMangaCard({
   manga,
   onClick,
   pressButtonProps,
@@ -483,13 +522,33 @@ export function MangaCard({
   offline = false,
   inLibrary = false,
   onAction,
-  menuItems = DEFAULT_ACTIONS,
+  menuItems,
   showOverflow = true,
   libraryItem = false,
   onShiftClick,
 }: MangaCardProps) {
+  const { t, i18n } = useLingui();
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  const rating = ratingLabel(manga);
+  const rating = ratingFor(manga, i18n);
+  const defaultActions: readonly ActionMenuEntry[] = [
+    { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
+    { type: 'separator' },
+    {
+      value: 'add-to-library',
+      label: t({ id: 'discover.addToLibrary', message: 'Add to library' }),
+    },
+    { value: 'open-source', label: t({ id: 'mangaCard.openSource', message: 'Open source' }) },
+  ];
+  const libraryActions: readonly ActionMenuEntry[] = [
+    { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
+    { type: 'separator' },
+    {
+      value: 'remove-from-library',
+      label: t({ id: 'mangaCard.removeFromLibrary', message: 'Remove from library' }),
+      destructive: true,
+    },
+    { value: 'open-source', label: t({ id: 'mangaCard.openSource', message: 'Open source' }) },
+  ];
   const openAction = (action: string) => {
     if (action === 'open') onClick?.();
     onAction?.(action);
@@ -531,7 +590,7 @@ export function MangaCard({
         {showOverflow ? (
           <OverflowMenu
             title={manga.canonicalTitle}
-            items={libraryItem ? LIBRARY_ACTIONS : menuItems}
+            items={libraryItem ? libraryActions : (menuItems ?? defaultActions)}
             onAction={openAction}
             triggerRef={menuTrigger}
           />

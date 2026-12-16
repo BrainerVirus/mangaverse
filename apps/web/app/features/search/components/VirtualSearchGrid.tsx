@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef, type HTMLAttributes } from 'react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
+import { useLingui } from '@lingui/react/macro';
 import { BROWSE_GRID_CLASSES, useRovingGrid } from '@app/design-system';
+import { LocaleScope } from '@/i18n/LocaleScope';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { ResultCard } from './ResultCard.js';
 import { librarySourceLabel } from '@app/shared';
@@ -40,7 +42,15 @@ export interface VirtualSearchGridProps {
   readonly reveal?: boolean;
 }
 
-export function VirtualSearchGrid({
+export function VirtualSearchGrid(props: VirtualSearchGridProps) {
+  return (
+    <LocaleScope>
+      <LocalizedVirtualSearchGrid {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedVirtualSearchGrid({
   results,
   onOpenManga,
   sourceLabels,
@@ -50,6 +60,8 @@ export function VirtualSearchGrid({
   roving = false,
   reveal = false,
 }: VirtualSearchGridProps) {
+  const { t } = useLingui();
+  const resultsLabel = t({ id: 'searchGrid.label', message: 'Search results' });
   const containerRef = useRef<HTMLElement>(null);
   const { scrollParent, isMeasured } = useScrollParent(containerRef);
   const containerWidth = useContainerWidth(containerRef);
@@ -161,7 +173,7 @@ export function VirtualSearchGrid({
       <div className="@container">
         <section
           ref={setSectionRef}
-          aria-label="Search results"
+          aria-label={resultsLabel}
           data-testid="search-results-grid"
           className={BROWSE_GRID_CLASSES}
           {...gridProps}
@@ -176,7 +188,7 @@ export function VirtualSearchGrid({
     <div className="@container">
       <section
         ref={setSectionRef}
-        aria-label="Search results"
+        aria-label={resultsLabel}
         data-testid="search-results-grid"
         {...gridProps}
       >
