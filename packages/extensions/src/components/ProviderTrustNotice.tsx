@@ -96,6 +96,7 @@ export interface ProviderTrustNoticeLabels {
   readonly holdDialogTitle: (providerName: string) => string;
   /** Keyed by whether a verified reinstall is possible for this provider. */
   readonly holdDialogBody: (canReinstall: boolean) => string;
+  readonly close: string;
 }
 
 export const DEFAULT_PROVIDER_TRUST_NOTICE_LABELS: ProviderTrustNoticeLabels = {
@@ -130,6 +131,7 @@ export const DEFAULT_PROVIDER_TRUST_NOTICE_LABELS: ProviderTrustNoticeLabels = {
     `It stays installed and its stored chapters stay readable, but it makes no new provider calls until you keep it${
       canReinstall ? ' or reinstall it from a verified source' : ''
     }. Turning it on again does not lift the hold.`,
+  close: 'Close',
 };
 
 export interface ProviderTrustActions {
@@ -205,7 +207,7 @@ function HoldConfirmDialog({
       >
         {labels.putOnHold}
       </DialogTrigger>
-      <DialogContent size="sm" data-testid="provider-hold-dialog">
+      <DialogContent size="sm" data-testid="provider-hold-dialog" closeLabel={labels.close}>
         <DialogHeader>
           <DialogTitle>{labels.holdDialogTitle(providerName)}</DialogTitle>
           <DialogDescription>{labels.holdDialogBody(canReinstall)}</DialogDescription>

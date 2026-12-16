@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- localized the provider settings validation errors and the package design-system dialog, error and empty-state chrome, with Spanish provider capability counts agreeing in the singular and the Suggestive rating named consistently
 - complete Spanish translations for the extensions package's providers page, provider detail and operations sections, settings form, install preview, recipe and registry dialogs, publisher key trust prompt and manual key entry, with the web wrappers providing catalog labels and the package keeping its English defaults
 - complete Spanish translations for the reader package's chrome, progress rail, back pill, quick settings sheet, chapter actions and transition, diagnostics panel, shortcuts help, loading/error/offline/empty gates and page-image failure states, with the web wrapper providing catalog labels and the package keeping its English defaults
 - complete Spanish translations for Search's filters, sort, tags, saved searches and provider notices, the shell navigation and command palette, Updates, Invites, the web loading, error and not-found pages, the theme gallery, and the design system page, with language names, command sections and failed-nav toasts resolved from stable codes or locale-aware formatters instead of English text

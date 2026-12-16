@@ -35,6 +35,7 @@ export interface ManualPublisherKeyDialogLabels {
   readonly keyTrust: KeyTrustPromptLabels;
   readonly title: string;
   readonly description: string;
+  readonly close: string;
   readonly done: string;
   readonly cancel: string;
   readonly computing: string;
@@ -74,6 +75,7 @@ export const DEFAULT_MANUAL_PUBLISHER_KEY_DIALOG_LABELS: ManualPublisherKeyDialo
   title: 'Trust a publisher key',
   description:
     "Enter a custom publisher's public key to compute its fingerprint. Compare the fingerprint out of band before trusting it. Public keys only; trusting a key installs no provider and is stored only on this device.",
+  close: 'Close',
   done: 'Done',
   cancel: 'Cancel',
   computing: 'Computing…',
@@ -381,7 +383,7 @@ export function ManualPublisherKeyDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
-      <DialogContent size="lg" data-testid="manual-publisher-key-dialog">
+      <DialogContent size="lg" data-testid="manual-publisher-key-dialog" closeLabel={copy.close}>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
           <DialogDescription>{copy.description}</DialogDescription>

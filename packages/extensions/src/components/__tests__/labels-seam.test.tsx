@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { toExtensionInstallId, toProviderId, type ProviderManifest } from '@app/shared';
 import type { AppError } from '@app/shared';
 import type {
@@ -110,6 +111,28 @@ describe('extensions package label seam', () => {
       'Verified (Ed25519, key)',
     );
     expect(DEFAULT_INSTALL_PROVIDER_DIALOG_LABELS.title).toBe('Install provider');
+    expect(DEFAULT_INSTALL_PROVIDER_DIALOG_LABELS.close).toBe('Close');
+    expect(DEFAULT_RECIPE_INSTALL_DIALOG_LABELS.close).toBe('Close');
+    expect(DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS.close).toBe('Close');
+    expect(DEFAULT_MANUAL_PUBLISHER_KEY_DIALOG_LABELS.close).toBe('Close');
+    expect(DEFAULT_PROVIDER_TRUST_NOTICE_LABELS.close).toBe('Close');
+    expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.close).toBe('Close');
+    expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.retry).toBe('Retry');
+    expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.providerNotFoundTitle).toBe('Provider not found');
+    expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.providerNotFoundDescription).toBe(
+      'This provider is not installed on this device. It may have been removed, or the link is wrong.',
+    );
+    expect(DEFAULT_EXTENSIONS_PAGE_LABELS.retry).toBe('Retry');
+    expect(DEFAULT_EXTENSIONS_PAGE_LABELS.emptyNoProviderTitle).toBe('No provider installed');
+    expect(DEFAULT_EXTENSIONS_PAGE_LABELS.emptyNoProviderDescription).toBe(
+      'Install a provider to start discovering and reading manga.',
+    );
+    expect(
+      DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.validationError(
+        'extensions.core.settings.bad_languages',
+        'Fallback.',
+      ),
+    ).toBe('Fallback.');
     expect(DEFAULT_RECIPE_INSTALL_DIALOG_LABELS.contentFlagChange('nsfw', true, false)).toBe(
       'nsfw: yes → no',
     );
@@ -293,7 +316,10 @@ describe('extensions package label seam', () => {
             unverified: 'Sin verificar',
           },
           addSource: 'Añadir fuente',
-          capabilityCount: (count) => `${count} declaradas`,
+          retry: 'Reintentar',
+          emptyNoProviderTitle: 'No hay ningún proveedor instalado',
+          emptyNoProviderDescription: 'Instala un proveedor para empezar.',
+          capabilityCount: (count) => (count === 1 ? '1 declarada' : `${count} declaradas`),
           sourceUrl: 'URL de origen',
           version: 'Versión',
           capabilities: 'Capacidades',
@@ -317,7 +343,50 @@ describe('extensions package label seam', () => {
     expect(screen.getByRole('button', { name: 'Añadir fuente' })).toBeInTheDocument();
   });
 
-  it('renders supplied ProviderDetailPage labels including enum-keyed statuses and causes', () => {
+  it('renders supplied ExtensionsPage chrome labels for the error and empty states', () => {
+    const first = render(
+      <ExtensionsPage
+        data={undefined}
+        isLoading={false}
+        isError
+        onRetryLoad={() => {}}
+        onOpenProvider={() => {}}
+        onInstallProvider={() => {}}
+        onInstallRecipe={() => {}}
+        onImportRegistry={() => {}}
+        onTrustPublisherKey={() => {}}
+        onExportExtensions={() => {}}
+        onToggleEnabled={() => {}}
+        labels={{ retry: 'Reintentar' }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    first.unmount();
+
+    render(
+      <ExtensionsPage
+        data={{ providers: [], registries: [] }}
+        isLoading={false}
+        isError={false}
+        onOpenProvider={() => {}}
+        onInstallProvider={() => {}}
+        onInstallRecipe={() => {}}
+        onImportRegistry={() => {}}
+        onTrustPublisherKey={() => {}}
+        onExportExtensions={() => {}}
+        onToggleEnabled={() => {}}
+        labels={{
+          emptyNoProviderTitle: 'No hay ningún proveedor instalado',
+          emptyNoProviderDescription: 'Instala un proveedor para empezar.',
+        }}
+      />,
+    );
+    expect(screen.getByText('No hay ningún proveedor instalado')).toBeInTheDocument();
+    expect(screen.getByText('Instala un proveedor para empezar.')).toBeInTheDocument();
+  });
+
+  it('renders supplied ProviderDetailPage labels including enum-keyed statuses and causes', async () => {
+    const user = userEvent.setup({ delay: null });
     const detail: ProviderDetailData = {
       provider: {
         id: toExtensionInstallId('demo'),
@@ -439,6 +508,10 @@ describe('extensions package label seam', () => {
           checksumIntegrityOnly: 'Suma de verificación',
           loadErrorTitle: 'Error',
           loadErrorMessage: 'Mensaje',
+          retry: 'Reintentar',
+          providerNotFoundTitle: 'Proveedor no encontrado',
+          providerNotFoundDescription: 'Este proveedor no está instalado.',
+          close: 'Cerrar',
           capabilitiesTitle: 'Capacidades',
           capabilitiesDescription: 'Desc',
           noEnabledCapabilities: 'Ninguna',
@@ -505,6 +578,47 @@ describe('extensions package label seam', () => {
     expect(screen.getByText('Comprobación available v2.0.0')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Actualizar a v2.0.0' })).toBeInTheDocument();
     expect(screen.getByText(/Última:/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Actualizar a v2.0.0' }));
+    const updateDialog = await screen.findByRole('dialog');
+    expect(within(updateDialog).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
+  });
+
+  it('renders supplied ProviderDetailPage chrome labels for the load error and not-found states', () => {
+    const labels = {
+      retry: 'Reintentar',
+      providerNotFoundTitle: 'Proveedor no encontrado',
+      providerNotFoundDescription: 'Este proveedor no está instalado.',
+    };
+    const first = render(
+      <ProviderDetailPage
+        providerId="demo"
+        data={undefined}
+        isLoading={false}
+        isError
+        onRetryLoad={() => {}}
+        onToggleEnabled={() => {}}
+        onSaveSettings={() => {}}
+        onRemove={() => {}}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+    first.unmount();
+
+    render(
+      <ProviderDetailPage
+        providerId="demo"
+        data={null}
+        isLoading={false}
+        isError={false}
+        onToggleEnabled={() => {}}
+        onSaveSettings={() => {}}
+        onRemove={() => {}}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByText('Proveedor no encontrado')).toBeInTheDocument();
+    expect(screen.getByText('Este proveedor no está instalado.')).toBeInTheDocument();
   });
 
   it('renders supplied dialog labels including parameterized preview, recipe, registry and key copy', () => {
@@ -543,6 +657,7 @@ describe('extensions package label seam', () => {
         labels={{
           title: 'Instalar proveedor',
           description: 'Descripción',
+          close: 'Cerrar',
           manifestUrl: 'URL del manifiesto',
           installFailedTitle: 'Fallo',
           cancel: 'Cancelar',
@@ -583,6 +698,7 @@ describe('extensions package label seam', () => {
       />,
     );
     expect(screen.getByRole('dialog', { name: 'Instalar proveedor' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('Estado:absent')).toBeInTheDocument();
     expect(screen.getByTestId('install-signature')).toHaveTextContent(
       'Firma verified key-1 first-use',
@@ -644,6 +760,7 @@ describe('extensions package label seam', () => {
           installRecipeTitle: 'Instalar receta',
           reviewUpdateTitle: 'Revisar actualización de receta',
           description: 'Descripción',
+          close: 'Cerrar',
           recipeJson: 'JSON de receta',
           recipeFile: 'Archivo de receta',
           recipeUrl: 'URL de receta',
@@ -693,6 +810,7 @@ describe('extensions package label seam', () => {
     expect(
       screen.getByRole('dialog', { name: 'Revisar actualización de receta' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('Reinstalar Demo Recipe')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-signature')).toHaveTextContent(
       'Receta verified key-1 2 official',
@@ -733,6 +851,7 @@ describe('extensions package label seam', () => {
         labels={{
           title: 'Importar registro o extensiones',
           description: 'Descripción',
+          close: 'Cerrar',
           importFailedTitle: 'Fallo',
           fileReadFailedTitle: 'Fallo de archivo',
           fileReadError: 'Error de archivo',
@@ -775,6 +894,7 @@ describe('extensions package label seam', () => {
     expect(
       screen.getByRole('dialog', { name: 'Importar registro o extensiones' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('1 entradas de proveedor')).toBeInTheDocument();
     expect(screen.getByText('Omitidos o revisar')).toBeInTheDocument();
     expect(screen.getByText('Solo registro')).toBeInTheDocument();
@@ -804,6 +924,7 @@ describe('extensions package label seam', () => {
         labels={{
           title: 'Confiar en una clave de editor',
           description: 'Descripción',
+          close: 'Cerrar',
           done: 'Listo',
           cancel: 'Cancelar',
           computing: 'Calculando…',
@@ -829,6 +950,7 @@ describe('extensions package label seam', () => {
     expect(
       screen.getByRole('dialog', { name: 'Confiar en una clave de editor' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('Error:extensions.catalog.key_substitution')).toBeInTheDocument();
     expect(screen.getByText('Guardada:pinned')).toBeInTheDocument();
     expect(screen.getByText('Huella introducida')).toBeInTheDocument();

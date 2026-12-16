@@ -253,6 +253,10 @@ export interface ProviderDetailPageLabels {
   readonly installed: string;
   readonly loadErrorTitle: string;
   readonly loadErrorMessage: string;
+  readonly retry: string;
+  readonly providerNotFoundTitle: string;
+  readonly providerNotFoundDescription: string;
+  readonly close: string;
   readonly capabilitiesTitle: string;
   readonly capabilitiesDescription: string;
   readonly noEnabledCapabilities: string;
@@ -343,6 +347,11 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   installed: 'Installed',
   loadErrorTitle: 'Could not load provider',
   loadErrorMessage: 'Provider details failed to load. Try again in a moment.',
+  retry: 'Retry',
+  providerNotFoundTitle: 'Provider not found',
+  providerNotFoundDescription:
+    'This provider is not installed on this device. It may have been removed, or the link is wrong.',
+  close: 'Close',
   capabilitiesTitle: 'Capabilities',
   capabilitiesDescription: 'Features exposed by this provider.',
   noEnabledCapabilities: 'No enabled capabilities.',
@@ -378,7 +387,7 @@ function UninstallProviderDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent role="alertdialog" size="sm">
+      <DialogContent role="alertdialog" size="sm" closeLabel={labels.close}>
         <DialogHeader>
           <DialogTitle>{labels.uninstallTitle(providerName)}</DialogTitle>
           <DialogDescription>{labels.uninstallBody}</DialogDescription>
@@ -639,7 +648,7 @@ function UpdateSection({
       </div>
 
       <Dialog open={confirmOpen} onOpenChange={onConfirmOpenChange}>
-        <DialogContent size="sm">
+        <DialogContent size="sm" closeLabel={labels.close}>
           <DialogHeader>
             <DialogTitle>{labels.updateConfirmTitle(providerName, available?.version)}</DialogTitle>
             <DialogDescription>{labels.updateConfirmBody}</DialogDescription>
@@ -1078,6 +1087,7 @@ export function ProviderDetailPage({
         <ErrorState
           title={copy.loadErrorTitle}
           message={copy.loadErrorMessage}
+          labels={{ retry: copy.retry }}
           {...(onRetryLoad === undefined ? {} : { onRetry: onRetryLoad })}
         />
       </DetailFrame>
@@ -1087,7 +1097,12 @@ export function ProviderDetailPage({
   if (data === null || data === undefined) {
     return (
       <DetailFrame embedded={embedded} labels={copy}>
-        <EmptyState type="provider-not-found" {...backAction(onBack, copy)} />
+        <EmptyState
+          type="provider-not-found"
+          title={copy.providerNotFoundTitle}
+          description={copy.providerNotFoundDescription}
+          {...backAction(onBack, copy)}
+        />
       </DetailFrame>
     );
   }

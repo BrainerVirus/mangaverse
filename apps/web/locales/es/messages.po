@@ -10610,7 +10610,7 @@ msgstr "Elige cómo añadir una fuente de proveedor de confianza o confiar en un
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts:418
 msgid "extensions.page.capabilityCount"
-msgstr "{count} declaradas"
+msgstr "{count, plural, one {# declarada} other {# declaradas}}"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts:464
@@ -10820,7 +10820,7 @@ msgstr "nsfw"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts:918
 msgid "extensions.recipeDialog.flag.suggestive"
-msgstr "sugestivo"
+msgstr "sugerente"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts:922
@@ -11571,3 +11571,13 @@ msgstr "Su clave del editor no se ha verificado por un canal externo en este dis
 #: app/features/extensions/extensions-labels.ts:208
 msgid "extensions.trustNotice.unverifiedTitle"
 msgstr "Proveedor sin verificar"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:398
+msgid "extensions.settingsForm.validation.badLanguages"
+msgstr "Introduce al menos un idioma para una lista de idiomas o elige otra opción de idioma."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts:402
+msgid "extensions.settingsForm.validation.badRateLimit"
+msgstr "El límite de peticiones debe ser un número no negativo."

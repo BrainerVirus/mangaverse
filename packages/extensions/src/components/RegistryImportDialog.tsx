@@ -62,6 +62,7 @@ export interface RegistryImportDialogLabels {
   readonly keyTrust: KeyTrustPromptLabels;
   readonly title: string;
   readonly description: string;
+  readonly close: string;
   readonly importFailedTitle: string;
   readonly fileReadFailedTitle: string;
   readonly fileReadError: string;
@@ -105,6 +106,7 @@ export const DEFAULT_REGISTRY_IMPORT_DIALOG_LABELS: RegistryImportDialogLabels =
   title: 'Import registry or extensions',
   description:
     'Paste a registry document, an exported extension list, a JSON file, or a URL. Everything is previewed before anything is saved, and no provider code runs on import.',
+  close: 'Close',
   importFailedTitle: 'Import failed',
   fileReadFailedTitle: 'Could not read file',
   fileReadError: 'The selected file could not be read as text.',
@@ -398,7 +400,7 @@ export function RegistryImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange} presentation="auto">
-      <DialogContent size="lg" data-testid="registry-import-dialog">
+      <DialogContent size="lg" data-testid="registry-import-dialog" closeLabel={copy.close}>
         <DialogHeader>
           <DialogTitle>{copy.title}</DialogTitle>
           <DialogDescription>{copy.description}</DialogDescription>
