@@ -122,6 +122,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- screen readers now announce search results, list updates, save status and loading states in your chosen language
 - uninstalling the built-in source now sticks — restarting the app no longer brings it back
 - the background provider-unreachable toast and its Details sheet are fully translated instead of mixing an English prefix and Details button with translated cause text
 - a failed Migration target search no longer shows the provider's raw error text; the row shows the classified failure copy, keeping app-written reasons such as a missing or search-less provider
