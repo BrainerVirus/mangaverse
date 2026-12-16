@@ -68,11 +68,6 @@ msgid "setup.back"
 msgstr "Atrás"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:457
-msgid "settings.preferredHelp"
-msgstr "Códigos de idioma ISO separados por comas. Se usan para ordenar los resultados al buscar y explorar."
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx:362
 msgid "settings.content"
 msgstr "Contenido"
@@ -296,11 +291,6 @@ msgstr "Las imágenes de las páginas y el historial de lectura se quedan en est
 #: app/features/onboarding/components/OnboardingPage.tsx:354
 msgid "setup.preferred"
 msgstr "Idiomas de contenido preferidos"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:448
-msgid "settings.preferred"
-msgstr "Idiomas preferidos"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx:412
@@ -660,3 +650,98 @@ msgstr "No se pudo guardar tu elección para este proveedor."
 #: app/routes/extensions.$providerId.lazy.tsx:160
 msgid "extensions.trust.holdFailed"
 msgstr "No se pudo poner este proveedor en espera."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:632
+msgid "setup.progressbar"
+msgstr "Progreso de la configuración inicial"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:134
+msgid "signin.emailInvalid"
+msgstr "Introduce una dirección de correo válida, como nombre@ejemplo.com."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:177
+msgid "sync.devices.active"
+msgstr "Activo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:193
+msgid "sync.devices.cancel"
+msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:190
+msgid "sync.devices.confirm"
+msgstr "Confirmar revocación"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:166
+msgid "sync.devices.current"
+msgstr "esta sesión"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:144
+msgid "sync.devices.empty"
+msgstr "Todavía no hay sesiones registradas. Este dispositivo se registrará en su próxima sincronización correcta."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:154
+msgid "sync.devices.group"
+msgstr "Sesiones en un mismo dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:68
+msgid "sync.devices.hint"
+msgstr "Revocar una sesión le impide usar la sincronización y los servicios de MangaVerse, tanto con su inicio de sesión actual como con uno renovado. No borra las descargas de ese dispositivo, no revoca tu correo electrónico ni elimina tu cuenta. Si una bandeja de entrada está comprometida, desactiva la cuenta."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:136
+msgid "sync.devices.loading"
+msgstr "Cargando dispositivos con sesión iniciada…"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:230
+msgid "sync.devices.placeholder"
+msgstr "p. ej., Portátil del salón"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:223
+msgid "sync.devices.rename"
+msgstr "Ponle nombre a este dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:201
+msgid "sync.devices.revoke"
+msgstr "Revocar"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:178
+msgid "sync.devices.revoked"
+msgstr "Revocado"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:237
+msgid "sync.devices.save"
+msgstr "Guardar nombre"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:76
+msgid "sync.devices.show"
+msgstr "Mostrar dispositivos con sesión iniciada"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:163
+msgid "sync.devices.this"
+msgstr "Este dispositivo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:65
+msgid "sync.devices.title"
+msgstr "Dispositivos con sesión iniciada"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:162
+msgid "sync.devices.unnamed"
+msgstr "Dispositivo sin nombre"

@@ -68,11 +68,6 @@ msgid "setup.back"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:457
-msgid "settings.preferredHelp"
-msgstr ""
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx:362
 msgid "settings.content"
 msgstr ""
@@ -295,11 +290,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx:354
 msgid "setup.preferred"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:448
-msgid "settings.preferred"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -660,3 +650,98 @@ msgstr "Çöûĺð ñöţ šáVé ýöûŕ çĥöïçé föŕ ţĥïš þŕöVï
 #: app/routes/extensions.$providerId.lazy.tsx:160
 msgid "extensions.trust.holdFailed"
 msgstr "Çöûĺð ñöţ þûţ ţĥïš þŕöVïðéŕ öñ ĥöĺð."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:632
+msgid "setup.progressbar"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:134
+msgid "signin.emailInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:177
+msgid "sync.devices.active"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:193
+msgid "sync.devices.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:190
+msgid "sync.devices.confirm"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:166
+msgid "sync.devices.current"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:144
+msgid "sync.devices.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:154
+msgid "sync.devices.group"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:68
+msgid "sync.devices.hint"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:136
+msgid "sync.devices.loading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:230
+msgid "sync.devices.placeholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:223
+msgid "sync.devices.rename"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:201
+msgid "sync.devices.revoke"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:178
+msgid "sync.devices.revoked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:237
+msgid "sync.devices.save"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:76
+msgid "sync.devices.show"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:163
+msgid "sync.devices.this"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:65
+msgid "sync.devices.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SyncDevicesPanel.tsx:162
+msgid "sync.devices.unnamed"
+msgstr ""

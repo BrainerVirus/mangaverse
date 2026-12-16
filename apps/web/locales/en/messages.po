@@ -68,11 +68,6 @@ msgid "setup.back"
 msgstr "Back"
 
 #. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:457
-msgid "settings.preferredHelp"
-msgstr "Comma-separated ISO language codes used when ranking search and browse results."
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx:362
 msgid "settings.content"
 msgstr "Content"
@@ -296,11 +291,6 @@ msgstr "Page images and reading history stay on this device. The project owner c
 #: app/features/onboarding/components/OnboardingPage.tsx:354
 msgid "setup.preferred"
 msgstr "Preferred content languages"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx:448
-msgid "settings.preferred"
-msgstr "Preferred languages"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx:412
@@ -745,3 +735,13 @@ msgstr "Could not save your choice for this provider."
 #: app/routes/extensions.$providerId.lazy.tsx:160
 msgid "extensions.trust.holdFailed"
 msgstr "Could not put this provider on hold."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx:632
+msgid "setup.progressbar"
+msgstr "Onboarding progress"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx:134
+msgid "signin.emailInvalid"
+msgstr "Enter a valid email address, like name@example.com."
