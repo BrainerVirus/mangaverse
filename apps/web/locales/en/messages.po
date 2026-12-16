@@ -2184,3 +2184,1935 @@ msgstr "Import JSON is not valid JSON."
 #: app/routes/extensions.$providerId.lazy.tsx:199
 msgid "extensions.settings.saved"
 msgstr "Settings saved"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:390
+msgid "chapters.action.markPreviousRead"
+msgstr "Mark previous read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:382
+msgid "chapters.action.markRead"
+msgstr "Mark read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:381
+msgid "chapters.action.markUnread"
+msgstr "Mark unread"
+
+#. Accessible name of a chapter row actions menu; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx:414
+msgid "chapters.actionsFor"
+msgstr "Chapter {0} actions"
+
+#. Chapter row actions menu description; chapter title follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.title
+#: app/features/library/components/MangaChapterList.tsx:419
+msgid "chapters.actionsForTitle"
+msgstr "Actions for {0}."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:593
+msgid "chapters.allRead"
+msgstr "All chapters read."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:497
+msgid "chapters.contentLanguage"
+msgstr "Content language"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:209
+msgid "chapters.download.download"
+msgstr "Download"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:251
+msgid "chapters.download.downloadedTitle"
+msgstr "Downloaded on this device"
+
+#. Completed pages over total pages for a running chapter download.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:228
+msgid "chapters.download.downloading"
+msgstr "Downloading {completedPages}/{pageCount}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:237
+msgid "chapters.download.downloadingTitle"
+msgstr "Downloading this chapter"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:305
+msgid "chapters.download.failed"
+msgstr "Download failed"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:271
+msgid "chapters.download.failedPages"
+msgstr "{failedPages, plural, one {# page could not be downloaded} other {# pages could not be downloaded}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:308
+msgid "chapters.download.failedTitle"
+msgstr "The download failed"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:197
+msgid "chapters.download.notDownloaded"
+msgstr "Not downloaded"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:247
+msgid "chapters.download.offline"
+msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:201
+msgid "chapters.download.offlineHint"
+msgstr "Download this chapter for offline reading"
+
+#. Completed pages over total pages for a partial chapter download.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:262
+msgid "chapters.download.partial"
+msgstr "Partial {completedPages}/{pageCount}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:287
+msgid "chapters.download.paused"
+msgstr "Download paused"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:218
+msgid "chapters.download.queued"
+msgstr "Queued"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:190
+msgid "chapters.download.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:296
+msgid "chapters.download.resume"
+msgstr "Resume"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:291
+msgid "chapters.download.stopped"
+msgstr "The download was stopped"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:221
+msgid "chapters.download.waiting"
+msgstr "Waiting to download"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1078
+msgid "chapters.downloadMenu.allUnread"
+msgstr "All unread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1234
+msgid "chapters.downloadMenu.button"
+msgstr "Download…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1221
+msgid "chapters.downloadMenu.description"
+msgstr "Download unread chapters for offline reading."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1220
+#: app/features/library/components/MangaChapterList.tsx:1231
+msgid "chapters.downloadMenu.label"
+msgstr "Download chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1073
+msgid "chapters.downloadMenu.next5"
+msgstr "Next 5 unread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:858
+msgid "chapters.emptyRead"
+msgstr "No read chapters yet."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:592
+msgid "chapters.emptySource"
+msgstr "No chapters from this source yet."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:857
+msgid "chapters.emptyUnread"
+msgstr "No unread chapters."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1178
+msgid "chapters.filter.all"
+msgstr "All"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1180
+msgid "chapters.filter.read"
+msgstr "Read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1179
+msgid "chapters.filter.unread"
+msgstr "Unread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1197
+msgid "chapters.filterLabel"
+msgstr "Filter chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1191
+msgid "chapters.lastRead"
+msgstr "Last read: {lastReadTitle}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:564
+msgid "chapters.loadError"
+msgstr "Could not load chapters"
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx:227
+msgid "chapters.loadFailedMessage"
+msgstr "Could not load chapters."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:585
+msgid "chapters.loading"
+msgstr "Loading chapters…"
+
+#. Chapter row overflow button accessible name; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx:438
+msgid "chapters.moreActions"
+msgstr "More actions for chapter {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:658
+msgid "chapters.noMatch.changeLanguages"
+msgstr "Change the content languages in app settings or this source's settings to see chapters."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:652
+msgid "chapters.noMatch.noDeclaredLanguages"
+msgstr "This source does not declare any content languages."
+
+#. Content language codes offered by the source.
+#. js-lingui-explicit-id
+#. placeholder {0}: choices.join(', ')
+#: app/features/library/components/MangaChapterList.tsx:645
+msgid "chapters.noMatch.sourceOffers"
+msgstr "This source offers: {0}."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:679
+msgid "chapters.noMatch.summary"
+msgstr "No chapters in the selected languages."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:692
+msgid "chapters.noMatch.title"
+msgstr "No chapters in your selected languages"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:632
+msgid "chapters.noMatch.unknownSentence"
+msgstr "{unknownCount, plural, one {# chapter has unknown language (und).} other {# chapters have unknown language (und).}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:670
+msgid "chapters.noMatch.unknownSummary"
+msgstr "{unknownCount, plural, one {# chapter has unknown language.} other {# chapters have unknown language.}}"
+
+#. Chapter row press button accessible name; chapter title follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.title
+#: app/features/library/components/MangaChapterList.tsx:473
+msgid "chapters.open"
+msgstr "Open {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:522
+msgid "chapters.pagesCached"
+msgstr "Pages cached"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:517
+msgid "chapters.pagesCachedTitle"
+msgstr "Page URLs are cached on this device"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:510
+msgid "chapters.read"
+msgstr "Read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1174
+msgid "chapters.sort.latest"
+msgstr "Latest"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1173
+msgid "chapters.sort.number"
+msgstr "Number"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1175
+msgid "chapters.sort.unreadFirst"
+msgstr "Unread first"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:1204
+msgid "chapters.sortLabel"
+msgstr "Sort chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:785
+#: app/features/library/components/MangaChapterList.tsx:1092
+#: app/features/library/components/MangaChapterList.tsx:1185
+#: app/features/library/components/MangaDetailPage.tsx:898
+msgid "chapters.title"
+msgstr "Chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:511
+msgid "chapters.unread"
+msgstr "Unread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:997
+msgid "chapters.updateError"
+msgstr "Could not update reading state."
+
+#. Volume shorthand before the volume number.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx:327
+msgid "chapters.volume"
+msgstr "Vol. {trimmed}"
+
+#. Accessible name of the title actions menu; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1350
+msgid "detail.actionsFor"
+msgstr "Actions for {title}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:251
+msgid "detail.categoriesUpdateError"
+msgstr "Could not update categories."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1222
+msgid "detail.changeCover"
+msgstr "Change cover"
+
+#. Unread chapter count in the title progress facts.
+#. js-lingui-explicit-id
+#. placeholder {0}: entry.unreadCount
+#: app/features/library/components/MangaDetailPage.tsx:353
+msgid "detail.chapterCount"
+msgstr "{0, plural, one {# chapter} other {# chapters}}"
+
+#. Continue reading button; chapter number follows Ch.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaDetailPage.tsx:1286
+msgid "detail.continueChapter"
+msgstr "Continue Ch. {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1451
+msgid "detail.continueReading"
+msgstr "Continue reading"
+
+#. Sticky continue button; chapter number follows Ch.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaDetailPage.tsx:1462
+msgid "detail.continueSticky"
+msgstr "Continue · Ch. {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:90
+msgid "detail.cover.description"
+msgstr "Paste an image URL to use your own cover. The override stays on this device."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:31
+msgid "detail.cover.emptyUrl"
+msgstr "Enter an image URL."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:46
+msgid "detail.cover.invalidUrl"
+msgstr "Enter a valid cover image URL."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:37
+msgid "detail.cover.protocol"
+msgstr "Cover image URL must start with http:// or https://."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:123
+msgid "detail.cover.reset"
+msgstr "Reset to provider cover"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:141
+msgid "detail.cover.save"
+msgstr "Save cover"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:100
+msgid "detail.cover.urlLabel"
+msgstr "Cover image URL"
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx:428
+msgid "detail.coverUpdateError"
+msgstr "Could not update the cover."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaCustomCoverDialog.tsx:88
+#: app/features/library/components/MangaDetailPage.tsx:1221
+msgid "detail.customCover"
+msgstr "Custom cover"
+
+#. js-lingui-explicit-id
+#: app/queries/manga-detail-route-helpers.ts:80
+#: app/routes/manga.$id.lazy.tsx:453
+#: app/routes/manga.$id.lazy.tsx:468
+#: app/routes/manga.$id.lazy.tsx:577
+#: app/routes/manga.$id.lazy.tsx:590
+msgid "detail.dbNotReady"
+msgstr "Local database is not ready."
+
+#. Accessible name of the sticky download action that cancels a chapter download; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaDetailPage.tsx:1131
+msgid "detail.download.cancel"
+msgstr "Cancel download: chapter {0}"
+
+#. Accessible name of the sticky download action for a chapter; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaDetailPage.tsx:1139
+msgid "detail.download.download"
+msgstr "Download chapter {0}"
+
+#. Accessible name of the sticky download action that removes a stored chapter; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaDetailPage.tsx:1122
+msgid "detail.download.remove"
+msgstr "Remove download: chapter {0}"
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx:338
+msgid "detail.downloadError"
+msgstr "Could not update the download."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:357
+msgid "detail.duplicates.checkError"
+msgstr "Could not check for duplicates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:371
+msgid "detail.duplicates.empty"
+msgstr "No possible duplicates found."
+
+#. Duplicate confidence percentage.
+#. js-lingui-explicit-id
+#. placeholder {0}: Math.round(candidate.score * 100)
+#: app/features/library/components/MangaIdentityMerge.tsx:386
+msgid "detail.duplicates.matchPercent"
+msgstr "{0}% match"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:401
+msgid "detail.duplicates.merge"
+msgstr "Merge"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:650
+msgid "detail.duplicates.title"
+msgstr "Possible duplicates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:514
+msgid "detail.fact.artist"
+msgstr "Artist"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:511
+msgid "detail.fact.author"
+msgstr "Author"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:359
+#: app/features/library/components/MangaIdentityMerge.tsx:150
+msgid "detail.fact.lastRead"
+msgstr "Last read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:363
+msgid "detail.fact.lastUpdated"
+msgstr "Last updated"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:517
+msgid "detail.fact.source"
+msgstr "Source"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:388
+#: app/features/library/components/MangaIdentityMerge.tsx:157
+msgid "detail.fact.tracking"
+msgstr "Tracking"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:352
+msgid "detail.fact.unread"
+msgstr "Unread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:509
+msgid "detail.factsLabel"
+msgstr "Manga facts"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1330
+msgid "detail.favorited"
+msgstr "Favorited"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1727
+msgid "detail.goBack"
+msgstr "Go Back"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:894
+#: app/features/library/components/MangaDetailPage.tsx:1586
+#: app/features/library/components/MangaDetailPage.tsx:1653
+#: app/features/library/components/MangaDetailPage.tsx:1758
+msgid "detail.label"
+msgstr "Manga details"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1697
+msgid "detail.loadError"
+msgstr "Could not load manga"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1712
+msgid "detail.loadSourceError"
+msgstr "Could not load this title"
+
+#. Title actions menu description; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1355
+msgid "detail.manageTitle"
+msgstr "Manage {title}."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1197
+msgid "detail.menu.migrate"
+msgstr "Migrate"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1205
+msgid "detail.menu.providerSettings"
+msgstr "Provider settings"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1212
+msgid "detail.menu.readerSettings"
+msgstr "Reader settings"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:573
+msgid "detail.merge.applyError"
+msgstr "Could not merge the titles."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: side.libraryEntry.categoryIds.length
+#: app/features/library/components/MangaIdentityMerge.tsx:104
+msgid "detail.merge.categoryCount"
+msgstr "{0, plural, one {# category} other {# categories}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: side.chapterCount
+#: app/features/library/components/MangaIdentityMerge.tsx:122
+msgid "detail.merge.chapterCount"
+msgstr "{0, plural, one {# chapter} other {# chapters}}"
+
+#. Duplicate provider sources and chapters that are collapsed by the merge.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:311
+msgid "detail.merge.collapsedSummary"
+msgstr "{duplicateSources} and {duplicateChapters} are collapsed."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:318
+msgid "detail.merge.combinedLibrary"
+msgstr "Library categories are combined; favorite and status follow the newest edit, reading progress follows the latest read."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:621
+msgid "detail.merge.confirm"
+msgstr "Merge titles"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:171
+msgid "detail.merge.customOverride"
+msgstr "Custom cover or metadata"
+
+#. Default provider source and chapter source after the merge.
+#. js-lingui-explicit-id
+#. placeholder {0}: mappingLabel(preview.resultDefaultMappingId)
+#. placeholder {1}: mappingLabel(preview.resultPreferredMappingId)
+#: app/features/library/components/MangaIdentityMerge.tsx:299
+msgid "detail.merge.defaultAndChapterSource"
+msgstr "Default source: {0} · Chapter source: {1}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:593
+msgid "detail.merge.description"
+msgstr "Review both titles before merging. The kept title receives every provider source, chapter, reading-progress row and library detail. Nothing changes until you confirm."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: preview.duplicateChapterCount
+#: app/features/library/components/MangaIdentityMerge.tsx:274
+msgid "detail.merge.duplicateChapters"
+msgstr "{0, plural, one {# duplicate chapter} other {# duplicate chapters}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:238
+msgid "detail.merge.duplicateRemoved"
+msgstr "Duplicate removed"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: preview.duplicateMappingCount
+#: app/features/library/components/MangaIdentityMerge.tsx:267
+msgid "detail.merge.duplicateSources"
+msgstr "{0, plural, one {# duplicate source} other {# duplicate sources}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:178
+msgid "detail.merge.fact.cover"
+msgstr "Cover"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:135
+msgid "detail.merge.fact.library"
+msgstr "Library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:167
+msgid "detail.merge.fact.override"
+msgstr "Override"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:142
+msgid "detail.merge.fact.progress"
+msgstr "Progress"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:482
+msgid "detail.merge.keepTitle"
+msgstr "Keep title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:287
+msgid "detail.merge.keptTitle"
+msgstr "Kept title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:292
+msgid "detail.merge.mergedTitle"
+msgstr "Merged title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:620
+msgid "detail.merge.merging"
+msgstr "Merging…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:239
+msgid "detail.merge.movesIn"
+msgstr "Moves in"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:307
+msgid "detail.merge.noDuplicates"
+msgstr "Provider sources and chapters are combined without duplicates."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:162
+#: app/features/library/components/MangaIdentityMerge.tsx:172
+#: app/features/library/components/MangaIdentityMerge.tsx:264
+msgid "detail.merge.none"
+msgstr "None"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:98
+msgid "detail.merge.notInLibrary"
+msgstr "Not in library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:432
+msgid "detail.merge.previewError"
+msgstr "Could not build the merge preview."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:201
+msgid "detail.merge.providerSources"
+msgstr "Provider sources"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: side.readChapterCount
+#: app/features/library/components/MangaIdentityMerge.tsx:127
+msgid "detail.merge.readCount"
+msgstr "{0, plural, one {# read} other {# read}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:152
+msgid "detail.merge.savedPosition"
+msgstr "Saved position"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: side.mappingCount
+#: app/features/library/components/MangaIdentityMerge.tsx:117
+msgid "detail.merge.sourceCount"
+msgstr "{0, plural, one {# source} other {# sources}}"
+
+#. Provider source identifier shown after the label.
+#. Provider source identifier shown after the label.
+#. js-lingui-explicit-id
+#. placeholder {0}: mapping.providerMangaId
+#. placeholder {0}: preview.mapping.providerMangaId
+#: app/features/library/components/MangaIdentityMerge.tsx:218
+#: app/features/library/components/MangaIdentityMerge.tsx:736
+msgid "detail.merge.sourceId"
+msgstr "Source ID {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:499
+msgid "detail.merge.thisTitle"
+msgstr "This title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:591
+msgid "detail.merge.title"
+msgstr "Merge duplicates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:419
+msgid "detail.merge.unavailable"
+msgstr "Merge preview is unavailable."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:328
+msgid "detail.merge.warningsLabel"
+msgstr "Merge warnings"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1414
+msgid "detail.migrationUnavailable"
+msgstr "This title has no provider mapping to migrate from."
+
+#. More actions button accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1366
+msgid "detail.moreActions"
+msgstr "More actions for {title}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:360
+msgid "detail.notStarted"
+msgstr "Not started"
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx:276
+msgid "detail.providerRequestFailed"
+msgstr "The provider request failed."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:233
+#: app/features/library/components/MangaProviderSwitcher.tsx:96
+msgid "detail.providers.chapterSource"
+msgstr "Chapter source"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:228
+#: app/features/library/components/MangaProviderSwitcher.tsx:91
+msgid "detail.providers.default"
+msgstr "Default"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:66
+msgid "detail.providers.empty"
+msgstr "No provider source is attached to this title."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:150
+msgid "detail.providers.setDefault"
+msgstr "Set default"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:122
+msgid "detail.providers.sourceId"
+msgstr "Source ID"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:172
+msgid "detail.providers.split"
+msgstr "Split title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:58
+#: app/features/library/components/MangaProviderSwitcher.tsx:62
+msgid "detail.providers.title"
+msgstr "Providers"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:112
+msgid "detail.providers.unreachable"
+msgstr "Unreachable"
+
+#. Accessible name of an unreachable provider output; provider name and cause phrase follow.
+#. js-lingui-explicit-id
+#. placeholder {0}: networkCausePhrase(failure.cause)
+#: app/features/library/components/MangaProviderSwitcher.tsx:104
+msgid "detail.providers.unreachableAria"
+msgstr "{name} unreachable: {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:161
+msgid "detail.providers.useForChapters"
+msgstr "Use for chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:139
+msgid "detail.providers.viewChapters"
+msgstr "View chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaProviderSwitcher.tsx:100
+msgid "detail.providers.viewing"
+msgstr "Viewing"
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx:438
+msgid "detail.readProgressError"
+msgstr "Could not update read progress."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:351
+msgid "detail.readingProgress"
+msgstr "Reading progress"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:301
+msgid "detail.readingStatus"
+msgstr "Reading status"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaRelatedTitles.tsx:20
+msgid "detail.related.recommendations"
+msgstr "Recommendations"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaRelatedTitles.tsx:25
+msgid "detail.related.recommendationsEmpty"
+msgstr "No recommendations from this provider."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaRelatedTitles.tsx:21
+msgid "detail.related.recommendationsLoadError"
+msgstr "Could not load recommendations"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaRelatedTitles.tsx:31
+msgid "detail.related.relatedTitles"
+msgstr "Related titles"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaRelatedTitles.tsx:36
+msgid "detail.related.relatedTitlesEmpty"
+msgstr "No related titles from this provider."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaRelatedTitles.tsx:32
+msgid "detail.related.relatedTitlesLoadError"
+msgstr "Could not load related titles"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1177
+msgid "detail.removeFavorite"
+msgstr "Remove favorite"
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx:284
+msgid "detail.sourceLoadError"
+msgstr "This title could not be loaded from its source. Try again."
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx:416
+msgid "detail.sourceUpdateError"
+msgstr "Could not update the source."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:1291
+msgid "detail.startReading"
+msgstr "Start reading"
+
+#. Sticky start-reading button; chapter number follows Ch.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/library/components/MangaDetailPage.tsx:1467
+msgid "detail.startSticky"
+msgstr "Start reading · Ch. {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:180
+msgid "detail.status.cancelled"
+msgstr "Cancelled"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:176
+msgid "detail.status.completed"
+msgstr "Completed"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:178
+msgid "detail.status.hiatus"
+msgstr "Hiatus"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:174
+msgid "detail.status.ongoing"
+msgstr "Ongoing"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:900
+msgid "detail.tab.about"
+msgstr "About"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:905
+msgid "detail.tab.related"
+msgstr "Related"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:902
+msgid "detail.tab.sources"
+msgstr "Sources"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx:416
+msgid "detail.tracking.synced"
+msgstr "synced"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: preview.chapterCount
+#: app/features/library/components/MangaIdentityMerge.tsx:717
+msgid "detail.unmerge.chapterCount"
+msgstr "{0, plural, one {# chapter} other {# chapters}}"
+
+#. Chapters and read states moving to the split title.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:745
+msgid "detail.unmerge.chaptersMove"
+msgstr "{chapterCount} and {readStateCount} move."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:912
+msgid "detail.unmerge.confirm"
+msgstr "Split source"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:877
+msgid "detail.unmerge.description"
+msgstr "The selected source, its chapters and their reading progress move to a new local title. The original title keeps its library entry and everything else."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:804
+msgid "detail.unmerge.error"
+msgstr "Could not split the provider source."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/use-unmerge-request.ts:34
+msgid "detail.unmerge.missing"
+msgstr "That provider source no longer exists."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:761
+msgid "detail.unmerge.notAdded"
+msgstr "The new title is not added to your library automatically."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/use-unmerge-request.ts:46
+msgid "detail.unmerge.previewError"
+msgstr "Could not build the split preview."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: preview.readChapterCount
+#: app/features/library/components/MangaIdentityMerge.tsx:721
+msgid "detail.unmerge.readStateCount"
+msgstr "{0, plural, one {# read state} other {# read states}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: preview.remainingMappingCount
+#: app/features/library/components/MangaIdentityMerge.tsx:752
+msgid "detail.unmerge.remainingSources"
+msgstr "{0, plural, one {# source stays on this title.} other {# sources stay on this title.}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:911
+msgid "detail.unmerge.splitting"
+msgstr "Splitting…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:874
+msgid "detail.unmerge.title"
+msgstr "Split provider source into a new title?"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/use-unmerge-request.ts:25
+msgid "detail.unmerge.unavailable"
+msgstr "Split preview is unavailable."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaIdentityMerge.tsx:769
+msgid "detail.unmerge.warningsLabel"
+msgstr "Split warnings"
+
+#. Accessible name of the selected-titles actions menu.
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:262
+msgid "library.actionsForSelected"
+msgstr "{selectedCount, plural, one {Actions for # selected title} other {Actions for # selected titles}}"
+
+#. Accessible name of the active filter count badge.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:475
+msgid "library.activeFilters"
+msgstr "{activeFilterCount} active"
+
+#. js-lingui-explicit-id
+#: app/queries/library-mutation-options.ts:43
+msgid "library.addError"
+msgstr "Could not add this title to your library."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:460
+msgid "library.addToSelected"
+msgstr "Add to selected"
+
+#. js-lingui-explicit-id
+#: app/queries/library-mutation-options.ts:48
+msgid "library.added"
+msgstr "Added to library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:306
+msgid "library.allStatuses"
+msgstr "All statuses"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:224
+msgid "library.allTitles"
+msgstr "All titles"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:193
+msgid "library.bulkActions"
+msgstr "Bulk actions"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:244
+#: app/features/library/components/BulkEditBar.tsx:377
+msgid "library.bulkCategories"
+msgstr "Bulk categories"
+
+#. Bulk category dialog description with the selected title count.
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:380
+msgid "library.bulkCategoriesHelp"
+msgstr "{selectedCount, plural, one {Add or remove categories for # title.} other {Add or remove categories for # titles.}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:147
+msgid "library.bulkEdit"
+msgstr "Bulk edit"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:250
+#: app/features/library/components/LibraryToolbar.tsx:219
+#: app/features/library/components/LibraryToolbar.tsx:245
+#: app/features/library/components/LibraryToolbar.tsx:383
+#: app/features/library/components/MangaDetailPage.tsx:260
+#: app/features/library/components/MangaDetailPage.tsx:263
+msgid "library.categories"
+msgstr "Categories"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:126
+msgid "library.categories.add"
+msgstr "Add"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:115
+msgid "library.categories.color"
+msgstr "Color"
+
+#. Color input accessible name; category name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: category.name
+#: app/features/library/components/CategoryManagerDialog.tsx:433
+msgid "library.categories.colorFor"
+msgstr "Color for {0}"
+
+#. Confirm delete button accessible name; category name follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:61
+msgid "library.categories.confirmDelete"
+msgstr "Confirm delete {name}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:68
+msgid "library.categories.delete"
+msgstr "Delete category"
+
+#. Delete button accessible name; category name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: category.name
+#: app/features/library/components/CategoryManagerDialog.tsx:508
+msgid "library.categories.deleteAria"
+msgstr "Delete {0}"
+
+#. Category name between curly quotes; titles stay in the library.
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:47
+msgid "library.categories.deletePrompt"
+msgstr "Delete “{name}”? Titles stay in your library."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:267
+msgid "library.categories.description"
+msgstr "Categories are local to this device. Pinned categories stay at the front of the library filters."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:338
+msgid "library.categories.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:292
+msgid "library.categories.empty"
+msgstr "No categories yet."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:187
+#: app/features/library/components/CategoryManagerDialog.tsx:213
+msgid "library.categories.emptyName"
+msgstr "Category name cannot be empty."
+
+#. Move-down button accessible name; category name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: category.name
+#: app/features/library/components/CategoryManagerDialog.tsx:481
+msgid "library.categories.moveDown"
+msgstr "Move {0} down"
+
+#. Move-up button accessible name; category name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: category.name
+#: app/features/library/components/CategoryManagerDialog.tsx:467
+msgid "library.categories.moveUp"
+msgstr "Move {0} up"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:95
+msgid "library.categories.new"
+msgstr "New category"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:100
+msgid "library.categories.newPlaceholder"
+msgstr "Favorites, To read…"
+
+#. Pin toggle accessible name; category name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: category.name
+#: app/features/library/components/CategoryManagerDialog.tsx:398
+msgid "library.categories.pin"
+msgstr "Pin {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:458
+msgid "library.categories.pinned"
+msgstr "Pinned"
+
+#. Rename input accessible name; category name follows.
+#. Rename input accessible name; category name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: category.name
+#: app/features/library/components/CategoryManagerDialog.tsx:417
+#: app/features/library/components/CategoryManagerDialog.tsx:495
+msgid "library.categories.rename"
+msgstr "Rename {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:445
+msgid "library.categories.save"
+msgstr "Save"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:176
+#: app/features/library/components/CategoryManagerDialog.tsx:204
+#: app/features/library/components/CategoryManagerDialog.tsx:230
+msgid "library.categories.saveError"
+msgstr "Could not save the category."
+
+#. Pin toggle accessible name; category name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: category.name
+#: app/features/library/components/CategoryManagerDialog.tsx:393
+msgid "library.categories.unpin"
+msgstr "Unpin {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx:211
+#: app/features/library/components/LibraryToolbar.tsx:396
+msgid "library.clearFilters"
+msgstr "Clear filters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:173
+msgid "library.clearSelection"
+msgstr "Clear selection"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx:99
+msgid "library.continue.action"
+msgstr "Continue"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx:49
+msgid "library.continue.chapterUnavailable"
+msgstr "Chapter no longer available"
+
+#. Resume button accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx:89
+msgid "library.continue.resume"
+msgstr "Resume {title}"
+
+#. Unit beside the library title total.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx:579
+msgid "library.countLabel"
+msgstr "{itemCount, plural, one {title} other {titles}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:393
+msgid "library.createCategoryFirst"
+msgstr "Create a category first."
+
+#. js-lingui-explicit-id
+#: app/queries/library-mutation-options.ts:26
+msgid "library.dbNotReady"
+msgstr "Local database is not ready."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx:571
+msgid "library.description"
+msgstr "Your saved manga, comics, and webtoons"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:177
+msgid "library.doneSelecting"
+msgstr "Done selecting"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:207
+#: app/features/library/components/MangaDetailPage.tsx:1178
+#: app/features/library/components/MangaDetailPage.tsx:1331
+#: app/features/library/components/MangaIdentityMerge.tsx:102
+msgid "library.favorite"
+msgstr "Favorite"
+
+#. js-lingui-explicit-id
+#: app/queries/library-mutation-options.ts:140
+msgid "library.favoriteError"
+msgstr "Could not update favorites."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:195
+msgid "library.favoriteSelected"
+msgstr "Favorite selected"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:369
+msgid "library.favorites"
+msgstr "Favorites"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:336
+msgid "library.filterByProvider"
+msgstr "Filter by provider"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:303
+msgid "library.filterByStatus"
+msgstr "Filter by status"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:288
+#: app/features/library/components/LibraryToolbar.tsx:468
+msgid "library.filters"
+msgstr "Filters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:290
+msgid "library.filtersDescription"
+msgstr "Narrow and order the titles in your library."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:399
+msgid "library.findCategory"
+msgstr "Find category"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:400
+msgid "library.findCategoryPlaceholder"
+msgstr "Find category…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:78
+msgid "library.layout.compact"
+msgstr "Compact"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:74
+msgid "library.layout.grid"
+msgstr "Grid"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:75
+msgid "library.layout.list"
+msgstr "List"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:487
+msgid "library.layoutLabel"
+msgstr "Library layout"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx:196
+msgid "library.loadError"
+msgstr "Could not load library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx:197
+#: app/features/library/components/MangaDetailPage.tsx:1698
+msgid "library.localLoadError"
+msgstr "Local data failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/CategoryManagerDialog.tsx:264
+#: app/features/library/components/LibraryToolbar.tsx:241
+#: app/features/library/components/LibraryToolbar.tsx:379
+msgid "library.manageCategories"
+msgstr "Manage categories"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:285
+msgid "library.migrateSelected"
+msgstr "Migrate selected"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: migrationError.limit
+#: app/features/library/components/LibraryPage.tsx:464
+msgid "library.migrationLimit"
+msgstr "{0, plural, one {Select at most # title per migration batch;} other {Select at most # titles per migration batch;}}"
+
+#. Follows the batch-limit sentence; selected count first.
+#. js-lingui-explicit-id
+#. placeholder {0}: migrationError.selected
+#: app/features/library/components/LibraryPage.tsx:471
+msgid "library.migrationSelected"
+msgstr "{0} are selected. Narrow the selection and try again."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:311
+msgid "library.more"
+msgstr "More"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:270
+msgid "library.moreBulkActions"
+msgstr "More bulk actions for the selected titles."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:305
+msgid "library.moreSelectionActions"
+msgstr "More selection actions"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: formatCount(cap)
+#: app/features/library/components/LibraryPaginator.tsx:64
+msgid "library.paginator.capped"
+msgstr "This view is limited to the first {0} titles."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPaginator.tsx:80
+msgid "library.paginator.loadMore"
+msgstr "Load more"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPaginator.tsx:76
+msgid "library.paginator.loadMoreLabel"
+msgstr "Load more titles"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPaginator.tsx:79
+msgid "library.paginator.loading"
+msgstr "Loading…"
+
+#. Loaded and total matching library title counts.
+#. js-lingui-explicit-id
+#. placeholder {0}: formatCount(loaded)
+#. placeholder {1}: formatCount(total)
+#: app/features/library/components/LibraryPaginator.tsx:56
+msgid "library.paginator.showing"
+msgstr "Showing {0} of {1} titles"
+
+#. Reading progress percent on a continue-reading card.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx:60
+msgid "library.percentRead"
+msgstr "{progressValue}% read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:323
+msgid "library.provider"
+msgstr "Provider"
+
+#. Accessible name of the reading progress bar on a continue card.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx:78
+msgid "library.readingProgress"
+msgstr "{title} reading progress"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryLoadingRegion.tsx:65
+#: app/features/library/components/LibrarySections.tsx:131
+msgid "library.recentlyUpdated"
+msgstr "Recently updated"
+
+#. Rail control label; moves to the next Recently updated card.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:146
+msgid "library.recentlyUpdated.next"
+msgstr "Next recently updated title"
+
+#. Rail control label; moves to the previous Recently updated card.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:141
+msgid "library.recentlyUpdated.previous"
+msgstr "Previous recently updated title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx:47
+msgid "library.removeDialog.cancel"
+msgstr "Keep in library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx:48
+msgid "library.removeDialog.confirm"
+msgstr "Remove title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx:42
+msgid "library.removeDialog.description"
+msgstr "Its reading progress and favorite are removed from this device. You can add the title back at any time."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx:49
+msgid "library.removeDialog.pending"
+msgstr "Removing…"
+
+#. Title between curly quotes; removes the title from the library.
+#. js-lingui-explicit-id
+#: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx:35
+msgid "library.removeDialog.title"
+msgstr "Remove “{mangaTitle}” from your library?"
+
+#. js-lingui-explicit-id
+#: app/queries/library-mutation-options.ts:101
+msgid "library.removeError"
+msgstr "Could not remove this title from your library."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:445
+msgid "library.removeFromSelected"
+msgstr "Remove from selected"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:460
+msgid "library.searchLabel"
+msgstr "Search library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:459
+msgid "library.searchPlaceholder"
+msgstr "Search library…"
+
+#. Select-all checkbox accessible name with loaded and matching counts.
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:156
+msgid "library.selectAllAria"
+msgstr "Select all loaded titles ({loadedCount} of {visibleCount} matching)"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:164
+msgid "library.selectAllLoaded"
+msgstr "Select all loaded"
+
+#. Selection checkbox accessible name; title follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: manga.canonicalTitle
+#: app/features/library/components/VirtualLibraryGrid.tsx:117
+msgid "library.selectTitle"
+msgstr "Select {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:87
+msgid "library.selectTitles"
+msgstr "Select titles"
+
+#. Count of selected library titles.
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:187
+msgid "library.selectedCount"
+msgstr "{selectedCount} selected"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:183
+msgid "library.selectionActions"
+msgstr "Selection actions"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:232
+msgid "library.setStatus"
+msgstr "Set status…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:227
+msgid "library.setStatusSelected"
+msgstr "Set status for selected"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:504
+msgid "library.sort"
+msgstr "Sort"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:91
+msgid "library.sort.dateAddedNewest"
+msgstr "Date added · newest"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:97
+msgid "library.sort.dateAddedOldest"
+msgstr "Date added · oldest"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:127
+msgid "library.sort.lastRead"
+msgstr "Last read · recent"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:139
+msgid "library.sort.progress"
+msgstr "Progress · furthest"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:145
+msgid "library.sort.provider"
+msgstr "Provider · A–Z"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:103
+msgid "library.sort.titleAsc"
+msgstr "Title · A–Z"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:109
+msgid "library.sort.titleDesc"
+msgstr "Title · Z–A"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:133
+msgid "library.sort.unread"
+msgstr "Unread · most"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:115
+msgid "library.sort.updatedNewest"
+msgstr "Last updated · newest"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:121
+msgid "library.sort.updatedOldest"
+msgstr "Last updated · oldest"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:501
+#: app/features/library/components/LibraryToolbar.tsx:509
+#: app/features/library/components/LibraryToolbar.tsx:520
+msgid "library.sortLabel"
+msgstr "Sort library"
+
+#. js-lingui-explicit-id
+#: app/features/library/status-labels.ts:11
+msgid "library.status.completed"
+msgstr "Completed"
+
+#. js-lingui-explicit-id
+#: app/features/library/status-labels.ts:13
+msgid "library.status.dropped"
+msgstr "Dropped"
+
+#. js-lingui-explicit-id
+#: app/features/library/status-labels.ts:12
+msgid "library.status.on_hold"
+msgstr "On hold"
+
+#. js-lingui-explicit-id
+#: app/features/library/status-labels.ts:14
+msgid "library.status.planned"
+msgstr "Planned"
+
+#. js-lingui-explicit-id
+#: app/features/library/status-labels.ts:10
+msgid "library.status.reading"
+msgstr "Reading"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryToolbar.tsx:300
+#: app/features/library/components/MangaDetailPage.tsx:367
+msgid "library.statusLabel"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx:566
+#: app/features/library/components/LibraryPage.tsx:570
+msgid "library.title"
+msgstr "Library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/VirtualLibraryGrid.tsx:176
+msgid "library.titlesRegion"
+msgstr "Library titles"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/BulkEditBar.tsx:277
+msgid "library.unfavoriteSelected"
+msgstr "Unfavorite selected"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:133
+#: app/components/manga/manga-card.tsx:212
+#: app/features/library/components/ContinueCard.tsx:68
+#: app/features/library/components/MangaChapterList.tsx:589
+msgid "library.unreadCount"
+msgstr "{count} unread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryLoadingRegion.tsx:50
+#: app/features/library/components/LibrarySections.tsx:66
+msgid "library.upNext"
+msgstr "Up next"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:91
+msgid "library.upNext.empty"
+msgstr "Nothing in progress yet. Open a chapter from your library to start."
+
+#. Rail control label; moves to the next Up next card.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:81
+msgid "library.upNext.next"
+msgstr "Next up next title"
+
+#. Rail control label; moves to the previous Up next card.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:76
+msgid "library.upNext.previous"
+msgstr "Previous up next title"
+
+#. js-lingui-explicit-id
+#: app/queries/library-mutation-options.ts:172
+#: app/routes/library.lazy.tsx:223
+msgid "library.updateError"
+msgstr "Could not update your library."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:525
+msgid "library.updates.cancel"
+msgstr "Cancel updates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:342
+msgid "library.updates.cancelledLabel"
+msgstr "Cancelled"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:545
+msgid "library.updates.check"
+msgstr "Check for updates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:295
+msgid "library.updates.checked"
+msgstr "{checked, plural, one {# checked} other {# checked}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:363
+msgid "library.updates.checkedLabel"
+msgstr "Checked {formatted}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:276
+msgid "library.updates.checking"
+msgstr "Checking for updates… {summary}."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:540
+msgid "library.updates.clearReport"
+msgstr "Clear report"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:248
+msgid "library.updates.count.cancelled"
+msgstr "{count, plural, one {# cancelled} other {# cancelled}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:227
+msgid "library.updates.count.done"
+msgstr "{count, plural, one {# done} other {# done}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:234
+msgid "library.updates.count.failed"
+msgstr "{count, plural, one {# failed} other {# failed}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:222
+msgid "library.updates.count.queued"
+msgstr "{count} queued"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:224
+msgid "library.updates.count.running"
+msgstr "{count} running"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:241
+msgid "library.updates.count.skipped"
+msgstr "{count, plural, one {# skipped} other {# skipped}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:502
+msgid "library.updates.failed"
+msgstr "Failed"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:323
+msgid "library.updates.failedCount"
+msgstr "{failed, plural, one {# failed} other {# failed}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:485
+msgid "library.updates.failuresList"
+msgstr "Update failures"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:281
+msgid "library.updates.hint"
+msgstr "Check your providers for new chapters."
+
+#. Badge on a new-chapter digest row.
+#. js-lingui-explicit-id
+#. placeholder {0}: item.newChapterCount
+#: app/features/library/components/LibrarySections.tsx:452
+msgid "library.updates.newBadge"
+msgstr "{0} new"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:301
+msgid "library.updates.newChapters"
+msgstr "{newChapters, plural, one {# new chapter} other {# new chapters}}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.newChapterCount
+#: app/features/library/components/LibrarySections.tsx:442
+msgid "library.updates.newChaptersCount"
+msgstr "{0, plural, one {# new chapter} other {# new chapters}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:421
+msgid "library.updates.newChaptersList"
+msgstr "New chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:210
+msgid "library.updates.noProviderSource"
+msgstr "No provider source"
+
+#. Read button label; chapter title follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.chapterTitle
+#: app/features/library/components/LibrarySections.tsx:470
+msgid "library.updates.readChapter"
+msgstr "Read {0}"
+
+#. Read button accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.chapterTitle
+#. placeholder {1}: item.title
+#: app/features/library/components/LibrarySections.tsx:463
+msgid "library.updates.readChapterAria"
+msgstr "Read {0} of {1}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:598
+#: app/features/library/components/LibrarySections.tsx:609
+msgid "library.updates.region"
+msgstr "Library updates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:535
+msgid "library.updates.retryFailed"
+msgstr "Retry failed"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:620
+msgid "library.updates.review"
+msgstr "Review"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:501
+msgid "library.updates.skipped"
+msgstr "Skipped"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:333
+msgid "library.updates.skippedCount"
+msgstr "{skipped, plural, one {# skipped} other {# skipped}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:273
+msgid "library.updates.starting"
+msgstr "starting"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:582
+msgid "library.updates.title"
+msgstr "Updates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx:310
+msgid "library.updates.updatedChapters"
+msgstr "{updatedChapters, plural, one {# updated chapter} other {# updated chapters}}"
+
+#. Accessible name of the card actions menu; title follows.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:315
+msgid "mangaCard.actionsFor"
+msgstr "Actions for {title}"
+
+#. Card actions menu description; title follows.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:320
+msgid "mangaCard.chooseAction"
+msgstr "Choose an action for {title}."
+
+#. Overflow button accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:331
+msgid "mangaCard.moreActions"
+msgstr "More actions for {title}"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:139
+msgid "mangaCard.offline"
+msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:540
+#: app/components/manga/manga-card.tsx:550
+#: app/features/search/components/ResultCard.tsx:58
+msgid "mangaCard.openSource"
+msgstr "Open source"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:534
+#: app/components/manga/manga-card.tsx:543
+#: app/features/search/components/ResultCard.tsx:41
+msgid "mangaCard.openTitle"
+msgstr "Open title"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:68
+#: app/features/library/components/MangaDetailPage.tsx:206
+msgid "mangaCard.rating.explicit"
+msgstr "Explicit"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:63
+#: app/features/library/components/MangaDetailPage.tsx:201
+msgid "mangaCard.rating.mature"
+msgstr "Mature"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:58
+#: app/features/library/components/MangaDetailPage.tsx:196
+msgid "mangaCard.rating.suggestive"
+msgstr "Suggestive"
+
+#. Accessible name of the reading progress bar on a title card.
+#. js-lingui-explicit-id
+#. placeholder {0}: manga.canonicalTitle
+#: app/components/manga/manga-card.tsx:285
+msgid "mangaCard.readingProgress"
+msgstr "{0} reading progress"
+
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx:547
+#: app/features/library/components/MangaDetailPage.tsx:1231
+msgid "mangaCard.removeFromLibrary"
+msgstr "Remove from library"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/VirtualSearchGrid.tsx:64
+msgid "searchGrid.label"
+msgstr "Search results"
