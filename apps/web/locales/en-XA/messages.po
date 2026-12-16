@@ -11581,3 +11581,960 @@ msgstr ""
 #: app/features/extensions/extensions-labels.ts:402
 msgid "extensions.settingsForm.validation.badRateLimit"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:101
+msgid "error.summary.cause"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:95
+msgid "error.summary.cause.blocked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:88
+msgid "error.summary.cause.dns"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:87
+msgid "error.summary.cause.offline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:93
+msgid "error.summary.cause.rateLimited"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:90
+msgid "error.summary.cause.refused"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:91
+msgid "error.summary.cause.reset"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:94
+msgid "error.summary.cause.server"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:89
+msgid "error.summary.cause.timeout"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:92
+msgid "error.summary.cause.tls"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:96
+msgid "error.summary.cause.unknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:102
+msgid "error.summary.code"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:103
+msgid "error.summary.status"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts:104
+msgid "error.summary.unknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:282
+msgid "extensions.activity.failure"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:222
+#: app/features/extensions/extensions-data-copy.ts:226
+#: app/features/extensions/extensions-data-copy.ts:230
+msgid "extensions.activity.health"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:234
+msgid "extensions.activity.installed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:246
+msgid "extensions.activity.legacyDeclined"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:250
+msgid "extensions.activity.legacyHeld"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:242
+msgid "extensions.activity.uninstalled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:254
+msgid "extensions.activity.updateCheck.available"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:278
+msgid "extensions.activity.updateCheck.cancelled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:270
+msgid "extensions.activity.updateCheck.invalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:274
+msgid "extensions.activity.updateCheck.networkError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:266
+msgid "extensions.activity.updateCheck.noManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:262
+msgid "extensions.activity.updateCheck.older"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:258
+msgid "extensions.activity.updateCheck.upToDate"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:238
+msgid "extensions.activity.updated"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:50
+msgid "extensions.capability.auth.library"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:48
+msgid "extensions.capability.auth.login"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:49
+msgid "extensions.capability.auth.logout"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:54
+msgid "extensions.capability.content.nsfw"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:55
+msgid "extensions.capability.content.ratingFilter"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:59
+msgid "extensions.capability.content.tagFilter"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:10
+msgid "extensions.capability.discovery.advancedSearch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:22
+msgid "extensions.capability.discovery.browse"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:14
+msgid "extensions.capability.discovery.latest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:18
+msgid "extensions.capability.discovery.popular"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:9
+msgid "extensions.capability.discovery.search"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:63
+msgid "extensions.capability.download.chapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:67
+msgid "extensions.capability.download.pages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:30
+msgid "extensions.capability.metadata.chapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:26
+msgid "extensions.capability.metadata.details"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:44
+msgid "extensions.capability.metadata.languages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:34
+msgid "extensions.capability.metadata.pages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:35
+msgid "extensions.capability.metadata.recommendations"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:39
+msgid "extensions.capability.metadata.relatedTitles"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:43
+msgid "extensions.capability.metadata.tags"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:84
+msgid "extensions.capability.ops.antiBot"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:79
+msgid "extensions.capability.ops.officialApi"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:83
+msgid "extensions.capability.ops.scraping"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:75
+msgid "extensions.capability.tracking.link"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:71
+msgid "extensions.capability.tracking.sync"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:351
+msgid "extensions.coreError.catalog.artifactDigestMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:347
+msgid "extensions.coreError.catalog.artifactMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:343
+msgid "extensions.coreError.catalog.artifactRequired"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:331
+msgid "extensions.coreError.catalog.cryptoUnsupported"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:315
+msgid "extensions.coreError.catalog.descriptorExpired"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:311
+msgid "extensions.coreError.catalog.descriptorInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:319
+msgid "extensions.coreError.catalog.descriptorNotYetValid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:323
+msgid "extensions.coreError.catalog.digestRevoked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:359
+msgid "extensions.coreError.catalog.hostTooOld"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:355
+msgid "extensions.coreError.catalog.hostVersionInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:271
+msgid "extensions.coreError.catalog.keyConflict"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:283
+msgid "extensions.coreError.catalog.keyExpired"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:267
+msgid "extensions.coreError.catalog.keyFingerprintMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:279
+msgid "extensions.coreError.catalog.keyNotYetValid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:287
+msgid "extensions.coreError.catalog.keyPublisherMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:263
+msgid "extensions.coreError.catalog.keyRevoked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:291
+msgid "extensions.coreError.catalog.keyRotationInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:258
+msgid "extensions.coreError.catalog.keySubstitution"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:275
+msgid "extensions.coreError.catalog.keyUnknown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:245
+msgid "extensions.coreError.catalog.publisherKeyInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:250
+msgid "extensions.coreError.catalog.publisherKeyPrivate"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:254
+msgid "extensions.coreError.catalog.publisherKeyUnknownField"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:339
+msgid "extensions.coreError.catalog.revisionConflict"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:335
+msgid "extensions.coreError.catalog.revisionRollback"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:327
+msgid "extensions.coreError.catalog.signatureInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:307
+msgid "extensions.coreError.catalog.signatureRequired"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:295
+msgid "extensions.coreError.catalog.trustRootInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:299
+msgid "extensions.coreError.catalog.trustStateInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:303
+msgid "extensions.coreError.catalog.trustStoreFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:229
+msgid "extensions.coreError.db.staleReview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:15
+msgid "extensions.coreError.fetch.aborted"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:35
+msgid "extensions.coreError.fetch.bodyTooLarge"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:27
+msgid "extensions.coreError.fetch.codeResponse"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:19
+msgid "extensions.coreError.fetch.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:23
+msgid "extensions.coreError.fetch.httpError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:39
+msgid "extensions.coreError.fetch.invalidJson"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:31
+msgid "extensions.coreError.fetch.timeout"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:115
+msgid "extensions.coreError.import.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:119
+msgid "extensions.coreError.import.invalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:123
+msgid "extensions.coreError.import.notExtensionList"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:131
+msgid "extensions.coreError.import.providerSkipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:127
+msgid "extensions.coreError.import.unsupportedVersion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:135
+msgid "extensions.coreError.install.badState"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:193
+msgid "extensions.coreError.install.decisionNotApplicable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:183
+msgid "extensions.coreError.install.held"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:201
+msgid "extensions.coreError.install.lifecycleStoreFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:197
+msgid "extensions.coreError.install.lifecycleStoreInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:143
+msgid "extensions.coreError.install.recipeConflict"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:205
+msgid "extensions.coreError.install.reinstallSubstitution"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:209
+msgid "extensions.coreError.install.reinstallUnsigned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:139
+msgid "extensions.coreError.install.reviewChanged"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:188
+msgid "extensions.coreError.install.revoked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:363
+msgid "extensions.coreError.logs.failure"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:47
+msgid "extensions.coreError.manifest.badUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:55
+msgid "extensions.coreError.manifest.codeUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:51
+msgid "extensions.coreError.manifest.unsafeScheme"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:95
+msgid "extensions.coreError.policy.appVersionTooHigh"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:91
+msgid "extensions.coreError.policy.appVersionTooLow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:87
+msgid "extensions.coreError.policy.invalidVersion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:75
+msgid "extensions.coreError.policy.recipeDesktopOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:79
+msgid "extensions.coreError.policy.runtimeMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:43
+msgid "extensions.coreError.policy.unsafeOrigin"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:83
+msgid "extensions.coreError.policy.unsupportedPermission"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:99
+msgid "extensions.coreError.protocol.badUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:59
+msgid "extensions.coreError.provider.manifestInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:147
+msgid "extensions.coreError.providers.listFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:155
+msgid "extensions.coreError.providers.manifestIdMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:151
+msgid "extensions.coreError.providers.notFound"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:159
+msgid "extensions.coreError.providers.recipeUpdateRequiresReview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:213
+msgid "extensions.coreError.recipe.checksumChanged"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:71
+msgid "extensions.coreError.recipe.documentTooLarge"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:217
+msgid "extensions.coreError.recipe.idConflict"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:63
+msgid "extensions.coreError.recipe.invalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:225
+msgid "extensions.coreError.recipe.invalidStored"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:221
+msgid "extensions.coreError.recipe.previousInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:67
+msgid "extensions.coreError.recipe.unsupportedVersion"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:111
+msgid "extensions.coreError.registry.exportFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:107
+msgid "extensions.coreError.registry.invalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:103
+msgid "extensions.coreError.registry.missingManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:163
+msgid "extensions.coreError.settings.badLanguages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:167
+msgid "extensions.coreError.settings.badRateLimit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:175
+msgid "extensions.coreError.settings.invalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:171
+msgid "extensions.coreError.settings.rateLimitTooHigh"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:179
+msgid "extensions.coreError.settings.unsupported"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:233
+msgid "extensions.coreError.update.notInstalled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:237
+msgid "extensions.coreError.update.notNewer"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts:241
+msgid "extensions.coreError.update.reviewChanged"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:136
+msgid "extensions.healthCheck.label.capabilities"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:134
+msgid "extensions.healthCheck.label.enabled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:126
+msgid "extensions.healthCheck.label.installed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:127
+msgid "extensions.healthCheck.label.manifest"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:130
+msgid "extensions.healthCheck.label.manifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:137
+msgid "extensions.healthCheck.label.network"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:135
+msgid "extensions.healthCheck.label.runtime"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:129
+msgid "extensions.healthCheck.label.sourceUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:128
+msgid "extensions.healthCheck.label.version"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:162
+msgid "extensions.healthCheck.reason.capabilityCount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:158
+msgid "extensions.healthCheck.reason.capabilityDetailsUndeclared"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:154
+msgid "extensions.healthCheck.reason.duplicateCapabilityDetails"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:146
+msgid "extensions.healthCheck.reason.manifestInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:150
+msgid "extensions.healthCheck.reason.manifestNoCapability"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:186
+msgid "extensions.healthCheck.reason.manifestUrlInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:182
+msgid "extensions.healthCheck.reason.manifestUrlMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:210
+msgid "extensions.healthCheck.reason.networkCheckCancelled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:202
+msgid "extensions.healthCheck.reason.networkCheckUnavailable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:214
+msgid "extensions.healthCheck.reason.networkRequestFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:206
+msgid "extensions.healthCheck.reason.networkResponded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:142
+msgid "extensions.healthCheck.reason.notInstalled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:190
+msgid "extensions.healthCheck.reason.providerDisabledChecksSkipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:198
+msgid "extensions.healthCheck.reason.runtimeBindingMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:194
+msgid "extensions.healthCheck.reason.runtimeRegistryMissing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:178
+msgid "extensions.healthCheck.reason.sourceUrlInvalid"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:166
+msgid "extensions.healthCheck.reason.versionInvalidSemver"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:170
+msgid "extensions.healthCheck.reason.versionMismatch"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:174
+msgid "extensions.healthCheck.reason.versionValue"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:91
+msgid "extensions.permission.network.http"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:102
+msgid "extensions.permission.network.http.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:92
+msgid "extensions.permission.network.websocket"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:106
+msgid "extensions.permission.network.websocket.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:96
+msgid "extensions.permission.storage.local"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:110
+msgid "extensions.permission.storage.local.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:97
+msgid "extensions.permission.storage.read"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:114
+msgid "extensions.permission.storage.read.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:98
+msgid "extensions.permission.storage.write"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:118
+msgid "extensions.permission.storage.write.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:338
+msgid "extensions.warning.export.missingManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:334
+msgid "extensions.warning.import.providerFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:326
+msgid "extensions.warning.import.providerInvalidManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:322
+msgid "extensions.warning.import.providerMissingManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:318
+msgid "extensions.warning.import.providerMissingName"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:330
+msgid "extensions.warning.import.providerSkipped"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:314
+msgid "extensions.warning.import.registryInvalidUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:310
+msgid "extensions.warning.import.registryNeedsNameUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:306
+msgid "extensions.warning.import.registryNotObject"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:302
+msgid "extensions.warning.registry.entryInvalidManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:298
+msgid "extensions.warning.registry.entryMissingManifestUrl"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:294
+msgid "extensions.warning.registry.entryMissingName"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts:290
+msgid "extensions.warning.registry.entryNotObject"
+msgstr ""

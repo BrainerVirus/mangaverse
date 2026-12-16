@@ -3,6 +3,7 @@ import { notify } from '@app/design-system';
 import { classifyAppError } from '@app/shared';
 import { i18n } from '@/i18n/runtime';
 
+import { coreErrorMessage } from './core-error-copy.js';
 import { eventLog } from './event-log.js';
 import { createFeedback } from './feedback.js';
 import { classifiedFailureText, failureKindMessage, isAppErrorKind } from './failure-copy.js';
@@ -57,10 +58,19 @@ export function failureMessage(error: unknown, fallbackMessage?: string): string
  */
 export function actionFailureMessage(error: unknown, fallbackMessage: string): string {
   if (typeof error === 'object' && error !== null && !(error instanceof Error)) {
-    const { code, message } = error as { code?: unknown; message?: unknown };
+    const { code, message, details } = error as {
+      code?: unknown;
+      message?: unknown;
+      details?: unknown;
+    };
     if (typeof code === 'string' && typeof message === 'string') {
       // A classifier kind as a result code carries the classifier's English copy.
-      return isAppErrorKind(code) ? failureKindMessage(code) : message;
+      if (isAppErrorKind(code)) return failureKindMessage(code);
+      const safeDetails =
+        typeof details === 'object' && details !== null
+          ? (details as Readonly<Record<string, string | number | boolean | null>>)
+          : undefined;
+      return coreErrorMessage(code, message, safeDetails);
     }
   }
   return failureMessage(error, fallbackMessage);

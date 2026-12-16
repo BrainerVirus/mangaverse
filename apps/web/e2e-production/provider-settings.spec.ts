@@ -80,6 +80,27 @@ test('Given Spanish, When provider settings validation fails, Then the catalog c
   ).toBeVisible();
 });
 
+test('Given Spanish and a rate limit above the maximum, When settings are saved, Then the coded core error is localized', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await switchToSpanish(page);
+  await page.goto('/extensions');
+  const providerRow = page
+    .getByRole('navigation', { name: 'Proveedores instalados' })
+    .getByRole('button', { name: /MangaDex/ });
+  await expect(providerRow).toBeVisible({ timeout: 20_000 });
+  await providerRow.click();
+  await expect(page.getByRole('region', { name: 'Detalles del proveedor' })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await page.getByLabel('Límite de solicitudes (peticiones por minuto)').fill('10001');
+  await page.getByRole('button', { name: 'Guardar ajustes' }).click();
+  await expect(page.getByText('El límite de peticiones debe ser como máximo 10000.')).toBeVisible();
+  await expect(page.getByText('rateLimitOverrideRpm must be at most 10000.')).toHaveCount(0);
+});
+
 test('Given provider settings with a no-match language override, Then the inline preview warns before save, save still succeeds, and the available-languages fix clears it', async ({
   page,
   quickOnboarding,
@@ -192,6 +213,8 @@ test('Given Spanish, When a registry document is previewed and imported, Then re
   await expect(preview).toContainText('Audit Provider');
   await expect(preview).toContainText('1 entrada de proveedor');
   await expect(preview).toContainText('Omitidos o a revisar');
+  await expect(preview).toContainText('A la entrada 1 le falta la URL del manifiesto.');
+  await expect(preview).not.toContainText('Entry 1 is missing a manifest URL.');
   await expect(preview).toContainText('Solo registro');
   await expect(preview).toContainText(
     'Guardar almacena el nombre y la URL de este registro. No añade entradas de proveedor ni instala código de proveedor.',

@@ -16,6 +16,15 @@ import type {
   RecipeInstallDialogLabels,
   RegistryImportDialogLabels,
 } from '@app/extensions';
+import {
+  extensionActivityMessage,
+  extensionCapabilityLabel,
+  extensionHealthCheckLabel,
+  extensionHealthCheckReason,
+  extensionPermissionDescription,
+  extensionPermissionLabel,
+  extensionWarningText,
+} from './extensions-data-copy.js';
 
 // Shared design-system chrome copy; these ids already exist in the catalog.
 const CLOSE = msg({ id: 'chrome.close', message: 'Close' });
@@ -1456,7 +1465,10 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     },
     reportStatus: (status) => t(REPORT_STATUS_DESCRIPTORS[status]),
     checkStatus: (status) => t(CHECK_STATUS_DESCRIPTORS[status]),
+    healthCheckLabel: extensionHealthCheckLabel,
+    healthCheckReason: extensionHealthCheckReason,
     logLevel: (level) => t(LOG_LEVEL_DESCRIPTORS[level]),
+    activityMessage: (entry) => extensionActivityMessage(entry.code, entry.message, entry.details),
     providerDetails: t(D.detailProviderDetails),
     backToExtensions: t(D.detailBackToExtensions),
     unreachableBadge: t(D.detailUnreachableBadge),
@@ -1542,6 +1554,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     enableProvider: t(D.enableProvider),
     viewSource: t(D.viewSource),
     providerWarningsTitle: t(D.detailProviderWarningsTitle),
+    warningText: extensionWarningText,
     overviewTitle: t(D.detailOverviewTitle),
     overviewDescription: t(D.detailOverviewDescription),
     publisher: t(D.publisher),
@@ -1559,8 +1572,11 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     capabilitiesDescription: t(D.detailCapabilitiesDescription),
     noEnabledCapabilities: t(D.detailNoEnabledCapabilities),
     disabledCapabilities: (labels) => tv(D.detailDisabledCapabilities, { list: labels.join(', ') }),
+    capabilityLabel: extensionCapabilityLabel,
     permissionsTitle: t(D.permissions),
     permissionsDescription: t(D.detailPermissionsDescription),
+    permissionLabel: extensionPermissionLabel,
+    permissionDescription: extensionPermissionDescription,
     contentFlagsTitle: t(D.contentFlags),
     contentFlagsDescription: t(D.detailContentFlagsDescription),
     contentFlagNames: {
@@ -1607,6 +1623,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     matureContentTitle: t(D.previewMatureContentTitle),
     matureContentBody: (flags) => tv(D.previewMatureContentBody, { list: flags.join(', ') }),
     reviewWarningsTitle: t(D.previewReviewWarningsTitle),
+    warningText: extensionWarningText,
   };
 
   const install: InstallProviderDialogLabels = {
@@ -1733,6 +1750,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     previewButton: t(D.registryPreviewButton),
     importRegistry: t(D.registryImportRegistry),
     importExtensions: t(D.registryImportExtensions),
+    warningText: extensionWarningText,
   };
 
   const manualKey: ManualPublisherKeyDialogLabels = {
