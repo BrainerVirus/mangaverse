@@ -12,6 +12,7 @@ import {
   SelectTrigger as UiSdkSelectTrigger,
   SelectValue as UiSdkSelectValue,
 } from '@ui-sdk/react/select';
+import { listAnnouncement, type ListAnnouncementLabels } from './list-announcement.js';
 
 // The behavior engine (popup, listbox, keyboard, typeahead, selection) is UI
 // SDK's select; the public family keeps its single-string API, class names and
@@ -39,6 +40,8 @@ interface BehaviorSelectProps {
   readonly form?: string | undefined;
   /** The options as data, so the trigger shows the selected label while closed. */
   readonly items?: readonly BehaviorSelectItemData[] | undefined;
+  /** Screen-reader announcements for result counts and removed values; each defaults to English. */
+  readonly labels?: ListAnnouncementLabels | undefined;
   readonly children?: React.ReactNode;
 }
 
@@ -55,10 +58,12 @@ function BehaviorSelect({
   name,
   form,
   items,
+  labels,
   children,
 }: BehaviorSelectProps) {
   return (
     <UiSdkSelect
+      announcement={listAnnouncement(labels)}
       {...(value !== undefined ? { value } : {})}
       {...(defaultValue !== undefined ? { defaultValue } : {})}
       {...(open !== undefined ? { open } : {})}

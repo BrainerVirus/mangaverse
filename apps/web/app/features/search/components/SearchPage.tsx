@@ -11,7 +11,6 @@ import {
   Badge,
   Chip,
   ChipGroup,
-  Combobox,
   Dialog,
   DialogDescription,
   DialogFooter,
@@ -23,7 +22,6 @@ import {
   GlassSurface,
   Label,
   ListRow,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -41,6 +39,8 @@ import {
   DialogContent,
   SheetContent,
   TokenInput,
+  Select,
+  Combobox,
 } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';

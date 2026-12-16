@@ -18,7 +18,6 @@ import {
   Fact as DesignFact,
   LoadingState,
   Skeleton,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -30,7 +29,7 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
-import { ExpandableText, TabsList } from '@/components/LocalizedChrome';
+import { ExpandableText, TabsList, Select } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import { useCoverMorph, useSkeletonReveal } from '@app/design-system/motion';

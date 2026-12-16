@@ -1027,12 +1027,56 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.loading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.noResults"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.removed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.results"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.next"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.previous"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.error"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saved"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saving"
 msgstr ""
 
 #. js-lingui-explicit-id

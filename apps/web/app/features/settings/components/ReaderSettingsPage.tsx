@@ -11,7 +11,6 @@ import {
   LoadingState,
   PageContainer,
   PageHeader,
-  Select,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -21,6 +20,7 @@ import {
   Slider,
   Switch,
 } from '@app/design-system';
+import { Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import { useReducedMotion } from '@app/design-system/motion';
 import {

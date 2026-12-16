@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentType } from 'react';
 import type * as DesignSystem from '@app/design-system';
@@ -21,13 +21,20 @@ vi.mock('@app/design-system', async (importOriginal) => {
     ...original,
     ExpandableText: recorded('ExpandableText', original.ExpandableText),
     RailControls: recorded('RailControls', original.RailControls),
+    Select: recorded('Select', original.Select),
     TabsList: recorded('TabsList', original.TabsList),
   };
 });
 import {
-  Combobox,
+  CommandInput,
+  CommandItem,
+  CommandList,
   Dialog,
   DialogTitle,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   Sheet,
   SheetTitle,
   Tabs,
@@ -36,12 +43,16 @@ import {
 } from '@app/design-system';
 import { activateLocale } from '@/i18n/runtime';
 import {
+  Combobox,
   ComboboxContent,
   ComboboxInput,
+  Command,
   DialogContent,
   ExpandableText,
   FileInput,
   RailControls,
+  SaveStatus,
+  Select,
   SheetContent,
   TabsList,
   TokenInput,
@@ -158,4 +169,105 @@ it('Given Spanish, Then the expandable text, rail controls and scroll tabs get S
   expect(screen.getByRole('tablist', { name: 'Pestañas' })).toBeInTheDocument();
   const overflowLabel = received.get('TabsList')?.['overflowLabel'] as (count: number) => string;
   expect(overflowLabel(3)).toBe('3 más');
+});
+
+function announcer(): HTMLElement {
+  const region = document.querySelector<HTMLElement>('[data-ui-sdk-announcer]');
+  if (region === null) throw new Error('missing UI SDK announcer');
+  return region;
+}
+
+it('Given Spanish, Then combobox, command and select announcements come from the catalog', async () => {
+  await activateLocale('es');
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const region = document.querySelector<HTMLElement>('[data-ui-sdk-announcer]');
+  if (region !== null) region.textContent = '';
+  render(
+    <>
+      <Combobox
+        items={[
+          { value: 'a', label: 'Alfa' },
+          { value: 'b', label: 'Beta' },
+        ]}
+      >
+        <ComboboxInput aria-label="Idioma" />
+        <ComboboxContent />
+      </Combobox>
+      <Command autoHighlight>
+        <CommandInput aria-label="Comandos" placeholder="Buscar comandos" />
+        <CommandList>
+          <CommandItem value="a" label="Alfa">
+            Alfa
+          </CommandItem>
+          <CommandItem value="b" label="Beta">
+            Beta
+          </CommandItem>
+        </CommandList>
+      </Command>
+      <Select defaultValue="a">
+        <SelectTrigger aria-label="Nivel">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a">Alfa</SelectItem>
+          <SelectItem value="b">Beta</SelectItem>
+        </SelectContent>
+      </Select>
+    </>,
+  );
+
+  await user.type(screen.getByRole('combobox', { name: 'Idioma' }), 'a');
+  await waitFor(() => expect(announcer()).toHaveTextContent('2 resultados'), { timeout: 2000 });
+  await user.clear(screen.getByRole('combobox', { name: 'Idioma' }));
+  await user.type(screen.getByRole('combobox', { name: 'Comandos' }), 'a');
+  await waitFor(() => expect(announcer()).toHaveTextContent('2 resultados'), { timeout: 2000 });
+
+  const labels = received.get('Select')?.['labels'] as
+    | {
+        loading: string;
+        noResults: string;
+        results: (count: number) => string;
+        removed: (label: string) => string;
+      }
+    | undefined;
+  expect(labels).toMatchObject({ loading: 'Cargando', noResults: 'Sin resultados' });
+  expect(labels?.results(1)).toBe('1 resultado');
+  expect(labels?.results(2)).toBe('2 resultados');
+  expect(labels?.removed('Alfa')).toBe('Quitado: Alfa');
+});
+
+it('Given Spanish, Then the save status live region and retry come from the catalog', async () => {
+  await activateLocale('es');
+  const { container } = render(
+    <>
+      <SaveStatus state="saved" />
+      <SaveStatus state="error" onRetry={vi.fn<() => void>()} />
+    </>,
+  );
+  expect(
+    [...container.querySelectorAll('[data-slot="save-status"] output')].map(
+      (region) => region.textContent,
+    ),
+  ).toEqual(['Guardado', 'No se pudo guardar']);
+  expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+});
+
+it('Given Japanese, Then the plural list announcement uses the Japanese catalog', async () => {
+  await activateLocale('ja');
+  const user = userEvent.setup({ pointerEventsCheck: 0 });
+  const region = document.querySelector<HTMLElement>('[data-ui-sdk-announcer]');
+  if (region !== null) region.textContent = '';
+  render(
+    <Combobox
+      items={[
+        { value: 'a', label: 'Alfa' },
+        { value: 'b', label: 'Beta' },
+      ]}
+    >
+      <ComboboxInput aria-label="文字" />
+      <ComboboxContent />
+    </Combobox>,
+  );
+  await user.type(screen.getByRole('combobox', { name: '文字' }), 'a');
+  await waitFor(() => expect(announcer()).toHaveTextContent('2 件の結果'), { timeout: 2000 });
 });

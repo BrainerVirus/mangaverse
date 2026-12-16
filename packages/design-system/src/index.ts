@@ -227,6 +227,7 @@ export {
   ComboboxItem,
   type ComboboxOption,
 } from './components/ui/combobox.js';
+export type { ListAnnouncementLabels } from './components/ui/list-announcement.js';
 export {
   Popover,
   PopoverClose,

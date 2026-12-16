@@ -829,6 +829,7 @@ function ActivitySection({
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <Select
+            labels={labels.settingsForm.selectAnnouncements}
             value={activity.level}
             onValueChange={(value) => {
               if (value === 'all' || value === 'info' || value === 'warn' || value === 'error') {

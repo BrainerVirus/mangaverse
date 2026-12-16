@@ -1027,6 +1027,30 @@ msgstr "Rimosso {fileNames}."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.loading"
+msgstr "Caricamento"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.noResults"
+msgstr "Nessun risultato"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.removed"
+msgstr "Rimosso {label}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+#: app/features/extensions/extensions-labels.ts
+msgid "chrome.listAnnouncements.results"
+msgstr "{count, plural, one {# risultato} other {# risultati}}"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.next"
 msgstr "Avanti"
 
@@ -1034,6 +1058,26 @@ msgstr "Avanti"
 #: app/components/LocalizedChrome.tsx
 msgid "chrome.rail.previous"
 msgstr "Precedente"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.error"
+msgstr "Impossibile salvare"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.retry"
+msgstr "Riprova"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saved"
+msgstr "Salvato"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedChrome.tsx
+msgid "chrome.saveStatus.saving"
+msgstr "Salvataggio…"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx

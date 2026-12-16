@@ -13,14 +13,13 @@ import {
   DialogTitle,
   LoadingState,
   ListRow,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   SettingsSection,
 } from '@app/design-system';
-import { DialogContent } from '@/components/LocalizedChrome';
+import { DialogContent, Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import {

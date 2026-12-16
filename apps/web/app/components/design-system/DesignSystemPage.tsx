@@ -26,7 +26,6 @@ import {
   Label,
   ListRow,
   PageHeader,
-  Select,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -41,7 +40,7 @@ import {
   TabsContent,
   TabsTrigger,
 } from '@app/design-system';
-import { DialogContent, SheetContent, TabsList } from '@/components/LocalizedChrome';
+import { DialogContent, SheetContent, TabsList, Select } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 type GlassLevel = 'thin' | 'regular' | 'thick' | 'stage';

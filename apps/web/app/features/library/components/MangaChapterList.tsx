@@ -33,7 +33,6 @@ import {
   EmptyNote,
   LoadingState,
   SegmentedControl,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -41,6 +40,7 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
+import { Select } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import {

@@ -15,6 +15,7 @@ import {
   DialogBackdrop as UiSdkDialogBackdrop,
   DialogContent as UiSdkDialogContent,
 } from '@ui-sdk/react/dialog';
+import { listAnnouncement, type ListAnnouncementLabels } from './list-announcement.js';
 
 /**
  * The behavior engine is UI SDK's command entry. The public `Command` family
@@ -55,6 +56,8 @@ interface BehaviorCommandProps extends Omit<
   readonly filter?: BehaviorCommandFilter | undefined;
   readonly autoHighlight?: boolean | undefined;
   readonly loop?: boolean | undefined;
+  /** Screen-reader announcements for result counts, pending actions and removed values; each defaults to English. */
+  readonly labels?: ListAnnouncementLabels | undefined;
   readonly ref?: React.Ref<HTMLDivElement> | undefined;
   readonly children?: React.ReactNode;
 }
@@ -71,6 +74,7 @@ function BehaviorCommand({
   filter,
   autoHighlight,
   loop,
+  labels,
   className,
   style,
   children,
@@ -79,6 +83,8 @@ function BehaviorCommand({
   return (
     <UiSdkCommand
       {...props}
+      announcement={listAnnouncement(labels)}
+      {...(labels?.loading !== undefined ? { pendingAnnouncement: labels.loading } : {})}
       {...(id !== undefined ? { id } : {})}
       {...(value !== undefined ? { value } : {})}
       {...(defaultValue !== undefined ? { defaultValue } : {})}

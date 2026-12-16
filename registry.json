@@ -123,7 +123,8 @@
         }
       ],
       "registryDependencies": [
-        "glass-surface"
+        "glass-surface",
+        "list-announcement"
       ],
       "meta": {
         "version": "19b0f9f5",
@@ -219,6 +220,25 @@
       }
     },
     {
+      "name": "list-announcement",
+      "title": "List announcement labels",
+      "description": "Screen-reader announcement formatters for list components, with UI SDK English defaults.",
+      "type": "registry:ui",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/ui/list-announcement.ts",
+          "type": "registry:ui"
+        }
+      ],
+      "meta": {
+        "version": "0cd6de73",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/0cd6de73/packages/design-system/src/components/ui/list-announcement.ts",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
       "name": "input",
       "title": "Input",
       "description": "Single-line text field on the control scale.",
@@ -290,6 +310,9 @@
       "dependencies": [
         "lucide-react",
         "@ui-sdk/react"
+      ],
+      "registryDependencies": [
+        "list-announcement"
       ],
       "meta": {
         "version": "19b0f9f5",
@@ -1502,7 +1525,8 @@
       ],
       "registryDependencies": [
         "control-classes",
-        "sdk-parts"
+        "sdk-parts",
+        "list-announcement"
       ],
       "meta": {
         "version": "48c60785",

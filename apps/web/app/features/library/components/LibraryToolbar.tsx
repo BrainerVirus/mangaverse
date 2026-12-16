@@ -28,7 +28,6 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -40,7 +39,7 @@ import {
   SheetTitle,
   useStateReducer,
 } from '@app/design-system';
-import { SheetContent } from '@/components/LocalizedChrome';
+import { SheetContent, Select } from '@/components/LocalizedChrome';
 import {
   ArrowUpDown,
   Grid3x3,
