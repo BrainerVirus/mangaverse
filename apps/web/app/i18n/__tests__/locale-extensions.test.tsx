@@ -66,6 +66,11 @@ describe('extensions package label seam catalogs', () => {
     expect(en.settingsForm.defaultSortLabel('custom')).toBe('custom');
     expect(en.settingsForm.ratings.safe).toBe('Safe');
     expect(en.settingsForm.ratings.suggestive).toBe('Suggestive');
+    expect(en.settingsForm.selectAnnouncements.loading).toBe('Loading');
+    expect(en.settingsForm.selectAnnouncements.noResults).toBe('No results');
+    expect(en.settingsForm.selectAnnouncements.results?.(1)).toBe('1 result');
+    expect(en.settingsForm.selectAnnouncements.results?.(2)).toBe('2 results');
+    expect(en.settingsForm.selectAnnouncements.removed?.('Demo')).toBe('Demo removed');
     expect(
       en.settingsForm.validationError('extensions.core.settings.bad_languages', 'Fallback.'),
     ).toBe('Enter at least one language for a language list, or choose another language option.');
@@ -146,6 +151,11 @@ describe('extensions package label seam catalogs', () => {
     expect(es.settingsForm.defaultSortLabel('latest')).toBe('Últimas actualizaciones');
     expect(es.settingsForm.ratings.safe).toBe('Seguro');
     expect(es.settingsForm.ratings.suggestive).toBe('Sugerente');
+    expect(es.settingsForm.selectAnnouncements.loading).toBe('Cargando');
+    expect(es.settingsForm.selectAnnouncements.noResults).toBe('Sin resultados');
+    expect(es.settingsForm.selectAnnouncements.results?.(1)).toBe('1 resultado');
+    expect(es.settingsForm.selectAnnouncements.results?.(2)).toBe('2 resultados');
+    expect(es.settingsForm.selectAnnouncements.removed?.('Demo')).toBe('Quitado: Demo');
     expect(es.contentFlags.suggestive).toBe('Sugerente');
     expect(
       es.settingsForm.validationError('extensions.core.settings.bad_languages', 'Fallback.'),

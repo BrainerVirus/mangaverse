@@ -99,6 +99,15 @@ describe('extensions package label seam', () => {
     );
     expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.defaultSortLabel('latest')).toBe('Latest updates');
     expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.defaultSortLabel('custom')).toBe('custom');
+    expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.selectAnnouncements.loading).toBe('Loading');
+    expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.selectAnnouncements.noResults).toBe('No results');
+    expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.selectAnnouncements.results?.(1)).toBe('1 result');
+    expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.selectAnnouncements.results?.(3)).toBe(
+      '3 results',
+    );
+    expect(DEFAULT_PROVIDER_SETTINGS_FORM_LABELS.selectAnnouncements.removed?.('Demo')).toBe(
+      'Demo removed',
+    );
     expect(DEFAULT_EXTENSIONS_PAGE_LABELS.providerCount(1)).toBe('1 installed provider');
     expect(DEFAULT_EXTENSIONS_PAGE_LABELS.providerCount(3)).toBe('3 installed providers');
     expect(DEFAULT_PROVIDER_DETAIL_PAGE_LABELS.activityEmpty('warn')).toBe(

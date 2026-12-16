@@ -29,6 +29,14 @@ import {
 // Shared design-system chrome copy; these ids already exist in the catalog.
 const CLOSE = msg({ id: 'chrome.close', message: 'Close' });
 const RETRY = msg({ id: 'state.error.retry', message: 'Retry' });
+// Shared design-system list announcement copy; these ids already exist in the catalog.
+const LIST_LOADING = msg({ id: 'chrome.listAnnouncements.loading', message: 'Loading' });
+const LIST_NO_RESULTS = msg({ id: 'chrome.listAnnouncements.noResults', message: 'No results' });
+const LIST_RESULTS = msg({
+  id: 'chrome.listAnnouncements.results',
+  message: '{count, plural, one {# result} other {# results}}',
+});
+const LIST_REMOVED = msg({ id: 'chrome.listAnnouncements.removed', message: '{label} removed' });
 const EMPTY_NO_PROVIDER_TITLE = msg({
   id: 'state.empty.noProvider.title',
   message: 'No provider installed',
@@ -1346,6 +1354,12 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
 
   const settingsForm: ProviderSettingsFormLabels = {
     providerDefault: t(D.settingsProviderDefault),
+    selectAnnouncements: {
+      loading: t(LIST_LOADING),
+      noResults: t(LIST_NO_RESULTS),
+      results: (count) => tv(LIST_RESULTS, { count }),
+      removed: (label) => tv(LIST_REMOVED, { label }),
+    },
     contentLanguages: t(D.settingsContentLanguages),
     contentLanguagesDescription: t(D.settingsContentLanguagesDescription),
     useAppSetting: t(D.settingsUseAppSetting),

@@ -135,6 +135,9 @@ function chromeOffenders(path: string, text: string): string[] {
   for (const tag of openingTags(text, 'DialogContent')) {
     if (!/\bcloseLabel=/.test(tag)) offenders.push(`${path}: DialogContent without closeLabel`);
   }
+  for (const tag of openingTags(text, 'Select')) {
+    if (!/\blabels=/.test(tag)) offenders.push(`${path}: Select without labels`);
+  }
   for (const tag of openingTags(text, 'ErrorState')) {
     if (!/labels=\{\{\s*retry:/.test(tag)) {
       offenders.push(`${path}: ErrorState without labels.retry`);
@@ -160,9 +163,11 @@ it('Given a package component omitting chrome labels, Then the chrome guard repo
     '<DialogContent size="sm">',
     '<ErrorState title="x" message="y" />',
     '<EmptyState type="no-provider" />',
+    '<Select value={value} />',
   ].join('\n');
   expect(chromeOffenders('Example.tsx', text)).toEqual([
     'Example.tsx: DialogContent without closeLabel',
+    'Example.tsx: Select without labels',
     'Example.tsx: ErrorState without labels.retry',
     'Example.tsx: EmptyState without title/description',
   ]);

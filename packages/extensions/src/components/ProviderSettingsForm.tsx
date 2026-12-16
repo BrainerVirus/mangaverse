@@ -13,6 +13,7 @@ import {
   SelectValue,
   SettingsSection,
   Switch,
+  type ListAnnouncementLabels,
 } from '@app/design-system';
 import {
   ALL_CONTENT_LANGUAGES,
@@ -60,6 +61,8 @@ function defaultSortLabel(sort: string): string {
 
 export interface ProviderSettingsFormLabels {
   readonly providerDefault: string;
+  /** Screen-reader announcements for the form's selects; English defaults keep UI SDK wording. */
+  readonly selectAnnouncements: ListAnnouncementLabels;
   readonly contentLanguages: string;
   readonly contentLanguagesDescription: string;
   readonly useAppSetting: string;
@@ -107,6 +110,12 @@ export interface ProviderSettingsFormLabels {
 
 export const DEFAULT_PROVIDER_SETTINGS_FORM_LABELS: ProviderSettingsFormLabels = {
   providerDefault: 'Provider default',
+  selectAnnouncements: {
+    loading: 'Loading',
+    noResults: 'No results',
+    results: (count) => (count === 1 ? '1 result' : `${count} results`),
+    removed: (label) => `${label} removed`,
+  },
   contentLanguages: 'Content languages',
   contentLanguagesDescription:
     'Inherit follows the app setting. A list requests only those translations; all accepts every translation the provider publishes.',
@@ -195,6 +204,7 @@ function SettingSelectRow({
   value,
   options,
   providerDefault,
+  selectAnnouncements,
   onChange,
 }: {
   id: string;
@@ -203,6 +213,7 @@ function SettingSelectRow({
   value: string;
   options: readonly { value: string; label: string }[];
   providerDefault: string;
+  selectAnnouncements: ListAnnouncementLabels;
   onChange: (value: string) => void;
 }) {
   return (
@@ -210,6 +221,7 @@ function SettingSelectRow({
       <Label htmlFor={id}>{label}</Label>
       <p className="text-sm text-muted-foreground">{description}</p>
       <Select
+        labels={selectAnnouncements}
         value={value.length > 0 ? value : DEFAULT_SELECT_VALUE}
         onValueChange={(next) => onChange(next === DEFAULT_SELECT_VALUE ? '' : next)}
       >
@@ -285,6 +297,7 @@ function LanguagesField({
         <Label htmlFor="provider-content-selection">{labels.contentLanguages}</Label>
         <p className="text-sm text-muted-foreground">{labels.contentLanguagesDescription}</p>
         <Select
+          labels={labels.selectAnnouncements}
           value={mode}
           onValueChange={(value) => {
             if (isContentSelectionMode(value)) onChange({ contentSelection: value });
@@ -483,6 +496,7 @@ function OptionalFields({
           value={draft.regionLocale}
           options={support.regionLocales.map((locale) => ({ value: locale, label: locale }))}
           providerDefault={labels.providerDefault}
+          selectAnnouncements={labels.selectAnnouncements}
           onChange={(value) => update({ regionLocale: value })}
         />
       ) : null}
@@ -497,6 +511,7 @@ function OptionalFields({
             label: labels.defaultSortLabel(sort),
           }))}
           providerDefault={labels.providerDefault}
+          selectAnnouncements={labels.selectAnnouncements}
           onChange={(value) => update({ defaultSort: value })}
         />
       ) : null}
