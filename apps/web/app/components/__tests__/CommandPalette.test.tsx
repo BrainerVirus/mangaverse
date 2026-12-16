@@ -346,6 +346,81 @@ describe('CommandPalette', () => {
     expect(recentMock.record).toHaveBeenCalledWith({ id: 'library-title:m1' });
   });
 
+  it('Given recent targets duplicate built-in and Resume commands, When walking by keyboard, Then option values are unique and the recent copy runs its mapped handler once', async () => {
+    const continueHandler = vi.fn<() => void>();
+    local.commands = [
+      {
+        id: 'recent-continue',
+        label: 'Continue reading Read Me',
+        section: 'Resume',
+        handler: continueHandler,
+      },
+    ];
+    recentMock.targets = [{ id: 'recent-continue' }, { id: 'nav-library' }, { id: 'nav-settings' }];
+    const router = await renderShell();
+    const { palette, search } = await openFromButton();
+
+    const allOptions = within(palette).getAllByRole('option');
+    const ids = allOptions.map((option) => option.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const values = ids.map((id) => /-option-(.+)$/.exec(id)?.[1] ?? id);
+    expect(new Set(values).size).toBe(values.length);
+
+    const activeId = () => search.getAttribute('aria-activedescendant');
+    const highlighted = () =>
+      palette.querySelector<HTMLElement>('[data-slot="command-item"][data-highlighted]');
+    const recentGroup = within(palette).getAllByRole('group')[0]!;
+    const recentOptions = within(recentGroup).getAllByRole('option');
+    expect(recentOptions.map((option) => option.textContent)).toEqual([
+      expect.stringContaining('Continue reading Read Me'),
+      expect.stringContaining('Go to Library'),
+      expect.stringContaining('Settings'),
+    ]);
+
+    // Opening highlights the first Recent row, not the first Navigation row.
+    await waitFor(() => expect(activeId()).toBe(recentOptions[0]!.id));
+    expect(highlighted()).toHaveTextContent('Continue reading Read Me');
+
+    // ArrowDown lands on the second Recent copy, not its duplicate below.
+    await press(search, 'ArrowDown');
+    await waitFor(() => expect(activeId()).toBe(recentOptions[1]!.id));
+    expect(highlighted()?.closest('[role="group"]')).toBe(recentGroup);
+    expect(highlighted()).toHaveTextContent('Go to Library');
+
+    await press(search, 'ArrowUp');
+    await waitFor(() => expect(activeId()).toBe(recentOptions[0]!.id));
+
+    // Home/End walk the whole list and return to the Recent copy.
+    await press(search, 'End');
+    await waitFor(() => {
+      const last = within(palette).getAllByRole('option').at(-1)!;
+      expect(activeId()).toBe(last.id);
+    });
+    await press(search, 'Home');
+    await waitFor(() => expect(activeId()).toBe(recentOptions[0]!.id));
+
+    await press(search, 'Enter');
+    expect(continueHandler).toHaveBeenCalledTimes(1);
+    expect(router.state.location.pathname).toBe('/library');
+    expect(recentMock.record).toHaveBeenCalledTimes(1);
+    expect(recentMock.record).toHaveBeenCalledWith({ id: 'recent-continue' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('Given a recent built-in target, Then opening highlights its Recent copy and Enter runs the mapped source command once', async () => {
+    recentMock.targets = [{ id: 'nav-settings' }];
+    const router = await renderShell();
+    const { palette, search } = await openFromButton();
+    const recent = within(palette).getAllByRole('group')[0]!;
+    const recentOption = within(recent).getByRole('option', { name: 'Settings' });
+    await waitFor(() => expect(search).toHaveAttribute('aria-activedescendant', recentOption.id));
+
+    await press(search, 'Enter');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/settings'));
+    expect(recentMock.record).toHaveBeenCalledTimes(1);
+    expect(recentMock.record).toHaveBeenCalledWith({ id: 'nav-settings' });
+  });
+
   it('Given a stale recent target, Then it is skipped and no Recent section renders', async () => {
     recentMock.targets = [{ id: 'library-title:removed' }, { id: 'gone' }];
     await renderShell();

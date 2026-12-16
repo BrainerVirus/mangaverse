@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -15,6 +16,7 @@ import {
   CommandGroupLabel,
   CommandItem,
   Kbd,
+  useStateReducer,
 } from '@app/design-system';
 import { Command } from '@/components/LocalizedChrome';
 import {
@@ -39,7 +41,11 @@ import { feedback } from '@/lib/app-feedback.js';
 import { useLibraryUpdateCheck } from '@/lib/library-update-check.js';
 import { useLibraryTargetCommands, useLocalCommands } from './useLocalCommands.js';
 import { usePaletteRecentTargets } from './usePaletteRecentTargets.js';
-import { buildRecentTargetCommands, titleTargetMangaIds } from './palette-recent-targets.js';
+import {
+  buildRecentTargetCommands,
+  recentTargetSourceId,
+  titleTargetMangaIds,
+} from './palette-recent-targets.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 const SECTION_LABELS: Readonly<Record<string, MessageDescriptor>> = {
@@ -273,6 +279,62 @@ function PaletteCommandRow({ command }: { readonly command: PaletteCommand }) {
   );
 }
 
+function PaletteSearchBox({
+  commands,
+  onHighlight,
+  onClose,
+}: {
+  readonly commands: readonly PaletteCommand[];
+  readonly onHighlight: (value: string) => void;
+  readonly onClose: () => void;
+}) {
+  const { t } = useLingui();
+  const firstChoice = commands.find((command) => command.disabled !== true);
+  const lastChoice = [...commands].reverse().find((command) => command.disabled !== true);
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key !== 'Home' && event.key !== 'End') return;
+    const target = event.key === 'Home' ? firstChoice : lastChoice;
+    if (target === undefined) return;
+    event.preventDefault();
+    onHighlight(target.id);
+  };
+  return (
+    <div className="flex items-center border-b border-border px-3">
+      <CommandInput
+        placeholder={t({ id: 'palette.searchPlaceholder', message: 'Search commands…' })}
+        aria-label={t({ id: 'palette.searchAria', message: 'Search commands' })}
+        onKeyDown={handleKeyDown}
+      />
+      {/* Proposal §3.4: a visible close affordance for a pointer. Keyboard users have
+          Escape, which the chip names, so it stays out of the tab order. */}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        tabIndex={-1}
+        aria-label={t({ id: 'palette.closeAria', message: 'Close command palette' })}
+        onClick={onClose}
+      >
+        <Kbd>Esc</Kbd>
+      </Button>
+    </div>
+  );
+}
+
+function usePaletteHighlight(isOpen: boolean) {
+  const [activeValue, setActiveValue] = useStateReducer<string | null, string | null>(
+    (_current, next) => next,
+    null,
+  );
+  // Reset when the request closes so the next open auto-highlights the first row again.
+  if (!isOpen && activeValue !== null) setActiveValue(null);
+  return {
+    highlightProps: activeValue === null ? {} : { value: activeValue },
+    setActiveValue,
+  };
+}
+
 function PaletteFooter() {
   const { i18n } = useLingui();
   return (
@@ -335,6 +397,7 @@ function LocalizedCommandPalette() {
   const close = useCommandPaletteStore((s) => s.close);
   const setQuery = useCommandPaletteStore((s) => s.setQuery);
   const reducedMotion = useReducedMotion();
+  const { highlightProps, setActiveValue } = usePaletteHighlight(isOpen);
   // The dialog stays open (focus trapped, page inert) until the exit tween
   // ends; `isOpen` is the request, `rendered` what the dialog shows.
   const [rendered, setRendered] = useState(isOpen);
@@ -420,12 +483,13 @@ function LocalizedCommandPalette() {
   // Grouping moves Recent targets, Resume and matching library titles into their
   // sections; the list renders, and arrows walk, this order.
   const grouped = groupCommandsBySection(results);
+  const displayedCommands = grouped.flatMap(([, commands]) => commands);
 
   // A command runs from Enter, a press or an agent's `run`, by its id.
   const runCommand = (id: string) => {
     const command = results.find((candidate) => candidate.id === id);
     if (command === undefined || command.disabled === true) return;
-    recordRecentTarget({ id: command.id });
+    recordRecentTarget({ id: recentTargetSourceId(command.id) });
     command.handler();
     close();
   };
@@ -458,26 +522,15 @@ function LocalizedCommandPalette() {
         // The registry already filtered by label and keywords; the list shows
         // exactly what it rendered, in section order.
         filter={false}
+        {...highlightProps}
+        onValueChange={setActiveValue}
         onAction={runCommand}
       >
-        <div className="flex items-center border-b border-border px-3">
-          <CommandInput
-            placeholder={t({ id: 'palette.searchPlaceholder', message: 'Search commands…' })}
-            aria-label={t({ id: 'palette.searchAria', message: 'Search commands' })}
-          />
-          {/* Proposal §3.4: a visible close affordance for a pointer. Keyboard users have
-              Escape, which the chip names, so it stays out of the tab order. */}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            tabIndex={-1}
-            aria-label={t({ id: 'palette.closeAria', message: 'Close command palette' })}
-            onClick={close}
-          >
-            <Kbd>Esc</Kbd>
-          </Button>
-        </div>
+        <PaletteSearchBox
+          commands={displayedCommands}
+          onHighlight={setActiveValue}
+          onClose={close}
+        />
         <CommandEmpty>{t({ id: 'palette.empty', message: 'No commands found.' })}</CommandEmpty>
         <CommandList aria-label={t({ id: 'nav.commands', message: 'Commands' })}>
           {grouped.map(([section, commands]) => (

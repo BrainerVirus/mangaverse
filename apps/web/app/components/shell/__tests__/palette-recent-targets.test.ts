@@ -10,6 +10,8 @@ import {
   PALETTE_RECENT_TARGETS_KEY,
   parsePaletteRecentTargets,
   readPaletteRecentTargets,
+  recentTargetCommandId,
+  recentTargetSourceId,
   recordPaletteRecentTarget,
   titleTargetMangaId,
   titleTargetMangaIds,
@@ -108,8 +110,10 @@ describe('buildRecentTargetCommands', () => {
     const live = command('nav-library', 'Ir a Biblioteca');
     const commands = buildRecentTargetCommands([target('nav-library'), target('gone')], [live]);
     expect(commands.map((entry) => [entry.id, entry.label, entry.section])).toEqual([
-      ['nav-library', 'Ir a Biblioteca', 'Recent'],
+      ['recent-target:nav-library', 'Ir a Biblioteca', 'Recent'],
     ]);
+    expect(recentTargetSourceId(commands[0]!.id)).toBe('nav-library');
+    expect(recentTargetCommandId('nav-library')).toBe('recent-target:nav-library');
     commands[0]?.handler();
     expect(live.handler).toHaveBeenCalledTimes(1);
   });
@@ -134,8 +138,8 @@ describe('buildRecentTargetCommands', () => {
 
     const commands = buildRecentTargetCommands(stored, liveCommands);
     expect(commands.map((entry) => [entry.id, entry.label])).toEqual([
-      ['library-title:m1', 'Abrir Still Here'],
-      ['recent-manga:m3', 'Abrir Still Here Too'],
+      ['recent-target:library-title:m1', 'Abrir Still Here'],
+      ['recent-target:recent-manga:m3', 'Abrir Still Here Too'],
     ]);
     commands[0]?.handler();
     expect(openManga).toHaveBeenCalledWith(toMangaId('m1'));

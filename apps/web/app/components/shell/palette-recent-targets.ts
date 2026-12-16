@@ -90,6 +90,24 @@ export function titleTargetMangaIds(targets: readonly RecentPaletteTarget[]): Ma
 }
 
 /**
+ * Recent rows are copies of live commands, so their option values must differ
+ * from every source command still listed below them (the DS Command uses the
+ * value as the DOM option id). The prefix keeps every flattened option unique;
+ * the source id is recovered for history recording and handlers.
+ */
+const RECENT_TARGET_COMMAND_PREFIX = 'recent-target:';
+
+export function recentTargetCommandId(sourceId: string): string {
+  return `${RECENT_TARGET_COMMAND_PREFIX}${sourceId}`;
+}
+
+export function recentTargetSourceId(commandId: string): string {
+  return commandId.startsWith(RECENT_TARGET_COMMAND_PREFIX)
+    ? commandId.slice(RECENT_TARGET_COMMAND_PREFIX.length)
+    : commandId;
+}
+
+/**
  * Resolves stored recent target ids against the live command list, using each
  * command's current label (already localized for the active locale). A target
  * whose command or underlying library item is gone is skipped; no label is
@@ -104,7 +122,11 @@ export function buildRecentTargetCommands(
   for (const target of targets) {
     const command = byId.get(target.id);
     if (command === undefined) continue;
-    resolved.push({ ...command, section: 'Recent' });
+    resolved.push({
+      ...command,
+      id: recentTargetCommandId(command.id),
+      section: 'Recent',
+    });
   }
   return resolved;
 }

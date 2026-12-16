@@ -601,5 +601,27 @@ test('Given a palette command was just run, When the palette reopens, Then the t
   const second = await openCommandPalette(page);
   const groups = second.getByRole('group');
   await expect(groups.first()).toContainText('Recent');
-  await expect(groups.first().getByRole('option', { name: 'Go to Library' })).toBeVisible();
+  const recentOption = groups.first().getByRole('option', { name: 'Go to Library' });
+  await expect(recentOption).toBeVisible();
+
+  // Every shown option has its own value/DOM id, even when the Recent copy
+  // duplicates the Navigation command still listed below it.
+  const optionIds = await second
+    .getByRole('option')
+    .evaluateAll((options) => options.map((option) => option.id));
+  expect(new Set(optionIds).size).toBe(optionIds.length);
+
+  // Opening highlights the Recent copy; arrows move off and back; Enter runs it.
+  const search = second.getByRole('combobox', { name: 'Search commands' });
+  const recentId = await recentOption.getAttribute('id');
+  await expect(search).toHaveAttribute('aria-activedescendant', recentId ?? '');
+  const highlighted = second.locator('[data-slot="command-item"][data-highlighted]');
+  await expect(highlighted).toContainText('Go to Library');
+  await page.keyboard.press('ArrowDown');
+  await expect(highlighted).toContainText('Go to Discover');
+  await page.keyboard.press('ArrowUp');
+  await expect(highlighted).toContainText('Go to Library');
+  await page.keyboard.press('Enter');
+  await expect(second).toBeHidden();
+  await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
 });
