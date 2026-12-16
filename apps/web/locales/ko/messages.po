@@ -8255,6 +8255,11 @@ msgstr "명령 팔레트"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+msgid "palette.checkUpdates"
+msgstr "업데이트 확인"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
 msgid "palette.closeAria"
 msgstr "명령 팔레트 닫기"
 
@@ -8262,6 +8267,18 @@ msgstr "명령 팔레트 닫기"
 #: app/components/shell/CommandPalette.tsx
 msgid "palette.empty"
 msgstr "명령을 찾을 수 없습니다."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.manga.canonicalTitle
+#: app/components/shell/useLocalCommands.ts
+msgid "palette.openTitle"
+msgstr "{0} 열기"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: item.manga.canonicalTitle
+#: app/components/shell/useLocalCommands.ts
+msgid "palette.resumeTitle"
+msgstr "{0} 이어 읽기"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -8272,6 +8289,31 @@ msgstr "명령 검색"
 #: app/components/shell/CommandPalette.tsx
 msgid "palette.searchPlaceholder"
 msgstr "명령 검색…"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.section.resume"
+msgstr "이어 읽기"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.section.titles"
+msgstr "라이브러리 제목"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.shortcutsHelp"
+msgstr "키보드 단축키"
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.updatesChecked"
+msgstr "업데이트 확인 완료."
+
+#. js-lingui-explicit-id
+#: app/components/shell/CommandPalette.tsx
+msgid "palette.updatesRunning"
+msgstr "업데이트 확인 중…"
 
 #. js-lingui-explicit-id
 #: app/lib/provider-failure-report.ts
@@ -10515,6 +10557,61 @@ msgstr "온보딩"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.welcome"
 msgstr "환영"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.closeButton"
+msgstr "닫기"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.closeRow"
+msgstr "이 대화상자 닫기"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.commandPalette"
+msgstr "명령 팔레트 열기"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.description"
+msgstr "MangaVerse 이동 키입니다. ? 또는 Escape를 눌러 닫습니다."
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goDiscover"
+msgstr "탐색으로 이동"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goLibrary"
+msgstr "라이브러리로 이동"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.goSettings"
+msgstr "설정으로 이동"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.openHelp"
+msgstr "키보드 단축키 열기"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.search"
+msgstr "검색으로 이동"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.section.shell"
+msgstr "일반"
+
+#. js-lingui-explicit-id
+#: app/components/shell/ShellShortcutsDialog.tsx
+msgid "shortcuts.title"
+msgstr "키보드 단축키"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

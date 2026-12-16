@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn<(...args: never[]) => Promise<void>>(),
   fetchExtensionsPage: vi.fn<(...args: never[]) => Promise<unknown>>(),
   recentFetch: vi.fn<() => Promise<unknown>>(),
+  titleSearchFetch: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -30,6 +31,10 @@ vi.mock('@app/extensions', () => ({
 
 vi.mock('../../../queries/library-query-options.js', () => ({
   recentLibraryQueryOptions: () => ({ queryKey: ['recent'], queryFn: mocks.recentFetch }),
+  libraryTitleSearchQueryOptions: (_db: unknown, query: string, limit: number) => ({
+    queryKey: ['title-search', query, limit],
+    queryFn: mocks.titleSearchFetch,
+  }),
 }));
 
 import {
@@ -42,7 +47,12 @@ import { toChapterId, toMangaId } from '@app/shared';
 
 function item(id: string, title: string, lastReadChapterId?: string) {
   return {
-    manga: { id: toMangaId(id), canonicalTitle: title },
+    manga: {
+      id: toMangaId(id),
+      canonicalTitle: title,
+      alternativeTitles: [],
+      authors: [],
+    },
     entry:
       lastReadChapterId === undefined ? {} : { lastReadChapterId: toChapterId(lastReadChapterId) },
   } as never;
@@ -62,6 +72,7 @@ beforeEach(() => {
   mocks.navigate.mockReset().mockResolvedValue(undefined);
   mocks.fetchExtensionsPage.mockReset().mockResolvedValue({ providers: [] });
   mocks.recentFetch.mockReset().mockResolvedValue([]);
+  mocks.titleSearchFetch.mockReset().mockResolvedValue([]);
 });
 
 describe('buildRecentCommands', () => {
@@ -137,9 +148,9 @@ describe('useLocalCommands', () => {
     await waitFor(() => expect(result.current).toHaveLength(5));
     const commands = result.current;
     expect(commands.map((c) => [c.id, c.label, c.section])).toEqual([
-      ['recent-continue', 'Continue reading Solo Leveling', 'Recent'],
-      ['recent-manga:m1', 'Open Solo Leveling', 'Recent'],
-      ['recent-manga:m2', 'Open Frieren', 'Recent'],
+      ['recent-continue', 'Continue reading Solo Leveling', 'Resume'],
+      ['recent-manga:m1', 'Open Solo Leveling', 'Resume'],
+      ['recent-manga:m2', 'Open Frieren', 'Resume'],
       ['provider:mangadex', 'Open MangaDex', 'Extensions'],
       ['provider:other', 'Open Other', 'Extensions'],
     ]);
@@ -178,9 +189,31 @@ describe('useLocalCommands', () => {
     const { result } = setup(true);
 
     await waitFor(() => expect(result.current.length).toBeGreaterThan(0));
-    expect(result.current.every((c) => c.section === 'Recent')).toBe(true);
+    expect(result.current.every((c) => c.section === 'Resume')).toBe(true);
 
     release({ providers: [{ id: 'p1', name: 'P1' }] });
     await waitFor(() => expect(result.current.some((c) => c.section === 'Extensions')).toBe(true));
+  });
+
+  it('Given a typed query, Then it searches local library titles and opens the detail route', async () => {
+    mocks.titleSearchFetch.mockResolvedValue([item('m1', 'Kuro no Shoukanshi', 'ch-1')]);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { readonly children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useLocalCommands(true, 'kuro'), { wrapper });
+
+    await waitFor(() => expect(result.current.some((c) => c.section === 'Titles')).toBe(true));
+    const titleCommand = result.current.find((c) => c.section === 'Titles');
+    expect(titleCommand).toMatchObject({
+      id: 'library-title:m1',
+      label: 'Open Kuro no Shoukanshi',
+    });
+    expect(mocks.titleSearchFetch).toHaveBeenCalledTimes(1);
+    titleCommand?.handler();
+    expect(mocks.navigate).toHaveBeenLastCalledWith({
+      to: '/manga/$id',
+      params: { id: toMangaId('m1') },
+    });
   });
 });

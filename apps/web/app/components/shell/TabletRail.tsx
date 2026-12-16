@@ -3,6 +3,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import { Moon, PanelLeftOpen, Sun } from 'lucide-react';
 import {
   Button,
+  Kbd,
   Sheet,
   SheetDescription,
   SheetHeader,
@@ -88,9 +89,7 @@ function LocalizedTabletRail() {
               aria-label={t({ id: 'nav.openCommandPalette', message: 'Open command palette' })}
               onClick={openCommandPalette}
             >
-              <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-control border border-sidebar-border bg-sidebar-accent px-1 font-mono type-micro text-sidebar-accent-foreground">
-                ⌘K
-              </kbd>
+              <Kbd keys="mod+k" />
             </Button>
           </Tooltip>
         </div>

@@ -4,13 +4,20 @@ export interface Command {
   section: string;
   keywords?: string[];
   handler: () => void;
-  shortcut?: string;
+  /** Kbd notation tokens shown as shortcut hints, in press order (`['g', 'l']`, `['mod+k']`). */
+  shortcut?: readonly string[];
+  /** Secondary context line, such as the chapter a resume command opens. */
+  description?: string;
+  /** A running action stays visible but cannot run again. */
+  disabled?: boolean;
 }
 
 /** Palette group order; sections outside this list follow in first-seen order. */
 const COMMAND_SECTIONS = [
-  'Navigation',
   'Recent',
+  'Navigation',
+  'Resume',
+  'Titles',
   'Settings',
   'Advanced',
   'Extensions',

@@ -19,6 +19,8 @@ export interface NavItem {
   readonly label: MessageDescriptor;
   readonly to: string;
   readonly icon: LucideIcon;
+  /** Shell shortcut Kbd tokens for this destination, shown in collapsed rail tooltips. */
+  readonly shortcut?: readonly string[];
   /** Extra path prefixes that keep this item current, for pages reached through its hub. */
   readonly activeFor?: readonly string[];
 }
@@ -32,16 +34,19 @@ const discover = {
   label: msg({ id: 'discover.title', message: 'Discover' }),
   to: '/discover',
   icon: Compass,
+  shortcut: ['g', 'd'],
 } as const;
 const library = {
   label: msg({ id: 'library.title', message: 'Library' }),
   to: '/library',
   icon: BookOpen,
+  shortcut: ['g', 'l'],
 } as const;
 const search = {
   label: msg({ id: 'nav.search', message: 'Search' }),
   to: '/search',
   icon: Search,
+  shortcut: ['/'],
 } as const;
 const extensions = {
   label: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
@@ -52,6 +57,7 @@ const settings = {
   label: msg({ id: 'settings.hub', message: 'Settings' }),
   to: '/settings',
   icon: Settings,
+  shortcut: ['g', 's'],
   activeFor: ['/backup', '/storage', '/theme', '/onboarding', '/advanced'],
 } as const;
 

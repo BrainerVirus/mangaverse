@@ -3,6 +3,7 @@ import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useGSAP } from '@gsap/react';
 import {
   Button,
@@ -23,6 +24,7 @@ import {
 } from '@app/design-system/motion';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
+import { useShortcutsHelpStore } from '@/stores/useShortcutsHelpStore';
 import {
   commandMatchesQuery,
   groupCommandsBySection,
@@ -31,12 +33,21 @@ import {
 } from './CommandRegistry';
 import { useTheme } from '@/providers/theme-provider.js';
 import { usePlatform } from '@/providers/platform-provider.js';
+import { useLocalDb, useLocalDbStatus } from '@/providers/local-db-provider.js';
+import { appSettingsQueryOptions } from '@/queries/settings-query-options.js';
+import { feedback } from '@/lib/app-feedback.js';
+import { useLibraryUpdateCheck } from '@/lib/library-update-check.js';
 import { useLocalCommands } from './useLocalCommands.js';
+import { usePaletteRecentTargets } from './usePaletteRecentTargets.js';
+import { buildRecentTargetCommands } from './palette-recent-targets.js';
+import type { MangaId } from '@app/shared';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 const SECTION_LABELS: Readonly<Record<string, MessageDescriptor>> = {
   Navigation: msg({ id: 'readerSettings.section.navigation', message: 'Navigation' }),
   Recent: msg({ id: 'nav.section.recent', message: 'Recent' }),
+  Resume: msg({ id: 'palette.section.resume', message: 'Resume' }),
+  Titles: msg({ id: 'palette.section.titles', message: 'Library titles' }),
   Settings: msg({ id: 'settings.hub', message: 'Settings' }),
   Advanced: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
   Extensions: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
@@ -49,6 +60,19 @@ function sectionLabel(
 ): string {
   const descriptor = SECTION_LABELS[section];
   return descriptor === undefined ? section : i18n._(descriptor);
+}
+
+function FooterHint({ keys, label }: { readonly keys: readonly string[]; readonly label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="flex items-center gap-1">
+        {keys.map((key) => (
+          <Kbd key={key} keys={key} />
+        ))}
+      </span>
+      <span>{label}</span>
+    </span>
+  );
 }
 
 const COMMAND_LABELS = {
@@ -68,14 +92,21 @@ const COMMAND_LABELS = {
   extensions: msg({ id: 'settings.nav.extensions', message: 'Extensions' }),
   toggleSidebar: msg({ id: 'nav.toggleSidebar', message: 'Toggle Sidebar' }),
   toggleTheme: msg({ id: 'command.toggleTheme', message: 'Toggle Theme' }),
+  checkUpdates: msg({ id: 'palette.checkUpdates', message: 'Check for updates' }),
+  checkingUpdates: msg({ id: 'palette.updatesRunning', message: 'Checking for updates…' }),
+  shortcutsHelp: msg({ id: 'palette.shortcutsHelp', message: 'Keyboard shortcuts' }),
 } as const;
 
-function useBuiltInCommands() {
+interface BuiltInCommandOptions {
+  readonly updatesRunning: boolean;
+  readonly onCheckUpdates: () => void;
+}
+
+function useBuiltInCommands({ updatesRunning, onCheckUpdates }: BuiltInCommandOptions) {
   const navigate = useNavigate();
   const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const { theme, setTheme } = useTheme();
   const { i18n } = useLingui();
-  const locale = i18n.locale;
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-module-registry: `registry` is a module-level mutable registry; registering on mount and unregistering on unmount is subscription bookkeeping. The handlers close over navigate/theme, which have no module-scope home.
   useEffect(() => {
@@ -86,6 +117,7 @@ function useBuiltInCommands() {
         label: label(COMMAND_LABELS.goDiscover),
         section: 'Navigation',
         keywords: ['discover', 'browse', 'catalog', 'home'],
+        shortcut: ['g', 'd'],
         handler: () => navigate({ to: '/discover' } as const),
       },
       {
@@ -93,6 +125,7 @@ function useBuiltInCommands() {
         label: label(COMMAND_LABELS.goLibrary),
         section: 'Navigation',
         keywords: ['library', 'saved'],
+        shortcut: ['g', 'l'],
         handler: () => navigate({ to: '/library' } as const),
       },
       {
@@ -100,6 +133,7 @@ function useBuiltInCommands() {
         label: label(COMMAND_LABELS.goSearch),
         section: 'Navigation',
         keywords: ['search', 'find'],
+        shortcut: ['/'],
         handler: () => navigate({ to: '/search' } as const),
       },
       {
@@ -107,6 +141,7 @@ function useBuiltInCommands() {
         label: label(COMMAND_LABELS.settings),
         section: 'Settings',
         keywords: ['settings', 'preferences', 'all'],
+        shortcut: ['g', 's'],
         handler: () => navigate({ to: '/settings' } as const),
       },
       {
@@ -134,7 +169,7 @@ function useBuiltInCommands() {
         id: 'settings-storage',
         label: label(COMMAND_LABELS.storage),
         section: 'Settings',
-        keywords: ['storage', 'cache', 'disk', 'space', 'usage'],
+        keywords: ['storage', 'cache', 'disk', 'space', 'usage', 'downloads'],
         handler: () => navigate({ to: '/storage' } as const),
       },
       {
@@ -193,13 +228,95 @@ function useBuiltInCommands() {
         keywords: ['theme', 'dark', 'light', 'mode'],
         handler: () => setTheme(theme === 'light' ? 'dark' : 'light'),
       },
+      {
+        id: 'check-updates',
+        label: label(COMMAND_LABELS.checkUpdates),
+        section: 'App',
+        keywords: ['updates', 'check', 'chapters', 'library', 'new'],
+        disabled: updatesRunning,
+        ...(updatesRunning ? { description: label(COMMAND_LABELS.checkingUpdates) } : {}),
+        handler: onCheckUpdates,
+      },
+      {
+        id: 'shortcuts-help',
+        label: label(COMMAND_LABELS.shortcutsHelp),
+        section: 'App',
+        keywords: ['shortcuts', 'keyboard', 'help', 'keys', '?'],
+        shortcut: ['?'],
+        handler: () => useShortcutsHelpStore.getState().requestOpen(),
+      },
     ];
 
     for (const command of commands) registry.register(command);
     return () => {
       for (const command of commands) registry.unregister(command.id);
     };
-  }, [navigate, toggleSidebar, theme, setTheme, i18n, locale]);
+  }, [navigate, toggleSidebar, theme, setTheme, i18n, updatesRunning, onCheckUpdates]);
+}
+
+function PaletteCommandRow({ command }: { readonly command: PaletteCommand }) {
+  return (
+    <CommandItem value={command.id} label={command.label} disabled={command.disabled}>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate">{command.label}</span>
+        {command.description === undefined ? null : (
+          <span className="truncate type-meta text-muted-foreground">{command.description}</span>
+        )}
+      </span>
+      {command.shortcut === undefined ? null : (
+        <span aria-hidden="true" className="ml-2 flex shrink-0 items-center gap-1">
+          {command.shortcut.map((keys, index) => (
+            <Kbd key={`${keys}-${String(index)}`} keys={keys} />
+          ))}
+        </span>
+      )}
+    </CommandItem>
+  );
+}
+
+function PaletteFooter() {
+  const { i18n } = useLingui();
+  return (
+    <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-3 py-2 type-micro text-muted-foreground">
+      <FooterHint
+        keys={['mod+k']}
+        label={i18n._(msg({ id: 'palette.aria', message: 'Command palette' }))}
+      />
+      <FooterHint keys={['/']} label={i18n._(COMMAND_LABELS.goSearch)} />
+      <FooterHint keys={['g', 'l']} label={i18n._(COMMAND_LABELS.goLibrary)} />
+      <FooterHint keys={['g', 'd']} label={i18n._(COMMAND_LABELS.goDiscover)} />
+      <FooterHint keys={['g', 's']} label={i18n._(COMMAND_LABELS.settings)} />
+      <FooterHint keys={['?']} label={i18n._(COMMAND_LABELS.shortcutsHelp)} />
+    </footer>
+  );
+}
+
+function useUpdateCheckCommand() {
+  const { i18n } = useLingui();
+  const queryClient = useQueryClient();
+  const db = useLocalDb();
+  const dbStatus = useLocalDbStatus();
+  const isOpen = useCommandPaletteStore((s) => s.isOpen);
+  const dbReady = dbStatus === 'ready' && db !== null;
+  const appSettings = useQuery({
+    ...appSettingsQueryOptions(db!),
+    enabled: dbReady && isOpen,
+  });
+  const updateCheck = useLibraryUpdateCheck({
+    db: dbReady ? db : null,
+    queryClient,
+    explicitContent: appSettings.data?.settings.explicitContent ?? false,
+  });
+  const checkUpdatesFlow = updateCheck.check;
+  const onCheckUpdates = useCallback(() => {
+    void checkUpdatesFlow().then((report) => {
+      if (report === undefined) return;
+      feedback.onSuccess(
+        i18n._(msg({ id: 'palette.updatesChecked', message: 'Update check complete.' })),
+      );
+    });
+  }, [checkUpdatesFlow, i18n]);
+  return { running: updateCheck.running, onCheckUpdates };
 }
 
 export function CommandPalette() {
@@ -214,6 +331,7 @@ function LocalizedCommandPalette() {
   const { t, i18n } = useLingui();
   const deviceLayout = useLayoutStore((s) => s.deviceLayout);
   const { runtime } = usePlatform();
+  const navigate = useNavigate();
   const isOpen = useCommandPaletteStore((s) => s.isOpen);
   const query = useCommandPaletteStore((s) => s.query);
   const close = useCommandPaletteStore((s) => s.close);
@@ -224,11 +342,20 @@ function LocalizedCommandPalette() {
   const [rendered, setRendered] = useState(isOpen);
   const backdropRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-
-  useBuiltInCommands();
   // The palette has a trigger on the tablet rail and the desktop rail; phones have none.
   const isDesktop = deviceLayout !== 'mobile' || runtime === 'electron';
-  const localCommands = useLocalCommands(isDesktop && isOpen);
+  const updateCommand = useUpdateCheckCommand();
+
+  useBuiltInCommands({
+    updatesRunning: updateCommand.running,
+    onCheckUpdates: updateCommand.onCheckUpdates,
+  });
+  const localCommands = useLocalCommands(isDesktop && isOpen, query);
+  const {
+    targets: recentTargets,
+    existingTitleIds,
+    record: recordRecentTarget,
+  } = usePaletteRecentTargets(isDesktop && isOpen);
 
   // Opening must paint the panel in the same commit as `isOpen` flips true; an
   // effect would paint one frame without it (and would cascade a render).
@@ -268,24 +395,38 @@ function LocalizedCommandPalette() {
 
       commandPaletteExit(backdropRef.current, panelRef.current, {
         reducedMotion,
-        onComplete: () => setRendered(false),
+        onComplete: () => {
+          setRendered(false);
+          useShortcutsHelpStore.getState().flushPending();
+        },
       });
     },
     { dependencies: [isOpen, rendered, reducedMotion] },
   );
 
+  const recentCommands =
+    query.trim().length === 0 && recentTargets.length > 0
+      ? buildRecentTargetCommands(
+          recentTargets,
+          [...registry.list(), ...localCommands],
+          existingTitleIds,
+          (mangaId: MangaId) => void navigate({ to: '/manga/$id', params: { id: mangaId } }),
+        )
+      : [];
   const results = [
+    ...recentCommands,
     ...registry.search(query),
     ...localCommands.filter((command) => commandMatchesQuery(command, query)),
   ];
-  // Grouping moves local-data sections (Recent) ahead of the settings they were
-  // registered after; the list renders, and arrows walk, this order.
+  // Grouping moves Recent targets, Resume and matching library titles into their
+  // sections; the list renders, and arrows walk, this order.
   const grouped = groupCommandsBySection(results);
 
   // A command runs from Enter, a press or an agent's `run`, by its id.
   const runCommand = (id: string) => {
     const command = results.find((candidate) => candidate.id === id);
-    if (command === undefined) return;
+    if (command === undefined || command.disabled === true) return;
+    recordRecentTarget({ id: command.id, label: command.label });
     command.handler();
     close();
   };
@@ -344,13 +485,12 @@ function LocalizedCommandPalette() {
             <CommandGroup key={section}>
               <CommandGroupLabel>{sectionLabel(section, i18n)}</CommandGroupLabel>
               {commands.map((command) => (
-                <CommandItem key={command.id} value={command.id} label={command.label}>
-                  {command.label}
-                </CommandItem>
+                <PaletteCommandRow key={command.id} command={command} />
               ))}
             </CommandGroup>
           ))}
         </CommandList>
+        <PaletteFooter />
       </Command>
     </CommandDialog>
   );

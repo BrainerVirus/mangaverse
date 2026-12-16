@@ -32,6 +32,9 @@ vi.mock('@app/design-system', () => ({
   Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
     <button {...props}>{children}</button>
   ),
+  Kbd: ({ children, keys }: { children?: React.ReactNode; keys?: string }) => (
+    <kbd>{keys ?? children}</kbd>
+  ),
   buttonVariants: {
     default: 'btn-default',
     ghost: 'btn-ghost',

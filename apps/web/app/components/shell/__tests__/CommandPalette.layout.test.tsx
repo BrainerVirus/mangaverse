@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -17,13 +18,16 @@ import { CommandPalette } from '../CommandPalette.js';
 vi.mock('../useLocalCommands.js', () => ({ useLocalCommands: () => [] }));
 
 async function renderPalette() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const root = createRootRoute({
     component: () => (
-      <ThemeProvider>
-        <PlatformProvider>
-          <CommandPalette />
-        </PlatformProvider>
-      </ThemeProvider>
+      <QueryClientProvider client={client}>
+        <ThemeProvider>
+          <PlatformProvider>
+            <CommandPalette />
+          </PlatformProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
     ),
   });
   const router = createRouter({
