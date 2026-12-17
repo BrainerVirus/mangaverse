@@ -1219,6 +1219,7 @@ msgid "detail.actionsFor"
 msgstr "{title} 작업"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.categoriesUpdateError"
 msgstr "카테고리를 업데이트할 수 없습니다."
@@ -1767,6 +1768,7 @@ msgid "detail.related.relatedTitlesLoadError"
 msgstr "관련 작품을 불러올 수 없습니다"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.removeFavorite"
 msgstr "즐겨찾기 해제"
@@ -2230,10 +2232,10 @@ msgstr "예"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
 msgstr "라이브러리에 추가"
 
@@ -2291,9 +2293,9 @@ msgstr "아직 아무것도 없습니다."
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.inLibrary"
 msgstr "라이브러리에 있음"
 
@@ -6296,6 +6298,8 @@ msgid "library.bulkEdit"
 msgstr "일괄 편집"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -6409,6 +6413,7 @@ msgid "library.categories.rename"
 msgstr "{0} 이름 변경"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx
 #: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -6462,11 +6467,13 @@ msgid "library.countLabel"
 msgstr "{itemCount, plural, one {작품} other {작품}}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.createCategoryFirst"
 msgstr "먼저 카테고리를 만드세요."
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "로컬 데이터베이스가 준비되지 않았습니다."
@@ -6482,6 +6489,7 @@ msgid "library.doneSelecting"
 msgstr "선택 완료"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -6964,6 +6972,7 @@ msgid "library.status.reading"
 msgstr "읽는 중"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
@@ -7264,11 +7273,48 @@ msgstr "중국어(간체)"
 msgid "mangaCard.actionsFor"
 msgstr "{title} 작업"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
+msgid "mangaCard.categoriesDescription"
+msgstr "이 제목의 카테고리를 선택하세요."
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
 msgstr "{title} 작업 선택."
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.downloadNextUnread"
+msgstr "다음 안 읽은 화 다운로드"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadError"
+msgstr "다음 안 읽은 화를 다운로드할 수 없습니다."
+
+#. Download queued toast; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadQueued"
+msgstr "{0}화 다운로드 중"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadUnavailable"
+msgstr "다운로드가 아직 준비 중입니다."
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteAdded"
+msgstr "즐겨찾기에 추가됨"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteRemoved"
+msgstr "즐겨찾기에서 제거됨"
 
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -7284,13 +7330,13 @@ msgstr "오프라인"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
 msgstr "소스 열기"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openTitle"
 msgstr "작품 열기"
 
@@ -7325,9 +7371,28 @@ msgstr "{0} 읽기 진행률"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "라이브러리에서 제거"
+
+#. Current reading status in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusCurrent"
+msgstr "{statusLabel}: {name} (현재)"
+
+#. Reading status choice in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusOption"
+msgstr "{statusLabel}: {name}"
+
+#. Status change toast; the localized status name follows.
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.statusUpdated"
+msgstr "상태 설정: {label}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8448,6 +8513,8 @@ msgid "quickLook.sheetDescription"
 msgstr "그리드를 떠나지 않고 이 제목을 미리 봅니다."
 
 #. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/quick-look/components/QuickLookHost.tsx
 msgid "quickLook.title"
 msgstr "빠른 미리보기"
@@ -11354,6 +11421,7 @@ msgid "sync.account"
 msgstr "계정"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx

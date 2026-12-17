@@ -1219,6 +1219,7 @@ msgid "detail.actionsFor"
 msgstr "Tindakan untuk {title}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.categoriesUpdateError"
 msgstr "Tidak dapat memperbarui kategori."
@@ -1767,6 +1768,7 @@ msgid "detail.related.relatedTitlesLoadError"
 msgstr "Tidak dapat memuat judul terkait"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.removeFavorite"
 msgstr "Hapus favorit"
@@ -2230,10 +2232,10 @@ msgstr "ya"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
 msgstr "Tambah ke perpustakaan"
 
@@ -2291,9 +2293,9 @@ msgstr "Belum ada apa pun di sini."
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.inLibrary"
 msgstr "Di perpustakaan"
 
@@ -6296,6 +6298,8 @@ msgid "library.bulkEdit"
 msgstr "Edit massal"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -6409,6 +6413,7 @@ msgid "library.categories.rename"
 msgstr "Ganti nama {0}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx
 #: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -6462,11 +6467,13 @@ msgid "library.countLabel"
 msgstr "{itemCount, plural, one {judul} other {judul}}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.createCategoryFirst"
 msgstr "Buat kategori terlebih dahulu."
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "Basis data lokal belum siap."
@@ -6482,6 +6489,7 @@ msgid "library.doneSelecting"
 msgstr "Selesai memilih"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -6964,6 +6972,7 @@ msgid "library.status.reading"
 msgstr "Sedang dibaca"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
@@ -7264,11 +7273,48 @@ msgstr "Bahasa Mandarin (Sederhana)"
 msgid "mangaCard.actionsFor"
 msgstr "Tindakan untuk {title}"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
+msgid "mangaCard.categoriesDescription"
+msgstr "Pilih kategori untuk judul ini."
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
 msgstr "Pilih tindakan untuk {title}."
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.downloadNextUnread"
+msgstr "Unduh berikutnya yang belum dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadError"
+msgstr "Tidak dapat mengunduh bab berikutnya yang belum dibaca."
+
+#. Download queued toast; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadQueued"
+msgstr "Mengunduh bab {0}"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadUnavailable"
+msgstr "Unduhan masih dalam proses dimulai."
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteAdded"
+msgstr "Ditambahkan ke favorit"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteRemoved"
+msgstr "Dihapus dari favorit"
 
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -7284,13 +7330,13 @@ msgstr "Offline"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
 msgstr "Buka sumber"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openTitle"
 msgstr "Buka judul"
 
@@ -7325,9 +7371,28 @@ msgstr "Progres baca {0}"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "Hapus dari perpustakaan"
+
+#. Current reading status in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusCurrent"
+msgstr "{statusLabel}: {name} (saat ini)"
+
+#. Reading status choice in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusOption"
+msgstr "{statusLabel}: {name}"
+
+#. Status change toast; the localized status name follows.
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.statusUpdated"
+msgstr "Status diubah menjadi {label}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8448,6 +8513,8 @@ msgid "quickLook.sheetDescription"
 msgstr "Pratinjau judul ini tanpa meninggalkan kisi."
 
 #. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/quick-look/components/QuickLookHost.tsx
 msgid "quickLook.title"
 msgstr "Pratinjau cepat"
@@ -11354,6 +11421,7 @@ msgid "sync.account"
 msgstr "Akun"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx
