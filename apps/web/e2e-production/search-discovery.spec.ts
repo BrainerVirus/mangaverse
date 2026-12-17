@@ -475,7 +475,11 @@ test('Given two search results at 1440px, When Space opens Quick Look, Then arro
   await expect(beta).toBeVisible();
 
   const grid = page.getByTestId('search-results-grid');
+  const content = page.getByRole('region', { name: 'Search', exact: true });
   const beforeWidth = await grid.evaluate((element) => element.getBoundingClientRect().width);
+  const beforeContentWidth = await content.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
   await alpha.focus();
   await page.keyboard.press('Space');
 
@@ -485,7 +489,11 @@ test('Given two search results at 1440px, When Space opens Quick Look, Then arro
   await expect(pane.getByRole('heading', { level: 2, name: 'Quick Look Alpha' })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe('/search');
   const afterWidth = await grid.evaluate((element) => element.getBoundingClientRect().width);
-  expect(afterWidth).toBeLessThan(beforeWidth - 100);
+  const afterContentWidth = await content.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  expect(afterWidth).toBeLessThan(beforeWidth);
+  expect(beforeContentWidth - afterContentWidth).toBeGreaterThanOrEqual(360);
   const paneMotion = await pane
     .locator('> div')
     .first()
