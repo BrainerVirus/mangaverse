@@ -7323,10 +7323,17 @@ msgid "mangaCard.moreActions"
 msgstr "{title} 추가 작업"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
 msgstr "오프라인"
+
+#. Offline chapter count over the title chapter total on a compact badge.
+#. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+msgid "mangaCard.offlinePartial"
+msgstr "{offlineChapters}/{totalChapters} 오프라인"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8498,6 +8505,8 @@ msgstr "부분 오프라인"
 
 #. Offline chapters over the title chapter total.
 #. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.progress"
 msgstr "{totalChapters, plural, one {#개 장 중 {offlineChapters}개 오프라인} other {#개 장 중 {offlineChapters}개 오프라인}}"
@@ -11331,6 +11340,33 @@ msgstr "할당량"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.label"
+msgstr "오프라인 준비 완료"
+
+#. Titles with some, but not all, chapters readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.partial"
+msgstr "{partialTitles, plural, one {#개 부분 오프라인} other {#개 부분 오프라인}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retry"
+msgstr "누락된 페이지 다시 시도"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retrying"
+msgstr "다시 시도 중…"
+
+#. Titles whose every local chapter is readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.titles"
+msgstr "{readyTitles, plural, one {#개 작품} other {#개 작품}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
 msgid "storage.refresh"
 msgstr "저장공간 새로고침"
 
@@ -11358,6 +11394,16 @@ msgstr "영구 저장공간 요청"
 #: app/routes/storage.lazy.tsx
 msgid "storage.resumeDownloadFailed"
 msgstr "다운로드를 다시 시작할 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingFailed"
+msgstr "누락된 페이지를 다시 시도할 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingStarted"
+msgstr "누락된 페이지를 다시 시도하는 중입니다."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx

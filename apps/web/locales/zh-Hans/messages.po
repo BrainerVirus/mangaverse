@@ -7323,10 +7323,17 @@ msgid "mangaCard.moreActions"
 msgstr "{title} 的更多操作"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
 msgstr "离线"
+
+#. Offline chapter count over the title chapter total on a compact badge.
+#. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+msgid "mangaCard.offlinePartial"
+msgstr "{offlineChapters}/{totalChapters} 离线"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8498,6 +8505,8 @@ msgstr "部分离线"
 
 #. Offline chapters over the title chapter total.
 #. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.progress"
 msgstr "{totalChapters, plural, one {# 章中有 {offlineChapters} 章离线} other {# 章中有 {offlineChapters} 章离线}}"
@@ -11331,6 +11340,33 @@ msgstr "配额"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.label"
+msgstr "可离线阅读"
+
+#. Titles with some, but not all, chapters readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.partial"
+msgstr "{partialTitles, plural, one {# 部部分离线} other {# 部部分离线}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retry"
+msgstr "重试缺失的页面"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retrying"
+msgstr "正在重试…"
+
+#. Titles whose every local chapter is readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.titles"
+msgstr "{readyTitles, plural, one {# 部作品} other {# 部作品}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
 msgid "storage.refresh"
 msgstr "刷新存储"
 
@@ -11358,6 +11394,16 @@ msgstr "请求持久存储"
 #: app/routes/storage.lazy.tsx
 msgid "storage.resumeDownloadFailed"
 msgstr "无法继续下载。"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingFailed"
+msgstr "无法重试缺失的页面。"
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingStarted"
+msgstr "正在重试缺失的页面。"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx

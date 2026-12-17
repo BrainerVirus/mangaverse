@@ -7323,9 +7323,16 @@ msgid "mangaCard.moreActions"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
+msgstr ""
+
+#. Offline chapter count over the title chapter total on a compact badge.
+#. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+msgid "mangaCard.offlinePartial"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8498,6 +8505,8 @@ msgstr ""
 
 #. Offline chapters over the title chapter total.
 #. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.progress"
 msgstr ""
@@ -11331,6 +11340,33 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.label"
+msgstr ""
+
+#. Titles with some, but not all, chapters readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.partial"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retrying"
+msgstr ""
+
+#. Titles whose every local chapter is readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.titles"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
 msgid "storage.refresh"
 msgstr ""
 
@@ -11357,6 +11393,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/routes/storage.lazy.tsx
 msgid "storage.resumeDownloadFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingStarted"
 msgstr ""
 
 #. js-lingui-explicit-id

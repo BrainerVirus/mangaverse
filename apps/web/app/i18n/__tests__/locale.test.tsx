@@ -750,6 +750,12 @@ it('renders the storage downloads surface from the Spanish catalog', async () =>
         },
       ],
     },
+    offline: {
+      readyTitles: 2,
+      partialTitles: 1,
+      failedPages: 2,
+      retryChapterIds: ['chapter-2'],
+    },
     searchHistoryCount: 0,
     savedSearchCount: 0,
   };
@@ -758,6 +764,7 @@ it('renders the storage downloads surface from the Spanish catalog', async () =>
       isLoading={false}
       isError={false}
       summary={summary}
+      onRetryMissingPages={() => {}}
       capabilities={{
         runtime: 'web',
         storageEstimate: true,
@@ -795,4 +802,7 @@ it('renders the storage downloads surface from the Spanish catalog', async () =>
   expect(screen.getByTestId('download-selection-notice')).toHaveTextContent(
     'Descargas fuera de tus idiomas de contenido',
   );
+  expect(screen.getByTestId('storage-ready-offline')).toHaveTextContent('Listos sin conexión');
+  expect(screen.getByTestId('storage-ready-offline')).toHaveTextContent('2 títulos · 1 parcial');
+  expect(screen.getByRole('button', { name: 'Reintentar páginas faltantes' })).toBeVisible();
 });
