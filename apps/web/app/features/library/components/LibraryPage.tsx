@@ -38,6 +38,8 @@ import {
   type LibraryUpdatesControl,
 } from './LibrarySections.js';
 import { VirtualLibraryGrid } from './VirtualLibraryGrid.js';
+import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
+import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 
 const NOOP_ORGANIZE = async (): Promise<void> => {};
 const EMPTY_SAVED_VIEWS: readonly LibrarySavedView[] = [];
@@ -158,6 +160,7 @@ function useLibrarySelection(items: readonly LibraryItem[]) {
 
   /** Shift+Click on a card: enter selection mode with that card already selected. */
   const enterSelectionMode = useCallback((entryId: LibraryEntryId) => {
+    useQuickLookStore.getState().close();
     setSelectionMode(true);
     setSelectedIds(new Set([entryId]));
   }, []);
@@ -567,6 +570,7 @@ function LocalizedLibraryPage({
     setMigrationError(null);
   }, [clearSelectedIds]);
   const toggleSelectionMode = () => {
+    if (!selection.selectionMode) useQuickLookStore.getState().close();
     setMigrationError(null);
     selection.toggleSelectionMode();
   };
@@ -592,88 +596,95 @@ function LocalizedLibraryPage({
 
   return (
     <PageContainer>
-      <section
-        aria-label={t({ id: 'library.title', message: 'Library' })}
-        className="flex flex-col gap-6"
-      >
-        <PageHeader
-          title={t({ id: 'library.title', message: 'Library' })}
-          description={t({
-            id: 'library.description',
-            message: 'Your saved manga, comics, and webtoons',
-          })}
-          {...(isLoading
-            ? {}
-            : {
-                count: itemCount,
-                countLabel: t({
-                  id: 'library.countLabel',
-                  comment: 'Unit beside the library title total.',
-                  message: plural(itemCount, { one: 'title', other: 'titles' }),
-                }),
-              })}
-          {...(!selection.selectionMode && (itemCount > 0 || isLoading)
-            ? {
-                actions: (
-                  <SelectTitlesButton onClick={toggleSelectionMode} disabled={itemCount === 0} />
-                ),
-              }
-            : {})}
-        />
+      <div className="flex items-start gap-6">
+        <section
+          aria-label={t({ id: 'library.title', message: 'Library' })}
+          className="flex min-w-0 flex-1 flex-col gap-6"
+        >
+          <PageHeader
+            title={t({ id: 'library.title', message: 'Library' })}
+            description={t({
+              id: 'library.description',
+              message: 'Your saved manga, comics, and webtoons',
+            })}
+            {...(isLoading
+              ? {}
+              : {
+                  count: itemCount,
+                  countLabel: t({
+                    id: 'library.countLabel',
+                    comment: 'Unit beside the library title total.',
+                    message: plural(itemCount, { one: 'title', other: 'titles' }),
+                  }),
+                })}
+            {...(!selection.selectionMode && (itemCount > 0 || isLoading)
+              ? {
+                  actions: (
+                    <SelectTitlesButton onClick={toggleSelectionMode} disabled={itemCount === 0} />
+                  ),
+                }
+              : {})}
+          />
 
-        <LibraryToolbarRegion
-          isLoading={isLoading}
-          itemCount={itemCount}
-          filtersActive={filtersActive}
-          viewState={viewState}
-          categories={categories}
-          providers={providers}
-          onViewStateChange={handleViewStateChange}
-          onFilterChange={handleFilterChange}
-          {...(onOrganize === undefined ? {} : { onOrganize })}
-          {...(sourceLabels === undefined ? {} : { sourceLabels })}
-          savedViews={savedViews}
-          onCreateSavedView={onCreateSavedView}
-          onRenameSavedView={onRenameSavedView}
-          onDeleteSavedView={onDeleteSavedView}
-        />
+          <LibraryToolbarRegion
+            isLoading={isLoading}
+            itemCount={itemCount}
+            filtersActive={filtersActive}
+            viewState={viewState}
+            categories={categories}
+            providers={providers}
+            onViewStateChange={handleViewStateChange}
+            onFilterChange={handleFilterChange}
+            {...(onOrganize === undefined ? {} : { onOrganize })}
+            {...(sourceLabels === undefined ? {} : { sourceLabels })}
+            savedViews={savedViews}
+            onCreateSavedView={onCreateSavedView}
+            onRenameSavedView={onRenameSavedView}
+            onDeleteSavedView={onDeleteSavedView}
+          />
 
-        <LibraryStatus
-          isLoading={regionLoading}
-          layout={viewState.layout}
-          updates={updates}
-          isError={isError}
-          itemCount={itemCount}
-          filtersActive={filtersActive}
-          onBrowse={onBrowse}
-          onRetry={onRetry}
-          onClearFilters={() => handleFilterChange({})}
-        />
+          <LibraryStatus
+            isLoading={regionLoading}
+            layout={viewState.layout}
+            updates={updates}
+            isError={isError}
+            itemCount={itemCount}
+            filtersActive={filtersActive}
+            onBrowse={onBrowse}
+            onRetry={onRetry}
+            onClearFilters={() => handleFilterChange({})}
+          />
 
-        <LibraryCollection
-          items={items}
-          itemCount={itemCount}
-          regionLoading={regionLoading}
-          isError={isError}
-          layout={viewState.layout}
-          overview={overview}
-          filtersActive={filtersActive}
-          selection={selection}
-          categories={categories}
-          migrationError={migrationError}
-          revealRef={revealRef}
+          <LibraryCollection
+            items={items}
+            itemCount={itemCount}
+            regionLoading={regionLoading}
+            isError={isError}
+            layout={viewState.layout}
+            overview={overview}
+            filtersActive={filtersActive}
+            selection={selection}
+            categories={categories}
+            migrationError={migrationError}
+            revealRef={revealRef}
+            onOpenManga={onOpenManga}
+            {...(onOpenChapter === undefined ? {} : { onOpenChapter })}
+            {...(onCardAction === undefined ? {} : { onCardAction })}
+            onOrganize={onOrganize}
+            onToggleSelectionMode={toggleSelectionMode}
+            onClearSelection={clearSelection}
+            onMigrateSelected={migrateSelected}
+            {...(onLoadMore === undefined ? {} : { onLoadMore })}
+            {...(sourceLabels === undefined ? {} : { sourceLabels })}
+            {...(updates === undefined ? {} : { updates })}
+          />
+        </section>
+        <QuickLookHost
           onOpenManga={onOpenManga}
-          {...(onOpenChapter === undefined ? {} : { onOpenChapter })}
-          {...(onCardAction === undefined ? {} : { onCardAction })}
-          onOrganize={onOrganize}
-          onToggleSelectionMode={toggleSelectionMode}
-          onClearSelection={clearSelection}
-          onMigrateSelected={migrateSelected}
-          {...(onLoadMore === undefined ? {} : { onLoadMore })}
-          {...(sourceLabels === undefined ? {} : { sourceLabels })}
-          {...(updates === undefined ? {} : { updates })}
+          onOpenChapter={onOpenChapter}
+          sourceLabels={sourceLabels}
         />
-      </section>
+      </div>
     </PageContainer>
   );
 }

@@ -804,6 +804,7 @@ msgstr "{unknownCount, plural, one {#章的语言未知。} other {#章的语言
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.title
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.open"
 msgstr "打开 {0}"
 
@@ -819,6 +820,7 @@ msgstr "页面 URL 已缓存在此设备上"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.read"
 msgstr "已读"
 
@@ -851,6 +853,7 @@ msgstr "章节"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.unread"
 msgstr "未读"
 
@@ -1363,6 +1366,7 @@ msgstr "画师"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.author"
 msgstr "作者"
 
@@ -1379,6 +1383,7 @@ msgstr "上次更新"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
 msgstr "来源"
 
@@ -1395,6 +1400,7 @@ msgstr "未读"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.factsLabel"
 msgstr "漫画信息"
 
@@ -1721,6 +1727,7 @@ msgstr "阅读进度"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.readingStatus"
 msgstr "阅读状态"
 
@@ -1776,6 +1783,7 @@ msgstr "无法更新来源。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.startReading"
 msgstr "开始阅读"
 
@@ -1788,21 +1796,25 @@ msgstr "开始阅读 · 第 {0} 章"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
 msgstr "已取消"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
 msgstr "已完结"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.hiatus"
 msgstr "休刊"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
 msgstr "连载中"
 
@@ -2219,6 +2231,7 @@ msgstr "是"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
@@ -6427,6 +6440,7 @@ msgstr "清除选择"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "继续"
 
@@ -6626,6 +6640,7 @@ msgstr "显示 {1} 部作品中的 {0} 部"
 #. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "已读 {progressValue}%"
 
@@ -6951,6 +6966,7 @@ msgstr "在读"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/updates/components/UpdatesPage.tsx
 msgid "library.statusLabel"
 msgstr "状态"
@@ -6975,6 +6991,7 @@ msgstr "取消收藏所选"
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
 msgstr "{count} 个未读"
 
@@ -7261,6 +7278,7 @@ msgstr "{title} 的更多操作"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
 msgstr "离线"
 
@@ -7301,6 +7319,7 @@ msgstr "暗示性"
 #. js-lingui-explicit-id
 #. placeholder {0}: manga.canonicalTitle
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.readingProgress"
 msgstr "{0} 的阅读进度"
 
@@ -8355,6 +8374,73 @@ msgstr "提供方无法访问"
 #: app/lib/provider-failure-report.ts
 msgid "providerFailure.toast"
 msgstr "无法访问 {name}。{cause}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.adding"
+msgstr "正在添加…"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.close"
+msgstr "关闭快速预览"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.latestChapters"
+msgstr "最新章节"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadError"
+msgstr "无法加载预览"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadErrorMessage"
+msgstr "此标题的本地数据加载失败。请重试。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.error"
+msgstr "无法检查离线状态。"
+
+#. Failed chapter downloads; the count leads the phrase.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.failed"
+msgstr "{failedChapters, plural, one {# 章下载失败} other {# 章下载失败}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.none"
+msgstr "未离线保存"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.partial"
+msgstr "部分离线"
+
+#. Offline chapters over the title chapter total.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.progress"
+msgstr "{totalChapters, plural, one {# 章中有 {offlineChapters} 章离线} other {# 章中有 {offlineChapters} 章离线}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.openDetails"
+msgstr "打开详情"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.sheetDescription"
+msgstr "无需离开网格即可预览此标题。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.title"
+msgstr "快速预览"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10780,6 +10866,7 @@ msgstr "此漫画还没有来自此提供方的章节。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "没有可用章节"

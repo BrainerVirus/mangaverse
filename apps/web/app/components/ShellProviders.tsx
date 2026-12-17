@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
 import { useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
@@ -22,6 +22,7 @@ import { useProviderFailureDetails } from '../lib/provider-failure-details.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
+import { useQuickLookStore } from '../stores/useQuickLookStore';
 import type { ShellNavigationTarget } from '../lib/shell-shortcuts.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
@@ -151,11 +152,26 @@ function MotionBoot() {
   return null;
 }
 
+/**
+ * Quick Look is a grid-context preview: leaving the route (detail, reader or another
+ * surface) closes it, so Back never reopens a stale pane.
+ */
+function QuickLookRouteReset() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-quicklook-route-reset: the close must follow committed router location changes, which only exist after commit; a render-time store write during another component's render is not allowed.
+  useEffect(() => {
+    if (typeof pathname !== 'string') return;
+    useQuickLookStore.getState().close();
+  }, [pathname]);
+  return null;
+}
+
 function ShellLayout({ children }: { readonly children: ReactNode }) {
   return (
     <>
       <MotionBoot />
       <KeyboardShortcuts />
+      <QuickLookRouteReset />
       <DeferredOverlays />
       <AppLayout>{children}</AppLayout>
     </>

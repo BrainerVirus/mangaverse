@@ -804,6 +804,7 @@ msgstr "{unknownCount, plural, one {# capítulo tiene un idioma desconocido.} ot
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.title
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.open"
 msgstr "Abrir {0}"
 
@@ -819,6 +820,7 @@ msgstr "Las URL de las páginas están en caché en este dispositivo"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.read"
 msgstr "Leído"
 
@@ -851,6 +853,7 @@ msgstr "Capítulos"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.unread"
 msgstr "Sin leer"
 
@@ -1363,6 +1366,7 @@ msgstr "Artista"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.author"
 msgstr "Autor"
 
@@ -1379,6 +1383,7 @@ msgstr "Última actualización"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
 msgstr "Fuente"
 
@@ -1395,6 +1400,7 @@ msgstr "Sin leer"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.factsLabel"
 msgstr "Datos del manga"
 
@@ -1721,6 +1727,7 @@ msgstr "Progreso de lectura"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.readingStatus"
 msgstr "Estado de lectura"
 
@@ -1776,6 +1783,7 @@ msgstr "No se pudo actualizar la fuente."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.startReading"
 msgstr "Empezar a leer"
 
@@ -1788,21 +1796,25 @@ msgstr "Empezar a leer · Cap. {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
 msgstr "Cancelado"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
 msgstr "Completado"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.hiatus"
 msgstr "En pausa"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
 msgstr "En curso"
 
@@ -2219,6 +2231,7 @@ msgstr "sí"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
@@ -6427,6 +6440,7 @@ msgstr "Borrar selección"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "Continuar"
 
@@ -6626,6 +6640,7 @@ msgstr "Mostrando {0} de {1} títulos"
 #. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "{progressValue} % leído"
 
@@ -6951,6 +6966,7 @@ msgstr "Leyendo"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/updates/components/UpdatesPage.tsx
 msgid "library.statusLabel"
 msgstr "Estado"
@@ -6975,6 +6991,7 @@ msgstr "Quitar de favoritos a los seleccionados"
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
 msgstr "{count} sin leer"
 
@@ -7261,6 +7278,7 @@ msgstr "Más acciones para {title}"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
 msgstr "Sin conexión"
 
@@ -7301,6 +7319,7 @@ msgstr "Sugerente"
 #. js-lingui-explicit-id
 #. placeholder {0}: manga.canonicalTitle
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.readingProgress"
 msgstr "{0}: progreso de lectura"
 
@@ -8355,6 +8374,73 @@ msgstr "Proveedor inaccesible"
 #: app/lib/provider-failure-report.ts
 msgid "providerFailure.toast"
 msgstr "No se puede conectar con {name}. {cause}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.adding"
+msgstr "Agregando…"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.close"
+msgstr "Cerrar vista rápida"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.latestChapters"
+msgstr "Últimos capítulos"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadError"
+msgstr "No se pudo cargar la vista previa"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadErrorMessage"
+msgstr "No se pudieron cargar los datos locales de este título. Inténtalo de nuevo."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.error"
+msgstr "No se pudo comprobar el estado sin conexión."
+
+#. Failed chapter downloads; the count leads the phrase.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.failed"
+msgstr "{failedChapters, plural, one {# capítulo no se pudo descargar} other {# capítulos no se pudieron descargar}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.none"
+msgstr "No disponible sin conexión"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.partial"
+msgstr "Parcialmente sin conexión"
+
+#. Offline chapters over the title chapter total.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.progress"
+msgstr "{totalChapters, plural, one {{offlineChapters} de # capítulo sin conexión} other {{offlineChapters} de # capítulos sin conexión}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.openDetails"
+msgstr "Abrir detalles"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.sheetDescription"
+msgstr "Obtén una vista previa de este título sin salir de la cuadrícula."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.title"
+msgstr "Vista rápida"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10780,6 +10866,7 @@ msgstr "Este manga aún no tiene capítulos de este proveedor."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "No hay capítulos disponibles"

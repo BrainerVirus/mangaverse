@@ -70,8 +70,10 @@ export function createAddToLibraryMutationOptions(
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.all });
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.detail(mangaId) });
 
-      const detail = queryClient.getQueryData<MangaDetailData>(libraryQueryKeys.detail(mangaId));
-      if (detail !== undefined) {
+      const detail = queryClient.getQueryData<MangaDetailData | null>(
+        libraryQueryKeys.detail(mangaId),
+      );
+      if (detail !== undefined && detail !== null) {
         optimisticallyAddMangaToLibrary(queryClient, mangaId, detail.manga, entryId);
       }
     },

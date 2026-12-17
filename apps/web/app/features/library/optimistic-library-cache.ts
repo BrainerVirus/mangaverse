@@ -53,17 +53,17 @@ function isLibraryDetailQueryKey(queryKey: readonly unknown[], mangaId: MangaId)
 function getLibraryDetailQueries(
   queryClient: QueryCacheReader,
   mangaId: MangaId,
-): Array<[readonly unknown[], MangaDetailData | undefined]> {
+): Array<[readonly unknown[], MangaDetailData | null | undefined]> {
   return queryClient
-    .getQueriesData<MangaDetailData>({ queryKey: libraryQueryKeys.all })
+    .getQueriesData<MangaDetailData | null>({ queryKey: libraryQueryKeys.all })
     .filter(([queryKey]) => isLibraryDetailQueryKey(queryKey, mangaId));
 }
 
 function getAllLibraryDetailQueries(
   queryClient: QueryCacheReader,
-): Array<[readonly unknown[], MangaDetailData | undefined]> {
+): Array<[readonly unknown[], MangaDetailData | null | undefined]> {
   return queryClient
-    .getQueriesData<MangaDetailData>({ queryKey: libraryQueryKeys.all })
+    .getQueriesData<MangaDetailData | null>({ queryKey: libraryQueryKeys.all })
     .filter(([queryKey]) => queryKey[0] === libraryQueryKeys.all[0] && queryKey[1] === 'detail');
 }
 
@@ -76,7 +76,7 @@ export function optimisticallyAddMangaToLibrary(
 ): void {
   const optimisticItem = createOptimisticEntry(mangaId, manga, status, entryId);
   for (const [queryKey, detail] of getLibraryDetailQueries(queryClient, mangaId)) {
-    if (detail === undefined) continue;
+    if (detail === undefined || detail === null) continue;
     queryClient.setQueryData(queryKey, {
       ...detail,
       libraryEntry: optimisticItem.entry,
@@ -89,7 +89,7 @@ export function optimisticallyRemoveMangaFromLibrary(
   mangaId: MangaId,
 ): void {
   for (const [queryKey, detail] of getLibraryDetailQueries(queryClient, mangaId)) {
-    if (detail === undefined) continue;
+    if (detail === undefined || detail === null) continue;
     queryClient.setQueryData(queryKey, {
       ...detail,
       libraryEntry: undefined,
@@ -103,7 +103,7 @@ export function optimisticallySetMangaFavorite(
   favorite: boolean,
 ): void {
   for (const [queryKey, detail] of getLibraryDetailQueries(queryClient, mangaId)) {
-    if (detail === undefined || detail.libraryEntry === undefined) continue;
+    if (detail === undefined || detail === null || detail.libraryEntry === undefined) continue;
     queryClient.setQueryData(queryKey, {
       ...detail,
       libraryEntry: { ...detail.libraryEntry, favorite },
@@ -176,7 +176,7 @@ export function optimisticallyApplyLibraryOrganizationAction(
   const targetedEntryIds = 'entryIds' in action ? new Set(action.entryIds) : new Set<string>();
 
   for (const [queryKey, detail] of getAllLibraryDetailQueries(queryClient)) {
-    if (detail === undefined) continue;
+    if (detail === undefined || detail === null) continue;
     const categories = applyCategoryAction(detail.categories, action);
     const libraryEntry =
       detail.libraryEntry !== undefined && targetedEntryIds.has(detail.libraryEntry.id)

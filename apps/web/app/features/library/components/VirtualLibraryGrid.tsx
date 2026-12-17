@@ -25,6 +25,8 @@ import { useContainerWidth } from '../hooks/use-container-width.js';
 import { useScrollMargin } from '../hooks/use-scroll-margin.js';
 import { useScrollParent } from '../hooks/use-scroll-parent.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
+import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
+import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
 
 /** Cap the pre-measurement fallback so a large library never mounts every card twice. */
 const FALLBACK_CARD_LIMIT = 48;
@@ -242,14 +244,37 @@ function LocalizedVirtualLibraryGrid({
   const handleRovingFocus = useCallback(
     (index: number) => {
       getItemProps(index).onFocus();
+      const item = items[index];
+      if (item !== undefined) {
+        useQuickLookStore.getState().follow({
+          mangaId: item.manga.id,
+          entryId: item.entry.id,
+          manga: item.manga,
+        });
+      }
     },
-    [getItemProps],
+    [getItemProps, items],
   );
   const handleRovingKeyDown = useCallback(
     (index: number, event: React.KeyboardEvent<HTMLElement>) => {
+      const item = items[index];
+      if (
+        !selectionMode &&
+        item !== undefined &&
+        event.target === event.currentTarget &&
+        isQuickLookToggleKey(event)
+      ) {
+        event.preventDefault();
+        useQuickLookStore.getState().toggle({
+          mangaId: item.manga.id,
+          entryId: item.entry.id,
+          manga: item.manga,
+        });
+        return;
+      }
       getItemProps(index).onKeyDown(event);
     },
-    [getItemProps],
+    [getItemProps, items, selectionMode],
   );
 
   const isVirtualized = scrollParent !== null && containerWidth > 0;
