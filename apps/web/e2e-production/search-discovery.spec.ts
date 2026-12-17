@@ -571,3 +571,44 @@ test('Given two search results at 390px, When Space is pressed on the grid, Then
   await expect(dialog).toHaveCount(0);
   await expect(alpha).toBeFocused();
 });
+
+test('Given a provider-only search result at 1440px, When Add to library is pressed in Quick Look, Then the title is saved and listed in the library', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await routeTwoQuickLookResults(page);
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  const alpha = quickLookCard(page, 'Quick Look Alpha');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await searchbox.fill('quick');
+    try {
+      await expect(alpha).toBeVisible({ timeout: 6_000 });
+      break;
+    } catch {
+      await searchbox.fill('');
+    }
+  }
+  await expect(alpha).toBeVisible();
+
+  await alpha.focus();
+  await page.keyboard.press('Space');
+  const pane = page.getByRole('complementary', { name: 'Quick look' });
+  await expect(pane).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Add to library' })).toBeVisible();
+  await pane.getByRole('button', { name: 'Add to library' }).click();
+
+  await expect(pane.getByRole('combobox', { name: 'Reading status' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(pane.getByRole('button', { name: 'Add to library' })).toHaveCount(0);
+  await expect(page.getByText('Could not add this title to your library.')).toHaveCount(0);
+  await expect(page.getByText('Added to library').first()).toBeVisible({ timeout: 10_000 });
+
+  await waitForPingQuiet(page);
+  await page.goto('/library');
+  await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
+});
