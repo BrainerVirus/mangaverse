@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import userEvent from '@testing-library/user-event';
-import type { MangaIdentity } from '@app/shared';
+import { toLibraryEntryId, toMangaId, type LibraryEntry, type MangaIdentity } from '@app/shared';
 import type * as MotionModule from '@app/design-system/motion';
 import { SearchPage } from './SearchPage.js';
 import type { SearchPageData, SearchViewState } from '../types.js';
@@ -1418,6 +1418,71 @@ describe('SearchPage branch coverage', () => {
       />,
     );
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
+  });
+
+  it('Given a provider-only result, When its overflow menu opens, Then Add to library and Quick look reach onResultAction', async () => {
+    const user = userEvent.setup();
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    const data = makeData('berserk', ['Local Berserk']);
+    const manga = data.results[0]!;
+    render(
+      <SearchPage
+        data={data}
+        isLoading={false}
+        isError={false}
+        libraryMangaIds={new Set()}
+        onResultAction={onResultAction}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'More actions for Local Berserk' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Add to library' }));
+    expect(onResultAction).toHaveBeenCalledWith(manga, 'add-to-library');
+
+    await user.click(screen.getByRole('button', { name: 'More actions for Local Berserk' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Quick look' }));
+    expect(onResultAction).toHaveBeenCalledWith(manga, 'quick-look');
+  });
+
+  it('Given an in-library search result entry, Then the overflow menu offers the library quick actions', async () => {
+    const user = userEvent.setup();
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    const data = makeData('berserk', ['Local Berserk']);
+    const manga = data.results[0]!;
+    const entry: LibraryEntry = {
+      id: toLibraryEntryId('entry-local'),
+      mangaId: toMangaId(String(manga.id)),
+      favorite: false,
+      categoryIds: [],
+      status: 'reading',
+      unreadCount: 1,
+    };
+    render(
+      <SearchPage
+        data={data}
+        isLoading={false}
+        isError={false}
+        libraryMangaIds={new Set([manga.id])}
+        libraryEntries={new Map([[manga.id, entry]])}
+        onResultAction={onResultAction}
+        viewState={{ query: 'berserk' }}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'More actions for Local Berserk' }));
+    expect(screen.getByRole('menuitem', { name: 'Favorite' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Status: Reading (current)' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Categories' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Download next unread' })).toBeEnabled();
+    expect(screen.getByRole('menuitem', { name: 'Remove from library' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Add to library' })).toBeNull();
+    await user.click(screen.getByRole('menuitem', { name: 'Favorite' }));
+    expect(onResultAction).toHaveBeenCalledWith(manga, 'toggle-favorite');
   });
 
   it('renders dns suggestion with provider failure and notices when provider summary is present', () => {

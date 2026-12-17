@@ -34,11 +34,8 @@ import {
   libraryUpdateReportQueryOptions,
 } from '../queries/library-query-options.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
-import {
-  createLibraryOrganizationMutationOptions,
-  createRemoveFromLibraryMutationOptions,
-} from '../queries/library-mutation-options.js';
-import { runSourceAction } from '../lib/manga-source.js';
+import { createLibraryOrganizationMutationOptions } from '../queries/library-mutation-options.js';
+import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
 import { feedback } from '../lib/app-feedback.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { useLibraryUpdateCheck } from '../lib/library-update-check.js';
@@ -233,52 +230,54 @@ function LibraryRouteContent({
     );
   };
 
+  const cardActions = useMangaCardActions({
+    db,
+    queryClient,
+    categories: data?.categories ?? [],
+    onOrganize: (action) => organize(action),
+  });
+
   return (
-    <LibraryPage
-      data={data}
-      isLoading={dbStatus === 'loading' || isLoading}
-      isError={dbStatus === 'error' || isError}
-      viewState={viewState}
-      onViewStateChange={updateViewState}
-      onOpenManga={openManga}
-      onCardAction={(manga, action) => {
-        if (runSourceAction(manga, action)) return;
-        if (action === 'remove-from-library' && db !== null) {
-          const mutation = queryClient
-            .getMutationCache()
-            .build(queryClient, createRemoveFromLibraryMutationOptions(db, queryClient, manga.id));
-          void mutation.execute(undefined);
+    <>
+      <LibraryPage
+        data={data}
+        isLoading={dbStatus === 'loading' || isLoading}
+        isError={dbStatus === 'error' || isError}
+        viewState={viewState}
+        onViewStateChange={updateViewState}
+        onOpenManga={openManga}
+        onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
+        onOpenChapter={openChapter}
+        {...(overview.data === undefined ? {} : { overview: overview.data })}
+        isOverviewLoading={isOverviewLoading}
+        updates={{
+          status: updateCheck.running ? 'running' : 'idle',
+          report: updateCheck.report ?? savedReport.data ?? undefined,
+          onCheck: () => void updateCheck.check(),
+          onCancel: updateCheck.cancel,
+          onRetry: (entryIds) => void updateCheck.retry(entryIds),
+          onClearReport: () => void updateCheck.clearReport(),
+        }}
+        {...(hasMore ? { onLoadMore: loadMore } : {})}
+        onOrganize={(action) => organize(action)}
+        onMigrate={migrateSelection}
+        migrationBatchLimit={MIGRATION_BATCH_LIMIT}
+        sourceLabels={sourceLabels}
+        quickLookHost={
+          <QuickLookHost
+            onOpenManga={openManga}
+            onOpenChapter={openChapter}
+            sourceLabels={sourceLabels}
+          />
         }
-      }}
-      onOpenChapter={openChapter}
-      {...(overview.data === undefined ? {} : { overview: overview.data })}
-      isOverviewLoading={isOverviewLoading}
-      updates={{
-        status: updateCheck.running ? 'running' : 'idle',
-        report: updateCheck.report ?? savedReport.data ?? undefined,
-        onCheck: () => void updateCheck.check(),
-        onCancel: updateCheck.cancel,
-        onRetry: (entryIds) => void updateCheck.retry(entryIds),
-        onClearReport: () => void updateCheck.clearReport(),
-      }}
-      {...(hasMore ? { onLoadMore: loadMore } : {})}
-      onOrganize={(action) => organize(action)}
-      onMigrate={migrateSelection}
-      migrationBatchLimit={MIGRATION_BATCH_LIMIT}
-      sourceLabels={sourceLabels}
-      quickLookHost={
-        <QuickLookHost
-          onOpenManga={openManga}
-          onOpenChapter={openChapter}
-          sourceLabels={sourceLabels}
-        />
-      }
-      savedViews={savedViews.data ?? []}
-      onCreateSavedView={(input) => runSavedView({ type: 'create', input })}
-      onRenameSavedView={(id, name) => runSavedView({ type: 'rename', id, name })}
-      onDeleteSavedView={(id) => runSavedView({ type: 'delete', id })}
-      onBrowse={() => void navigate({ to: '/extensions' })}
-      {...(dbStatus === 'error' ? { onRetry: retryDb } : {})}
-    />
+        savedViews={savedViews.data ?? []}
+        onCreateSavedView={(input) => runSavedView({ type: 'create', input })}
+        onRenameSavedView={(id, name) => runSavedView({ type: 'rename', id, name })}
+        onDeleteSavedView={(id) => runSavedView({ type: 'delete', id })}
+        onBrowse={() => void navigate({ to: '/extensions' })}
+        {...(dbStatus === 'error' ? { onRetry: retryDb } : {})}
+      />
+      {cardActions.dialogs}
+    </>
   );
 }

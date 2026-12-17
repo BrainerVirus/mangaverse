@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useDeferredValue, useRef, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   classifySessionFailure,
   mergeSearchPageData,
@@ -29,7 +29,6 @@ import {
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
 import {
   getDefaultAppSettings,
-  toLibraryEntryId,
   type AppSettings,
   type DnsResolver,
   type MangaId,
@@ -58,10 +57,9 @@ import {
 } from '../queries/search-recents.js';
 import type { SearchProviderInfo } from '../queries/provider-query-options.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
-import { createAddToLibraryMutationOptions } from '../queries/library-mutation-options.js';
-import { libraryMangaIdsQueryOptions } from '../queries/library-query-options.js';
-import { runSourceAction } from '../lib/manga-source.js';
+import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
 import { readerSessionState } from '../lib/navigation-history.js';
+import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
 import type { LocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createFileRoute('/search')({
@@ -334,26 +332,11 @@ function SearchRoute() {
   );
 }
 
-/** Card overflow: open the source page, or add the title to the library. */
-function runSearchResultAction(
-  manga: MangaIdentity,
-  action: string,
-  db: LocalDataHandle | null,
-  queryClient: QueryClient,
-): void {
-  if (runSourceAction(manga, action)) return;
-  if (action === 'add-to-library' && db !== null) {
-    const mutation = queryClient
-      .getMutationCache()
-      .build(queryClient, createAddToLibraryMutationOptions(db, queryClient, manga.id));
-    void mutation.execute(toLibraryEntryId(globalThis.crypto.randomUUID()));
-  }
-}
-
 interface SearchRouteViewProps extends Omit<
   SearchPageProps,
   | 'sessionPrompt'
   | 'libraryMangaIds'
+  | 'libraryEntries'
   | 'onRetry'
   | 'renderCheckConnection'
   | 'dnsSuggestion'
@@ -365,6 +348,7 @@ interface SearchRouteViewProps extends Omit<
   readonly providerStatuses: readonly SearchProviderStatus[];
   readonly sessionPrompt: ProviderSessionFailure | undefined;
   readonly libraryMangaIds: ReadonlySet<MangaId> | undefined;
+  readonly libraryEntries: SearchPageProps['libraryEntries'];
   readonly dbStatus: LocalDbStatus;
   readonly onRetryDb: () => void;
   readonly dnsResolver: DnsResolver | undefined;
@@ -376,6 +360,7 @@ interface SearchRouteViewProps extends Omit<
 function SearchRouteView({
   sessionPrompt,
   libraryMangaIds,
+  libraryEntries,
   dbStatus,
   onRetryDb,
   dnsResolver,
@@ -390,6 +375,7 @@ function SearchRouteView({
       {...pageProps}
       {...(sessionPrompt === undefined ? {} : { sessionPrompt })}
       {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+      {...(libraryEntries === undefined ? {} : { libraryEntries })}
       providerStatuses={providerStatuses}
       onRetryProvider={onRetryProvider}
       onCopyDetails={copyText}
@@ -538,9 +524,19 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     enabled: dbReady,
   });
   const savedSearches = savedSearchesQuery.data ?? [];
-  const libraryMangaIdsQuery = useQuery({
-    ...libraryMangaIdsQueryOptions(db!),
+  const libraryIndexQuery = useQuery({
+    ...libraryCardIndexQueryOptions(db!),
     enabled: dbReady,
+  });
+  const libraryEntries = libraryIndexQuery.data?.entriesByManga;
+  const libraryMangaIds = useMemo(
+    () => (libraryEntries === undefined ? undefined : new Set(libraryEntries.keys())),
+    [libraryEntries],
+  );
+  const cardActions = useMangaCardActions({
+    db,
+    queryClient,
+    categories: libraryIndexQuery.data?.categories ?? [],
   });
 
   const data = mergeSearchPageData(localQuery.data, providerResults, {
@@ -606,47 +602,53 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   };
 
   return (
-    <SearchRouteView
-      data={data}
-      isLoading={dbStatus === 'loading' || localQuery.isLoading || account.pending}
-      isError={dbStatus === 'error' || localQuery.isError}
-      providers={providers}
-      providerStatuses={providerStatuses}
-      savedSearches={savedSearches}
-      showProviderErrors={showProviderErrors}
-      explicitContent={explicitContent}
-      languageScopes={languageScopes.map((scope) => ({
-        providerId: scope.providerId,
-        label: scope.label,
-        available: scope.available,
-        noMatch: scope.noMatch,
-        source: scope.resolution.source,
-      }))}
-      sessionPrompt={sessionPrompt}
-      sessionPending={account.pending}
-      libraryMangaIds={libraryMangaIdsQuery.data}
-      dbStatus={dbStatus}
-      onRetryDb={retryDb}
-      dnsResolver={appSettingsQuery.data?.settings.dnsResolver}
-      db={db}
-      onOpenDnsSettings={() => void navigate({ to: '/settings/app' })}
-      onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
-      onRetryProvider={handleRetryProvider}
-      onSaveSearch={(name) => void handleSaveSearch(name)}
-      onApplySavedSearch={handleApplySavedSearch}
-      onDeleteSavedSearch={(id) => void handleDeleteSavedSearch(id)}
-      viewState={effectiveViewState}
-      onViewStateChange={handleViewStateChange}
-      onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
-      onOpenChapter={(chapterId) =>
-        void navigate({
-          to: '/reader/$chapterId',
-          params: { chapterId },
-          state: (previous) => ({ ...previous, ...readerSessionState }),
-        })
-      }
-      onResultAction={(manga, action) => runSearchResultAction(manga, action, db, queryClient)}
-      onBrowseProviders={() => void navigate({ to: '/extensions' })}
-    />
+    <>
+      <SearchRouteView
+        data={data}
+        isLoading={dbStatus === 'loading' || localQuery.isLoading || account.pending}
+        isError={dbStatus === 'error' || localQuery.isError}
+        providers={providers}
+        providerStatuses={providerStatuses}
+        savedSearches={savedSearches}
+        showProviderErrors={showProviderErrors}
+        explicitContent={explicitContent}
+        languageScopes={languageScopes.map((scope) => ({
+          providerId: scope.providerId,
+          label: scope.label,
+          available: scope.available,
+          noMatch: scope.noMatch,
+          source: scope.resolution.source,
+        }))}
+        sessionPrompt={sessionPrompt}
+        sessionPending={account.pending}
+        libraryMangaIds={libraryMangaIds}
+        libraryEntries={libraryEntries}
+        dbStatus={dbStatus}
+        onRetryDb={retryDb}
+        dnsResolver={appSettingsQuery.data?.settings.dnsResolver}
+        db={db}
+        onOpenDnsSettings={() => void navigate({ to: '/settings/app' })}
+        onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
+        onRetryProvider={handleRetryProvider}
+        onSaveSearch={(name) => void handleSaveSearch(name)}
+        onApplySavedSearch={handleApplySavedSearch}
+        onDeleteSavedSearch={(id) => void handleDeleteSavedSearch(id)}
+        viewState={effectiveViewState}
+        onViewStateChange={handleViewStateChange}
+        onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
+        onOpenChapter={(chapterId) =>
+          void navigate({
+            to: '/reader/$chapterId',
+            params: { chapterId },
+            state: (previous) => ({ ...previous, ...readerSessionState }),
+          })
+        }
+        onResultAction={(manga, action) =>
+          cardActions.runAction(manga, action, libraryEntries?.get(manga.id))
+        }
+        onBrowseProviders={() => void navigate({ to: '/extensions' })}
+      />
+      {cardActions.dialogs}
+    </>
   );
 }

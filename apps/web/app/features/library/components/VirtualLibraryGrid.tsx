@@ -27,6 +27,7 @@ import { useScrollParent } from '../hooks/use-scroll-parent.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
+import { buildCardMenuItems } from '@/features/card-actions/card-menu.js';
 
 /** Cap the pre-measurement fallback so a large library never mounts every card twice. */
 const FALLBACK_CARD_LIMIT = 48;
@@ -53,7 +54,7 @@ export interface VirtualLibraryGridProps {
   layout: LibraryLayoutMode;
   onOpenManga: (mangaId: MangaId) => void;
   /** Card overflow actions; omitted leaves them inert. */
-  onCardAction?: (manga: MangaIdentity, action: string) => void;
+  onCardAction?: (manga: MangaIdentity, action: string, entry: LibraryEntry) => void;
   selectionMode?: boolean;
   selectedIds?: ReadonlySet<LibraryEntryId>;
   onToggleSelected?: (entryId: LibraryEntryId) => void;
@@ -73,7 +74,7 @@ interface LibraryCardProps {
   selected: boolean;
   sourceLabel: string | undefined;
   onOpenManga: (mangaId: MangaId) => void;
-  onCardAction: ((manga: MangaIdentity, action: string) => void) | undefined;
+  onCardAction: ((manga: MangaIdentity, action: string, entry: LibraryEntry) => void) | undefined;
   onToggleSelected: ((entryId: LibraryEntryId) => void) | undefined;
   onRovingFocus: (index: number) => void;
   onRovingKeyDown: (index: number, event: React.KeyboardEvent<HTMLElement>) => void;
@@ -101,6 +102,7 @@ const LibraryCard = memo(function LibraryCard({
   const entryId = entry.id;
   const toggle = () => onToggleSelected?.(entryId);
   const checkboxId = useId();
+  const menuItems = buildCardMenuItems(i18n, { entry });
   return (
     <div
       data-library-card
@@ -140,6 +142,7 @@ const LibraryCard = memo(function LibraryCard({
         {...(entry.progressPercent === undefined ? {} : { progressPercent: entry.progressPercent })}
         showOverflow={!selectionMode}
         libraryItem
+        menuItems={menuItems}
         // The unread badge shares the top-left corner with the selection
         // checkbox; in selection mode the checkbox owns it.
         {...(selectionMode ? {} : { unreadCount: entry.unreadCount })}
@@ -147,9 +150,9 @@ const LibraryCard = memo(function LibraryCard({
         {...(selectionMode || onEnterSelectionMode === undefined
           ? {}
           : { onShiftClick: () => onEnterSelectionMode(entryId) })}
-        {...(onCardAction === undefined
+        {...(selectionMode || onCardAction === undefined
           ? {}
-          : { onAction: (action: string) => onCardAction(manga, action) })}
+          : { onAction: (action: string) => onCardAction(manga, action, entry) })}
       />
     </div>
   );

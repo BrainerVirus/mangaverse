@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toMangaId } from '@app/shared';
 import type * as LibraryModule from '@/features/library';
@@ -103,6 +103,7 @@ vi.mock('../../queries/settings-query-options.js', () => ({
 }));
 
 vi.mock('../../queries/library-mutation-options.js', () => ({
+  createAddToLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
   createLibraryOrganizationMutationOptions: (...args: unknown[]) => {
     mocks.createOrganizeMutation(...(args as never[]));
     return { mutationFn: (...a: unknown[]) => mocks.organizeMutationFn(...(a as never[])) };
@@ -426,13 +427,20 @@ describe('/library route branches', () => {
     };
 
     mocks.runSourceActionResult = true;
-    onCardAction(manga, 'remove-from-library');
+    act(() => onCardAction(manga, 'remove-from-library'));
     expect(mocks.createRemoveMutation).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     mocks.runSourceActionResult = false;
-    onCardAction(manga, 'other');
+    act(() => onCardAction(manga, 'other'));
     expect(mocks.createRemoveMutation).not.toHaveBeenCalled();
 
-    onCardAction(manga, 'remove-from-library');
+    // Remove from the card menu asks first; confirming runs the existing remove mutation.
+    act(() => onCardAction(manga, 'remove-from-library'));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(
+      `Remove “${manga.canonicalTitle}” from your library?`,
+    );
+    expect(mocks.createRemoveMutation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove title' }));
     await waitFor(() =>
       expect(mocks.createRemoveMutation).toHaveBeenCalledWith(
         mocks.db,
@@ -442,6 +450,7 @@ describe('/library route branches', () => {
     );
     expect(build).toHaveBeenCalled();
     await waitFor(() => expect(mocks.removeMutationFn).toHaveBeenCalled());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
 
     cleanup();
     mocks.db = null;

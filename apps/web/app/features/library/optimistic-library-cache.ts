@@ -50,6 +50,35 @@ function isLibraryDetailQueryKey(queryKey: readonly unknown[], mangaId: MangaId)
   );
 }
 
+interface LibraryCardIndexCacheShape {
+  readonly entriesByManga: ReadonlyMap<MangaId, LibraryEntry>;
+  readonly categories: readonly LibraryCategory[];
+}
+
+function isCardIndexQueryKey(queryKey: readonly unknown[]): boolean {
+  return queryKey[0] === libraryQueryKeys.all[0] && queryKey[1] === 'card-index';
+}
+
+function getCardIndexQueries(
+  queryClient: QueryCacheReader,
+): Array<[readonly unknown[], LibraryCardIndexCacheShape | undefined]> {
+  return queryClient
+    .getQueriesData<LibraryCardIndexCacheShape>({ queryKey: libraryQueryKeys.all })
+    .filter(([queryKey]) => isCardIndexQueryKey(queryKey));
+}
+
+function patchCardIndexEntries(
+  queryClient: QueryCacheReader,
+  update: (entries: Map<MangaId, LibraryEntry>) => boolean,
+): void {
+  for (const [queryKey, index] of getCardIndexQueries(queryClient)) {
+    if (index === undefined) continue;
+    const entries = new Map(index.entriesByManga);
+    if (!update(entries)) continue;
+    queryClient.setQueryData(queryKey, { ...index, entriesByManga: entries });
+  }
+}
+
 function getLibraryDetailQueries(
   queryClient: QueryCacheReader,
   mangaId: MangaId,
@@ -82,6 +111,10 @@ export function optimisticallyAddMangaToLibrary(
       libraryEntry: optimisticItem.entry,
     });
   }
+  patchCardIndexEntries(queryClient, (entries) => {
+    entries.set(mangaId, optimisticItem.entry);
+    return true;
+  });
 }
 
 export function optimisticallyRemoveMangaFromLibrary(
@@ -95,6 +128,7 @@ export function optimisticallyRemoveMangaFromLibrary(
       libraryEntry: undefined,
     });
   }
+  patchCardIndexEntries(queryClient, (entries) => entries.delete(mangaId));
 }
 
 export function optimisticallySetMangaFavorite(
@@ -109,6 +143,12 @@ export function optimisticallySetMangaFavorite(
       libraryEntry: { ...detail.libraryEntry, favorite },
     });
   }
+  patchCardIndexEntries(queryClient, (entries) => {
+    const entry = entries.get(mangaId);
+    if (entry === undefined) return false;
+    entries.set(mangaId, { ...entry, favorite });
+    return true;
+  });
 }
 
 function mutatedEntry(entry: LibraryEntry, action: LibraryOrganizationAction): LibraryEntry {
@@ -185,6 +225,26 @@ export function optimisticallyApplyLibraryOrganizationAction(
     queryClient.setQueryData(queryKey, {
       ...detail,
       libraryEntry,
+      ...(categories === undefined ? {} : { categories }),
+    });
+  }
+
+  for (const [queryKey, index] of getCardIndexQueries(queryClient)) {
+    if (index === undefined) continue;
+    const categories = applyCategoryAction(index.categories, action);
+    let entriesChanged = false;
+    const entries = new Map(index.entriesByManga);
+    for (const [mangaId, entry] of entries) {
+      if (!targetedEntryIds.has(entry.id)) continue;
+      const next = mutatedEntry(entry, action);
+      if (next === entry) continue;
+      entries.set(mangaId, next);
+      entriesChanged = true;
+    }
+    if (!entriesChanged && categories === undefined) continue;
+    queryClient.setQueryData(queryKey, {
+      ...index,
+      entriesByManga: entries,
       ...(categories === undefined ? {} : { categories }),
     });
   }

@@ -2,13 +2,19 @@ import { useLingui } from '@lingui/react/macro';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { MangaCardProps } from '@/components/manga/manga-card.js';
-import type { MangaIdentity } from '@app/shared';
-import { Check } from 'lucide-react';
+import type { ActionMenuEntry } from '@app/design-system';
+import type { LibraryEntry, MangaIdentity } from '@app/shared';
+import { buildCardMenuItems } from '@/features/card-actions/card-menu.js';
+import { useLibraryEntryForManga } from '@/features/card-actions/library-entries-context.js';
 
 export interface ResultCardProps {
   readonly manga: MangaIdentity;
   readonly sourceLabel?: string;
   readonly inLibrary?: boolean;
+  /** The library entry, when known; overrides the page's library-entry context. */
+  readonly entry?: LibraryEntry;
+  /** Full menu override; omitted builds the standard quick-actions menu. */
+  readonly menuItems?: readonly ActionMenuEntry[];
   readonly onOpen: () => void;
   readonly onAction?: (action: string) => void;
   readonly coverSlot?: React.ReactNode;
@@ -30,43 +36,33 @@ function LocalizedResultCard({
   manga,
   sourceLabel,
   inLibrary = false,
+  entry,
+  menuItems,
   onOpen,
   onAction,
   coverSlot,
   density = 'grid',
   pressButtonProps,
 }: ResultCardProps) {
-  const { t } = useLingui();
-  const menuItems: NonNullable<MangaCardProps['menuItems']> = [
-    { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
-    { type: 'separator' },
-    ...(inLibrary
-      ? [
-          {
-            value: 'in-library',
-            label: t({ id: 'discover.inLibrary', message: 'In library' }),
-            icon: <Check aria-hidden="true" />,
-            disabled: true,
-          } as const,
-        ]
-      : [
-          {
-            value: 'add-to-library',
-            label: t({ id: 'discover.addToLibrary', message: 'Add to library' }),
-          } as const,
-        ]),
-    { value: 'open-source', label: t({ id: 'mangaCard.openSource', message: 'Open source' }) },
-  ];
+  const { i18n } = useLingui();
+  const contextEntry = useLibraryEntryForManga(manga.id);
+  const resolvedEntry = entry ?? contextEntry;
+  const items =
+    menuItems ??
+    buildCardMenuItems(i18n, {
+      entry: resolvedEntry,
+      inLibrary: inLibrary || resolvedEntry !== undefined,
+    });
   return (
     <CachedMangaCard
       manga={manga}
       variant={density}
       {...(sourceLabel === undefined ? {} : { sourceLabel })}
-      inLibrary={inLibrary}
+      inLibrary={inLibrary || resolvedEntry !== undefined}
       onClick={onOpen}
       {...(pressButtonProps === undefined ? {} : { pressButtonProps })}
       {...(onAction === undefined ? {} : { onAction })}
-      menuItems={menuItems}
+      menuItems={items}
       {...(coverSlot === undefined ? {} : { coverSlot })}
     />
   );

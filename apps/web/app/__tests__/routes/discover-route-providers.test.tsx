@@ -44,7 +44,10 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/features/library', async (importOriginal) => {
   const actual = await importOriginal<typeof LibraryModule>();
-  return { ...actual, fetchLibraryMangaIds: async () => [] };
+  return {
+    ...actual,
+    fetchLibraryCardIndex: async () => ({ entriesByManga: new Map(), categories: [] }),
+  };
 });
 
 vi.mock('@/features/settings', async (importOriginal) => {

@@ -6,6 +6,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ChapterId, LibraryEntry, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import {
+  toCategoryId,
   toChapterId,
   toLibraryEntryId,
   toMangaId,
@@ -96,6 +97,10 @@ function failedReport(entryId: string): LibraryUpdateReport {
       },
     ],
   };
+}
+
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = () => {};
 }
 
 describe('LibraryPage', () => {
@@ -708,6 +713,69 @@ describe('LibraryPage branch coverage', () => {
     await user.click(card);
     await user.keyboard('{/Shift}');
     expect(screen.getByRole('region', { name: 'Bulk edit' })).toBeInTheDocument();
+  });
+
+  it('Given a library card, When its overflow menu opens, Then it lists the card quick actions and forwards the entry to onCardAction', async () => {
+    const user = userEvent.setup({ delay: null });
+    const item = createItem('one', 'Title 1', {
+      favorite: true,
+      status: 'completed',
+      unreadCount: 2,
+      categoryIds: [toCategoryId('cat-1')],
+    });
+    const onCardAction = vi.fn<(...args: unknown[]) => void>();
+    const onOpenManga = vi.fn<(...args: unknown[]) => void>();
+    render(
+      <LibraryPage
+        data={{
+          items: [item],
+          categories: [{ id: toCategoryId('cat-1'), name: 'Drama' }],
+          total: 1,
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={onOpenManga}
+        onCardAction={onCardAction}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'More actions for Title 1' }));
+    expect(screen.getByRole('menuitem', { name: 'Quick look' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Remove favorite' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: 'Status: Completed (current)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Categories' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Download next unread' })).toBeEnabled();
+    expect(screen.getByRole('menuitem', { name: 'Remove from library' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('menuitem', { name: 'Quick look' }));
+    expect(onCardAction).toHaveBeenCalledWith(item.manga, 'quick-look', item.entry);
+    expect(onOpenManga).not.toHaveBeenCalled();
+  });
+
+  it('Given a selection-mode card, Then the overflow menu is hidden and no quick actions appear', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <LibraryPage
+        data={{
+          items: [createItem('one', 'Title 1')],
+          categories: [],
+          total: 1,
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    expect(screen.queryByRole('button', { name: 'More actions for Title 1' })).toBeNull();
   });
 });
 

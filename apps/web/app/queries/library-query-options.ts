@@ -1,7 +1,7 @@
 import type { AppDrizzleDb } from '@app/db';
 import {
+  fetchLibraryCardIndex,
   fetchLibraryItemsByIds,
-  fetchLibraryMangaIds,
   fetchLibraryOverview,
   fetchLibraryTitleMatches,
   fetchRecentLibrary,
@@ -56,11 +56,11 @@ export function libraryOverviewQueryOptions(db: AppDrizzleDb, filter: LibraryFil
   });
 }
 
-/** Every library manga id as a set, for "In library" badges on result cards. */
-export function libraryMangaIdsQueryOptions(db: AppDrizzleDb) {
+/** Library entries keyed by manga id plus categories, for result-card badges and quick actions. */
+export function libraryCardIndexQueryOptions(db: AppDrizzleDb) {
   return queryOptions({
-    queryKey: [...libraryQueryKeys.all, 'manga-ids'] as const,
-    queryFn: async () => new Set(await fetchLibraryMangaIds(db)),
+    queryKey: [...libraryQueryKeys.all, 'card-index'] as const,
+    queryFn: () => fetchLibraryCardIndex(db),
     staleTime: QUERY_STALE_TIMES.library,
     gcTime: QUERY_GC_TIMES.library,
   });

@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as SearchModule from '@/features/search';
 import type * as SettingsModule from '@/features/settings';
 import type { DiscoverProviderDescriptor } from '../../queries/provider-discover.js';
+import { toMangaId } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
   db: { id: 'db' } as unknown,
@@ -145,15 +146,35 @@ vi.mock('../../lib/copy-details.js', () => ({
 }));
 
 vi.mock('../../queries/library-query-options.js', () => ({
-  libraryMangaIdsQueryOptions: () => ({
-    queryKey: ['library-ids'],
-    queryFn: async () => mocks.libraryIds,
+  libraryCardIndexQueryOptions: () => ({
+    queryKey: ['library-card-index'],
+    queryFn: async () => {
+      const ids = Array.isArray(mocks.libraryIds) ? (mocks.libraryIds as string[]) : [];
+      return {
+        entriesByManga: new Map(
+          ids.map((id) => [
+            id,
+            {
+              id: `entry-${id}`,
+              mangaId: id,
+              favorite: false,
+              categoryIds: [],
+              status: 'planned',
+              unreadCount: 0,
+            },
+          ]),
+        ),
+        categories: [],
+      };
+    },
   }),
 }));
 
 vi.mock('../../queries/library-mutation-options.js', () => ({
   createAddToLibraryMutationOptions: (...args: unknown[]) =>
     mocks.createAddToLibraryMutationOptions(...(args as never[])),
+  createLibraryOrganizationMutationOptions: () => ({ mutationFn: async () => undefined }),
+  createRemoveFromLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
 }));
 
 vi.mock('../../providers/local-db-provider.js', () => ({
@@ -269,7 +290,8 @@ describe('/discover route callbacks and branches', () => {
     expect(props.showProviderHint).toBe(false);
     expect(props.isLoading).toBe(false);
     expect(props.sessionPending).toBe(false);
-    expect(props.libraryMangaIds).toEqual(['lib-1']);
+    expect(props.libraryMangaIds).toEqual(new Set(['lib-1']));
+    expect(props.libraryEntries?.get(toMangaId('lib-1'))?.mangaId).toBe('lib-1');
     expect(props.failure).toBeUndefined();
     expect(props.settingsFailure).toBeUndefined();
     const data = props.data as {
@@ -304,6 +326,7 @@ describe('/discover route callbacks and branches', () => {
       mocks.db,
       expect.any(QueryClient),
       'm',
+      { id: 'm' },
     );
     mocks.runSourceActionResult = true;
     (props.onResultAction as (manga: unknown, action: string) => void)(

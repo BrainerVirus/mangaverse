@@ -1219,6 +1219,7 @@ msgid "detail.actionsFor"
 msgstr "Acciones para {title}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.categoriesUpdateError"
 msgstr "No se pudieron actualizar las categorías."
@@ -1767,6 +1768,7 @@ msgid "detail.related.relatedTitlesLoadError"
 msgstr "No se pudieron cargar los títulos relacionados"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.removeFavorite"
 msgstr "Quitar de favoritos"
@@ -2230,10 +2232,10 @@ msgstr "sí"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
 msgstr "Añadir a la biblioteca"
 
@@ -2291,9 +2293,9 @@ msgstr "Todavía no hay nada aquí."
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.inLibrary"
 msgstr "En la biblioteca"
 
@@ -6296,6 +6298,8 @@ msgid "library.bulkEdit"
 msgstr "Edición en lote"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -6409,6 +6413,7 @@ msgid "library.categories.rename"
 msgstr "Cambiar nombre de {0}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx
 #: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -6462,11 +6467,13 @@ msgid "library.countLabel"
 msgstr "{itemCount, plural, one {título} other {títulos}}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.createCategoryFirst"
 msgstr "Primero crea una categoría."
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "La base de datos local no está lista."
@@ -6482,6 +6489,7 @@ msgid "library.doneSelecting"
 msgstr "Terminar selección"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -6964,6 +6972,7 @@ msgid "library.status.reading"
 msgstr "Leyendo"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
@@ -7264,11 +7273,48 @@ msgstr "Chino simplificado"
 msgid "mangaCard.actionsFor"
 msgstr "Acciones para {title}"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
+msgid "mangaCard.categoriesDescription"
+msgstr "Elige categorías para este título."
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
 msgstr "Elige una acción para {title}."
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.downloadNextUnread"
+msgstr "Descargar siguiente sin leer"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadError"
+msgstr "No se pudo descargar el siguiente capítulo sin leer."
+
+#. Download queued toast; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadQueued"
+msgstr "Descargando capítulo {0}"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadUnavailable"
+msgstr "Las descargas todavía se están iniciando."
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteAdded"
+msgstr "Añadido a favoritos"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteRemoved"
+msgstr "Quitado de favoritos"
 
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -7284,13 +7330,13 @@ msgstr "Sin conexión"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
 msgstr "Abrir fuente"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openTitle"
 msgstr "Abrir título"
 
@@ -7325,9 +7371,28 @@ msgstr "{0}: progreso de lectura"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "Quitar de la biblioteca"
+
+#. Current reading status in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusCurrent"
+msgstr "{statusLabel}: {name} (actual)"
+
+#. Reading status choice in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusOption"
+msgstr "{statusLabel}: {name}"
+
+#. Status change toast; the localized status name follows.
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.statusUpdated"
+msgstr "Estado cambiado a {label}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8448,6 +8513,8 @@ msgid "quickLook.sheetDescription"
 msgstr "Obtén una vista previa de este título sin salir de la cuadrícula."
 
 #. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/quick-look/components/QuickLookHost.tsx
 msgid "quickLook.title"
 msgstr "Vista rápida"
@@ -11354,6 +11421,7 @@ msgid "sync.account"
 msgstr "Cuenta"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx

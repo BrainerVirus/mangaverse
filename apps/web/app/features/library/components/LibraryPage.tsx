@@ -8,6 +8,7 @@ import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import {
   type ChapterId,
+  type LibraryEntry,
   type LibraryEntryId,
   type LibraryFilter,
   type LibraryLayoutMode,
@@ -65,8 +66,8 @@ export interface LibraryPageProps {
   viewState: LibraryViewState;
   onViewStateChange: (next: LibraryViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
-  /** Card overflow actions (remove from library, open source); omitted leaves them inert. */
-  onCardAction?: (manga: MangaIdentity, action: string) => void;
+  /** Card overflow actions; omitted leaves them inert. */
+  onCardAction?: (manga: MangaIdentity, action: string, entry?: LibraryEntry) => void;
   onBrowse?: () => void;
   onRetry?: () => void;
   onOrganize?: (action: LibraryOrganizationAction) => Promise<void>;
@@ -415,7 +416,9 @@ interface LibraryCollectionProps {
   readonly revealRef: RefObject<HTMLDivElement | null>;
   readonly onOpenManga: (mangaId: MangaId) => void;
   readonly onOpenChapter?: ((chapterId: ChapterId) => void) | undefined;
-  readonly onCardAction?: ((manga: MangaIdentity, action: string) => void) | undefined;
+  readonly onCardAction?:
+    | ((manga: MangaIdentity, action: string, entry?: LibraryEntry) => void)
+    | undefined;
   readonly onOrganize: ((action: LibraryOrganizationAction) => Promise<void>) | undefined;
   readonly onToggleSelectionMode: () => void;
   readonly onClearSelection: () => void;

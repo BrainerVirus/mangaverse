@@ -1219,6 +1219,7 @@ msgid "detail.actionsFor"
 msgstr "{title} 的操作"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.categoriesUpdateError"
 msgstr "无法更新分类。"
@@ -1767,6 +1768,7 @@ msgid "detail.related.relatedTitlesLoadError"
 msgstr "无法加载相关作品"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.removeFavorite"
 msgstr "取消收藏"
@@ -2230,10 +2232,10 @@ msgstr "是"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
 msgstr "添加到书库"
 
@@ -2291,9 +2293,9 @@ msgstr "这里还没有内容。"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/ResultCard.tsx
 msgid "discover.inLibrary"
 msgstr "已在书库中"
 
@@ -6296,6 +6298,8 @@ msgid "library.bulkEdit"
 msgstr "批量编辑"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -6409,6 +6413,7 @@ msgid "library.categories.rename"
 msgstr "重命名 {0}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx
 #: app/features/library/components/SavedViews.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -6462,11 +6467,13 @@ msgid "library.countLabel"
 msgstr "{itemCount, plural, one {部作品} other {部作品}}"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.createCategoryFirst"
 msgstr "请先创建分类。"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "本地数据库尚未就绪。"
@@ -6482,6 +6489,7 @@ msgid "library.doneSelecting"
 msgstr "完成选择"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -6964,6 +6972,7 @@ msgid "library.status.reading"
 msgstr "在读"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
@@ -7264,11 +7273,48 @@ msgstr "简体中文"
 msgid "mangaCard.actionsFor"
 msgstr "{title} 的操作"
 
+#. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
+msgid "mangaCard.categoriesDescription"
+msgstr "为此标题选择分类。"
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
 msgstr "为 {title} 选择操作。"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.downloadNextUnread"
+msgstr "下载下一未读章节"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadError"
+msgstr "无法下载下一未读章节。"
+
+#. Download queued toast; chapter number follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadQueued"
+msgstr "正在下载第 {0} 章"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.downloadNextUnreadUnavailable"
+msgstr "下载功能仍在启动中。"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteAdded"
+msgstr "已添加到收藏"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.favoriteRemoved"
+msgstr "已从收藏中移除"
 
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
@@ -7284,13 +7330,13 @@ msgstr "离线"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
 msgstr "打开来源"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
-#: app/features/search/components/ResultCard.tsx
+#: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openTitle"
 msgstr "打开作品"
 
@@ -7325,9 +7371,28 @@ msgstr "{0} 的阅读进度"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
 msgstr "从书库移除"
+
+#. Current reading status in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusCurrent"
+msgstr "{statusLabel}：{name}（当前）"
+
+#. Reading status choice in the card menu; the label and status name are interpolated.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.statusOption"
+msgstr "{statusLabel}：{name}"
+
+#. Status change toast; the localized status name follows.
+#. js-lingui-explicit-id
+#: app/features/card-actions/use-manga-card-actions.tsx
+msgid "mangaCard.statusUpdated"
+msgstr "状态已设为{label}"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8448,6 +8513,8 @@ msgid "quickLook.sheetDescription"
 msgstr "无需离开网格即可预览此标题。"
 
 #. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+#: app/features/card-actions/card-menu.tsx
 #: app/features/quick-look/components/QuickLookHost.tsx
 msgid "quickLook.title"
 msgstr "快速预览"
@@ -11354,6 +11421,7 @@ msgid "sync.account"
 msgstr "账户"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/EntryCategoriesDialog.tsx
 #: app/features/invites/components/RevokeDialog.tsx
 #: app/features/library/components/BulkEditBar.tsx
 #: app/features/library/components/CategoryManagerDialog.tsx
