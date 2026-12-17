@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "Risultati della ricerca"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "Accessibilità"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Tutte le impostazioni"
@@ -10288,6 +10293,16 @@ msgstr "Impossibile salvare le impostazioni."
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "Sezioni Impostazioni"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "Sospendi scorciatoie a tasto singolo"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "Disattiva le scorciatoie che usano un solo carattere, come /, ?, G poi L e le lettere del lettore. Le scorciatoie con Ctrl o Comando continuano a funzionare."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

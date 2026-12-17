@@ -22,6 +22,7 @@ describe('fetchAppSettings', () => {
       contentLanguages: { kind: 'only' as const, tags: ['ja', 'en'] },
       reduceMotion: true,
       reduceTransparency: true,
+      suspendCharacterShortcuts: true,
     };
 
     await upsertAppSettings(db, custom);

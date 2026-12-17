@@ -75,6 +75,10 @@ const appSettingsSchema = z
       reduceTransparency: z
         .boolean({ error: 'reduceTransparency must be boolean.' })
         .default(false),
+      /** Turns off single-character (no-modifier) shortcuts for WCAG 2.1.4. */
+      suspendCharacterShortcuts: z
+        .boolean({ error: 'suspendCharacterShortcuts must be boolean.' })
+        .default(false),
       imageCacheLimitBytes: z
         .number({ error: imageCacheLimitBytesMessage })
         .min(MIN_IMAGE_CACHE_LIMIT_BYTES, { error: imageCacheLimitBytesMessage })
@@ -109,6 +113,7 @@ export const BACKUP_APP_SETTING_KEYS = [
   'contentLanguages',
   'reduceMotion',
   'reduceTransparency',
+  'suspendCharacterShortcuts',
   'locale',
 ] as const satisfies readonly (keyof AppSettings)[];
 
@@ -123,6 +128,7 @@ export function shareableAppSettings(settings: AppSettings): BackupAppSettings {
     contentLanguages: settings.contentLanguages,
     reduceMotion: settings.reduceMotion,
     reduceTransparency: settings.reduceTransparency,
+    suspendCharacterShortcuts: settings.suspendCharacterShortcuts,
     locale: settings.locale,
   };
 }
@@ -211,6 +217,7 @@ export function getDefaultAppSettings(): AppSettings {
     lowMemoryMode: false,
     reduceMotion: false,
     reduceTransparency: false,
+    suspendCharacterShortcuts: false,
     locale: 'system',
     imageCacheLimitBytes: DEFAULT_IMAGE_CACHE_LIMIT_BYTES,
     dnsResolver: 'system',

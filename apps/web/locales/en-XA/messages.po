@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr ""
@@ -10287,6 +10292,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
 msgstr ""
 
 #. js-lingui-explicit-id

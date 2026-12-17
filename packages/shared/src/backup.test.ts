@@ -220,13 +220,18 @@ describe('backup document', () => {
   });
 
   it('accepts and projects shareable app settings in a legacy v3 backup', () => {
-    const appSettings = { ...getDefaultAppSettings(), explicitContent: true };
+    const appSettings = {
+      ...getDefaultAppSettings(),
+      explicitContent: true,
+      suspendCharacterShortcuts: true,
+    };
     const res = validateBackupDocument({ ...legacyV4Backup(), schemaVersion: 3, appSettings });
     expect(res.ok).toBe(true);
     if (!res.ok) {
       throw new Error('expected res.ok to be true');
     }
     expect(res.value.appSettings).toEqual(shareableAppSettings(appSettings));
+    expect(res.value.appSettings?.suspendCharacterShortcuts).toBe(true);
     expect(res.refusedSettings.map((entry) => entry.key)).toEqual(
       expect.arrayContaining([
         'imageCacheLimitBytes',

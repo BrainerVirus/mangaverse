@@ -6,11 +6,13 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getDefaultAppSettings, type AppSettings } from '@app/shared';
+import { activateLocale } from '@/i18n/runtime';
 
 import { AppSettingsPage } from './AppSettingsPage.js';
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await activateLocale('en');
 });
 
 function renderPage(settings: AppSettings = withLanguages(['en'])) {
@@ -300,5 +302,72 @@ describe('AppSettingsPage low-memory mode', () => {
 
     expect(screen.queryByRole('switch', { name: 'Low-memory mode' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Local cache limit')).toBeInTheDocument();
+  });
+});
+
+describe('AppSettingsPage single-key shortcut suspension', () => {
+  it('renders the Accessibility toggle, commits the checked change and wires save feedback and retry', async () => {
+    const user = userEvent.setup();
+    const base = getDefaultAppSettings();
+    const onChange = vi.fn<(next: AppSettings) => void>();
+    const onInteractionEnd = vi.fn<() => void>();
+    const onRetrySave = vi.fn<() => void>();
+    const view = render(
+      <AppSettingsPage
+        settings={base}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+        onInteractionEnd={onInteractionEnd}
+        saveState="error"
+        onRetrySave={onRetrySave}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Accessibility' })).toBeVisible();
+    expect(screen.getByRole('switch', { name: 'Suspend single-key shortcuts' })).not.toBeChecked();
+    expect(
+      screen.getByText(/Turn off shortcuts that use a single character, such as \/, \?/),
+    ).toBeVisible();
+
+    await user.click(screen.getByRole('switch', { name: 'Suspend single-key shortcuts' }));
+    expect(onChange).toHaveBeenCalledWith({ ...base, suspendCharacterShortcuts: true });
+    expect(onInteractionEnd).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByText("Couldn't save").length).toBeGreaterThan(0);
+    await user.click(screen.getAllByRole('button', { name: 'Retry' })[0]!);
+    expect(onRetrySave).toHaveBeenCalledTimes(1);
+
+    const saved = { ...base, suspendCharacterShortcuts: true };
+    view.rerender(
+      <AppSettingsPage
+        settings={saved}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+        onInteractionEnd={onInteractionEnd}
+        saveState="saved"
+        onRetrySave={onRetrySave}
+      />,
+    );
+    expect(screen.getByRole('switch', { name: 'Suspend single-key shortcuts' })).toBeChecked();
+    expect(screen.getAllByText('Saved').length).toBeGreaterThan(0);
+  });
+
+  it('renders the Accessibility toggle and help from the Spanish catalog', async () => {
+    await activateLocale('es');
+    render(
+      <AppSettingsPage
+        settings={getDefaultAppSettings()}
+        isLoading={false}
+        isError={false}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Accesibilidad' })).toBeVisible();
+    expect(
+      screen.getByRole('switch', { name: 'Suspender atajos de una sola tecla' }),
+    ).toBeVisible();
+    expect(screen.getByText(/Desactiva los atajos que usan un solo carácter/)).toBeVisible();
   });
 });

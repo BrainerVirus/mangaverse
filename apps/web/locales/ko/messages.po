@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "검색 결과"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "접근성"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "모든 설정"
@@ -10288,6 +10293,16 @@ msgstr "설정을 저장할 수 없습니다."
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "설정 섹션"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "단일 키 단축키 일시 중지"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "단일 문자를 사용하는 단축키(예: /, ?, G 다음 L, 리더의 문자 키)를 끕니다. Ctrl 또는 Command가 포함된 단축키는 계속 작동합니다."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

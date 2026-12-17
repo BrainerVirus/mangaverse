@@ -1063,6 +1063,7 @@ describe('app settings backup', () => {
       explicitContent: true,
       reduceMotion: true,
       reduceTransparency: true,
+      suspendCharacterShortcuts: true,
       contentLanguages: { kind: 'only' as const, tags: ['en', 'ja'] },
       lowMemoryMode: true,
       imageCacheLimitBytes: 1_048_576_000,
@@ -1080,6 +1081,7 @@ describe('app settings backup', () => {
       contentLanguages: { kind: 'only', tags: ['en', 'ja'] },
       reduceMotion: true,
       reduceTransparency: true,
+      suspendCharacterShortcuts: true,
       locale: 'ja',
     });
     expect(JSON.stringify(doc)).not.toContain('resolver.example');
@@ -1103,6 +1105,7 @@ describe('app settings backup', () => {
       contentLanguages: { kind: 'only', tags: ['en', 'ja'] },
       reduceMotion: true,
       reduceTransparency: true,
+      suspendCharacterShortcuts: true,
       locale: 'ja',
     });
   });
@@ -2507,6 +2510,7 @@ describe('backup v5 cross-version, whitelist and round-trip', () => {
       contentLanguages: { kind: 'all' },
       reduceMotion: false,
       reduceTransparency: false,
+      suspendCharacterShortcuts: false,
       locale: 'system',
     });
     expect(doc.providerSettings).toEqual({

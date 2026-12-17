@@ -10,6 +10,7 @@ describe('settings sync policy', () => {
   it('shares presentation preferences and keeps machine settings device-only', () => {
     expect(appSettingSyncPolicy('explicitContent')).toBe('share');
     expect(appSettingSyncPolicy('contentLanguages')).toBe('share');
+    expect(appSettingSyncPolicy('suspendCharacterShortcuts')).toBe('share');
     expect(appSettingSyncPolicy('imageCacheLimitBytes')).toBe('device');
     expect(appSettingSyncPolicy('lowMemoryMode')).toBe('device');
     expect(appSettingSyncPolicy('dnsResolver')).toBe('device');
@@ -87,6 +88,15 @@ describe('pulled setting field validation', () => {
     expect(checkPulledAppSettingField('imageCacheLimitBytes', null)).toEqual({ ok: false });
     // A malformed shareable scalar must not poison the whole blob on the next read.
     expect(checkPulledAppSettingField('explicitContent', 'yes')).toEqual({ ok: false });
+    expect(checkPulledAppSettingField('suspendCharacterShortcuts', 'yes')).toEqual({ ok: false });
+    expect(checkPulledAppSettingField('suspendCharacterShortcuts', true)).toEqual({
+      ok: true,
+      value: true,
+    });
+    expect(checkPulledAppSettingField('suspendCharacterShortcuts', null)).toEqual({
+      ok: true,
+      value: null,
+    });
     expect(checkPulledAppSettingField('locale', 'not a locale')).toEqual({ ok: false });
     expect(checkPulledAppSettingField('locale', 'pt-BR')).toEqual({
       ok: true,

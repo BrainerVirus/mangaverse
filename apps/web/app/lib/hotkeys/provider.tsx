@@ -10,6 +10,8 @@ interface AppHotkeysProviderProps {
   readonly children: ReactNode;
   /** Pinned platform for tests; production uses the browser detection. */
   readonly platform?: HotkeyPlatform | undefined;
+  /** Suspends document-level character key shortcuts for WCAG 2.1.4. */
+  readonly suspendCharacterKeys?: boolean | undefined;
 }
 
 /**
@@ -23,7 +25,11 @@ interface AppHotkeysProviderProps {
  *   already prevented (such as a dialog's Escape) is never claimed by a
  *   global shortcut.
  */
-export function HotkeysProvider({ children, platform }: AppHotkeysProviderProps) {
+export function HotkeysProvider({
+  children,
+  platform,
+  suspendCharacterKeys,
+}: AppHotkeysProviderProps) {
   const detectedPlatform = useHotkeyPlatform();
   const resolvedPlatform = platform ?? detectedPlatform;
   const defaultOptions = useMemo<HotkeysProviderOptions>(
@@ -35,6 +41,11 @@ export function HotkeysProvider({ children, platform }: AppHotkeysProviderProps)
   );
 
   return (
-    <TanStackHotkeysProvider defaultOptions={defaultOptions}>{children}</TanStackHotkeysProvider>
+    <TanStackHotkeysProvider
+      defaultOptions={defaultOptions}
+      {...(suspendCharacterKeys !== undefined ? { suspendCharacterKeys } : {})}
+    >
+      {children}
+    </TanStackHotkeysProvider>
   );
 }

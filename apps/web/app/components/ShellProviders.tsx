@@ -25,7 +25,8 @@ import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
 import type { ShellNavigationTarget } from '../lib/shell-shortcuts.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
-import { HotkeysProvider, type HotkeyPlatform } from '../lib/hotkeys/index.js';
+import type { HotkeyPlatform } from '../lib/hotkeys/index.js';
+import { ShellHotkeysProvider } from '../providers/shell-hotkeys-provider.js';
 import { useShellHotkeys } from './shell/use-shell-hotkeys.js';
 
 /**
@@ -206,11 +207,11 @@ export function ShellProviders({
                 <LocaleBridge initial={initialLocale} />
                 <LocalDataPrefetch />
                 <Toaster />
-                <HotkeysProvider platform={hotkeyPlatform}>
+                <ShellHotkeysProvider platform={hotkeyPlatform}>
                   <ShellRoutes initialOnboardingCookie={initialOnboardingCookie}>
                     {children}
                   </ShellRoutes>
-                </HotkeysProvider>
+                </ShellHotkeysProvider>
               </ThemeProvider>
             </PlatformProvider>
           </DownloadsProvider>
