@@ -11347,7 +11347,7 @@ msgstr "オフラインで閲覧可能"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.readyOffline.partial"
-msgstr "{partialTitles, plural, one {# 一部} other {# 一部}}"
+msgstr "{partialTitles, plural, one {# 件が一部オフライン} other {# 件が一部オフライン}}"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx

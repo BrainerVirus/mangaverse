@@ -11347,7 +11347,7 @@ msgstr "오프라인 준비 완료"
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.readyOffline.partial"
-msgstr "{partialTitles, plural, one {#개 부분 오프라인} other {#개 부분 오프라인}}"
+msgstr "{partialTitles, plural, one {#개가 부분 오프라인} other {#개가 부분 오프라인}}"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
