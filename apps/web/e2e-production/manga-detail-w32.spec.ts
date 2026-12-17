@@ -128,6 +128,45 @@ test('Given a chapter row, When tabbing through it, Then exactly two tab stops: 
   await expect(open).toBeFocused();
 });
 
+test('Given a chapter row, When it is right-clicked or Shift+F10 is pressed, Then the same overflow menu opens without opening the chapter', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await gotoDetail(page);
+  await page.getByRole('tab', { name: 'Chapters' }).click();
+
+  const firstRow = page.locator('ol[aria-label="Chapters"] > li').first();
+  const open = firstRow.getByRole('button', { name: /^Open / });
+  const overflow = firstRow.getByRole('button', { name: /^More actions for chapter/ });
+
+  await overflow.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).toBeVisible();
+  const overflowItems = await menu.getByRole('menuitem').allTextContents();
+  expect(overflowItems.length).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  await open.click({ button: 'right' });
+  await expect(menu).toBeVisible();
+  expect(await menu.getByRole('menuitem').allTextContents()).toEqual(overflowItems);
+  await expect(page).toHaveURL(/\/manga\//);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  await open.focus();
+  await expect(open).toBeFocused();
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  expect(await menu.getByRole('menuitem').allTextContents()).toEqual(overflowItems);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
+});
+
 test('Given a card on Discover, When it is tapped, Then its cover morphs into the detail hero cover (frame-sampled)', async ({
   page,
   quickOnboarding,
