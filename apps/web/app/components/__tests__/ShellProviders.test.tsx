@@ -7,6 +7,7 @@ import { ShellProviders } from '../ShellProviders.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
 import { useShortcutsHelpStore } from '@/stores/useShortcutsHelpStore';
+import { useQuickLookStore } from '@/stores/useQuickLookStore';
 import { HotkeyManager } from '../../lib/hotkeys/index.js';
 
 const routerMock = vi.hoisted(() => ({
@@ -93,6 +94,7 @@ describe('ShellProviders', () => {
   beforeEach(() => {
     useCommandPaletteStore.setState({ isOpen: false, query: '' });
     useShortcutsHelpStore.setState({ isOpen: false, pending: false });
+    useQuickLookStore.setState({ target: null });
     useLayoutStore.setState({ deviceLayout: 'desktop', navSheetOpen: false });
     routerMock.pathname = '/library';
     routerMock.navigate.mockReset();
@@ -345,5 +347,24 @@ describe('ShellProviders', () => {
     fireEvent.keyDown(field, { key: 'Escape' });
     await waitFor(() => expect(useCommandPaletteStore.getState().isOpen).toBe(false));
     expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+  });
+
+  it('Given Quick Look is open, When the route changes, Then the preview closes so Back never reopens it', async () => {
+    await renderShell();
+    act(() => {
+      useQuickLookStore.getState().open({ mangaId: 'manga-one' as never });
+    });
+    expect(useQuickLookStore.getState().target).not.toBeNull();
+
+    routerMock.pathname = '/search';
+    await act(async () => {
+      root.render(
+        <ShellProviders hotkeyPlatform="mac">
+          <div>Search</div>
+        </ShellProviders>,
+      );
+    });
+    expect(useQuickLookStore.getState().target).toBeNull();
+    routerMock.pathname = '/library';
   });
 });

@@ -230,7 +230,13 @@ function QuickLookSession({
           </SheetDescription>
         </SheetHeader>
         <div data-testid="quick-look-sheet" className="min-h-0 flex-1 overflow-y-auto">
-          {preview}
+          <div
+            key={target.mangaId}
+            data-testid="quick-look-preview"
+            className={PREVIEW_CROSSFADE_CLASS}
+          >
+            {preview}
+          </div>
         </div>
       </SheetContent>
     </Sheet>

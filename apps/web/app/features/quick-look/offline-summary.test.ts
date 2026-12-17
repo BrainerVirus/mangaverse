@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import type { Chapter, ChapterId } from '@app/shared';
+import type { ChapterDownloadState } from '@/features/downloads/types.js';
+import { summarizeOffline } from './offline-summary.js';
+
+const chapter = (id: string): Chapter => ({
+  id: id as ChapterId,
+  mangaId: 'm1' as never,
+  title: `Chapter ${id}`,
+  index: Number(id.replace(/\D/g, '')) || 1,
+  pages: [],
+});
+
+const download = (
+  chapterId: string,
+  status: ChapterDownloadState['status'],
+): ChapterDownloadState => ({
+  chapterId: chapterId as ChapterId,
+  status,
+  pageCount: 10,
+  completedPages: status === 'complete' ? 10 : status === 'partial' ? 4 : 0,
+  failedPages: status === 'partial' ? 6 : status === 'failed' ? 10 : 0,
+});
+
+describe('summarizeOffline', () => {
+  const chapters = [chapter('c1'), chapter('c2'), chapter('c3'), chapter('c4')];
+
+  it('returns unavailable when the title has no chapters', () => {
+    expect(summarizeOffline([], [download('c1', 'complete')])).toEqual({
+      state: 'unavailable',
+      offlineChapters: 0,
+      totalChapters: 0,
+      failedChapters: 0,
+    });
+  });
+
+  it('returns none when there are no downloads or only non-offline rows', () => {
+    expect(summarizeOffline(chapters, undefined)).toEqual({
+      state: 'none',
+      offlineChapters: 0,
+      totalChapters: 4,
+      failedChapters: 0,
+    });
+    const summary = summarizeOffline(chapters, [
+      download('c1', 'queued'),
+      download('c2', 'downloading'),
+      download('c3', 'cancelled'),
+    ]);
+    expect(summary).toEqual({
+      state: 'none',
+      offlineChapters: 0,
+      totalChapters: 4,
+      failedChapters: 0,
+    });
+  });
+
+  it('counts complete and partial chapters and reports failed rows separately', () => {
+    const summary = summarizeOffline(chapters, [
+      download('c1', 'complete'),
+      download('c2', 'partial'),
+      download('c3', 'failed'),
+      download('c4', 'queued'),
+    ]);
+    expect(summary).toEqual({
+      state: 'partial',
+      offlineChapters: 2,
+      totalChapters: 4,
+      failedChapters: 1,
+    });
+  });
+
+  it('counts duplicate rows once and reports complete when every chapter is offline', () => {
+    const summary = summarizeOffline(chapters, [
+      download('c1', 'complete'),
+      download('c1', 'complete'),
+      download('c2', 'partial'),
+      download('c3', 'complete'),
+      download('c4', 'complete'),
+      download('c4', 'complete'),
+    ]);
+    expect(summary).toEqual({
+      state: 'complete',
+      offlineChapters: 4,
+      totalChapters: 4,
+      failedChapters: 0,
+    });
+  });
+
+  it('ignores download rows for chapters outside the title chapter list', () => {
+    const summary = summarizeOffline(
+      [chapter('c1')],
+      [download('c1', 'complete'), download('c2', 'complete')],
+    );
+    expect(summary.state).toBe('complete');
+    expect(summary.offlineChapters).toBe(1);
+  });
+});
