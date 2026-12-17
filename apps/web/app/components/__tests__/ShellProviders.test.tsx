@@ -111,7 +111,7 @@ describe('ShellProviders', () => {
 
   it('renders children without crashing for a returning browser', () => {
     const html = renderToString(
-      <ShellProviders initialOnboardingCookie="done">
+      <ShellProviders hotkeyPlatform="mac" initialOnboardingCookie="done">
         <div>Hello</div>
       </ShellProviders>,
     );
@@ -120,7 +120,7 @@ describe('ShellProviders', () => {
 
   it('server-renders the welcome surface for a first visit', () => {
     const html = renderToString(
-      <ShellProviders initialOnboardingCookie={null}>
+      <ShellProviders hotkeyPlatform="mac" initialOnboardingCookie={null}>
         <div>Hello</div>
       </ShellProviders>,
     );
@@ -131,14 +131,14 @@ describe('ShellProviders', () => {
   it('opens the command palette on Cmd+K', async () => {
     await act(async () => {
       root.render(
-        <ShellProviders>
+        <ShellProviders hotkeyPlatform="mac">
           <div>Hello</div>
         </ShellProviders>,
       );
     });
 
     await act(async () => {
-      window.dispatchEvent(
+      document.body.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }),
       );
     });
@@ -154,7 +154,7 @@ describe('ShellProviders', () => {
       ...init,
     });
     await act(async () => {
-      window.dispatchEvent(event);
+      document.body.dispatchEvent(event);
     });
     return event;
   };
@@ -162,7 +162,7 @@ describe('ShellProviders', () => {
   const renderShell = async () => {
     await act(async () => {
       root.render(
-        <ShellProviders>
+        <ShellProviders hotkeyPlatform="mac">
           <div>Hello</div>
         </ShellProviders>,
       );
@@ -178,7 +178,7 @@ describe('ShellProviders', () => {
       cancelable: true,
     });
     await act(async () => {
-      window.dispatchEvent(event);
+      document.body.dispatchEvent(event);
     });
     return event;
   };
@@ -186,7 +186,7 @@ describe('ShellProviders', () => {
   it('closes the open palette on a second Cmd+K and clears its query', async () => {
     await act(async () => {
       root.render(
-        <ShellProviders>
+        <ShellProviders hotkeyPlatform="mac">
           <div>Hello</div>
         </ShellProviders>,
       );
@@ -205,7 +205,7 @@ describe('ShellProviders', () => {
   it('leaves Cmd+K alone on a phone layout, where no palette is drawn, so nothing opens later on widening', async () => {
     await act(async () => {
       root.render(
-        <ShellProviders>
+        <ShellProviders hotkeyPlatform="mac">
           <div>Hello</div>
         </ShellProviders>,
       );

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import { useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
@@ -22,15 +22,11 @@ import { useProviderFailureDetails } from '../lib/provider-failure-details.js';
 import { AppLayout } from '../layouts/AppLayout.js';
 import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
-import {
-  createShellShortcutHandler,
-  isModalDialogOpen,
-  isShellShortcutEventBlocked,
-} from '../lib/shell-shortcuts.js';
-import { useLayoutStore } from '../stores/useLayoutStore.js';
+import type { ShellNavigationTarget } from '../lib/shell-shortcuts.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
-import { HotkeysProvider } from '../lib/hotkeys/index.js';
+import { HotkeysProvider, type HotkeyPlatform } from '../lib/hotkeys/index.js';
+import { useShellHotkeys } from './shell/use-shell-hotkeys.js';
 
 /**
  * The palette and the failure-details sheet are overlays nobody sees on first
@@ -97,70 +93,49 @@ interface ShellProvidersProps {
   initialLocale?: string;
   children: ReactNode;
   detectFn?: (() => PlatformCapabilities) | undefined;
+  /** Pinned hotkey platform for tests; production uses browser detection. */
+  hotkeyPlatform?: HotkeyPlatform | undefined;
   /** Server-read routing hint; `null` means first visit or unreadable cookies. */
   initialOnboardingCookie?: OnboardingCookie | null;
 }
 
+function ShellHotkeyBindings({
+  runtime,
+  pathname,
+  navigate,
+}: {
+  readonly runtime: ReturnType<typeof usePlatform>['runtime'];
+  readonly pathname: string;
+  readonly navigate: (to: ShellNavigationTarget) => void;
+}) {
+  useShellHotkeys({ runtime, pathname, navigate });
+  return null;
+}
+
 /**
  * The global shell shortcuts: Cmd/Ctrl+K for the palette, then `/` search, `G` then
- * L/D/S navigation, and `?` shortcut help through the pure shell handler. The
- * listener reads the stores at the moment of the press, so opening the palette
- * never re-binds it; it only re-binds on a route or runtime change.
+ * L/D/S navigation, and `?` shortcut help, registered through TanStack Hotkeys.
+ * The hook reads the stores at the moment of the press, so opening the palette
+ * never re-binds it; the keyed bindings only re-register on a route or runtime change.
  */
 function KeyboardShortcuts() {
   const { runtime } = usePlatform();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
 
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: a global Cmd/Ctrl+K and shell sequence shortcuts are a window-level external-system subscription that must outlive any single input.
-  useEffect(() => {
-    const shortcuts = createShellShortcutHandler({
-      navigate: (to) => {
+  return (
+    <ShellHotkeyBindings
+      key={`${runtime}:${pathname}`}
+      runtime={runtime}
+      pathname={pathname}
+      navigate={(to) => {
         if (to === '/library') void navigate({ to: '/library' });
         else if (to === '/discover') void navigate({ to: '/discover' });
         else if (to === '/settings') void navigate({ to: '/settings' });
         else void navigate({ to: '/search' });
-      },
-      focusSearch: () => {
-        const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
-        if (input === null) return false;
-        input.focus();
-        return true;
-      },
-      openShortcutsHelp: () => useShortcutsHelpStore.getState().open(),
-    });
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (isShellShortcutEventBlocked(e)) return;
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        // The palette only exists where `CommandPalette` draws it (the tablet and desktop layouts or the
-        // Electron app). Elsewhere the press must not arm a hidden `isOpen` that pops the
-        // palette later, when the window widens, nor swallow the key from a focused field.
-        const paletteShown =
-          runtime === 'electron' || useLayoutStore.getState().deviceLayout !== 'mobile';
-        const palette = useCommandPaletteStore.getState();
-        if (!paletteShown && !palette.isOpen) return;
-
-        e.preventDefault();
-        if (palette.isOpen) {
-          palette.close();
-        } else {
-          palette.open();
-        }
-        return;
-      }
-      const modalOpen = useLayoutStore.getState().navSheetOpen || isModalDialogOpen();
-      shortcuts.handleKeyDown(e, {
-        pathname,
-        paletteOpen: useCommandPaletteStore.getState().isOpen,
-        modalOpen,
-        target: e.target,
-      });
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [runtime, pathname, navigate]);
-
-  return null;
+      }}
+    />
+  );
 }
 
 /**
@@ -216,6 +191,7 @@ export function ShellProviders({
   initialLocale = 'system',
   children,
   detectFn,
+  hotkeyPlatform,
   initialOnboardingCookie = null,
 }: ShellProvidersProps) {
   return (
@@ -230,7 +206,7 @@ export function ShellProviders({
                 <LocaleBridge initial={initialLocale} />
                 <LocalDataPrefetch />
                 <Toaster />
-                <HotkeysProvider>
+                <HotkeysProvider platform={hotkeyPlatform}>
                   <ShellRoutes initialOnboardingCookie={initialOnboardingCookie}>
                     {children}
                   </ShellRoutes>
