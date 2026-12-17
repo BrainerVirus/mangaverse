@@ -106,6 +106,33 @@ export interface LibraryPageProps {
   quickLookHost?: ReactNode;
 }
 
+function LibraryHeaderActions({
+  showSelect,
+  onOpenActivity,
+  onToggleSelection,
+  selectDisabled,
+}: {
+  readonly showSelect: boolean;
+  readonly onOpenActivity: (() => void) | undefined;
+  readonly onToggleSelection: () => void;
+  readonly selectDisabled: boolean;
+}) {
+  const { t } = useLingui();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {onOpenActivity === undefined ? null : (
+        <Button type="button" variant="ghost" size="sm" onClick={onOpenActivity}>
+          <Activity aria-hidden className="size-4" />
+          {t({ id: 'library.activity', message: 'Activity' })}
+        </Button>
+      )}
+      {showSelect ? (
+        <SelectTitlesButton onClick={onToggleSelection} disabled={selectDisabled} />
+      ) : null}
+    </div>
+  );
+}
+
 function collectProviders(items: readonly LibraryItem[]): ProviderId[] {
   const providers = new Set<ProviderId>();
   for (const item of items) {
@@ -642,20 +669,12 @@ function LocalizedLibraryPage({
             (itemCount > 0 || isLoading || onOpenActivity !== undefined)
               ? {
                   actions: (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {onOpenActivity === undefined ? null : (
-                        <Button type="button" variant="ghost" size="sm" onClick={onOpenActivity}>
-                          <Activity aria-hidden className="size-4" />
-                          {t({ id: 'library.activity', message: 'Activity' })}
-                        </Button>
-                      )}
-                      {itemCount > 0 || isLoading ? (
-                        <SelectTitlesButton
-                          onClick={toggleSelectionMode}
-                          disabled={itemCount === 0}
-                        />
-                      ) : null}
-                    </div>
+                    <LibraryHeaderActions
+                      showSelect={itemCount > 0 || isLoading}
+                      onOpenActivity={onOpenActivity}
+                      onToggleSelection={toggleSelectionMode}
+                      selectDisabled={itemCount === 0}
+                    />
                   ),
                 }
               : {})}

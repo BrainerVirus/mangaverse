@@ -448,7 +448,7 @@ describe('backup restore apply optional fields', () => {
     );
     const doc = await exportBackupDocumentV1(source.db, METADATA);
     expect(doc.appSettings).not.toHaveProperty('readingRecapEnabled');
-    expect(doc.appSettings.explicitContent).toBe(true);
+    expect(doc.appSettings?.explicitContent).toBe(true);
 
     const target = await createSqlJsHarness();
     target.raw.run(

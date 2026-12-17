@@ -1,6 +1,7 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Sparkles, ShieldCheck } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
   Badge,
   Button,
@@ -20,7 +21,7 @@ import { ErrorState } from '@/components/LocalizedStates';
 import { formatters } from '@/i18n/formatters';
 import type { ReadingRecapPeriod, ReadingRecapStats } from '@app/shared';
 
-export type ActivityRecapStatus = 'idle' | 'loading' | 'error' | 'ready';
+type ActivityRecapStatus = 'idle' | 'loading' | 'error' | 'ready';
 
 export interface ActivityPageProps {
   readonly enabled: boolean;
@@ -35,6 +36,35 @@ export interface ActivityPageProps {
   readonly recapStatus: ActivityRecapStatus;
   readonly onRetryRecap?: () => void;
   readonly onBack: () => void;
+}
+
+function ActivityFrame({
+  children,
+  onBack,
+}: {
+  readonly children: ReactNode;
+  readonly onBack: () => void;
+}) {
+  const { t } = useLingui();
+  const title = t({ id: 'activity.title', message: 'Activity' });
+  return (
+    <PageContainer variant="read">
+      <section aria-label={title} className="flex flex-col gap-6">
+        <PageHeader
+          title={title}
+          description={t({
+            id: 'activity.description',
+            message: "A private recap of what you've been reading.",
+          })}
+          back={{
+            label: t({ id: 'activity.back', message: 'Library' }),
+            onClick: onBack,
+          }}
+        />
+        {children}
+      </section>
+    </PageContainer>
+  );
 }
 
 function RecapLoadingCard() {
@@ -158,8 +188,157 @@ function RecapCard({
   );
 }
 
+function RecapEmptyCard({ period }: { readonly period: ReadingRecapPeriod }) {
+  const { t } = useLingui();
+  const title =
+    period === 'week'
+      ? t({ id: 'activity.empty.weekTitle', message: 'Nothing read this week yet' })
+      : t({ id: 'activity.empty.monthTitle', message: 'Nothing read this month yet' });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle level={2} size="heading">
+          {title}
+        </CardTitle>
+        <CardDescription>
+          {t({
+            id: 'activity.empty.description',
+            message: 'Open a chapter and your recap will start filling in here.',
+          })}
+        </CardDescription>
+      </CardHeader>
+    </Card>
+  );
+}
+
+function OptInCard({
+  toggling,
+  onSetEnabled,
+}: {
+  readonly toggling: boolean;
+  readonly onSetEnabled: (enabled: boolean) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle level={2} size="heading">
+          {t({ id: 'activity.optIn.title', message: 'Turn on your reading recap' })}
+        </CardTitle>
+        <CardDescription>
+          {t({
+            id: 'activity.optIn.description',
+            message:
+              "See the chapters you've read, the series you've read, and the titles you've added to your library this week or month.",
+          })}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <p className="type-body text-muted-foreground">
+          {t({
+            id: 'activity.optIn.privacy',
+            message:
+              'Your recap uses only your local reading history and stays on this device. Nothing is sent anywhere.',
+          })}
+        </p>
+        <div>
+          <Button type="button" onClick={() => onSetEnabled(true)} disabled={toggling}>
+            <Sparkles aria-hidden className="size-4" />
+            {t({ id: 'activity.optIn.enable', message: 'Enable recap' })}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function hasAnyActivity(stats: ReadingRecapStats): boolean {
   return stats.chaptersRead > 0 || stats.seriesRead > 0 || stats.newTitles > 0;
+}
+
+function RecapBody({
+  period,
+  recap,
+  recapStatus,
+  onRetryRecap,
+}: {
+  readonly period: ReadingRecapPeriod;
+  readonly recap: ReadingRecapStats | undefined;
+  readonly recapStatus: ActivityRecapStatus;
+  readonly onRetryRecap?: () => void;
+}) {
+  const { t } = useLingui();
+  if (recapStatus === 'loading') return <RecapLoadingCard />;
+  if (recapStatus === 'error') {
+    return (
+      <ErrorState
+        title={t({
+          id: 'activity.loadErrorTitle',
+          message: 'Could not load your activity',
+        })}
+        message={t({
+          id: 'activity.loadErrorMessage',
+          message: 'Local reading history failed to load. Try again in a moment.',
+        })}
+        {...(onRetryRecap === undefined ? {} : { onRetry: onRetryRecap })}
+      />
+    );
+  }
+  if (recap !== undefined && hasAnyActivity(recap)) {
+    return <RecapCard period={period} stats={recap} />;
+  }
+  return <RecapEmptyCard period={period} />;
+}
+
+function EnabledRecap({
+  period,
+  onPeriodChange,
+  recap,
+  recapStatus,
+  onRetryRecap,
+  toggling,
+  onSetEnabled,
+}: {
+  readonly period: ReadingRecapPeriod;
+  readonly onPeriodChange: (period: ReadingRecapPeriod) => void;
+  readonly recap: ReadingRecapStats | undefined;
+  readonly recapStatus: ActivityRecapStatus;
+  readonly onRetryRecap?: () => void;
+  readonly toggling: boolean;
+  readonly onSetEnabled: (enabled: boolean) => void;
+}) {
+  const { t } = useLingui();
+  const periodOptions: readonly { value: ReadingRecapPeriod; label: string }[] = [
+    { value: 'week', label: t({ id: 'activity.period.week', message: 'This week' }) },
+    { value: 'month', label: t({ id: 'activity.period.month', message: 'This month' }) },
+  ];
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedControl<ReadingRecapPeriod>
+          label={t({ id: 'activity.period.label', message: 'Recap period' })}
+          value={period}
+          options={periodOptions}
+          onChange={onPeriodChange}
+        />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => onSetEnabled(false)}
+          disabled={toggling}
+        >
+          {t({ id: 'activity.turnOff', message: 'Turn off recap' })}
+        </Button>
+      </div>
+      <RecapBody
+        period={period}
+        recap={recap}
+        recapStatus={recapStatus}
+        {...(onRetryRecap === undefined ? {} : { onRetryRecap })}
+      />
+    </>
+  );
 }
 
 export function ActivityPage({
@@ -177,147 +356,48 @@ export function ActivityPage({
   onBack,
 }: ActivityPageProps) {
   const { t } = useLingui();
-  const title = t({ id: 'activity.title', message: 'Activity' });
-  const description = t({
-    id: 'activity.description',
-    message: "A private recap of what you've been reading.",
-  });
-  const periodOptions: readonly { value: ReadingRecapPeriod; label: string }[] = [
-    { value: 'week', label: t({ id: 'activity.period.week', message: 'This week' }) },
-    { value: 'month', label: t({ id: 'activity.period.month', message: 'This month' }) },
-  ];
-
-  return (
-    <PageContainer variant="read">
-      <section aria-label={title} className="flex flex-col gap-6">
-        <PageHeader
-          title={title}
-          description={description}
-          back={{
-            label: t({ id: 'activity.back', message: 'Library' }),
-            onClick: onBack,
-          }}
+  if (settingsLoading) {
+    return (
+      <ActivityFrame onBack={onBack}>
+        <LoadingState type="sections" count={2} />
+      </ActivityFrame>
+    );
+  }
+  if (settingsError) {
+    return (
+      <ActivityFrame onBack={onBack}>
+        <ErrorState
+          title={t({
+            id: 'activity.settingsErrorTitle',
+            message: 'Could not load Activity settings',
+          })}
+          message={t({
+            id: 'activity.settingsErrorMessage',
+            message: 'Local settings failed to load. Try again in a moment.',
+          })}
+          {...(onRetrySettings === undefined ? {} : { onRetry: onRetrySettings })}
         />
-
-        {settingsLoading ? <LoadingState type="sections" count={2} /> : null}
-
-        {!settingsLoading && settingsError ? (
-          <ErrorState
-            title={t({
-              id: 'activity.settingsErrorTitle',
-              message: 'Could not load Activity settings',
-            })}
-            message={t({
-              id: 'activity.settingsErrorMessage',
-              message: 'Local settings failed to load. Try again in a moment.',
-            })}
-            {...(onRetrySettings === undefined ? {} : { onRetry: onRetrySettings })}
-          />
-        ) : null}
-
-        {!settingsLoading && !settingsError && !enabled ? (
-          <Card>
-            <CardHeader>
-              <CardTitle level={2} size="heading">
-                {t({ id: 'activity.optIn.title', message: 'Turn on your reading recap' })}
-              </CardTitle>
-              <CardDescription>
-                {t({
-                  id: 'activity.optIn.description',
-                  message:
-                    "See the chapters you've read, the series you've read, and the titles you've added to your library this week or month.",
-                })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <p className="type-body text-muted-foreground">
-                {t({
-                  id: 'activity.optIn.privacy',
-                  message:
-                    'Your recap uses only your local reading history and stays on this device. Nothing is sent anywhere.',
-                })}
-              </p>
-              <div>
-                <Button type="button" onClick={() => onSetEnabled(true)} disabled={toggling}>
-                  <Sparkles aria-hidden className="size-4" />
-                  {t({ id: 'activity.optIn.enable', message: 'Enable recap' })}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
-
-        {!settingsLoading && !settingsError && enabled ? (
-          <>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <SegmentedControl<ReadingRecapPeriod>
-                label={t({ id: 'activity.period.label', message: 'Recap period' })}
-                value={period}
-                options={periodOptions}
-                onChange={onPeriodChange}
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => onSetEnabled(false)}
-                disabled={toggling}
-              >
-                {t({ id: 'activity.turnOff', message: 'Turn off recap' })}
-              </Button>
-            </div>
-
-            {recapStatus === 'loading' ? <RecapLoadingCard /> : null}
-
-            {recapStatus === 'error' ? (
-              <ErrorState
-                title={t({
-                  id: 'activity.loadErrorTitle',
-                  message: 'Could not load your activity',
-                })}
-                message={t({
-                  id: 'activity.loadErrorMessage',
-                  message: 'Local reading history failed to load. Try again in a moment.',
-                })}
-                {...(onRetryRecap === undefined ? {} : { onRetry: onRetryRecap })}
-              />
-            ) : null}
-
-            {recapStatus !== 'loading' &&
-            recapStatus !== 'error' &&
-            recap !== undefined &&
-            hasAnyActivity(recap) ? (
-              <RecapCard period={period} stats={recap} />
-            ) : null}
-
-            {recapStatus !== 'loading' &&
-            recapStatus !== 'error' &&
-            (recap === undefined || !hasAnyActivity(recap)) ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle level={2} size="heading">
-                    {period === 'week'
-                      ? t({
-                          id: 'activity.empty.weekTitle',
-                          message: 'Nothing read this week yet',
-                        })
-                      : t({
-                          id: 'activity.empty.monthTitle',
-                          message: 'Nothing read this month yet',
-                        })}
-                  </CardTitle>
-                  <CardDescription>
-                    {t({
-                      id: 'activity.empty.description',
-                      message: 'Open a chapter and your recap will start filling in here.',
-                    })}
-                  </CardDescription>
-                </CardHeader>
-              </Card>
-            ) : null}
-          </>
-        ) : null}
-      </section>
-    </PageContainer>
+      </ActivityFrame>
+    );
+  }
+  if (!enabled) {
+    return (
+      <ActivityFrame onBack={onBack}>
+        <OptInCard toggling={toggling} onSetEnabled={onSetEnabled} />
+      </ActivityFrame>
+    );
+  }
+  return (
+    <ActivityFrame onBack={onBack}>
+      <EnabledRecap
+        period={period}
+        onPeriodChange={onPeriodChange}
+        recap={recap}
+        recapStatus={recapStatus}
+        {...(onRetryRecap === undefined ? {} : { onRetryRecap })}
+        toggling={toggling}
+        onSetEnabled={onSetEnabled}
+      />
+    </ActivityFrame>
   );
 }

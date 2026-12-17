@@ -120,6 +120,32 @@ describe('LibraryPage', () => {
     expect(screen.getByRole('region', { name: 'Library' })).toBeInTheDocument();
   });
 
+  it('Given the Activity action callback, When it is clicked, Then it opens Library → Activity', async () => {
+    const user = userEvent.setup();
+    const onOpenActivity = vi.fn<() => void>();
+    render(
+      <LibraryPage
+        data={{
+          items: [createItem('one', 'Title 1')],
+          total: 1,
+          categories: [],
+          viewState: DEFAULT_LIBRARY_VIEW_STATE,
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        onOpenActivity={onOpenActivity}
+      />,
+    );
+
+    const activity = screen.getByRole('button', { name: 'Activity' });
+    await user.click(activity);
+    expect(onOpenActivity).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Select titles' })).toBeInTheDocument();
+  });
+
   it('Given an empty library with no filters, Then only the empty state shows, with no toolbar', () => {
     render(
       <LibraryPage
