@@ -163,7 +163,7 @@ function hasDialog(): boolean {
 
 function pressKey(key: string, init: KeyboardEventInit = {}) {
   act(() => {
-    window.dispatchEvent(
+    document.body.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
     );
   });

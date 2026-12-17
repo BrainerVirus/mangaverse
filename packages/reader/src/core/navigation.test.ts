@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { toChapterPageId } from '@app/shared';
-import type { KeyboardShortcut } from '@app/shared';
 import {
   resolveNavigationAction,
   applyNavigationAction,
-  resolveKeyboardAction,
+  builtinKeyboardShortcuts,
   resolveWheelAction,
 } from './navigation';
 import type { ReaderEngineSettings, ReaderPage, ReaderState, ZoomStateSummary } from './types';
@@ -85,10 +84,10 @@ describe('resolveNavigationAction', () => {
     'keeps logical next/previous independent of %s input mapping',
     (readingMode) => {
       const state = makeState({ activePageIndex: 1, settings: { readingMode } });
-      const key = readingMode === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-      expect(
-        resolveNavigationAction(state, resolveKeyboardAction({ key }, state.settings)),
-      ).toEqual({ type: 'goToPage', pageIndex: 2 });
+      expect(resolveNavigationAction(state, { type: 'nextPage' })).toEqual({
+        type: 'goToPage',
+        pageIndex: 2,
+      });
       expect(resolveNavigationAction(state, { type: 'prevPage' })).toEqual({
         type: 'goToPage',
         pageIndex: 0,
@@ -173,100 +172,36 @@ describe('applyNavigationAction', () => {
   });
 });
 
-describe('resolveKeyboardAction', () => {
-  it('should return nextPage for ArrowRight in LTR', () => {
-    const action = resolveKeyboardAction({ key: 'ArrowRight' }, defaultSettings);
+describe('builtinKeyboardShortcuts', () => {
+  function actionsByKey(settings: ReaderEngineSettings): Readonly<Record<string, string>> {
+    return Object.fromEntries(
+      builtinKeyboardShortcuts(settings).map((shortcut) => [shortcut.key, shortcut.action]),
+    );
+  }
 
-    expect(action.type).toBe('nextPage');
+  it('maps the direction-aware arrows and the wider built-in fallbacks in LTR', () => {
+    expect(actionsByKey(defaultSettings)).toEqual({
+      ArrowRight: 'nextPage',
+      ArrowLeft: 'prevPage',
+      ArrowDown: 'nextPage',
+      PageDown: 'nextPage',
+      ArrowUp: 'prevPage',
+      PageUp: 'prevPage',
+      Home: 'firstPage',
+      End: 'lastPage',
+      Space: 'nextPage',
+    });
   });
 
-  it('should return prevPage for ArrowLeft in LTR', () => {
-    const action = resolveKeyboardAction({ key: 'ArrowLeft' }, defaultSettings);
-
-    expect(action.type).toBe('prevPage');
-  });
-
-  it('should invert for RTL', () => {
+  it('inverts the arrows for RTL without changing the wider fallbacks', () => {
     const rtlSettings = { ...defaultSettings, readingMode: 'rtl' as const };
-    const action = resolveKeyboardAction({ key: 'ArrowRight' }, rtlSettings);
-
-    expect(action.type).toBe('prevPage');
+    const actions = actionsByKey(rtlSettings);
+    expect(actions['ArrowLeft']).toBe('nextPage');
+    expect(actions['ArrowRight']).toBe('prevPage');
+    expect(actions['PageDown']).toBe('nextPage');
+    expect(actions['PageUp']).toBe('prevPage');
   });
 
-  it('should handle PageDown as nextPage', () => {
-    const action = resolveKeyboardAction({ key: 'PageDown' }, defaultSettings);
-
-    expect(action.type).toBe('nextPage');
-  });
-
-  it('should handle PageUp as prevPage', () => {
-    const action = resolveKeyboardAction({ key: 'PageUp' }, defaultSettings);
-
-    expect(action.type).toBe('prevPage');
-  });
-
-  it('should handle Home as firstPage', () => {
-    const action = resolveKeyboardAction({ key: 'Home' }, defaultSettings);
-
-    expect(action.type).toBe('firstPage');
-  });
-
-  it('should handle End as lastPage', () => {
-    const action = resolveKeyboardAction({ key: 'End' }, defaultSettings);
-
-    expect(action.type).toBe('lastPage');
-  });
-
-  it('should return none for unhandled keys', () => {
-    const action = resolveKeyboardAction({ key: 'a' }, defaultSettings);
-
-    expect(action.type).toBe('none');
-  });
-});
-
-describe('resolveKeyboardAction with saved shortcuts', () => {
-  it('Given no saved bindings, When the displayed chapter shortcuts are pressed, Then they apply', () => {
-    expect(resolveKeyboardAction({ key: 'ArrowRight', shiftKey: true }, defaultSettings).type).toBe(
-      'nextChapter',
-    );
-    expect(resolveKeyboardAction({ key: 'h' }, defaultSettings).type).toBe('toggleChrome');
-  });
-
-  it('Given a saved key, When pressed, Then it resolves the bound action', () => {
-    const settings = {
-      ...defaultSettings,
-      keyboardShortcuts: [{ action: 'nextPage' as const, key: 'n' }],
-    };
-    expect(resolveKeyboardAction({ key: 'n' }, settings).type).toBe('nextPage');
-  });
-
-  it('Given a saved binding on a built-in key, When pressed, Then the saved action wins', () => {
-    const settings = {
-      ...defaultSettings,
-      keyboardShortcuts: [{ action: 'prevPage' as const, key: 'ArrowRight' }],
-    };
-    expect(resolveKeyboardAction({ key: 'ArrowRight' }, settings).type).toBe('prevPage');
-  });
-
-  it('Given a modifier binding, When pressed without the modifier, Then it does not fire', () => {
-    const settings = {
-      ...defaultSettings,
-      keyboardShortcuts: [
-        { action: 'toggleChrome', key: 'h', modifiers: ['Shift'] },
-      ] as KeyboardShortcut[],
-    };
-    expect(resolveKeyboardAction({ key: 'h' }, settings).type).toBe('none');
-    expect(resolveKeyboardAction({ key: 'h', shiftKey: true }, settings).type).toBe('toggleChrome');
-  });
-
-  it('Given a modified key with no binding, When pressed, Then the reader ignores it', () => {
-    expect(resolveKeyboardAction({ key: 'ArrowRight', ctrlKey: true }, defaultSettings).type).toBe(
-      'none',
-    );
-  });
-});
-
-describe('resolveKeyboardAction reading direction', () => {
   const cases = [
     { readingMode: 'ltr', navigationDirection: 'default', next: 'ArrowRight', prev: 'ArrowLeft' },
     { readingMode: 'ltr', navigationDirection: 'inverted', next: 'ArrowLeft', prev: 'ArrowRight' },
@@ -281,24 +216,11 @@ describe('resolveKeyboardAction reading direction', () => {
         readingMode,
         navigationDirection,
       };
-
-      expect(resolveKeyboardAction({ key: next }, settings).type).toBe('nextPage');
-      expect(resolveKeyboardAction({ key: prev }, settings).type).toBe('prevPage');
+      const actions = actionsByKey(settings);
+      expect(actions[next]).toBe('nextPage');
+      expect(actions[prev]).toBe('prevPage');
     });
   }
-
-  it('Given a custom binding, Then it wins while the remaining defaults stay direction-aware', () => {
-    const settings: ReaderEngineSettings = {
-      ...defaultSettings,
-      readingMode: 'ltr',
-      navigationDirection: 'inverted',
-      keyboardShortcuts: [{ action: 'nextPage', key: 'n' }],
-    };
-
-    expect(resolveKeyboardAction({ key: 'n' }, settings).type).toBe('nextPage');
-    expect(resolveKeyboardAction({ key: 'ArrowLeft' }, settings).type).toBe('nextPage');
-    expect(resolveKeyboardAction({ key: 'ArrowRight' }, settings).type).toBe('prevPage');
-  });
 });
 
 describe('resolveWheelAction', () => {

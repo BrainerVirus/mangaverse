@@ -162,7 +162,9 @@ function unmount({ root, container }: Mounted) {
 
 function press(key: string) {
   act(() => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
   });
 }
 

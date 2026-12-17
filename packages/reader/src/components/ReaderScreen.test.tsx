@@ -139,7 +139,9 @@ function buttonNamed(scope: ParentNode, name: string): HTMLButtonElement | undef
 
 function pressKey(key: string) {
   act(() => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+    );
   });
 }
 
@@ -455,7 +457,9 @@ describe('ReaderScreen progress checkpoint', () => {
     const { root, container } = mount(onPersist);
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+      );
     });
 
     act(() => {

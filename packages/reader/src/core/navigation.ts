@@ -1,4 +1,4 @@
-import { defaultKeyboardShortcuts, keyboardEventMatches } from '@app/shared';
+import type { KeyboardShortcut } from '@app/shared';
 import type { ReaderState, ReaderNavigationAction, ReaderEngineSettings } from './types.js';
 
 export function isChapterEndNavigation(
@@ -76,55 +76,33 @@ export function applyNavigationAction(
   };
 }
 
-export function resolveKeyboardAction(
-  event: {
-    key: string;
-    ctrlKey?: boolean;
-    altKey?: boolean;
-    shiftKey?: boolean;
-    metaKey?: boolean;
-  },
-  settings: ReaderEngineSettings,
-): ReaderNavigationAction {
-  // Saved bindings win over the built-in map; with none saved, the editor's
-  // direction-aware defaults are the same bindings the reader applies.
-  const shortcuts =
-    settings.keyboardShortcuts !== undefined && settings.keyboardShortcuts.length > 0
-      ? settings.keyboardShortcuts
-      : defaultKeyboardShortcuts(settings.readingMode, settings.navigationDirection);
-  const custom = shortcuts.find((shortcut) => keyboardEventMatches(event, shortcut));
-  if (custom !== undefined) return { type: custom.action };
-  if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) {
-    return { type: 'none' };
-  }
-
+/**
+ * The reader's wider built-in keyboard fallbacks behind the editor bindings.
+ * Custom/saved bindings win over these; the seam converts them to TanStack
+ * Hotkeys chords and applies the modifier gate. Plain Shift is not a gate:
+ * the fallback map responds to the base key with Shift held too, as it always
+ * has, which is why the seam registers a Shift variant for each fallback.
+ */
+export function builtinKeyboardShortcuts(
+  settings: Pick<ReaderEngineSettings, 'readingMode' | 'navigationDirection'>,
+): readonly KeyboardShortcut[] {
   const { readingMode, navigationDirection } = settings;
   const rtl = readingMode === 'rtl';
   const inverted = navigationDirection === 'inverted';
-
   const nextKey = inverted !== rtl ? 'ArrowLeft' : 'ArrowRight';
   const prevKey = inverted !== rtl ? 'ArrowRight' : 'ArrowLeft';
 
-  switch (event.key) {
-    case nextKey:
-      return { type: 'nextPage' };
-    case prevKey:
-      return { type: 'prevPage' };
-    case 'ArrowDown':
-    case 'PageDown':
-      return { type: 'nextPage' };
-    case 'ArrowUp':
-    case 'PageUp':
-      return { type: 'prevPage' };
-    case 'Home':
-      return { type: 'firstPage' };
-    case 'End':
-      return { type: 'lastPage' };
-    case ' ':
-      return { type: 'nextPage' };
-    default:
-      return { type: 'none' };
-  }
+  return [
+    { action: 'nextPage', key: nextKey },
+    { action: 'prevPage', key: prevKey },
+    { action: 'nextPage', key: 'ArrowDown' },
+    { action: 'nextPage', key: 'PageDown' },
+    { action: 'prevPage', key: 'ArrowUp' },
+    { action: 'prevPage', key: 'PageUp' },
+    { action: 'firstPage', key: 'Home' },
+    { action: 'lastPage', key: 'End' },
+    { action: 'nextPage', key: 'Space' },
+  ];
 }
 
 export function resolveWheelAction(

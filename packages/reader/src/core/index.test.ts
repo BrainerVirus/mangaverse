@@ -13,7 +13,7 @@ import {
   // Navigation
   resolveNavigationAction,
   applyNavigationAction,
-  resolveKeyboardAction,
+  builtinKeyboardShortcuts,
   resolveWheelAction,
   // Zoom/pan
   createZoomState,
@@ -56,7 +56,7 @@ describe('public API', () => {
     expect(typeof createTapZoneDebugModel).toBe('function');
     expect(typeof resolveNavigationAction).toBe('function');
     expect(typeof applyNavigationAction).toBe('function');
-    expect(typeof resolveKeyboardAction).toBe('function');
+    expect(typeof builtinKeyboardShortcuts).toBe('function');
     expect(typeof resolveWheelAction).toBe('function');
     expect(typeof createZoomState).toBe('function');
     expect(typeof applyDoubleTapZoom).toBe('function');

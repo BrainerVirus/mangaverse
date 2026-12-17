@@ -549,7 +549,9 @@ describe('ReaderScreen zoom and pan', () => {
     expect(scaleOf(mounted.layer)).toBe(1.5);
 
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+      );
     });
 
     expect(scaleOf(mounted.layer)).toBe(1);

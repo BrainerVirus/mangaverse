@@ -632,7 +632,9 @@ describe('ReaderScreen input around the page placeholder', () => {
 
   function key(name: string) {
     act(() => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true }));
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
+      );
     });
   }
 

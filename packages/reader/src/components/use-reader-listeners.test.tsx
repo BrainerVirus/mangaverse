@@ -45,9 +45,9 @@ function Harness({
     sessionInput: { ...sessionInput, settings: settings ?? sessionInput.settings },
     navigate: (action) => actions.push(action),
     reducedMotion: true,
-    scrollHandle: { current: null },
-    verticalTarget: { current: 0 },
-    verticalTargetPending: { current: false },
+    scrollHandleRef: { current: null },
+    verticalTargetRef: { current: 0 },
+    verticalTargetPendingRef: { current: false },
     disabled,
     onClose,
     onToggleChrome,
@@ -90,7 +90,7 @@ function unmount({ root, container }: { root: Root; container: HTMLElement }) {
   container.remove();
 }
 
-function press(key: string, target: EventTarget = window, init: KeyboardEventInit = {}) {
+function press(key: string, target: EventTarget = document.body, init: KeyboardEventInit = {}) {
   act(() => {
     target.dispatchEvent(
       new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }),
@@ -102,7 +102,7 @@ function pressWithKeyCode(key: string, keyCode: number) {
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
   Object.defineProperty(event, 'keyCode', { value: keyCode });
   act(() => {
-    window.dispatchEvent(event);
+    document.body.dispatchEvent(event);
   });
 }
 
@@ -180,8 +180,8 @@ describe('useReaderKeyboard', () => {
     const onClose = vi.fn<() => void>();
     const mounted = mount({ onClose });
 
-    press('ArrowRight', window, { isComposing: true });
-    press('Escape', window, { isComposing: true });
+    press('ArrowRight', document.body, { isComposing: true });
+    press('Escape', document.body, { isComposing: true });
     press('Process');
     press('Unidentified');
     pressWithKeyCode('ArrowRight', 229);
@@ -207,7 +207,7 @@ describe('useReaderKeyboard', () => {
   it('Given a shortcuts action, When ? is pressed, Then the help opens instead of paging', () => {
     const onShowShortcuts = vi.fn<() => void>();
     const mounted = mount({ onShowShortcuts });
-    press('?', window, { shiftKey: true });
+    press('?', document.body, { shiftKey: true });
     expect(onShowShortcuts).toHaveBeenCalledTimes(1);
     expect(mounted.actions).toEqual([]);
     unmount(mounted);
@@ -226,7 +226,7 @@ describe('useReaderKeyboard', () => {
   it('Given a modifier, When ? is pressed with Control, Then the help stays closed', () => {
     const onShowShortcuts = vi.fn<() => void>();
     const mounted = mount({ onShowShortcuts });
-    press('?', window, { shiftKey: true, ctrlKey: true });
+    press('?', document.body, { shiftKey: true, ctrlKey: true });
     expect(onShowShortcuts).not.toHaveBeenCalled();
     unmount(mounted);
   });
@@ -282,7 +282,7 @@ describe('useReaderKeyboard', () => {
       onToggleChrome,
       onToggleFullscreen,
     });
-    press('ArrowRight', window, { shiftKey: true });
+    press('ArrowRight', document.body, { shiftKey: true });
     press('h');
     press('f');
     expect(onNextChapter).toHaveBeenCalledTimes(1);
@@ -294,7 +294,7 @@ describe('useReaderKeyboard', () => {
 
   it('Given an unbound modifier combination, When pressed, Then the reader ignores it', () => {
     const mounted = mount();
-    press('ArrowRight', window, { ctrlKey: true });
+    press('ArrowRight', document.body, { ctrlKey: true });
     expect(mounted.actions).toEqual([]);
     unmount(mounted);
   });
