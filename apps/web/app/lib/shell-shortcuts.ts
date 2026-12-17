@@ -5,32 +5,6 @@ export const SHELL_GO_SEQUENCE_TIMEOUT_MS = 1000;
 
 export type ShellNavigationTarget = '/library' | '/discover' | '/settings' | '/search';
 
-const GO_TARGETS: Readonly<Record<string, '/library' | '/discover' | '/settings'>> = {
-  l: '/library',
-  d: '/discover',
-  s: '/settings',
-};
-
-export interface ShellShortcutEnvironment {
-  readonly pathname: string;
-  readonly paletteOpen: boolean;
-  readonly modalOpen: boolean;
-  readonly target: EventTarget | null;
-}
-
-export interface ShellShortcutActions {
-  readonly navigate: (to: ShellNavigationTarget) => void;
-  /** Focuses the search field on /search; returns false when it is not on screen yet. */
-  readonly focusSearch: () => boolean;
-  readonly openShortcutsHelp: () => void;
-  readonly now?: () => number;
-}
-
-export interface ShellShortcutHandler {
-  handleKeyDown(event: KeyboardEvent, environment: ShellShortcutEnvironment): void;
-  resetSequence(): void;
-}
-
 const EDITABLE_SELECTOR = [
   'input',
   'textarea',
@@ -99,63 +73,4 @@ export function isSidebarToggleShortcut(event: KeyboardEvent): boolean {
   if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return false;
   if (isShellShortcutEventBlocked(event)) return false;
   return event.key.toLowerCase() === 'b';
-}
-
-/**
- * Shell keyboard shortcuts beyond Cmd/Ctrl+K: `/` search, `G` then L/D/S navigation,
- * and `?` shortcut help. Nothing fires while typing, composing, repeating, with
- * Ctrl/Meta/Alt held, while the palette or a modal dialog is open, or on the reader.
- */
-export function createShellShortcutHandler(actions: ShellShortcutActions): ShellShortcutHandler {
-  const now = actions.now ?? Date.now;
-  let goPressedAt: number | null = null;
-  const resetSequence = () => {
-    goPressedAt = null;
-  };
-
-  return {
-    resetSequence,
-    handleKeyDown(event, environment) {
-      if (isShellShortcutEventBlocked(event)) return;
-      if (isShellShortcutContextBlocked(environment)) {
-        resetSequence();
-        return;
-      }
-      if (event.metaKey || event.ctrlKey || event.altKey) {
-        resetSequence();
-        return;
-      }
-      if (isReaderShortcutPath(environment.pathname)) {
-        resetSequence();
-        return;
-      }
-
-      const key = event.key;
-      const lower = key.toLowerCase();
-      if (lower === 'g' && key.length === 1) {
-        goPressedAt = now();
-        return;
-      }
-      if (goPressedAt !== null) {
-        const elapsed = now() - goPressedAt;
-        const target = elapsed <= SHELL_GO_SEQUENCE_TIMEOUT_MS ? GO_TARGETS[lower] : undefined;
-        resetSequence();
-        if (target !== undefined) {
-          event.preventDefault();
-          actions.navigate(target);
-          return;
-        }
-      }
-      if (key === '/') {
-        event.preventDefault();
-        if (environment.pathname === '/search' && actions.focusSearch()) return;
-        actions.navigate('/search');
-        return;
-      }
-      if (key === '?') {
-        event.preventDefault();
-        actions.openShortcutsHelp();
-      }
-    },
-  };
 }
