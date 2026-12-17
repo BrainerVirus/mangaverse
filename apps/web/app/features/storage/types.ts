@@ -17,6 +17,18 @@ export interface StorageDownloadItem {
   readonly outsideSelection: boolean;
 }
 
+/** Title-level offline readout shown in the Downloads summary row. */
+export interface StorageOfflineSummary {
+  /** Titles whose every local chapter is readable offline. */
+  readonly readyTitles: number;
+  /** Titles with some, but not all, local chapters offline. */
+  readonly partialTitles: number;
+  /** Failed pages across download rows, from each row's failed page list. */
+  readonly failedPages: number;
+  /** Failed or partial chapters the "Retry missing pages" action resumes. */
+  readonly retryChapterIds: readonly string[];
+}
+
 export interface StorageSummary {
   readonly generatedAt: string;
   readonly platformEstimate: PlatformStorageEstimate | null;
@@ -40,6 +52,7 @@ export interface StorageSummary {
     readonly excludedBySelectionCount: number;
     readonly items: readonly StorageDownloadItem[];
   };
+  readonly offline: StorageOfflineSummary;
   readonly searchHistoryCount: number;
   readonly savedSearchCount: number;
 }

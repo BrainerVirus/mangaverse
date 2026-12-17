@@ -6,9 +6,10 @@ import {
   normalizeChapterLanguage,
   type ContentSelectionResolution,
 } from '@app/shared';
+import { offlineSummaryFromCounts } from '@/features/downloads/offline-summary.js';
 import { fetchProviderQueryScopes } from '@/lib/provider-query-scope.js';
 
-import type { StorageDownloadItem, StorageSummary } from './types.js';
+import type { StorageDownloadItem, StorageOfflineSummary, StorageSummary } from './types.js';
 
 const ALL_LANGUAGES_RESOLUTION: ContentSelectionResolution = {
   selection: { kind: 'all' },
@@ -28,8 +29,13 @@ export async function fetchStorageSummary(
   input: FetchStorageSummaryInput,
 ): Promise<StorageSummary> {
   const { db, adapter, capabilities } = input;
-  const { countSavedSearches, countSearchHistory, listDownloadDetails, summarizeCacheStorage } =
-    await import('@/data/storage-repository');
+  const {
+    countSavedSearches,
+    countSearchHistory,
+    listDownloadDetails,
+    listMangaOfflineSummaries,
+    summarizeCacheStorage,
+  } = await import('@/data/storage-repository');
 
   const [
     cacheSummary,
@@ -48,6 +54,24 @@ export async function fetchStorageSummary(
   ]);
 
   const platformEstimate = storageResult !== null && storageResult.ok ? storageResult.value : null;
+  const downloadMangaIds = [...new Set(downloadRows.map((row) => row.mangaId))];
+  const offlineRows =
+    downloadMangaIds.length === 0 ? [] : await listMangaOfflineSummaries(db, downloadMangaIds);
+  let readyTitles = 0;
+  let partialTitles = 0;
+  for (const row of offlineRows) {
+    const summary = offlineSummaryFromCounts(row);
+    if (summary.state === 'complete') readyTitles += 1;
+    else if (summary.state === 'partial') partialTitles += 1;
+  }
+  const offline: StorageOfflineSummary = {
+    readyTitles,
+    partialTitles,
+    failedPages: downloadRows.reduce((sum, row) => sum + row.failedPageIndexes.length, 0),
+    retryChapterIds: downloadRows
+      .filter((row) => row.status === 'failed' || row.status === 'partial')
+      .map((row) => row.chapterId),
+  };
   const providerIds = [
     ...new Set(downloadRows.map((row) => row.providerId).filter((id) => id.length > 0)),
   ];
@@ -100,6 +124,7 @@ export async function fetchStorageSummary(
       excludedBySelectionCount,
       items,
     },
+    offline,
     searchHistoryCount,
     savedSearchCount,
   };

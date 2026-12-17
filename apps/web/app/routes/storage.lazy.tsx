@@ -216,6 +216,37 @@ function LocalizedStorageRoute() {
     },
   });
 
+  const retryMissingMutation = useMutation({
+    mutationFn: async (chapterIds: readonly string[]) => {
+      if (downloadEngine === null) {
+        throw new Error(
+          t({ id: 'storage.downloadsNotReady', message: 'Downloads are not ready.' }),
+        );
+      }
+      await Promise.all(
+        chapterIds.map((chapterId) => downloadEngine.retry(toChapterId(chapterId))),
+      );
+    },
+    onSuccess: () => {
+      setLastActionError(null);
+      setLastActionMessage(
+        t({ id: 'storage.retryMissingStarted', message: 'Retrying missing pages.' }),
+      );
+    },
+    onError: (error) => {
+      setLastActionMessage(null);
+      setLastActionError(
+        failureMessage(
+          error,
+          t({ id: 'storage.retryMissingFailed', message: 'Could not retry missing pages.' }),
+        ),
+      );
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: storageQueryKeys.summary() });
+    },
+  });
+
   async function retryDownload(chapterId: string): Promise<void> {
     if (downloadEngine === null) return;
     await downloadEngine
@@ -253,6 +284,7 @@ function LocalizedStorageRoute() {
       isClearing={clearMutation.isPending}
       isRequestingPersist={persistMutation.isPending}
       isDownloadActionPending={removeDownloadMutation.isPending}
+      isRetryMissingPending={retryMissingMutation.isPending}
       summary={summaryQuery.data ?? null}
       capabilities={capabilities}
       lastActionMessage={lastActionMessage}
@@ -264,6 +296,7 @@ function LocalizedStorageRoute() {
       onRequestPersistentStorage={() => persistMutation.mutate()}
       onRetryDownload={(chapterId) => void retryDownload(chapterId)}
       onRemoveDownload={(chapterId) => removeDownloadMutation.mutate(chapterId)}
+      onRetryMissingPages={(chapterIds) => retryMissingMutation.mutate(chapterIds)}
       onDismissActionStatus={() => {
         setLastActionMessage(null);
         setLastActionError(null);

@@ -5,5 +5,6 @@ export {
   deleteCacheEntries,
   listAllCacheEntries,
   listDownloadDetails,
+  listMangaOfflineSummaries,
   summarizeCacheStorage,
 } from '@app/db';

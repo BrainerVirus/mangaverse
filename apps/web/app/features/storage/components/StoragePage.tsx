@@ -38,6 +38,7 @@ export interface StoragePageProps {
   readonly isClearing?: boolean;
   readonly isRequestingPersist?: boolean;
   readonly isDownloadActionPending?: boolean;
+  readonly isRetryMissingPending?: boolean;
   readonly summary: StorageSummary | null;
   readonly capabilities: PlatformCapabilities;
   readonly lastActionMessage?: string | null;
@@ -47,6 +48,7 @@ export interface StoragePageProps {
   onRequestPersistentStorage: () => void;
   onRetryDownload: (chapterId: string) => void;
   onRemoveDownload: (chapterId: string) => void;
+  onRetryMissingPages?: (chapterIds: readonly string[]) => void;
   onDismissActionStatus: () => void;
 }
 
@@ -196,16 +198,76 @@ function ClearDialog({
   );
 }
 
+interface ReadyOfflineRowProps {
+  readonly offline: StorageSummary['offline'];
+  readonly isRetrying: boolean;
+  readonly onRetryMissingPages: ((chapterIds: readonly string[]) => void) | undefined;
+}
+
+/** "Ready offline: 14 titles · 2 partial · Retry missing pages" (proposal Q2). */
+function ReadyOfflineRow({ offline, isRetrying, onRetryMissingPages }: ReadyOfflineRowProps) {
+  const { t } = useLingui();
+  const readyTitles = offline.readyTitles;
+  const partialTitles = offline.partialTitles;
+  const parts = [
+    t({
+      id: 'storage.readyOffline.titles',
+      comment: 'Titles whose every local chapter is readable offline.',
+      message: plural(readyTitles, { one: '# title', other: '# titles' }),
+    }),
+  ];
+  if (partialTitles > 0) {
+    parts.push(
+      t({
+        id: 'storage.readyOffline.partial',
+        comment: 'Titles with some, but not all, chapters readable offline.',
+        message: plural(partialTitles, { one: '# partial', other: '# partial' }),
+      }),
+    );
+  }
+  const canRetry = offline.retryChapterIds.length > 0 && onRetryMissingPages !== undefined;
+  return (
+    <div
+      data-testid="storage-ready-offline"
+      className="flex flex-wrap items-center justify-between gap-2 py-1 text-sm"
+    >
+      <dt className="text-muted-foreground">
+        {t({ id: 'storage.readyOffline.label', message: `Ready offline` })}
+      </dt>
+      <dd className="flex flex-wrap items-center justify-end gap-2">
+        <span className="font-mono tabular-nums text-foreground">{parts.join(' · ')}</span>
+        {canRetry ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isRetrying}
+            onClick={() => onRetryMissingPages(offline.retryChapterIds)}
+          >
+            {isRetrying
+              ? t({ id: 'storage.readyOffline.retrying', message: `Retrying…` })
+              : t({ id: 'storage.readyOffline.retry', message: `Retry missing pages` })}
+          </Button>
+        ) : null}
+      </dd>
+    </div>
+  );
+}
+
 function DownloadsSection({
   summary,
   isPending,
+  isRetryMissingPending,
   onRetryDownload,
   onRemoveDownload,
+  onRetryMissingPages,
 }: {
   readonly summary: StorageSummary;
   readonly isPending: boolean;
+  readonly isRetryMissingPending: boolean;
   onRetryDownload: (chapterId: string) => void;
   onRemoveDownload: (chapterId: string) => void;
+  onRetryMissingPages: ((chapterIds: readonly string[]) => void) | undefined;
 }) {
   const { t, i18n } = useLingui();
   const { downloads } = summary;
@@ -219,6 +281,11 @@ function DownloadsSection({
       })}
     >
       <dl className="divide-y divide-border">
+        <ReadyOfflineRow
+          offline={summary.offline}
+          isRetrying={isRetryMissingPending}
+          onRetryMissingPages={onRetryMissingPages}
+        />
         <InfoRow
           label={t({ id: 'storage.downloads.chapters', message: `Downloaded chapters` })}
           value={String(downloads.count)}
@@ -311,6 +378,7 @@ function LocalizedStoragePage({
   isClearing = false,
   isRequestingPersist = false,
   isDownloadActionPending = false,
+  isRetryMissingPending = false,
   summary,
   capabilities,
   lastActionMessage = null,
@@ -320,6 +388,7 @@ function LocalizedStoragePage({
   onRequestPersistentStorage,
   onRetryDownload,
   onRemoveDownload,
+  onRetryMissingPages,
   onDismissActionStatus,
 }: StoragePageProps) {
   const { t, i18n } = useLingui();
@@ -517,8 +586,10 @@ function LocalizedStoragePage({
         <DownloadsSection
           summary={summary}
           isPending={isDownloadActionPending}
+          isRetryMissingPending={isRetryMissingPending}
           onRetryDownload={onRetryDownload}
           onRemoveDownload={onRemoveDownload}
+          onRetryMissingPages={onRetryMissingPages}
         />
 
         <SettingsSection
