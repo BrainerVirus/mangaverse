@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- right-click or Shift+F10 on a chapter row opens its action menu, and Settings now shows your storage size and offline titles
 - an opt-in Library Activity recap with this week's or this month's chapters read, series and new titles — local only, with no time tracking
 - offline badges on title cards, up next and detail, and a Storage summary showing how many titles are ready offline with a Retry missing pages action
 - Quick actions on every manga card overflow menu (Library, Search and Discover): Open title, Quick look, Favorite, Reading status choices, Categories, Download next unread, Open source, Add to library and Remove from library (confirmed); provider-only Search and Discover results now save their manga snapshot when added from the card menu
