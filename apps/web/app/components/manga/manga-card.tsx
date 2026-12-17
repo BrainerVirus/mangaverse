@@ -7,6 +7,7 @@ import { ActionMenu, Badge, Button, cn, Progress, type ActionMenuEntry } from '@
 import { captureCoverFlip } from '@app/design-system/motion';
 import { Check, Download, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
 interface MangaCardPressButtonProps {
@@ -532,6 +533,7 @@ function LocalizedMangaCard({
   const rating = ratingFor(manga, i18n);
   const defaultActions: readonly ActionMenuEntry[] = [
     { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
+    { value: 'quick-look', label: t({ id: 'quickLook.title', message: 'Quick look' }) },
     { type: 'separator' },
     {
       value: 'add-to-library',
@@ -541,6 +543,7 @@ function LocalizedMangaCard({
   ];
   const libraryActions: readonly ActionMenuEntry[] = [
     { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
+    { value: 'quick-look', label: t({ id: 'quickLook.title', message: 'Quick look' }) },
     { type: 'separator' },
     {
       value: 'remove-from-library',
@@ -551,6 +554,11 @@ function LocalizedMangaCard({
   ];
   const openAction = (action: string) => {
     if (action === 'open') onClick?.();
+    // A caller-supplied handler owns Quick look (it knows the library entry id);
+    // standalone cards still open the store target themselves.
+    if (action === 'quick-look' && onAction === undefined) {
+      useQuickLookStore.getState().open({ mangaId: manga.id, manga });
+    }
     onAction?.(action);
   };
 
@@ -590,7 +598,7 @@ function LocalizedMangaCard({
         {showOverflow ? (
           <OverflowMenu
             title={manga.canonicalTitle}
-            items={libraryItem ? libraryActions : (menuItems ?? defaultActions)}
+            items={menuItems ?? (libraryItem ? libraryActions : defaultActions)}
             onAction={openAction}
             triggerRef={menuTrigger}
           />

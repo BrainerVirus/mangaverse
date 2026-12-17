@@ -36,12 +36,20 @@ import { useCopyDetails } from '@/lib/copy-details.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
 import { getMangaCoverUrl } from '@app/shared';
-import type { AppErrorKind, ChapterId, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
+import type {
+  AppErrorKind,
+  ChapterId,
+  LibraryEntry,
+  MangaId,
+  MangaIdentity,
+  NetworkCause,
+} from '@app/shared';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
 import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
+import { LibraryEntriesProvider } from '@/features/card-actions/library-entries-context.js';
 
 function providerLabelMap(
   providers: readonly {
@@ -140,6 +148,8 @@ export interface DiscoverPageProps {
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   /** Library membership for result-card badges. */
   libraryMangaIds?: ReadonlySet<MangaId>;
+  /** Library entries for in-library result-card quick actions. */
+  libraryEntries?: ReadonlyMap<MangaId, LibraryEntry>;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection?: () => void;
@@ -840,6 +850,7 @@ function LocalizedDiscoverPage({
   onOpenChapter,
   onResultAction,
   libraryMangaIds,
+  libraryEntries,
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
@@ -876,89 +887,91 @@ function LocalizedDiscoverPage({
   const sourceLabels = providerLabelMap(providers);
 
   return (
-    <PageContainer>
-      <div className="flex items-start gap-6">
-        <section
-          aria-label={t({ id: 'discover.title', message: 'Discover' })}
-          className="flex min-w-0 flex-1 flex-col gap-4"
-        >
-          <PageHeader
-            title={t({ id: 'discover.title', message: 'Discover' })}
-            description={t({
-              id: 'discover.description',
-              message: 'Browse trending, popular, latest and more from your enabled providers.',
-            })}
-            {...(showCount
-              ? {
-                  count: totalTitles,
-                  countLabel: t({
-                    id: 'discover.titlesLabel',
-                    comment: 'Unit beside the Discover title total.',
-                    message: 'titles',
-                  }),
-                }
-              : {})}
+    <LibraryEntriesProvider entries={libraryEntries}>
+      <PageContainer>
+        <div className="flex items-start gap-6">
+          <section
+            aria-label={t({ id: 'discover.title', message: 'Discover' })}
+            className="flex min-w-0 flex-1 flex-col gap-4"
+          >
+            <PageHeader
+              title={t({ id: 'discover.title', message: 'Discover' })}
+              description={t({
+                id: 'discover.description',
+                message: 'Browse trending, popular, latest and more from your enabled providers.',
+              })}
+              {...(showCount
+                ? {
+                    count: totalTitles,
+                    countLabel: t({
+                      id: 'discover.titlesLabel',
+                      comment: 'Unit beside the Discover title total.',
+                      message: 'titles',
+                    }),
+                  }
+                : {})}
+            />
+            {sessionGated ? (
+              <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
+            ) : sessionPending ? (
+              <DiscoverLoading />
+            ) : (
+              <>
+                <DiscoverLoadingSurface
+                  isLoading={isLoading}
+                  isExpandedView={isExpandedView}
+                  failure={failure}
+                />
+                <DiscoverFailureSurface
+                  failure={failure}
+                  hasExpandedSection={expandedSection !== null}
+                  onRetry={onRetry}
+                  onBackFromSection={onBackFromSection}
+                  onCopyDetails={onCopyDetails}
+                  activeProviderId={activeProvider?.providerId}
+                  activeProviderName={activeProvider?.providerName}
+                  renderCheckConnection={renderCheckConnection}
+                />
+                <DiscoverSettingsSurface
+                  settingsFailure={settingsFailure}
+                  onRetrySettings={onRetrySettings}
+                />
+                {dnsSuggestion}
+                <DiscoverHintSurface
+                  failure={failure}
+                  showProviderHint={showProviderHint}
+                  onBrowseProviders={onBrowseProviders}
+                />
+                <DiscoverBrowserSurface
+                  browserRef={browserRef}
+                  failure={failure}
+                  providers={providers}
+                  activeProvider={activeProvider}
+                  isExpandedView={isExpandedView}
+                  expandedSectionState={expandedSectionState}
+                  onSelectProvider={onSelectProvider}
+                  onOpenManga={onOpenManga}
+                  {...(onResultAction === undefined ? {} : { onResultAction })}
+                  {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+                  onSeeAllSection={onSeeAllSection}
+                  onBackFromSection={onBackFromSection}
+                  onLoadMoreSection={onLoadMoreSection}
+                  onRetrySection={onRetrySection}
+                  onRetryExpandedSection={onRetryExpandedSection}
+                  onCopyDetails={onCopyDetails}
+                  renderCheckConnection={renderCheckConnection}
+                />
+              </>
+            )}
+          </section>
+          <QuickLookHost
+            onOpenManga={onOpenManga}
+            onOpenChapter={onOpenChapter}
+            sourceLabels={sourceLabels}
           />
-          {sessionGated ? (
-            <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
-          ) : sessionPending ? (
-            <DiscoverLoading />
-          ) : (
-            <>
-              <DiscoverLoadingSurface
-                isLoading={isLoading}
-                isExpandedView={isExpandedView}
-                failure={failure}
-              />
-              <DiscoverFailureSurface
-                failure={failure}
-                hasExpandedSection={expandedSection !== null}
-                onRetry={onRetry}
-                onBackFromSection={onBackFromSection}
-                onCopyDetails={onCopyDetails}
-                activeProviderId={activeProvider?.providerId}
-                activeProviderName={activeProvider?.providerName}
-                renderCheckConnection={renderCheckConnection}
-              />
-              <DiscoverSettingsSurface
-                settingsFailure={settingsFailure}
-                onRetrySettings={onRetrySettings}
-              />
-              {dnsSuggestion}
-              <DiscoverHintSurface
-                failure={failure}
-                showProviderHint={showProviderHint}
-                onBrowseProviders={onBrowseProviders}
-              />
-              <DiscoverBrowserSurface
-                browserRef={browserRef}
-                failure={failure}
-                providers={providers}
-                activeProvider={activeProvider}
-                isExpandedView={isExpandedView}
-                expandedSectionState={expandedSectionState}
-                onSelectProvider={onSelectProvider}
-                onOpenManga={onOpenManga}
-                {...(onResultAction === undefined ? {} : { onResultAction })}
-                {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-                onSeeAllSection={onSeeAllSection}
-                onBackFromSection={onBackFromSection}
-                onLoadMoreSection={onLoadMoreSection}
-                onRetrySection={onRetrySection}
-                onRetryExpandedSection={onRetryExpandedSection}
-                onCopyDetails={onCopyDetails}
-                renderCheckConnection={renderCheckConnection}
-              />
-            </>
-          )}
-        </section>
-        <QuickLookHost
-          onOpenManga={onOpenManga}
-          onOpenChapter={onOpenChapter}
-          sourceLabels={sourceLabels}
-        />
-      </div>
-    </PageContainer>
+        </div>
+      </PageContainer>
+    </LibraryEntriesProvider>
   );
 }
 
