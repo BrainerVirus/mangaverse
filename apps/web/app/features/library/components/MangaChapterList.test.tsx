@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   toChapterId,
@@ -620,6 +620,105 @@ describe('MangaChapterList branch coverage', () => {
       />,
     );
     expect(screen.queryByRole('button', { name: 'More actions for chapter 1' })).toBeNull();
+  });
+
+  it('opens the same chapter menu from right-click, Shift+F10 and the ContextMenu key without opening the chapter', async () => {
+    const user = userEvent.setup();
+    const onOpenChapter = vi.fn<(chapterId: unknown) => void>();
+    const onSetChapterRead = vi.fn<(chapterId: unknown, read: boolean) => void>();
+    const onMarkPreviousRead = vi.fn<(chapterId: unknown) => void>();
+    const onDownloadCommand = vi.fn<(chapterId: unknown, command: string) => void>();
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        readStates={readStates}
+        mappingId={MAPPING_ID}
+        onOpenChapter={onOpenChapter}
+        onSetChapterRead={onSetChapterRead}
+        onMarkPreviousRead={onMarkPreviousRead}
+        onDownloadCommand={onDownloadCommand}
+      />,
+    );
+    const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+    const overflow = screen.getByRole('button', { name: 'More actions for chapter 1' });
+
+    await user.click(overflow);
+    const overflowMenu = await screen.findByRole('menu');
+    const overflowItems = within(overflowMenu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+    expect(overflowItems).toEqual(['Mark unread', 'Download']);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    expect(fireEvent.contextMenu(open)).toBe(false);
+    const contextMenu = await screen.findByRole('menu');
+    expect(
+      within(contextMenu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(overflowItems);
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    fireEvent.click(within(contextMenu).getByRole('menuitem', { name: 'Mark unread' }));
+    expect(onSetChapterRead).toHaveBeenCalledWith(toChapterId('c-1'), false);
+    expect(onOpenChapter).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    open.focus();
+    expect(fireEvent.keyDown(open, { key: 'F10', shiftKey: true })).toBe(false);
+    const keyboardMenu = await screen.findByRole('menu');
+    expect(
+      within(keyboardMenu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(overflowItems);
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    expect(fireEvent.keyDown(open, { key: 'ContextMenu' })).toBe(false);
+    expect(await screen.findByRole('menu')).toBeVisible();
+    expect(onOpenChapter).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    // The visible overflow button remains the primary path.
+    await user.click(overflow);
+    expect(await screen.findByRole('menu')).toBeVisible();
+  });
+
+  it('leaves the browser context menu alone and opens nothing when a row has no actions', () => {
+    const onOpenChapter = vi.fn<(chapterId: unknown) => void>();
+    render(
+      <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={onOpenChapter} />,
+    );
+    const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+    expect(screen.queryByRole('button', { name: 'More actions for chapter 1' })).toBeNull();
+    expect(fireEvent.contextMenu(open)).toBe(true);
+    expect(fireEvent.keyDown(open, { key: 'F10', shiftKey: true })).toBe(true);
+    expect(fireEvent.keyDown(open, { key: 'ContextMenu' })).toBe(true);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(onOpenChapter).not.toHaveBeenCalled();
+  });
+
+  it('keeps pending chapter actions visible and disabled when opened from the row', async () => {
+    const onSetChapterRead = vi.fn<(chapterId: unknown, read: boolean) => void>();
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+        onSetChapterRead={onSetChapterRead}
+        isPending
+      />,
+    );
+    const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+    fireEvent.contextMenu(open);
+    const menu = await screen.findByRole('menu');
+    const markRead = within(menu).getByRole('menuitem', { name: 'Mark read' });
+    expect(markRead).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(markRead);
+    expect(onSetChapterRead).not.toHaveBeenCalled();
   });
 
   it('shows loading chapter summary while loading with no chapters and retry on load error', () => {

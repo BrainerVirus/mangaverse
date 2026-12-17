@@ -7,11 +7,20 @@ import {
 } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { activeLocale, subscribeLocale } from '@/i18n/runtime';
 import { useTheme } from '@/providers/theme-provider';
+import { createAppPlatformAdapter } from '@/features/diagnostics/index.js';
+import {
+  fetchStorageSummary,
+  formatStorageBytes,
+  storageQueryKeys,
+} from '@/features/storage/index.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
+import { usePlatform } from '../providers/platform-provider.js';
 import { readerSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { SettingsIndexPage, formatReaderSetting, localizeSettingsNav } from '@/features/settings';
 
@@ -50,11 +59,20 @@ function LocalizedSettingsRoute() {
   );
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  const dbReady = dbStatus === 'ready' && db !== null;
+  const { capabilities } = usePlatform();
+  const adapter = createAppPlatformAdapter();
   const readerQuery = useQuery({
     ...readerSettingsQueryOptions(db!),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
+  });
+  const storageQuery = useQuery({
+    queryKey: storageQueryKeys.summary(),
+    queryFn: () => fetchStorageSummary({ db: db!, adapter, capabilities }),
+    enabled: dbReady,
   });
   const readerMode = readerQuery.data?.settings.readingMode;
+  const storageSummary = storageQuery.data;
   const sections = localizeSettingsNav((descriptor) => i18n._(descriptor)).map((section) => ({
     ...section,
     items: section.items.map((item) => {
@@ -72,6 +90,26 @@ function LocalizedSettingsRoute() {
       }
       if (item.to === '/settings/reader' && readerMode !== undefined) {
         return { ...item, value: formatReaderSetting('readingMode', readerMode) };
+      }
+      if (item.to === '/storage' && storageSummary !== undefined) {
+        const size = formatStorageBytes(storageSummary.cacheTotalBytes);
+        return {
+          ...item,
+          value: (
+            i18n._ as unknown as (
+              descriptor: MessageDescriptor,
+              values: Record<string, unknown>,
+            ) => string
+          )(
+            msg({
+              id: 'settings.nav.storageSummary',
+              comment:
+                'Settings hub Storage row: local storage used and titles whose chapters are ready offline.',
+              message: '{size}, {count, plural, one {# offline title} other {# offline titles}}',
+            }),
+            { size, count: storageSummary.offline.readyTitles },
+          ),
+        };
       }
       return item;
     }),

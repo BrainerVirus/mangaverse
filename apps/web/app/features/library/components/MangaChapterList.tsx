@@ -359,6 +359,7 @@ function ChapterActions({
   onMarkPreviousRead,
   onDownloadCommand,
   run,
+  triggerRef,
 }: {
   readonly chapter: Chapter;
   readonly isFirst: boolean;
@@ -370,6 +371,7 @@ function ChapterActions({
   onMarkPreviousRead: ((chapterId: ChapterId) => Promise<void> | void) | undefined;
   onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined;
   run: (action: () => Promise<void> | void) => void;
+  readonly triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const { t } = useLingui();
   const actions: ActionMenuEntry[] = [];
@@ -431,6 +433,7 @@ function ChapterActions({
       }}
       trigger={
         <Button
+          ref={triggerRef}
           type="button"
           size="icon"
           variant="ghost"
@@ -440,6 +443,7 @@ function ChapterActions({
             message: `More actions for chapter ${chapter.index}`,
           })}
           aria-describedby={`chapter-title-${chapter.id}`}
+          onClick={(event) => event.stopPropagation()}
         >
           <MoreHorizontal aria-hidden className="size-4" />
         </Button>
@@ -464,6 +468,16 @@ function ChapterRowContent({
 }: ChapterRowContentProps) {
   const { t, i18n } = useLingui();
   const presentation = downloadPresentation(download, i18n);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  // Open the sibling overflow menu (the same one the visible button opens) from the row press
+  // area's right-click, Shift+F10 or ContextMenu key. The browser menu is suppressed only when
+  // the row actually has a menu to open (proposal §5.2 and §5.3).
+  const openMenu = (): boolean => {
+    const trigger = menuTrigger.current;
+    if (trigger === null) return false;
+    trigger.click();
+    return true;
+  };
 
   return (
     <>
@@ -476,6 +490,14 @@ function ChapterRowContent({
         })}
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 ps-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ps-4"
         onClick={() => onOpenChapter(chapter.id)}
+        onContextMenu={(event) => {
+          if (openMenu()) event.preventDefault();
+        }}
+        onKeyDown={(event) => {
+          if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+            if (openMenu()) event.preventDefault();
+          }
+        }}
       >
         {/* Leading status glyph (proposal §2.4): a read check or the unread dot. The
             Read/Unread badge in the meta row carries the same state as text. */}
@@ -541,6 +563,7 @@ function ChapterRowContent({
         onMarkPreviousRead={onMarkPreviousRead}
         onDownloadCommand={onDownloadCommand}
         run={run}
+        triggerRef={menuTrigger}
       />
     </>
   );

@@ -6,6 +6,7 @@ import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as SettingsModule from '@/features/settings';
+import type * as StorageModule from '@/features/storage/index.js';
 
 const mocks = vi.hoisted(() => ({
   db: { id: 'db' } as unknown,
@@ -19,6 +20,10 @@ const mocks = vi.hoisted(() => ({
   readerSettings: undefined as unknown,
   fetchReaderSettings: vi.fn<() => Promise<unknown>>(),
   formatReaderSetting: vi.fn<(key: string, value: string) => string>(),
+  adapter: { marker: 'adapter' } as unknown,
+  capabilities: { runtime: 'web' } as unknown,
+  storageSummary: undefined as unknown,
+  fetchStorageSummary: vi.fn<(...args: never[]) => Promise<unknown>>(),
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -51,6 +56,22 @@ vi.mock('@/providers/theme-provider', () => ({
   useTheme: () => ({ settings: mocks.themeSettings }),
 }));
 
+vi.mock('@/features/diagnostics/index.js', () => ({
+  createAppPlatformAdapter: () => mocks.adapter,
+}));
+
+vi.mock('@/features/storage/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof StorageModule>();
+  return {
+    ...actual,
+    fetchStorageSummary: mocks.fetchStorageSummary,
+  };
+});
+
+vi.mock('../../providers/platform-provider.js', () => ({
+  usePlatform: () => ({ capabilities: mocks.capabilities }),
+}));
+
 vi.mock('@/features/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsModule>();
   return {
@@ -75,6 +96,7 @@ vi.mock('../../queries/settings-query-options.js', () => ({
   }),
 }));
 
+import { activateLocale } from '@/i18n/runtime';
 import { Route } from '../settings.lazy.js';
 
 const SettingsRoute = (Route.options as { component: () => JSX.Element }).component;
@@ -101,14 +123,28 @@ beforeEach(() => {
   mocks.readerSettings = { settings: { readingMode: 'rtl' } };
   mocks.fetchReaderSettings.mockImplementation(async () => mocks.readerSettings);
   mocks.formatReaderSetting.mockImplementation((key: string, value: string) => `${key}:${value}`);
+  mocks.adapter = { marker: 'adapter' };
+  mocks.capabilities = { runtime: 'web' };
+  mocks.storageSummary = {
+    cacheTotalBytes: 1_288_490_189,
+    offline: { readyTitles: 3, partialTitles: 0 },
+  };
+  mocks.fetchStorageSummary.mockImplementation(async () => mocks.storageSummary);
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await activateLocale('en');
 });
 
 function sections(): { items: { to: string; value?: string }[] }[] {
   return mocks.captured?.sections as never;
+}
+
+function storageValue(): string | undefined {
+  return sections()
+    .flatMap((section) => section.items)
+    .find((item) => item.to === '/storage')?.value;
 }
 
 describe('/settings route', () => {
@@ -127,6 +163,63 @@ describe('/settings route', () => {
           .find((item) => item.to === '/settings/reader')?.value,
       ).toBe('readingMode:rtl'),
     );
+    await waitFor(() => expect(storageValue()).toBe('1.2 GB, 3 offline titles'));
+    expect(mocks.fetchStorageSummary).toHaveBeenCalledWith({
+      db: mocks.db,
+      adapter: mocks.adapter,
+      capabilities: mocks.capabilities,
+    });
+  });
+
+  it('falls back to the static storage hint while loading and on error', async () => {
+    let resolveSummary: ((value: unknown) => void) | undefined;
+    mocks.fetchStorageSummary.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSummary = resolve;
+        }),
+    );
+    const { unmount } = renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
+    expect(storageValue()).toBe('Usage and cache controls');
+    await act(async () => {
+      resolveSummary?.(mocks.storageSummary);
+    });
+    await waitFor(() => expect(storageValue()).toBe('1.2 GB, 3 offline titles'));
+    unmount();
+
+    mocks.fetchStorageSummary.mockRejectedValueOnce(new Error('summary failed'));
+    renderRoute();
+    await waitFor(() => expect(mocks.fetchStorageSummary).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(storageValue()).toBe('Usage and cache controls'));
+  });
+
+  it('formats zero and singular offline title counts', async () => {
+    mocks.storageSummary = {
+      cacheTotalBytes: 1_288_490_189,
+      offline: { readyTitles: 0, partialTitles: 0 },
+    };
+    const { unmount } = renderRoute();
+    await waitFor(() => expect(storageValue()).toBe('1.2 GB, 0 offline titles'));
+    unmount();
+
+    mocks.storageSummary = {
+      cacheTotalBytes: 1_288_490_189,
+      offline: { readyTitles: 1, partialTitles: 0 },
+    };
+    renderRoute();
+    await waitFor(() => expect(storageValue()).toBe('1.2 GB, 1 offline title'));
+  });
+
+  it('renders the storage summary from the Spanish catalog', async () => {
+    await activateLocale('es');
+    mocks.locale = 'es';
+    mocks.storageSummary = {
+      cacheTotalBytes: 1_288_490_189,
+      offline: { readyTitles: 1, partialTitles: 0 },
+    };
+    renderRoute();
+    await waitFor(() => expect(storageValue()).toBe('1.2 GB, 1 título sin conexión'));
   });
 
   it('maps light theme, another locale and fallback reader item', async () => {
@@ -177,16 +270,18 @@ describe('/settings route', () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/theme' });
   });
 
-  it('disables the reader query when the database is not ready', async () => {
+  it('disables the reader and storage queries when the database is not ready', async () => {
     mocks.dbStatus = 'loading';
     mocks.db = null;
     renderRoute();
     await waitFor(() => expect(mocks.captured).not.toBeNull());
     expect(mocks.fetchReaderSettings).not.toHaveBeenCalled();
+    expect(mocks.fetchStorageSummary).not.toHaveBeenCalled();
     expect(
       sections()
         .flatMap((section) => section.items)
         .find((item) => item.to === '/settings/reader')?.value,
     ).toBe('Paged, right-to-left');
+    expect(storageValue()).toBe('Usage and cache controls');
   });
 });

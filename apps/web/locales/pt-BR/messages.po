@@ -10545,6 +10545,12 @@ msgstr "Armazenamento"
 msgid "settings.nav.storageHint"
 msgstr "Controles de uso e cache"
 
+#. Settings hub Storage row: local storage used and titles whose chapters are ready offline.
+#. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx
+msgid "settings.nav.storageSummary"
+msgstr "{size}, {count, plural, one {# título offline} other {# títulos offline}}"
+
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.support"
