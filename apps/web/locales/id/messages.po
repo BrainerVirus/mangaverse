@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "Hasil pencarian"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "Aksesibilitas"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Semua pengaturan"
@@ -10288,6 +10293,16 @@ msgstr "Tidak dapat menyimpan pengaturan."
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "Bagian pengaturan"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "Tangguhkan pintasan tombol tunggal"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "Menonaktifkan pintasan yang memakai satu karakter, seperti /, ?, G lalu L, dan huruf pembaca. Pintasan dengan Ctrl atau Command tetap berfungsi."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

@@ -28,6 +28,7 @@ const APP_SETTING_POLICY: Readonly<Record<string, SettingSyncPolicy>> = {
   preferredLanguages: 'device',
   reduceMotion: 'share',
   reduceTransparency: 'share',
+  suspendCharacterShortcuts: 'share',
   locale: 'share',
   imageCacheLimitBytes: 'device',
   lowMemoryMode: 'device',

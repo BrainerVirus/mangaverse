@@ -9,6 +9,7 @@ import {
   recordedHotkeyToKeyboardShortcut,
   useHotkey,
   useHotkeyPlatform,
+  useHotkeys,
 } from '../index.js';
 import { parseHotkey, useDefaultHotkeysOptions } from '@tanstack/react-hotkeys';
 
@@ -182,5 +183,83 @@ describe('hotkeys seam provider defaults', () => {
     expect(pressKey('b', { ctrlKey: true }).defaultPrevented).toBe(true);
     expect(pressKey('b', { metaKey: true }).defaultPrevented).toBe(false);
     expect(callback).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('hotkeys seam character key suspension', () => {
+  it('suspends character keys, shifted characters and character sequences while modified and navigation chords keep working, live', () => {
+    const calls: string[] = [];
+    const record = (name: string) => () => calls.push(name);
+
+    function Probe() {
+      useHotkeys([
+        { hotkey: hotkey('J'), callback: record('J') },
+        { hotkey: hotkey('?'), callback: record('?') },
+        { hotkey: hotkey('/'), callback: record('/') },
+        { hotkey: hotkey('Space'), callback: record('Space') },
+        { hotkey: hotkey('Shift+K'), callback: record('Shift+K') },
+        {
+          hotkey: hotkey({
+            default: ['G', 'L'],
+            alternates: [
+              ['Shift+G', 'L'],
+              ['G', 'Shift+L'],
+              ['Shift+G', 'Shift+L'],
+            ],
+          }),
+          callback: record('G L'),
+        },
+        { hotkey: hotkey('Mod+K'), callback: record('Mod+K') },
+        { hotkey: hotkey('Alt+F'), callback: record('Alt+F') },
+        { hotkey: hotkey('ArrowRight'), callback: record('ArrowRight') },
+        { hotkey: hotkey('Shift+ArrowRight'), callback: record('Shift+ArrowRight') },
+        { hotkey: hotkey('Escape'), callback: record('Escape') },
+      ]);
+      return null;
+    }
+
+    const tree = (suspendCharacterKeys: boolean) => (
+      <HotkeysProvider platform="linux" suspendCharacterKeys={suspendCharacterKeys}>
+        <Probe />
+      </HotkeysProvider>
+    );
+    const view = render(tree(true));
+
+    const suppressed = [
+      pressKey('j'),
+      pressKey('J'),
+      pressKey('?', { shiftKey: true }),
+      pressKey('/'),
+      pressKey(' '),
+      pressKey('k', { shiftKey: true }),
+      pressKey('g'),
+      pressKey('l'),
+    ];
+    expect(suppressed.every((event) => !event.defaultPrevented)).toBe(true);
+    expect(calls).toEqual([]);
+
+    expect(pressKey('k', { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(pressKey('f', { altKey: true }).defaultPrevented).toBe(true);
+    expect(pressKey('ArrowRight').defaultPrevented).toBe(true);
+    expect(pressKey('ArrowRight', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(pressKey('Escape').defaultPrevented).toBe(true);
+    expect(calls).toEqual(['Mod+K', 'Alt+F', 'ArrowRight', 'Shift+ArrowRight', 'Escape']);
+
+    view.rerender(tree(false));
+    calls.length = 0;
+    expect(pressKey('j').defaultPrevented).toBe(true);
+    expect(pressKey('?', { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(pressKey(' ').defaultPrevented).toBe(true);
+    pressKey('g');
+    pressKey('l');
+    expect(calls).toEqual(['J', '?', 'Space', 'G L']);
+
+    view.rerender(tree(true));
+    calls.length = 0;
+    expect(pressKey('j').defaultPrevented).toBe(false);
+    expect(pressKey('g').defaultPrevented).toBe(false);
+    expect(pressKey('l').defaultPrevented).toBe(false);
+    expect(pressKey('k', { ctrlKey: true }).defaultPrevented).toBe(true);
+    expect(calls).toEqual(['Mod+K']);
   });
 });

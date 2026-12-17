@@ -25,6 +25,7 @@ interface HarnessOptions {
   readonly onNextChapter?: (() => void) | undefined;
   readonly onShowShortcuts?: (() => void) | undefined;
   readonly providerPlatform?: ProviderPlatform | undefined;
+  readonly suspendCharacterKeys?: boolean | undefined;
   readonly sessionInput?: ReaderSessionInput | null | undefined;
 }
 
@@ -100,10 +101,17 @@ function mount(options: HarnessOptions): {
   const render = (next: HarnessOptions): void => {
     const element = <Harness {...next} />;
     const wrapped: ReactNode =
-      next.providerPlatform === undefined ? (
+      next.providerPlatform === undefined && next.suspendCharacterKeys === undefined ? (
         element
       ) : (
-        <HotkeysProvider defaultOptions={{ platform: next.providerPlatform }}>
+        <HotkeysProvider
+          defaultOptions={
+            next.providerPlatform === undefined ? {} : { platform: next.providerPlatform }
+          }
+          {...(next.suspendCharacterKeys !== undefined
+            ? { suspendCharacterKeys: next.suspendCharacterKeys }
+            : {})}
+        >
           {element}
         </HotkeysProvider>
       );
@@ -759,5 +767,156 @@ describe('reader keyboard guards', () => {
 
     expect(onShowShortcuts).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('reader hotkeys: WCAG 2.1.4 character-key suspension', () => {
+  it('Given suspended default bindings, When keys are pressed, Then h/f/?/Space are suspended while arrows, paging keys, Shift+Arrow chapter and Escape work', () => {
+    const actions: ReaderNavigationAction[] = [];
+    const onClose = vi.fn<() => void>();
+    const onToggleChrome = vi.fn<() => void>();
+    const onToggleFullscreen = vi.fn<() => void>();
+    const onNextChapter = vi.fn<() => void>();
+    const onPreviousChapter = vi.fn<() => void>();
+    const onShowShortcuts = vi.fn<() => void>();
+    mount({
+      actions,
+      providerPlatform: 'linux',
+      suspendCharacterKeys: true,
+      onClose,
+      onToggleChrome,
+      onToggleFullscreen,
+      onNextChapter,
+      onPreviousChapter,
+      onShowShortcuts,
+    });
+
+    for (const event of [
+      press('h'),
+      press('f'),
+      press('?', document.body, { shiftKey: true }),
+      press(' '),
+    ]) {
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(onToggleChrome).not.toHaveBeenCalled();
+    expect(onToggleFullscreen).not.toHaveBeenCalled();
+    expect(onShowShortcuts).not.toHaveBeenCalled();
+    expect(actions).toEqual([]);
+
+    press('ArrowRight');
+    expect(actions.at(-1)).toEqual({ type: 'nextPage' });
+    press('ArrowLeft');
+    expect(actions.at(-1)).toEqual({ type: 'prevPage' });
+    press('ArrowDown');
+    expect(actions.at(-1)).toEqual({ type: 'nextPage' });
+    press('PageDown');
+    expect(actions.at(-1)).toEqual({ type: 'nextPage' });
+    press('ArrowUp');
+    expect(actions.at(-1)).toEqual({ type: 'prevPage' });
+    press('PageUp');
+    expect(actions.at(-1)).toEqual({ type: 'prevPage' });
+    press('Home');
+    expect(actions.at(-1)).toEqual({ type: 'firstPage' });
+    press('End');
+    expect(actions.at(-1)).toEqual({ type: 'lastPage' });
+    expect(actions).toHaveLength(8);
+
+    const nextChapter = press('ArrowRight', document.body, { shiftKey: true });
+    const prevChapter = press('ArrowLeft', document.body, { shiftKey: true });
+    expect(onNextChapter).toHaveBeenCalledTimes(1);
+    expect(onPreviousChapter).toHaveBeenCalledTimes(1);
+    expect(nextChapter.defaultPrevented).toBe(true);
+    expect(prevChapter.defaultPrevented).toBe(true);
+
+    const escape = press('Escape');
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(escape.defaultPrevented).toBe(true);
+    expect(actions).toHaveLength(8);
+  });
+
+  it('Given suspended custom bindings, Then letter and punctuation keys are suspended while modified chords still fire', () => {
+    const actions: ReaderNavigationAction[] = [];
+    const onToggleChrome = vi.fn<() => void>();
+    const onToggleFullscreen = vi.fn<() => void>();
+    mount({
+      actions,
+      providerPlatform: 'linux',
+      suspendCharacterKeys: true,
+      settings: shortcuts([
+        { action: 'nextPage', key: 'j' },
+        { action: 'prevPage', key: 'k' },
+        { action: 'nextPage', key: 'l' },
+        { action: 'prevPage', key: 'b' },
+        { action: 'toggleChrome', key: '/' },
+        { action: 'nextPage', key: 'k', modifiers: ['Shift'] },
+        { action: 'toggleFullscreen', key: 'f', modifiers: ['Alt'] },
+        { action: 'prevPage', key: '?', modifiers: ['Control'] },
+      ]),
+      onToggleChrome,
+      onToggleFullscreen,
+    });
+
+    for (const event of [
+      press('j'),
+      press('k'),
+      press('l'),
+      press('b'),
+      press('/'),
+      press('K', document.body, { shiftKey: true }),
+      press('h'),
+    ]) {
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(actions).toEqual([]);
+    expect(onToggleChrome).not.toHaveBeenCalled();
+
+    const altF = press('f', document.body, { altKey: true });
+    expect(altF.defaultPrevented).toBe(true);
+    expect(onToggleFullscreen).toHaveBeenCalledTimes(1);
+
+    const ctrlQuestion = press('?', document.body, { ctrlKey: true });
+    expect(ctrlQuestion.defaultPrevented).toBe(true);
+    expect(actions).toEqual([{ type: 'prevPage' }]);
+  });
+
+  it('Given the setting changes while mounted, Then character shortcuts suspend and resume live', () => {
+    const actions: ReaderNavigationAction[] = [];
+    const onToggleChrome = vi.fn<() => void>();
+    const onToggleFullscreen = vi.fn<() => void>();
+    const onShowShortcuts = vi.fn<() => void>();
+    const reader = mount({
+      actions,
+      providerPlatform: 'linux',
+      suspendCharacterKeys: false,
+      onToggleChrome,
+      onToggleFullscreen,
+      onShowShortcuts,
+    });
+
+    expect(press('h').defaultPrevented).toBe(true);
+    expect(onToggleChrome).toHaveBeenCalledTimes(1);
+    expect(press('f').defaultPrevented).toBe(true);
+    expect(onToggleFullscreen).toHaveBeenCalledTimes(1);
+    const shown = press('?', document.body, { shiftKey: true });
+    expect(shown.defaultPrevented).toBe(true);
+    expect(onShowShortcuts).toHaveBeenCalledTimes(1);
+
+    reader.rerender({ suspendCharacterKeys: true });
+    expect(press('h').defaultPrevented).toBe(false);
+    expect(press('f').defaultPrevented).toBe(false);
+    expect(press('?', document.body, { shiftKey: true }).defaultPrevented).toBe(false);
+    expect(onToggleChrome).toHaveBeenCalledTimes(1);
+    expect(onToggleFullscreen).toHaveBeenCalledTimes(1);
+    expect(onShowShortcuts).toHaveBeenCalledTimes(1);
+    press('ArrowRight');
+    expect(actions.at(-1)).toEqual({ type: 'nextPage' });
+
+    reader.rerender({ suspendCharacterKeys: false });
+    expect(press('h').defaultPrevented).toBe(true);
+    expect(onToggleChrome).toHaveBeenCalledTimes(2);
+    const restored = press('?', document.body, { shiftKey: true });
+    expect(restored.defaultPrevented).toBe(true);
+    expect(onShowShortcuts).toHaveBeenCalledTimes(2);
   });
 });

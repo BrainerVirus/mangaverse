@@ -44,6 +44,7 @@ describe('backup v5 codec', () => {
       contentLanguages: { kind: 'only', tags: ['en'] },
       reduceMotion: false,
       reduceTransparency: false,
+      suspendCharacterShortcuts: false,
       locale: 'system',
     });
     expect(doc.sourceReferences).toEqual([

@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "検索結果"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "アクセシビリティ"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "すべての設定"
@@ -10288,6 +10293,16 @@ msgstr "設定を保存できませんでした。"
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "設定セクション"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "単一キーショートカットを無効化"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "「/」「?」「G」に続けて「L」など、1 文字だけを使うショートカットと、リーダーの文字キーを無効にします。Ctrl または Command を含むショートカットは引き続き動作します。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

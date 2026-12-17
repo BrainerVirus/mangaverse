@@ -1,4 +1,5 @@
 import { act, cleanup, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformRuntime } from '@app/platform';
 import { HotkeyManager, HotkeysProvider, type HotkeyPlatform } from '../../lib/hotkeys/index.js';
@@ -10,6 +11,7 @@ import { useCommandPaletteStore } from '../../stores/useCommandPaletteStore.js';
 import { useLayoutStore } from '../../stores/useLayoutStore.js';
 import { useShortcutsHelpStore } from '../../stores/useShortcutsHelpStore.js';
 import { useShellHotkeys } from '../shell/use-shell-hotkeys.js';
+import { useSidebarToggleHotkey } from '../shell/use-sidebar-toggle-hotkey.js';
 
 interface KeyOptions extends KeyboardEventInit {
   readonly target?: EventTarget;
@@ -46,21 +48,30 @@ function Harness({
   return null;
 }
 
+function SidebarHotkeyProbe() {
+  useSidebarToggleHotkey();
+  return null;
+}
+
 interface RenderShellOptions {
   readonly runtime?: PlatformRuntime;
   readonly pathname?: string;
   readonly platform?: HotkeyPlatform;
+  readonly suspendCharacterKeys?: boolean | undefined;
 }
 
 function renderShell({
   runtime = 'web',
   pathname = '/library',
   platform = 'linux',
+  suspendCharacterKeys,
 }: RenderShellOptions = {}) {
   const navigate = vi.fn<(to: ShellNavigationTarget) => void>();
   let currentPathname = pathname;
+  let currentSuspend = suspendCharacterKeys;
   const tree = () => (
-    <HotkeysProvider platform={platform}>
+    <HotkeysProvider platform={platform} suspendCharacterKeys={currentSuspend}>
+      <SidebarHotkeyProbe />
       <Harness
         key={`${runtime}:${currentPathname}`}
         runtime={runtime}
@@ -75,6 +86,10 @@ function renderShell({
     navigate,
     setPathname: (next: string) => {
       currentPathname = next;
+      result.rerender(tree());
+    },
+    setSuspendCharacterKeys: (next: boolean) => {
+      currentSuspend = next;
       result.rerender(tree());
     },
   };
@@ -631,5 +646,86 @@ describe('shell hotkeys: G then L/D/S sequences', () => {
     } finally {
       window.removeEventListener('keydown', windowListener);
     }
+  });
+});
+
+describe('shell hotkeys: WCAG 2.1.4 character-key suspension', () => {
+  it('suspends /, ?, G sequences and bare letters while Mod+K, Mod+B, Escape and field typing still work', async () => {
+    const user = userEvent.setup();
+    const { navigate } = renderShell({
+      platform: 'mac',
+      pathname: '/library',
+      suspendCharacterKeys: true,
+    });
+
+    for (const event of [
+      dispatchKey('/'),
+      dispatchKey('?', { shiftKey: true }),
+      dispatchKey('g'),
+      dispatchKey('l'),
+      dispatchKey('d'),
+      dispatchKey('s'),
+      dispatchKey('G'),
+      dispatchKey('L'),
+      dispatchKey('g', { shiftKey: true }),
+      dispatchKey('s', { shiftKey: true }),
+    ]) {
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(navigate).not.toHaveBeenCalled();
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+
+    // Modified shell chords stay active.
+    expect(dispatchKey('k', { metaKey: true }).defaultPrevented).toBe(true);
+    expect(useCommandPaletteStore.getState().isOpen).toBe(true);
+    expect(dispatchKey('Escape').defaultPrevented).toBe(false);
+    expect(dispatchKey('k', { metaKey: true }).defaultPrevented).toBe(true);
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false);
+
+    expect(dispatchKey('b', { metaKey: true }).defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+    expect(dispatchKey('b', { metaKey: true }).defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+
+    // Field typing is not intercepted or prevented.
+    const input = appendElement('input');
+    input.focus();
+    await user.keyboard('/?gl');
+    expect(input).toHaveValue('/?gl');
+    expect(navigate).not.toHaveBeenCalled();
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+    expect(useCommandPaletteStore.getState().isOpen).toBe(false);
+  });
+
+  it('restores shortcuts when toggled off live and suspends them again when toggled back on', () => {
+    const { navigate, setSuspendCharacterKeys } = renderShell({
+      platform: 'mac',
+      pathname: '/library',
+      suspendCharacterKeys: true,
+    });
+
+    expect(dispatchKey('/').defaultPrevented).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+
+    setSuspendCharacterKeys(false);
+    expect(dispatchKey('/').defaultPrevented).toBe(true);
+    expect(navigate).toHaveBeenLastCalledWith('/search');
+    navigate.mockClear();
+    expect(dispatchKey('?').defaultPrevented).toBe(true);
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(true);
+    act(() => {
+      useShortcutsHelpStore.setState({ isOpen: false });
+    });
+
+    setSuspendCharacterKeys(true);
+    expect(dispatchKey('/').defaultPrevented).toBe(false);
+    expect(dispatchKey('?').defaultPrevented).toBe(false);
+    dispatchKey('g');
+    expect(dispatchKey('l').defaultPrevented).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+    expect(useShortcutsHelpStore.getState().isOpen).toBe(false);
+
+    expect(dispatchKey('k', { metaKey: true }).defaultPrevented).toBe(true);
+    expect(useCommandPaletteStore.getState().isOpen).toBe(true);
   });
 });

@@ -176,6 +176,7 @@ describe('enqueueLocalSnapshot', () => {
           contentLanguages: { kind: 'all' },
           preferredLanguages: ['en'],
           locale: 'pt-BR',
+          suspendCharacterShortcuts: true,
           imageCacheLimitBytes: 1000,
           lowMemoryMode: true,
         },
@@ -190,7 +191,9 @@ describe('enqueueLocalSnapshot', () => {
       .all()
       .filter((row) => row.collection === 'app_settings')
       .map((row) => row.field);
-    expect(new Set(fields)).toEqual(new Set(['explicitContent', 'contentLanguages', 'locale']));
+    expect(new Set(fields)).toEqual(
+      new Set(['explicitContent', 'contentLanguages', 'locale', 'suspendCharacterShortcuts']),
+    );
   });
 
   it('does not enqueue device-only app settings', async () => {

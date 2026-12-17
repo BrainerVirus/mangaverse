@@ -462,6 +462,7 @@ describe('S20 drill 1: a pre-S8 (0012) profile opened by this build', () => {
         'locale',
         'reduceMotion',
         'reduceTransparency',
+        'suspendCharacterShortcuts',
         'showProviderErrors',
       ]),
     );

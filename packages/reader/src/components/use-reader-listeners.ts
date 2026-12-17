@@ -10,7 +10,11 @@ import type { ReaderZoomController } from './use-reader-zoom.js';
 import { measureZoomBox } from './zoom-box.js';
 import type { ReaderNavigationAction, ReaderSessionInput } from '../core/types.js';
 import type { ReaderScrollViewHandle } from './ReaderScrollView.js';
-import { resolveReaderHotkeyBindings, useReaderHotkeys } from './hotkeys/index.js';
+import {
+  resolveReaderHotkeyBindings,
+  useReaderHotkeys,
+  useSuspendCharacterKeys,
+} from './hotkeys/index.js';
 
 const MODAL_DIALOG_SELECTOR =
   '[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]';
@@ -67,6 +71,8 @@ export function useReaderKeyboard({
   /** Opens the `?` shortcuts help; the key wins over a custom `?` binding. */
   readonly onShowShortcuts?: (() => void) | undefined;
 }): void {
+  const [characterKeysSuspended] = useSuspendCharacterKeys();
+
   const handleAction = (event: KeyboardEvent, action: KeyboardShortcutAction): void => {
     if (disabled || event.defaultPrevented) return;
     // Composition wins over every reader key, Escape included: Escape cancels
@@ -180,6 +186,7 @@ export function useReaderKeyboard({
       // `?` opens the shortcuts help (Shift+/ on most layouts). Checked after
       // the typing guards above, so a literal ? in a field still types.
       if (
+        !characterKeysSuspended &&
         event.key === '?' &&
         !event.ctrlKey &&
         !event.metaKey &&
@@ -194,7 +201,7 @@ export function useReaderKeyboard({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [disabled, onClose, onShowShortcuts]);
+  }, [characterKeysSuspended, disabled, onClose, onShowShortcuts]);
 }
 
 /** How long the wheel must rest before the zoom is published to React state. */

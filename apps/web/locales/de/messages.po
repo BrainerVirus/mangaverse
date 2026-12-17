@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "Suchergebnisse"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "Barrierefreiheit"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Alle Einstellungen"
@@ -10288,6 +10293,16 @@ msgstr "Die Einstellungen konnten nicht gespeichert werden."
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "Abschnitte „Einstellungen“."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "Einzelne Tastenkürzel aussetzen"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "Deaktiviert Kürzel, die nur ein einzelnes Zeichen verwenden, wie /, ?, G dann L und die Buchstaben im Reader. Kürzel mit Strg oder Befehl funktionieren weiterhin."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

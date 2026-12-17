@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "Resultados da pesquisa"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "Acessibilidade"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Todas as configurações"
@@ -10288,6 +10293,16 @@ msgstr "Não foi possível salvar as configurações."
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "Seções de configurações"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "Suspender atalhos de uma única tecla"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "Desativa atalhos que usam um único caractere, como /, ?, G e depois L, e as letras do leitor. Atalhos com Ctrl ou Comando continuam funcionando."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

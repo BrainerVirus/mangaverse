@@ -17,6 +17,7 @@ describe('app settings', () => {
       lowMemoryMode: false,
       reduceMotion: false,
       reduceTransparency: false,
+      suspendCharacterShortcuts: false,
       locale: 'system',
       imageCacheLimitBytes: 524_288_000,
       dnsResolver: 'system',
@@ -32,6 +33,7 @@ describe('app settings', () => {
       lowMemoryMode: true,
       reduceMotion: true,
       reduceTransparency: true,
+      suspendCharacterShortcuts: true,
       locale: 'pt-BR',
       imageCacheLimitBytes: 524_288_000,
     });
@@ -61,6 +63,7 @@ describe('app settings', () => {
     }
     expect(result.value.reduceMotion).toBe(false);
     expect(result.value.reduceTransparency).toBe(false);
+    expect(result.value.suspendCharacterShortcuts).toBe(false);
     expect(result.value.dnsResolver).toBe('system');
     expect(result.value.dnsCustomUrl).toBe('');
     // The legacy array reads as the `only` selection it really meant.
@@ -141,7 +144,7 @@ describe('app settings', () => {
     );
   });
 
-  it.each(['reduceMotion', 'reduceTransparency'] as const)(
+  it.each(['reduceMotion', 'reduceTransparency', 'suspendCharacterShortcuts'] as const)(
     'rejects a non-boolean %s value',
     (field) => {
       const result = validateAppSettings({ ...getDefaultAppSettings(), [field]: 'yes' });

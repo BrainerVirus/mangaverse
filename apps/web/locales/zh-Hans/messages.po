@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "搜索结果"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "无障碍"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "所有设置"
@@ -10288,6 +10293,16 @@ msgstr "无法保存设置。"
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "设置分区"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "暂停单键快捷键"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "关闭仅使用单个字符的快捷键，例如 /、?、G 然后 L，以及阅读器的字母键。带 Ctrl 或 Command 的快捷键仍然有效。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

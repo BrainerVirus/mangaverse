@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Accessibility setting to suspend single-key keyboard shortcuts (such as /, ?, G then L and reader letter keys) while keeping Ctrl/Command shortcuts working
 - the command palette can resume recent titles, open a title from your library, check for updates and show keyboard shortcuts; new shell shortcuts (/, G then L/D/S, ?) with a shortcuts help dialog
 - save the current Library filters as a named view chip; views stay on this device and are included in backup files
 - Indonesian, Japanese, Simplified Chinese and Korean interface languages, completing the ten-locale catalog roster with lazy-loaded catalogs, zh-Hans/zh-CN/zh-SG resolution and localized picker labels

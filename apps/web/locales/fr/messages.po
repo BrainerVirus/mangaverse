@@ -9959,6 +9959,11 @@ msgid "searchGrid.label"
 msgstr "Résultats de la recherche"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.accessibility"
+msgstr "Accessibilité"
+
+#. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.all"
 msgstr "Tous les paramètres"
@@ -10288,6 +10293,16 @@ msgstr "Impossible d’enregistrer les paramètres."
 #: app/features/settings/components/SettingsIndexPage.tsx
 msgid "settings.sections"
 msgstr "Sections de paramètres"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcuts"
+msgstr "Suspendre les raccourcis à une seule touche"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/AppSettingsPage.tsx
+msgid "settings.singleKeyShortcutsHelp"
+msgstr "Désactive les raccourcis qui utilisent un seul caractère, comme /, ?, G puis L, et les lettres du lecteur. Les raccourcis avec Ctrl ou Commande fonctionnent toujours."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

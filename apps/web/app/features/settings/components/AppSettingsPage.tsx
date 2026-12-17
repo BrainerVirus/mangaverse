@@ -422,6 +422,25 @@ function LocalizedAppSettingsPage({
           </DividedList>
         </SettingsSection>
 
+        <SettingsSection title={t({ id: 'settings.accessibility', message: `Accessibility` })}>
+          <DividedList>
+            <SettingToggleRow
+              id="suspend-character-shortcuts"
+              label={t({
+                id: 'settings.singleKeyShortcuts',
+                message: `Suspend single-key shortcuts`,
+              })}
+              description={t({
+                id: 'settings.singleKeyShortcutsHelp',
+                message: `Turn off shortcuts that use a single character, such as /, ?, G then L, and reader letter keys. Shortcuts with Ctrl or Command still work.`,
+              })}
+              checked={settings.suspendCharacterShortcuts}
+              onCheckedChange={(suspendCharacterShortcuts) => commit({ suspendCharacterShortcuts })}
+              status={toggleStatus}
+            />
+          </DividedList>
+        </SettingsSection>
+
         <SettingsSection title={t({ id: 'settings.content', message: `Content` })}>
           <DividedList>
             <DividedRow layout="form">
