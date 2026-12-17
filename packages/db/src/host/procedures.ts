@@ -479,6 +479,15 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   getChapterReadStateOrdering: z.tuple([id]),
   getLibraryResumeOrdering: z.tuple([id]),
 
+  // reading recap
+  getReadingRecap: z.tuple([
+    z.object({
+      period: z.enum(['week', 'month']),
+      timeZone: text.min(1).max(64).optional(),
+      now: text.max(64).optional(),
+    }),
+  ]),
+
   // read state
   upsertChapterReadState: z.tuple([chapterReadState]),
   refreshLibraryUnreadCount: z.tuple([id, id.optional()]),

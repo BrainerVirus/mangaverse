@@ -432,6 +432,41 @@ describe('backup restore apply optional fields', () => {
         ?.values[0]?.[0],
     ).toBe(JSON.stringify({ contentSelection: { kind: 'only', tags: ['ja'] }, token: 'LOCAL' }));
   });
+
+  it('never exports or overwrites the device-only reading recap opt-in', async () => {
+    const source = await createSqlJsHarness();
+    source.raw.run(
+      "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, '2026-01-01')",
+      [
+        APP_SETTINGS_STORAGE_KEY,
+        JSON.stringify({
+          ...getDefaultAppSettings(),
+          readingRecapEnabled: true,
+          explicitContent: true,
+        }),
+      ],
+    );
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    expect(doc.appSettings).not.toHaveProperty('readingRecapEnabled');
+    expect(doc.appSettings.explicitContent).toBe(true);
+
+    const target = await createSqlJsHarness();
+    target.raw.run(
+      "INSERT INTO app_settings (key, value_json, updated_at) VALUES (?, ?, '2026-01-01')",
+      [
+        APP_SETTINGS_STORAGE_KEY,
+        JSON.stringify({ ...getDefaultAppSettings(), readingRecapEnabled: true }),
+      ],
+    );
+    expect((await applyBackupRestore(target.db, doc)).ok).toBe(true);
+
+    const restored = target.raw.exec("SELECT value_json FROM app_settings WHERE key = 'global'")[0]
+      ?.values[0]?.[0];
+    expect(JSON.parse(String(restored))).toMatchObject({
+      readingRecapEnabled: true,
+      explicitContent: true,
+    });
+  });
 });
 
 describe('backup restore apply reader settings round-trip', () => {

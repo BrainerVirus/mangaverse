@@ -29,6 +29,8 @@ const APP_SETTING_POLICY: Readonly<Record<string, SettingSyncPolicy>> = {
   reduceMotion: 'share',
   reduceTransparency: 'share',
   suspendCharacterShortcuts: 'share',
+  // Reading recap consent is local activity data, so the opt-in stays on the device.
+  readingRecapEnabled: 'device',
   locale: 'share',
   imageCacheLimitBytes: 'device',
   lowMemoryMode: 'device',

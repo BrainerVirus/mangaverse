@@ -5,6 +5,7 @@ export * from './repositories/identity-merge.js';
 export * from './repositories/library.js';
 export * from './repositories/library-views.js';
 export * from './repositories/library-activity.js';
+export * from './repositories/reading-recap.js';
 export * from './repositories/chapters.js';
 export * from './repositories/read-state.js';
 export * from './repositories/progress-ordering.js';

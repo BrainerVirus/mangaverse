@@ -296,6 +296,43 @@ describe('app settings as one atomic content selection', () => {
     });
   });
 
+  it('defaults the reading recap opt-in off for legacy rows and keeps toggling it off the sync outbox', async () => {
+    const harness = await createSqlJsHarness();
+    const defaults = getDefaultAppSettings();
+    const legacy: Record<string, unknown> = { ...defaults };
+    delete legacy['readingRecapEnabled'];
+    await harness.db.insert(appSettings).values({
+      key: 'global',
+      valueJson: legacy,
+      updatedAt: now,
+    });
+
+    expect((await getAppSettings(harness.db)).readingRecapEnabled).toBe(false);
+
+    // Establish the baseline locally, then sign in and enable the recap.
+    await upsertAppSettings(harness.db, defaults);
+    setSyncSession(harness.db, session);
+    harness.raw.run('DELETE FROM sync_outbox');
+    const enabled = await upsertAppSettings(harness.db, {
+      ...defaults,
+      readingRecapEnabled: true,
+    });
+    expect(enabled.ok).toBe(true);
+    expect((await getAppSettings(harness.db)).readingRecapEnabled).toBe(true);
+    expect(JSON.parse(String(storedBlob(harness)))).toMatchObject({ readingRecapEnabled: true });
+    const outbox = harness.raw.exec(
+      "SELECT field FROM sync_outbox WHERE collection = 'app_settings'",
+    )[0]?.values;
+    expect(outbox ?? []).toEqual([]);
+
+    const rejected = await upsertAppSettings(harness.db, {
+      ...defaults,
+      readingRecapEnabled: 'yes' as unknown as boolean,
+    });
+    expect(rejected.ok).toBe(false);
+    expect((await getAppSettings(harness.db)).readingRecapEnabled).toBe(true);
+  });
+
   it('reads a legacy row without rewriting it and writes the new shape on the next save', async () => {
     const harness = await createSqlJsHarness();
     const legacy = {
