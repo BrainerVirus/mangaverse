@@ -39,11 +39,16 @@ function isBindableShortcut(shortcut: KeyboardShortcut): boolean {
   return normalized.key.length > 0 && !isModifierOnlyShortcutKey(normalized.key);
 }
 
-/** `?` with no Control/Meta/Alt: the reader's help listener wins over any binding. */
+/**
+ * `?` with no Control/Meta/Alt, including a saved Shift+/ chord that TanStack
+ * matches as `?`: the reader's help listener wins over any binding.
+ */
 function isHelpShortcut(shortcut: KeyboardShortcut): boolean {
   const normalized = normalizeKeyboardShortcut(shortcut);
-  if (normalized.key !== '?') return false;
-  return (normalized.modifiers ?? []).every((modifier) => modifier === 'Shift');
+  const modifiers = normalized.modifiers ?? [];
+  if (!modifiers.every((modifier) => modifier === 'Shift')) return false;
+  if (normalized.key === '?') return true;
+  return normalized.key === '/' && modifiers.includes('Shift');
 }
 
 /**

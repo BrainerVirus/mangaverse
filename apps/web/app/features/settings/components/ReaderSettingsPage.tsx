@@ -34,16 +34,15 @@ import {
   defaultKeyboardShortcuts,
   findKeyboardShortcutConflict,
   formatKeyboardShortcut,
-  isImeComposingEvent,
   isModifierOnlyShortcutKey,
   isReservedShortcutKey,
-  normalizeKeyboardShortcut,
   type KeyboardShortcut,
   type KeyboardShortcutAction,
   type ReaderSettings,
   type ReaderSettingsOverride,
 } from '@app/shared';
-import { useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { recordedHotkeyToKeyboardShortcut, useHotkeyRecorder } from '@/lib/hotkeys';
 import {
   KEYBOARD_SHORTCUT_ACTION_DESCRIPTORS,
   READER_SETTING_DESCRIPTION_DESCRIPTORS,
@@ -135,20 +134,6 @@ const SETTING_KEYS = Object.keys(READER_SETTING_PRESENTATION).filter((key): key 
   Object.hasOwn(READER_SETTING_PRESENTATION, key),
 );
 
-function modifierNames(event: {
-  readonly ctrlKey: boolean;
-  readonly altKey: boolean;
-  readonly shiftKey: boolean;
-  readonly metaKey: boolean;
-}): NonNullable<KeyboardShortcut['modifiers']> {
-  return [
-    ...(event.ctrlKey ? (['Control'] as const) : []),
-    ...(event.altKey ? (['Alt'] as const) : []),
-    ...(event.shiftKey ? (['Shift'] as const) : []),
-    ...(event.metaKey ? (['Meta'] as const) : []),
-  ];
-}
-
 interface KeyboardShortcutsEditorProps {
   settings: ReaderSettings;
   onChange: (patch: Partial<ReaderSettings>) => void;
@@ -163,13 +148,82 @@ export function KeyboardShortcutsEditor(props: KeyboardShortcutsEditorProps) {
   );
 }
 
+interface ShortcutRowProps {
+  readonly action: KeyboardShortcutAction;
+  readonly actionLabel: string;
+  readonly binding: KeyboardShortcut | undefined;
+  readonly validateCandidate: (candidate: KeyboardShortcut) => boolean | string;
+  readonly onSave: (candidate: KeyboardShortcut) => void;
+  readonly onError: (message: string | null) => void;
+}
+
+function ShortcutRow({
+  action,
+  actionLabel,
+  binding,
+  validateCandidate,
+  onSave,
+  onError,
+}: ShortcutRowProps) {
+  const { t } = useLingui();
+  // TanStack's recorder owns the window keydown listener while this row is
+  // armed: it pauses other app hotkeys, cancels on Escape/Tab (leaving Tab to
+  // move focus), ignores modifier-only/dead/IME/repeat presses, and records a
+  // single chord (maxSteps 1, so no sequences). Starting another row cancels
+  // this recorder. Validation keeps recording active on reserved or
+  // conflicting keys, as the old capture did.
+  const recorder = useHotkeyRecorder({
+    maxSteps: 1,
+    validate: (_hotkey, context) =>
+      validateCandidate(recordedHotkeyToKeyboardShortcut(context.parsedChord, action)),
+    onRecord: (_hotkey, context) => {
+      onSave(recordedHotkeyToKeyboardShortcut(context.parsedChord, action));
+    },
+    onReject: (rejection) => {
+      if (rejection.message !== undefined) onError(rejection.message);
+    },
+    onCancel: () => onError(null),
+    onClear: () => onError(null),
+  });
+  const isCapturing = recorder.isRecording;
+
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-sm">{actionLabel}</span>
+      <Button
+        variant={isCapturing ? 'default' : 'outline'}
+        size="sm"
+        aria-label={t({
+          id: 'readerSettings.shortcuts.change',
+          message: `Change shortcut for ${actionLabel}`,
+        })}
+        aria-pressed={isCapturing}
+        onClick={() => {
+          if (isCapturing) {
+            recorder.cancelRecording();
+            return;
+          }
+          onError(null);
+          recorder.startRecording();
+        }}
+        data-testid={`shortcut-${action}`}
+      >
+        {isCapturing
+          ? t({ id: 'readerSettings.shortcuts.press', message: `Press keys…` })
+          : binding
+            ? formatKeyboardShortcut(binding)
+            : t({ id: 'readerSettings.shortcuts.unset', message: `Not set` })}
+      </Button>
+    </div>
+  );
+}
+
 function LocalizedKeyboardShortcutsEditor({
   settings,
   onChange,
   onCommit,
 }: KeyboardShortcutsEditorProps) {
   const { t, i18n } = useLingui();
-  const [capturing, setCapturing] = useState<KeyboardShortcutAction | null>(null);
   const [error, setError] = useState<string | null>(null);
   // An empty saved list means "use the defaults", including direction-aware
   // arrows; editing materializes them so the saved list is exactly what is shown.
@@ -186,101 +240,49 @@ function LocalizedKeyboardShortcutsEditor({
     onCommit?.();
   };
 
-  const capture = (action: KeyboardShortcutAction, event: ReactKeyboardEvent) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      setCapturing(null);
-      setError(null);
-      return;
+  const validateCandidate = (candidate: KeyboardShortcut): boolean | string => {
+    if (isModifierOnlyShortcutKey(candidate.key)) return false;
+    if (isReservedShortcutKey(candidate.key)) {
+      const key = candidate.key;
+      return t({
+        id: 'readerSettings.shortcuts.reserved',
+        message: `${key} is reserved by the reader.`,
+      });
     }
-    // Tab belongs to focus movement, as the help text promises: never trap it.
-    if (event.key === 'Tab') {
-      setCapturing(null);
-      setError(null);
-      return;
-    }
-    // Keep waiting for the main key: modifier presses, dead keys, repeats and
-    // IME composition are not a candidate binding and must not show an error.
-    if (
-      event.repeat ||
-      isImeComposingEvent(event.nativeEvent) ||
-      isModifierOnlyShortcutKey(event.key) ||
-      event.key === 'Dead'
-    )
-      return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (isReservedShortcutKey(event.key)) {
-      const key = event.key;
-      setError(
-        t({
-          id: 'readerSettings.shortcuts.reserved',
-          message: `${key} is reserved by the reader.`,
-        }),
-      );
-      return;
-    }
-    const candidate = normalizeKeyboardShortcut({
-      action,
-      key: event.key,
-      modifiers: modifierNames(event),
-    });
     const conflict = findKeyboardShortcutConflict(bindings, candidate);
     if (conflict !== undefined) {
       const shortcut = formatKeyboardShortcut(candidate);
       const action = i18n._(KEYBOARD_SHORTCUT_ACTION_DESCRIPTORS[conflict.action]);
-      setError(
-        t({
-          id: 'readerSettings.shortcuts.conflict',
-          message: `${shortcut} is already used for ${action}.`,
-        }),
-      );
-      return;
+      return t({
+        id: 'readerSettings.shortcuts.conflict',
+        message: `${shortcut} is already used for ${action}.`,
+      });
     }
-    const next = bindings.some((shortcut) => shortcut.action === action)
-      ? bindings.map((shortcut) => (shortcut.action === action ? candidate : shortcut))
+    return true;
+  };
+
+  const saveCandidate = (candidate: KeyboardShortcut) => {
+    setError(null);
+    const next = bindings.some((shortcut) => shortcut.action === candidate.action)
+      ? bindings.map((shortcut) => (shortcut.action === candidate.action ? candidate : shortcut))
       : [...bindings, candidate];
     saveBindings(next);
-    setCapturing(null);
-    setError(null);
   };
 
   return (
     <div className="grid gap-3" data-testid="keyboard-shortcut-editor">
       <div className="grid gap-2">
-        {KEYBOARD_SHORTCUT_ACTIONS.map((action) => {
-          const binding = bindingFor(action);
-          const isCapturing = capturing === action;
-          const actionLabel = i18n._(KEYBOARD_SHORTCUT_ACTION_DESCRIPTORS[action]);
-          return (
-            <div key={action} className="flex items-center justify-between gap-4">
-              <span className="text-sm">{actionLabel}</span>
-              <Button
-                variant={isCapturing ? 'default' : 'outline'}
-                size="sm"
-                aria-label={t({
-                  id: 'readerSettings.shortcuts.change',
-                  message: `Change shortcut for ${actionLabel}`,
-                })}
-                aria-pressed={isCapturing}
-                onClick={() => {
-                  setCapturing(isCapturing ? null : action);
-                  setError(null);
-                }}
-                onKeyDown={(event) => {
-                  if (isCapturing) capture(action, event);
-                }}
-                data-testid={`shortcut-${action}`}
-              >
-                {isCapturing
-                  ? t({ id: 'readerSettings.shortcuts.press', message: `Press keys…` })
-                  : binding
-                    ? formatKeyboardShortcut(binding)
-                    : t({ id: 'readerSettings.shortcuts.unset', message: `Not set` })}
-              </Button>
-            </div>
-          );
-        })}
+        {KEYBOARD_SHORTCUT_ACTIONS.map((action) => (
+          <ShortcutRow
+            key={action}
+            action={action}
+            actionLabel={i18n._(KEYBOARD_SHORTCUT_ACTION_DESCRIPTORS[action])}
+            binding={bindingFor(action)}
+            validateCandidate={validateCandidate}
+            onSave={saveCandidate}
+            onError={setError}
+          />
+        ))}
       </div>
       <p className="text-sm text-muted-foreground">
         {t({

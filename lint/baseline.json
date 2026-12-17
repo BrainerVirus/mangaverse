@@ -88,7 +88,7 @@
     "no-use-state": 1
   },
   "apps/web/app/features/settings/components/ReaderSettingsPage.tsx": {
-    "no-use-state": 2
+    "no-use-state": 1
   },
   "apps/web/app/features/storage/components/StoragePage.tsx": {
     "no-use-state": 1

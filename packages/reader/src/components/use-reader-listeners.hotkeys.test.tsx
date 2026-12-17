@@ -546,6 +546,27 @@ describe('reader keyboard guards', () => {
     expect(actions).toEqual([{ type: 'nextPage' }, { type: 'nextPage' }, { type: 'nextPage' }]);
   });
 
+  it('Given a saved Shift+/ binding, When help is active, Then ? help wins over the binding', () => {
+    const actions: ReaderNavigationAction[] = [];
+    const onToggleChrome = vi.fn<() => void>();
+    const onShowShortcuts = vi.fn<() => void>();
+    const mountedReader = mount({
+      actions,
+      onToggleChrome,
+      settings: shortcuts([{ action: 'toggleChrome', key: '/', modifiers: ['Shift'] }]),
+    });
+
+    press('?', document.body, { shiftKey: true });
+    expect(onToggleChrome).toHaveBeenCalledTimes(1);
+    expect(actions).toEqual([]);
+
+    mountedReader.rerender({ onShowShortcuts });
+    const event = press('?', document.body, { shiftKey: true });
+    expect(onShowShortcuts).toHaveBeenCalledTimes(1);
+    expect(onToggleChrome).toHaveBeenCalledTimes(1);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('Given a modal dialog or alertdialog, When keys are pressed anywhere, Then the reader blocks navigation, Escape and ?', () => {
     const actions: ReaderNavigationAction[] = [];
     const onClose = vi.fn<() => void>();
