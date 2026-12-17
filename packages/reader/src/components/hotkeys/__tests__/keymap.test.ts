@@ -212,6 +212,21 @@ describe('resolveReaderHotkeyBindings', () => {
     );
   });
 
+  it('filters a saved Shift+/ binding while help is active so ? help always wins', () => {
+    const shortcuts: KeyboardShortcut[] = [
+      { action: 'toggleChrome', key: '/', modifiers: ['Shift'] },
+      { action: 'prevPage', key: '/' },
+    ];
+    const withHelp = resolveReaderHotkeyBindings(withShortcuts(shortcuts), {
+      helpActive: true,
+    });
+    expect(withHelp.map((binding) => binding.hotkey)).not.toContain('Shift+/');
+    expect(withHelp.map((binding) => binding.hotkey)).toContain('/');
+
+    const withoutHelp = resolveReaderHotkeyBindings(withShortcuts(shortcuts));
+    expect(withoutHelp).toContainEqual({ hotkey: 'Shift+/', action: 'toggleChrome' });
+  });
+
   it('keeps the first duplicate chord identity, matching the old find semantics', () => {
     const bindings = resolveReaderHotkeyBindings(
       withShortcuts([
