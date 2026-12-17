@@ -1,5 +1,6 @@
-import { asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDrizzleDb } from '../adapter.js';
+import { readIdChunks } from '../read-id-chunks.js';
 import { chapters, downloads, mangaIdentities } from '../schema.js';
 
 /** The lifecycle of one explicit chapter download (#222, spec 06 O6/O8). */
@@ -272,6 +273,54 @@ export async function listDownloadDetails(db: AppDrizzleDb): Promise<DownloadDet
       ? { mangaTitle: row.mangaTitle }
       : {}),
   }));
+}
+
+/** Offline availability counts for one title, matching the shared `summarizeOffline` rule. */
+export interface MangaOfflineCounts {
+  readonly mangaId: string;
+  readonly totalChapters: number;
+  readonly offlineChapters: number;
+  readonly failedChapters: number;
+}
+
+/**
+ * Bulk offline summary for a bounded set of titles: one grouped read over `chapters`
+ * left-joined to `downloads`, so library grids never issue one query per card. A download
+ * row counts only when its chapter belongs to the same title; complete/partial rows are
+ * offline, failed rows (including unknown statuses, which read as failed) are failed, and
+ * queued/downloading/cancelled rows are ignored. Titles with no chapters are omitted.
+ */
+export async function listMangaOfflineSummaries(
+  db: AppDrizzleDb,
+  mangaIds: readonly string[],
+): Promise<MangaOfflineCounts[]> {
+  const unique = [...new Set(mangaIds)];
+  if (unique.length === 0) return [];
+  const rows = readIdChunks(unique, (chunk) =>
+    db
+      .select({
+        mangaId: chapters.mangaId,
+        totalChapters: sql<number>`count(*)`.mapWith(Number),
+        offlineChapters:
+          sql<number>`count(distinct case when ${downloads.status} in ('complete', 'partial') then ${downloads.chapterId} end)`.mapWith(
+            Number,
+          ),
+        failedChapters:
+          sql<number>`count(distinct case when ${downloads.status} = 'failed' or (${downloads.status} is not null and ${downloads.status} not in ('queued', 'downloading', 'complete', 'partial', 'cancelled')) then ${downloads.chapterId} end)`.mapWith(
+            Number,
+          ),
+      })
+      .from(chapters)
+      .leftJoin(
+        downloads,
+        and(eq(downloads.chapterId, chapters.id), eq(downloads.mangaId, chapters.mangaId)),
+      )
+      .where(inArray(chapters.mangaId, chunk))
+      .groupBy(chapters.mangaId)
+      .orderBy(asc(chapters.mangaId))
+      .all(),
+  );
+  return rows;
 }
 
 /** Removes the download row only; the caller deletes the page blobs and rows first. */

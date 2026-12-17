@@ -3,6 +3,7 @@ export {
   getDownload,
   listActiveDownloads,
   listDownloadsForManga,
+  listMangaOfflineSummaries,
   removeDownload,
   updateDownloadState,
   upsertDownload,

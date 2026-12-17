@@ -188,6 +188,10 @@ export const listLibraryRecentlyUpdated = route(
 );
 export const listLibraryViews = route('listLibraryViews', procedures.listLibraryViews);
 export const listMangaIdentities = route('listMangaIdentities', procedures.listMangaIdentities);
+export const listMangaOfflineSummaries = route(
+  'listMangaOfflineSummaries',
+  procedures.listMangaOfflineSummaries,
+);
 export const listMangaTagLabels = route('listMangaTagLabels', procedures.listMangaTagLabels);
 export const listMigratableLibraryEntries = route(
   'listMigratableLibraryEntries',
@@ -483,6 +487,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listLibraryRecentlyUpdated',
   'listLibraryViews',
   'listMangaIdentities',
+  'listMangaOfflineSummaries',
   'listMangaTagLabels',
   'listMigratableLibraryEntries',
   'listMigrationHistory',

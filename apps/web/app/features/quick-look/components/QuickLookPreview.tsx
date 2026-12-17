@@ -31,7 +31,7 @@ import type { ChapterDownloadState } from '@/features/downloads/types.js';
 import type { MangaDetailData } from '@/features/library/types.js';
 import { readChapterIds } from '@/features/library/chapter-list.js';
 import { LIBRARY_STATUS_ENTRIES, localizeLibraryStatus } from '@/features/library/status-labels.js';
-import { summarizeOffline } from '../offline-summary.js';
+import { summarizeOffline } from '@/features/downloads/offline-summary.js';
 
 export type QuickLookDetailsState = 'loading' | 'error' | 'ready';
 

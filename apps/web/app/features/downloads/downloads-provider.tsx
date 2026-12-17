@@ -12,6 +12,7 @@ import { useStateReducer } from '@app/design-system';
 import type { ChapterId } from '@app/shared';
 
 import { createAppPlatformAdapter } from '@/features/diagnostics/create-app-platform-adapter.js';
+import { libraryQueryKeys } from '@/features/library/query-keys.js';
 import { storageQueryKeys } from '@/features/storage/query-keys.js';
 import { useLocalDb, useLocalDbStatus } from '../../providers/local-db-provider.js';
 import type { DownloadEngine, DownloadEngineSnapshot } from './download-engine.js';
@@ -89,6 +90,11 @@ export function DownloadsProvider({ children }: DownloadsProviderProps) {
             chapterModule.loadDownloadChapter(db, chapterId, signal),
           onChanged: () => {
             void queryClient.invalidateQueries({ queryKey: downloadsQueryKeys.all });
+            // The library's bulk per-title offline map lives under `library` so chapter
+            // changes refresh it too; a download write refreshes it explicitly.
+            void queryClient.invalidateQueries({
+              queryKey: libraryQueryKeys.offlineSummariesAll(),
+            });
             void queryClient.invalidateQueries({ queryKey: storageQueryKeys.summary() });
           },
           onStorageFull: (download, chapterTitle) => {

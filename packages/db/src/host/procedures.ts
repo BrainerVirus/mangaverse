@@ -265,6 +265,7 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   listDownloads: z.tuple([]),
   listActiveDownloads: z.tuple([]),
   listDownloadDetails: z.tuple([]),
+  listMangaOfflineSummaries: z.tuple([z.array(id).max(LIBRARY_PAGE_MAX)]),
   removeDownload: z.tuple([id]),
 
   // chapters

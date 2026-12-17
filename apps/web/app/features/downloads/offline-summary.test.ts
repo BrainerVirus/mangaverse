@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Chapter, ChapterId } from '@app/shared';
 import type { ChapterDownloadState } from '@/features/downloads/types.js';
-import { summarizeOffline } from './offline-summary.js';
+import { offlineSummaryFromCounts, summarizeOffline } from './offline-summary.js';
 
 const chapter = (id: string): Chapter => ({
   id: id as ChapterId,
@@ -111,5 +111,50 @@ describe('summarizeOffline', () => {
       totalChapters: 2,
       failedChapters: 0,
     });
+  });
+
+  it('agrees with the shared counts constructor and clamps overflowing counts', () => {
+    const inputs = [
+      { totalChapters: 0, offlineChapters: 3, failedChapters: 2 },
+      { totalChapters: 3, offlineChapters: 0, failedChapters: 1 },
+      { totalChapters: 3, offlineChapters: 1, failedChapters: 2 },
+      { totalChapters: 3, offlineChapters: 3, failedChapters: 0 },
+      { totalChapters: 3, offlineChapters: 9, failedChapters: 9 },
+      { totalChapters: -2, offlineChapters: 1, failedChapters: 1 },
+    ];
+    for (const input of inputs) {
+      const summary = offlineSummaryFromCounts(input);
+      expect(summary.offlineChapters).toBeLessThanOrEqual(summary.totalChapters);
+      expect(summary.failedChapters).toBeLessThanOrEqual(summary.totalChapters);
+      expect(summarizeOffline(chapters.slice(0, Math.max(0, input.totalChapters)), [])).toEqual(
+        offlineSummaryFromCounts({
+          totalChapters: Math.max(0, input.totalChapters),
+          offlineChapters: 0,
+          failedChapters: 0,
+        }),
+      );
+    }
+    expect(offlineSummaryFromCounts(inputs[4]!)).toEqual({
+      state: 'complete',
+      offlineChapters: 3,
+      totalChapters: 3,
+      failedChapters: 3,
+    });
+  });
+
+  it('matches Quick Look inputs for a real chapter list and download set', () => {
+    const summary = summarizeOffline(chapters, [
+      download('c1', 'complete'),
+      download('c2', 'partial'),
+      download('c3', 'failed'),
+    ]);
+    expect(summary).toEqual(
+      offlineSummaryFromCounts({
+        totalChapters: 4,
+        offlineChapters: 2,
+        failedChapters: 1,
+      }),
+    );
+    expect(summary).toMatchObject({ state: 'partial', offlineChapters: 2, totalChapters: 4 });
   });
 });
