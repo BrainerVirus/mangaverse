@@ -787,3 +787,64 @@ function withoutLatestChapter(item: LibraryOverviewItem): LibraryOverviewItem {
   const { latestChapter: _latestChapter, ...rest } = item;
   return rest as LibraryOverviewItem;
 }
+
+describe('LibraryPage offline map', () => {
+  it('Given offline summaries, Then grid and list cards show the offline badge from the map', () => {
+    const item = createItem('m-offline', 'Offline Title');
+    const data = {
+      items: [item],
+      total: 1,
+      categories: [],
+      viewState: DEFAULT_LIBRARY_VIEW_STATE,
+    };
+    const offlineByManga = new Map([
+      [
+        item.manga.id,
+        { state: 'partial' as const, offlineChapters: 3, totalChapters: 12, failedChapters: 1 },
+      ],
+    ]);
+    const { rerender } = render(
+      <LibraryPage
+        data={data}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        offlineByManga={offlineByManga}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.getByLabelText('3 of 12 chapters offline')).toHaveTextContent('3/12 offline');
+
+    const listViewState = { ...DEFAULT_LIBRARY_VIEW_STATE, layout: 'list' as const };
+    rerender(
+      <LibraryPage
+        data={{ ...data, viewState: listViewState }}
+        isLoading={false}
+        isError={false}
+        viewState={listViewState}
+        offlineByManga={offlineByManga}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(screen.getByLabelText('3 of 12 chapters offline')).toHaveTextContent('3/12 offline');
+  });
+
+  it('Given no offline map, Then cards render without an offline badge', () => {
+    const item = createItem('m-plain', 'Plain Title');
+    render(
+      <LibraryPage
+        data={{ items: [item], total: 1, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
+  });
+});

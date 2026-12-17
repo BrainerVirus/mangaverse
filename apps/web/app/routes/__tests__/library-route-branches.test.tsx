@@ -44,6 +44,8 @@ const mocks = vi.hoisted(() => ({
   createOrganizeMutation: vi.fn<(...args: any[]) => any>(),
   removeMutationFn: vi.fn<(...args: never[]) => Promise<void>>(),
   deleteQueue: [] as Promise<void>[],
+  offlineSummaries: new Map() as unknown,
+  fetchLibraryOfflineSummaries: vi.fn<(...args: never[]) => Promise<unknown>>(),
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -82,6 +84,15 @@ vi.mock('@/features/library', async (importOriginal) => {
 vi.mock('@app/extensions', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, fetchProviderUiInfo: () => mocks.providerInfoFn() };
+});
+
+vi.mock('@/features/downloads/index.js', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    fetchLibraryOfflineSummaries: (...args: unknown[]) =>
+      mocks.fetchLibraryOfflineSummaries(...(args as never[])),
+  };
 });
 
 vi.mock('../../queries/library-query-options.js', () => ({
@@ -180,8 +191,24 @@ beforeEach(() => {
     hasMore: false,
     loadMore: vi.fn<() => Promise<void>>(),
   };
-  mocks.overviewData = { continueReading: [{ id: 'overview' }] };
+  mocks.overviewData = {
+    continueReading: [
+      {
+        item: {
+          entry: { id: 'entry-overview' },
+          manga: { id: 'm-overview', canonicalTitle: 'Overview' },
+        },
+        chapterCount: 1,
+        unreadCount: 1,
+      },
+    ],
+    recentlyUpdated: [],
+  };
   mocks.overviewFn.mockImplementation(async () => mocks.overviewData);
+  mocks.offlineSummaries = new Map([
+    ['m-overview', { state: 'partial', offlineChapters: 1, totalChapters: 2, failedChapters: 0 }],
+  ]);
+  mocks.fetchLibraryOfflineSummaries.mockResolvedValue(mocks.offlineSummaries);
   mocks.savedReport = undefined;
   mocks.savedReportFn.mockImplementation(async () => mocks.savedReport);
   mocks.appSettings = { settings: { explicitContent: false } };
@@ -226,6 +253,8 @@ describe('/library route branches', () => {
       report: { saved: true },
     });
     expect(props.onLoadMore).toBe(mocks.libraryList.loadMore);
+    await waitFor(() => expect(props.offlineByManga).toEqual(mocks.offlineSummaries));
+    expect(mocks.fetchLibraryOfflineSummaries).toHaveBeenCalledWith(mocks.db, ['m-overview']);
 
     (props.onOpenManga as (id: string) => void)('m1');
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/manga/$id', params: { id: 'm1' } });

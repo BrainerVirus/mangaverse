@@ -51,6 +51,100 @@ describe('MangaCard source label', () => {
   });
 });
 
+const offlineSummary = (
+  state: 'partial' | 'complete' | 'none' | 'unavailable',
+  offlineChapters = state === 'complete' ? 4 : state === 'partial' ? 3 : 0,
+): {
+  state: 'partial' | 'complete' | 'none' | 'unavailable';
+  offlineChapters: number;
+  totalChapters: number;
+  failedChapters: number;
+} => ({
+  state,
+  offlineChapters,
+  totalChapters: state === 'unavailable' ? 0 : 4,
+  failedChapters: 0,
+});
+
+describe('MangaCard offline badge', () => {
+  it.each(['grid', 'rail'] as const)(
+    'Given a %s cover card with a partial title, Then the offline badge sits bottom-end opposite unread',
+    (variant) => {
+      render(
+        <MangaCard
+          manga={createMockManga()}
+          variant={variant}
+          unreadCount={2}
+          offline={offlineSummary('partial')}
+        />,
+      );
+
+      const offline = screen.getByText('3/4 offline');
+      expect(offline).toHaveAttribute('aria-label', '3 of 4 chapters offline');
+      expect(offline.closest('.pointer-events-none')).toHaveClass(
+        'absolute',
+        'right-2',
+        'bottom-2',
+      );
+      const unread = screen.getByText('2 unread');
+      expect(unread.closest('.pointer-events-none')).toHaveClass('absolute', 'left-2', 'top-2');
+      // The cover plates overlay the cover inside the press button, not a meta row.
+      expect(offline.closest('button')?.querySelector('[data-manga-cover]')).not.toBeNull();
+    },
+  );
+
+  it('Given a complete title on a grid card, Then it shows the compact Offline badge on the cover only', () => {
+    render(
+      <MangaCard manga={createMockManga()} variant="grid" offline={offlineSummary('complete')} />,
+    );
+
+    const badges = screen.getAllByText('Offline');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]).toHaveAttribute('aria-label', '4 of 4 chapters offline');
+    expect(badges[0]?.closest('.pointer-events-none')).toHaveClass(
+      'absolute',
+      'right-2',
+      'bottom-2',
+    );
+  });
+
+  it.each(['list', 'compact'] as const)(
+    'Given a %s row with offline chapters, Then the badge is in the meta row, not over the cover',
+    (variant) => {
+      render(
+        <MangaCard
+          manga={createMockManga()}
+          variant={variant}
+          unreadCount={2}
+          offline={offlineSummary('partial')}
+        />,
+      );
+
+      const offline = screen.getByText('3/4 offline');
+      expect(offline.closest('[data-manga-cover]')).toBeNull();
+      expect(offline).toHaveClass('type-meta');
+      expect(screen.getByText('2 unread')).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ['none', offlineSummary('none')],
+    ['unavailable', offlineSummary('unavailable')],
+    ['omitted', undefined],
+  ])('Given %s offline state, Then no offline badge renders', (_label, offline) => {
+    render(
+      <MangaCard
+        manga={createMockManga()}
+        variant="grid"
+        {...(offline === undefined ? {} : { offline })}
+      />,
+    );
+
+    expect(screen.queryByText('Offline')).toBeNull();
+    expect(screen.queryByText(/offline$/)).toBeNull();
+  });
+});
+
 describe('MangaCard', () => {
   beforeEach(() => {
     cleanup();

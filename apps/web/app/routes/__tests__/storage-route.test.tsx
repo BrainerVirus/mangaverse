@@ -311,6 +311,47 @@ describe('/storage route', () => {
     expect(invalidate).toHaveBeenCalled();
   });
 
+  it('retries missing pages for every failed chapter with pending state and engine errors', async () => {
+    let releaseRetry!: () => void;
+    const pendingRetry = new Promise<void>((resolve) => {
+      releaseRetry = resolve;
+    });
+    mocks.retryEngine = { retry: vi.fn<(...args: any[]) => any>(() => pendingRetry) };
+    mocks.downloadEngine = mocks.retryEngine;
+    const { invalidate, unmount } = renderRoute();
+    await waitFor(() => expect(mocks.captured?.summary).toEqual(mocks.summary));
+
+    await act(async () => {
+      (mocks.captured!.onRetryMissingPages as (ids: string[]) => void)(['chapter-1', 'chapter-3']);
+    });
+    await waitFor(() => expect(mocks.captured?.isRetryMissingPending).toBe(true));
+    expect(mocks.retryEngine.retry).toHaveBeenCalledWith('chapter-1');
+    expect(mocks.retryEngine.retry).toHaveBeenCalledWith('chapter-3');
+    await act(async () => {
+      releaseRetry();
+    });
+    await waitFor(() => expect(mocks.captured?.isRetryMissingPending).toBe(false));
+    expect(mocks.captured?.lastActionMessage).toBe('Retrying missing pages.');
+    expect(mocks.captured?.lastActionError).toBeNull();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: expect.anything() });
+
+    mocks.retryEngine.retry.mockRejectedValueOnce(new Error('missing retry failed'));
+    await act(async () => {
+      (mocks.captured!.onRetryMissingPages as (ids: string[]) => void)(['chapter-2']);
+    });
+    await waitFor(() => expect(mocks.captured?.lastActionError).toBe('missing retry failed'));
+
+    unmount();
+    mocks.captured = null;
+    mocks.downloadEngine = null;
+    renderRoute();
+    await waitFor(() => expect(mocks.captured?.summary).toEqual(mocks.summary));
+    await act(async () => {
+      (mocks.captured!.onRetryMissingPages as (ids: string[]) => void)(['chapter-2']);
+    });
+    await waitFor(() => expect(mocks.captured?.lastActionError).toBe('Downloads are not ready.'));
+  });
+
   it('localizes clear, persist and download action statuses in Spanish', async () => {
     await activateLocale('es');
     try {
