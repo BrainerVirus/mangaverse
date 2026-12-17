@@ -8402,6 +8402,16 @@ msgstr "Die lokalen Daten für diesen Titel konnten nicht geladen werden. Versuc
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "Kapitel, Fortschritt und Offline-Verfügbarkeit erscheinen, nachdem du diesen Titel hinzugefügt hast."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "Noch keine Kapitel gespeichert."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "Offline-Status konnte nicht geprüft werden."
 
@@ -10866,7 +10876,6 @@ msgstr "Dieser Manga hat noch keine Kapitel von diesem Anbieter."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "Keine Kapitel verfügbar"

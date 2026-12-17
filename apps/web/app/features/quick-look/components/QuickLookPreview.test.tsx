@@ -234,8 +234,14 @@ describe('QuickLookPreview', () => {
     });
     expect(screen.queryByRole('combobox', { name: 'Reading status' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
-    expect(screen.getByText('Not offline')).toBeInTheDocument();
-    expect(screen.getByText('No chapters available')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Chapters, progress and offline availability appear after you add this title.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Not offline')).toBeNull();
+    expect(screen.queryByText('No chapters saved yet.')).toBeNull();
+    expect(screen.queryByText('No chapters available')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add to library' }));
     expect(onAddToLibrary).toHaveBeenCalledOnce();
 
@@ -245,6 +251,20 @@ describe('QuickLookPreview', () => {
       </LocaleScope>,
     );
     expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
+  });
+
+  it('keeps a local title with no saved chapters honest instead of claiming not offline', () => {
+    const detail = makeDetail({
+      chapters: [],
+      continueChapterId: undefined,
+      readStates: [],
+    });
+    renderPreview({ detail, downloads: [] });
+    expect(screen.getByRole('combobox', { name: 'Reading status' })).toBeInTheDocument();
+    expect(screen.getByText('No chapters saved yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Not offline')).toBeNull();
+    expect(screen.queryByText('No chapters available')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Open Chapter/ })).toBeNull();
   });
 
   it('renders complete offline state', () => {
@@ -296,7 +316,12 @@ describe('QuickLookPreview', () => {
     await activateLocale('es');
     renderPreview({ detail: null, isAddPending: true, downloads: [] });
     expect(screen.getByRole('button', { name: 'Agregando…' })).toBeDisabled();
-    expect(screen.getByText('No disponible sin conexión')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Los capítulos, el progreso y la disponibilidad sin conexión aparecen después de añadir este título.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('No disponible sin conexión')).toBeNull();
     expect(screen.getByRole('button', { name: 'Abrir detalles' })).toBeInTheDocument();
   });
 });

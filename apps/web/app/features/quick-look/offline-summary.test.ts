@@ -86,12 +86,30 @@ describe('summarizeOffline', () => {
     });
   });
 
-  it('ignores download rows for chapters outside the title chapter list', () => {
-    const summary = summarizeOffline(
-      [chapter('c1')],
-      [download('c1', 'complete'), download('c2', 'complete')],
-    );
-    expect(summary.state).toBe('complete');
-    expect(summary.offlineChapters).toBe(1);
+  it('filters download rows to chapters in the title chapter list for offline and failed counts', () => {
+    const twoChapters = [chapter('c1'), chapter('c2')];
+    const summary = summarizeOffline(twoChapters, [
+      download('c1', 'complete'),
+      download('c3', 'complete'),
+      download('c4', 'complete'),
+      download('c5', 'failed'),
+    ]);
+    expect(summary).toEqual({
+      state: 'partial',
+      offlineChapters: 1,
+      totalChapters: 2,
+      failedChapters: 0,
+    });
+    const foreignOnly = summarizeOffline(twoChapters, [
+      download('c3', 'complete'),
+      download('c4', 'partial'),
+      download('c5', 'failed'),
+    ]);
+    expect(foreignOnly).toEqual({
+      state: 'none',
+      offlineChapters: 0,
+      totalChapters: 2,
+      failedChapters: 0,
+    });
   });
 });

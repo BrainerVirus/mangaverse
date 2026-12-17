@@ -100,7 +100,7 @@ function QuickLookSession({
     enabled: dbReady,
   });
   const addMutation = useMutation(
-    createAddToLibraryMutationOptions(db, queryClient, target.mangaId),
+    createAddToLibraryMutationOptions(db, queryClient, target.mangaId, target.manga),
   );
   const organizeMutation = useMutation(createLibraryOrganizationMutationOptions(db, queryClient));
 

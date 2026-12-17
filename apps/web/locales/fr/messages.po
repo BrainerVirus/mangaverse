@@ -8402,6 +8402,16 @@ msgstr "Les données locales de ce titre n’ont pas pu être chargées. Réessa
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "Les chapitres, la progression et la disponibilité hors ligne apparaissent après l’ajout de ce titre."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "Aucun chapitre enregistré pour le moment."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "Impossible de vérifier l’état hors ligne."
 
@@ -10866,7 +10876,6 @@ msgstr "Ce manga ne contient pas encore de chapitres de ce fournisseur."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "Aucun chapitre disponible"

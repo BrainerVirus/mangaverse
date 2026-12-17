@@ -8402,6 +8402,16 @@ msgstr "Data lokal untuk judul ini gagal dimuat. Coba lagi."
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "Bab, progres, dan ketersediaan offline muncul setelah Anda menambahkan judul ini."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "Belum ada bab yang tersimpan."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "Tidak dapat memeriksa status offline."
 
@@ -10866,7 +10876,6 @@ msgstr "Manga ini belum memiliki bab dari penyedia ini."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "Tidak ada bab tersedia"

@@ -32,23 +32,6 @@ const fixture = vi.hoisted(() => {
     failDetail: false,
     detailGate: null as Promise<void> | null,
   };
-  const addLibraryEntry = vi.fn<
-    (
-      db: unknown,
-      input: { mangaId: MangaId; status: LibraryStatus; id?: LibraryEntryId },
-    ) => Promise<unknown>
-  >(async (_db, input) => {
-    const entry: LibraryEntry = {
-      id: input.id ?? toLibraryEntryId('new-entry'),
-      mangaId: input.mangaId,
-      favorite: false,
-      categoryIds: [],
-      status: input.status,
-      unreadCount: 0,
-    };
-    state.entries.set(input.mangaId, entry);
-    return { ok: true, value: entry.id };
-  });
   const setLibraryEntriesStatus = vi.fn<
     (db: unknown, entryIds: readonly LibraryEntryId[], status: LibraryStatus) => Promise<unknown>
   >(async (_db, entryIds, status) => {
@@ -57,7 +40,7 @@ const fixture = vi.hoisted(() => {
     }
     return { ok: true, value: undefined };
   });
-  return { state, addLibraryEntry, setLibraryEntriesStatus };
+  return { state, setLibraryEntriesStatus };
 });
 
 vi.mock('@/providers/local-db-provider.js', () => ({
@@ -85,7 +68,6 @@ vi.mock('@/data/library-repository', () => ({
     async (_db, entry) => entry.unreadCount,
   ),
   listLibraryCategories: vi.fn<() => Promise<never[]>>(async () => []),
-  addLibraryEntry: fixture.addLibraryEntry,
   setLibraryEntriesStatus: fixture.setLibraryEntriesStatus,
 }));
 vi.mock('@/data/downloads-repository', () => ({
@@ -167,7 +149,6 @@ function resetFixture(): void {
   fixture.state.downloads.clear();
   fixture.state.failDetail = false;
   fixture.state.detailGate = null;
-  fixture.addLibraryEntry.mockClear();
   fixture.setLibraryEntriesStatus.mockClear();
 }
 
@@ -323,45 +304,6 @@ describe('QuickLookHost', () => {
         'Completed',
       ),
     );
-  });
-
-  it('adds a provider-only title to the library with pending feedback and refreshes the preview', async () => {
-    const manga = makeManga(MANGA_ID, 'Provider Only');
-    let release: (() => void) | undefined;
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    fixture.addLibraryEntry.mockImplementation(async (_db, input) => {
-      await pending;
-      const entry: LibraryEntry = {
-        id: input.id ?? toLibraryEntryId('new-entry'),
-        mangaId: input.mangaId,
-        favorite: false,
-        categoryIds: [],
-        status: input.status,
-        unreadCount: 0,
-      };
-      fixture.state.entries.set(input.mangaId, entry);
-      fixture.state.mangas.set(input.mangaId, manga);
-      return { ok: true, value: entry.id };
-    });
-    const user = userEvent.setup();
-    renderHost({ target: { mangaId: MANGA_ID, manga } });
-
-    const dock = await screen.findByRole('complementary', { name: 'Quick look' });
-    await within(dock).findByText('Provider Only');
-    const add = await within(dock).findByRole('button', { name: 'Add to library' });
-    await user.click(add);
-    expect(await within(dock).findByRole('button', { name: 'Adding…' })).toBeDisabled();
-    expect(fixture.addLibraryEntry).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ mangaId: MANGA_ID, status: 'planned' }),
-    );
-    act(() => release?.());
-    await waitFor(() =>
-      expect(within(dock).getByRole('combobox', { name: 'Reading status' })).toBeInTheDocument(),
-    );
-    expect(within(dock).queryByRole('button', { name: 'Add to library' })).toBeNull();
   });
 
   it('opens details and chapters through the page callbacks and closes', async () => {

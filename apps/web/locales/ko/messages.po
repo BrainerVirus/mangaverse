@@ -8402,6 +8402,16 @@ msgstr "이 제목의 로컬 데이터를 불러오지 못했습니다. 다시 �
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "이 제목을 추가하면 장, 진행률, 오프라인 사용 가능 여부가 표시됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "아직 저장된 장이 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "오프라인 상태를 확인하지 못했습니다."
 
@@ -10866,7 +10876,6 @@ msgstr "이 만화에는 아직 이 제공자의 챕터가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "사용 가능한 챕터 없음"

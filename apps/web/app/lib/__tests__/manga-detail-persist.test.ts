@@ -7,6 +7,7 @@ import {
   createMangaIdentityWithInitialMapping,
   getChapter,
   getChapterProviderMappingId,
+  getMangaIdentity,
   setDefaultProviderMapping,
   upsertChapterWithPages,
 } from '@app/db';
@@ -14,7 +15,10 @@ import { createSqlJsHarness } from '@app/db/testing';
 import {
   toChapterId,
   toChapterPageId,
+  toMangaId,
   toProviderId,
+  toProviderMangaId,
+  toProviderMappingId,
   type ChapterId,
   type ChapterPage,
 } from '@app/shared';
@@ -24,6 +28,7 @@ import {
   MANGA_DETAIL_STALE_MS,
   persistChapterPagesToDb,
   persistMangaDetailToDb,
+  persistMangaLocally,
   shouldRefreshMangaDetail,
 } from '../manga-detail-persist.js';
 
@@ -121,6 +126,42 @@ describe('persistChapterPagesToDb', () => {
     const persisted = await getChapter(harness.db, chapterId);
     expect(persisted?.providerMappingId).toBe(mapping.value);
     expect(persisted?.pages.map((page) => page.image.url)).toEqual(['https://example.com/0.jpg']);
+  });
+});
+
+describe('persistMangaLocally', () => {
+  it('creates a missing card identity with its mappings and leaves a stored title untouched', async () => {
+    const { db } = await createSqlJsHarness();
+    const remoteId = 'persist-card-1';
+    const mapping = {
+      id: toProviderMappingId(`map-${remoteId}`),
+      providerId: toProviderId('prov-a'),
+      providerMangaId: toProviderMangaId(remoteId),
+      providerTitle: 'Card Snapshot',
+    };
+    const snapshot = {
+      id: toMangaId(`dev-prov-${remoteId}`),
+      canonicalTitle: 'Card Snapshot',
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'unknown' as const,
+      contentRating: 'unknown' as const,
+      providerMappings: [mapping],
+      defaultProviderMappingId: mapping.id,
+      merged: false,
+    };
+
+    await persistMangaLocally(db, snapshot);
+    const stored = await getMangaIdentity(db, snapshot.id);
+    expect(stored?.canonicalTitle).toBe('Card Snapshot');
+    expect(stored?.providerMappings).toHaveLength(1);
+    expect(stored?.providerMappings[0]?.id).toBe(mapping.id);
+
+    await persistMangaLocally(db, { ...snapshot, canonicalTitle: 'Stale Card Title' });
+    const unchanged = await getMangaIdentity(db, snapshot.id);
+    expect(unchanged?.canonicalTitle).toBe('Card Snapshot');
   });
 });
 

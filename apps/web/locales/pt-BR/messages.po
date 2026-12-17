@@ -8402,6 +8402,16 @@ msgstr "Não foi possível carregar os dados locais deste título. Tente novamen
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "Os capítulos, o progresso e a disponibilidade offline aparecem depois que você adicionar este título."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "Nenhum capítulo salvo ainda."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "Não foi possível verificar o estado offline."
 
@@ -10866,7 +10876,6 @@ msgstr "Este mangá ainda não possui capítulos deste fornecedor."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "Nenhum capítulo disponível"

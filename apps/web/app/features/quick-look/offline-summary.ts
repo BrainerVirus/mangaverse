@@ -19,8 +19,9 @@ function isOfflineStatus(status: ChapterDownloadState['status']): boolean {
 
 /**
  * Offline summary for a title: complete/partial download rows over its local chapter total.
- * Counts each chapter at most once, ignores queued/downloading/cancelled rows, and reports
- * failed rows separately so the pane can name a failed download without calling it offline.
+ * Only rows whose chapter is in the title's chapter list count (stale/foreign rows are
+ * ignored for both offline and failed totals); each chapter counts at most once;
+ * queued/downloading/cancelled rows are ignored.
  */
 export function summarizeOffline(
   chapters: readonly Chapter[],
@@ -30,13 +31,15 @@ export function summarizeOffline(
   if (totalChapters === 0) {
     return { state: 'unavailable', offlineChapters: 0, totalChapters: 0, failedChapters: 0 };
   }
+  const knownChapterIds = new Set<string>(chapters.map((chapter) => chapter.id));
   const offlineIds = new Set<string>();
   const failedIds = new Set<string>();
   for (const row of downloads ?? []) {
+    if (!knownChapterIds.has(row.chapterId)) continue;
     if (isOfflineStatus(row.status)) offlineIds.add(row.chapterId);
     else if (row.status === 'failed') failedIds.add(row.chapterId);
   }
-  const offlineChapters = Math.min(totalChapters, offlineIds.size);
+  const offlineChapters = offlineIds.size;
   const failedChapters = failedIds.size;
   const state: OfflineState =
     offlineChapters === 0 ? 'none' : offlineChapters >= totalChapters ? 'complete' : 'partial';

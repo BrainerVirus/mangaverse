@@ -8402,6 +8402,16 @@ msgstr "I dati locali per questo titolo non sono stati caricati. Riprova."
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "Capitoli, progresso e disponibilità offline compaiono dopo aver aggiunto questo titolo."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "Nessun capitolo salvato al momento."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "Impossibile verificare lo stato offline."
 
@@ -10866,7 +10876,6 @@ msgstr "Questo manga non ha ancora capitoli di questo fornitore."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "Nessun capitolo disponibile"

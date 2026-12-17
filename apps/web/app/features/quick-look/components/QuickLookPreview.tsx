@@ -253,6 +253,8 @@ function OfflineStatus({ chapters, downloads, downloadsError }: OfflineStatusPro
       </p>
     );
   }
+  // No local chapters yet: offline availability is unknown, not "not offline".
+  if (chapters.length === 0) return null;
   if (downloads === undefined) return <Skeleton className="h-4 w-28" />;
   const summary = summarizeOffline(chapters, downloads);
   const offlineChapters = summary.offlineChapters;
@@ -381,7 +383,7 @@ function LatestChapters({
       <h3 className="type-label text-muted-foreground">{heading}</h3>
       {latest.length === 0 ? (
         <p className="type-body text-muted-foreground">
-          {t({ id: 'state.empty.noChapters.title', message: 'No chapters available' })}
+          {t({ id: 'quickLook.noChaptersYet', message: 'No chapters saved yet.' })}
         </p>
       ) : (
         <ul className="flex flex-col gap-1">
@@ -446,6 +448,7 @@ function QuickLookDetails({
   onOpenChapter,
   onOpenDetails,
 }: QuickLookDetailsProps) {
+  const { t } = useLingui();
   const entry = detail?.libraryEntry;
   const chapters = detail?.chapters ?? [];
   const readIds = readChapterIds(detail?.readStates);
@@ -455,22 +458,37 @@ function QuickLookDetails({
   return (
     <div className="flex flex-col gap-4">
       <QuickLookFacts manga={manga} detail={detail} sourceLabels={sourceLabels} />
-      {entry !== undefined ? (
-        <QuickLookStatusSelect
-          status={entry.status}
-          disabled={isStatusPending}
-          onStatusChange={onStatusChange}
-        />
-      ) : null}
-      {progressValue !== undefined ? (
-        <QuickLookProgress
-          manga={manga}
-          entry={entry}
-          progressValue={progressValue}
-          count={count}
-        />
-      ) : null}
-      <OfflineStatus chapters={chapters} downloads={downloads} downloadsError={downloadsError} />
+      {detail === null ? (
+        <p className="type-body text-muted-foreground">
+          {t({
+            id: 'quickLook.localDataAfterAdd',
+            message: 'Chapters, progress and offline availability appear after you add this title.',
+          })}
+        </p>
+      ) : (
+        <>
+          {entry !== undefined ? (
+            <QuickLookStatusSelect
+              status={entry.status}
+              disabled={isStatusPending}
+              onStatusChange={onStatusChange}
+            />
+          ) : null}
+          {progressValue !== undefined ? (
+            <QuickLookProgress
+              manga={manga}
+              entry={entry}
+              progressValue={progressValue}
+              count={count}
+            />
+          ) : null}
+          <OfflineStatus
+            chapters={chapters}
+            downloads={downloads}
+            downloadsError={downloadsError}
+          />
+        </>
+      )}
       <QuickLookActions
         entry={entry}
         continueChapterId={continueChapterId}
@@ -480,7 +498,9 @@ function QuickLookDetails({
         onAddToLibrary={onAddToLibrary}
         onOpenDetails={onOpenDetails}
       />
-      <LatestChapters chapters={chapters} readIds={readIds} onOpenChapter={onOpenChapter} />
+      {detail !== null ? (
+        <LatestChapters chapters={chapters} readIds={readIds} onOpenChapter={onOpenChapter} />
+      ) : null}
     </div>
   );
 }

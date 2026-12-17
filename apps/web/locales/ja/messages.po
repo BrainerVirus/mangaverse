@@ -8402,6 +8402,16 @@ msgstr "このタイトルのローカルデータを読み込めませんでし
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "章、進捗、オフライン利用可否はこのタイトルを追加した後に表示されます。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "保存された章はまだありません。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "オフライン状態を確認できませんでした。"
 
@@ -10866,7 +10876,6 @@ msgstr "この漫画にはこのプロバイダーのチャプターがまだあ
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "利用可能なチャプターがありません"

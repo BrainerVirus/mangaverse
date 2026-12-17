@@ -8402,6 +8402,16 @@ msgstr "此标题的本地数据加载失败。请重试。"
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "添加此标题后，章节、进度和离线状态会显示在这里。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "尚未保存任何章节。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.error"
 msgstr "无法检查离线状态。"
 
@@ -10866,7 +10876,6 @@ msgstr "此漫画还没有来自此提供方的章节。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
-#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/reader/reader-labels.ts
 msgid "state.empty.noChapters.title"
 msgstr "没有可用章节"
