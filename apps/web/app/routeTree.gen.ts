@@ -19,6 +19,7 @@ import { Route as LibraryRouteImport } from './routes/library'
 import { Route as MigrationRouteImport } from './routes/migration'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as AdvancedMigrationRouteImport } from './routes/advanced.migration'
+import { Route as LibraryActivityRouteImport } from './routes/library_.activity'
 import { Route as MangaIdRouteImport } from './routes/manga.$id'
 import { Route as ReaderChapterIdRouteImport } from './routes/reader.$chapterId'
 import { Route as SettingsReaderRouteImport } from './routes/settings.reader'
@@ -148,6 +149,13 @@ const ExtensionsProviderIdLazyRoute =
   } as any).lazy(() =>
     import('./routes/extensions.$providerId.lazy').then((d) => d.Route),
   )
+const LibraryActivityRoute = LibraryActivityRouteImport.update({
+  id: '/library_/activity',
+  path: '/library/activity',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() =>
+  import('./routes/library_.activity.lazy').then((d) => d.Route),
+)
 const MangaIdRoute = MangaIdRouteImport.update({
   id: '/manga/$id',
   path: '/manga/$id',
@@ -201,6 +209,7 @@ export interface FileRoutesByFullPath {
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
   '/advanced/migration': typeof AdvancedMigrationRoute
+  '/library/activity': typeof LibraryActivityRoute
   '/manga/$id': typeof MangaIdRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
   '/settings/reader': typeof SettingsReaderRoute
@@ -228,6 +237,7 @@ export interface FileRoutesByTo {
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
   '/advanced/migration': typeof AdvancedMigrationRoute
+  '/library/activity': typeof LibraryActivityRoute
   '/manga/$id': typeof MangaIdRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
   '/settings/reader': typeof SettingsReaderRoute
@@ -256,6 +266,7 @@ export interface FileRoutesById {
   '/storage': typeof StorageLazyRoute
   '/theme': typeof ThemeLazyRouteWithChildren
   '/advanced/migration': typeof AdvancedMigrationRoute
+  '/library_/activity': typeof LibraryActivityRoute
   '/manga/$id': typeof MangaIdRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
   '/settings/reader': typeof SettingsReaderRoute
@@ -285,6 +296,7 @@ export interface FileRouteTypes {
     | '/storage'
     | '/theme'
     | '/advanced/migration'
+    | '/library/activity'
     | '/manga/$id'
     | '/reader/$chapterId'
     | '/settings/reader'
@@ -312,6 +324,7 @@ export interface FileRouteTypes {
     | '/storage'
     | '/theme'
     | '/advanced/migration'
+    | '/library/activity'
     | '/manga/$id'
     | '/reader/$chapterId'
     | '/settings/reader'
@@ -339,6 +352,7 @@ export interface FileRouteTypes {
     | '/storage'
     | '/theme'
     | '/advanced/migration'
+    | '/library_/activity'
     | '/manga/$id'
     | '/reader/$chapterId'
     | '/settings/reader'
@@ -366,6 +380,7 @@ export interface RootRouteChildren {
   SettingsLazyRoute: typeof SettingsLazyRouteWithChildren
   StorageLazyRoute: typeof StorageLazyRoute
   ThemeLazyRoute: typeof ThemeLazyRouteWithChildren
+  LibraryActivityRoute: typeof LibraryActivityRoute
   MangaIdRoute: typeof MangaIdRoute
   ReaderChapterIdRoute: typeof ReaderChapterIdRoute
 }
@@ -505,6 +520,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExtensionsProviderIdLazyRouteImport
       parentRoute: typeof ExtensionsRoute
     }
+    '/library_/activity': {
+      id: '/library_/activity'
+      path: '/library/activity'
+      fullPath: '/library/activity'
+      preLoaderRoute: typeof LibraryActivityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/manga/$id': {
       id: '/manga/$id'
       path: '/manga/$id'
@@ -623,6 +645,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsLazyRoute: SettingsLazyRouteWithChildren,
   StorageLazyRoute: StorageLazyRoute,
   ThemeLazyRoute: ThemeLazyRouteWithChildren,
+  LibraryActivityRoute: LibraryActivityRoute,
   MangaIdRoute: MangaIdRoute,
   ReaderChapterIdRoute: ReaderChapterIdRoute,
 }

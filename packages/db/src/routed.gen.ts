@@ -112,6 +112,7 @@ export const getProviderSettingsRecord = route(
   procedures.getProviderSettingsRecord,
 );
 export const getReaderSettings = route('getReaderSettings', procedures.getReaderSettings);
+export const getReadingRecap = route('getReadingRecap', procedures.getReadingRecap);
 export const getSyncOverview = route('getSyncOverview', procedures.getSyncOverview);
 export const getThemeDefinition = route('getThemeDefinition', procedures.getThemeDefinition);
 export const getThemeSettings = route('getThemeSettings', procedures.getThemeSettings);
@@ -456,6 +457,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getMangaIdentity',
   'getProviderSettingsRecord',
   'getReaderSettings',
+  'getReadingRecap',
   'getSyncOverview',
   'getThemeDefinition',
   'getThemeSettings',

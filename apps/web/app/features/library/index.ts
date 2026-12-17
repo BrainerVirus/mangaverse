@@ -1,4 +1,6 @@
 export { LibraryPage, type LibraryPageProps } from './components/LibraryPage.js';
+export { ActivityPage, type ActivityPageProps } from './components/ActivityPage.js';
+export { fetchReadingRecap, type FetchReadingRecapInput } from './fetch-reading-recap.js';
 export { LibraryPaginator, type LibraryPaginatorProps } from './components/LibraryPaginator.js';
 export { LibraryToolbar, type LibraryToolbarProps } from './components/LibraryToolbar.js';
 export {

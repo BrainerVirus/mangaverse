@@ -8,6 +8,161 @@ msgstr ""
 "Language: en\n"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.back"
+msgstr "Library"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.description"
+msgstr "A private recap of what you've been reading."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.description"
+msgstr "Open a chapter and your recap will start filling in here."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.monthTitle"
+msgstr "Nothing read this month yet"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.weekTitle"
+msgstr "Nothing read this week yet"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loadErrorMessage"
+msgstr "Local reading history failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loadErrorTitle"
+msgstr "Could not load your activity"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loading"
+msgstr "Loading activity…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.description"
+msgstr "See the chapters you've read, the series you've read, and the titles you've added to your library this week or month."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.enable"
+msgstr "Enable recap"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.privacy"
+msgstr "Your recap uses only your local reading history and stays on this device. Nothing is sent anywhere."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.title"
+msgstr "Turn on your reading recap"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.label"
+msgstr "Recap period"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.month"
+msgstr "This month"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.week"
+msgstr "This week"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.badge"
+msgstr "Reading recap"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.chapters"
+msgstr "Chapters read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countChapters"
+msgstr "{chaptersRead, plural, one {# chapter read} other {# chapters read}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countNewTitles"
+msgstr "{newTitles, plural, one {# new title} other {# new titles}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countSeries"
+msgstr "{seriesRead, plural, one {# series read} other {# series read}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.local"
+msgstr "Local only"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.monthTitle"
+msgstr "This month in reading"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.newTitles"
+msgstr "New titles"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.series"
+msgstr "Series read"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.sourceNote"
+msgstr "Counted from your local reading history. Stays on this device."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.weekTitle"
+msgstr "This week in reading"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.activity.lazy.tsx
+msgid "activity.saveError"
+msgstr "Could not save the recap setting."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.settingsErrorMessage"
+msgstr "Local settings failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.settingsErrorTitle"
+msgstr "Could not load Activity settings"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.title"
+msgstr "Activity"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.turnOff"
+msgstr "Turn off recap"
+
+#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "Restore actions"
@@ -6250,6 +6405,11 @@ msgstr "{selectedCount, plural, one {Actions for # selected title} other {Action
 #: app/features/search/components/SearchPage.tsx
 msgid "library.activeFilters"
 msgstr "{activeFilterCount} active"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.activity"
+msgstr "Activity"
 
 #. js-lingui-explicit-id
 #: app/queries/library-mutation-options.ts

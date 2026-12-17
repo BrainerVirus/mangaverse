@@ -79,6 +79,14 @@ const appSettingsSchema = z
       suspendCharacterShortcuts: z
         .boolean({ error: 'suspendCharacterShortcuts must be boolean.' })
         .default(false),
+      /**
+       * Reading recap is opt-in and local-only (owner decision O8c). Missing in a
+       * blob saved before the feature existed, which reads as off. Device-only:
+       * it stays out of sync and backups, so each device opts in separately.
+       */
+      readingRecapEnabled: z
+        .boolean({ error: 'readingRecapEnabled must be boolean.' })
+        .default(false),
       imageCacheLimitBytes: z
         .number({ error: imageCacheLimitBytesMessage })
         .min(MIN_IMAGE_CACHE_LIMIT_BYTES, { error: imageCacheLimitBytesMessage })
@@ -218,6 +226,7 @@ export function getDefaultAppSettings(): AppSettings {
     reduceMotion: false,
     reduceTransparency: false,
     suspendCharacterShortcuts: false,
+    readingRecapEnabled: false,
     locale: 'system',
     imageCacheLimitBytes: DEFAULT_IMAGE_CACHE_LIMIT_BYTES,
     dnsResolver: 'system',

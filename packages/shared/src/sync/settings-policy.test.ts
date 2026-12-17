@@ -11,6 +11,7 @@ describe('settings sync policy', () => {
     expect(appSettingSyncPolicy('explicitContent')).toBe('share');
     expect(appSettingSyncPolicy('contentLanguages')).toBe('share');
     expect(appSettingSyncPolicy('suspendCharacterShortcuts')).toBe('share');
+    expect(appSettingSyncPolicy('readingRecapEnabled')).toBe('device');
     expect(appSettingSyncPolicy('imageCacheLimitBytes')).toBe('device');
     expect(appSettingSyncPolicy('lowMemoryMode')).toBe('device');
     expect(appSettingSyncPolicy('dnsResolver')).toBe('device');
@@ -47,6 +48,8 @@ describe('pulled setting field validation', () => {
 
   it('denies a device-only or unmarked app field on apply', () => {
     expect(checkPulledAppSettingField('lowMemoryMode', true)).toEqual({ ok: false });
+    expect(checkPulledAppSettingField('readingRecapEnabled', true)).toEqual({ ok: false });
+    expect(checkPulledAppSettingField('readingRecapEnabled', null)).toEqual({ ok: false });
     expect(checkPulledAppSettingField('someFutureSetting', 'x')).toEqual({ ok: false });
   });
 

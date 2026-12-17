@@ -287,6 +287,8 @@ describe('/library route branches', () => {
     });
     (props.onBrowse as () => void)();
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });
+    (props.onOpenActivity as () => void)();
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library/activity' });
     expect(props.onRetry).toBeUndefined();
   });
 

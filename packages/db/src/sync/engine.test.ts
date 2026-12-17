@@ -377,6 +377,7 @@ describe('sync engine', () => {
     await upsertAppSettings(a.db, {
       ...defaults,
       explicitContent: true,
+      readingRecapEnabled: true,
       imageCacheLimitBytes: 60_000_000,
     });
     await engineFor(a, server, 'dev-a').syncNow();
@@ -384,8 +385,9 @@ describe('sync engine', () => {
 
     const onB = await getAppSettings(b.db);
     expect(onB.explicitContent).toBe(true);
-    // imageCacheLimitBytes is device-only; B keeps its own default.
+    // imageCacheLimitBytes and the reading recap opt-in are device-only; B keeps its defaults.
     expect(onB.imageCacheLimitBytes).toBe(defaults.imageCacheLimitBytes);
+    expect(onB.readingRecapEnabled).toBe(false);
   });
 
   it('stays stopped across passes when the server generation is newer', async () => {

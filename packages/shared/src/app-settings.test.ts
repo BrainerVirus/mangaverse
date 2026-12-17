@@ -4,8 +4,11 @@ import {
   getDefaultAppSettings,
   MAX_IMAGE_CACHE_LIMIT_BYTES,
   MIN_IMAGE_CACHE_LIMIT_BYTES,
+  refusedBackupAppSettingKeys,
+  shareableAppSettings,
   storedAppSettingsValue,
   validateAppSettings,
+  validateBackupAppSettings,
 } from './app-settings.js';
 
 describe('app settings', () => {
@@ -18,6 +21,7 @@ describe('app settings', () => {
       reduceMotion: false,
       reduceTransparency: false,
       suspendCharacterShortcuts: false,
+      readingRecapEnabled: false,
       locale: 'system',
       imageCacheLimitBytes: 524_288_000,
       dnsResolver: 'system',
@@ -64,6 +68,7 @@ describe('app settings', () => {
     expect(result.value.reduceMotion).toBe(false);
     expect(result.value.reduceTransparency).toBe(false);
     expect(result.value.suspendCharacterShortcuts).toBe(false);
+    expect(result.value.readingRecapEnabled).toBe(false);
     expect(result.value.dnsResolver).toBe('system');
     expect(result.value.dnsCustomUrl).toBe('');
     // The legacy array reads as the `only` selection it really meant.
@@ -144,14 +149,39 @@ describe('app settings', () => {
     );
   });
 
-  it.each(['reduceMotion', 'reduceTransparency', 'suspendCharacterShortcuts'] as const)(
-    'rejects a non-boolean %s value',
-    (field) => {
-      const result = validateAppSettings({ ...getDefaultAppSettings(), [field]: 'yes' });
+  it.each([
+    'reduceMotion',
+    'reduceTransparency',
+    'suspendCharacterShortcuts',
+    'readingRecapEnabled',
+  ] as const)('rejects a non-boolean %s value', (field) => {
+    const result = validateAppSettings({ ...getDefaultAppSettings(), [field]: 'yes' });
 
-      expect(result.ok).toBe(false);
-    },
-  );
+    expect(result.ok).toBe(false);
+  });
+
+  it('keeps the reading recap opt-in device-only and out of backups', () => {
+    const enabled = { ...getDefaultAppSettings(), readingRecapEnabled: true };
+
+    expect(shareableAppSettings(enabled)).not.toHaveProperty('readingRecapEnabled');
+    expect(refusedBackupAppSettingKeys(enabled)).toEqual(
+      expect.arrayContaining(['readingRecapEnabled']),
+    );
+
+    const restored = validateBackupAppSettings(enabled);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) throw new Error('expected backup settings to remain valid');
+    expect(restored.value).not.toHaveProperty('readingRecapEnabled');
+    expect(restored.value.locale).toBe('system');
+
+    // An older file without the field still validates and restores other settings.
+    const legacy = { ...getDefaultAppSettings() } as Record<string, unknown>;
+    delete legacy['readingRecapEnabled'];
+    const legacyResult = validateBackupAppSettings(legacy);
+    expect(legacyResult.ok).toBe(true);
+    if (!legacyResult.ok) throw new Error('expected legacy backup settings to remain valid');
+    expect(legacyResult.value).not.toHaveProperty('readingRecapEnabled');
+  });
 
   it('ignores a legacy array when the atomic field is present', () => {
     const result = validateAppSettings({

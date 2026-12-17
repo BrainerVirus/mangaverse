@@ -8,6 +8,161 @@ msgstr ""
 "Language: id\n"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.back"
+msgstr "Pustaka"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.description"
+msgstr "Ringkasan pribadi tentang apa yang sedang Anda baca."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.description"
+msgstr "Buka sebuah bab dan ringkasan Anda akan mulai terisi di sini."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.monthTitle"
+msgstr "Belum ada yang dibaca bulan ini"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.weekTitle"
+msgstr "Belum ada yang dibaca minggu ini"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loadErrorMessage"
+msgstr "Gagal memuat riwayat bacaan lokal. Coba lagi sebentar lagi."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loadErrorTitle"
+msgstr "Gagal memuat aktivitas Anda"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loading"
+msgstr "Memuat aktivitas…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.description"
+msgstr "Lihat bab yang telah Anda baca, seri yang telah Anda baca, dan judul yang telah Anda tambahkan ke pustaka minggu ini atau bulan ini."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.enable"
+msgstr "Aktifkan ringkasan"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.privacy"
+msgstr "Ringkasan Anda hanya memakai riwayat bacaan lokal dan tetap di perangkat ini. Tidak ada yang dikirim ke mana pun."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.title"
+msgstr "Aktifkan ringkasan bacaan Anda"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.label"
+msgstr "Periode ringkasan"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.month"
+msgstr "Bulan ini"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.week"
+msgstr "Minggu ini"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.badge"
+msgstr "Ringkasan bacaan"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.chapters"
+msgstr "Bab dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countChapters"
+msgstr "{chaptersRead, plural, one {# bab dibaca} other {# bab dibaca}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countNewTitles"
+msgstr "{newTitles, plural, one {# judul baru} other {# judul baru}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countSeries"
+msgstr "{seriesRead, plural, one {# seri dibaca} other {# seri dibaca}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.local"
+msgstr "Hanya lokal"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.monthTitle"
+msgstr "Bulan ini dalam bacaan"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.newTitles"
+msgstr "Judul baru"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.series"
+msgstr "Seri dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.sourceNote"
+msgstr "Dihitung dari riwayat bacaan lokal Anda. Tetap di perangkat ini."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.weekTitle"
+msgstr "Minggu ini dalam bacaan"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.activity.lazy.tsx
+msgid "activity.saveError"
+msgstr "Gagal menyimpan pengaturan ringkasan."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.settingsErrorMessage"
+msgstr "Gagal memuat pengaturan lokal. Coba lagi sebentar lagi."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.settingsErrorTitle"
+msgstr "Gagal memuat pengaturan Aktivitas"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.title"
+msgstr "Aktivitas"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.turnOff"
+msgstr "Nonaktifkan ringkasan"
+
+#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "Tindakan pemulihan"
@@ -6250,6 +6405,11 @@ msgstr "{selectedCount, plural, one {Tindakan untuk # judul terpilih} other {Tin
 #: app/features/search/components/SearchPage.tsx
 msgid "library.activeFilters"
 msgstr "{activeFilterCount} aktif"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.activity"
+msgstr "Aktivitas"
 
 #. js-lingui-explicit-id
 #: app/queries/library-mutation-options.ts

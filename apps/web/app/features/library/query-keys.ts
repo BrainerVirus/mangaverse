@@ -1,4 +1,4 @@
-import type { LibraryFilter, LibraryViewState, MangaId } from '@app/shared';
+import type { LibraryFilter, LibraryViewState, MangaId, ReadingRecapPeriod } from '@app/shared';
 
 export const libraryQueryKeys = {
   all: ['library'] as const,
@@ -11,6 +11,9 @@ export const libraryQueryKeys = {
     [...libraryQueryKeys.all, 'title-targets', ...mangaIds] as const,
   overview: (filter: LibraryFilter) => [...libraryQueryKeys.all, 'overview', filter] as const,
   savedViews: () => [...libraryQueryKeys.all, 'saved-views'] as const,
+  recapAll: () => [...libraryQueryKeys.all, 'recap'] as const,
+  recap: (period: ReadingRecapPeriod, timeZone: string) =>
+    [...libraryQueryKeys.recapAll(), period, timeZone] as const,
   updateReport: () => [...libraryQueryKeys.all, 'update-report'] as const,
   offlineSummariesAll: () => [...libraryQueryKeys.all, 'offline-summaries'] as const,
   offlineSummaries: (mangaIds: readonly MangaId[]) =>
