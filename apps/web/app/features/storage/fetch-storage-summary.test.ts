@@ -320,10 +320,10 @@ describe('storage services', () => {
     expect(summary.offline.readyTitles).toBe(1);
     expect(summary.offline.partialTitles).toBe(2);
     expect(summary.offline.failedPages).toBe(6);
-    expect([...summary.offline.retryChapterIds].sort()).toEqual([
-      'failed-1',
-      'pages-1',
-      'partial-2',
-    ]);
+    expect(
+      [...summary.offline.retryChapterIds].sort((left, right) =>
+        left < right ? -1 : left > right ? 1 : 0,
+      ),
+    ).toEqual(['failed-1', 'pages-1', 'partial-2']);
   });
 });

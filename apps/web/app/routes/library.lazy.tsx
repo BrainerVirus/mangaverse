@@ -81,7 +81,7 @@ function libraryOfflineMangaIds(
   for (const item of items ?? []) ids.add(item.manga.id);
   for (const item of overview?.continueReading ?? []) ids.add(item.item.manga.id);
   for (const item of overview?.recentlyUpdated ?? []) ids.add(item.item.manga.id);
-  return [...ids].sort();
+  return [...ids].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
 }
 
 function canLoadOfflineSummaries(dbReady: boolean, mangaIds: readonly MangaId[]): boolean {
