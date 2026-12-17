@@ -7,10 +7,8 @@ import { useCallback, useMemo } from 'react';
 import { copyText } from '../lib/copy-details.js';
 import { describeProviderFailure } from '../lib/provider-failure.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import { toLibraryEntryId } from '@app/shared';
-import { createAddToLibraryMutationOptions } from '../queries/library-mutation-options.js';
-import { libraryMangaIdsQueryOptions } from '../queries/library-query-options.js';
-import { runSourceAction } from '../lib/manga-source.js';
+import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
+import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
 import type { DnsResolver, MangaIdentity } from '@app/shared';
 import { CloudflareDnsSuggestion, desktopDns } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
@@ -660,9 +658,19 @@ function LocalizedDiscoverRoute() {
   const dbError = useLocalDbError();
   const retryDb = useLocalDbRetry();
   const queryClient = useQueryClient();
-  const libraryMangaIdsQuery = useQuery({
-    ...libraryMangaIdsQueryOptions(db!),
+  const libraryIndexQuery = useQuery({
+    ...libraryCardIndexQueryOptions(db!),
     enabled: db !== null,
+  });
+  const libraryEntries = libraryIndexQuery.data?.entriesByManga;
+  const libraryMangaIds = useMemo(
+    () => (libraryEntries === undefined ? undefined : new Set(libraryEntries.keys())),
+    [libraryEntries],
+  );
+  const cardActions = useMangaCardActions({
+    db,
+    queryClient,
+    categories: libraryIndexQuery.data?.categories ?? [],
   });
   const feed = useDiscoverFeed(db, dbStatus, search.provider, search.section);
 
@@ -709,79 +717,77 @@ function LocalizedDiscoverRoute() {
   );
 
   return (
-    <DiscoverPage
-      data={feed.data}
-      selectedProviderId={feed.activeProviderId}
-      expandedSection={feed.expandedSection}
-      {...(feed.expanded.state !== undefined ? { expandedSectionState: feed.expanded.state } : {})}
-      isLoading={dbStatus === 'loading' || feed.providersQuery.isLoading || feed.account.pending}
-      {...(failure !== undefined ? { failure } : {})}
-      {...(settingsFailure !== undefined ? { settingsFailure } : {})}
-      {...(sessionPrompt !== undefined ? { sessionPrompt } : {})}
-      sessionPending={feed.account.pending}
-      onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
-      showProviderHint={showProviderHint}
-      onSelectProvider={(providerId) => {
-        void navigate({ search: { provider: providerId } });
-      }}
-      onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
-      onOpenChapter={(chapterId) =>
-        void navigate({
-          to: '/reader/$chapterId',
-          params: { chapterId },
-          state: (previous) => ({ ...previous, ...readerSessionState }),
-        })
-      }
-      {...(libraryMangaIdsQuery.data === undefined
-        ? {}
-        : { libraryMangaIds: libraryMangaIdsQuery.data })}
-      onResultAction={(manga, action) => {
-        if (runSourceAction(manga, action)) return;
-        if (action === 'add-to-library' && db !== null) {
-          const mutation = queryClient
-            .getMutationCache()
-            .build(queryClient, createAddToLibraryMutationOptions(db, queryClient, manga.id));
-          void mutation.execute(toLibraryEntryId(globalThis.crypto.randomUUID()));
+    <>
+      <DiscoverPage
+        data={feed.data}
+        selectedProviderId={feed.activeProviderId}
+        expandedSection={feed.expandedSection}
+        {...(feed.expanded.state !== undefined
+          ? { expandedSectionState: feed.expanded.state }
+          : {})}
+        isLoading={dbStatus === 'loading' || feed.providersQuery.isLoading || feed.account.pending}
+        {...(failure !== undefined ? { failure } : {})}
+        {...(settingsFailure !== undefined ? { settingsFailure } : {})}
+        {...(sessionPrompt !== undefined ? { sessionPrompt } : {})}
+        sessionPending={feed.account.pending}
+        onSignIn={() => void navigate({ to: '/', search: { signIn: true } })}
+        showProviderHint={showProviderHint}
+        onSelectProvider={(providerId) => {
+          void navigate({ search: { provider: providerId } });
+        }}
+        onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
+        onOpenChapter={(chapterId) =>
+          void navigate({
+            to: '/reader/$chapterId',
+            params: { chapterId },
+            state: (previous) => ({ ...previous, ...readerSessionState }),
+          })
         }
-      }}
-      onSeeAllSection={(providerId, sectionId) => {
-        const state =
-          search.section === undefined ? { navigationOpener: 'discover-feed' as const } : {};
-        void navigate({
-          search: { provider: providerId, section: sectionId },
-          state: (previous) => ({ ...previous, navigationOpener: state.navigationOpener }),
-        });
-      }}
-      onBackFromSection={() => {
-        if (goBackIfMarked(router.history, 'discover-feed')) return;
-        if (search.provider !== undefined) {
-          void navigate({ search: { provider: search.provider }, replace: true });
-          return;
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+        {...(libraryEntries === undefined ? {} : { libraryEntries })}
+        onResultAction={(manga, action) =>
+          cardActions.runAction(manga, action, libraryEntries?.get(manga.id))
         }
-        void navigate({ search: {}, replace: true });
-      }}
-      onLoadMoreSection={feed.expanded.loadMore}
-      onRetryExpandedSection={feed.expanded.retry}
-      onRetrySection={retrySection}
-      onRetrySettings={() => void feed.appSettingsQuery.refetch()}
-      onBrowseProviders={() => void navigate({ to: '/extensions' })}
-      onCopyDetails={copyText}
-      renderCheckConnection={(providerId, providerName) => (
-        <CheckConnection
-          providerId={providerId}
-          providerName={providerName}
-          dnsAvailable={desktopDns() !== undefined}
-          onOpenDns={() => void navigate({ to: '/settings/app' })}
-        />
-      )}
-      dnsSuggestion={dnsSuggestion}
-      onRetry={() => {
-        if (dbStatus === 'error') {
-          retryDb();
-          return;
-        }
-        void feed.providersQuery.refetch();
-      }}
-    />
+        onSeeAllSection={(providerId, sectionId) => {
+          const state =
+            search.section === undefined ? { navigationOpener: 'discover-feed' as const } : {};
+          void navigate({
+            search: { provider: providerId, section: sectionId },
+            state: (previous) => ({ ...previous, navigationOpener: state.navigationOpener }),
+          });
+        }}
+        onBackFromSection={() => {
+          if (goBackIfMarked(router.history, 'discover-feed')) return;
+          if (search.provider !== undefined) {
+            void navigate({ search: { provider: search.provider }, replace: true });
+            return;
+          }
+          void navigate({ search: {}, replace: true });
+        }}
+        onLoadMoreSection={feed.expanded.loadMore}
+        onRetryExpandedSection={feed.expanded.retry}
+        onRetrySection={retrySection}
+        onRetrySettings={() => void feed.appSettingsQuery.refetch()}
+        onBrowseProviders={() => void navigate({ to: '/extensions' })}
+        onCopyDetails={copyText}
+        renderCheckConnection={(providerId, providerName) => (
+          <CheckConnection
+            providerId={providerId}
+            providerName={providerName}
+            dnsAvailable={desktopDns() !== undefined}
+            onOpenDns={() => void navigate({ to: '/settings/app' })}
+          />
+        )}
+        dnsSuggestion={dnsSuggestion}
+        onRetry={() => {
+          if (dbStatus === 'error') {
+            retryDb();
+            return;
+          }
+          void feed.providersQuery.refetch();
+        }}
+      />
+      {cardActions.dialogs}
+    </>
   );
 }

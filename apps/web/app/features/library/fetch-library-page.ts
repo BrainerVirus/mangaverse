@@ -1,5 +1,11 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import type { LibraryEntry, LibraryEntryId, LibraryViewState, MangaId } from '@app/shared';
+import type {
+  LibraryCategory,
+  LibraryEntry,
+  LibraryEntryId,
+  LibraryViewState,
+  MangaId,
+} from '@app/shared';
 import type { LibraryItem, LibraryPageData } from './types.js';
 
 /** The first page a view loads; more pages are asked for as the user scrolls. */
@@ -85,15 +91,26 @@ export async function fetchLibraryTotal(
   return page.total;
 }
 
+/** One local read of the library's entries and categories for the Search/Discover card menus. */
+export interface LibraryCardIndex {
+  readonly entriesByManga: ReadonlyMap<MangaId, LibraryEntry>;
+  readonly categories: readonly LibraryCategory[];
+}
+
 /**
- * Every manga id in the library, for membership badges on search/discover results.
- * One local read; the library mutations invalidate it with the rest of `library`.
+ * Every library entry keyed by manga id plus the title categories, for result-card
+ * membership badges and quick actions. The library mutations invalidate it with `library`.
  */
-export async function fetchLibraryMangaIds(
-  db: LocalDataHandle,
-): Promise<readonly LibraryEntry['mangaId'][]> {
-  const { listLibraryEntries } = await import('@/data/library-repository');
-  return (await listLibraryEntries(db)).map((entry) => entry.mangaId);
+export async function fetchLibraryCardIndex(db: LocalDataHandle): Promise<LibraryCardIndex> {
+  const { listLibraryCategories, listLibraryEntries } = await import('@/data/library-repository');
+  const [entries, categories] = await Promise.all([
+    listLibraryEntries(db),
+    listLibraryCategories(db),
+  ]);
+  return {
+    entriesByManga: new Map(entries.map((entry) => [entry.mangaId, entry])),
+    categories,
+  };
 }
 
 export async function fetchLibraryPage(

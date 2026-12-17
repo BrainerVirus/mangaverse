@@ -27,6 +27,7 @@ export {
   chaptersForMapping,
   countUnreadChapters,
   filterChapters,
+  nextUnreadChapter,
   readChapterIds,
   selectChapters,
   sortChapters,
@@ -34,13 +35,14 @@ export {
   type ChapterSort,
 } from './chapter-list.js';
 export {
+  fetchLibraryCardIndex,
   fetchLibraryItemsByIds,
   fetchLibraryItems,
-  fetchLibraryMangaIds,
   fetchLibraryPage,
   fetchLibraryTitleMatches,
   fetchLibraryTotal,
   LIBRARY_PAGE_SIZE,
+  type LibraryCardIndex,
   type LibraryItemPage,
   type LibraryPageRequest,
 } from './fetch-library-page.js';
@@ -57,7 +59,7 @@ export {
   type LibraryOverviewData,
   type LibraryOverviewItem,
 } from './fetch-library-overview.js';
-export { fetchMangaDetail } from './fetch-manga-detail.js';
+export { fetchMangaDetail, fetchNextUnreadChapter } from './fetch-manga-detail.js';
 export {
   DUPLICATE_CANDIDATE_LIMIT,
   DUPLICATE_CANDIDATE_THRESHOLD,

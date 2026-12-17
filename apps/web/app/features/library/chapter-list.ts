@@ -105,3 +105,31 @@ export function selectChapters(
     input.readIds,
   );
 }
+
+/**
+ * The next unread chapter in reading order (ascending chapter number) for one title:
+ * the first unread chapter after the last-read chapter, else the first unread overall.
+ * Used by the card quick action "Download next unread", matching the detail list's order.
+ */
+export function nextUnreadChapter(
+  chapters: readonly Chapter[],
+  readStates: readonly ChapterReadState[] | undefined,
+  input: {
+    readonly mappingId: ProviderMappingId | undefined;
+    readonly lastReadChapterId: ChapterId | undefined;
+  },
+): Chapter | undefined {
+  const readIds = readChapterIds(readStates);
+  const ordered = sortChapters(chaptersForMapping(chapters, input.mappingId), 'number', readIds);
+  const lastReadIndex =
+    input.lastReadChapterId === undefined
+      ? undefined
+      : ordered.find((chapter) => chapter.id === input.lastReadChapterId)?.index;
+  if (lastReadIndex !== undefined) {
+    const afterLastRead = ordered.find(
+      (chapter) => !readIds.has(chapter.id) && chapter.index > lastReadIndex,
+    );
+    if (afterLastRead !== undefined) return afterLastRead;
+  }
+  return ordered.find((chapter) => !readIds.has(chapter.id));
+}
