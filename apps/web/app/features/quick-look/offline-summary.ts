@@ -1,9 +1,9 @@
 import type { Chapter } from '@app/shared';
 import type { ChapterDownloadState } from '@/features/downloads/types.js';
 
-export type OfflineState = 'unavailable' | 'none' | 'partial' | 'complete';
+type OfflineState = 'unavailable' | 'none' | 'partial' | 'complete';
 
-export interface OfflineSummary {
+interface OfflineSummary {
   readonly state: OfflineState;
   /** Chapters readable offline: a complete or partial download row still has pages on disk. */
   readonly offlineChapters: number;

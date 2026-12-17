@@ -24,6 +24,7 @@ import { LibraryPage } from '@/features/library/components/LibraryPage.js';
 import { SearchPage } from '@/features/search/components/SearchPage.js';
 import { DiscoverPage } from '@/features/search/components/DiscoverPage.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
+import { QuickLookHost } from '../components/QuickLookHost.js';
 
 const fixture = vi.hoisted(() => {
   const state = {
@@ -217,6 +218,13 @@ describe('Quick Look grid integration (Library, Search, Discover expanded)', () 
         onViewStateChange={() => {}}
         onOpenManga={onOpenManga}
         onOpenChapter={onOpenChapter}
+        quickLookHost={
+          <QuickLookHost
+            onOpenManga={onOpenManga}
+            onOpenChapter={onOpenChapter}
+            sourceLabels={{ p: 'Provider' }}
+          />
+        }
       />,
     );
 
@@ -397,6 +405,7 @@ describe('Quick Look grid integration (Library, Search, Discover expanded)', () 
         viewState={DEFAULT_LIBRARY_VIEW_STATE}
         onViewStateChange={() => {}}
         onOpenManga={onOpenManga}
+        quickLookHost={<QuickLookHost onOpenManga={onOpenManga} sourceLabels={{ p: 'Provider' }} />}
       />,
     );
     const card = focusCard(/Sheet One/);

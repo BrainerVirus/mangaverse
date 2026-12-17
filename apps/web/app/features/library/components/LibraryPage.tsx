@@ -2,7 +2,7 @@ import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { useCallback, useEffect, useMemo, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { PageContainer, PageHeader } from '@app/design-system';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -38,7 +38,6 @@ import {
   type LibraryUpdatesControl,
 } from './LibrarySections.js';
 import { VirtualLibraryGrid } from './VirtualLibraryGrid.js';
-import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 
 const NOOP_ORGANIZE = async (): Promise<void> => {};
@@ -96,6 +95,8 @@ export interface LibraryPageProps {
   }) => Promise<void>;
   onRenameSavedView?: (id: LibraryViewId, name: string) => Promise<void>;
   onDeleteSavedView?: (id: LibraryViewId) => Promise<void>;
+  /** Quick Look pane/host supplied by the route; omitted means no preview pane. */
+  quickLookHost?: ReactNode;
 }
 
 function collectProviders(items: readonly LibraryItem[]): ProviderId[] {
@@ -555,6 +556,7 @@ function LocalizedLibraryPage({
   onCreateSavedView,
   onRenameSavedView,
   onDeleteSavedView,
+  quickLookHost,
 }: LibraryPageProps) {
   const { t } = useLingui();
   const { items, itemCount, categories, providers } = libraryViewOf(data);
@@ -679,11 +681,7 @@ function LocalizedLibraryPage({
             {...(updates === undefined ? {} : { updates })}
           />
         </section>
-        <QuickLookHost
-          onOpenManga={onOpenManga}
-          onOpenChapter={onOpenChapter}
-          sourceLabels={sourceLabels}
-        />
+        {quickLookHost}
       </div>
     </PageContainer>
   );

@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 /** DESIGN.md §6: Quick Look docks from 1280px and opens as a Sheet below it. */
-export const QUICK_LOOK_DOCKED_QUERY = '(min-width: 1280px)';
+const QUICK_LOOK_DOCKED_QUERY = '(min-width: 1280px)';
 
 function mediaQueryList(): MediaQueryList | null {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
