@@ -30,6 +30,7 @@ import {
 import { useLayoutStore } from '../stores/useLayoutStore.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
+import { HotkeysProvider } from '../lib/hotkeys/index.js';
 
 /**
  * The palette and the failure-details sheet are overlays nobody sees on first
@@ -229,9 +230,11 @@ export function ShellProviders({
                 <LocaleBridge initial={initialLocale} />
                 <LocalDataPrefetch />
                 <Toaster />
-                <ShellRoutes initialOnboardingCookie={initialOnboardingCookie}>
-                  {children}
-                </ShellRoutes>
+                <HotkeysProvider>
+                  <ShellRoutes initialOnboardingCookie={initialOnboardingCookie}>
+                    {children}
+                  </ShellRoutes>
+                </HotkeysProvider>
               </ThemeProvider>
             </PlatformProvider>
           </DownloadsProvider>

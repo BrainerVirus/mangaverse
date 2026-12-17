@@ -150,6 +150,22 @@
       { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }
     ],
 
+    // TanStack Hotkeys is adopted selectively through the seam at
+    // apps/web/app/lib/hotkeys. Only that folder may import it; every override
+    // below that replaces no-restricted-imports keeps these patterns, and the
+    // seam override re-allows them after the apps/features block.
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          "@tanstack/hotkeys",
+          "@tanstack/hotkeys/**",
+          "@tanstack/react-hotkeys",
+          "@tanstack/react-hotkeys/**"
+        ]
+      }
+    ],
+
     // shortcut: rules oxlint 1.x newly promotes to `error` (plus the type-aware set that
     // only started running once oxlint-tsgolint was installed). The react/typescript
     // block is enabled now and clean: typescript/unbound-method, no-useless-empty-export,
@@ -211,18 +227,54 @@
     {
       // @app/shared stays generic: no app shells, features, db, provider runtime or UI.
       "files": ["**/packages/shared/**"],
-      "rules": { "no-restricted-imports": ["error", { "patterns": ["@app/**"] }] }
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@app/**",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
+        ]
+      }
     },
     {
       "files": ["**/packages/reader/src/**"],
-      "rules": { "no-restricted-imports": ["error", { "patterns": ["@app/db", "@app/db/**"] }] }
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@app/db",
+              "@app/db/**",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
+        ]
+      }
     },
     {
       "files": ["**/packages/cache/src/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
-          { "patterns": ["@app/design-system", "@app/design-system/**"] }
+          {
+            "patterns": [
+              "@app/design-system",
+              "@app/design-system/**",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
         ]
       }
     },
@@ -247,7 +299,11 @@
               "lucide-react/**",
               "@types/react*",
               "@testing-library/**",
-              "jsdom"
+              "jsdom",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
             ]
           }
         ]
@@ -259,7 +315,17 @@
       "rules": {
         "no-restricted-imports": [
           "error",
-          { "patterns": ["@app/**", "!@app/shared", "@ui-sdk/*"] }
+          {
+            "patterns": [
+              "@app/**",
+              "!@app/shared",
+              "@ui-sdk/*",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
         ]
       }
     },
@@ -274,7 +340,19 @@
         "**/packages/design-system/src/components/**"
       ],
       "rules": {
-        "no-restricted-imports": ["error", { "patterns": ["@app/**", "!@app/shared"] }]
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@app/**",
+              "!@app/shared",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
+        ]
       }
     },
     {
@@ -282,7 +360,19 @@
       // no app package at all. It stays after the block above: later overrides win.
       "files": ["**/packages/design-system/src/motion/**"],
       "rules": {
-        "no-restricted-imports": ["error", { "patterns": ["@app/**", "@ui-sdk/*"] }]
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@app/**",
+              "@ui-sdk/*",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
+        ]
       }
     },
     {
@@ -303,7 +393,11 @@
               "@app/extensions-*",
               "@app/extensions/*",
               "!@app/extensions-sdk",
-              "!@app/extensions/core"
+              "!@app/extensions/core",
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
             ]
           }
         ]
@@ -325,7 +419,19 @@
         "**/apps/web/app/lib/__tests__/provider-selection.test.ts",
         "**/apps/web/app/lib/__tests__/provider-update-operations.test.tsx"
       ],
-      "rules": { "no-restricted-imports": "off" }
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
+        ]
+      }
     },
     {
       // Keep the provider restrictions above: later overrides replace the rule.
@@ -343,7 +449,34 @@
               "@app/extensions/*",
               "!@app/extensions-sdk",
               "!@app/extensions/core",
-              { "group": ["@app/db/**"], "message": "Use a domain repository port under app/data." }
+              {
+                "group": ["@app/db/**"],
+                "message": "Use a domain repository port under app/data."
+              },
+              "@tanstack/hotkeys",
+              "@tanstack/hotkeys/**",
+              "@tanstack/react-hotkeys",
+              "@tanstack/react-hotkeys/**"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // The TanStack Hotkeys seam: the only folder in the workspace allowed to
+      // import @tanstack/hotkeys or @tanstack/react-hotkeys. It re-exports the
+      // provider wrapper, platform detection, useHotkey and hotkey(); the
+      // provider-module restriction stays in force here.
+      "files": ["**/apps/web/app/lib/hotkeys/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              "@app/extensions-*",
+              "@app/extensions/*",
+              "!@app/extensions-sdk",
+              "!@app/extensions/core"
             ]
           }
         ]

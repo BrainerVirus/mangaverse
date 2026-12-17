@@ -1,5 +1,6 @@
 // @app/design-system
 export { cn } from './lib/cn.js';
+export { detectApplePlatform } from './lib/keyboard-shortcut.js';
 export { useStateReducer } from './hooks/use-state-reducer.js';
 export { useFocusTrap } from './hooks/use-focus-trap.js';
 export type { FocusTrapOptions } from './hooks/use-focus-trap.js';

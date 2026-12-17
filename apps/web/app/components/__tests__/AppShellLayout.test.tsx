@@ -4,6 +4,8 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { ThemeProvider } from '@/providers/theme-provider.js';
+import { HotkeyManager, HotkeysProvider, type HotkeyPlatform } from '../../lib/hotkeys/index.js';
+import { AppShellLayout } from '../../layouts/AppShellLayout.js';
 
 Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -61,15 +63,31 @@ vi.mock('@app/design-system', async (importOriginal) => {
   };
 });
 
-function renderWithProviders(ui: React.ReactElement) {
-  return renderToString(<ThemeProvider>{ui}</ThemeProvider>);
+function renderWithProviders(ui: React.ReactElement, platform: HotkeyPlatform = 'mac') {
+  return renderToString(
+    <HotkeysProvider platform={platform}>
+      <ThemeProvider>{ui}</ThemeProvider>
+    </HotkeysProvider>,
+  );
+}
+
+function renderShell(platform: HotkeyPlatform = 'mac') {
+  return render(
+    <HotkeysProvider platform={platform}>
+      <ThemeProvider>
+        <AppShellLayout>
+          <div>Content</div>
+        </AppShellLayout>
+      </ThemeProvider>
+    </HotkeysProvider>,
+  );
 }
 
 function dispatchShellKey(
   key: string,
   options: KeyboardEventInit & { readonly target?: EventTarget; readonly keyCode?: number } = {},
 ) {
-  const { target = window, keyCode, ...init } = options;
+  const { target = document.body, keyCode, ...init } = options;
   const event = new KeyboardEvent('keydown', {
     key,
     bubbles: true,
@@ -81,6 +99,14 @@ function dispatchShellKey(
     target.dispatchEvent(event);
   });
   return event;
+}
+
+function watchSidebarChanges() {
+  const changes: boolean[] = [];
+  const unsubscribe = useLayoutStore.subscribe((state, previous) => {
+    if (state.sidebarOpen !== previous.sidebarOpen) changes.push(state.sidebarOpen);
+  });
+  return { changes, unsubscribe };
 }
 
 describe('AppShellLayout', () => {
@@ -96,11 +122,11 @@ describe('AppShellLayout', () => {
 
   afterEach(() => {
     cleanup();
+    HotkeyManager.resetInstance();
   });
 
-  it('renders sidebar and content on desktop', async () => {
+  it('renders sidebar and content on desktop', () => {
     useLayoutStore.setState({ deviceLayout: 'desktop', sidebarOpen: true });
-    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
     const html = renderWithProviders(
       <AppShellLayout>
         <div>Content</div>
@@ -109,9 +135,8 @@ describe('AppShellLayout', () => {
     expect(html).toContain('Content');
   });
 
-  it('owns the only main landmark, so page content must not add one', async () => {
+  it('owns the only main landmark, so page content must not add one', () => {
     useLayoutStore.setState({ deviceLayout: 'desktop', sidebarOpen: true });
-    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
     const html = renderWithProviders(
       <AppShellLayout>
         <section aria-label="Library">Content</section>
@@ -120,9 +145,8 @@ describe('AppShellLayout', () => {
     expect(html.match(/<main[\s>]/g) ?? []).toHaveLength(1);
   });
 
-  it('renders mobile layout with bottom nav', async () => {
+  it('renders mobile layout with bottom nav', () => {
     useLayoutStore.setState({ deviceLayout: 'mobile', sidebarOpen: true });
-    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
     const html = renderWithProviders(
       <AppShellLayout>
         <div>Content</div>
@@ -132,9 +156,8 @@ describe('AppShellLayout', () => {
     expect(html).toContain('href="/library"');
   });
 
-  it('hides sidebar when closed', async () => {
+  it('hides sidebar when closed', () => {
     useLayoutStore.setState({ deviceLayout: 'desktop', sidebarOpen: false });
-    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
     const html = renderWithProviders(
       <AppShellLayout>
         <div>Content</div>
@@ -143,40 +166,55 @@ describe('AppShellLayout', () => {
     expect(html).toContain('Content');
   });
 
-  it('toggles the sidebar on Cmd/Ctrl+B and CapsLock B, preventing default only when handled', async () => {
-    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
-    render(
-      <ThemeProvider>
-        <AppShellLayout>
-          <div>Content</div>
-        </AppShellLayout>
-      </ThemeProvider>,
-    );
+  it('pins mac: Meta+B, CapsLock B, and the #698 Ctrl+B alternate toggle once, preventing default only when handled', () => {
+    renderShell('mac');
+    const { changes, unsubscribe } = watchSidebarChanges();
 
     const mac = dispatchShellKey('b', { metaKey: true });
     expect(mac.defaultPrevented).toBe(true);
     expect(useLayoutStore.getState().sidebarOpen).toBe(false);
 
-    const windows = dispatchShellKey('b', { ctrlKey: true });
-    expect(windows.defaultPrevented).toBe(true);
+    const alternate = dispatchShellKey('b', { ctrlKey: true });
+    expect(alternate.defaultPrevented).toBe(true);
     expect(useLayoutStore.getState().sidebarOpen).toBe(true);
 
     const capsLock = dispatchShellKey('B', { metaKey: true });
     expect(capsLock.defaultPrevented).toBe(true);
     expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+
+    const both = dispatchShellKey('b', { metaKey: true, ctrlKey: true });
+    expect(both.defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+
+    unsubscribe();
+    expect(changes).toEqual([false, true, false, true]);
   });
 
-  it('ignores Cmd/Ctrl+B with extra modifiers, repeats, composition or a typing target', async () => {
-    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
-    render(
-      <ThemeProvider>
-        <AppShellLayout>
-          <div>Content</div>
-        </AppShellLayout>
-      </ThemeProvider>,
-    );
+  for (const platform of ['windows', 'linux'] as const) {
+    it(`pins ${platform}: Ctrl+B is the Mod chord and Meta+B remains an alternate, one toggle per press`, () => {
+      renderShell(platform);
+      const { changes, unsubscribe } = watchSidebarChanges();
+
+      const control = dispatchShellKey('b', { ctrlKey: true });
+      expect(control.defaultPrevented).toBe(true);
+      expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+
+      const meta = dispatchShellKey('b', { metaKey: true });
+      expect(meta.defaultPrevented).toBe(true);
+      expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+
+      unsubscribe();
+      expect(changes).toEqual([false, true]);
+    });
+  }
+
+  it('ignores Cmd/Ctrl+B with extra modifiers, repeats, composition or a typing target', () => {
+    renderShell('mac');
     const input = document.createElement('input');
     document.body.appendChild(input);
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    document.body.appendChild(editable);
 
     const ignored = [
       dispatchShellKey('b'),
@@ -188,10 +226,12 @@ describe('AppShellLayout', () => {
       dispatchShellKey('b', { metaKey: true, keyCode: 229 }),
       dispatchShellKey('Process', { metaKey: true }),
       dispatchShellKey('b', { metaKey: true, target: input }),
+      dispatchShellKey('b', { metaKey: true, target: editable }),
     ];
     expect(ignored.every((event) => !event.defaultPrevented)).toBe(true);
     expect(useLayoutStore.getState().sidebarOpen).toBe(true);
     input.remove();
+    editable.remove();
 
     const alreadyPrevented = new KeyboardEvent('keydown', {
       key: 'b',
@@ -201,20 +241,24 @@ describe('AppShellLayout', () => {
     });
     alreadyPrevented.preventDefault();
     act(() => {
-      window.dispatchEvent(alreadyPrevented);
+      document.body.dispatchEvent(alreadyPrevented);
     });
     expect(useLayoutStore.getState().sidebarOpen).toBe(true);
   });
 
-  it('ignores Cmd/Ctrl+B while the palette, nav sheet or a modal dialog or alertdialog is open', async () => {
-    const { AppShellLayout } = await import('../../layouts/AppShellLayout.js');
-    render(
-      <ThemeProvider>
-        <AppShellLayout>
-          <div>Content</div>
-        </AppShellLayout>
-      </ThemeProvider>,
-    );
+  it('ignores held-key repeats after a handled press without preventing default again', () => {
+    renderShell('mac');
+    const first = dispatchShellKey('b', { metaKey: true });
+    expect(first.defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+
+    const repeat = dispatchShellKey('b', { metaKey: true, repeat: true });
+    expect(repeat.defaultPrevented).toBe(false);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+  });
+
+  it('ignores Cmd/Ctrl+B while the palette, nav sheet or a modal dialog or alertdialog is open', () => {
+    renderShell('mac');
 
     act(() => {
       useCommandPaletteStore.setState({ isOpen: true });
