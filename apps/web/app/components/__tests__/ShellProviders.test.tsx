@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { ShellProviders } from '../ShellProviders.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
 import { useShortcutsHelpStore } from '@/stores/useShortcutsHelpStore';
+import { HotkeyManager } from '../../lib/hotkeys/index.js';
 
 const routerMock = vi.hoisted(() => ({
   pathname: '/library',
@@ -105,6 +106,7 @@ describe('ShellProviders', () => {
       root.unmount();
     });
     container.remove();
+    HotkeyManager.resetInstance();
   });
 
   it('renders children without crashing for a returning browser', () => {
@@ -303,5 +305,45 @@ describe('ShellProviders', () => {
     expect(modified.defaultPrevented).toBe(false);
     expect(routerMock.navigate).not.toHaveBeenCalled();
     input.remove();
+  });
+
+  it('Given HotkeysProvider active, When Cmd+K opens the palette, Then Mod+B is ignored while open and palette typing, arrows and Escape still work', async () => {
+    await renderShell();
+    const dispatchBodyKey = async (key: string, init: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      await act(async () => {
+        document.body.dispatchEvent(event);
+      });
+      return event;
+    };
+
+    const outside = await dispatchBodyKey('b', { ctrlKey: true });
+    expect(outside.defaultPrevented).toBe(true);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+    act(() => {
+      useLayoutStore.setState({ sidebarOpen: true });
+    });
+
+    expect((await pressCmdK()).defaultPrevented).toBe(true);
+    expect(useCommandPaletteStore.getState().isOpen).toBe(true);
+    await screen.findByRole('dialog', { name: 'Command palette' });
+    const field = screen.getByRole('combobox', { name: 'Search commands' });
+
+    const blocked = await dispatchBodyKey('b', { ctrlKey: true });
+    expect(blocked.defaultPrevented).toBe(false);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
+
+    fireEvent.change(field, { target: { value: 'reader' } });
+    expect(await screen.findByRole('option', { name: 'Reader settings' })).toBeVisible();
+    fireEvent.keyDown(field, { key: 'ArrowDown' });
+    expect(field).toHaveValue('reader');
+    fireEvent.keyDown(field, { key: 'Escape' });
+    await waitFor(() => expect(useCommandPaletteStore.getState().isOpen).toBe(false));
+    expect(useLayoutStore.getState().sidebarOpen).toBe(true);
   });
 });

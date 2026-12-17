@@ -1,11 +1,6 @@
 import { useEffect } from 'react';
 import { useLayoutStore, detectDeviceLayout } from '../stores/useLayoutStore.js';
-import { useCommandPaletteStore } from '../stores/useCommandPaletteStore.js';
-import {
-  isModalDialogOpen,
-  isShellShortcutContextBlocked,
-  isSidebarToggleShortcut,
-} from '../lib/shell-shortcuts.js';
+import { useSidebarToggleHotkey } from '../components/shell/use-sidebar-toggle-hotkey.js';
 import { DesktopSidebar } from '../components/shell/DesktopSidebar.js';
 import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
@@ -14,8 +9,8 @@ import { AppNotices } from '../components/AppNotices.js';
 import { AmbientBackdrop } from '@app/design-system';
 
 export function AppShellLayout({ children }: { children: React.ReactNode }) {
-  const toggleSidebar = useLayoutStore((s) => s.toggleSidebar);
   const setDeviceLayout = useLayoutStore((s) => s.setDeviceLayout);
+  useSidebarToggleHotkey();
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-viewport: the device layout is detected from the browser's viewport on mount and on resize; window is an external system and the initial read must happen after hydration to match the server markup.
   useEffect(() => {
@@ -28,27 +23,6 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, [setDeviceLayout]);
-
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-window-keydown: Cmd/Ctrl+B is a window-level shortcut; binding it to a focused element would drop it whenever focus sits outside the shell.
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (!isSidebarToggleShortcut(e)) return;
-      if (
-        isShellShortcutContextBlocked({
-          paletteOpen: useCommandPaletteStore.getState().isOpen,
-          navSheetOpen: useLayoutStore.getState().navSheetOpen,
-          modalOpen: isModalDialogOpen(),
-          target: e.target,
-        })
-      )
-        return;
-      e.preventDefault();
-      toggleSidebar();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleSidebar]);
 
   return (
     <div
