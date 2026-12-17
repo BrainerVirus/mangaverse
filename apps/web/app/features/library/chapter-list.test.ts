@@ -11,6 +11,7 @@ import {
 import {
   chaptersForMapping,
   countUnreadChapters,
+  nextUnreadChapter,
   readChapterIds,
   selectChapters,
   sortChapters,
@@ -123,5 +124,39 @@ describe('chapter list selection', () => {
       { ...chapter('alt-es', 7, MAPPING_A), language: 'es', releaseId: 'rel-es' },
     ];
     expect(countUnreadChapters(translated, new Set())).toBe(2);
+  });
+
+  it('picks the next unread chapter after the last read in reading order', () => {
+    const readStates = [readState('c-1', true), readState('c-3', true)];
+    expect(
+      nextUnreadChapter(chapters, readStates, {
+        mappingId: MAPPING_A,
+        lastReadChapterId: toChapterId('c-1'),
+      })?.id,
+    ).toBe(toChapterId('c-4'));
+    // With no last read, the first unread chapter in number order is chosen.
+    expect(
+      nextUnreadChapter(chapters, readStates, {
+        mappingId: MAPPING_A,
+        lastReadChapterId: undefined,
+      })?.id,
+    ).toBe(toChapterId('c-4'));
+    // Unread chapters from another mapping are ignored.
+    expect(
+      nextUnreadChapter(chapters, [readState('c-1', true)], {
+        mappingId: MAPPING_A,
+        lastReadChapterId: toChapterId('c-1'),
+      })?.id,
+    ).toBe(toChapterId('c-3'));
+  });
+
+  it('returns no next unread chapter when every chapter is read', () => {
+    const allRead = [readState('c-1', true), readState('c-3', true), readState('c-4', true)];
+    expect(
+      nextUnreadChapter(chapters, allRead, {
+        mappingId: MAPPING_A,
+        lastReadChapterId: toChapterId('c-4'),
+      }),
+    ).toBeUndefined();
   });
 });

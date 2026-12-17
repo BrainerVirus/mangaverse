@@ -5,13 +5,19 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import {
+  toLibraryEntryId,
   toMangaId,
   toProviderMappingId,
   type AppErrorKind,
+  type LibraryEntry,
   type MangaIdentity,
   type NetworkCause,
 } from '@app/shared';
 import { DiscoverPage } from './DiscoverPage.js';
+
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = () => {};
+}
 
 describe('DiscoverPage', () => {
   it('fills the shell main instead of rendering a second main landmark', () => {
@@ -140,6 +146,49 @@ describe('Discover page composition', () => {
     fireEvent.click(within(spotlight).getByRole('button', { name: 'Open' }));
     expect(onOpenManga).toHaveBeenCalledWith(MANGA.id);
     fireEvent.click(within(spotlight).getByRole('button', { name: 'Add to library' }));
+    expect(onResultAction).toHaveBeenCalledWith(MANGA, 'add-to-library');
+  });
+
+  it('Given a rail result, When its overflow menu opens, Then it offers quick look and the library state menu items', () => {
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    const entry: LibraryEntry = {
+      id: toLibraryEntryId('entry-one'),
+      mangaId: MANGA.id,
+      favorite: false,
+      categoryIds: [],
+      status: 'reading',
+      unreadCount: 0,
+    };
+    renderPage({
+      data: pageData([{ id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] }]),
+      libraryMangaIds: new Set([MANGA.id]),
+      libraryEntries: new Map([[MANGA.id, entry]]),
+      onResultAction,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for One' }));
+    expect(screen.getByRole('menuitem', { name: 'Quick look' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Favorite' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Download next unread' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('menuitem', { name: 'Remove from library' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Quick look' }));
+    expect(onResultAction).toHaveBeenCalledWith(MANGA, 'quick-look');
+  });
+
+  it('Given a rail result not in the library, Then the overflow menu offers Quick look and Add to library', () => {
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    renderPage({
+      data: pageData([{ id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] }]),
+      libraryMangaIds: new Set(),
+      onResultAction,
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for One' }));
+    expect(screen.getByRole('menuitem', { name: 'Quick look' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to library' }));
     expect(onResultAction).toHaveBeenCalledWith(MANGA, 'add-to-library');
   });
 

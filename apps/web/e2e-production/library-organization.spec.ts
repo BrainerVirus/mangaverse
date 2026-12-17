@@ -210,6 +210,51 @@ test('Given a library title, When a category is created, assigned, filtered, sor
   );
 });
 
+test('Given a library card, When status and favorite are changed from its overflow menu, Then the card and menu reflect the change and survive a reload', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await addToLibrary(page);
+  await page.goto('/library');
+  const card = page.locator('[data-library-card]').filter({ hasText: TITLE }).first();
+  await expect(card).toBeVisible({ timeout: 20_000 });
+
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await expect(page.getByRole('menuitem', { name: 'Status: Planned (current)' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Status: Reading' }).click();
+  await expect(page.getByText('Status set to Reading').first()).toBeVisible({ timeout: 10_000 });
+  await expect(card.locator('[data-manga-card-status]')).toHaveText('Reading');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page.getByRole('menuitem', { name: 'Categories' }).click();
+  const categoriesDialog = page.getByRole('dialog', { name: 'Categories' });
+  await expect(categoriesDialog).toBeVisible();
+  await categoriesDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(categoriesDialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page.getByRole('menuitem', { name: 'Favorite' }).click();
+  await expect(page.getByText('Added to favorites').first()).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await expect(page.getByRole('menuitem', { name: 'Remove favorite' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await waitForPingQuiet(page);
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const reloadedCard = page.locator('[data-library-card]').filter({ hasText: TITLE }).first();
+  await expect(reloadedCard).toBeVisible({ timeout: 20_000 });
+  await expect(reloadedCard.locator('[data-manga-card-status]')).toHaveText('Reading', {
+    timeout: 20_000,
+  });
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await expect(page.getByRole('menuitem', { name: 'Remove favorite' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Status: Reading (current)' })).toBeVisible();
+  await page.keyboard.press('Escape');
+});
+
 test('Given two titles read in order, When a newer-added title is favorited, Then last read still follows reading time', async ({
   page,
   quickOnboarding,

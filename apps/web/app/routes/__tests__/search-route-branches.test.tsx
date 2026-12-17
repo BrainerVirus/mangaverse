@@ -158,14 +158,34 @@ vi.mock('../../lib/app-feedback.js', async (importOriginal) => {
   };
 });
 vi.mock('../../queries/library-query-options.js', () => ({
-  libraryMangaIdsQueryOptions: () => ({
-    queryKey: ['library-manga-ids'],
-    queryFn: async () => mocks.libraryIds,
+  libraryCardIndexQueryOptions: () => ({
+    queryKey: ['library-card-index'],
+    queryFn: async () => {
+      const ids = Array.isArray(mocks.libraryIds) ? (mocks.libraryIds as string[]) : [];
+      return {
+        entriesByManga: new Map(
+          ids.map((id) => [
+            id,
+            {
+              id: `entry-${id}`,
+              mangaId: id,
+              favorite: false,
+              categoryIds: [],
+              status: 'planned',
+              unreadCount: 0,
+            },
+          ]),
+        ),
+        categories: [],
+      };
+    },
   }),
 }));
 vi.mock('../../queries/library-mutation-options.js', () => ({
   createAddToLibraryMutationOptions: (...args: unknown[]) =>
     mocks.createAddToLibraryMutationOptions(...(args as never[])),
+  createLibraryOrganizationMutationOptions: () => ({ mutationFn: async () => undefined }),
+  createRemoveFromLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
 }));
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => mocks.db,
@@ -418,6 +438,12 @@ describe('/search route internal branches', () => {
       'add-to-library',
     );
     await waitFor(() => expect(mocks.createAddToLibraryMutationOptions).toHaveBeenCalled());
+    expect(mocks.createAddToLibraryMutationOptions).toHaveBeenCalledWith(
+      mocks.db,
+      expect.any(QueryClient),
+      MANGA.id,
+      MANGA,
+    );
     expect(build).toHaveBeenCalled();
     mocks.runSourceActionResult = true;
     (mocks.captured!.onResultAction as (m: unknown, action: string) => void)(

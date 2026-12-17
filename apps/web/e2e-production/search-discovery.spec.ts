@@ -612,3 +612,113 @@ test('Given a provider-only search result at 1440px, When Add to library is pres
   await page.goto('/library');
   await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
 });
+
+test('Given a provider-only search result at 1440px, When Add to library is chosen from the card overflow menu, Then the title is saved with its snapshot and listed in the library', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await routeTwoQuickLookResults(page);
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  const alpha = quickLookCard(page, 'Quick Look Alpha');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await searchbox.fill('quick');
+    try {
+      await expect(alpha).toBeVisible({ timeout: 6_000 });
+      break;
+    } catch {
+      await searchbox.fill('');
+    }
+  }
+  await expect(alpha).toBeVisible();
+
+  await page.getByRole('button', { name: 'More actions for Quick Look Alpha' }).click();
+  await page.getByRole('menuitem', { name: 'Add to library' }).click();
+  await expect(page.getByText('Added to library').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Could not add this title to your library.')).toHaveCount(0);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
+  await waitForPingQuiet(page);
+  await page.goto('/library');
+  await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
+});
+
+test('Given a Discover rail card at 1440px, When Add to library is chosen from its overflow menu, Then the title is saved and listed in the library', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/discover');
+  await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible({ timeout: 30_000 });
+  const card = page.locator('[data-manga-card]').filter({ hasText: 'Kuro no Shoukanshi' }).first();
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await card.getByRole('button', { name: 'More actions for Kuro no Shoukanshi' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Quick look' })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Add to library' }).click();
+  await expect(page.getByText('Added to library').first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Could not add this title to your library.')).toHaveCount(0);
+
+  await waitForPingQuiet(page);
+  await page.goto('/library');
+  await expect(
+    page.locator('[data-library-card]').filter({ hasText: 'Kuro no Shoukanshi' }),
+  ).toHaveCount(1, {
+    timeout: 20_000,
+  });
+});
+
+test.describe('card quick actions on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test('Given a search result on a phone, When Quick look is chosen from the always-visible overflow sheet, Then the action sheet closes and Quick Look opens', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await routeTwoQuickLookResults(page);
+    await page.goto('/search');
+    const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+    await expect(searchbox).toBeVisible({ timeout: 30_000 });
+    const alpha = quickLookCard(page, 'Quick Look Alpha');
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await searchbox.fill('quick');
+      try {
+        await expect(alpha).toBeVisible({ timeout: 6_000 });
+        break;
+      } catch {
+        await searchbox.fill('');
+      }
+    }
+    await expect(alpha).toBeVisible();
+
+    const overflow = page.getByRole('button', { name: 'More actions for Quick Look Alpha' });
+    await expect(overflow).toBeVisible();
+    const opacity = await overflow.evaluate((element) => {
+      const wrapper = element.parentElement;
+      return wrapper === null ? '' : getComputedStyle(wrapper).opacity;
+    });
+    expect(opacity).toBe('1');
+    await overflow.tap();
+    const actionSheet = page.getByRole('dialog', { name: 'Actions for Quick Look Alpha' });
+    await expect(actionSheet).toBeVisible();
+    await expect(
+      actionSheet.getByRole('heading', { name: 'Actions for Quick Look Alpha' }),
+    ).toBeVisible();
+    await actionSheet
+      .locator('[data-slot="action-menu-row"]')
+      .filter({ hasText: /^Quick look$/ })
+      .tap();
+
+    const quickLook = page.getByRole('dialog', { name: 'Quick Look Alpha', exact: true });
+    await expect(actionSheet).toHaveCount(0);
+    await expect(quickLook).toBeVisible();
+    await expect(quickLook).toContainText('Preview this title without leaving the grid.');
+    expect(new URL(page.url()).pathname).toBe('/search');
+    await page.keyboard.press('Escape');
+    await expect(quickLook).toHaveCount(0);
+  });
+});

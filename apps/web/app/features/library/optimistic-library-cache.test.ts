@@ -103,6 +103,81 @@ describe('optimistic-library-cache', () => {
 
     expect(queryClient.getQueryData<LibraryPageData>(pageKey)?.items).toHaveLength(0);
   });
+
+  it('patches the search/discover card index optimistically for add, remove and favorite', () => {
+    const queryClient = detailClient();
+    const cardIndexKey = [...libraryQueryKeys.all, 'card-index'] as const;
+    queryClient.setQueryData(cardIndexKey, {
+      entriesByManga: new Map(),
+      categories: [],
+    });
+
+    optimisticallyAddMangaToLibrary(queryClient, mangaId, manga, entryIdFor(mangaId));
+    expect(
+      queryClient
+        .getQueryData<{ entriesByManga: ReadonlyMap<string, { id: string; favorite: boolean }> }>(
+          cardIndexKey,
+        )
+        ?.entriesByManga.get(mangaId)?.id,
+    ).toBe(entryIdFor(mangaId));
+
+    optimisticallySetMangaFavorite(queryClient, mangaId, true);
+    const index = queryClient.getQueryData<{
+      entriesByManga: ReadonlyMap<string, { favorite: boolean }>;
+    }>(cardIndexKey);
+    expect(index?.entriesByManga.get(mangaId)?.favorite).toBe(true);
+
+    optimisticallyRemoveMangaFromLibrary(queryClient, mangaId);
+    const removed = queryClient.getQueryData<{
+      entriesByManga: ReadonlyMap<string, unknown>;
+    }>(cardIndexKey);
+    expect(removed?.entriesByManga.has(mangaId)).toBe(false);
+  });
+
+  it('patches the card index status and categories through organization actions', () => {
+    const queryClient = detailClient();
+    const cardIndexKey = [...libraryQueryKeys.all, 'card-index'] as const;
+    const categoryId = toCategoryId('category-card');
+    queryClient.setQueryData(cardIndexKey, {
+      entriesByManga: new Map([
+        [
+          mangaId,
+          {
+            id: entryIdFor(mangaId),
+            mangaId,
+            favorite: false,
+            categoryIds: [],
+            status: 'planned',
+            unreadCount: 0,
+          },
+        ],
+      ]),
+      categories: [{ id: categoryId, name: 'Old Name' }],
+    });
+
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entries_status',
+      entryIds: [entryIdFor(mangaId)],
+      status: 'reading',
+    });
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'set_entry_categories',
+      entryIds: [entryIdFor(mangaId)],
+      categoryIds: [categoryId],
+    });
+    optimisticallyApplyLibraryOrganizationAction(queryClient, {
+      type: 'rename_category',
+      categoryId,
+      name: 'Card Shelf',
+    });
+    const index = queryClient.getQueryData<{
+      entriesByManga: ReadonlyMap<string, { status: string; categoryIds: readonly string[] }>;
+      categories: readonly { name: string }[];
+    }>(cardIndexKey);
+    expect(index?.entriesByManga.get(mangaId)?.status).toBe('reading');
+    expect(index?.entriesByManga.get(mangaId)?.categoryIds).toEqual([categoryId]);
+    expect(index?.categories.map((category) => category.name)).toEqual(['Card Shelf']);
+  });
 });
 
 describe('optimistic library organization', () => {
