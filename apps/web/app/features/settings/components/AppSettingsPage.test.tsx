@@ -360,7 +360,7 @@ describe('AppSettingsPage single-key shortcut suspension', () => {
         settings={getDefaultAppSettings()}
         isLoading={false}
         isError={false}
-        onChange={vi.fn()}
+        onChange={vi.fn<(next: AppSettings) => void>()}
       />,
     );
 
