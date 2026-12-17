@@ -19,6 +19,7 @@ import {
   type MangaIdentity,
   type ProviderId,
 } from '@app/shared';
+import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import type { LibraryItem, LibraryPageData, LibraryOrganizationAction } from '../types.js';
 import type { LibraryOverviewData } from '../fetch-library-overview.js';
 import {
@@ -81,6 +82,8 @@ export interface LibraryPageProps {
   onLoadMore?: () => Promise<void>;
   /** Continue reading and recently updated, already filtered like the grid. */
   overview?: LibraryOverviewData;
+  /** Per-title offline availability for cards and shelves, from one bulk query. */
+  offlineByManga?: ReadonlyMap<MangaId, OfflineSummary> | undefined;
   /**
    * The shelves' first load is still running. The grid waits for it, so the shelves never
    * appear above rows that are already on screen and push them down.
@@ -409,6 +412,7 @@ interface LibraryCollectionProps {
   readonly isError: boolean;
   readonly layout: LibraryViewState['layout'];
   readonly overview: LibraryOverviewData | undefined;
+  readonly offlineByManga: ReadonlyMap<MangaId, OfflineSummary> | undefined;
   readonly filtersActive: boolean;
   readonly selection: LibrarySelection;
   readonly categories: LibraryPageData['categories'];
@@ -436,6 +440,7 @@ function LibraryCollection({
   isError,
   layout,
   overview,
+  offlineByManga,
   filtersActive,
   selection,
   categories,
@@ -462,6 +467,7 @@ function LibraryCollection({
       {overview !== undefined ? (
         <ContinueReadingSection
           items={overview.continueReading}
+          {...(offlineByManga === undefined ? {} : { offlineByManga })}
           onResume={(chapterId) => onOpenChapter?.(chapterId)}
           showEmpty={!filtersActive}
         />
@@ -477,7 +483,11 @@ function LibraryCollection({
         onOpenChapter={onOpenChapter}
       />
       {overview !== undefined ? (
-        <RecentlyUpdatedSection items={overview.recentlyUpdated} onOpenManga={onOpenManga} />
+        <RecentlyUpdatedSection
+          items={overview.recentlyUpdated}
+          {...(offlineByManga === undefined ? {} : { offlineByManga })}
+          onOpenManga={onOpenManga}
+        />
       ) : null}
       <BulkEditBar
         selectionMode={selection.selectionMode}
@@ -518,6 +528,7 @@ function LibraryCollection({
         onToggleSelected={selection.toggleSelected}
         onEnterSelectionMode={selection.enterSelectionMode}
         {...(sourceLabels === undefined ? {} : { sourceLabels })}
+        {...(offlineByManga === undefined ? {} : { offlineByManga })}
       />
       <LibraryPaginator
         loaded={items.length}
@@ -552,6 +563,7 @@ function LocalizedLibraryPage({
   onLoadMore,
   sourceLabels,
   overview,
+  offlineByManga,
   isOverviewLoading = false,
   onOpenChapter,
   updates,
@@ -667,6 +679,7 @@ function LocalizedLibraryPage({
             isError={isError}
             layout={viewState.layout}
             overview={overview}
+            offlineByManga={offlineByManga}
             filtersActive={filtersActive}
             selection={selection}
             categories={categories}

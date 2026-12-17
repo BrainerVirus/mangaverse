@@ -29,6 +29,8 @@ import type {
   LibraryViewState,
   MangaId,
 } from '@app/shared';
+import type { LibraryItem } from '@/features/library/types.js';
+import type { LibraryOverviewData } from '@/features/library/fetch-library-overview.js';
 import {
   libraryOverviewQueryOptions,
   libraryUpdateReportQueryOptions,
@@ -36,6 +38,7 @@ import {
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { createLibraryOrganizationMutationOptions } from '../queries/library-mutation-options.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
+import { fetchLibraryOfflineSummaries } from '@/features/downloads/index.js';
 import { feedback } from '../lib/app-feedback.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { useLibraryUpdateCheck } from '../lib/library-update-check.js';
@@ -67,6 +70,22 @@ async function runSavedViewCommand(
   else if (command.type === 'rename') await renameSavedLibraryView(db, command.id, command.name);
   else await deleteSavedLibraryView(db, command.id);
   await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.savedViews() });
+}
+
+/** Every title the visible grid and shelves need an offline summary for, in one bulk read. */
+function libraryOfflineMangaIds(
+  items: readonly LibraryItem[] | undefined,
+  overview: LibraryOverviewData | undefined,
+): MangaId[] {
+  const ids = new Set<MangaId>();
+  for (const item of items ?? []) ids.add(item.manga.id);
+  for (const item of overview?.continueReading ?? []) ids.add(item.item.manga.id);
+  for (const item of overview?.recentlyUpdated ?? []) ids.add(item.item.manga.id);
+  return [...ids].sort();
+}
+
+function canLoadOfflineSummaries(dbReady: boolean, mangaIds: readonly MangaId[]): boolean {
+  return dbReady && mangaIds.length > 0;
 }
 
 /**
@@ -167,6 +186,15 @@ function LibraryRouteContent({
     enabled: dbReady,
   });
   const isOverviewLoading = useOverviewFirstLoad(overview.isPending);
+  const offlineMangaIds = useMemo(
+    () => libraryOfflineMangaIds(data?.items, overview.data),
+    [data?.items, overview.data],
+  );
+  const offlineQuery = useQuery({
+    queryKey: libraryQueryKeys.offlineSummaries(offlineMangaIds),
+    queryFn: () => fetchLibraryOfflineSummaries(db!, offlineMangaIds),
+    enabled: canLoadOfflineSummaries(dbReady, offlineMangaIds),
+  });
   const savedReport = useQuery({
     ...libraryUpdateReportQueryOptions(db!),
     enabled: dbReady,
@@ -249,6 +277,7 @@ function LibraryRouteContent({
         onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
         onOpenChapter={openChapter}
         {...(overview.data === undefined ? {} : { overview: overview.data })}
+        offlineByManga={offlineQuery.data}
         isOverviewLoading={isOverviewLoading}
         updates={{
           status: updateCheck.running ? 'running' : 'idle',

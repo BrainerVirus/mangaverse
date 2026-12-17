@@ -14,6 +14,7 @@ import type {
 import { librarySourceLabel } from '@app/shared';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { localizeLibraryStatus } from '../status-labels.js';
+import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import type { LibraryItem } from '../types.js';
 import {
   estimateRowHeight,
@@ -62,6 +63,8 @@ export interface VirtualLibraryGridProps {
   onEnterSelectionMode?: (entryId: LibraryEntryId) => void;
   /** Registered provider names keyed by provider id; omitted labels print nothing. */
   sourceLabels?: Readonly<Record<string, string>>;
+  /** Per-title offline availability, read in one bulk query for the loaded titles. */
+  offlineByManga?: ReadonlyMap<MangaId, OfflineSummary>;
 }
 
 interface LibraryCardProps {
@@ -73,6 +76,7 @@ interface LibraryCardProps {
   selectionMode: boolean;
   selected: boolean;
   sourceLabel: string | undefined;
+  offline: OfflineSummary | undefined;
   onOpenManga: (mangaId: MangaId) => void;
   onCardAction: ((manga: MangaIdentity, action: string, entry: LibraryEntry) => void) | undefined;
   onToggleSelected: ((entryId: LibraryEntryId) => void) | undefined;
@@ -91,6 +95,7 @@ const LibraryCard = memo(function LibraryCard({
   selectionMode,
   selected,
   sourceLabel,
+  offline,
   onOpenManga,
   onCardAction,
   onToggleSelected,
@@ -138,6 +143,7 @@ const LibraryCard = memo(function LibraryCard({
           onKeyDown: (event) => onRovingKeyDown(index, event),
         }}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
+        {...(offline === undefined ? {} : { offline })}
         statusLabel={localizeLibraryStatus(i18n, entry.status)}
         {...(entry.progressPercent === undefined ? {} : { progressPercent: entry.progressPercent })}
         showOverflow={!selectionMode}
@@ -176,6 +182,7 @@ function LocalizedVirtualLibraryGrid({
   onToggleSelected,
   onEnterSelectionMode,
   sourceLabels,
+  offlineByManga,
 }: VirtualLibraryGridProps) {
   const { t } = useLingui();
   const titlesLabel = t({ id: 'library.titlesRegion', message: 'Library titles' });
@@ -301,6 +308,7 @@ function LocalizedVirtualLibraryGrid({
         selectionMode={selectionMode}
         selected={selectedIds?.has(entry.id) ?? false}
         sourceLabel={librarySourceLabel(manga, sourceLabels)}
+        offline={offlineByManga?.get(manga.id)}
         onOpenManga={onOpenManga}
         onCardAction={onCardAction}
         onToggleSelected={onToggleSelected}
