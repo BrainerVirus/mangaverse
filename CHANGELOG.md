@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Quick Look preview: press Space on a focused Library, Search or Discover-expanded card to preview the title in a docked 360px pane from 1280px (or a right sheet below) with cover, facts, reading status, progress, offline state, Continue, Add to library and the three latest chapters, without leaving the grid; arrows move the preview, Escape closes, and Enter or click still opens details
 - Accessibility setting to suspend single-key keyboard shortcuts (such as /, ?, G then L and reader letter keys) while keeping Ctrl/Command shortcuts working
 - the command palette can resume recent titles, open a title from your library, check for updates and show keyboard shortcuts; new shell shortcuts (/, G then L/D/S, ?) with a shortcuts help dialog
 - save the current Library filters as a named view chip; views stay on this device and are included in backup files

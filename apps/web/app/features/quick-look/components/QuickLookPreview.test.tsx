@@ -195,8 +195,9 @@ describe('QuickLookPreview', () => {
 
   it('starts reading at the first chapter when nothing has been read yet', () => {
     const onOpenChapter = vi.fn<(chapterId: ChapterId) => void>();
+    const { lastReadChapterId: _lastRead, progressPercent: _progress, ...freshEntry } = makeEntry();
     const detail = makeDetail({
-      libraryEntry: makeEntry({ lastReadChapterId: undefined, progressPercent: undefined }),
+      libraryEntry: freshEntry,
       continueChapterId: toChapterId('chapter-1'),
       readStates: [],
     });
