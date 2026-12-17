@@ -6,10 +6,11 @@ import {
   HotkeysProvider,
   detectHotkeyPlatform,
   hotkey,
+  recordedHotkeyToKeyboardShortcut,
   useHotkey,
   useHotkeyPlatform,
 } from '../index.js';
-import { useDefaultHotkeysOptions } from '@tanstack/react-hotkeys';
+import { parseHotkey, useDefaultHotkeysOptions } from '@tanstack/react-hotkeys';
 
 function ShowPlatform() {
   return <output>{useHotkeyPlatform()}</output>;
@@ -69,6 +70,73 @@ describe('hotkeys seam platform resolution', () => {
       </HotkeysProvider>,
     );
     expect(html).toContain('Hello');
+  });
+});
+
+describe('hotkeys seam recorder conversion', () => {
+  it('converts parsed recorder chords to shared shortcuts with resolved modifiers', () => {
+    const parsed = (chord: string, platform: 'mac' | 'windows' | 'linux') => {
+      const result = parseHotkey(chord, platform);
+      if (Array.isArray(result)) throw new Error(`Expected a chord, got ${chord}`);
+      return result;
+    };
+
+    expect(recordedHotkeyToKeyboardShortcut(parsed('Alt+F', 'mac'), 'nextPage')).toEqual({
+      action: 'nextPage',
+      key: 'f',
+      modifiers: ['Alt'],
+    });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('Shift+K', 'linux'), 'nextPage')).toEqual({
+      action: 'nextPage',
+      key: 'k',
+      modifiers: ['Shift'],
+    });
+    expect(
+      recordedHotkeyToKeyboardShortcut(parsed('Control+Alt+K', 'windows'), 'nextPage'),
+    ).toEqual({ action: 'nextPage', key: 'k', modifiers: ['Control', 'Alt'] });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('Meta+K', 'mac'), 'toggleFullscreen')).toEqual({
+      action: 'toggleFullscreen',
+      key: 'k',
+      modifiers: ['Meta'],
+    });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('Space', 'linux'), 'nextPage')).toEqual({
+      action: 'nextPage',
+      key: 'Space',
+    });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('ArrowUp', 'linux'), 'lastPage')).toEqual({
+      action: 'lastPage',
+      key: 'ArrowUp',
+    });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('?', 'linux'), 'toggleChrome')).toEqual({
+      action: 'toggleChrome',
+      key: '?',
+    });
+  });
+
+  it('maps physical code fallback chords to shared key names', () => {
+    const parsed = (chord: string) => {
+      const result = parseHotkey(chord, 'mac');
+      if (Array.isArray(result)) throw new Error(`Expected a chord, got ${chord}`);
+      return result;
+    };
+
+    expect(recordedHotkeyToKeyboardShortcut(parsed('Alt+[Slash]'), 'nextPage')).toEqual({
+      action: 'nextPage',
+      key: '/',
+      modifiers: ['Alt'],
+    });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('[KeyS]'), 'nextPage')).toEqual({
+      action: 'nextPage',
+      key: 's',
+    });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('[Digit2]'), 'nextPage')).toEqual({
+      action: 'nextPage',
+      key: '2',
+    });
+    expect(recordedHotkeyToKeyboardShortcut(parsed('[NumpadAdd]'), 'nextPage')).toEqual({
+      action: 'nextPage',
+      key: '+',
+    });
   });
 });
 
