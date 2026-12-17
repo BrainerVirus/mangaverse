@@ -8,6 +8,161 @@ msgstr ""
 "Language: en-XA\n"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.back"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.monthTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.empty.weekTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loadErrorMessage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loadErrorTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.loading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.enable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.privacy"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.optIn.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.label"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.month"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.period.week"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.badge"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.chapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countChapters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countNewTitles"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.countSeries"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.local"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.monthTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.newTitles"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.series"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.sourceNote"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.recap.weekTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/routes/library_.activity.lazy.tsx
+msgid "activity.saveError"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.settingsErrorMessage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.settingsErrorTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ActivityPage.tsx
+msgid "activity.turnOff"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr ""
@@ -6249,6 +6404,11 @@ msgstr ""
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.activeFilters"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.activity"
 msgstr ""
 
 #. js-lingui-explicit-id
