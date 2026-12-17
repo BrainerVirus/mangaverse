@@ -1,3 +1,12 @@
+import { afterEach } from 'vitest';
+import { HotkeyManager } from './components/hotkeys/index.js';
+
+// TanStack Hotkeys keeps singleton registrations/scopes; reset them between
+// tests so a failed unmount cannot leak a binding into the next test.
+afterEach(() => {
+  HotkeyManager.resetInstance();
+});
+
 // jsdom has no top layer and no Web Animations. UI SDK popups (Select) set
 // `popover="manual"`, which jsdom's UA sheet hides, and call `getAnimations()`
 // on the open popup; UI SDK tab panels call it as they exit, and so do the

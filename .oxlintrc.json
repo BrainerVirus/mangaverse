@@ -279,6 +279,20 @@
       }
     },
     {
+      // The TanStack Hotkeys seam: the only folder in @app/reader allowed to
+      // import @tanstack/hotkeys or @tanstack/react-hotkeys. Keep the database
+      // boundary from the reader package block above.
+      "files": ["**/packages/reader/src/components/hotkeys/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": ["@app/db", "@app/db/**"]
+          }
+        ]
+      }
+    },
+    {
       // Core may use its siblings and shared domain contracts, not an outer layer.
       // tsconfig.core.json also typechecks the engine without DOM types.
       "files": ["**/packages/reader/src/core/**"],

@@ -592,6 +592,9 @@ importers:
       '@app/shared':
         specifier: workspace:*
         version: link:../shared
+      '@tanstack/react-hotkeys':
+        specifier: 1.0.0
+        version: 1.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@app/cache':
         specifier: workspace:*

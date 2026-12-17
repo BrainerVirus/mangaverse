@@ -41,7 +41,7 @@ export { calculateTapZones, resolveTapZoneAction, createTapZoneDebugModel } from
 export {
   resolveNavigationAction,
   applyNavigationAction,
-  resolveKeyboardAction,
+  builtinKeyboardShortcuts,
   resolveWheelAction,
 } from './navigation.js';
 
