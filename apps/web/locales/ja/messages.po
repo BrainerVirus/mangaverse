@@ -10545,6 +10545,12 @@ msgstr "ストレージ"
 msgid "settings.nav.storageHint"
 msgstr "使用量とキャッシュの管理"
 
+#. Settings hub Storage row: local storage used and titles whose chapters are ready offline.
+#. js-lingui-explicit-id
+#: app/routes/settings.lazy.tsx
+msgid "settings.nav.storageSummary"
+msgstr "{size}、{count, plural, one {# 作品がオフライン} other {# 作品がオフライン}}"
+
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.support"
