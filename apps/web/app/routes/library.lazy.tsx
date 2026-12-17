@@ -274,6 +274,7 @@ function LibraryRouteContent({
         viewState={viewState}
         onViewStateChange={updateViewState}
         onOpenManga={openManga}
+        onOpenActivity={() => void navigate({ to: '/library/activity' })}
         onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
         onOpenChapter={openChapter}
         {...(overview.data === undefined ? {} : { overview: overview.data })}

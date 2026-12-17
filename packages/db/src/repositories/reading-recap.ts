@@ -59,8 +59,8 @@ export async function getReadingRecap(
 
   return {
     ...range,
-    chaptersRead: Number(history?.chaptersRead ?? 0),
-    seriesRead: Number(history?.seriesRead ?? 0),
-    newTitles: Number(added?.newTitles ?? 0),
+    chaptersRead: history?.chaptersRead ?? 0,
+    seriesRead: history?.seriesRead ?? 0,
+    newTitles: added?.newTitles ?? 0,
   };
 }

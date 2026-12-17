@@ -9,6 +9,7 @@ export {
   getLibraryEntryForManga,
   getLibraryEntryUnreadCount,
   getMangaIdentities,
+  getReadingRecap,
   listLibraryCategories,
   listLibraryContinueReading,
   listLibraryEntries,

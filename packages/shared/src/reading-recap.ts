@@ -129,7 +129,8 @@ export function readingRecapRange(
   period: ReadingRecapPeriod,
   timeZone?: string,
 ): ReadingRecapRange {
-  if (period !== 'week' && period !== 'month') {
+  const allowedPeriods: readonly string[] = READING_RECAP_PERIODS;
+  if (!allowedPeriods.includes(period)) {
     throw new RangeError(`Unsupported reading recap period: ${String(period)}`);
   }
   const nowDate = now instanceof Date ? now : new Date(now);

@@ -3,7 +3,8 @@ import { useLingui } from '@lingui/react/macro';
 import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { PageContainer, PageHeader } from '@app/design-system';
+import { Activity } from 'lucide-react';
+import { Button, PageContainer, PageHeader } from '@app/design-system';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import {
@@ -67,6 +68,8 @@ export interface LibraryPageProps {
   viewState: LibraryViewState;
   onViewStateChange: (next: LibraryViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Opens Library → Activity, the local-only reading recap. */
+  onOpenActivity?: () => void;
   /** Card overflow actions; omitted leaves them inert. */
   onCardAction?: (manga: MangaIdentity, action: string, entry?: LibraryEntry) => void;
   onBrowse?: () => void;
@@ -554,6 +557,7 @@ function LocalizedLibraryPage({
   viewState,
   onViewStateChange,
   onOpenManga,
+  onOpenActivity,
   onCardAction,
   onBrowse,
   onRetry,
@@ -634,10 +638,24 @@ function LocalizedLibraryPage({
                     message: plural(itemCount, { one: 'title', other: 'titles' }),
                   }),
                 })}
-            {...(!selection.selectionMode && (itemCount > 0 || isLoading)
+            {...(!selection.selectionMode &&
+            (itemCount > 0 || isLoading || onOpenActivity !== undefined)
               ? {
                   actions: (
-                    <SelectTitlesButton onClick={toggleSelectionMode} disabled={itemCount === 0} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onOpenActivity === undefined ? null : (
+                        <Button type="button" variant="ghost" size="sm" onClick={onOpenActivity}>
+                          <Activity aria-hidden className="size-4" />
+                          {t({ id: 'library.activity', message: 'Activity' })}
+                        </Button>
+                      )}
+                      {itemCount > 0 || isLoading ? (
+                        <SelectTitlesButton
+                          onClick={toggleSelectionMode}
+                          disabled={itemCount === 0}
+                        />
+                      ) : null}
+                    </div>
                   ),
                 }
               : {})}
