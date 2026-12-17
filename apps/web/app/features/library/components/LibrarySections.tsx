@@ -23,6 +23,7 @@ import { RailControls, SheetContent } from '@/components/LocalizedChrome';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
 import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';
+import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { ChevronRight, RefreshCw } from 'lucide-react';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
@@ -35,6 +36,7 @@ export function ShelfHeading({ children }: { readonly children: string }) {
 
 export interface ContinueReadingSectionProps {
   readonly items: readonly LibraryOverviewItem[];
+  readonly offlineByManga?: ReadonlyMap<MangaId, OfflineSummary>;
   readonly onResume: (chapterId: ChapterId) => void;
   /** Render the empty message; hidden silently under an active filter. */
   readonly showEmpty?: boolean;
@@ -55,6 +57,7 @@ export function ContinueReadingSection(props: ContinueReadingSectionProps) {
 
 function LocalizedContinueReadingSection({
   items,
+  offlineByManga,
   onResume,
   showEmpty = false,
 }: ContinueReadingSectionProps) {
@@ -96,7 +99,11 @@ function LocalizedContinueReadingSection({
         <Rail labelledBy={headingId} size="card" controller={controller}>
           {items.map((item) => (
             <RailItem key={item.item.entry.id}>
-              <ContinueCard item={item} onResume={onResume} />
+              <ContinueCard
+                item={item}
+                offline={offlineByManga?.get(item.item.manga.id)}
+                onResume={onResume}
+              />
             </RailItem>
           ))}
         </Rail>
@@ -107,6 +114,7 @@ function LocalizedContinueReadingSection({
 
 export interface RecentlyUpdatedSectionProps {
   readonly items: readonly LibraryOverviewItem[];
+  readonly offlineByManga?: ReadonlyMap<MangaId, OfflineSummary>;
   readonly onOpenManga: (mangaId: MangaId) => void;
 }
 
@@ -122,7 +130,11 @@ export function RecentlyUpdatedSection(props: RecentlyUpdatedSectionProps) {
   );
 }
 
-function LocalizedRecentlyUpdatedSection({ items, onOpenManga }: RecentlyUpdatedSectionProps) {
+function LocalizedRecentlyUpdatedSection({
+  items,
+  offlineByManga,
+  onOpenManga,
+}: RecentlyUpdatedSectionProps) {
   const { t } = useLingui();
   const headingId = useId();
   const controller = useRailController();
@@ -151,18 +163,22 @@ function LocalizedRecentlyUpdatedSection({ items, onOpenManga }: RecentlyUpdated
         }
       />
       <Rail labelledBy={headingId} size="cover-md" controller={controller}>
-        {items.map((item) => (
-          <RailItem key={item.item.entry.id}>
-            <CachedMangaCard
-              manga={item.item.manga}
-              variant="rail"
-              showOverflow={false}
-              libraryItem
-              {...(item.unreadCount > 0 ? { unreadCount: item.unreadCount } : {})}
-              onClick={() => onOpenManga(item.item.manga.id)}
-            />
-          </RailItem>
-        ))}
+        {items.map((item) => {
+          const offline = offlineByManga?.get(item.item.manga.id);
+          return (
+            <RailItem key={item.item.entry.id}>
+              <CachedMangaCard
+                manga={item.item.manga}
+                variant="rail"
+                showOverflow={false}
+                libraryItem
+                {...(item.unreadCount > 0 ? { unreadCount: item.unreadCount } : {})}
+                {...(offline === undefined ? {} : { offline })}
+                onClick={() => onOpenManga(item.item.manga.id)}
+              />
+            </RailItem>
+          );
+        })}
       </Rail>
     </section>
   );

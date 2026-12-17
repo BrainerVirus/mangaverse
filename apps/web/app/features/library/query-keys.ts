@@ -12,6 +12,13 @@ export const libraryQueryKeys = {
   overview: (filter: LibraryFilter) => [...libraryQueryKeys.all, 'overview', filter] as const,
   savedViews: () => [...libraryQueryKeys.all, 'saved-views'] as const,
   updateReport: () => [...libraryQueryKeys.all, 'update-report'] as const,
+  offlineSummariesAll: () => [...libraryQueryKeys.all, 'offline-summaries'] as const,
+  offlineSummaries: (mangaIds: readonly MangaId[]) =>
+    [
+      ...libraryQueryKeys.all,
+      'offline-summaries',
+      [...new Set(mangaIds)].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)),
+    ] as const,
   /** Local duplicate detection, outside `all` so a merge refreshes it explicitly. */
   duplicates: (mangaId: MangaId) => ['manga-duplicates', mangaId] as const,
   allDuplicates: () => ['manga-duplicates'] as const,

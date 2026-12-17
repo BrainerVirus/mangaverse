@@ -5,9 +5,11 @@ import { useLingui } from '@lingui/react/macro';
 import { getMangaCoverUrl, type MangaIdentity } from '@app/shared';
 import { ActionMenu, Badge, Button, cn, Progress, type ActionMenuEntry } from '@app/design-system';
 import { captureCoverFlip } from '@app/design-system/motion';
-import { Check, Download, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
+import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
+import { OfflineBadge } from './OfflineBadge.js';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
 interface MangaCardPressButtonProps {
@@ -34,7 +36,8 @@ export interface MangaCardProps {
   sourceLabel?: string;
   statusLabel?: string;
   progressPercent?: number;
-  offline?: boolean;
+  /** Offline availability for this title; omitted or none/unavailable renders no badge. */
+  offline?: OfflineSummary;
   inLibrary?: boolean;
   onAction?: (action: string) => void;
   menuItems?: readonly ActionMenuEntry[];
@@ -121,12 +124,28 @@ function CoverArt({
   );
 }
 
-/** Cover badge plates. Never takes a tap. The offline glyph sits bottom-end: top-end is the overflow button's spot, and z-30 would occlude a top-end plate whenever the menu is wired. */
-function CoverBadges({ unreadCount, offline }: { unreadCount?: number; offline: boolean }) {
+/** Whether the offline badge renders for this summary. */
+function hasOfflineBadge(offline: OfflineSummary | undefined): offline is OfflineSummary {
+  return offline !== undefined && (offline.state === 'complete' || offline.state === 'partial');
+}
+
+/**
+ * Cover badge plates. Never takes a tap. The offline glyph sits bottom-end: top-end is the
+ * overflow button's spot (z-30), so a top-end plate would sit under the menu trigger; unread
+ * stays top-start, opposite the offline badge.
+ */
+function CoverBadges({
+  unreadCount,
+  offline,
+}: {
+  unreadCount?: number;
+  offline: OfflineSummary | undefined;
+}) {
   const { t } = useLingui();
   const count = unreadCount ?? 0;
   const hasUnread = unreadCount !== undefined && unreadCount > 0;
-  if (!hasUnread && !offline) return null;
+  const showOffline = hasOfflineBadge(offline);
+  if (!hasUnread && !showOffline) return null;
   return (
     <>
       {hasUnread ? (
@@ -134,11 +153,9 @@ function CoverBadges({ unreadCount, offline }: { unreadCount?: number; offline: 
           <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
         </div>
       ) : null}
-      {offline ? (
+      {showOffline ? (
         <div className="pointer-events-none absolute right-2 bottom-2 z-20">
-          <Badge as="span" variant="secondary" icon={<Download aria-hidden="true" />}>
-            {t({ id: 'mangaCard.offline', message: 'Offline' })}
-          </Badge>
+          <OfflineBadge summary={offline} />
         </div>
       ) : null}
     </>
@@ -171,9 +188,18 @@ interface MetaRowProps {
   inLibrary: boolean;
   unreadCount?: number;
   rating?: CardRating;
+  offline?: OfflineSummary | undefined;
 }
 
-/** Source · status · in-library · unread (row densities) · rating, joined by middots. */
+/** Cover cards carry the offline badge over the cover; row densities put it in the meta row. */
+function metaOffline(
+  density: Density,
+  offline: OfflineSummary | undefined,
+): OfflineSummary | undefined {
+  return isCoverDensity(density) ? undefined : offline;
+}
+
+/** Source · status · in-library · unread (row densities) · offline (row densities) · rating. */
 function MetaRow({
   density,
   sourceLabel,
@@ -181,6 +207,7 @@ function MetaRow({
   inLibrary,
   unreadCount,
   rating,
+  offline,
 }: MetaRowProps) {
   const { t } = useLingui();
   const segments: React.ReactNode[] = [];
@@ -214,6 +241,9 @@ function MetaRow({
       </Badge>,
     );
   }
+  if (hasOfflineBadge(offline)) {
+    push(<OfflineBadge key="offline" summary={offline} as="span" size="meta" />);
+  }
   if (rating) push(<RatingBadge key="rating" rating={rating} />);
 
   return (
@@ -232,6 +262,7 @@ interface CardTextProps {
   unreadCount?: number;
   rating?: CardRating;
   progressPercent?: number;
+  offline?: OfflineSummary | undefined;
 }
 
 /** Title and meta inside the frame. Rail is title-only; compact clamps to one line. */
@@ -244,6 +275,7 @@ function CardText({
   unreadCount,
   rating,
   progressPercent,
+  offline,
 }: CardTextProps) {
   const { t } = useLingui();
   const coverDensity = isCoverDensity(density);
@@ -267,6 +299,7 @@ function CardText({
           inLibrary={inLibrary}
           {...(unreadCount === undefined ? {} : { unreadCount })}
           {...(rating === undefined ? {} : { rating })}
+          offline={metaOffline(density, offline)}
         />
       ) : null}
       {showTags ? (
@@ -356,7 +389,7 @@ function CoverSection({
   density: Density;
   coverSlot?: React.ReactNode;
   unreadCount?: number;
-  offline: boolean;
+  offline: OfflineSummary | undefined;
 }) {
   const coverDensity = isCoverDensity(density);
   return (
@@ -383,7 +416,7 @@ interface CardPressAreaProps {
   sourceLabel?: string;
   statusLabel?: string;
   progressPercent?: number;
-  offline: boolean;
+  offline: OfflineSummary | undefined;
   inLibrary: boolean;
   rating?: CardRating;
   menuTrigger: React.RefObject<HTMLButtonElement | null>;
@@ -474,6 +507,7 @@ function CardPressArea({
         {...(unreadCount === undefined ? {} : { unreadCount })}
         {...(rating === undefined ? {} : { rating })}
         {...(progressPercent === undefined ? {} : { progressPercent })}
+        offline={offline}
       />
     </button>
   );
@@ -520,7 +554,7 @@ function LocalizedMangaCard({
   sourceLabel,
   statusLabel,
   progressPercent,
-  offline = false,
+  offline,
   inLibrary = false,
   onAction,
   menuItems,

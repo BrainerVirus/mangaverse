@@ -7323,10 +7323,17 @@ msgid "mangaCard.moreActions"
 msgstr "Mais ações para {title}"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
 msgstr "Off-line"
+
+#. Offline chapter count over the title chapter total on a compact badge.
+#. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+msgid "mangaCard.offlinePartial"
+msgstr "{offlineChapters}/{totalChapters} offline"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8498,6 +8505,8 @@ msgstr "Parcialmente offline"
 
 #. Offline chapters over the title chapter total.
 #. js-lingui-explicit-id
+#: app/components/manga/OfflineBadge.tsx
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "quickLook.offline.progress"
 msgstr "{totalChapters, plural, one {{offlineChapters} de # capítulo offline} other {{offlineChapters} de # capítulos offline}}"
@@ -11331,6 +11340,33 @@ msgstr "Cota"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.label"
+msgstr "Prontos offline"
+
+#. Titles with some, but not all, chapters readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.partial"
+msgstr "{partialTitles, plural, one {# parcial} other {# parciais}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retry"
+msgstr "Tentar novamente páginas ausentes"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.retrying"
+msgstr "Tentando novamente…"
+
+#. Titles whose every local chapter is readable offline.
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
+msgid "storage.readyOffline.titles"
+msgstr "{readyTitles, plural, one {# título} other {# títulos}}"
+
+#. js-lingui-explicit-id
+#: app/features/storage/components/StoragePage.tsx
 msgid "storage.refresh"
 msgstr "Atualizar armazenamento"
 
@@ -11358,6 +11394,16 @@ msgstr "Solicitar armazenamento persistente"
 #: app/routes/storage.lazy.tsx
 msgid "storage.resumeDownloadFailed"
 msgstr "Não foi possível retomar o download."
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingFailed"
+msgstr "Não foi possível tentar baixar novamente as páginas ausentes."
+
+#. js-lingui-explicit-id
+#: app/routes/storage.lazy.tsx
+msgid "storage.retryMissingStarted"
+msgstr "Tentando baixar novamente as páginas ausentes."
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx

@@ -52,6 +52,7 @@ import {
   X,
 } from 'lucide-react';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
+import { OfflineBadge } from '@/components/manga/OfflineBadge.js';
 import { getDefaultProviderId, useCoverObjectUrl } from '@app/cache';
 import {
   getMangaCoverUrl,
@@ -81,6 +82,7 @@ import type {
   DownloadCommand,
   DownloadProgress,
 } from '@/features/downloads/types.js';
+import { summarizeOffline, type OfflineSummary } from '@/features/downloads/offline-summary.js';
 import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import { ConfirmRemoveFromLibraryDialog } from './ConfirmRemoveFromLibraryDialog.js';
 import { MangaChapterList } from './MangaChapterList.js';
@@ -324,6 +326,7 @@ function LibraryStatusPicker({ status, disabled, onChange }: LibraryStatusPicker
 interface ReadingFactsProps {
   readonly entry: LibraryEntry;
   readonly chapters: readonly Chapter[];
+  readonly offline?: OfflineSummary | undefined;
 }
 
 function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
@@ -338,11 +341,14 @@ function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
  * stamp prefers the provider's release date and falls back to the row's `createdAt`: a
  * provider re-check bumps `updatedAt` on unchanged chapters too.
  */
-function ReadingFacts({ entry, chapters }: ReadingFactsProps) {
+function ReadingFacts({ entry, chapters, offline }: ReadingFactsProps) {
   const { t, i18n } = useLingui();
   const lastRead = chapters.find((chapter) => chapter.id === entry.lastReadChapterId);
   const newest = latestChapter(chapters);
   const updatedAt = newest?.publishedAt ?? newest?.createdAt;
+  const showOffline = offline?.state === 'complete' || offline?.state === 'partial';
+  const offlineChapters = offline?.offlineChapters ?? 0;
+  const totalChapters = offline?.totalChapters ?? 0;
 
   return (
     <FactList aria-label={t({ id: 'detail.readingProgress', message: 'Reading progress' })}>
@@ -364,6 +370,17 @@ function ReadingFacts({ entry, chapters }: ReadingFactsProps) {
       <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>
         {localizeLibraryStatus(i18n, entry.status)}
       </DesignFact>
+      {showOffline && offline !== undefined ? (
+        <DesignFact term={t({ id: 'mangaCard.offline', message: 'Offline' })}>
+          {t({
+            id: 'quickLook.offline.progress',
+            message: plural(totalChapters, {
+              one: `${offlineChapters} of # chapter offline`,
+              other: `${offlineChapters} of # chapters offline`,
+            }),
+          })}
+        </DesignFact>
+      ) : null}
     </FactList>
   );
 }
@@ -432,11 +449,13 @@ function MangaSummaryHeader({
   manga,
   inLibrary,
   sourceName,
+  offline,
   onBack,
 }: {
   manga: MangaIdentity;
   inLibrary: boolean;
   sourceName: string | undefined;
+  offline?: OfflineSummary | undefined;
   onBack: (() => void) | undefined;
 }) {
   const { t, i18n } = useLingui();
@@ -469,6 +488,7 @@ function MangaSummaryHeader({
             {rating.label}
           </Badge>
         ) : null}
+        <OfflineBadge summary={offline} />
       </div>
     </div>
   );
@@ -658,10 +678,12 @@ function MangaCoverGlow({
 function MangaDetailHeader({
   view,
   providerLabels,
+  downloads,
   onBack,
 }: {
   readonly view: MangaDetailView;
   readonly providerLabels: Readonly<Record<string, string>> | undefined;
+  readonly downloads: readonly ChapterDownloadState[] | undefined;
   onBack: (() => void) | undefined;
 }) {
   const { data, activeMapping, customCoverUrl, coverUrl } = view;
@@ -671,6 +693,7 @@ function MangaDetailHeader({
     activeMapping === undefined
       ? undefined
       : providerDisplayName(activeMapping.providerId, providerLabels);
+  const offline = summarizeOffline(data.chapters, downloads);
 
   return (
     <div data-detail-header className="relative isolate flex flex-row items-start gap-3 @2xl:gap-6">
@@ -715,6 +738,7 @@ function MangaDetailHeader({
           manga={manga}
           inLibrary={data.libraryEntry !== undefined}
           sourceName={sourceName}
+          offline={offline}
           onBack={onBack}
         />
       </div>
@@ -1576,6 +1600,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   const description =
     manga.description === undefined ? '' : toReadableDescription(manga.description);
   const continueChapter = view.continueChapter;
+  const offlineSummary = summarizeOffline(view.allChapters, props.downloads);
 
   return (
     <section
@@ -1583,7 +1608,12 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
       aria-label={t({ id: 'detail.label', message: 'Manga details' })}
       className={cn('@container flex flex-col gap-4', continueChapter !== undefined && 'pb-24')}
     >
-      <MangaDetailHeader view={view} providerLabels={props.providerLabels} onBack={props.onBack} />
+      <MangaDetailHeader
+        view={view}
+        providerLabels={props.providerLabels}
+        downloads={props.downloads}
+        onBack={props.onBack}
+      />
 
       <DetailPrimaryActions
         props={props}
@@ -1602,7 +1632,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
       ) : null}
 
       {libraryEntry !== undefined ? (
-        <ReadingFacts entry={libraryEntry} chapters={view.allChapters} />
+        <ReadingFacts entry={libraryEntry} chapters={view.allChapters} offline={offlineSummary} />
       ) : null}
 
       <DetailTabs

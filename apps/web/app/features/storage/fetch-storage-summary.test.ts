@@ -244,4 +244,86 @@ describe('storage services', () => {
       }),
     ]);
   });
+
+  it('summarizes ready and partial offline titles, failed pages and retry chapter ids', async () => {
+    const { db } = await createSqlJsHarness();
+    const addTitle = async (title: string) => {
+      const created = await createMangaIdentityWithInitialMapping(db, {
+        canonicalTitle: title,
+        status: 'ongoing',
+        contentRating: 'safe',
+        providerId: 'prov-a',
+        providerMangaId: title,
+      });
+      if (!created.ok) throw new Error('expected identity');
+      return created.value;
+    };
+    const addChapter = async (
+      title: Awaited<ReturnType<typeof addTitle>>,
+      chapterId: string,
+      index: number,
+      providerChapterId: string,
+    ): Promise<void> => {
+      const result = await upsertChapterWithPages(db, {
+        chapterId: toChapterId(chapterId),
+        mangaId: title.mangaId,
+        providerMappingId: title.mappingId,
+        providerId: 'prov-a',
+        providerChapterId,
+        releaseId: providerChapterId,
+        title: `Chapter ${index}`,
+        index,
+        pages: [],
+      });
+      expect(result.ok).toBe(true);
+    };
+    const addDownload = (
+      chapterId: string,
+      mangaId: string,
+      status: 'complete' | 'partial' | 'failed',
+      failedPageIndexes: readonly number[] = [],
+    ): Promise<unknown> =>
+      upsertDownload(db, {
+        chapterId,
+        mangaId,
+        providerId: 'prov-a',
+        status,
+        pageCount: 5,
+        completedPages: status === 'complete' ? 5 : 2,
+        failedPageIndexes,
+      });
+
+    const completeTitle = await addTitle('Complete');
+    await addChapter(completeTitle, 'complete-1', 1, 'remote-complete-1');
+    await addChapter(completeTitle, 'complete-2', 2, 'remote-complete-2');
+    await addDownload('complete-1', completeTitle.mangaId, 'complete');
+    await addDownload('complete-2', completeTitle.mangaId, 'complete');
+
+    const partialTitle = await addTitle('Partial');
+    await addChapter(partialTitle, 'partial-1', 1, 'remote-partial-1');
+    await addChapter(partialTitle, 'partial-2', 2, 'remote-partial-2');
+    await addDownload('partial-1', partialTitle.mangaId, 'complete');
+    await addDownload('partial-2', partialTitle.mangaId, 'failed', [0]);
+
+    const partialPagesTitle = await addTitle('PartialPages');
+    await addChapter(partialPagesTitle, 'pages-1', 1, 'remote-pages-1');
+    await addChapter(partialPagesTitle, 'pages-2', 2, 'remote-pages-2');
+    await addChapter(partialPagesTitle, 'pages-3', 3, 'remote-pages-3');
+    await addDownload('pages-1', partialPagesTitle.mangaId, 'partial', [1, 2]);
+
+    const failedTitle = await addTitle('FailedOnly');
+    await addChapter(failedTitle, 'failed-1', 1, 'remote-failed-1');
+    await addDownload('failed-1', failedTitle.mangaId, 'failed', [0, 1, 2]);
+
+    const summary = await fetchStorageSummary({ db, adapter, capabilities: webCapabilities });
+
+    expect(summary.offline.readyTitles).toBe(1);
+    expect(summary.offline.partialTitles).toBe(2);
+    expect(summary.offline.failedPages).toBe(6);
+    expect(
+      [...summary.offline.retryChapterIds].sort((left, right) =>
+        left < right ? -1 : left > right ? 1 : 0,
+      ),
+    ).toEqual(['failed-1', 'pages-1', 'partial-2']);
+  });
 });

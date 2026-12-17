@@ -1,8 +1,10 @@
 import { useLingui } from '@lingui/react/macro';
 import { Badge, Button, Card, Progress } from '@app/design-system';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
+import { OfflineBadge } from '@/components/manga/OfflineBadge.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { ChapterId } from '@app/shared';
+import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import { localizeLibraryStatus } from '../status-labels.js';
 
@@ -13,6 +15,8 @@ function progressPercent(percent: number | undefined): number | undefined {
 
 export interface ContinueCardProps {
   readonly item: LibraryOverviewItem;
+  /** Title offline availability; complete/partial shows the offline glyph badge. */
+  readonly offline?: OfflineSummary | undefined;
   readonly onResume: (chapterId: ChapterId) => void;
 }
 
@@ -29,7 +33,7 @@ export function ContinueCard(props: ContinueCardProps) {
   );
 }
 
-function LocalizedContinueCard({ item, onResume }: ContinueCardProps) {
+function LocalizedContinueCard({ item, offline, onResume }: ContinueCardProps) {
   const { t, i18n } = useLingui();
   const chapter = item.lastReadChapter;
   const count = item.unreadCount;
@@ -55,6 +59,7 @@ function LocalizedContinueCard({ item, onResume }: ContinueCardProps) {
               <Badge variant="secondary">
                 {localizeLibraryStatus(i18n, item.item.entry.status)}
               </Badge>
+              <OfflineBadge summary={offline} size="meta" />
               {progressValue !== undefined ? (
                 <span>
                   {t({

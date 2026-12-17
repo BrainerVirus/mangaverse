@@ -17,6 +17,7 @@ const VARIANTS: Record<BadgeVariant, true> = {
   outline: true,
   secondary: true,
   destructive: true,
+  success: true,
   caution: true,
 };
 const SIZES: Record<BadgeSize, true> = { default: true, meta: true };

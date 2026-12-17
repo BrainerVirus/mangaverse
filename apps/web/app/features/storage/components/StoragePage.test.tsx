@@ -67,6 +67,12 @@ const summary: StorageSummary = {
       },
     ],
   },
+  offline: {
+    readyTitles: 14,
+    partialTitles: 2,
+    failedPages: 2,
+    retryChapterIds: ['chapter-2'],
+  },
   searchHistoryCount: 0,
   savedSearchCount: 0,
 };
@@ -78,6 +84,7 @@ function renderPage(overrides: Partial<Parameters<typeof StoragePage>[0]> = {}) 
     onRequestPersistentStorage: vi.fn<() => void>(),
     onRetryDownload: vi.fn<() => void>(),
     onRemoveDownload: vi.fn<() => void>(),
+    onRetryMissingPages: vi.fn<(chapterIds: readonly string[]) => void>(),
     onDismissActionStatus: vi.fn<() => void>(),
   };
   render(
@@ -118,6 +125,44 @@ describe('StoragePage downloads', () => {
     expect(
       screen.queryByRole('button', { name: 'Retry download: Chapter 1' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('summarizes offline titles and retries missing pages with pending feedback', () => {
+    const handlers = renderPage();
+
+    const row = screen.getByTestId('storage-ready-offline');
+    expect(row).toHaveTextContent('Ready offline');
+    expect(row).toHaveTextContent('14 titles · 2 partial');
+    const retry = screen.getByRole('button', { name: 'Retry missing pages' });
+    fireEvent.click(retry);
+    expect(handlers.onRetryMissingPages).toHaveBeenCalledWith(['chapter-2']);
+
+    const pending = renderPage({ isRetryMissingPending: true });
+    expect(pending.onRetryMissingPages).toBeDefined();
+    const buttons = screen.getAllByRole('button', { name: 'Retrying…' });
+    expect(buttons[buttons.length - 1]).toBeDisabled();
+  });
+
+  it('handles zero downloads, singular titles and no retry action', () => {
+    renderPage({
+      summary: {
+        ...summary,
+        downloads: { ...summary.downloads, count: 0, items: [] },
+        offline: { readyTitles: 0, partialTitles: 0, failedPages: 0, retryChapterIds: [] },
+      },
+    });
+    expect(screen.getByTestId('storage-ready-offline')).toHaveTextContent('0 titles');
+    expect(screen.getByTestId('storage-ready-offline')).not.toHaveTextContent('partial');
+    expect(screen.queryByRole('button', { name: 'Retry missing pages' })).toBeNull();
+
+    renderPage({
+      summary: {
+        ...summary,
+        offline: { readyTitles: 1, partialTitles: 0, failedPages: 0, retryChapterIds: [] },
+      },
+    });
+    const rows = screen.getAllByTestId('storage-ready-offline');
+    expect(rows[rows.length - 1]).toHaveTextContent('1 title');
   });
 
   it('says downloads are kept when the cache is cleared', () => {

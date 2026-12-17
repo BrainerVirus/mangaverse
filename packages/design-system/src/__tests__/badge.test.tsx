@@ -31,6 +31,19 @@ describe('Badge', () => {
     expect(badge.firstElementChild).toBe(screen.getByTestId('glyph'));
   });
 
+  it('draws success as status ink on the surface, never colour alone without its label or glyph', () => {
+    render(
+      <Badge variant="success" icon={<svg data-testid="download-glyph" aria-hidden="true" />}>
+        Offline
+      </Badge>,
+    );
+
+    const badge = screen.getByText('Offline');
+    expect(badge).toHaveClass('bg-surface', 'text-success', 'border-edge', 'gap-1');
+    expect(badge).not.toHaveClass('bg-primary');
+    expect(badge.firstElementChild).toBe(screen.getByTestId('download-glyph'));
+  });
+
   it('requires the glyph on a caution badge by type', () => {
     // @ts-expect-error -- a caution badge without `icon` would rely on colour alone.
     render(<Badge variant="caution">Suggestive</Badge>);

@@ -1688,3 +1688,86 @@ describe('MangaDetailPage status branches', () => {
     expect(screen.getByRole('button', { name: 'Favorited' })).toBeInTheDocument();
   });
 });
+
+describe('MangaDetailPage offline confidence', () => {
+  const chapters = [
+    chapter('c-1', 1, 'map-1'),
+    chapter('c-2', 2, 'map-1'),
+    chapter('c-3', 3, 'map-1'),
+    chapter('c-4', 4, 'map-1'),
+  ];
+  const detail = () =>
+    makeDetail({
+      chapters,
+      libraryEntry: inLibrary,
+      continueChapterId: toChapterId('c-1'),
+    });
+  const download = (
+    chapterId: string,
+    status: 'complete' | 'partial' | 'failed' | 'queued' | 'downloading' | 'cancelled',
+  ) => ({
+    chapterId: toChapterId(chapterId),
+    status,
+    pageCount: 10,
+    completedPages: status === 'complete' ? 10 : status === 'partial' ? 4 : 0,
+    failedPages: status === 'failed' ? 10 : status === 'partial' ? 6 : 0,
+  });
+
+  it('Given some chapters offline, Then the hero badge and fact row show the offline count', () => {
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={detail()}
+        isLoading={false}
+        isError={false}
+        downloads={[
+          download('c-1', 'complete'),
+          download('c-2', 'partial'),
+          download('c-3', 'failed'),
+        ]}
+        onOpenChapter={() => {}}
+      />,
+    );
+
+    expect(screen.getByLabelText('2 of 4 chapters offline')).toHaveTextContent('2/4 offline');
+    const facts = screen.getByLabelText('Reading progress');
+    expect(within(facts).getByText('Offline')).toBeInTheDocument();
+    expect(within(facts).getByText('2 of 4 chapters offline')).toBeInTheDocument();
+  });
+
+  it('Given every chapter offline, Then the hero badge reads Offline and the fact row counts all chapters', () => {
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={detail()}
+        isLoading={false}
+        isError={false}
+        downloads={chapters.map((entry) => download(entry.id, 'complete'))}
+        onOpenChapter={() => {}}
+      />,
+    );
+
+    expect(screen.getByLabelText('4 of 4 chapters offline')).toHaveTextContent('Offline');
+    const facts = screen.getByLabelText('Reading progress');
+    expect(within(facts).getByText('Offline')).toBeInTheDocument();
+    expect(within(facts).getByText('4 of 4 chapters offline')).toBeInTheDocument();
+  });
+
+  it('Given no offline chapters, Then the offline badge and fact row are hidden', () => {
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={detail()}
+        isLoading={false}
+        isError={false}
+        downloads={[download('c-1', 'queued')]}
+        onOpenChapter={() => {}}
+      />,
+    );
+
+    expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
+    const facts = screen.getByLabelText('Reading progress');
+    expect(within(facts).queryByText('Offline')).toBeNull();
+    expect(within(facts).queryByText(/chapters offline/)).toBeNull();
+  });
+});

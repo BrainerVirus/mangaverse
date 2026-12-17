@@ -8,7 +8,7 @@ interface BadgeBaseProps extends React.HTMLAttributes<HTMLElement> {
 }
 
 interface StampBadgeProps extends BadgeBaseProps {
-  variant?: 'default' | 'outline' | 'secondary' | 'destructive';
+  variant?: 'default' | 'outline' | 'secondary' | 'destructive' | 'success';
   /** An optional leading glyph, drawn at the badge's text size. Mark it `aria-hidden`. */
   icon?: React.ReactNode;
 }
@@ -55,6 +55,7 @@ const Badge = React.forwardRef<HTMLElement, BadgeProps>(
             'bg-primary text-primary-foreground': variant === 'default',
             'bg-secondary text-secondary-foreground': variant === 'secondary',
             'bg-destructive text-destructive-foreground': variant === 'destructive',
+            'bg-surface text-success': variant === 'success',
             'bg-surface text-foreground': variant === 'caution',
           },
           className,

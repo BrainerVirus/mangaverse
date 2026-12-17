@@ -170,16 +170,22 @@ describe('DownloadsProvider engine lifecycle', () => {
     expect(mocks.loadDownloadChapter).toHaveBeenCalledWith({ id: 'fake-db' }, 'ch-1', signal);
   });
 
-  it('engine change notifications invalidate downloads and storage queries', async () => {
+  it('engine change notifications invalidate downloads, library offline map and storage queries', async () => {
     mocks.dbStatus = 'ready';
-    const { invalidate } = renderProvider();
+    const client = new QueryClient();
+    client.setQueryData(['library', 'offline-summaries', ['m1']], new Map());
+    const { invalidate } = renderProvider(client);
     await waitFor(() => expect(probe()).toHaveAttribute('data-engine', 'ready'));
     const deps = mocks.createDownloadEngine.mock.calls[0]?.[0] as { onChanged: () => void };
 
     deps.onChanged();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['downloads'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['library', 'offline-summaries'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['storage', 'summary'] });
+    expect(client.getQueryState(['library', 'offline-summaries', ['m1']])?.isInvalidated).toBe(
+      true,
+    );
   });
 
   it('a storage-full engine event notifies with a callback that navigates to storage', async () => {

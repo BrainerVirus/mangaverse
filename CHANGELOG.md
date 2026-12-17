@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- offline badges on title cards, up next and detail, and a Storage summary showing how many titles are ready offline with a Retry missing pages action
 - Quick actions on every manga card overflow menu (Library, Search and Discover): Open title, Quick look, Favorite, Reading status choices, Categories, Download next unread, Open source, Add to library and Remove from library (confirmed); provider-only Search and Discover results now save their manga snapshot when added from the card menu
 - Quick Look preview: press Space on a focused Library, Search or Discover-expanded card to preview the title in a docked 360px pane from 1280px (or a right sheet below) with cover, facts, reading status, progress, offline state, Continue, Add to library and the three latest chapters, without leaving the grid; arrows move the preview, Escape closes, and Enter or click still opens details
 - Accessibility setting to suspend single-key keyboard shortcuts (such as /, ?, G then L and reader letter keys) while keeping Ctrl/Command shortcuts working
