@@ -36,11 +36,26 @@ import { useCopyDetails } from '@/lib/copy-details.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
 import { getMangaCoverUrl } from '@app/shared';
-import type { AppErrorKind, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
+import type { AppErrorKind, ChapterId, MangaId, MangaIdentity, NetworkCause } from '@app/shared';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
+import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
+
+function providerLabelMap(
+  providers: readonly {
+    readonly providerId: string;
+    readonly label?: string;
+    readonly providerName?: string;
+  }[],
+): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const provider of providers) {
+    labels[provider.providerId] = provider.label ?? provider.providerName ?? provider.providerId;
+  }
+  return labels;
+}
 
 export type DiscoverSectionStatus = 'ok' | 'empty' | 'error' | 'loading';
 
@@ -120,6 +135,7 @@ export interface DiscoverPageProps {
   onSignIn?: () => void;
   onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  onOpenChapter?: (chapterId: ChapterId) => void;
   /** Card overflow actions (add to library, open source); omitted leaves them inert. */
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   /** Library membership for result-card badges. */
@@ -821,6 +837,7 @@ function LocalizedDiscoverPage({
   onSignIn,
   onSelectProvider,
   onOpenManga,
+  onOpenChapter,
   onResultAction,
   libraryMangaIds,
   onSeeAllSection,
@@ -856,82 +873,91 @@ function LocalizedDiscoverPage({
   // The tabs and the panel fade in where the page skeleton was; the header never moved.
   const browserRef = useSkeletonReveal(isLoading);
 
+  const sourceLabels = providerLabelMap(providers);
+
   return (
     <PageContainer>
-      <section
-        aria-label={t({ id: 'discover.title', message: 'Discover' })}
-        className="flex flex-col gap-4"
-      >
-        <PageHeader
-          title={t({ id: 'discover.title', message: 'Discover' })}
-          description={t({
-            id: 'discover.description',
-            message: 'Browse trending, popular, latest and more from your enabled providers.',
-          })}
-          {...(showCount
-            ? {
-                count: totalTitles,
-                countLabel: t({
-                  id: 'discover.titlesLabel',
-                  comment: 'Unit beside the Discover title total.',
-                  message: 'titles',
-                }),
-              }
-            : {})}
+      <div className="flex items-start gap-6">
+        <section
+          aria-label={t({ id: 'discover.title', message: 'Discover' })}
+          className="flex min-w-0 flex-1 flex-col gap-4"
+        >
+          <PageHeader
+            title={t({ id: 'discover.title', message: 'Discover' })}
+            description={t({
+              id: 'discover.description',
+              message: 'Browse trending, popular, latest and more from your enabled providers.',
+            })}
+            {...(showCount
+              ? {
+                  count: totalTitles,
+                  countLabel: t({
+                    id: 'discover.titlesLabel',
+                    comment: 'Unit beside the Discover title total.',
+                    message: 'titles',
+                  }),
+                }
+              : {})}
+          />
+          {sessionGated ? (
+            <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
+          ) : sessionPending ? (
+            <DiscoverLoading />
+          ) : (
+            <>
+              <DiscoverLoadingSurface
+                isLoading={isLoading}
+                isExpandedView={isExpandedView}
+                failure={failure}
+              />
+              <DiscoverFailureSurface
+                failure={failure}
+                hasExpandedSection={expandedSection !== null}
+                onRetry={onRetry}
+                onBackFromSection={onBackFromSection}
+                onCopyDetails={onCopyDetails}
+                activeProviderId={activeProvider?.providerId}
+                activeProviderName={activeProvider?.providerName}
+                renderCheckConnection={renderCheckConnection}
+              />
+              <DiscoverSettingsSurface
+                settingsFailure={settingsFailure}
+                onRetrySettings={onRetrySettings}
+              />
+              {dnsSuggestion}
+              <DiscoverHintSurface
+                failure={failure}
+                showProviderHint={showProviderHint}
+                onBrowseProviders={onBrowseProviders}
+              />
+              <DiscoverBrowserSurface
+                browserRef={browserRef}
+                failure={failure}
+                providers={providers}
+                activeProvider={activeProvider}
+                isExpandedView={isExpandedView}
+                expandedSectionState={expandedSectionState}
+                onSelectProvider={onSelectProvider}
+                onOpenManga={onOpenManga}
+                {...(onResultAction === undefined ? {} : { onResultAction })}
+                {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+                onSeeAllSection={onSeeAllSection}
+                onBackFromSection={onBackFromSection}
+                onLoadMoreSection={onLoadMoreSection}
+                onRetrySection={onRetrySection}
+                onRetryExpandedSection={onRetryExpandedSection}
+                onCopyDetails={onCopyDetails}
+                renderCheckConnection={renderCheckConnection}
+              />
+            </>
+          )}
+        </section>
+        <QuickLookHost
+          onOpenManga={onOpenManga}
+          onOpenChapter={onOpenChapter}
+          sourceLabels={sourceLabels}
         />
-        {sessionGated ? (
-          <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
-        ) : sessionPending ? (
-          <DiscoverLoading />
-        ) : (
-          <>
-            <DiscoverLoadingSurface
-              isLoading={isLoading}
-              isExpandedView={isExpandedView}
-              failure={failure}
-            />
-            <DiscoverFailureSurface
-              failure={failure}
-              hasExpandedSection={expandedSection !== null}
-              onRetry={onRetry}
-              onBackFromSection={onBackFromSection}
-              onCopyDetails={onCopyDetails}
-              activeProviderId={activeProvider?.providerId}
-              activeProviderName={activeProvider?.providerName}
-              renderCheckConnection={renderCheckConnection}
-            />
-            <DiscoverSettingsSurface
-              settingsFailure={settingsFailure}
-              onRetrySettings={onRetrySettings}
-            />
-            {dnsSuggestion}
-            <DiscoverHintSurface
-              failure={failure}
-              showProviderHint={showProviderHint}
-              onBrowseProviders={onBrowseProviders}
-            />
-            <DiscoverBrowserSurface
-              browserRef={browserRef}
-              failure={failure}
-              providers={providers}
-              activeProvider={activeProvider}
-              isExpandedView={isExpandedView}
-              expandedSectionState={expandedSectionState}
-              onSelectProvider={onSelectProvider}
-              onOpenManga={onOpenManga}
-              {...(onResultAction === undefined ? {} : { onResultAction })}
-              {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-              onSeeAllSection={onSeeAllSection}
-              onBackFromSection={onBackFromSection}
-              onLoadMoreSection={onLoadMoreSection}
-              onRetrySection={onRetrySection}
-              onRetryExpandedSection={onRetryExpandedSection}
-              onCopyDetails={onCopyDetails}
-              renderCheckConnection={renderCheckConnection}
-            />
-          </>
-        )}
-      </section>
+      </div>
     </PageContainer>
   );
 }

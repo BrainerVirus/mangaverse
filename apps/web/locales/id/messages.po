@@ -804,6 +804,7 @@ msgstr "{unknownCount, plural, one {# bab memiliki bahasa tidak diketahui.} othe
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.title
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.open"
 msgstr "Buka {0}"
 
@@ -819,6 +820,7 @@ msgstr "URL halaman di-cache di perangkat ini"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.read"
 msgstr "Dibaca"
 
@@ -851,6 +853,7 @@ msgstr "Bab"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.unread"
 msgstr "Belum dibaca"
 
@@ -1363,6 +1366,7 @@ msgstr "Artis"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.author"
 msgstr "Penulis"
 
@@ -1379,6 +1383,7 @@ msgstr "Terakhir diperbarui"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
 msgstr "Sumber"
 
@@ -1395,6 +1400,7 @@ msgstr "Belum dibaca"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.factsLabel"
 msgstr "Fakta manga"
 
@@ -1721,6 +1727,7 @@ msgstr "Progres baca"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.readingStatus"
 msgstr "Status baca"
 
@@ -1776,6 +1783,7 @@ msgstr "Tidak dapat memperbarui sumber."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.startReading"
 msgstr "Mulai membaca"
 
@@ -1788,21 +1796,25 @@ msgstr "Mulai membaca · Bab {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
 msgstr "Dibatalkan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
 msgstr "Selesai"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.hiatus"
 msgstr "Hiatus"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
 msgstr "Berjalan"
 
@@ -2219,6 +2231,7 @@ msgstr "ya"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
@@ -6427,6 +6440,7 @@ msgstr "Hapus pilihan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "Lanjutkan"
 
@@ -6626,6 +6640,7 @@ msgstr "Menampilkan {0} dari {1} judul"
 #. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "{progressValue}% dibaca"
 
@@ -6951,6 +6966,7 @@ msgstr "Sedang dibaca"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/updates/components/UpdatesPage.tsx
 msgid "library.statusLabel"
 msgstr "Status"
@@ -6975,6 +6991,7 @@ msgstr "Hapus favorit pilihan"
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
 msgstr "{count} belum dibaca"
 
@@ -7261,6 +7278,7 @@ msgstr "Tindakan lainnya untuk {title}"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
 msgstr "Offline"
 
@@ -7301,6 +7319,7 @@ msgstr "Sugestif"
 #. js-lingui-explicit-id
 #. placeholder {0}: manga.canonicalTitle
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.readingProgress"
 msgstr "Progres baca {0}"
 
@@ -8355,6 +8374,83 @@ msgstr "Penyedia tidak dapat dijangkau"
 #: app/lib/provider-failure-report.ts
 msgid "providerFailure.toast"
 msgstr "{name} tidak dapat dijangkau. {cause}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.adding"
+msgstr "Menambahkan…"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.close"
+msgstr "Tutup pratinjau cepat"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.latestChapters"
+msgstr "Bab terbaru"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadError"
+msgstr "Tidak dapat memuat pratinjau"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadErrorMessage"
+msgstr "Data lokal untuk judul ini gagal dimuat. Coba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "Bab, progres, dan ketersediaan offline muncul setelah Anda menambahkan judul ini."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "Belum ada bab yang tersimpan."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.error"
+msgstr "Tidak dapat memeriksa status offline."
+
+#. Failed chapter downloads; the count leads the phrase.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.failed"
+msgstr "{failedChapters, plural, one {# bab gagal diunduh} other {# bab gagal diunduh}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.none"
+msgstr "Tidak tersedia offline"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.partial"
+msgstr "Sebagian offline"
+
+#. Offline chapters over the title chapter total.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.progress"
+msgstr "{totalChapters, plural, one {{offlineChapters} dari # bab offline} other {{offlineChapters} dari # bab offline}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.openDetails"
+msgstr "Buka detail"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.sheetDescription"
+msgstr "Pratinjau judul ini tanpa meninggalkan kisi."
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.title"
+msgstr "Pratinjau cepat"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

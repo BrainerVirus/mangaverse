@@ -46,6 +46,7 @@ import { subscribeToLocalChanges } from '../lib/local-db.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
 
 export const Route = createLazyFileRoute('/library')({
   component: LibraryRoute,
@@ -265,6 +266,13 @@ function LibraryRouteContent({
       onMigrate={migrateSelection}
       migrationBatchLimit={MIGRATION_BATCH_LIMIT}
       sourceLabels={sourceLabels}
+      quickLookHost={
+        <QuickLookHost
+          onOpenManga={openManga}
+          onOpenChapter={openChapter}
+          sourceLabels={sourceLabels}
+        />
+      }
       savedViews={savedViews.data ?? []}
       onCreateSavedView={(input) => runSavedView({ type: 'create', input })}
       onRenameSavedView={(id, name) => runSavedView({ type: 'rename', id, name })}

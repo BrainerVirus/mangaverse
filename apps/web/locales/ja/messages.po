@@ -804,6 +804,7 @@ msgstr "{unknownCount, plural, one {# 件のチャプターは言語が不明で
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.title
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.open"
 msgstr "{0} を開く"
 
@@ -819,6 +820,7 @@ msgstr "ページ URL はこのデバイスにキャッシュされています"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.read"
 msgstr "既読"
 
@@ -851,6 +853,7 @@ msgstr "チャプター"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.unread"
 msgstr "未読"
 
@@ -1363,6 +1366,7 @@ msgstr "アーティスト"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.author"
 msgstr "著者"
 
@@ -1379,6 +1383,7 @@ msgstr "最終更新"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
 msgstr "ソース"
 
@@ -1395,6 +1400,7 @@ msgstr "未読"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.factsLabel"
 msgstr "漫画の情報"
 
@@ -1721,6 +1727,7 @@ msgstr "読書の進捗"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.readingStatus"
 msgstr "閲覧ステータス"
 
@@ -1776,6 +1783,7 @@ msgstr "ソースを更新できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.startReading"
 msgstr "閲覧を開始"
 
@@ -1788,21 +1796,25 @@ msgstr "閲覧を開始 · チャプター {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.cancelled"
 msgstr "キャンセル済み"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.completed"
 msgstr "完結"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.hiatus"
 msgstr "休載"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.status.ongoing"
 msgstr "連載中"
 
@@ -2219,6 +2231,7 @@ msgstr "はい"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/ResultCard.tsx
 msgid "discover.addToLibrary"
@@ -6427,6 +6440,7 @@ msgstr "選択をクリア"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "続ける"
 
@@ -6626,6 +6640,7 @@ msgstr "{1} 件中 {0} 件の作品を表示"
 #. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "{progressValue}% 閲覧済み"
 
@@ -6951,6 +6966,7 @@ msgstr "閲覧中"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 #: app/features/updates/components/UpdatesPage.tsx
 msgid "library.statusLabel"
 msgstr "ステータス"
@@ -6975,6 +6991,7 @@ msgstr "選択項目のお気に入りを解除"
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
 msgstr "未読 {count} 件"
 
@@ -7261,6 +7278,7 @@ msgstr "{title} のその他の操作"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.offline"
 msgstr "オフライン"
 
@@ -7301,6 +7319,7 @@ msgstr "示唆的"
 #. js-lingui-explicit-id
 #. placeholder {0}: manga.canonicalTitle
 #: app/components/manga/manga-card.tsx
+#: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "mangaCard.readingProgress"
 msgstr "{0} の読書の進捗"
 
@@ -8355,6 +8374,83 @@ msgstr "プロバイダーに到達できません"
 #: app/lib/provider-failure-report.ts
 msgid "providerFailure.toast"
 msgstr "{name} に到達できません。{cause}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.adding"
+msgstr "追加中…"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.close"
+msgstr "クイックルックを閉じる"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.latestChapters"
+msgstr "最新の章"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadError"
+msgstr "プレビューを読み込めませんでした"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.loadErrorMessage"
+msgstr "このタイトルのローカルデータを読み込めませんでした。もう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.localDataAfterAdd"
+msgstr "章、進捗、オフライン利用可否はこのタイトルを追加した後に表示されます。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.noChaptersYet"
+msgstr "保存された章はまだありません。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.error"
+msgstr "オフライン状態を確認できませんでした。"
+
+#. Failed chapter downloads; the count leads the phrase.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.failed"
+msgstr "{failedChapters, plural, one {# 章をダウンロードできませんでした} other {# 章をダウンロードできませんでした}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.none"
+msgstr "オフライン利用不可"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.partial"
+msgstr "一部オフライン"
+
+#. Offline chapters over the title chapter total.
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.offline.progress"
+msgstr "{totalChapters, plural, one {# 章中 {offlineChapters} 章がオフライン} other {# 章中 {offlineChapters} 章がオフライン}}"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookPreview.tsx
+msgid "quickLook.openDetails"
+msgstr "詳細を開く"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.sheetDescription"
+msgstr "グリッドを離れずにこのタイトルをプレビューします。"
+
+#. js-lingui-explicit-id
+#: app/features/quick-look/components/QuickLookHost.tsx
+msgid "quickLook.title"
+msgstr "クイックルック"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

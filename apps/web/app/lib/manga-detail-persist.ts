@@ -6,8 +6,19 @@ import {
   upsertMangaIdentity,
 } from '@app/db/browser';
 import type { MangaDetailData } from '@/features/library';
-import type { Chapter, ChapterPage } from '@app/shared';
+import type { Chapter, ChapterPage, MangaIdentity } from '@app/shared';
 import { toChapterPageId } from '@app/shared';
+
+/**
+ * Ensures a card/provider identity and its mappings exist locally without overwriting a
+ * stored title. Reuses the same upsertMangaIdentity path as provider detail persistence,
+ * so adding an unopened search result to the library has a real local identity first.
+ */
+export async function persistMangaLocally(db: AppDrizzleDb, manga: MangaIdentity): Promise<void> {
+  const existing = await getMangaIdentity(db, manga.id);
+  if (existing !== undefined) return;
+  await upsertMangaIdentity(db, manga);
+}
 
 /** Writes a provider-resolved manga detail (identity + chapter list) locally. */
 export async function persistMangaDetailToDb(

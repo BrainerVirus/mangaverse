@@ -6,6 +6,7 @@ import type {
   LibraryEntryId,
   LibraryStatus,
   MangaId,
+  MangaIdentity,
 } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
 import type { LibraryOrganizationAction } from './types.js';
@@ -15,7 +16,12 @@ export async function addMangaToLibrary(
   mangaId: MangaId,
   status: LibraryStatus = 'planned',
   entryId?: LibraryEntryId,
+  manga?: MangaIdentity,
 ): Promise<AppResult<LibraryEntryId>> {
+  if (manga !== undefined && manga.id === mangaId) {
+    const { persistMangaLocally } = await import('@/lib/manga-detail-persist.js');
+    await persistMangaLocally(db, manga);
+  }
   const { addLibraryEntry } = await import('@/data/library-repository');
   return addLibraryEntry(db, {
     mangaId,

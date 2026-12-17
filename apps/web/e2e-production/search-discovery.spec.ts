@@ -405,3 +405,210 @@ test('Given a selected provider and a tag draft, When both are edited, Then the 
   await expect(tagChips).toHaveText(['action', 'comedy']);
   await expect.poll(() => new URL(page.url()).searchParams.get('tags')).toBe('["action","comedy"]');
 });
+
+const QUICK_LOOK_ALPHA_ID = '11111111-1111-4111-8111-111111111111';
+const QUICK_LOOK_BETA_ID = '22222222-2222-4222-8222-222222222222';
+
+/** Two search results so arrow roving can move the Quick Look preview between titles. */
+async function routeTwoQuickLookResults(page: Page): Promise<void> {
+  const fixture = JSON.parse(SEARCH_FIXTURE) as {
+    data: Array<Record<string, unknown>>;
+  };
+  const [template] = fixture.data;
+  const withTitle = (id: string, title: string) => ({
+    ...template,
+    id,
+    attributes: {
+      ...((template?.attributes as Record<string, unknown> | undefined) ?? {}),
+      title: { en: title },
+      altTitles: [],
+    },
+  });
+  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        ...fixture,
+        data: [
+          withTitle(QUICK_LOOK_ALPHA_ID, 'Quick Look Alpha'),
+          withTitle(QUICK_LOOK_BETA_ID, 'Quick Look Beta'),
+        ],
+        limit: 2,
+        total: 2,
+      }),
+    });
+  });
+}
+
+function quickLookCard(page: Page, title: string) {
+  return page
+    .locator('[data-manga-card]')
+    .filter({ has: page.locator('[data-manga-card-title]', { hasText: new RegExp(`^${title}$`) }) })
+    .locator('button')
+    .first();
+}
+
+test('Given two search results at 1440px, When Space opens Quick Look, Then arrows move the preview, Escape closes and Enter opens the detail route', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await routeTwoQuickLookResults(page);
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  const alpha = quickLookCard(page, 'Quick Look Alpha');
+  const beta = quickLookCard(page, 'Quick Look Beta');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await searchbox.fill('quick');
+    try {
+      await expect(alpha).toBeVisible({ timeout: 6_000 });
+      break;
+    } catch {
+      await searchbox.fill('');
+    }
+  }
+  await expect(alpha).toBeVisible();
+  await expect(beta).toBeVisible();
+
+  const grid = page.getByTestId('search-results-grid');
+  const content = page.getByRole('region', { name: 'Search', exact: true });
+  const beforeWidth = await grid.evaluate((element) => element.getBoundingClientRect().width);
+  const beforeContentWidth = await content.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  await alpha.focus();
+  await page.keyboard.press('Space');
+
+  const pane = page.getByRole('complementary', { name: 'Quick look' });
+  await expect(pane).toBeVisible();
+  await expect(pane).toHaveCSS('width', '360px');
+  await expect(pane.getByRole('heading', { level: 2, name: 'Quick Look Alpha' })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe('/search');
+  const afterWidth = await grid.evaluate((element) => element.getBoundingClientRect().width);
+  const afterContentWidth = await content.evaluate(
+    (element) => element.getBoundingClientRect().width,
+  );
+  expect(afterWidth).toBeLessThan(beforeWidth);
+  expect(beforeContentWidth - afterContentWidth).toBeGreaterThanOrEqual(360);
+  const paneMotion = await pane
+    .locator('> div')
+    .first()
+    .evaluate((element) => ({
+      animationName: getComputedStyle(element).animationName,
+      classNames: element.className,
+    }));
+  expect(paneMotion.animationName).not.toBe('none');
+  expect(paneMotion.classNames).toContain('slide-in-from-right-6');
+  expect(paneMotion.classNames).toContain('duration-standard');
+  const previewMotion = await pane.getByTestId('quick-look-preview').evaluate((element) => ({
+    animationName: getComputedStyle(element).animationName,
+    className: element.className,
+  }));
+  expect(previewMotion.className).not.toContain('slide-in-from-right-6');
+  expect(previewMotion.className).toContain('duration-micro');
+
+  await page.keyboard.press('ArrowRight');
+  await expect(beta).toBeFocused();
+  await expect(pane.getByRole('heading', { level: 2, name: 'Quick Look Beta' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(pane).toHaveCount(0);
+  await expect(beta).toBeFocused();
+
+  // Reduced motion: the same pane opens and closes instantly, with no animation.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.keyboard.press('Space');
+  await expect(pane).toBeVisible();
+  const reducedAnimation = await pane
+    .locator('> div')
+    .first()
+    .evaluate((element) => getComputedStyle(element).animationName);
+  expect(reducedAnimation).toBe('none');
+  await page.keyboard.press('Escape');
+  await expect(pane).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/\/manga\//, { timeout: 20_000 });
+  expect(page.url()).toContain(QUICK_LOOK_BETA_ID);
+});
+
+test('Given two search results at 390px, When Space is pressed on the grid, Then Quick Look opens as a Sheet and Escape returns focus to the card', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await routeTwoQuickLookResults(page);
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  const alpha = quickLookCard(page, 'Quick Look Alpha');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await searchbox.fill('quick');
+    try {
+      await expect(alpha).toBeVisible({ timeout: 6_000 });
+      break;
+    } catch {
+      await searchbox.fill('');
+    }
+  }
+  await expect(alpha).toBeVisible();
+
+  await alpha.focus();
+  await page.keyboard.press('Space');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Quick Look Alpha' })).toBeVisible();
+  await expect(dialog).toContainText('Preview this title without leaving the grid.');
+  await expect(page.getByRole('complementary', { name: 'Quick look' })).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(alpha).toBeFocused();
+});
+
+test('Given a provider-only search result at 1440px, When Add to library is pressed in Quick Look, Then the title is saved and listed in the library', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await routeTwoQuickLookResults(page);
+  await page.goto('/search');
+  const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
+  await expect(searchbox).toBeVisible({ timeout: 30_000 });
+  const alpha = quickLookCard(page, 'Quick Look Alpha');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await searchbox.fill('quick');
+    try {
+      await expect(alpha).toBeVisible({ timeout: 6_000 });
+      break;
+    } catch {
+      await searchbox.fill('');
+    }
+  }
+  await expect(alpha).toBeVisible();
+
+  await alpha.focus();
+  await page.keyboard.press('Space');
+  const pane = page.getByRole('complementary', { name: 'Quick look' });
+  await expect(pane).toBeVisible();
+  await expect(pane.getByRole('button', { name: 'Add to library' })).toBeVisible();
+  await pane.getByRole('button', { name: 'Add to library' }).click();
+
+  await expect(pane.getByRole('combobox', { name: 'Reading status' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(pane.getByRole('button', { name: 'Add to library' })).toHaveCount(0);
+  await expect(page.getByText('Could not add this title to your library.')).toHaveCount(0);
+  await expect(page.getByText('Added to library').first()).toBeVisible({ timeout: 10_000 });
+
+  await waitForPingQuiet(page);
+  await page.goto('/library');
+  await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
+});

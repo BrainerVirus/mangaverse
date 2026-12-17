@@ -4,9 +4,10 @@ import {
   addLibraryEntry,
   createMangaIdentityWithInitialMapping,
   getLibraryEntryForManga,
+  getMangaIdentity,
   createSqlJsHarness,
 } from '@/data/testing';
-import { toProviderId } from '@app/shared';
+import { toMangaId, toProviderId, toProviderMangaId, toProviderMappingId } from '@app/shared';
 import { addMangaToLibrary, removeMangaFromLibrary, setMangaFavorite } from './library-actions.js';
 
 describe('library-actions', () => {
@@ -27,6 +28,37 @@ describe('library-actions', () => {
 
     const entry = await getLibraryEntryForManga(db, created.value.mangaId);
     expect(entry?.status).toBe('reading');
+  });
+
+  it('persists a provider-only card identity from its snapshot before adding the entry', async () => {
+    const { db } = await createSqlJsHarness();
+    const remoteId = 'remote-card-1';
+    const mapping = {
+      id: toProviderMappingId(`map-${remoteId}`),
+      providerId: toProviderId('prov-a'),
+      providerMangaId: toProviderMangaId(remoteId),
+      providerTitle: 'Provider Only',
+    };
+    const snapshot = {
+      id: toMangaId(`dev-prov-${remoteId}`),
+      canonicalTitle: 'Provider Only',
+      alternativeTitles: [],
+      authors: [],
+      artists: [],
+      tags: [],
+      status: 'unknown' as const,
+      contentRating: 'unknown' as const,
+      providerMappings: [mapping],
+      defaultProviderMappingId: mapping.id,
+      merged: false,
+    };
+
+    const result = await addMangaToLibrary(db, snapshot.id, 'planned', undefined, snapshot);
+    expect(result.ok).toBe(true);
+    const entry = await getLibraryEntryForManga(db, snapshot.id);
+    expect(entry?.status).toBe('planned');
+    const stored = await getMangaIdentity(db, snapshot.id);
+    expect(stored?.canonicalTitle).toBe('Provider Only');
   });
 
   it('returns duplicate error when manga is already in the library', async () => {

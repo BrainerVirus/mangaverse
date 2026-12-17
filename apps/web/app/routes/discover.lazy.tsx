@@ -45,7 +45,7 @@ import {
 } from '../queries/discover-query-options.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
-import { goBackIfMarked } from '../lib/navigation-history.js';
+import { goBackIfMarked, readerSessionState } from '../lib/navigation-history.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 type ExpandedSection = { providerId: string; sectionId: string };
@@ -725,6 +725,13 @@ function LocalizedDiscoverRoute() {
         void navigate({ search: { provider: providerId } });
       }}
       onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
+      onOpenChapter={(chapterId) =>
+        void navigate({
+          to: '/reader/$chapterId',
+          params: { chapterId },
+          state: (previous) => ({ ...previous, ...readerSessionState }),
+        })
+      }
       {...(libraryMangaIdsQuery.data === undefined
         ? {}
         : { libraryMangaIds: libraryMangaIdsQuery.data })}

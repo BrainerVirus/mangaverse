@@ -48,7 +48,7 @@ import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMat
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
-import type { ContentRating, MangaId, MangaIdentity } from '@app/shared';
+import type { ChapterId, ContentRating, MangaId, MangaIdentity } from '@app/shared';
 import { AlertTriangle, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
   useCallback,
@@ -72,10 +72,25 @@ import type {
 } from '../types.js';
 import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
+import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
 
 interface SearchProviderOption {
   readonly providerId: string;
   readonly label: string;
+}
+
+function providerLabelMap(
+  providers: readonly {
+    readonly providerId: string;
+    readonly label?: string;
+    readonly providerName?: string;
+  }[],
+): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const provider of providers) {
+    labels[provider.providerId] = provider.label ?? provider.providerName ?? provider.providerId;
+  }
+  return labels;
 }
 
 export interface SearchProviderStatus {
@@ -118,6 +133,7 @@ export interface SearchPageProps {
   viewState: SearchViewState;
   onViewStateChange: (next: SearchViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  onOpenChapter?: (chapterId: ChapterId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   /** Library membership for result-card badges; omitted renders no badge. */
   libraryMangaIds?: ReadonlySet<MangaId>;
@@ -1470,6 +1486,7 @@ function LocalizedSearchPage({
   viewState,
   onViewStateChange,
   onOpenManga,
+  onOpenChapter,
   onResultAction,
   libraryMangaIds,
   onBrowseProviders,
@@ -1560,73 +1577,82 @@ function LocalizedSearchPage({
   const setPageFilters = (next: SearchFilters) =>
     onViewStateChange({ ...viewState, filters: next });
 
+  const sourceLabels = providerLabelMap(providers);
+
   return (
     <PageContainer>
-      <section
-        ref={pageRef}
-        aria-label={t({ id: 'search.title', message: 'Search' })}
-        className="flex flex-col gap-4"
-      >
-        <SearchHeading showCount={showCount} resultCount={data?.results.length ?? 0} />
+      <div className="flex items-start gap-6">
+        <section
+          ref={pageRef}
+          aria-label={t({ id: 'search.title', message: 'Search' })}
+          className="flex min-w-0 flex-1 flex-col gap-4"
+        >
+          <SearchHeading showCount={showCount} resultCount={data?.results.length ?? 0} />
 
-        <SearchQueryRow
-          query={viewState.query}
-          hasQuery={hasQuery}
-          onSaveSearch={onSaveSearch}
-          onQueryChange={(query) => onViewStateChange({ ...viewState, query })}
-          {...(wideFilters ? {} : { onOpenFilters: () => setFiltersOpen(true) })}
-          activeFilterCount={activeFilterCount}
-          onFocusFirstResult={focusFirstResult}
-        />
+          <SearchQueryRow
+            query={viewState.query}
+            hasQuery={hasQuery}
+            onSaveSearch={onSaveSearch}
+            onQueryChange={(query) => onViewStateChange({ ...viewState, query })}
+            {...(wideFilters ? {} : { onOpenFilters: () => setFiltersOpen(true) })}
+            activeFilterCount={activeFilterCount}
+            onFocusFirstResult={focusFirstResult}
+          />
 
-        <SavedSearches
-          savedSearches={savedSearches}
-          onApply={onApplySavedSearch}
-          onDelete={onDeleteSavedSearch}
-        />
+          <SavedSearches
+            savedSearches={savedSearches}
+            onApply={onApplySavedSearch}
+            onDelete={onDeleteSavedSearch}
+          />
 
-        <SearchSettledRegion
-          isLoading={isLoading}
-          isError={isError}
-          onRetry={onRetry}
-          revealRef={revealRef}
-          providers={providers}
-          filters={filters}
-          explicitContent={explicitContent}
-          wideFilters={wideFilters}
-          {...(providerSummary === undefined ? {} : { providerSummary })}
-          hasQuery={hasQuery}
-          pendingStatuses={pendingStatuses}
-          failedStatuses={visibleFailed}
-          sessionPrompt={sessionPrompt}
-          onSignIn={onSignIn}
-          onViewStateChange={onViewStateChange}
-          onOpenManga={onOpenManga}
-          onResultAction={onResultAction}
-          libraryMangaIds={libraryMangaIds}
-          onBrowseProviders={onBrowseProviders}
-          onRetryProvider={onRetryProvider}
-          onCopyDetails={onCopyDetails}
-          renderCheckConnection={renderCheckConnection}
-          dnsSuggestion={dnsSuggestion}
-          viewState={viewState}
-          data={data}
-          contentNoMatch={contentNoMatch}
-        />
-
-        {wideFilters ? null : (
-          <FiltersSheet
-            open={filtersOpen}
-            onOpenChange={setFiltersOpen}
+          <SearchSettledRegion
+            isLoading={isLoading}
+            isError={isError}
+            onRetry={onRetry}
+            revealRef={revealRef}
             providers={providers}
             filters={filters}
             explicitContent={explicitContent}
+            wideFilters={wideFilters}
+            {...(providerSummary === undefined ? {} : { providerSummary })}
             hasQuery={hasQuery}
-            resultCount={data?.results.length ?? 0}
-            onChange={setPageFilters}
+            pendingStatuses={pendingStatuses}
+            failedStatuses={visibleFailed}
+            sessionPrompt={sessionPrompt}
+            onSignIn={onSignIn}
+            onViewStateChange={onViewStateChange}
+            onOpenManga={onOpenManga}
+            onResultAction={onResultAction}
+            libraryMangaIds={libraryMangaIds}
+            onBrowseProviders={onBrowseProviders}
+            onRetryProvider={onRetryProvider}
+            onCopyDetails={onCopyDetails}
+            renderCheckConnection={renderCheckConnection}
+            dnsSuggestion={dnsSuggestion}
+            viewState={viewState}
+            data={data}
+            contentNoMatch={contentNoMatch}
           />
-        )}
-      </section>
+
+          {wideFilters ? null : (
+            <FiltersSheet
+              open={filtersOpen}
+              onOpenChange={setFiltersOpen}
+              providers={providers}
+              filters={filters}
+              explicitContent={explicitContent}
+              hasQuery={hasQuery}
+              resultCount={data?.results.length ?? 0}
+              onChange={setPageFilters}
+            />
+          )}
+        </section>
+        <QuickLookHost
+          onOpenManga={onOpenManga}
+          onOpenChapter={onOpenChapter}
+          sourceLabels={sourceLabels}
+        />
+      </div>
     </PageContainer>
   );
 }

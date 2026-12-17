@@ -13,7 +13,7 @@ import {
   type LibraryOrganizationAction,
   type MangaDetailData,
 } from '@/features/library';
-import type { LibraryEntryId, MangaId } from '@app/shared';
+import type { LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { i18n } from '@/i18n/runtime';
 import { feedback } from '../lib/app-feedback.js';
@@ -36,6 +36,7 @@ export function createAddToLibraryMutationOptions(
   db: AppDrizzleDb | null,
   queryClient: QueryClient,
   mangaId: MangaId,
+  manga?: MangaIdentity,
 ) {
   return {
     meta: saveFeedback(
@@ -51,7 +52,10 @@ export function createAddToLibraryMutationOptions(
       assertDb(db);
       // Save first: the local entry is the durable outcome even when the
       // provider is unreachable. Only then queue the provider refresh (O5).
-      const result = await addMangaToLibrary(db, mangaId, 'planned', entryId);
+      const result =
+        manga === undefined
+          ? await addMangaToLibrary(db, mangaId, 'planned', entryId)
+          : await addMangaToLibrary(db, mangaId, 'planned', entryId, manga);
       if (!result.ok) {
         throw new Error(result.error.message);
       }
@@ -70,8 +74,10 @@ export function createAddToLibraryMutationOptions(
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.all });
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.detail(mangaId) });
 
-      const detail = queryClient.getQueryData<MangaDetailData>(libraryQueryKeys.detail(mangaId));
-      if (detail !== undefined) {
+      const detail = queryClient.getQueryData<MangaDetailData | null>(
+        libraryQueryKeys.detail(mangaId),
+      );
+      if (detail !== undefined && detail !== null) {
         optimisticallyAddMangaToLibrary(queryClient, mangaId, detail.manga, entryId);
       }
     },

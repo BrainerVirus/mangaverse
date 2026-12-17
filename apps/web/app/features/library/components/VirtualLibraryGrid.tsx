@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { memo, useCallback, useId, useMemo, useRef } from 'react';
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { BROWSE_GRID_CLASSES, Checkbox, cn, useRovingGrid } from '@app/design-system';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
@@ -25,6 +25,8 @@ import { useContainerWidth } from '../hooks/use-container-width.js';
 import { useScrollMargin } from '../hooks/use-scroll-margin.js';
 import { useScrollParent } from '../hooks/use-scroll-parent.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
+import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
+import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
 
 /** Cap the pre-measurement fallback so a large library never mounts every card twice. */
 const FALLBACK_CARD_LIMIT = 48;
@@ -191,9 +193,13 @@ function LocalizedVirtualLibraryGrid({
     [layout, containerWidth, columnCount, rowGap],
   );
   const activeRowRef = useRef(0);
-  // The roving callbacks read the virtualizer through a ref set by the section's ref
-  // callback, so they stay stable (and memoised cards stay memoised) across renders.
+  // The roving callbacks read the virtualizer and items through refs, so they stay stable
+  // (and memoised cards stay memoised) across renders.
   const virtualizerRef = useRef<Virtualizer<HTMLElement, Element> | null>(null);
+  const itemsRef = useRef(items);
+  useLayoutEffect(() => {
+    itemsRef.current = items;
+  });
 
   // oxlint-disable-next-line react/incompatible-library, react-hooks-js/incompatible-library -- TanStack Virtual returns imperative measure/getVirtualItems closures; skipping compiler memoization of this grid is the intended, documented behaviour (ruling recorded)
   const virtualizer = useVirtualizer({
@@ -242,14 +248,37 @@ function LocalizedVirtualLibraryGrid({
   const handleRovingFocus = useCallback(
     (index: number) => {
       getItemProps(index).onFocus();
+      const item = itemsRef.current[index];
+      if (item !== undefined) {
+        useQuickLookStore.getState().follow({
+          mangaId: item.manga.id,
+          entryId: item.entry.id,
+          manga: item.manga,
+        });
+      }
     },
     [getItemProps],
   );
   const handleRovingKeyDown = useCallback(
     (index: number, event: React.KeyboardEvent<HTMLElement>) => {
+      const item = itemsRef.current[index];
+      if (
+        !selectionMode &&
+        item !== undefined &&
+        event.target === event.currentTarget &&
+        isQuickLookToggleKey(event)
+      ) {
+        event.preventDefault();
+        useQuickLookStore.getState().toggle({
+          mangaId: item.manga.id,
+          entryId: item.entry.id,
+          manga: item.manga,
+        });
+        return;
+      }
       getItemProps(index).onKeyDown(event);
     },
-    [getItemProps],
+    [getItemProps, selectionMode],
   );
 
   const isVirtualized = scrollParent !== null && containerWidth > 0;

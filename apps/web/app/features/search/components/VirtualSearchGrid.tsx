@@ -11,6 +11,8 @@ import { useContainerWidth } from '../hooks/use-container-width.js';
 import { useScrollMargin } from '../hooks/use-scroll-margin.js';
 import { useScrollParent } from '../hooks/use-scroll-parent.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
+import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
+import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
 import {
   estimateSearchRowHeight,
   getSearchColumnCount,
@@ -150,12 +152,31 @@ function LocalizedVirtualSearchGrid({
 
   const renderCard = (manga: MangaIdentity, index: number) => {
     const sourceLabel = librarySourceLabel(manga, sourceLabels);
+    const itemProps = roving ? rovingGrid.getItemProps(index) : undefined;
+    const pressButtonProps =
+      itemProps === undefined
+        ? undefined
+        : {
+            ...itemProps,
+            onFocus: () => {
+              itemProps.onFocus();
+              useQuickLookStore.getState().follow({ mangaId: manga.id, manga });
+            },
+            onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+              if (event.target === event.currentTarget && isQuickLookToggleKey(event)) {
+                event.preventDefault();
+                useQuickLookStore.getState().toggle({ mangaId: manga.id, manga });
+                return;
+              }
+              itemProps.onKeyDown(event);
+            },
+          };
     return (
       <ResultCard
         key={manga.id}
         manga={manga}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
-        {...(roving ? { pressButtonProps: rovingGrid.getItemProps(index) } : {})}
+        {...(pressButtonProps === undefined ? {} : { pressButtonProps })}
         onOpen={() => onOpenManga(manga.id)}
         inLibrary={libraryMangaIds?.has(manga.id) ?? false}
         {...(onResultAction === undefined

@@ -61,6 +61,7 @@ import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/loca
 import { createAddToLibraryMutationOptions } from '../queries/library-mutation-options.js';
 import { libraryMangaIdsQueryOptions } from '../queries/library-query-options.js';
 import { runSourceAction } from '../lib/manga-source.js';
+import { readerSessionState } from '../lib/navigation-history.js';
 import type { LocalDbStatus } from '../providers/local-db-provider.js';
 
 export const Route = createFileRoute('/search')({
@@ -637,6 +638,13 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
       viewState={effectiveViewState}
       onViewStateChange={handleViewStateChange}
       onOpenManga={(mangaId) => navigate({ to: '/manga/$id', params: { id: mangaId } })}
+      onOpenChapter={(chapterId) =>
+        void navigate({
+          to: '/reader/$chapterId',
+          params: { chapterId },
+          state: (previous) => ({ ...previous, ...readerSessionState }),
+        })
+      }
       onResultAction={(manga, action) => runSearchResultAction(manga, action, db, queryClient)}
       onBrowseProviders={() => void navigate({ to: '/extensions' })}
     />
