@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toExtensionInstallId, toProviderId } from '@app/shared';
 import type { ProviderManifest } from '@app/shared';
 
-import { ProviderDetailPage } from '../ProviderDetailPage.js';
+import { ProviderDetailPage, type ProviderAffectedTitlesState } from '../ProviderDetailPage.js';
 import type { ProviderDetailData } from '../../types.js';
+
+afterEach(cleanup);
 
 const manifest: ProviderManifest = {
   id: toProviderId('audit-provider'),
@@ -918,5 +920,170 @@ describe('ProviderDetailPage health, update and activity variants', () => {
       activity: { ...activity, isClearing: true },
     });
     expect(screen.getByRole('button', { name: 'Clearing…' })).toBeDisabled();
+  });
+});
+
+function affectedState(
+  overrides: Partial<ProviderAffectedTitlesState> = {},
+): ProviderAffectedTitlesState {
+  return {
+    titles: [
+      {
+        entryId: 'entry-1',
+        mangaId: 'manga-1',
+        title: 'Broken Title',
+        status: 'failed',
+        reason: 'Feed unavailable',
+      },
+      { entryId: 'entry-2', mangaId: 'manga-2', title: 'Second Title' },
+    ],
+    isLoading: false,
+    error: null,
+    hasRecentFailures: true,
+    canChooseAnotherSource: true,
+    onChooseAnotherSource: vi.fn<ProviderAffectedTitlesState['onChooseAnotherSource']>(),
+    ...overrides,
+  };
+}
+
+function renderAffected(
+  affectedTitles: ProviderAffectedTitlesState,
+  options: {
+    health?: ProviderDetailData['provider']['health'];
+    reportStatus?: 'ok' | 'degraded' | 'broken';
+  } = {},
+) {
+  const provider: ProviderDetailData = {
+    ...data,
+    provider: { ...data.provider, health: options.health ?? 'broken' },
+  };
+  const health: NonNullable<Parameters<typeof ProviderDetailPage>[0]['health']> | undefined =
+    options.reportStatus === undefined
+      ? undefined
+      : {
+          report: { ...healthReport!, status: options.reportStatus },
+          isChecking: false,
+          error: null,
+          canRunNetworkCheck: false,
+          includeNetwork: false,
+          onIncludeNetworkChange: () => {},
+          onRun: () => {},
+          lastCheckedAt: '2026-01-02T12:00:00.000Z',
+        };
+  return render(
+    <ProviderDetailPage
+      providerId="audit-provider"
+      data={provider}
+      isLoading={false}
+      isError={false}
+      onToggleEnabled={vi.fn<(enabled: boolean) => void>()}
+      onSaveSettings={() => {}}
+      onRemove={() => {}}
+      affectedTitles={affectedTitles}
+      {...(health === undefined ? {} : { health })}
+    />,
+  );
+}
+
+describe('ProviderDetailPage affected titles (source health)', () => {
+  it('shows affected titles with failure details and invokes Choose another source', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onChooseAnotherSource = vi.fn<ProviderAffectedTitlesState['onChooseAnotherSource']>();
+    renderAffected(affectedState({ onChooseAnotherSource }));
+
+    expect(screen.getByText('Affected titles')).toBeVisible();
+    expect(screen.getByText('2 library titles use this provider')).toBeVisible();
+    const list = screen.getByRole('list', { name: 'Affected library titles' });
+    expect(list).toHaveTextContent('Broken Title');
+    expect(list).toHaveTextContent('Failed: Feed unavailable');
+    expect(list).toHaveTextContent('Second Title');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Choose another source for Broken Title' }),
+    );
+    expect(onChooseAnotherSource).toHaveBeenCalledWith(
+      expect.objectContaining({ entryId: 'entry-1', mangaId: 'manga-1', title: 'Broken Title' }),
+    );
+  });
+
+  it('shows the section for recent update failures even when provider health is ok', () => {
+    renderAffected(affectedState(), { health: 'ok' });
+    expect(screen.getByText('Affected titles')).toBeVisible();
+    cleanup();
+
+    renderAffected(affectedState({ hasRecentFailures: false }), {
+      health: 'ok',
+      reportStatus: 'degraded',
+    });
+    expect(screen.getByText('Affected titles')).toBeVisible();
+  });
+
+  it('hides the section when the provider is healthy with no recent failures', () => {
+    renderAffected(
+      affectedState({ hasRecentFailures: false, titles: [], canChooseAnotherSource: true }),
+      { health: 'ok' },
+    );
+    expect(screen.queryByText('Affected titles')).not.toBeInTheDocument();
+  });
+
+  it('shows a calm empty note when a failing provider has no library titles', () => {
+    renderAffected(affectedState({ hasRecentFailures: false, titles: [] }), { health: 'broken' });
+    expect(screen.getByText('Affected titles')).toBeVisible();
+    expect(screen.getByText('No library titles use this provider.')).toBeVisible();
+    expect(screen.queryByRole('list', { name: 'Affected library titles' })).not.toBeInTheDocument();
+  });
+
+  it('disables Choose another source with a hint and Manage providers when no alternate exists', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onManageProviders = vi.fn<() => void>();
+    const onChooseAnotherSource = vi.fn<ProviderAffectedTitlesState['onChooseAnotherSource']>();
+    renderAffected(
+      affectedState({ canChooseAnotherSource: false, onChooseAnotherSource, onManageProviders }),
+    );
+
+    const button = screen.getByRole('button', { name: 'Choose another source for Broken Title' });
+    expect(button).toBeDisabled();
+    const hint = screen.getByText(
+      'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+    );
+    expect(button).toHaveAttribute('aria-describedby', hint.id);
+    await user.click(button);
+    expect(onChooseAnotherSource).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Manage providers' }));
+    expect(onManageProviders).toHaveBeenCalledTimes(1);
+  });
+
+  it('collapses more than five affected titles behind Show all and Show fewer', async () => {
+    const user = userEvent.setup({ delay: null });
+    const titles = Array.from({ length: 7 }, (_, index) => ({
+      entryId: `entry-${index + 1}`,
+      mangaId: `manga-${index + 1}`,
+      title: `Title ${index + 1}`,
+    }));
+    renderAffected(affectedState({ titles, hasRecentFailures: true }));
+
+    const list = screen.getByRole('list', { name: 'Affected library titles' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.getByText('7 library titles use this provider')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Show all 7' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(7);
+    expect(screen.getByText('Title 7')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Show fewer' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+  });
+
+  it('shows loading, error and retry states for affected titles', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderAffected(affectedState({ isLoading: true, titles: [] }));
+    expect(document.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
+    cleanup();
+
+    const onRetry = vi.fn<() => void>();
+    renderAffected(affectedState({ error: 'Local read failed.', titles: [], onRetry }));
+    expect(screen.getByText('Could not load affected titles')).toBeVisible();
+    expect(screen.getByText('Local read failed.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

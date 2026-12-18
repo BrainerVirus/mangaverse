@@ -30,6 +30,9 @@ export {
   type ProviderActivityState,
   type ProviderHealthState,
   type ProviderUpdateState,
+  type ProviderAffectedTitle,
+  type ProviderAffectedTitleStatus,
+  type ProviderAffectedTitlesState,
   type ActivityLevelFilter,
 } from './components/ProviderDetailPage.js';
 export {

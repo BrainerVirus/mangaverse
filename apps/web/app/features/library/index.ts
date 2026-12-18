@@ -50,6 +50,7 @@ export {
   type LibraryPageRequest,
 } from './fetch-library-page.js';
 export { editEntriesOptimistically } from './library-collections.js';
+export { chooseAnotherSourceSearch, providerHasAlternateSource } from './source-switch.js';
 export { useLibraryList, type LibraryList } from './hooks/use-library-list.js';
 export { useChapterWindow, type ChapterWindowState } from './hooks/use-chapter-window.js';
 export { chapterRowToChapter } from './chapter-collection.js';

@@ -797,6 +797,61 @@ const D = {
     id: 'extensions.detail.contentFlagAria',
     message: '{name} content flag',
   }),
+  detailAffectedTitlesTitle: msg({
+    id: 'extensions.detail.affectedTitlesTitle',
+    message: 'Affected titles',
+  }),
+  detailAffectedTitlesDescription: msg({
+    id: 'extensions.detail.affectedTitlesDescription',
+    message:
+      'Library titles that use this provider. Choose another source to switch one to another provider.',
+  }),
+  detailAffectedTitlesCount: msg({
+    id: 'extensions.detail.affectedTitlesCount',
+    message:
+      '{count, plural, one {# library title uses this provider} other {# library titles use this provider}}',
+  }),
+  detailAffectedTitlesEmpty: msg({
+    id: 'extensions.detail.affectedTitlesEmpty',
+    message: 'No library titles use this provider.',
+  }),
+  detailAffectedTitlesLoadErrorTitle: msg({
+    id: 'extensions.detail.affectedTitlesLoadErrorTitle',
+    message: 'Could not load affected titles',
+  }),
+  detailAffectedTitlesListAria: msg({
+    id: 'extensions.detail.affectedTitlesListAria',
+    message: 'Affected library titles',
+  }),
+  detailAffectedTitlesShowAll: msg({
+    id: 'extensions.detail.affectedTitlesShowAll',
+    message: 'Show all {count}',
+  }),
+  detailAffectedTitlesShowFewer: msg({
+    id: 'extensions.detail.affectedTitlesShowFewer',
+    message: 'Show fewer',
+  }),
+  detailAffectedTitlesFailed: msg({ id: 'library.updates.failed', message: 'Failed' }),
+  detailAffectedTitlesSkipped: msg({ id: 'library.updates.skipped', message: 'Skipped' }),
+
+  // Shared source-health action copy used by Extensions detail and update failures.
+  sourceHealthChooseSource: msg({
+    id: 'sourceHealth.chooseSource',
+    message: 'Choose another source',
+  }),
+  sourceHealthChooseSourceAria: msg({
+    id: 'sourceHealth.chooseSourceAria',
+    message: 'Choose another source for {title}',
+  }),
+  sourceHealthNoAlternate: msg({
+    id: 'sourceHealth.noAlternate',
+    message:
+      'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+  }),
+  sourceHealthManageProviders: msg({
+    id: 'sourceHealth.manageProviders',
+    message: 'Manage providers',
+  }),
 
   // Install provider dialog and shared install preview.
   previewCapabilityLimitations: msg({
@@ -1605,6 +1660,20 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
       violence: t(D.flagsViolence),
     },
     contentFlagAria: (flag) => tv(D.detailContentFlagAria, { name: t(FLAG_DESCRIPTORS[flag]) }),
+    affectedTitlesTitle: t(D.detailAffectedTitlesTitle),
+    affectedTitlesDescription: t(D.detailAffectedTitlesDescription),
+    affectedTitlesCount: (count) => tv(D.detailAffectedTitlesCount, { count }),
+    affectedTitlesEmpty: t(D.detailAffectedTitlesEmpty),
+    affectedTitlesLoadErrorTitle: t(D.detailAffectedTitlesLoadErrorTitle),
+    affectedTitlesListAria: t(D.detailAffectedTitlesListAria),
+    affectedTitlesChooseSource: t(D.sourceHealthChooseSource),
+    affectedTitlesChooseSourceAria: (title) => tv(D.sourceHealthChooseSourceAria, { title }),
+    affectedTitlesNoAlternate: t(D.sourceHealthNoAlternate),
+    affectedTitlesManageProviders: t(D.sourceHealthManageProviders),
+    affectedTitlesFailed: t(D.detailAffectedTitlesFailed),
+    affectedTitlesSkipped: t(D.detailAffectedTitlesSkipped),
+    affectedTitlesShowAll: (count) => tv(D.detailAffectedTitlesShowAll, { count }),
+    affectedTitlesShowFewer: t(D.detailAffectedTitlesShowFewer),
   };
 
   const installPreview: InstallPreviewLabels = {

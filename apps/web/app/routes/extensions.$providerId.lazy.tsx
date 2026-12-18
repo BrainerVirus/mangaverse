@@ -5,6 +5,7 @@ import {
   declineUnverifiedProvider,
   extensionsQueryKeys,
   fetchProviderDetail,
+  fetchProviderUiInfo,
   holdUnverifiedProvider,
   removeProvider,
   setProviderEnabled,
@@ -15,7 +16,13 @@ import type { ProviderSettingsValues } from '@app/shared';
 import { getDefaultAppSettings, hasProviderCapability } from '@app/shared';
 import { useState } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { LocalizedProviderDetailPage } from '@/features/extensions';
+import {
+  affectedTitlesForProvider,
+  fetchProviderAffectedTitles,
+  LocalizedProviderDetailPage,
+} from '@/features/extensions';
+import { chooseAnotherSourceSearch, providerHasAlternateSource } from '@/features/library';
+import { libraryUpdateReportQueryOptions } from '../queries/library-query-options.js';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
@@ -67,11 +74,31 @@ function ProviderDetailRouteContent() {
   const dbStatus = useLocalDbStatus();
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
+  const dbReady = dbStatus === 'ready' && db !== null;
   const { data, isLoading, isError } = useQuery({
     queryKey: extensionsQueryKeys.detail(providerId),
     queryFn: () => fetchProviderDetail(db!, providerId),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
   });
+  const reportQuery = useQuery({
+    ...libraryUpdateReportQueryOptions(db!),
+    enabled: dbReady,
+  });
+  const providerInfoQuery = useQuery({
+    queryKey: extensionsQueryKeys.ui(),
+    queryFn: () => fetchProviderUiInfo(db!),
+    enabled: dbReady,
+  });
+  const affectedTitlesQuery = useQuery({
+    queryKey: [...extensionsQueryKeys.all, 'affected-titles', providerId] as const,
+    queryFn: () => fetchProviderAffectedTitles(db!, providerId),
+    enabled: dbReady,
+  });
+  const affectedSummary = affectedTitlesForProvider(
+    affectedTitlesQuery.data ?? [],
+    reportQuery.data,
+    providerId,
+  );
 
   function retryDetail() {
     void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.detail(providerId) });
@@ -298,6 +325,36 @@ function ProviderDetailRouteContent() {
       activity={activity.state}
       health={health.state}
       update={update.state}
+      affectedTitles={{
+        titles: affectedSummary.titles,
+        isLoading: affectedTitlesQuery.isLoading,
+        error: affectedTitlesQuery.isError
+          ? actionFailureMessage(
+              affectedTitlesQuery.error,
+              t({
+                id: 'extensions.detail.affectedTitlesLoadErrorTitle',
+                message: 'Could not load affected titles',
+              }),
+            )
+          : null,
+        hasRecentFailures: affectedSummary.hasRecentFailures,
+        canChooseAnotherSource: providerHasAlternateSource(
+          providerInfoQuery.data ?? [],
+          providerId,
+        ),
+        onChooseAnotherSource: (title) => {
+          void navigate({
+            to: '/migration',
+            search: chooseAnotherSourceSearch({ mangaId: title.mangaId, providerId }),
+          });
+        },
+        onManageProviders: () => {
+          void navigate({ to: '/extensions' });
+        },
+        onRetry: () => {
+          void affectedTitlesQuery.refetch();
+        },
+      }}
       unreachableCause={unreachable?.cause}
       onBack={() => {
         if (!goBackIfMarked(router.history, 'extensions'))
