@@ -134,6 +134,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- clicking the current page in the navigation (for example Discover again) no longer crashes to the error page on the static served-web or desktop build; root recovery pages reload cleanly and stale root routing hints fall back to first-visit defaults
+- Discover loading rows show as many placeholder cards as the loaded preview and expanded page will hold (6 per section rail, 24 per full grid), avoiding a layout jump when titles appear
 - the reader ignores keys while composing text, Cmd/Ctrl+B no longer fires in text fields or open dialogs, and the shortcut recorder ignores bare modifier presses and lets Tab move focus
 - screen readers now announce search results, list updates, save status and loading states in your chosen language
 - uninstalling the built-in source now sticks — restarting the app no longer brings it back
