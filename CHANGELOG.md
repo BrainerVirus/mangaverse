@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- smart shelves: save a Library filter as a live rule-based shelf (title text, categories, status, favorites, providers, unread chapters and reading progress; all/any rules and exclusions), apply it from Library chips over the whole live library with URL state and Clear shelf, edit rules from Settings → Smart shelves with a live match preview, and round-trip versioned predicates in v5 backups while staying local-only
 - a failing source now lists the library titles it affects, with a Choose another source action from the source detail, update digest and Updates inbox
 - Library → Updates: a durable local release inbox that groups new chapters found by user-triggered update checks by day, with Read next new, Mark all read, per-row Dismiss, per-provider failures with Retry, and an unseen-count badge on the Library nav item; release events stay on this device, are included in backups, and never sync or check in the background
 - right-click or Shift+F10 on a chapter row opens its action menu, and Settings now shows your storage size and offline titles

@@ -42,6 +42,7 @@ const ExtensionsProviderIdLazyRouteImport = createFileRoute(
   '/extensions/$providerId',
 )()
 const SettingsAppLazyRouteImport = createFileRoute('/settings/app')()
+const SettingsShelvesLazyRouteImport = createFileRoute('/settings/shelves')()
 const SettingsUpdatesLazyRouteImport = createFileRoute('/settings/updates')()
 
 const IndexRoute = IndexRouteImport.update({
@@ -188,6 +189,13 @@ const SettingsReaderRoute = SettingsReaderRouteImport.update({
 } as any).lazy(() =>
   import('./routes/settings.reader.lazy').then((d) => d.Route),
 )
+const SettingsShelvesLazyRoute = SettingsShelvesLazyRouteImport.update({
+  id: '/shelves',
+  path: '/shelves',
+  getParentRoute: () => SettingsLazyRoute,
+} as any).lazy(() =>
+  import('./routes/settings.shelves.lazy').then((d) => d.Route),
+)
 const SettingsUpdatesLazyRoute = SettingsUpdatesLazyRouteImport.update({
   id: '/updates',
   path: '/updates',
@@ -228,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/advanced/theme': typeof AdvancedThemeLazyRoute
   '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
   '/settings/app': typeof SettingsAppLazyRoute
+  '/settings/shelves': typeof SettingsShelvesLazyRoute
   '/settings/updates': typeof SettingsUpdatesLazyRoute
 }
 export interface FileRoutesByTo {
@@ -257,6 +266,7 @@ export interface FileRoutesByTo {
   '/advanced/theme': typeof AdvancedThemeLazyRoute
   '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
   '/settings/app': typeof SettingsAppLazyRoute
+  '/settings/shelves': typeof SettingsShelvesLazyRoute
   '/settings/updates': typeof SettingsUpdatesLazyRoute
 }
 export interface FileRoutesById {
@@ -287,6 +297,7 @@ export interface FileRoutesById {
   '/advanced/theme': typeof AdvancedThemeLazyRoute
   '/extensions/$providerId': typeof ExtensionsProviderIdLazyRoute
   '/settings/app': typeof SettingsAppLazyRoute
+  '/settings/shelves': typeof SettingsShelvesLazyRoute
   '/settings/updates': typeof SettingsUpdatesLazyRoute
 }
 export interface FileRouteTypes {
@@ -318,6 +329,7 @@ export interface FileRouteTypes {
     | '/advanced/theme'
     | '/extensions/$providerId'
     | '/settings/app'
+    | '/settings/shelves'
     | '/settings/updates'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -347,6 +359,7 @@ export interface FileRouteTypes {
     | '/advanced/theme'
     | '/extensions/$providerId'
     | '/settings/app'
+    | '/settings/shelves'
     | '/settings/updates'
   id:
     | '__root__'
@@ -376,6 +389,7 @@ export interface FileRouteTypes {
     | '/advanced/theme'
     | '/extensions/$providerId'
     | '/settings/app'
+    | '/settings/shelves'
     | '/settings/updates'
   fileRoutesById: FileRoutesById
 }
@@ -577,6 +591,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsReaderRouteImport
       parentRoute: typeof SettingsLazyRoute
     }
+    '/settings/shelves': {
+      id: '/settings/shelves'
+      path: '/shelves'
+      fullPath: '/settings/shelves'
+      preLoaderRoute: typeof SettingsShelvesLazyRouteImport
+      parentRoute: typeof SettingsLazyRoute
+    }
     '/settings/updates': {
       id: '/settings/updates'
       path: '/updates'
@@ -627,12 +648,14 @@ const AdvancedLazyRouteWithChildren = AdvancedLazyRoute._addFileChildren(
 interface SettingsLazyRouteChildren {
   SettingsReaderRoute: typeof SettingsReaderRoute
   SettingsAppLazyRoute: typeof SettingsAppLazyRoute
+  SettingsShelvesLazyRoute: typeof SettingsShelvesLazyRoute
   SettingsUpdatesLazyRoute: typeof SettingsUpdatesLazyRoute
 }
 
 const SettingsLazyRouteChildren: SettingsLazyRouteChildren = {
   SettingsReaderRoute: SettingsReaderRoute,
   SettingsAppLazyRoute: SettingsAppLazyRoute,
+  SettingsShelvesLazyRoute: SettingsShelvesLazyRoute,
   SettingsUpdatesLazyRoute: SettingsUpdatesLazyRoute,
 }
 

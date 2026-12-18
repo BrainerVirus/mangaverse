@@ -377,10 +377,11 @@ test('Given active filters, When a view is saved, renamed, applied and deleted, 
     .getByRole('radio', { name: 'Kuro shelf', exact: true });
   await expect(reloadedChip).toBeVisible({ timeout: 20_000 });
   await reloadedChip.click();
-  await expect(page).toHaveURL(/q=Kuro/);
-  await expect(page.getByLabel('Search library')).toHaveValue('Kuro');
+  await expect(page).toHaveURL(/shelf=/);
+  await expect(page.getByLabel('Search library')).toHaveValue('');
   await expect(reloadedChip).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Clear shelf' })).toBeVisible();
 
   // Rename and delete live in the saved-views manager; deletion confirms in an alertdialog.
   await page.getByRole('button', { name: 'Manage saved views' }).click();
@@ -415,5 +416,114 @@ test('Given active filters, When a view is saved, renamed, applied and deleted, 
   await waitForPingQuiet(page);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('radiogroup', { name: 'Saved views' })).toHaveCount(0);
+});
+
+test('Given the Settings shelf editor, When a shelf is created, applied, edited, reloaded and deleted, Then membership updates live', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await addToLibrary(page);
+
+  // Set the title to Reading so the default shelf rule matches it.
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page.getByRole('menuitem', { name: 'Status: Reading' }).click();
+  await expect(page.getByText('Status set to Reading').first()).toBeVisible({ timeout: 10_000 });
+  await waitForPingQuiet(page);
+
+  // Reach the editor from the Settings hub and create a shelf with the default rule.
+  await page.goto('/settings');
+  await page.getByRole('button', { name: /Smart shelves/ }).click();
+  await expect(page).toHaveURL(/\/settings\/shelves$/);
+  await expect(page.getByRole('heading', { name: 'Smart shelves', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'New shelf' }).first().click();
+  const createDialog = page.getByRole('dialog', { name: 'New smart shelf' });
+  await expect(createDialog).toBeVisible();
+  await createDialog.getByLabel('View name').fill('Reading shelf');
+  await createDialog.getByRole('button', { name: 'Add rule' }).click();
+  await expect(createDialog.getByText('Matches 1 title')).toBeVisible();
+  await createDialog.getByRole('button', { name: 'Create shelf' }).click();
+  await expect(createDialog).toBeHidden();
+  await expect(page.getByText('Reading shelf')).toBeVisible();
+  await expect(page.getByText('All rules · 1 rule')).toBeVisible();
+
+  // The shelf persists in SQLite across a reload.
+  await waitForPingQuiet(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('Reading shelf')).toBeVisible({ timeout: 20_000 });
+
+  // Its chip filters the library live; editing the title moves it out of the shelf.
+  await page.goto('/library');
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
+  const chip = page
+    .getByRole('radiogroup', { name: 'Saved views' })
+    .getByRole('radio', { name: 'Reading shelf', exact: true });
+  await expect(chip).toBeVisible();
+  await chip.click();
+  await expect(page).toHaveURL(/shelf=/);
+  await expect(chip).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('[data-library-card]')).toHaveCount(1);
+
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page.getByRole('menuitem', { name: 'Status: Completed' }).click();
+  await expect(page.getByText('Status set to Completed').first()).toBeVisible({
+    timeout: 10_000,
+  });
+  await expect(page.locator('[data-library-card]')).toHaveCount(0);
+  await expect(page.getByText('No titles match “Reading shelf”')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear shelf' }).first().click();
+  await expect(page.locator('[data-library-card]')).toHaveCount(1);
+
+  // Edit the rule to Favorite in Settings; results update without re-saving the view.
+  await page.goto('/settings/shelves');
+  await expect(page.getByText('Reading shelf')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Edit Reading shelf' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit smart shelf' });
+  await editDialog.getByRole('combobox', { name: 'Rule 1 field' }).click();
+  await page.getByRole('option', { name: 'Favorite' }).click();
+  await editDialog.getByRole('button', { name: 'Save shelf' }).click();
+  await expect(editDialog).toBeHidden();
+  await waitForPingQuiet(page);
+
+  await page.goto('/library');
+  const editedChip = page
+    .getByRole('radiogroup', { name: 'Saved views' })
+    .getByRole('radio', { name: 'Reading shelf', exact: true });
+  await editedChip.click();
+  await expect(page.locator('[data-library-card]')).toHaveCount(0);
+  await expect(page.getByText('No titles match “Reading shelf”')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear shelf' }).first().click();
+  await expect(page.locator('[data-library-card]')).toHaveCount(1);
+  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page.getByRole('menuitem', { name: 'Favorite' }).click();
+  await expect(page.getByText('Added to favorites').first()).toBeVisible({ timeout: 10_000 });
+  await waitForPingQuiet(page);
+  await editedChip.click();
+  await expect(page.locator('[data-library-card]')).toHaveCount(1);
+
+  // The active shelf restores from the URL and still matches after reload.
+  await waitForPingQuiet(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
+  await expect(
+    page
+      .getByRole('radiogroup', { name: 'Saved views' })
+      .getByRole('radio', { name: 'Reading shelf', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
+
+  // Delete the shelf from Settings after a destructive confirmation.
+  await page.goto('/settings/shelves');
+  await page.getByRole('button', { name: 'Delete Reading shelf' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Delete “Reading shelf”?' });
+  await confirm.getByRole('button', { name: 'Delete shelf' }).click();
+  await expect(page.getByText('Reading shelf')).toHaveCount(0);
+  await waitForPingQuiet(page);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByText('No smart shelves yet')).toBeVisible({ timeout: 20_000 });
+
+  await page.goto('/library');
   await expect(page.getByRole('radiogroup', { name: 'Saved views' })).toHaveCount(0);
 });

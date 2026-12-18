@@ -102,6 +102,7 @@ const settingsRows = [
   ['Reader', '/settings/reader', 'Reader settings'],
   ['Theme', '/theme', 'Theme'],
   ['Updates', '/settings/updates', 'Updates'],
+  ['Smart shelves', '/settings/shelves', 'Smart shelves'],
   ['Extensions', '/extensions', 'Extensions'],
   ['Backup & restore', '/backup', 'Backup & Restore'],
   ['Storage', '/storage', 'Storage'],

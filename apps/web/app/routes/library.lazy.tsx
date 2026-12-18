@@ -20,19 +20,24 @@ import {
   type LibraryOrganizationAction,
 } from '@/features/library';
 import {
+  libraryShelfIdFromSearch,
   librarySearchFromViewState,
   libraryViewStateFromSearch,
 } from '../lib/library-route-search.js';
 import { MIGRATION_BATCH_LIMIT } from '@/features/migration/index.js';
+import { toLibraryViewId } from '@app/shared';
 import type {
   ChapterId,
   LibraryFilter,
+  LibrarySavedView,
+  LibraryShelfPredicate,
   LibraryViewId,
   LibraryViewState,
   MangaId,
   ProviderId,
 } from '@app/shared';
-import type { LibraryItem } from '@/features/library/types.js';
+import type { LibraryItem, LibraryPageData } from '@/features/library/types.js';
+import type { LibraryUpdateItem } from '@/features/library/update-queue.js';
 import type { LibraryOverviewData } from '@/features/library/fetch-library-overview.js';
 import {
   libraryOverviewQueryOptions,
@@ -106,6 +111,136 @@ function useOverviewFirstLoad(isPending: boolean): boolean {
  * from a title and a reload reopen the same list. A fresh history entry re-seeds
  * it; replacing the URL while the toolbar changes leaves this entry in place.
  */
+function resolveActiveShelf(
+  savedViews:
+    | readonly {
+        readonly id: LibraryViewId;
+        readonly predicate: LibraryShelfPredicate;
+      }[]
+    | undefined,
+  isPending: boolean,
+  shelfId: LibraryViewId | undefined,
+) {
+  const active = savedViews?.find((view) => view.id === shelfId);
+  return {
+    activeShelfId: active?.id,
+    shelfPending: shelfId !== undefined && isPending,
+    shelfPredicate: active?.predicate,
+  };
+}
+
+function libraryCategories(data: LibraryPageData | undefined) {
+  return data?.categories ?? [];
+}
+
+function libraryExplicitContent(
+  settings: { readonly settings: { readonly explicitContent: boolean } } | undefined,
+): boolean {
+  return settings?.settings.explicitContent ?? false;
+}
+
+function libraryOfflineIds(
+  data: LibraryPageData | undefined,
+  overview: LibraryOverviewData | undefined,
+) {
+  return libraryOfflineMangaIds(data?.items, overview);
+}
+
+function librarySavedViewList(
+  views: readonly LibrarySavedView[] | undefined,
+): readonly LibrarySavedView[] {
+  return views ?? [];
+}
+
+function libraryLoading(dbStatus: string, isLoading: boolean, shelfPending: boolean): boolean {
+  return dbStatus === 'loading' || isLoading || shelfPending;
+}
+
+function libraryErrored(dbStatus: string, isError: boolean): boolean {
+  return dbStatus === 'error' || isError;
+}
+
+function overviewProp(overview: LibraryOverviewData | undefined) {
+  return overview === undefined ? {} : { overview };
+}
+
+function loadMoreProp(hasMore: boolean, loadMore: () => Promise<void>) {
+  return hasMore ? { onLoadMore: loadMore } : {};
+}
+
+function retryProp(dbStatus: string, retry: () => void) {
+  return dbStatus === 'error' ? { onRetry: retry } : {};
+}
+
+function migrateSelectionSearch(selection: LibraryMigrationSelection) {
+  const { sourceProviderIds } = selection;
+  return {
+    ids: [...selection.mangaIds],
+    ...(sourceProviderIds.length === 0 ? {} : { sources: [...sourceProviderIds] }),
+  };
+}
+
+function organizeLibraryAction(input: {
+  readonly items: Parameters<typeof editEntriesOptimistically>[0] | null;
+  readonly action: LibraryOrganizationAction;
+  readonly mutateAsync: (action: LibraryOrganizationAction) => Promise<void>;
+  readonly queryClient: QueryClient;
+  readonly failureFeedback: Parameters<typeof feedback.onFailure>[1]['feedback'];
+}): Promise<void> {
+  const { items, action, queryClient } = input;
+  if (
+    items === null ||
+    (action.type !== 'set_entries_status' && action.type !== 'set_entries_favorite')
+  ) {
+    return input.mutateAsync(action);
+  }
+  const edit =
+    action.type === 'set_entries_status'
+      ? ({ field: 'status', value: action.status } as const)
+      : ({ field: 'favorite', value: action.favorite } as const);
+  return editEntriesOptimistically(items, action.entryIds, edit).then(
+    () => void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all }),
+    (error: unknown) => {
+      feedback.onFailure(error, {
+        source: 'library.organize',
+        feedback: input.failureFeedback,
+      });
+      throw error;
+    },
+  );
+}
+
+function buildSourceLabels(
+  providers: readonly { readonly id: string; readonly name: string }[] | undefined,
+): Record<string, string> {
+  const labels: Record<string, string> = {};
+  for (const provider of providers ?? []) labels[provider.id] = provider.name;
+  return labels;
+}
+
+function chooseAnotherSource(
+  item: LibraryUpdateItem,
+  open: (search: ReturnType<typeof chooseAnotherSourceSearch>) => void,
+): void {
+  if (item.providerId === undefined) return;
+  open(
+    chooseAnotherSourceSearch({
+      mangaId: String(item.mangaId),
+      providerId: String(item.providerId),
+    }),
+  );
+}
+
+function providerAlternateSource(
+  providers: Parameters<typeof providerHasAlternateSource>[0] | undefined,
+  providerId: ProviderId | undefined,
+): boolean {
+  return providerHasAlternateSource(
+    providers ?? [],
+    providerId === undefined ? undefined : String(providerId),
+  );
+}
+
 function LibraryRoute() {
   const search = Route.useSearch();
   const historyIndex = useRouterState({
@@ -116,6 +251,7 @@ function LibraryRoute() {
       <LibraryRouteContent
         key={historyIndex}
         initialViewState={libraryViewStateFromSearch(search)}
+        shelfId={libraryShelfIdFromSearch(search)}
       />
     </LocaleScope>
   );
@@ -123,8 +259,10 @@ function LibraryRoute() {
 
 function LibraryRouteContent({
   initialViewState,
+  shelfId,
 }: {
   readonly initialViewState: LibraryViewState;
+  readonly shelfId: LibraryViewId | undefined;
 }) {
   const { t } = useLingui();
   const navigate = useNavigate({ from: '/library' });
@@ -133,17 +271,21 @@ function LibraryRouteContent({
   const dbStatus = useLocalDbStatus();
   const retryDb = useLocalDbRetry();
   const [viewState, setViewState] = useState<LibraryViewState>(initialViewState);
-  const updateViewState = useCallback(
-    (next: LibraryViewState) => {
+  const updateRouteState = useCallback(
+    (next: LibraryViewState, nextShelfId: LibraryViewId | undefined) => {
       setViewState(next);
       // One history entry: Back restores the list instead of each filter step.
       void navigate({
-        search: librarySearchFromViewState(next),
+        search: librarySearchFromViewState(next, nextShelfId),
         replace: true,
         resetScroll: false,
       });
     },
     [navigate],
+  );
+  const updateViewState = useCallback(
+    (next: LibraryViewState) => updateRouteState(next, shelfId),
+    [shelfId, updateRouteState],
   );
   const organizeMutation = useMutation(createLibraryOrganizationMutationOptions(db, queryClient));
 
@@ -165,33 +307,37 @@ function LibraryRouteContent({
   );
   const migrateSelection = useCallback(
     (selection: LibraryMigrationSelection) => {
-      void navigate({
-        to: '/migration',
-        search: {
-          ids: [...selection.mangaIds],
-          ...(selection.sourceProviderIds.length === 0
-            ? {}
-            : { sources: [...selection.sourceProviderIds] }),
-        },
-      });
+      void navigate({ to: '/migration', search: migrateSelectionSearch(selection) });
     },
     [navigate],
   );
 
   const dbReady = dbStatus === 'ready' && db !== null;
+  const savedViews = useQuery({
+    queryKey: libraryQueryKeys.savedViews(),
+    queryFn: () => fetchLibrarySavedViews(db!),
+    enabled: dbReady,
+    staleTime: 0,
+  });
+  const { activeShelfId, shelfPending, shelfPredicate } = resolveActiveShelf(
+    savedViews.data,
+    savedViews.isPending,
+    shelfId,
+  );
   const { data, isLoading, isError, items, hasMore, loadMore } = useLibraryList(
     dbReady ? db : null,
     viewState,
     subscribeToLocalChanges,
+    shelfPredicate,
   );
   const overview = useQuery({
-    ...libraryOverviewQueryOptions(db!, viewState.filter),
+    ...libraryOverviewQueryOptions(db!, viewState.filter, shelfPredicate),
     enabled: dbReady,
   });
   const isOverviewLoading = useOverviewFirstLoad(overview.isPending);
   const offlineMangaIds = useMemo(
-    () => libraryOfflineMangaIds(data?.items, overview.data),
-    [data?.items, overview.data],
+    () => libraryOfflineIds(data, overview.data),
+    [data, overview.data],
   );
   const offlineQuery = useQuery({
     queryKey: libraryQueryKeys.offlineSummaries(offlineMangaIds),
@@ -206,24 +352,14 @@ function LibraryRouteContent({
     ...appSettingsQueryOptions(db!),
     enabled: dbReady,
   });
-  const explicitContent = appSettings.data?.settings.explicitContent ?? false;
+  const explicitContent = libraryExplicitContent(appSettings.data);
   const providerInfo = useQuery({
     queryKey: extensionsQueryKeys.ui(),
     queryFn: () => fetchProviderUiInfo(db!),
     enabled: dbReady,
   });
-  const sourceLabels = useMemo(() => {
-    const labels: Record<string, string> = {};
-    for (const provider of providerInfo.data ?? []) labels[provider.id] = provider.name;
-    return labels;
-  }, [providerInfo.data]);
+  const sourceLabels = useMemo(() => buildSourceLabels(providerInfo.data), [providerInfo.data]);
 
-  const savedViews = useQuery({
-    queryKey: libraryQueryKeys.savedViews(),
-    queryFn: () => fetchLibrarySavedViews(db!),
-    enabled: dbReady,
-    staleTime: 0,
-  });
   const runSavedView = (command: SavedViewCommand): Promise<void> =>
     runSavedViewCommand(db, queryClient, command);
   const updateCheck = useLibraryUpdateCheck({
@@ -236,35 +372,21 @@ function LibraryRouteContent({
    * Status and favorite edits apply to the list at once and roll back if the host refuses them;
    * every other action still runs through its Query mutation.
    */
-  const organize = (action: LibraryOrganizationAction): Promise<void> => {
-    if (
-      items === null ||
-      (action.type !== 'set_entries_status' && action.type !== 'set_entries_favorite')
-    ) {
-      return organizeMutation.mutateAsync(action);
-    }
-    const edit =
-      action.type === 'set_entries_status'
-        ? ({ field: 'status', value: action.status } as const)
-        : ({ field: 'favorite', value: action.favorite } as const);
-    return editEntriesOptimistically(items, action.entryIds, edit).then(
-      () => void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all }),
-      (error: unknown) => {
-        feedback.onFailure(error, {
-          source: 'library.organize',
-          feedback: saveFeedback(
-            t({ id: 'library.updateError', message: 'Could not update your library.' }),
-          ).feedback,
-        });
-        throw error;
-      },
-    );
-  };
+  const organize = (action: LibraryOrganizationAction): Promise<void> =>
+    organizeLibraryAction({
+      items,
+      action,
+      mutateAsync: organizeMutation.mutateAsync,
+      queryClient,
+      failureFeedback: saveFeedback(
+        t({ id: 'library.updateError', message: 'Could not update your library.' }),
+      ).feedback,
+    });
 
   const cardActions = useMangaCardActions({
     db,
     queryClient,
-    categories: data?.categories ?? [],
+    categories: libraryCategories(data),
     onOrganize: (action) => organize(action),
   });
 
@@ -272,8 +394,8 @@ function LibraryRouteContent({
     <>
       <LibraryPage
         data={data}
-        isLoading={dbStatus === 'loading' || isLoading}
-        isError={dbStatus === 'error' || isError}
+        isLoading={libraryLoading(dbStatus, isLoading, shelfPending)}
+        isError={libraryErrored(dbStatus, isError)}
         viewState={viewState}
         onViewStateChange={updateViewState}
         onOpenManga={openManga}
@@ -281,7 +403,7 @@ function LibraryRouteContent({
         onOpenActivity={() => void navigate({ to: '/library/activity' })}
         onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
         onOpenChapter={openChapter}
-        {...(overview.data === undefined ? {} : { overview: overview.data })}
+        {...overviewProp(overview.data)}
         offlineByManga={offlineQuery.data}
         isOverviewLoading={isOverviewLoading}
         updates={{
@@ -293,24 +415,14 @@ function LibraryRouteContent({
           onClearReport: () => void updateCheck.clearReport(),
           onOpenUpdates: () => void navigate({ to: '/library/updates' }),
         }}
-        onChooseAnotherSource={(item) => {
-          if (item.providerId === undefined) return;
-          void navigate({
-            to: '/migration',
-            search: chooseAnotherSourceSearch({
-              mangaId: String(item.mangaId),
-              providerId: String(item.providerId),
-            }),
-          });
-        }}
+        onChooseAnotherSource={(item) =>
+          chooseAnotherSource(item, (search) => void navigate({ to: '/migration', search }))
+        }
         canChooseAnotherSource={(providerId: ProviderId | undefined) =>
-          providerHasAlternateSource(
-            providerInfo.data ?? [],
-            providerId === undefined ? undefined : String(providerId),
-          )
+          providerAlternateSource(providerInfo.data, providerId)
         }
         onManageProviders={() => void navigate({ to: '/extensions' })}
-        {...(hasMore ? { onLoadMore: loadMore } : {})}
+        {...loadMoreProp(hasMore, loadMore)}
         onOrganize={(action) => organize(action)}
         onMigrate={migrateSelection}
         migrationBatchLimit={MIGRATION_BATCH_LIMIT}
@@ -322,12 +434,17 @@ function LibraryRouteContent({
             sourceLabels={sourceLabels}
           />
         }
-        savedViews={savedViews.data ?? []}
+        savedViews={librarySavedViewList(savedViews.data)}
+        activeShelfId={activeShelfId}
+        onSelectShelf={(view) =>
+          updateRouteState({ ...viewState, filter: {} }, toLibraryViewId(view.id))
+        }
+        onClearShelf={() => updateRouteState(viewState, undefined)}
         onCreateSavedView={(input) => runSavedView({ type: 'create', input })}
         onRenameSavedView={(id, name) => runSavedView({ type: 'rename', id, name })}
         onDeleteSavedView={(id) => runSavedView({ type: 'delete', id })}
         onBrowse={() => void navigate({ to: '/extensions' })}
-        {...(dbStatus === 'error' ? { onRetry: retryDb } : {})}
+        {...retryProp(dbStatus, retryDb)}
       />
       {cardActions.dialogs}
     </>

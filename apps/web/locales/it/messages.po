@@ -6158,6 +6158,7 @@ msgstr "Salvato"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "Salvataggio…"
@@ -6998,6 +6999,7 @@ msgstr "Impossibile eliminare la vista."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.deletePending"
 msgstr "Eliminazione…"
 
@@ -7015,6 +7017,7 @@ msgstr "Ancora nessuna vista salvata."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/shelf-editor-draft.ts
 msgid "library.savedViews.emptyName"
 msgstr "Il nome della vista non può essere vuoto."
 
@@ -7045,6 +7048,7 @@ msgstr "Le viste salvate filtrano la tua libreria con una combinazione salvata d
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.nameLabel"
 msgstr "Nome della vista"
 
@@ -7140,6 +7144,333 @@ msgstr "Imposta stato..."
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.setStatusSelected"
 msgstr "Imposta lo stato per i selezionati"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.addRule"
+msgstr "Aggiungi regola"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.allTitles"
+msgstr "Tutti i titoli della biblioteca"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.shelves.clear"
+msgstr "Svuota scaffale"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.create"
+msgstr "Crea scaffale"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.createTitle"
+msgstr "Nuovo scaffale intelligente"
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteAria"
+msgstr "Elimina {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteConfirm"
+msgstr "Elimina scaffale"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteDescription"
+msgstr "Questo rimuove lo scaffale intelligente da questo dispositivo. I titoli della tua biblioteca restano dove sono."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteError"
+msgstr "Impossibile eliminare lo scaffale."
+
+#. Shelf name between curly quotes; removes the shelf.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteTitle"
+msgstr "Eliminare “{0}”?"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.description"
+msgstr "Scaffali della biblioteca basati su regole che si aggiornano automaticamente quando la biblioteca cambia. Restano su questo dispositivo e sono inclusi nei backup."
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editAria"
+msgstr "Modifica {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editorDescription"
+msgstr "I titoli entrano automaticamente in uno scaffale intelligente quando corrispondono alle sue regole. Gli scaffali restano su questo dispositivo e sono inclusi nei backup."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editTitle"
+msgstr "Modifica scaffale intelligente"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyDescription"
+msgstr "I titoli entrano in questo scaffale automaticamente quando corrispondono alle sue regole."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListDescription"
+msgstr "Crea uno scaffale per raggruppare i titoli con regole come capitoli non letti o preferiti."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListTitle"
+msgstr "Ancora nessuno scaffale intelligente"
+
+#. Smart shelf name between curly quotes.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyTitle"
+msgstr "Nessun titolo corrisponde a “{activeShelfName}”"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteFalse"
+msgstr "Non preferito"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteTrue"
+msgstr "Preferito"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.category"
+msgstr "Categoria"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.favorite"
+msgstr "Preferito"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.progress"
+msgstr "Avanzamento lettura"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.provider"
+msgstr "Fornitore"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.query"
+msgstr "Testo del titolo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.status"
+msgstr "Stato"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.unreadCount"
+msgstr "Capitoli non letti"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.listTitle"
+msgstr "I tuoi scaffali"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadError"
+msgstr "Impossibile caricare gli scaffali intelligenti"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadErrorMessage"
+msgstr "Impossibile caricare i dati locali degli scaffali. Riprova tra un momento."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAll"
+msgstr "Tutte le regole"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAny"
+msgstr "Qualsiasi regola"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchLabel"
+msgstr "Corrispondenza regole"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.namePlaceholder"
+msgstr "Preferiti non letti…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.nameTooLong"
+msgstr "Il nome della vista può contenere al massimo 64 caratteri."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.new"
+msgstr "Nuovo scaffale"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noCategories"
+msgstr "Ancora nessuna categoria della biblioteca."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noProviders"
+msgstr "Ancora nessun fornitore nella tua biblioteca."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.noRules"
+msgstr "Ancora nessuna regola. Questo scaffale include tutti i titoli della biblioteca."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.gte"
+msgstr "Almeno"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.in"
+msgstr "È uno tra"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.lte"
+msgstr "Al massimo"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.notIn"
+msgstr "Non è nessuno tra"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewCount"
+msgstr "{count, plural, one {Corrisponde a # titolo} other {Corrispondono a # titoli}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewError"
+msgstr "Impossibile contare le corrispondenze."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewLoading"
+msgstr "Conteggio delle corrispondenze…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.queryPlaceholder"
+msgstr "Testo del titolo da trovare"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.removeRuleAria"
+msgstr "Rimuovi regola {ruleNumber}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.ruleCount"
+msgstr "{ruleCount, plural, one {# regola} other {# regole}}"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleFieldAria"
+msgstr "Campo della regola {ruleNumber}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleInvalid"
+msgstr "Controlla le regole dello scaffale e riprova."
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleOperatorAria"
+msgstr "Operatore della regola {ruleNumber}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleProgressInvalid"
+msgstr "Inserisci una percentuale intera da 0 a 100."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleQueryRequired"
+msgstr "Inserisci il testo da cercare nel titolo."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleUnreadInvalid"
+msgstr "Inserisci un numero intero di capitoli non letti."
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValueAria"
+msgstr "Valore della regola {ruleNumber}"
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValuesAria"
+msgstr "Valori della regola {ruleNumber}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleValuesRequired"
+msgstr "Scegli almeno un’opzione per questa regola."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.save"
+msgstr "Salva scaffale"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.saveError"
+msgstr "Impossibile salvare lo scaffale."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitChapters"
+msgstr "capitoli"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitPercent"
+msgstr "%"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -10783,6 +11114,17 @@ msgid "settings.nav.row"
 msgstr "{label}, {value}"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelves"
+msgstr "Scaffali intelligenti"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelvesHint"
+msgstr "Scaffali della biblioteca basati su regole"
+
+#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.storage"
 msgstr "Stoccaggio"
@@ -11913,6 +12255,7 @@ msgstr "Conto"
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx

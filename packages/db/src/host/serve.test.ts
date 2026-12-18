@@ -19,6 +19,7 @@ import {
 } from '../routed.gen.js';
 import { NATIVE_PRAGMAS, openNativeDatabase } from './open-native.js';
 import { createDataHost, type DataHost } from './serve.js';
+import { PROCEDURE_INPUTS } from './procedures.js';
 
 interface Connected {
   readonly host: DataHost;
@@ -162,6 +163,63 @@ describe('data host', () => {
     expect(wrongType.code).toBe(DATA_HOST_ERROR.invalidInput);
     // Nothing ran: the store is still empty.
     expect(await listLibraryCategories(db)).toEqual([]);
+  });
+
+  it('validates smart shelf predicates with the shared grammar before a procedure runs', async () => {
+    const { client } = await opened();
+    const base = { version: 2, match: 'all', rules: [] };
+    const invalid = [
+      { ...base, rules: [{ field: 'query', op: 'contains', value: '   ' }] },
+      { ...base, rules: [{ field: 'progress', op: 'gte', value: 101 }] },
+      { ...base, rules: [{ field: 'unreadCount', op: 'lte', value: -1 }] },
+      { ...base, rules: [{ field: 'progress', op: 'gte', value: 49.5 }] },
+      { ...base, rules: [{ field: 'unreadCount', op: 'lte', value: 2.5 }] },
+      { ...base, rules: [{ field: 'favorite', op: 'is', value: true, extra: true }] },
+      { ...base, extra: true },
+    ];
+    for (const predicate of invalid) {
+      const error = await rejection(client.handle.call('listLibraryEntries', [{ predicate }]));
+      expect(error.code).toBe(DATA_HOST_ERROR.invalidInput);
+      expect(error).toBeInstanceOf(DataHostError);
+    }
+    const valid = await client.handle.call('listLibraryEntries', [
+      {
+        predicate: {
+          version: 2,
+          match: 'any',
+          rules: [
+            { field: 'query', op: 'contains', value: 'alpha' },
+            { field: 'status', op: 'in', values: ['reading'] },
+            { field: 'favorite', op: 'is', value: true },
+            { field: 'progress', op: 'gte', value: 100 },
+            { field: 'unreadCount', op: 'lte', value: 0 },
+          ],
+        },
+      },
+    ]);
+    expect(valid).toEqual([]);
+    const page = await client.handle.call('listLibraryEntryPage', [{ predicate: base, limit: 10 }]);
+    expect(page).toEqual({ items: [], total: 0 });
+  });
+
+  it('reports a shared-grammar predicate issue at its single clean field path', () => {
+    const parsed = PROCEDURE_INPUTS.listLibraryEntries.safeParse([
+      {
+        predicate: {
+          version: 2,
+          match: 'all',
+          rules: [{ field: 'progress', op: 'gte', value: 101 }],
+        },
+      },
+    ]);
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(parsed.error.issues.map((issue) => issue.path)).toEqual([
+      [0, 'predicate', 'rules', 0, 'value'],
+    ]);
+    expect(parsed.error.issues[0]?.message).toBe(
+      'Smart shelf progress value must be a whole number from 0 to 100.',
+    );
   });
 
   it('validates decoded page sizes before they reach chapter_pages', async () => {

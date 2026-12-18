@@ -6158,6 +6158,7 @@ msgstr "저장됨"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "저장 중…"
@@ -6998,6 +6999,7 @@ msgstr "보기를 삭제할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.deletePending"
 msgstr "삭제 중…"
 
@@ -7015,6 +7017,7 @@ msgstr "저장된 보기가 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/shelf-editor-draft.ts
 msgid "library.savedViews.emptyName"
 msgstr "보기 이름은 비워 둘 수 없습니다."
 
@@ -7045,6 +7048,7 @@ msgstr "저장된 보기는 저장한 필터 조합으로 라이브러리를 필
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.nameLabel"
 msgstr "보기 이름"
 
@@ -7140,6 +7144,333 @@ msgstr "상태 설정…"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.setStatusSelected"
 msgstr "선택 항목 상태 설정"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.addRule"
+msgstr "규칙 추가"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.allTitles"
+msgstr "라이브러리의 모든 작품"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.shelves.clear"
+msgstr "선반 지우기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.create"
+msgstr "선반 만들기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.createTitle"
+msgstr "새 스마트 선반"
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteAria"
+msgstr "{0} 삭제"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteConfirm"
+msgstr "선반 삭제"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteDescription"
+msgstr "이 기기에서 스마트 선반을 제거합니다. 라이브러리의 작품은 그대로 유지됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteError"
+msgstr "선반을 삭제하지 못했습니다."
+
+#. Shelf name between curly quotes; removes the shelf.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteTitle"
+msgstr "“{0}”을(를) 삭제할까요?"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.description"
+msgstr "라이브러리 변경에 따라 자동으로 업데이트되는 규칙 기반 선반입니다. 이 기기에 저장되며 백업에도 포함됩니다."
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editAria"
+msgstr "{0} 편집"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editorDescription"
+msgstr "작품이 규칙과 일치하면 스마트 선반에 자동으로 추가됩니다. 선반은 이 기기에 저장되며 백업에도 포함됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editTitle"
+msgstr "스마트 선반 편집"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyDescription"
+msgstr "작품이 규칙과 일치하면 이 선반에 자동으로 추가됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListDescription"
+msgstr "읽지 않은 화나 즐겨찾기 같은 규칙으로 작품을 묶을 선반을 만드세요."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListTitle"
+msgstr "아직 스마트 선반이 없습니다"
+
+#. Smart shelf name between curly quotes.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyTitle"
+msgstr "“{activeShelfName}”과 일치하는 작품이 없습니다"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteFalse"
+msgstr "즐겨찾기 아님"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteTrue"
+msgstr "즐겨찾기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.category"
+msgstr "카테고리"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.favorite"
+msgstr "즐겨찾기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.progress"
+msgstr "읽기 진행률"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.provider"
+msgstr "제공자"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.query"
+msgstr "제목 텍스트"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.status"
+msgstr "상태"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.unreadCount"
+msgstr "읽지 않은 화"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.listTitle"
+msgstr "내 선반"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadError"
+msgstr "스마트 선반을 불러오지 못했습니다"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadErrorMessage"
+msgstr "로컬 선반 데이터를 불러오지 못했습니다. 잠시 후 다시 시도하세요."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAll"
+msgstr "모든 규칙"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAny"
+msgstr "규칙 중 하나"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchLabel"
+msgstr "규칙 일치"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.namePlaceholder"
+msgstr "읽지 않은 즐겨찾기…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.nameTooLong"
+msgstr "보기 이름은 최대 64자까지 입력할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.new"
+msgstr "새 선반"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noCategories"
+msgstr "아직 라이브러리 카테고리가 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noProviders"
+msgstr "아직 라이브러리에 제공자가 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.noRules"
+msgstr "아직 규칙이 없습니다. 이 선반에는 라이브러리의 모든 작품이 포함됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.gte"
+msgstr "이상"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.in"
+msgstr "다음 중 하나"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.lte"
+msgstr "이하"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.notIn"
+msgstr "다음 중 어느 것도 아님"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewCount"
+msgstr "{count, plural, one {#개 작품 일치} other {#개 작품 일치}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewError"
+msgstr "일치 항목 수를 셀 수 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewLoading"
+msgstr "일치 항목 계산 중…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.queryPlaceholder"
+msgstr "일치시킬 제목 텍스트"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.removeRuleAria"
+msgstr "규칙 {ruleNumber} 제거"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.ruleCount"
+msgstr "{ruleCount, plural, one {#개 규칙} other {#개 규칙}}"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleFieldAria"
+msgstr "규칙 {ruleNumber} 필드"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleInvalid"
+msgstr "선반 규칙을 확인한 후 다시 시도하세요."
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleOperatorAria"
+msgstr "규칙 {ruleNumber} 연산자"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleProgressInvalid"
+msgstr "0에서 100 사이의 정수 백분율을 입력하세요."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleQueryRequired"
+msgstr "제목에서 일치시킬 텍스트를 입력하세요."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleUnreadInvalid"
+msgstr "읽지 않은 화의 정수를 입력하세요."
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValueAria"
+msgstr "규칙 {ruleNumber} 값"
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValuesAria"
+msgstr "규칙 {ruleNumber} 값"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleValuesRequired"
+msgstr "이 규칙에 대해 하나 이상의 옵션을 선택하세요."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.save"
+msgstr "선반 저장"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.saveError"
+msgstr "선반을 저장하지 못했습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitChapters"
+msgstr "화"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitPercent"
+msgstr "%"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -10783,6 +11114,17 @@ msgid "settings.nav.row"
 msgstr "{label}, {value}"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelves"
+msgstr "스마트 선반"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelvesHint"
+msgstr "규칙 기반 라이브러리 선반"
+
+#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.storage"
 msgstr "저장공간"
@@ -11913,6 +12255,7 @@ msgstr "계정"
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx

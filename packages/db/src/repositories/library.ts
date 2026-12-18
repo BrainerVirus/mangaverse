@@ -20,6 +20,7 @@ import {
   type LibraryEntry,
   type LibraryEntryId,
   type LibraryFilter,
+  type LibraryShelfPredicate,
   type LibrarySort,
   type LibrarySortKey,
   type LibraryStatus,
@@ -221,6 +222,8 @@ export interface LibraryEntryPage {
 
 export interface LibraryEntryPageQuery {
   readonly filter?: LibraryFilter;
+  /** Optional smart-shelf predicate ANDed with the manual filter. */
+  readonly predicate?: LibraryShelfPredicate;
   readonly sort?: LibrarySort;
   /**
    * Narrows the page and its total to these titles, on top of the filter: a window reads the
@@ -306,7 +309,7 @@ function libraryEntryOrder(sort: LibrarySort | undefined): SQL[] {
 }
 
 function libraryEntryPageWhere(query: LibraryEntryPageQuery): SQL | undefined {
-  const filter = libraryEntryFilter(query.filter);
+  const filter = libraryEntryFilter(query.filter, query.predicate);
   return query.entryIds === undefined ? filter : and(filter, libraryEntryIdFilter(query.entryIds));
 }
 
@@ -378,10 +381,15 @@ export async function listLibraryEntryPage(
  */
 export async function listLibraryEntries(
   db: AppDrizzleDb,
-  options?: { readonly filter?: LibraryFilter; readonly sort?: LibrarySort },
+  options?: {
+    readonly filter?: LibraryFilter;
+    readonly predicate?: LibraryShelfPredicate;
+    readonly sort?: LibrarySort;
+  },
 ): Promise<LibraryEntry[]> {
   const page = await listLibraryEntryPage(db, {
     ...(options?.filter === undefined ? {} : { filter: options.filter }),
+    ...(options?.predicate === undefined ? {} : { predicate: options.predicate }),
     ...(options?.sort === undefined ? {} : { sort: options.sort }),
     limit: UNBOUNDED_PAGE,
   });
@@ -422,6 +430,8 @@ export async function listRecentlyReadLibraryEntries(
 
 export interface LibraryOverviewQuery {
   readonly filter?: LibraryFilter;
+  /** Optional smart-shelf predicate ANDed with the manual filter. */
+  readonly predicate?: LibraryShelfPredicate;
   /** Top N only: the overview must never read every title's chapters. */
   readonly limit: number;
 }
@@ -508,7 +518,7 @@ export async function listLibraryContinueReading(
     .leftJoin(mangaIdentities, libraryIdentityJoin)
     .where(
       and(
-        libraryEntryFilter(query.filter),
+        libraryEntryFilter(query.filter, query.predicate),
         sql`${libraryEntries.lastReadChapterId} IS NOT NULL
           AND ${libraryEntries.lastReadChapterId} != ''`,
       ),
@@ -557,7 +567,7 @@ export async function listLibraryRecentlyUpdated(
     .leftJoin(lastRead, eq(lastRead.id, libraryEntries.lastReadChapterId))
     .where(
       and(
-        libraryEntryFilter(query.filter),
+        libraryEntryFilter(query.filter, query.predicate),
         sql`${hasUnreadChapterSql()}`,
         sql`${latest.id} IS NOT NULL`,
         sql`NOT (
@@ -625,7 +635,7 @@ export async function listProviderAffectedTitles(
       limit 1),
     (select first_mapping.id from manga_provider_mappings first_mapping
       where first_mapping.manga_id = ${libraryEntries.mangaId}
-      order by first_mapping.id asc
+      order by first_mapping.rowid asc
       limit 1)
   )`;
   const rows = db

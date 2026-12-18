@@ -37,4 +37,5 @@ export {
   setLibraryEntryCategories,
   setLibraryEntryFavorite,
   updateLibraryCategory,
+  updateLibraryView,
 } from '@app/db';

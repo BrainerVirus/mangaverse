@@ -103,8 +103,12 @@ export interface LibraryPageProps {
   canChooseAnotherSource?: ((providerId: ProviderId | undefined) => boolean) | undefined;
   /** Opens Extensions to install or enable another provider. */
   onManageProviders?: (() => void) | undefined;
-  /** Saved local-only library views shown as chips in the category row. */
+  /** Saved local-only library shelves shown as chips in the category row. */
   savedViews?: readonly LibrarySavedView[];
+  /** The active live shelf id and its chip/clear handlers. */
+  activeShelfId?: LibraryViewId | undefined;
+  onSelectShelf?: (view: LibrarySavedView) => void;
+  onClearShelf?: () => void;
   onCreateSavedView?: (input: {
     readonly name: string;
     readonly filter: LibraryFilter;
@@ -238,9 +242,12 @@ interface LibraryStatusProps {
   isError: boolean;
   itemCount: number;
   filtersActive: boolean;
+  manualFiltersActive: boolean;
+  activeShelfName: string | undefined;
   onBrowse?: (() => void) | undefined;
   onRetry?: (() => void) | undefined;
   onClearFilters: () => void;
+  onClearShelf?: (() => void) | undefined;
 }
 
 function LibraryStatus({
@@ -250,9 +257,12 @@ function LibraryStatus({
   isError,
   itemCount,
   filtersActive,
+  manualFiltersActive,
+  activeShelfName,
   onBrowse,
   onRetry,
   onClearFilters,
+  onClearShelf,
 }: LibraryStatusProps) {
   const { t } = useLingui();
   // An empty-library message before the rows have loaded would be premature.
@@ -270,6 +280,30 @@ function LibraryStatus({
     );
   }
   if (itemCount > 0) return null;
+  if (activeShelfName !== undefined && !manualFiltersActive) {
+    return (
+      <EmptyState
+        type="no-results"
+        title={t({
+          id: 'library.shelves.emptyTitle',
+          comment: 'Smart shelf name between curly quotes.',
+          message: `No titles match “${activeShelfName}”`,
+        })}
+        description={t({
+          id: 'library.shelves.emptyDescription',
+          message: 'Titles join this shelf automatically when they match its rules.',
+        })}
+        {...(onClearShelf === undefined
+          ? {}
+          : {
+              action: {
+                label: t({ id: 'library.shelves.clear', message: 'Clear shelf' }),
+                onClick: onClearShelf,
+              },
+            })}
+      />
+    );
+  }
   if (filtersActive) {
     return (
       <EmptyState
@@ -413,6 +447,9 @@ interface LibraryToolbarRegionProps {
   readonly onOrganize?: ((action: LibraryOrganizationAction) => Promise<void>) | undefined;
   readonly sourceLabels?: Readonly<Record<string, string>> | undefined;
   readonly savedViews: readonly LibrarySavedView[];
+  readonly activeShelfId: LibraryViewId | undefined;
+  readonly onSelectShelf: ((view: LibrarySavedView) => void) | undefined;
+  readonly onClearShelf: (() => void) | undefined;
   readonly onCreateSavedView:
     | ((input: { readonly name: string; readonly filter: LibraryFilter }) => Promise<void>)
     | undefined;
@@ -436,6 +473,9 @@ function LibraryToolbarRegion({
   onOrganize,
   sourceLabels,
   savedViews,
+  activeShelfId,
+  onSelectShelf,
+  onClearShelf,
   onCreateSavedView,
   onRenameSavedView,
   onDeleteSavedView,
@@ -452,6 +492,9 @@ function LibraryToolbarRegion({
       {...(onOrganize === undefined ? {} : { onOrganize })}
       {...(sourceLabels === undefined ? {} : { providerLabels: sourceLabels })}
       savedViews={savedViews}
+      activeShelfId={activeShelfId}
+      {...(onSelectShelf === undefined ? {} : { onSelectShelf })}
+      {...(onClearShelf === undefined ? {} : { onClearShelf })}
       {...(onCreateSavedView === undefined ? {} : { onCreateSavedView })}
       {...(onRenameSavedView === undefined ? {} : { onRenameSavedView })}
       {...(onDeleteSavedView === undefined ? {} : { onDeleteSavedView })}
@@ -604,6 +647,57 @@ function LibraryCollection({
   );
 }
 
+function LibraryPageHeading({
+  isLoading,
+  itemCount,
+  selectionMode,
+  onOpenUpdates,
+  onOpenActivity,
+  onToggleSelection,
+}: {
+  readonly isLoading: boolean;
+  readonly itemCount: number;
+  readonly selectionMode: boolean;
+  readonly onOpenUpdates: (() => void) | undefined;
+  readonly onOpenActivity: (() => void) | undefined;
+  readonly onToggleSelection: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <PageHeader
+      title={t({ id: 'library.title', message: 'Library' })}
+      description={t({
+        id: 'library.description',
+        message: 'Your saved manga, comics, and webtoons',
+      })}
+      {...(isLoading
+        ? {}
+        : {
+            count: itemCount,
+            countLabel: t({
+              id: 'library.countLabel',
+              comment: 'Unit beside the library title total.',
+              message: plural(itemCount, { one: 'title', other: 'titles' }),
+            }),
+          })}
+      {...(!selectionMode &&
+      (itemCount > 0 || isLoading || onOpenActivity !== undefined || onOpenUpdates !== undefined)
+        ? {
+            actions: (
+              <LibraryHeaderActions
+                showSelect={itemCount > 0 || isLoading}
+                onOpenUpdates={onOpenUpdates}
+                onOpenActivity={onOpenActivity}
+                onToggleSelection={onToggleSelection}
+                selectDisabled={itemCount === 0}
+              />
+            ),
+          }
+        : {})}
+    />
+  );
+}
+
 export function LibraryPage(props: LibraryPageProps) {
   return (
     <LocaleScope>
@@ -638,6 +732,9 @@ function LocalizedLibraryPage({
   canChooseAnotherSource,
   onManageProviders,
   savedViews = EMPTY_SAVED_VIEWS,
+  activeShelfId,
+  onSelectShelf,
+  onClearShelf,
   onCreateSavedView,
   onRenameSavedView,
   onDeleteSavedView,
@@ -648,7 +745,9 @@ function LocalizedLibraryPage({
   const regionLoading = isRegionLoading({ isLoading, isError, isOverviewLoading, itemCount });
   // The collection settles in where its skeleton stood (m11); the header never moves.
   const revealRef = useSkeletonReveal(regionLoading);
-  const filtersActive = hasLibraryFilters(viewState.filter);
+  const manualFiltersActive = hasLibraryFilters(viewState.filter);
+  const activeShelf = savedViews.find((view) => view.id === activeShelfId);
+  const filtersActive = manualFiltersActive || activeShelf !== undefined;
   const selection = useLibrarySelection(items);
   const [migrationError, setMigrationError] = useState<LibraryMigrationOverflow | null>(null);
   const { clearSelection: clearSelectedIds } = selection;
@@ -688,39 +787,13 @@ function LocalizedLibraryPage({
           aria-label={t({ id: 'library.title', message: 'Library' })}
           className="flex min-w-0 flex-1 flex-col gap-6"
         >
-          <PageHeader
-            title={t({ id: 'library.title', message: 'Library' })}
-            description={t({
-              id: 'library.description',
-              message: 'Your saved manga, comics, and webtoons',
-            })}
-            {...(isLoading
-              ? {}
-              : {
-                  count: itemCount,
-                  countLabel: t({
-                    id: 'library.countLabel',
-                    comment: 'Unit beside the library title total.',
-                    message: plural(itemCount, { one: 'title', other: 'titles' }),
-                  }),
-                })}
-            {...(!selection.selectionMode &&
-            (itemCount > 0 ||
-              isLoading ||
-              onOpenActivity !== undefined ||
-              onOpenUpdates !== undefined)
-              ? {
-                  actions: (
-                    <LibraryHeaderActions
-                      showSelect={itemCount > 0 || isLoading}
-                      onOpenUpdates={onOpenUpdates}
-                      onOpenActivity={onOpenActivity}
-                      onToggleSelection={toggleSelectionMode}
-                      selectDisabled={itemCount === 0}
-                    />
-                  ),
-                }
-              : {})}
+          <LibraryPageHeading
+            isLoading={isLoading}
+            itemCount={itemCount}
+            selectionMode={selection.selectionMode}
+            onOpenUpdates={onOpenUpdates}
+            onOpenActivity={onOpenActivity}
+            onToggleSelection={toggleSelectionMode}
           />
 
           <LibraryToolbarRegion
@@ -735,6 +808,9 @@ function LocalizedLibraryPage({
             {...(onOrganize === undefined ? {} : { onOrganize })}
             {...(sourceLabels === undefined ? {} : { sourceLabels })}
             savedViews={savedViews}
+            activeShelfId={activeShelfId}
+            onSelectShelf={onSelectShelf}
+            onClearShelf={onClearShelf}
             onCreateSavedView={onCreateSavedView}
             onRenameSavedView={onRenameSavedView}
             onDeleteSavedView={onDeleteSavedView}
@@ -747,9 +823,12 @@ function LocalizedLibraryPage({
             isError={isError}
             itemCount={itemCount}
             filtersActive={filtersActive}
+            manualFiltersActive={manualFiltersActive}
+            activeShelfName={activeShelf?.name}
             onBrowse={onBrowse}
             onRetry={onRetry}
             onClearFilters={() => handleFilterChange({})}
+            onClearShelf={onClearShelf}
           />
 
           <LibraryCollection

@@ -1,4 +1,10 @@
-import type { LibraryFilter, LibraryViewState, MangaId, ReadingRecapPeriod } from '@app/shared';
+import type {
+  LibraryFilter,
+  LibraryShelfPredicate,
+  LibraryViewState,
+  MangaId,
+  ReadingRecapPeriod,
+} from '@app/shared';
 
 export const libraryQueryKeys = {
   all: ['library'] as const,
@@ -9,7 +15,16 @@ export const libraryQueryKeys = {
     [...libraryQueryKeys.all, 'title-search', query, limit] as const,
   titleTargets: (mangaIds: readonly MangaId[]) =>
     [...libraryQueryKeys.all, 'title-targets', ...mangaIds] as const,
-  overview: (filter: LibraryFilter) => [...libraryQueryKeys.all, 'overview', filter] as const,
+  overview: (filter: LibraryFilter, predicate?: LibraryShelfPredicate) =>
+    [
+      ...libraryQueryKeys.all,
+      'overview',
+      filter,
+      ...(predicate === undefined ? [] : [predicate]),
+    ] as const,
+  shelfPreview: (predicate: LibraryShelfPredicate) =>
+    [...libraryQueryKeys.all, 'shelf-preview', predicate] as const,
+  shelfOptions: () => [...libraryQueryKeys.all, 'shelf-options'] as const,
   savedViews: () => [...libraryQueryKeys.all, 'saved-views'] as const,
   recapAll: () => [...libraryQueryKeys.all, 'recap'] as const,
   recap: (period: ReadingRecapPeriod, timeZone: string) =>

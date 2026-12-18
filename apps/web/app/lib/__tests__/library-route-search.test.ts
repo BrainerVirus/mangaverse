@@ -1,8 +1,9 @@
 import { DEFAULT_LIBRARY_VIEW_STATE } from '@/features/library/view-state.js';
-import { toCategoryId, toProviderId } from '@app/shared';
+import { toCategoryId, toLibraryViewId, toProviderId } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  libraryShelfIdFromSearch,
   librarySearchFromViewState,
   libraryViewStateFromSearch,
   parseLibraryRouteSearch,
@@ -72,5 +73,20 @@ describe('library route search params', () => {
     expect(libraryViewStateFromSearch({ layout: undefined }).layout).toBe(
       DEFAULT_LIBRARY_VIEW_STATE.layout,
     );
+  });
+
+  it('Given an active shelf, Then its id round-trips through the URL without touching filters', () => {
+    const shelfId = toLibraryViewId('view-unread');
+    const viewState = {
+      ...DEFAULT_LIBRARY_VIEW_STATE,
+      filter: { query: 'kuro' },
+    };
+    const search = librarySearchFromViewState(viewState, shelfId);
+    expect(search).toEqual({ q: 'kuro', shelf: 'view-unread' });
+    const parsed = parseLibraryRouteSearch(search);
+    expect(libraryShelfIdFromSearch(parsed)).toBe(shelfId);
+    expect(libraryViewStateFromSearch(parsed)).toEqual(viewState);
+    expect(libraryShelfIdFromSearch(parseLibraryRouteSearch({ shelf: '   ' }))).toBeUndefined();
+    expect(librarySearchFromViewState(viewState)).toEqual({ q: 'kuro' });
   });
 });

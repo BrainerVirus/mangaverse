@@ -27,7 +27,9 @@ export const BACKUP_SCHEMA_VERSION = 5 as const;
  * canonical v5 adapter, and new exports write v5. Saved library views (W4.3)
  * add an optional `savedViews` section inside v5: older v5 files omit it and
  * restore cleanly, and older readers drop the unknown optional key, so no
- * schema bump is needed. `savedViews` is set on every new export. Release radar
+ * schema bump is needed. `savedViews` is set on every new export; since W4.4/B3 each
+ * carries the canonical version 2 smart-shelf `predicate` (older files with a legacy
+ * `filter` normalize on read). Release radar
  * events (W4.4/B1) add the same kind of optional `releaseEvents` section,
  * and their optional `releaseBaselines` section carries the per-mapping first-check
  * baselines so a restore keeps recording only genuinely new chapters.

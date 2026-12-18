@@ -9,7 +9,7 @@ import {
   readLibraryUpdateReport,
   RECENT_LIBRARY_LIMIT,
 } from '@/features/library';
-import type { LibraryFilter, MangaId } from '@app/shared';
+import type { LibraryFilter, LibraryShelfPredicate, MangaId } from '@app/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { QUERY_GC_TIMES, QUERY_STALE_TIMES } from './query-timing.js';
 
@@ -46,11 +46,16 @@ export function libraryTitleTargetsQueryOptions(db: AppDrizzleDb, mangaIds: read
   });
 }
 
-/** Continue reading and recently updated, narrowed by the page's active filter. */
-export function libraryOverviewQueryOptions(db: AppDrizzleDb, filter: LibraryFilter = {}) {
+/** Continue reading and recently updated, narrowed by the page's active filter and shelf. */
+export function libraryOverviewQueryOptions(
+  db: AppDrizzleDb,
+  filter: LibraryFilter = {},
+  predicate?: LibraryShelfPredicate,
+) {
   return queryOptions({
-    queryKey: libraryQueryKeys.overview(filter),
-    queryFn: () => fetchLibraryOverview(db, { filter }),
+    queryKey: libraryQueryKeys.overview(filter, predicate),
+    queryFn: () =>
+      fetchLibraryOverview(db, { filter, ...(predicate === undefined ? {} : { predicate }) }),
     staleTime: QUERY_STALE_TIMES.library,
     gcTime: QUERY_GC_TIMES.library,
   });

@@ -15,7 +15,7 @@ import type {
 } from '@app/shared';
 import {
   APP_SETTINGS_STORAGE_KEY,
-  LIBRARY_VIEW_PREDICATE_VERSION,
+  serializeLibraryShelfPredicate,
   createAppError,
   dedupeBackupLibrary,
   err,
@@ -222,10 +222,7 @@ function insertLibraryViewSync(tx: AppDrizzleDb, view: LibrarySavedView, now: st
     .values({
       id: view.id,
       name: view.name,
-      filterJson: JSON.stringify({
-        version: LIBRARY_VIEW_PREDICATE_VERSION,
-        filter: view.filter,
-      }),
+      filterJson: serializeLibraryShelfPredicate(view.predicate),
       sortIndex: view.position,
       createdAt,
       updatedAt,

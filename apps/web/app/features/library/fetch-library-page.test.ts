@@ -6,12 +6,19 @@ import {
   createLibraryCategory,
   createMangaIdentityWithInitialMapping,
   createSqlJsHarness,
+  setLibraryEntryFavorite,
 } from '@/data/testing';
-import { toMangaId, toProviderId } from '@app/shared';
+import {
+  toLibraryEntryId,
+  toMangaId,
+  toProviderId,
+  validateLibraryShelfPredicate,
+} from '@app/shared';
 import { DEFAULT_LIBRARY_VIEW_STATE } from './view-state.js';
 import {
   fetchLibraryItemsByIds,
   fetchLibraryPage,
+  fetchLibraryShelfCount,
   fetchLibraryTitleMatches,
 } from './fetch-library-page.js';
 
@@ -272,5 +279,47 @@ describe('fetchLibraryPage paging', () => {
     );
     expect(page.total).toBe(1);
     expect(page.items.map((item) => item.manga.canonicalTitle)).toEqual(['Series 0249']);
+  });
+});
+
+describe('fetchLibraryPage smart shelf predicate', () => {
+  it('filters and counts a shelf across the whole library and updates live', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    seedTitles(raw, 250);
+    const favorites = validateLibraryShelfPredicate({
+      version: 2,
+      rules: [{ field: 'favorite', op: 'is', value: true }],
+    });
+    expect(favorites.ok).toBe(true);
+    if (!favorites.ok) return;
+
+    const first = await fetchLibraryPage(db, DEFAULT_LIBRARY_VIEW_STATE, {
+      limit: 10,
+      predicate: favorites.value,
+    });
+    expect(first.total).toBe(50);
+    expect(first.items).toHaveLength(10);
+    expect(await fetchLibraryShelfCount(db, favorites.value)).toBe(50);
+
+    // Manual search still narrows the active shelf before the page bound.
+    const searched = await fetchLibraryPage(
+      db,
+      { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { query: 'series 0000' } },
+      { limit: 10, predicate: favorites.value },
+    );
+    expect(searched.total).toBe(1);
+    expect(searched.items[0]?.entry.id).toBe(toLibraryEntryId('entry-0000'));
+
+    // Changing a title's favorite state updates shelf membership and total live.
+    const entryId = toLibraryEntryId('entry-0001');
+    expect((await setLibraryEntryFavorite(db, entryId, true)).ok).toBe(true);
+    expect(await fetchLibraryShelfCount(db, favorites.value)).toBe(51);
+    const byQuery = await fetchLibraryPage(
+      db,
+      { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { query: 'series 0001' } },
+      { limit: 10, predicate: favorites.value },
+    );
+    expect(byQuery.total).toBe(1);
+    expect(byQuery.items[0]?.entry.id).toBe(entryId);
   });
 });

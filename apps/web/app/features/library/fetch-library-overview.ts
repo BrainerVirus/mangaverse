@@ -4,6 +4,7 @@ import type {
   ChapterId,
   LibraryEntry,
   LibraryFilter,
+  LibraryShelfPredicate,
   MangaIdentity,
   ProviderMappingId,
 } from '@app/shared';
@@ -40,6 +41,8 @@ export interface LibraryOverviewData {
 export interface FetchLibraryOverviewOptions {
   /** The library page filters; the sections show the same narrowed set. */
   readonly filter?: LibraryFilter;
+  /** Optional active smart-shelf predicate ANDed with the filters. */
+  readonly predicate?: LibraryShelfPredicate;
   readonly continueLimit?: number;
   readonly recentlyUpdatedLimit?: number;
 }
@@ -92,7 +95,10 @@ export async function fetchLibraryOverview(
   const continueLimit = options.continueLimit ?? CONTINUE_READING_LIMIT;
   const recentlyUpdatedLimit = options.recentlyUpdatedLimit ?? RECENTLY_UPDATED_LIMIT;
   const filter = options.filter;
-  const query = filter === undefined ? {} : { filter };
+  const query = {
+    ...(filter === undefined ? {} : { filter }),
+    ...(options.predicate === undefined ? {} : { predicate: options.predicate }),
+  };
 
   const [continueEntries, updatedEntries] = await Promise.all([
     listLibraryContinueReading(db, { ...query, limit: continueLimit }),

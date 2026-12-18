@@ -20,6 +20,7 @@ export * from './keyboard-shortcuts.js';
 export * from './theme-definition.js';
 export * from './app-settings.js';
 export * from './library.js';
+export * from './library-shelves.js';
 export * from './library-views.js';
 export * from './reading-recap.js';
 export * from './release-events.js';
