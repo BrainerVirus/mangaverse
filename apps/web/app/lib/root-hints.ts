@@ -7,7 +7,7 @@ import { ONBOARDING_COOKIE, type OnboardingCookie } from './onboarding-cookie.js
  */
 export type RootHints = readonly [onboarding: OnboardingCookie | null, locale: string];
 
-export const DEFAULT_ROOT_HINTS: RootHints = [null, 'system'];
+const DEFAULT_ROOT_HINTS: RootHints = [null, 'system'];
 
 function readCookie(cookies: string, name: string): string | undefined {
   for (const part of cookies.split(';')) {
@@ -19,7 +19,7 @@ function readCookie(cookies: string, name: string): string | undefined {
   return undefined;
 }
 
-export function parseOnboardingCookie(value: unknown): OnboardingCookie | null {
+function parseOnboardingCookie(value: unknown): OnboardingCookie | null {
   return value === 'done' || value === 'setup' ? value : null;
 }
 
