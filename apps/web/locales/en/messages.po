@@ -584,6 +584,21 @@ msgstr "A recipe-backed extension in this backup is not restored or executed; in
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "Release baseline references a provider mapping missing from its manga identity in the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "Release baseline references a manga identity missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "Restoring this backup would replace local release baselines with the backup copy."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "Release event belongs to a different manga identity than its chapter."
 

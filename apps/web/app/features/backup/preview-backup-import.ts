@@ -24,6 +24,7 @@ export async function previewBackupImport(
         migrationHistory: 0,
         libraryViews: 0,
         releaseEvents: 0,
+        releaseBaselines: 0,
       },
     };
   }

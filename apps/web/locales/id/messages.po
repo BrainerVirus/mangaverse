@@ -584,6 +584,21 @@ msgstr "Ekstensi berbasis resep dalam cadangan ini tidak dipulihkan atau dijalan
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "Dasar rilis merujuk ke pemetaan penyedia yang hilang dari identitas manga di dokumen cadangan."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "Dasar rilis merujuk ke identitas manga yang hilang dari dokumen cadangan."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "Memulihkan cadangan ini akan mengganti dasar rilis lokal dengan salinan cadangan."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "Acara rilis milik identitas manga yang berbeda dari babnya."
 

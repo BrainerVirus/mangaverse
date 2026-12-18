@@ -584,6 +584,21 @@ msgstr "このバックアップのレシピベースの拡張機能は復元も
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "リリースの基準が参照するプロバイダーマッピングが、バックアップドキュメントのマンガIDに存在しません。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "リリースの基準が参照するマンガIDが、バックアップドキュメントに存在しません。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "このバックアップを復元すると、ローカルのリリース基準がバックアップの内容に置き換えられます。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "リリースイベントの章は、別の作品の章に属しています。"
 

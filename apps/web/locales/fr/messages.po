@@ -584,6 +584,21 @@ msgstr "Une extension basée sur une recette dans cette sauvegarde n’est ni re
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "La base de sortie fait référence à un mappage de fournisseur absent de son identité manga dans le document de sauvegarde."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "La base de sortie fait référence à une identité manga absente du document de sauvegarde."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "Restaurer cette sauvegarde remplacerait les bases de sortie locales par la copie de la sauvegarde."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "L’événement de sortie appartient à une identité de manga différente de celle de son chapitre."
 

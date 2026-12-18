@@ -584,6 +584,21 @@ msgstr "Eine durch ein Rezept unterstützte Erweiterung in dieser Sicherung wird
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "Die Release-Basis verweist auf eine Anbieterzuordnung, die in ihrer Manga-Identität im Backup-Dokument fehlt."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "Die Release-Basis verweist auf eine Manga-Identität, die im Backup-Dokument fehlt."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "Das Wiederherstellen dieses Backups würde lokale Release-Basen durch die Backup-Kopie ersetzen."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "Das Release-Ereignis gehört zu einer anderen Manga-Identität als sein Kapitel."
 

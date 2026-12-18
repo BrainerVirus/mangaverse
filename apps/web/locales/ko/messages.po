@@ -584,6 +584,21 @@ msgstr "이 백업의 레시피 기반 확장 프로그램은 복원되거나 �
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "릴리스 기준이 백업 문서의 만화 ID에 없는 공급자 매핑을 참조합니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "릴리스 기준이 백업 문서에 없는 만화 ID를 참조합니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "이 백업을 복원하면 로컬 릴리스 기준이 백업 사본으로 대체됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "릴리스 이벤트가 해당 챕터와 다른 만화 정체성에 속합니다."
 

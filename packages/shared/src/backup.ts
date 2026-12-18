@@ -14,7 +14,7 @@ import type { LibrarySavedView } from './library-views.js';
 import type { MangaId, MangaIdentity, ProviderId, ProviderMappingId } from './manga.js';
 import { isPlainObject } from './object.js';
 import type { ReaderSettings } from './reader-settings.js';
-import type { ReleaseEventRecord } from './release-events.js';
+import type { ReleaseBaselineRecord, ReleaseEventRecord } from './release-events.js';
 import { createAppError, type AppError } from './result.js';
 import type { ThemeDefinition } from './theme-definition.js';
 
@@ -28,7 +28,9 @@ export const BACKUP_SCHEMA_VERSION = 5 as const;
  * add an optional `savedViews` section inside v5: older v5 files omit it and
  * restore cleanly, and older readers drop the unknown optional key, so no
  * schema bump is needed. `savedViews` is set on every new export. Release radar
- * events (W4.4/B1) add the same kind of optional `releaseEvents` section.
+ * events (W4.4/B1) add the same kind of optional `releaseEvents` section,
+ * and their optional `releaseBaselines` section carries the per-mapping first-check
+ * baselines so a restore keeps recording only genuinely new chapters.
  */
 export const SUPPORTED_BACKUP_SCHEMA_VERSIONS: readonly number[] = [1, 2, 3, 4, 5];
 
@@ -149,6 +151,14 @@ export interface BackupDocumentV5 {
    * set the array (possibly empty) and restore replaces local events with it.
    */
   readonly releaseEvents?: readonly ReleaseEventRecord[];
+  /**
+   * Release radar baselines (W4.4/B1). Optional for older v4/v5 files: when
+   * absent the restore keeps local baselines whose title and mapping survive;
+   * new exports always set the array (possibly empty) and restore replaces the
+   * local baselines with it. A baseline whose mapping is missing from the
+   * backup is refused rather than silently dropped.
+   */
+  readonly releaseBaselines?: readonly ReleaseBaselineRecord[];
 }
 
 /** Historical name kept for callers; validation always returns the newest canonical model. */

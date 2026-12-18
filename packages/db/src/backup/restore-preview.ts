@@ -11,6 +11,7 @@ import {
   mangaProviderMappings,
   migrationHistory,
   readingHistory,
+  releaseBaselines,
   releaseEvents,
   themes,
 } from '../schema.js';
@@ -36,6 +37,7 @@ export interface RestorePreviewCounts {
   readonly migrationHistory: number;
   readonly libraryViews: number;
   readonly releaseEvents: number;
+  readonly releaseBaselines: number;
 }
 
 const EMPTY_COUNTS: RestorePreviewCounts = {
@@ -48,6 +50,7 @@ const EMPTY_COUNTS: RestorePreviewCounts = {
   migrationHistory: 0,
   libraryViews: 0,
   releaseEvents: 0,
+  releaseBaselines: 0,
 };
 
 export interface RestorePreviewReport {
@@ -299,6 +302,25 @@ export async function previewBackupRestore(
         message: 'Release event references a manga identity missing from the backup document.',
         severity: 'error',
         details: { eventId: event.id, mangaId: event.mangaId },
+      });
+    }
+  }
+
+  for (const baseline of doc.releaseBaselines ?? []) {
+    if (!identityIds.has(baseline.mangaId)) {
+      add(previewIssues, {
+        code: 'restore.release_baseline_missing_identity',
+        message: 'Release baseline references a manga identity missing from the backup document.',
+        severity: 'error',
+        details: { mangaId: baseline.mangaId, providerMappingId: baseline.providerMappingId },
+      });
+    } else if (!mappingBelongsToManga(baseline.mangaId, baseline.providerMappingId)) {
+      add(previewIssues, {
+        code: 'restore.release_baseline_mapping_missing',
+        message:
+          'Release baseline references a provider mapping missing from its manga identity in the backup document.',
+        severity: 'error',
+        details: { mangaId: baseline.mangaId, providerMappingId: baseline.providerMappingId },
       });
     }
   }
@@ -659,6 +681,10 @@ export async function previewBackupRestore(
     .select({ id: releaseEvents.id })
     .from(releaseEvents)
     .all().length;
+  const localReleaseBaselineCount = db
+    .select({ providerMappingId: releaseBaselines.providerMappingId })
+    .from(releaseBaselines)
+    .all().length;
 
   const localChapterCount = db.select({ id: chapters.id }).from(chapters).all().length;
   const counts: RestorePreviewCounts = {
@@ -671,6 +697,7 @@ export async function previewBackupRestore(
     migrationHistory: doc.migrationHistory?.length ?? 0,
     libraryViews: doc.savedViews?.length ?? 0,
     releaseEvents: doc.releaseEvents?.length ?? 0,
+    releaseBaselines: doc.releaseBaselines?.length ?? 0,
   };
 
   if (doc.categories !== undefined) {
@@ -722,6 +749,14 @@ export async function previewBackupRestore(
       message: 'Restoring this backup would replace local release events with the backup copy.',
       severity: 'info',
       details: { localCount: localReleaseEventCount, backupCount: counts.releaseEvents },
+    });
+  }
+  if (doc.releaseBaselines !== undefined && localReleaseBaselineCount > counts.releaseBaselines) {
+    add(previewIssues, {
+      code: 'restore.destructive.release_baselines_replaced',
+      message: 'Restoring this backup would replace local release baselines with the backup copy.',
+      severity: 'info',
+      details: { localCount: localReleaseBaselineCount, backupCount: counts.releaseBaselines },
     });
   }
   if (doc.chapters !== undefined && localChapterCount > counts.chapters) {

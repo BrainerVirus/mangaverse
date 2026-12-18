@@ -197,6 +197,19 @@ const ISSUE_MESSAGES: Readonly<Record<string, MessageDescriptor>> = {
     id: 'backup.issue.releaseEventsReplaced',
     message: 'Restoring this backup would replace local release events with the backup copy.',
   }),
+  'restore.release_baseline_missing_identity': msg({
+    id: 'backup.issue.releaseBaselineMissingIdentity',
+    message: 'Release baseline references a manga identity missing from the backup document.',
+  }),
+  'restore.release_baseline_mapping_missing': msg({
+    id: 'backup.issue.releaseBaselineMappingMissing',
+    message:
+      'Release baseline references a provider mapping missing from its manga identity in the backup document.',
+  }),
+  'restore.destructive.release_baselines_replaced': msg({
+    id: 'backup.issue.releaseBaselinesReplaced',
+    message: 'Restoring this backup would replace local release baselines with the backup copy.',
+  }),
   'restore.legacy_sections_preserved': msg({
     id: 'backup.issue.legacySectionsPreserved',
     message:

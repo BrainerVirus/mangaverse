@@ -584,6 +584,21 @@ msgstr "Una extensión basada en receta de esta copia de seguridad no se restaur
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "La línea base de lanzamiento hace referencia a una asignación de proveedor que falta en su identidad de manga en el documento de copia de seguridad."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "La línea base de lanzamiento hace referencia a una identidad de manga que falta en el documento de copia de seguridad."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "Restaurar esta copia de seguridad reemplazaría las líneas base de lanzamiento locales por la copia de la copia de seguridad."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "El evento de lanzamiento pertenece a una identidad de manga distinta a la de su capítulo."
 

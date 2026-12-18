@@ -24,6 +24,7 @@ const preview = {
     migrationHistory: 0,
     libraryViews: 0,
     releaseEvents: 0,
+    releaseBaselines: 0,
   },
 } as unknown as RestorePreviewReport;
 

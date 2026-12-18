@@ -584,6 +584,21 @@ msgstr "Uma extensão apoiada por receita neste backup não é restaurada ou exe
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "A linha de base de lançamento faz referência a um mapeamento de provedor ausente da sua identidade de mangá no documento de backup."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "A linha de base de lançamento faz referência a uma identidade de mangá ausente do documento de backup."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "Restaurar este backup substituiria as linhas de base de lançamento locais pela cópia do backup."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "O evento de lançamento pertence a uma identidade de mangá diferente da do seu capítulo."
 

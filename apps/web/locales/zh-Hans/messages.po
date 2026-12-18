@@ -584,6 +584,21 @@ msgstr "此备份中基于配方的扩展不会被恢复或执行；请通过配
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "发布基线引用了备份文档中其漫画标识缺失的提供商映射。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "发布基线引用了备份文档中缺失的漫画标识。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "还原此备份将用备份副本替换本地发布基线。"
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "发布事件所属的漫画与它的章节不一致。"
 

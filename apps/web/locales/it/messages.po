@@ -584,6 +584,21 @@ msgstr "Un’estensione supportata da una ricetta in questo backup non viene rip
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMappingMissing"
+msgstr "La baseline di rilascio fa riferimento a una mappatura del provider mancante dalla sua identità manga nel documento di backup."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselineMissingIdentity"
+msgstr "La baseline di rilascio fa riferimento a un'identità manga mancante dal documento di backup."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseBaselinesReplaced"
+msgstr "Ripristinare questo backup sostituirebbe le baseline di rilascio locali con la copia del backup."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.releaseEventChapterMismatch"
 msgstr "L’evento di uscita appartiene a un’identità manga diversa da quella del suo capitolo."
 
