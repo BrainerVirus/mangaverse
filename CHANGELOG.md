@@ -134,6 +134,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- the reader's transient status message now clears itself after a few seconds and on chapter change, staying above the phone chrome instead of covering the page forever
 - clicking the current page in the navigation (for example Discover again) no longer crashes to the error page on the static served-web or desktop build; root recovery pages reload cleanly and stale root routing hints fall back to first-visit defaults
 - Discover loading rows show as many placeholder cards as the loaded preview and expanded page will hold (6 per section rail, 24 per full grid), avoiding a layout jump when titles appear
 - the reader ignores keys while composing text, Cmd/Ctrl+B no longer fires in text fields or open dialogs, and the shortcut recorder ignores bare modifier presses and lets Tab move focus
