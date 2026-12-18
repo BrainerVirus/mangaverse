@@ -199,6 +199,11 @@ msgstr "Tindakan ini akan mengganti perpustakaan, kategori, dan tautan kategori,
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.releaseEvents"
+msgstr "Acara rilis diganti saat cadangan menyertakannya; cadangan lama mempertahankan acara lokal untuk bab yang tersisa."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.savedViews"
 msgstr "Tampilan tersimpan diganti saat cadangan menyertakannya; cadangan lama mempertahankan tampilan tersimpan lokal."
 
@@ -251,6 +256,11 @@ msgstr "Riwayat migrasi"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "Riwayat baca"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.releaseEvents"
+msgstr "Rilis baru"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -351,6 +361,11 @@ msgstr "Kategori dan tautan"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "Penyedia dan pengaturan"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.releaseEvents"
+msgstr "Rilis baru"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -566,6 +581,31 @@ msgstr "Progres bab memerlukan bagian bab dalam cadangan."
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.recipeNotRestored"
 msgstr "Ekstensi berbasis resep dalam cadangan ini tidak dipulihkan atau dijalankan; pasang kembali melalui alur tinjauan resep untuk menjalankannya."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventChapterMismatch"
+msgstr "Acara rilis milik identitas manga yang berbeda dari babnya."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventChapterMissing"
+msgstr "Acara rilis menunjuk ke bab yang tidak ada dalam dokumen cadangan."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventMissingIdentity"
+msgstr "Acara rilis merujuk ke identitas manga yang tidak ada dalam dokumen cadangan."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventsReplaced"
+msgstr "Memulihkan cadangan ini akan mengganti acara rilis lokal dengan salinan cadangan."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventsRequireChapters"
+msgstr "Acara rilis memerlukan bagian bab cadangan."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -7172,6 +7212,7 @@ msgstr "Tidak dapat memperbarui perpustakaan."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.cancel"
 msgstr "Batalkan pembaruan"
 
@@ -7182,6 +7223,7 @@ msgstr "Dibatalkan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 #: app/features/updates/describe-update.ts
 msgid "library.updates.check"
 msgstr "Periksa pembaruan"
@@ -7238,6 +7280,7 @@ msgstr "{count, plural, one {# dilewati} other {# dilewati}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.failed"
 msgstr "Gagal"
 
@@ -7281,6 +7324,7 @@ msgstr "Bab baru"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
 msgstr "Tanpa sumber penyedia"
 
@@ -7306,6 +7350,7 @@ msgstr "Pembaruan perpustakaan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.retryFailed"
 msgstr "Coba lagi yang gagal"
 
@@ -7316,6 +7361,7 @@ msgstr "Tinjau"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.skipped"
 msgstr "Dilewati"
 
@@ -7330,6 +7376,7 @@ msgid "library.updates.starting"
 msgstr "memulai"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.title"
 msgstr "Pembaruan"
@@ -8289,6 +8336,11 @@ msgstr "Jelajahi"
 #: app/components/shell/nav-items.ts
 msgid "nav.group.manage"
 msgstr "Kelola"
+
+#. js-lingui-explicit-id
+#: app/components/shell/release-badge.tsx
+msgid "nav.libraryWithUpdates"
+msgstr "{releaseCount, plural, one {Perpustakaan, # pembaruan baru} other {Perpustakaan, # pembaruan baru}}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9972,6 +10024,143 @@ msgstr "Isolasi (satu halaman)"
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.wide.split"
 msgstr "Pecah melintasi spread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.back"
+msgstr "Perpustakaan"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: event.chapterIndex
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.chapterFallback"
+msgstr "Bab {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: event.chapterIndex
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.chapterNumber"
+msgstr "Bab {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.checking"
+msgstr "Memeriksa pembaruan…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.checkingShort"
+msgstr "Memeriksa…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.day.today"
+msgstr "Hari ini"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.day.yesterday"
+msgstr "Kemarin"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.description"
+msgstr "Bab baru dari judul di perpustakaan Anda, diperiksa hanya saat Anda memintanya."
+
+#. js-lingui-explicit-id
+#: app/routes/library_.updates.lazy.tsx
+msgid "releaseRadar.dismissError"
+msgstr "Tidak dapat mengabaikan pembaruan ini."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.empty.description"
+msgstr "Bab baru dari judul di perpustakaan Anda akan muncul di sini setelah Anda memeriksa pembaruan."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.empty.title"
+msgstr "Semua sudah Anda ikuti"
+
+#. Failure list accessible name; provider name follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.failures.listAria"
+msgstr "Kegagalan dari {provider}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.failures.title"
+msgstr "Kegagalan penyedia"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.inbox.title"
+msgstr "Bab baru"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.loadErrorMessage"
+msgstr "Kotak masuk pembaruan lokal Anda gagal dimuat. Coba lagi sebentar lagi."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.loadErrorTitle"
+msgstr "Tidak dapat memuat pembaruan"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.markAllRead"
+msgstr "Tandai semua telah dibaca"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.updates.lazy.tsx
+msgid "releaseRadar.markReadError"
+msgstr "Tidak dapat menandai pembaruan sebagai telah dibaca."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "releaseRadar.openInbox"
+msgstr "Buka pembaruan"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.readNextNew"
+msgstr "Baca yang baru berikutnya"
+
+#. Dismiss button accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: event.mangaTitle
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.dismissAria"
+msgstr "Abaikan {chapterTitle} dari {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.new"
+msgstr "Baru"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.openChapter"
+msgstr "Buka bab"
+
+#. Accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: event.mangaTitle
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.openChapterAria"
+msgstr "Buka {chapterTitle} dari {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.title"
+msgstr "Pembaruan"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.unseenCount"
+msgstr "{unseenCount, plural, one {# baru} other {# baru}}"
 
 #. js-lingui-explicit-id
 #: app/components/RendererImportBanner.tsx
@@ -11914,6 +12103,7 @@ msgstr "Hapus data lokal?"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx

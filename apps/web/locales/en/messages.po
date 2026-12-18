@@ -199,6 +199,11 @@ msgstr "This will replace your current library, categories and category links, c
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.releaseEvents"
+msgstr "Release events are replaced when the backup includes them; older backups keep local release events for surviving chapters."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.savedViews"
 msgstr "Saved views are replaced when the backup includes them; older backups keep local saved views."
 
@@ -251,6 +256,11 @@ msgstr "Migration history"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "Reading history"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.releaseEvents"
+msgstr "New releases"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -351,6 +361,11 @@ msgstr "Categories and links"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "Providers and settings"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.releaseEvents"
+msgstr "New releases"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -566,6 +581,31 @@ msgstr "Chapter progress requires the backup chapter section."
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.recipeNotRestored"
 msgstr "A recipe-backed extension in this backup is not restored or executed; install it again through the recipe review flow to run it."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventChapterMismatch"
+msgstr "Release event belongs to a different manga identity than its chapter."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventChapterMissing"
+msgstr "Release event points at a chapter missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventMissingIdentity"
+msgstr "Release event references a manga identity missing from the backup document."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventsReplaced"
+msgstr "Restoring this backup would replace local release events with the backup copy."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventsRequireChapters"
+msgstr "Release events require the backup chapter section."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -7172,6 +7212,7 @@ msgstr "Could not update your library."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.cancel"
 msgstr "Cancel updates"
 
@@ -7182,6 +7223,7 @@ msgstr "Cancelled"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 #: app/features/updates/describe-update.ts
 msgid "library.updates.check"
 msgstr "Check for updates"
@@ -7238,6 +7280,7 @@ msgstr "{count, plural, one {# skipped} other {# skipped}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.failed"
 msgstr "Failed"
 
@@ -7281,6 +7324,7 @@ msgstr "New chapters"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
 msgstr "No provider source"
 
@@ -7306,6 +7350,7 @@ msgstr "Library updates"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.retryFailed"
 msgstr "Retry failed"
 
@@ -7316,6 +7361,7 @@ msgstr "Review"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.skipped"
 msgstr "Skipped"
 
@@ -7330,6 +7376,7 @@ msgid "library.updates.starting"
 msgstr "starting"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.title"
 msgstr "Updates"
@@ -8289,6 +8336,11 @@ msgstr "Browse"
 #: app/components/shell/nav-items.ts
 msgid "nav.group.manage"
 msgstr "Manage"
+
+#. js-lingui-explicit-id
+#: app/components/shell/release-badge.tsx
+msgid "nav.libraryWithUpdates"
+msgstr "{releaseCount, plural, one {Library, # new update} other {Library, # new updates}}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9972,6 +10024,143 @@ msgstr "Isolate (one page)"
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.wide.split"
 msgstr "Split across the spread"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.back"
+msgstr "Library"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: event.chapterIndex
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.chapterFallback"
+msgstr "Chapter {0}"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: event.chapterIndex
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.chapterNumber"
+msgstr "Ch. {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.checking"
+msgstr "Checking for updates…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.checkingShort"
+msgstr "Checking…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.day.today"
+msgstr "Today"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.day.yesterday"
+msgstr "Yesterday"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.description"
+msgstr "New chapters from titles in your library, checked only when you ask."
+
+#. js-lingui-explicit-id
+#: app/routes/library_.updates.lazy.tsx
+msgid "releaseRadar.dismissError"
+msgstr "Could not dismiss this update."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.empty.description"
+msgstr "New chapters from titles in your library will appear here after you check for updates."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.empty.title"
+msgstr "You're all caught up"
+
+#. Failure list accessible name; provider name follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.failures.listAria"
+msgstr "Failures from {provider}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.failures.title"
+msgstr "Provider failures"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.inbox.title"
+msgstr "New chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.loadErrorMessage"
+msgstr "Your local updates inbox failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.loadErrorTitle"
+msgstr "Could not load updates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.markAllRead"
+msgstr "Mark all read"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.updates.lazy.tsx
+msgid "releaseRadar.markReadError"
+msgstr "Could not mark updates as read."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "releaseRadar.openInbox"
+msgstr "Open updates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.readNextNew"
+msgstr "Read next new"
+
+#. Dismiss button accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: event.mangaTitle
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.dismissAria"
+msgstr "Dismiss {chapterTitle} of {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.new"
+msgstr "New"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.openChapter"
+msgstr "Open chapter"
+
+#. Accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: event.mangaTitle
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.openChapterAria"
+msgstr "Open {chapterTitle} of {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.title"
+msgstr "Updates"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.unseenCount"
+msgstr "{unseenCount, plural, one {# new} other {# new}}"
 
 #. js-lingui-explicit-id
 #: app/components/RendererImportBanner.tsx
@@ -11914,6 +12103,7 @@ msgstr "Remove local data?"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx

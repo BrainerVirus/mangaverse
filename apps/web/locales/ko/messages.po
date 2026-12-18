@@ -199,6 +199,11 @@ msgstr "현재 라이브러리, 카테고리 및 카테고리 링크, 챕터 진
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
+msgid "backup.confirm.releaseEvents"
+msgstr "백업에 포함된 경우 릴리스 이벤트가 대체됩니다. 오래된 백업은 남아 있는 챕터의 로컬 이벤트를 유지합니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
 msgid "backup.confirm.savedViews"
 msgstr "백업에 저장된 보기가 포함되어 있으면 교체되며, 이전 백업은 기기의 저장된 보기를 유지합니다."
 
@@ -251,6 +256,11 @@ msgstr "마이그레이션 기록"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.count.readingHistory"
 msgstr "읽기 기록"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.count.releaseEvents"
+msgstr "새 릴리스"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -351,6 +361,11 @@ msgstr "카테고리 및 링크"
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.included.providers"
 msgstr "제공자 및 설정"
+
+#. js-lingui-explicit-id
+#: app/features/backup/components/BackupPage.tsx
+msgid "backup.included.releaseEvents"
+msgstr "새 릴리스"
 
 #. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
@@ -566,6 +581,31 @@ msgstr "챕터 진행률에는 백업의 챕터 섹션이 필요합니다."
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.recipeNotRestored"
 msgstr "이 백업의 레시피 기반 확장 프로그램은 복원되거나 실행되지 않습니다. 실행하려면 레시피 검토 흐름을 통해 다시 설치하세요."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventChapterMismatch"
+msgstr "릴리스 이벤트가 해당 챕터와 다른 만화 정체성에 속합니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventChapterMissing"
+msgstr "릴리스 이벤트가 백업 문서에 없는 챕터를 가리킵니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventMissingIdentity"
+msgstr "릴리스 이벤트가 백업 문서에 없는 만화 정체성을 참조합니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventsReplaced"
+msgstr "이 백업을 복원하면 로컬 릴리스 이벤트가 백업 사본으로 대체됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/backup/restore-issue-copy.ts
+msgid "backup.issue.releaseEventsRequireChapters"
+msgstr "릴리스 이벤트에는 백업의 챕터 섹션이 필요합니다."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -7172,6 +7212,7 @@ msgstr "라이브러리를 업데이트할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.cancel"
 msgstr "업데이트 취소"
 
@@ -7182,6 +7223,7 @@ msgstr "취소됨"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 #: app/features/updates/describe-update.ts
 msgid "library.updates.check"
 msgstr "업데이트 확인"
@@ -7238,6 +7280,7 @@ msgstr "{count, plural, one {#개 건너뜀} other {#개 건너뜀}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.failed"
 msgstr "실패"
 
@@ -7281,6 +7324,7 @@ msgstr "새 챕터"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.noProviderSource"
 msgstr "제공자 소스 없음"
 
@@ -7306,6 +7350,7 @@ msgstr "라이브러리 업데이트"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.retryFailed"
 msgstr "실패 항목 다시 시도"
 
@@ -7316,6 +7361,7 @@ msgstr "검토"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.skipped"
 msgstr "건너뜀"
 
@@ -7330,6 +7376,7 @@ msgid "library.updates.starting"
 msgstr "시작 중"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.title"
 msgstr "업데이트"
@@ -8289,6 +8336,11 @@ msgstr "둘러보기"
 #: app/components/shell/nav-items.ts
 msgid "nav.group.manage"
 msgstr "관리"
+
+#. js-lingui-explicit-id
+#: app/components/shell/release-badge.tsx
+msgid "nav.libraryWithUpdates"
+msgstr "{releaseCount, plural, one {라이브러리, 새 업데이트 #개} other {라이브러리, 새 업데이트 #개}}"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9972,6 +10024,143 @@ msgstr "분리(한 페이지)"
 #: app/features/settings/components/reader-setting-controls.ts
 msgid "readerSettings.wide.split"
 msgstr "펼침에 분할"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.back"
+msgstr "라이브러리"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: event.chapterIndex
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.chapterFallback"
+msgstr "제 {0} 화"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: event.chapterIndex
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.chapterNumber"
+msgstr "제 {0} 화"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.checking"
+msgstr "업데이트 확인 중…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.checkingShort"
+msgstr "확인 중…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.day.today"
+msgstr "오늘"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.day.yesterday"
+msgstr "어제"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.description"
+msgstr "라이브러리 작품의 새 챕터를 요청할 때만 확인합니다."
+
+#. js-lingui-explicit-id
+#: app/routes/library_.updates.lazy.tsx
+msgid "releaseRadar.dismissError"
+msgstr "이 업데이트를 무시하지 못했습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.empty.description"
+msgstr "업데이트를 확인하면 라이브러리 작품의 새 챕터가 여기에 표시됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.empty.title"
+msgstr "모두 확인했습니다"
+
+#. Failure list accessible name; provider name follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.failures.listAria"
+msgstr "{provider} 실패"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.failures.title"
+msgstr "공급자 실패"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.inbox.title"
+msgstr "새 챕터"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.loadErrorMessage"
+msgstr "로컬 업데이트 받은편지함을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.loadErrorTitle"
+msgstr "업데이트를 불러올 수 없습니다"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.markAllRead"
+msgstr "모두 읽음으로 표시"
+
+#. js-lingui-explicit-id
+#: app/routes/library_.updates.lazy.tsx
+msgid "releaseRadar.markReadError"
+msgstr "업데이트를 읽음으로 표시하지 못했습니다."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "releaseRadar.openInbox"
+msgstr "업데이트 열기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.readNextNew"
+msgstr "다음 새 챕터 읽기"
+
+#. Dismiss button accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: event.mangaTitle
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.dismissAria"
+msgstr "{0}의 {chapterTitle} 무시"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.new"
+msgstr "새로움"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.openChapter"
+msgstr "챕터 열기"
+
+#. Accessible name; chapter title then manga title.
+#. js-lingui-explicit-id
+#. placeholder {0}: event.mangaTitle
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.row.openChapterAria"
+msgstr "{0}의 {chapterTitle} 열기"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.title"
+msgstr "소식"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/UpdatesPage.tsx
+msgid "releaseRadar.unseenCount"
+msgstr "{unseenCount, plural, one {#개 새 소식} other {#개 새 소식}}"
 
 #. js-lingui-explicit-id
 #: app/components/RendererImportBanner.tsx
@@ -11914,6 +12103,7 @@ msgstr "로컬 데이터를 제거할까요?"
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/MangaChapterList.tsx
+#: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
