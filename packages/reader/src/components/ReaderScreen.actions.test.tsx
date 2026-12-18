@@ -348,8 +348,12 @@ describe('ReaderScreen strip next-chapter threshold', () => {
       strip.scrollTop = scrollTop;
       strip.dispatchEvent(new Event('scroll', { bubbles: true }));
     });
+    // The scroll handler runs in a requestAnimationFrame; wait for two frames so the
+    // frame callback and the React commit it triggers both finish under CI load.
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 32));
+      await new Promise<void>((resolve) => {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+      });
     });
   }
 
