@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Library → Updates: a durable local release inbox that groups new chapters found by user-triggered update checks by day, with Read next new, Mark all read, per-row Dismiss, per-provider failures with Retry, and an unseen-count badge on the Library nav item; release events stay on this device, are included in backups, and never sync or check in the background
 - right-click or Shift+F10 on a chapter row opens its action menu, and Settings now shows your storage size and offline titles
 - an opt-in Library Activity recap with this week's or this month's chapters read, series and new titles — local only, with no time tracking
 - offline badges on title cards, up next and detail, and a Storage summary showing how many titles are ready offline with a Retry missing pages action

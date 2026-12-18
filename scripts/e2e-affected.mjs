@@ -108,6 +108,7 @@ const AREA_SPECS = {
     "library-toolbar",
     "library-unicode-title",
     "library-updates",
+    "release-radar",
     "manga-card-geometry",
     "cards-spacing",
     "manga-detail-library",
