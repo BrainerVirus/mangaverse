@@ -142,8 +142,8 @@ for (const width of [390, 1440]) {
     expect(migrationUrl.searchParams.get('ids')).toBe(JSON.stringify([MANGADEX_APP_MANGA_ID]));
     expect(migrationUrl.searchParams.get('source')).toBe('mangadex');
     await expect(page.getByLabel('Source provider')).toContainText(/MangaDex/i);
-    // The hand-off binds this title. Candidate rows only render once a target
-    // provider is chosen, so the selection summary is the hand-off proof here.
+    // The hand-off binds this title. Candidates only render on the Titles step
+    // after Continue, so the source step's selection summary is the proof here.
     await expect(page.getByText('1 selected title')).toBeVisible();
 
     await page.goto(MANGA_PATH);

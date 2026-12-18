@@ -152,6 +152,12 @@ async function migrateToTarget(page: Page): Promise<void> {
   await selectProvider(page, 'Source provider', 'MangaDex');
   await selectProvider(page, 'Target provider', 'Backup Target');
 
+  // Wizard step 1 -> step 2; the candidate list only renders after Continue.
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Library titles' })).toBeVisible({
+    timeout: 20_000,
+  });
+
   const candidate = page.locator('ul[aria-label="Migration candidates"] > li').first();
   await expect(candidate).toBeVisible({ timeout: 30_000 });
   await candidate.getByLabel('Target provider manga id').fill('backup-target-remote');
