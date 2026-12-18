@@ -581,7 +581,7 @@ describe('saved library views backup round-trip (owner decision O8d)', () => {
     const source = await createSqlJsHarness();
     const doc = await exportBackupDocumentV1(source.db, METADATA);
     const malformed = structuredClone(doc) as unknown as {
-      savedViews: { id: string; name: string; filter: Record<string, unknown>; position: number }[];
+      savedViews: Record<string, unknown>[];
     };
     malformed.savedViews.push({
       id: 'bad-view',
@@ -603,6 +603,92 @@ describe('saved library views backup round-trip (owner decision O8d)', () => {
       error: { code: 'backup.invalid' },
     });
     expect(await listLibraryViews(target.db)).toEqual(before);
+  });
+
+  it('round-trips smart shelves, accepts legacy filter backups and rejects malformed predicates', async () => {
+    const source = await createSqlJsHarness();
+    const created = await createLibraryView(source.db, {
+      name: 'Unread favorites',
+      predicate: {
+        version: 2,
+        match: 'all',
+        rules: [
+          { field: 'favorite', op: 'is', value: true },
+          { field: 'unreadCount', op: 'gte', value: 1 },
+          { field: 'category', op: 'not_in', values: ['cat-drop' as never] },
+          { field: 'progress', op: 'lte', value: 50 },
+        ],
+      },
+    });
+    expect(created.ok).toBe(true);
+    const sourceRows = await listLibraryViews(source.db);
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    expect(doc.savedViews).toEqual(sourceRows);
+    expect(doc.savedViews?.[0]?.predicate.rules).toHaveLength(4);
+
+    const target = await createSqlJsHarness();
+    const restored = await applyBackupRestore(target.db, doc);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) throw new Error(restored.error.message);
+    expect(await listLibraryViews(target.db)).toEqual(sourceRows);
+    expect(restored.value.savedViews).toEqual(sourceRows);
+
+    // A legacy v5 backup carrying the old bare filter normalizes into the canonical v2 predicate.
+    const legacy = structuredClone(doc) as unknown as {
+      savedViews: Record<string, unknown>[];
+    };
+    legacy.savedViews = [
+      {
+        id: 'legacy-view',
+        name: 'Legacy backup shelf',
+        filter: { query: '  Kuro ', favoritesOnly: true },
+        position: 0,
+      },
+    ];
+    const legacyTarget = await createSqlJsHarness();
+    const legacyRestored = await applyBackupRestore(legacyTarget.db, legacy);
+    expect(legacyRestored.ok).toBe(true);
+    if (!legacyRestored.ok) throw new Error(legacyRestored.error.message);
+    expect((await listLibraryViews(legacyTarget.db))[0]).toMatchObject({
+      name: 'Legacy backup shelf',
+      predicate: {
+        version: 2,
+        match: 'all',
+        rules: [
+          { field: 'favorite', op: 'is', value: true },
+          { field: 'query', op: 'contains', value: 'Kuro' },
+        ],
+      },
+    });
+
+    const malformed = structuredClone(doc) as unknown as {
+      savedViews: Record<string, unknown>[];
+      schemaVersion: number;
+    };
+    malformed.savedViews = [
+      {
+        id: 'bad-smart-view',
+        name: 'Bad smart shelf',
+        predicate: {
+          version: 2,
+          match: 'all',
+          rules: [{ field: 'unreadCount', op: 'gt', value: 1 }],
+        },
+        position: 0,
+      },
+    ];
+    const validation = validateBackupDocument(malformed);
+    expect(validation.ok).toBe(false);
+    if (validation.ok) return;
+    expect(validation.issues.map((issue) => issue.path)).toContain('savedViews.0.predicate');
+    const untouched = await createSqlJsHarness();
+    await createLibraryView(untouched.db, { name: 'Local shelf', filter: { query: 'x' } });
+    const before = await listLibraryViews(untouched.db);
+    expect(await applyBackupRestore(untouched.db, malformed)).toMatchObject({
+      ok: false,
+      error: { code: 'backup.invalid' },
+    });
+    expect(await listLibraryViews(untouched.db)).toEqual(before);
   });
 });
 

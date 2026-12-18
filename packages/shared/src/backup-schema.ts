@@ -9,7 +9,12 @@ import {
 } from './app-settings.js';
 import type { BackupDocumentV5, BackupRefusedSetting, BackupValidationIssue } from './backup.js';
 import type { ProviderContentSelection } from './content-selection.js';
-import { validateLibraryFilter, validateLibraryViewName } from './library-views.js';
+import {
+  libraryFilterToShelfPredicate,
+  validateLibraryFilter,
+  validateLibraryShelfPredicate,
+} from './library-shelves.js';
+import { validateLibraryViewName } from './library-views.js';
 import {
   legacyContentSelection,
   parseProviderContentSelection,
@@ -531,14 +536,60 @@ const backupLibraryViewNameSchema = z.unknown().transform((value, ctx) => {
   return result.value;
 });
 
-const backupLibraryViewSchema = z.object({
-  id: nonEmptyString,
-  name: backupLibraryViewNameSchema,
-  filter: backupLibraryFilterSchema,
-  position: z.number().int().nonnegative(),
-  createdAt: optionalText,
-  updatedAt: optionalText,
+const backupLibraryPredicateSchema = z.unknown().transform((value, ctx) => {
+  const result = validateLibraryShelfPredicate(value);
+  if (!result.ok) {
+    ctx.addIssue({ code: 'custom', message: result.error.message });
+    return z.NEVER;
+  }
+  return result.value;
 });
+
+const backupLibraryViewSchema = z
+  .object({
+    id: nonEmptyString,
+    name: backupLibraryViewNameSchema,
+    filter: backupLibraryFilterSchema.exactOptional(),
+    predicate: backupLibraryPredicateSchema.exactOptional(),
+    position: z.number().int().nonnegative(),
+    createdAt: optionalText,
+    updatedAt: optionalText,
+  })
+  .transform((value, ctx) => {
+    const hasFilter = value.filter !== undefined;
+    const hasPredicate = value.predicate !== undefined;
+    if (hasFilter === hasPredicate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['filter'],
+        message: hasFilter
+          ? 'Saved view carries both filter and predicate.'
+          : 'Saved view filter or predicate is required.',
+      });
+      return z.NEVER;
+    }
+    const predicate = hasPredicate
+      ? value.predicate
+      : value.filter === undefined
+        ? undefined
+        : libraryFilterToShelfPredicate(value.filter);
+    if (predicate === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['filter'],
+        message: 'Saved view filter or predicate is required.',
+      });
+      return z.NEVER;
+    }
+    return {
+      id: value.id,
+      name: value.name,
+      predicate,
+      position: value.position,
+      ...(value.createdAt !== undefined ? { createdAt: value.createdAt } : {}),
+      ...(value.updatedAt !== undefined ? { updatedAt: value.updatedAt } : {}),
+    };
+  });
 
 const backupLibraryViewsSchema = z.array(backupLibraryViewSchema).superRefine((views, ctx) => {
   const seenIds = new Set<string>();

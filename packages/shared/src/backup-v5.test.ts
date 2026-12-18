@@ -579,7 +579,11 @@ describe('saved views in v5 backups (W4.3)', () => {
       {
         id: 'view-1',
         name: 'Reading favorites',
-        filter: { statuses: ['reading'] },
+        predicate: {
+          version: 2,
+          match: 'all',
+          rules: [{ field: 'status', op: 'in', values: ['reading'] }],
+        },
         position: 0,
         createdAt: '2026-01-01T00:00:00.000Z',
         updatedAt: '2026-01-01T00:00:00.000Z',
@@ -606,6 +610,49 @@ describe('saved views in v5 backups (W4.3)', () => {
     if (res.ok) return;
     expect(res.error.code).toBe('backup.invalid');
     expect(res.issues.map((issue) => issue.path)).toContain(path);
+  });
+
+  it('round-trips canonical smart shelf predicates and rejects malformed ones', () => {
+    const doc = validV5();
+    const predicate = {
+      version: 2,
+      match: 'all',
+      rules: [
+        { field: 'category', op: 'not_in', values: ['cat-hidden'] },
+        { field: 'progress', op: 'lte', value: 50 },
+        { field: 'unreadCount', op: 'gte', value: 1 },
+      ],
+    };
+    delete doc['savedViews'];
+    doc['savedViews'] = [{ id: 'shelf-1', name: 'Unread', predicate, position: 0 }];
+    const res = validateBackupDocument(doc);
+    expect(res.ok).toBe(true);
+    if (!res.ok) throw new Error(res.error.message);
+    expect(res.value.savedViews?.[0]?.predicate).toEqual(predicate);
+
+    for (const [patch, path] of [
+      [{ predicate: { version: 3, match: 'all', rules: [] } }, 'savedViews.0.predicate'],
+      [
+        { predicate: { version: 2, match: 'all', rules: [{ field: 'rating', op: 'gte', value: 3 }] } },
+        'savedViews.0.predicate',
+      ],
+      [
+        { predicate: { version: 2, match: 'all', rules: [{ field: 'unreadCount', op: 'gt', value: 1 }] } },
+        'savedViews.0.predicate',
+      ],
+      [
+        { predicate: { version: 2, match: 'all', rules: [{ field: 'favorite', op: 'is', value: true }] }, filter: {} },
+        'savedViews.0.filter',
+      ],
+      [{ filter: undefined, predicate: undefined }, 'savedViews.0.filter'],
+    ] as const) {
+      const invalid = validV5();
+      invalid['savedViews'] = [{ id: 'shelf-1', name: 'Broken', position: 0, ...patch }];
+      const result = validateBackupDocument(invalid);
+      expect(result.ok).toBe(false);
+      if (result.ok) continue;
+      expect(result.issues.map((issue) => issue.path)).toContain(path);
+    }
   });
 
   it('rejects duplicate saved view ids and names typed', () => {
