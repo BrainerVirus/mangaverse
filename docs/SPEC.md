@@ -438,6 +438,8 @@ Migration must support:
 - Manual review before apply.
 - Preservation of progress, categories, favorite/library state, tracking links where possible, reader settings, and user overrides.
 - Warnings for downloaded chapters and provider-specific data that may not migrate cleanly.
+- Preflight continuity: downloaded chapters stay saved and readable offline on the old source mapping (never deleted), and the last-read chapter is compared with an equivalent target chapter where one exists; read state remains on the old chapter.
+- Post-migration verification against the local library and a destructive undo confirmation from the result and history.
 - Backup recommendation before major migrations.
 - Summary before apply.
 - Report after apply.
