@@ -28,6 +28,7 @@ import { ChevronRight, RefreshCw } from 'lucide-react';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
 import { ContinueCard } from './ContinueCard.js';
+import { ChooseAnotherSourceButton, NoAlternateSourceHint } from './SourceSwitchControls.js';
 
 /** A shelf's heading; the loading placeholder shows the same one, so its line box is shared. */
 export function ShelfHeading({ children }: { readonly children: string }) {
@@ -215,6 +216,14 @@ export interface LibraryUpdatePanelProps {
   readonly onOpenChapter?: ((chapterId: ChapterId) => void) | undefined;
   /** Latest unread chapter per entry, keyed by library entry id. */
   readonly digestChapters?: ReadonlyMap<LibraryEntryId, DigestChapterRef> | undefined;
+  /** Hands a failing title to the migration flow with its source provider preselected. */
+  readonly onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  /** Whether another installed, enabled provider can receive a failing title. */
+  readonly canChooseAnotherSource?:
+    | ((providerId: LibraryUpdateItem['providerId']) => boolean)
+    | undefined;
+  /** Opens Extensions so the user can install or enable another provider. */
+  readonly onManageProviders?: (() => void) | undefined;
 }
 
 /** A failure row names the provider it asked, never its raw id. */
@@ -405,6 +414,11 @@ interface DigestBodyProps {
   readonly onOpenManga: ((mangaId: MangaId) => void) | undefined;
   readonly onOpenChapter: ((chapterId: ChapterId) => void) | undefined;
   readonly digestChapters: ReadonlyMap<LibraryEntryId, DigestChapterRef> | undefined;
+  readonly onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  readonly canChooseAnotherSource?:
+    | ((providerId: LibraryUpdateItem['providerId']) => boolean)
+    | undefined;
+  readonly onManageProviders?: (() => void) | undefined;
 }
 
 /** The digest itself: status line, new-chapter titles, failures and the check actions. */
@@ -415,14 +429,25 @@ function DigestBody({
   onOpenManga,
   onOpenChapter,
   digestChapters,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
 }: DigestBodyProps) {
   const { t, i18n: active } = useLingui();
+  const noAlternateId = useId();
   const { report, status, onCheck, onCancel, onRetry, onClearReport, onOpenUpdates } = updates;
   const running = status === 'running';
   const problems = (report?.items ?? []).filter(isProblem);
   const failed = problems.filter((item) => item.status === 'failed');
   const fresh = (report?.items ?? []).filter((item) => item.newChapterCount > 0);
   const checked = checkedLabel(report, running, active);
+  const canSwitch = (item: LibraryUpdateItem): boolean =>
+    item.providerId !== undefined &&
+    (canChooseAnotherSource === undefined || canChooseAnotherSource(item.providerId));
+  const showsChooseAction =
+    onChooseAnotherSource !== undefined && problems.some((item) => item.providerId !== undefined);
+  const needsAlternateHint =
+    showsChooseAction && problems.some((item) => item.providerId !== undefined && !canSwitch(item));
 
   return (
     <>
@@ -520,20 +545,34 @@ function DigestBody({
                   {item.reason === undefined ? '' : `: ${item.reason}`}
                 </p>
               </div>
-              {item.status === 'failed' ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={running}
-                  onClick={() => onRetry([item.entryId])}
-                >
-                  {t({ id: 'sync.retry', message: 'Retry' })}
-                </Button>
-              ) : null}
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {item.status === 'failed' ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={running}
+                    onClick={() => onRetry([item.entryId])}
+                  >
+                    {t({ id: 'sync.retry', message: 'Retry' })}
+                  </Button>
+                ) : null}
+                {onChooseAnotherSource !== undefined && item.providerId !== undefined ? (
+                  <ChooseAnotherSourceButton
+                    title={item.title}
+                    disabled={running || !canSwitch(item)}
+                    ariaDescribedBy={canSwitch(item) ? undefined : noAlternateId}
+                    onChoose={() => onChooseAnotherSource(item)}
+                  />
+                ) : null}
+              </div>
             </ListRow>
           ))}
         </ul>
+      ) : null}
+
+      {needsAlternateHint ? (
+        <NoAlternateSourceHint id={noAlternateId} onManageProviders={onManageProviders} />
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -591,6 +630,9 @@ function LocalizedLibraryUpdatePanel({
   onOpenManga,
   onOpenChapter,
   digestChapters,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
 }: LibraryUpdatePanelProps) {
   const { t, i18n: active } = useLingui();
   const [reviewOpen, setReviewOpen] = useStateReducer(
@@ -610,6 +652,9 @@ function LocalizedLibraryUpdatePanel({
       onOpenManga={onOpenManga}
       onOpenChapter={onOpenChapter}
       digestChapters={digestChapters}
+      onChooseAnotherSource={onChooseAnotherSource}
+      canChooseAnotherSource={canChooseAnotherSource}
+      onManageProviders={onManageProviders}
     />
   );
 

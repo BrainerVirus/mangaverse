@@ -6,12 +6,14 @@ import { useStateReducer } from '@app/design-system';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
+  chooseAnotherSourceSearch,
   createSavedLibraryView,
   deleteSavedLibraryView,
   editEntriesOptimistically,
   fetchLibrarySavedViews,
   LibraryPage,
   libraryQueryKeys,
+  providerHasAlternateSource,
   renameSavedLibraryView,
   useLibraryList,
   type LibraryMigrationSelection,
@@ -28,6 +30,7 @@ import type {
   LibraryViewId,
   LibraryViewState,
   MangaId,
+  ProviderId,
 } from '@app/shared';
 import type { LibraryItem } from '@/features/library/types.js';
 import type { LibraryOverviewData } from '@/features/library/fetch-library-overview.js';
@@ -290,6 +293,23 @@ function LibraryRouteContent({
           onClearReport: () => void updateCheck.clearReport(),
           onOpenUpdates: () => void navigate({ to: '/library/updates' }),
         }}
+        onChooseAnotherSource={(item) => {
+          if (item.providerId === undefined) return;
+          void navigate({
+            to: '/migration',
+            search: chooseAnotherSourceSearch({
+              mangaId: String(item.mangaId),
+              providerId: String(item.providerId),
+            }),
+          });
+        }}
+        canChooseAnotherSource={(providerId: ProviderId | undefined) =>
+          providerHasAlternateSource(
+            providerInfo.data ?? [],
+            providerId === undefined ? undefined : String(providerId),
+          )
+        }
+        onManageProviders={() => void navigate({ to: '/extensions' })}
         {...(hasMore ? { onLoadMore: loadMore } : {})}
         onOrganize={(action) => organize(action)}
         onMigrate={migrateSelection}

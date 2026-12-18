@@ -535,3 +535,58 @@ describe('/library route branches', () => {
     expect(mocks.captured?.data).toEqual(mocks.libraryList.data);
   });
 });
+
+describe('library route source health actions', () => {
+  it('hands a failing digest title to migration and checks alternate providers', async () => {
+    mocks.providerInfo = [
+      { id: 'prov-a', name: 'Provider A', enabled: true },
+      { id: 'prov-b', name: 'Provider B', enabled: true },
+    ];
+    renderRoute();
+    await waitFor(() =>
+      expect(
+        (mocks.captured?.canChooseAnotherSource as (id: string | undefined) => boolean)('prov-a'),
+      ).toBe(true),
+    );
+    const onChooseAnotherSource = mocks.captured!.onChooseAnotherSource as (item: {
+      entryId: string;
+      mangaId: string;
+      title: string;
+      providerId: string;
+      status: 'failed';
+      newChapterCount: number;
+      updatedChapterCount: number;
+      unreadCount: number;
+    }) => void;
+    onChooseAnotherSource({
+      entryId: 'entry-1',
+      mangaId: 'm1',
+      title: 'Title One',
+      providerId: 'prov-a',
+      status: 'failed',
+      newChapterCount: 0,
+      updatedChapterCount: 0,
+      unreadCount: 0,
+    });
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: '/migration',
+      search: { ids: ['m1'], source: 'prov-a' },
+    });
+    const canChooseAnotherSource = mocks.captured!.canChooseAnotherSource as (
+      id: string | undefined,
+    ) => boolean;
+    expect(canChooseAnotherSource(undefined)).toBe(false);
+    (mocks.captured!.onManageProviders as () => void)();
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });
+  });
+
+  it('reports no alternate when only the failing provider is installed and enabled', async () => {
+    mocks.providerInfo = [{ id: 'prov-a', name: 'Provider A', enabled: true }];
+    renderRoute();
+    await waitFor(() =>
+      expect(
+        (mocks.captured?.canChooseAnotherSource as (id: string | undefined) => boolean)('prov-a'),
+      ).toBe(false),
+    );
+  });
+});

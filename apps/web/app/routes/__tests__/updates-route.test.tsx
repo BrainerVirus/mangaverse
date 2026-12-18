@@ -290,3 +290,82 @@ describe('/library/updates route', () => {
     expect(mocks.appSettingsFn).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('/library/updates source health actions', () => {
+  it('navigates a failing title to migration with its source preselected when an alternate exists', async () => {
+    const user = userEvent.setup();
+    mocks.providerInfoFn.mockResolvedValue([
+      { id: 'prov-a', name: 'Provider Alpha', enabled: true, capabilities: {}, languages: [] },
+      { id: 'prov-b', name: 'Provider Beta', enabled: true, capabilities: {}, languages: [] },
+    ]);
+    mocks.savedReportFn.mockResolvedValue({
+      status: 'done',
+      startedAt: '2026-12-17T14:00:00.000Z',
+      finishedAt: '2026-12-17T14:00:05.000Z',
+      items: [
+        {
+          entryId: toLibraryEntryId('entry-1'),
+          mangaId: toMangaId('manga-1'),
+          title: 'Title One',
+          providerId: toProviderId('prov-a'),
+          status: 'failed',
+          newChapterCount: 0,
+          updatedChapterCount: 0,
+          unreadCount: 0,
+          reason: 'Feed unavailable',
+        },
+      ],
+    });
+    renderRoute();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Provider failures' })).toBeInTheDocument(),
+    );
+    const failures = screen.getByRole('list', { name: 'Failures from Provider Alpha' });
+    await user.click(
+      within(failures).getByRole('button', { name: 'Choose another source for Title One' }),
+    );
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: '/migration',
+      search: { ids: ['manga-1'], source: 'prov-a' },
+    });
+  });
+
+  it('disables the action and offers Manage providers when no alternate provider is enabled', async () => {
+    const user = userEvent.setup();
+    mocks.providerInfoFn.mockResolvedValue([
+      { id: 'prov-a', name: 'Provider Alpha', enabled: true, capabilities: {}, languages: [] },
+    ]);
+    mocks.savedReportFn.mockResolvedValue({
+      status: 'done',
+      startedAt: '2026-12-17T14:00:00.000Z',
+      finishedAt: '2026-12-17T14:00:05.000Z',
+      items: [
+        {
+          entryId: toLibraryEntryId('entry-1'),
+          mangaId: toMangaId('manga-1'),
+          title: 'Title One',
+          providerId: toProviderId('prov-a'),
+          status: 'failed',
+          newChapterCount: 0,
+          updatedChapterCount: 0,
+          unreadCount: 0,
+        },
+      ],
+    });
+    renderRoute();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: 'Provider failures' })).toBeInTheDocument(),
+    );
+    const button = screen.getByRole('button', {
+      name: 'Choose another source for Title One',
+    });
+    expect(button).toBeDisabled();
+    expect(
+      screen.getByText(
+        'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+      ),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Manage providers' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });
+  });
+});
