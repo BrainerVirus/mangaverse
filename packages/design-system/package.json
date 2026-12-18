@@ -19,7 +19,11 @@
       "types": "./dist/agent.d.ts",
       "default": "./dist/agent.js"
     },
-    "./styles/globals.css": "./src/styles/globals.css"
+    "./styles/globals.css": "./src/styles/globals.css",
+    "./fonts": {
+      "types": "./dist/fonts/display-fonts.d.ts",
+      "default": "./dist/fonts/display-fonts.js"
+    }
   },
   "scripts": {
     "clean": "rm -rf dist",
@@ -31,8 +35,14 @@
     "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json"
   },
   "dependencies": {
+    "@fontsource-variable/cormorant-garamond": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/anton": "^5.3.1",
+    "@fontsource/chakra-petch": "^5.3.1",
+    "@fontsource/dela-gothic-one": "^5.3.1",
+    "@fontsource/shippori-mincho": "^5.3.1",
+    "@fontsource/zen-maru-gothic": "^5.3.1",
     "@gsap/react": "^2.1.2",
     "@ui-sdk/core": "0.1.0-beta.24",
     "@ui-sdk/react": "0.1.0-beta.24",

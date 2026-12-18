@@ -11,7 +11,8 @@ import {
   THEME_MATERIAL_VARIABLES,
 } from './material.js';
 import { writeThemePaintSnapshot } from './paint-snapshot.js';
-import { resolveThemeAppearance } from './resolve-theme.js';
+import { resolveThemeAppearance, resolveThemePet } from './resolve-theme.js';
+import { resolveThemeCoverGlow, resolveThemeDisplayFont } from './presets.js';
 import { THEME_CSS_VARIABLES, type ThemeCssVariables } from './tokens.js';
 
 /** Resolves a custom theme definition when the caller loaded one, else the built-in. */
@@ -62,12 +63,29 @@ function paintThemeOnRoot(
   // gradient string travels through a theme definition.
   root.dataset.texture = resolveThemeTexture(resolved);
 
+  // Redesign foundation: per-theme display typography, theme pet and cover-glow flag.
+  const displayFont = resolveThemeDisplayFont(settings.themeId);
+  root.dataset.displayFont = displayFont.id;
+  root.dataset.displayGlow = displayFont.glow ? 'on' : 'off';
+  root.dataset.pet = resolveThemePet(settings);
+  root.dataset.coverGlow = resolveThemeCoverGlow(settings.themeId) ? 'on' : 'off';
+
   for (const key of THEME_CSS_VARIABLES) {
     root.style.setProperty(key, cssVariables[key]);
   }
   for (const key of THEME_MATERIAL_VARIABLES) {
     root.style.setProperty(key, materialVariables[key]);
   }
+  root.style.setProperty('--font-display', displayFont.family);
+  root.style.setProperty('--font-display-weight', String(displayFont.weight));
+  root.style.setProperty('--font-display-tracking', displayFont.tracking);
+  root.style.setProperty('--font-wordmark-tracking', displayFont.wordmarkTracking);
+  root.style.setProperty('--font-wordmark-case', displayFont.wordmarkCase);
+  root.style.setProperty('--font-display-scale', String(displayFont.scale ?? 1));
+  root.style.setProperty(
+    '--font-eyebrow',
+    displayFont.eyebrow === 'mono' ? 'var(--font-family-mono)' : 'var(--font-family-sans)',
+  );
 
   void writeThemePaintSnapshot({
     appearance,
@@ -81,10 +99,24 @@ function paintThemeOnRoot(
   if (color !== undefined && symbolColor !== undefined) setTitleBarColors(color, symbolColor);
 }
 
+const DISPLAY_VARIABLES = [
+  '--font-display',
+  '--font-display-weight',
+  '--font-display-tracking',
+  '--font-wordmark-tracking',
+  '--font-wordmark-case',
+  '--font-display-scale',
+  '--font-eyebrow',
+] as const;
+
 export function clearAppliedTheme(root: HTMLElement): void {
-  for (const key of [...THEME_CSS_VARIABLES, ...THEME_MATERIAL_VARIABLES]) {
+  for (const key of [...THEME_CSS_VARIABLES, ...THEME_MATERIAL_VARIABLES, ...DISPLAY_VARIABLES]) {
     root.style.removeProperty(key);
   }
   delete root.dataset.wash;
   delete root.dataset.texture;
+  delete root.dataset.displayFont;
+  delete root.dataset.displayGlow;
+  delete root.dataset.pet;
+  delete root.dataset.coverGlow;
 }

@@ -3,6 +3,8 @@ import {
   createAppError,
   err,
   isCustomThemeId,
+  isThemeAppearancePreference,
+  normalizeThemePetPreference,
   ok,
   type AppResult,
   type ThemeSettings,
@@ -56,5 +58,21 @@ export function validateThemeSettings(input: unknown): AppResult<ThemeSettings> 
     );
   }
 
-  return ok({ themeId, dark });
+  const rawAppearance = record['appearance'];
+  if (rawAppearance !== undefined && !isThemeAppearancePreference(rawAppearance)) {
+    return err(
+      createAppError({
+        code: 'theme.invalid',
+        message: 'Theme appearance must be light, dark or system.',
+      }),
+    );
+  }
+  const pet = normalizeThemePetPreference(record['pet']);
+
+  return ok({
+    themeId,
+    dark,
+    ...(isThemeAppearancePreference(rawAppearance) ? { appearance: rawAppearance } : {}),
+    ...(pet !== undefined ? { pet } : {}),
+  });
 }

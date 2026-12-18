@@ -188,11 +188,38 @@ and 24px. `rounded-control-sm` is the small control corner (the checkbox): the t
 radius capped at 6px, so a 20px box never reads as a radio. Apply shape changes at the shared token or variant level, not by overriding radius at
 individual call sites.
 
-Use Inter for UI and display, JetBrains Mono for diagnostics; the shared stylesheet bundles the
-Latin variable faces with system fallbacks. Use `tabular-nums` for progress, page/chapter counts and
+Body, UI text, labels, controls and the reader stage use **Inter** in every theme; JetBrains Mono
+is for diagnostics and the Mecha Draft display face. The shared stylesheet bundles the Latin
+variable faces with system fallbacks. Use `tabular-nums` for progress, page/chapter counts and
 storage. Use headings with semantic levels and the shared `type-*` utility for their visual role.
 Never put a heading inside a `button`: a collapsible section uses the disclosure pattern, a heading
 wrapping its toggle (`<h2><button aria-expanded>…</button></h2>`), so heading navigation still works.
+
+### 4.1 Display typography per theme (owner-approved redesign)
+
+Each theme gets its own self-hosted display face for the wordmark (`type-wordmark`), page/section
+and dialog headings (`type-display-xl`, `type-display-lg`, `type-title`, `type-heading`) and theme
+names. No external/CDN font URL is ever used (desktop CSP is `font-src 'self'`; offline-first).
+Only the active theme's fontsource CSS is lazily imported when the theme applies
+(`loadDisplayFont`, module-cached, `font-display: swap`, CJK `unicode-range` chunks); the fallback
+stack renders before it loads. The theme layer paints `--font-display`, `--font-display-weight`,
+`--font-display-tracking`, `--font-wordmark-tracking`, `--font-wordmark-case`,
+`--font-display-scale` and `--font-eyebrow` on the root; classic/custom themes use Inter. 11px
+eyebrows (`type-eyebrow`) use Inter in Gekiga and Neon Yatai and JetBrains Mono in Mecha Draft.
+Only Neon Yatai dark mode adds a soft primary glow (`h1` / wordmark, root `data-display-glow="on"`).
+
+| Theme         | Package (self-hosted)                                | Weights   | Display fallback stack                                |
+| ------------- | ---------------------------------------------------- | --------- | ----------------------------------------------------- |
+| Hanko Pop     | `@fontsource/dela-gothic-one`                        | 400       | `"Arial Black", Inter, system-ui, sans-serif`         |
+| Sumi & Tone   | `@fontsource/shippori-mincho`                        | 600, 800  | `"Hiragino Mincho ProN", "Yu Mincho", Georgia, serif` |
+| Sumi Glass    | `@fontsource-variable/cormorant-garamond`            | wght 500–700 | `"Iowan Old Style", Georgia, serif`                |
+| Gekiga        | `@fontsource/anton`                                  | 400       | `Impact, "Arial Narrow Bold", sans-serif`             |
+| Shōjo Bloom   | `@fontsource/zen-maru-gothic`                        | 500, 700  | `"Hiragino Maru Gothic ProN", ui-rounded, Inter, sans-serif` |
+| Neon Yatai    | `@fontsource/chakra-petch`                           | 600, 700  | `Bahnschrift, "DIN Condensed", "Arial Narrow", sans-serif` |
+| Mecha Draft   | `@fontsource-variable/jetbrains-mono` (existing)     | wght 600–800 | `ui-monospace, SFMono-Regular, Menlo, monospace`   |
+
+Display faces apply only at heading sizes (18px and up) and names; running text and controls stay
+Inter. Keep fallback stacks (size-adjust faces only if measured CLS requires them; not fitted yet).
 
 | Role                      | Shipped utility / size                                                               |
 | ------------------------- | ------------------------------------------------------------------------------------ |
@@ -201,6 +228,8 @@ wrapping its toggle (`<h2><button aria-expanded>…</button></h2>`), so heading 
 | Reading and UI body       | `type-body-lg` 16px, `type-body` or component `text-sm` 14px                         |
 | Labels                    | `type-label` 14px, medium                                                            |
 | Supporting text           | `type-meta` 12px; `type-micro` 11px for compact hints, not essential text on imagery |
+| Wordmark                  | `type-wordmark` display face + theme case/tracking                                  |
+| Eyebrows                  | `type-eyebrow` 11px bold uppercase (Inter; JetBrains Mono in Mecha Draft)           |
 | Code and diagnostics      | `type-code` 13px, mono                                                               |
 
 The root inherits browser font size; body line-height is 1.55. Keep glass text at least 12px for
@@ -370,6 +399,47 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `ErrorState` (provider, shared cause when the errors match, Retry all) instead of repeated section
   errors. Use progressive disclosure in settings, identify inherited versus per-title
   settings and separate dangerous resets from ordinary controls.
+
+### 7.5. Redesign primitives, theme pets and cover glow
+
+- **Tabs** add `variant="line"`: a trackless `h-11` list (`gap-6`, bottom rule), `px-0 py-3`
+  triggers with a translate-only `h-0.75` foreground indicator at the bottom (reduced motion
+  instant). Keep the default pill variant for grouped panels.
+- **SegmentedControl** adds `tone="stage"` (glass-plate trough, stage-selected indicator with no
+  edge, stage text/focus ring) and `fill` (full-width equal columns). **RadioCard** adds
+  `tone="stage"` (`rounded-control bg-glass-plate`, `min-h-16`, stage-selected checked fill) for
+  icon + label tiles. **Separator** adds `tone="stage"` (`bg-glass-edge`).
+- **SelectTrigger** adds `size="sm"` (36px fine pointer, 44px coarse); default stays 40/44px.
+  **CoverPlaceholder** is the decorative 2:3 cover stand-in: `aspect-3/4 rounded-box edge bg-muted
+  texture-cover` with a centred BookOpen (`size-8 text-muted-foreground`, `aria-hidden`).
+- **DialogFooter** uses `flex shrink-0 flex-col-reverse gap-2 contain-inline-size *:min-w-0
+  sm:flex-row sm:flex-wrap sm:justify-end`; buttons shrink (`min-w-0 max-w-full`) and wrap their
+  labels on phones (primary on top), keeping long labels inset and never overflowing.
+- **OTPInput** uses a container query: root `@container`, slots `size-10 @xs:size-11`,
+  gaps `gap-1.5 @xs:gap-2`; six slots never wrap at 320–360px and stay ≥40px on coarse pointers.
+- **ActionBar** adds `reserveNav` (default true); chromeless layouts pass `false` to drop the phone
+  bottom-nav spacer while keeping the safe-inset spacer.
+- **Sheet** header keeps end padding (`pr-14`) for the close button; `layout="fixed"` with
+  `SheetBody` (explicit scrolling body) and sticky `SheetHeader` / `SheetFooter` for the reader
+  settings sheet; existing scroll layout stays unchanged.
+- **Popup presence** (Select, Combobox, Menu, Popover): ~120ms open / ~80ms exit, opacity + small
+  translate only, no zoom/blur/filter/shadow animation, anchored positions, reduced motion instant;
+  popup state stays local (opening never re-renders the parent).
+- **Pets:** `ThemePet` (`mood`: worried | dizzy | curious | content; `scene`: `pet`, `error`,
+  `crash`, `notfound`, `empty`, `noresults`, `invite`, `welcome`, `ready`) picks the active theme's
+  pet (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko; Sumi fallback for classic/custom and pinned with
+  `appearance.pet`). Inline SVG only with theme tokens (repaints light/dark), shared bounding box
+  x −55…55 / y −80…62 and face system, pet left at ×0.88 scale, props right from x 180 (≥24px gap),
+  balloon tail above the head. Sizes 280/340/380 via `size`; labelled `role="img"` or
+  `aria-hidden` when decorative (onboarding). Animation concept 1 (Peek & Blink: `il-fig`,
+  `il-eye`, `il-balloon`, `il-drop` role hooks) uses transform/opacity only, is static under
+  reduced motion and paused offscreen. Never overlap a face with a prop.
+- **Theme settings model:** optional `appearance?: 'light' | 'dark' | 'system'` (system follows
+  `prefers-color-scheme`; `setTheme` clears it) and `pet?: 'auto' | PetId` (`auto` follows the
+  theme; unknown falls back to `auto`/Sumi). Optional in backups so old files stay valid.
+- **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
+  Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the
+  root as `data-cover-glow="on|off"`; the stylesheet hides `[data-cover-glow]` when off.
 
 ### 7.6. Reader
 

@@ -769,7 +769,10 @@ const DialogFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
     <div
       ref={ref}
       data-slot="dialog-footer"
-      className={cn('flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn(
+        'flex shrink-0 flex-col-reverse gap-2 contain-inline-size *:min-w-0 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:min-w-0 [&_button]:whitespace-normal [&_button]:py-2 sm:flex-row sm:flex-wrap sm:justify-end',
+        className,
+      )}
       {...props}
     />
   ),

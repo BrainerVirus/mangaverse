@@ -1,4 +1,4 @@
-import type { ThemeGeometry, ThemeMaterial, ThemeOverrides } from '@app/shared';
+import type { ThemeGeometry, ThemeMaterial, ThemeOverrides, ThemePetId } from '@app/shared';
 
 /** The fresh-install theme (ledger decision f987c686). */
 export const DEFAULT_THEME_ID = 'hanko-pop';
@@ -48,12 +48,48 @@ export interface ThemeColorTokens {
   readonly warningGlass: string;
 }
 
+/** Self-hosted display face ids matching `@app/design-system`'s lazy display-font loaders. */
+export type ThemeDisplayFontId =
+  | 'inter'
+  | 'dela-gothic-one'
+  | 'shippori-mincho'
+  | 'cormorant-garamond'
+  | 'anton'
+  | 'zen-maru-gothic'
+  | 'chakra-petch'
+  | 'jetbrains-mono';
+
+/** Per-theme display typography tokens (owner decision: "bring the best of each theme"). */
+export interface ThemeDisplayFont {
+  readonly id: ThemeDisplayFontId;
+  /** Full self-hosted family stack, exact per the approved table. */
+  readonly family: string;
+  readonly weight: number;
+  readonly tracking: string;
+  readonly wordmarkCase: 'none' | 'uppercase';
+  readonly wordmarkTracking: string;
+  /** 11px eyebrows: Inter in every theme except Mecha Draft's mono. */
+  readonly eyebrow: 'body' | 'mono';
+  /** Neon Yatai: soft primary glow on h1/wordmark in dark mode only. */
+  readonly glow: boolean;
+  /** Optional optical size multiplier for display headings (book previews). */
+  readonly scale?: number;
+  /** Fallback stack without the self-hosted family (used before the face loads). */
+  readonly fallback: string;
+}
+
 export interface ThemePresetDefinition {
   readonly id: ThemePresetId;
   readonly name: string;
   readonly description: string;
   readonly light: ThemeColorTokens;
   readonly dark: ThemeColorTokens;
+  /** Display typography; classic presets default to Inter. */
+  readonly font?: ThemeDisplayFont;
+  /** Theme pet id; classic/custom themes fall back to Sumi. */
+  readonly pet?: ThemePetId;
+  /** Whether detail pages paint the cover glow halo behind the cover. */
+  readonly coverGlow?: boolean;
   /** Tokens the seeds cannot express, pinned per appearance on top of the legacy overrides. */
   readonly overrides?: {
     readonly light?: ThemeOverrides;
@@ -160,6 +196,127 @@ function boardMaterial(tokens: BoardTokens): ThemeMaterial {
   };
 }
 
+/** The classic/custom fallback: Inter, no display glow, Sumi as the brand pet. */
+export const DEFAULT_DISPLAY_FONT: ThemeDisplayFont = {
+  id: 'inter',
+  family: '"Inter", ui-sans-serif, system-ui, sans-serif',
+  weight: 600,
+  tracking: '-0.02em',
+  wordmarkCase: 'none',
+  wordmarkTracking: '-0.02em',
+  eyebrow: 'body',
+  glow: false,
+  fallback: 'ui-sans-serif, system-ui, sans-serif',
+};
+
+const MANGA_DISPLAY_FONTS: Readonly<Record<MangaThemeId, ThemeDisplayFont>> = {
+  'hanko-pop': {
+    id: 'dela-gothic-one',
+    family: '"Dela Gothic One", "Arial Black", Inter, system-ui, sans-serif',
+    weight: 400,
+    tracking: '-0.01em',
+    wordmarkCase: 'none',
+    wordmarkTracking: '-0.02em',
+    eyebrow: 'body',
+    glow: false,
+    fallback: '"Arial Black", Inter, system-ui, sans-serif',
+  },
+  'sumi-tone': {
+    id: 'shippori-mincho',
+    family: '"Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif',
+    weight: 600,
+    tracking: '0em',
+    wordmarkCase: 'none',
+    wordmarkTracking: '0.01em',
+    eyebrow: 'body',
+    glow: false,
+    fallback: '"Hiragino Mincho ProN", "Yu Mincho", Georgia, serif',
+  },
+  'sumi-glass': {
+    id: 'cormorant-garamond',
+    family:
+      '"Cormorant Garamond Variable", "Cormorant Garamond", "Iowan Old Style", Georgia, serif',
+    weight: 500,
+    tracking: '-0.005em',
+    wordmarkCase: 'none',
+    wordmarkTracking: '0.02em',
+    eyebrow: 'body',
+    glow: false,
+    scale: 1.12,
+    fallback: '"Iowan Old Style", Georgia, serif',
+  },
+  gekiga: {
+    id: 'anton',
+    family: '"Anton", Impact, "Arial Narrow Bold", sans-serif',
+    weight: 400,
+    tracking: '0.01em',
+    wordmarkCase: 'uppercase',
+    wordmarkTracking: '0.04em',
+    eyebrow: 'body',
+    glow: false,
+    scale: 1.1,
+    fallback: 'Impact, "Arial Narrow Bold", sans-serif',
+  },
+  'shojo-bloom': {
+    id: 'zen-maru-gothic',
+    family: '"Zen Maru Gothic", "Hiragino Maru Gothic ProN", ui-rounded, Inter, sans-serif',
+    weight: 700,
+    tracking: '0em',
+    wordmarkCase: 'none',
+    wordmarkTracking: '0em',
+    eyebrow: 'body',
+    glow: false,
+    fallback: '"Hiragino Maru Gothic ProN", ui-rounded, Inter, sans-serif',
+  },
+  'neon-yatai': {
+    id: 'chakra-petch',
+    family: '"Chakra Petch", Bahnschrift, "DIN Condensed", "Arial Narrow", sans-serif',
+    weight: 700,
+    tracking: '0.02em',
+    wordmarkCase: 'uppercase',
+    wordmarkTracking: '0.08em',
+    eyebrow: 'body',
+    glow: true,
+    scale: 1.2,
+    fallback: 'Bahnschrift, "DIN Condensed", "Arial Narrow", sans-serif',
+  },
+  'mecha-draft': {
+    id: 'jetbrains-mono',
+    family: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+    weight: 700,
+    tracking: '-0.02em',
+    wordmarkCase: 'uppercase',
+    wordmarkTracking: '0.02em',
+    eyebrow: 'mono',
+    glow: false,
+    fallback: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+  },
+};
+
+const MANGA_PETS: Readonly<Record<MangaThemeId, ThemePetId>> = {
+  'hanko-pop': 'pon',
+  'sumi-tone': 'sumi',
+  'sumi-glass': 'kiri',
+  gekiga: 'onimaru',
+  'shojo-bloom': 'momo',
+  'neon-yatai': 'kon',
+  'mecha-draft': 'kiko',
+};
+
+/** Opaque/flat themes keep covers quiet; frosted themes show the soft halo. */
+const MANGA_COVER_GLOW: Readonly<Record<MangaThemeId, boolean>> = {
+  'hanko-pop': false,
+  'sumi-tone': false,
+  'sumi-glass': true,
+  gekiga: false,
+  'shojo-bloom': true,
+  'neon-yatai': true,
+  'mecha-draft': true,
+};
+
+/** The default pet for classic and custom themes (family lead). */
+export const DEFAULT_THEME_PET: ThemePetId = 'sumi';
+
 function mangaTheme(input: {
   readonly id: MangaThemeId;
   readonly name: string;
@@ -180,6 +337,9 @@ function mangaTheme(input: {
     },
     geometry: input.geometry,
     material: { light: boardMaterial(input.light), dark: boardMaterial(input.dark) },
+    font: MANGA_DISPLAY_FONTS[input.id],
+    pet: MANGA_PETS[input.id],
+    coverGlow: MANGA_COVER_GLOW[input.id],
   };
 }
 
@@ -920,4 +1080,16 @@ export function getThemePreset(presetId: string): ThemePresetDefinition {
 
 export function isThemePresetId(value: string): value is ThemePresetId {
   return PRESET_BY_ID.has(value as ThemePresetId);
+}
+
+export function resolveThemeDisplayFont(presetId: string): ThemeDisplayFont {
+  return PRESET_BY_ID.get(presetId as ThemePresetId)?.font ?? DEFAULT_DISPLAY_FONT;
+}
+
+export function resolveThemePresetPet(presetId: string): ThemePetId {
+  return PRESET_BY_ID.get(presetId as ThemePresetId)?.pet ?? DEFAULT_THEME_PET;
+}
+
+export function resolveThemeCoverGlow(presetId: string): boolean {
+  return PRESET_BY_ID.get(presetId as ThemePresetId)?.coverGlow === true;
 }

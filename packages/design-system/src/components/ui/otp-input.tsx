@@ -39,7 +39,7 @@ interface OTPInputProps {
 }
 
 const slotClassName = cn(
-  'relative flex size-11 items-center justify-center rounded-control edge bg-surface font-mono text-lg text-foreground transition-colors motion-reduce:transition-none',
+  'relative flex size-10 shrink-0 items-center justify-center rounded-control edge bg-surface font-mono text-lg text-foreground transition-colors @xs:size-11 motion-reduce:transition-none',
   'data-filled:border-muted-foreground',
   'data-active:border-ring data-active:ring-2 data-active:ring-ring',
   'group-data-complete/otp:border-primary',
@@ -92,7 +92,10 @@ function OTPInput({
       {...(invalid ? { 'aria-invalid': true } : {})}
       onValueChange={(next) => onValueChange?.(next)}
       onValueCommit={(next) => onValueCommit?.(next)}
-      className={cn('group/otp flex max-w-full flex-wrap items-center gap-2', className)}
+      className={cn(
+        'group/otp @container flex max-w-full items-center gap-1.5 @xs:gap-2',
+        className,
+      )}
     >
       {groups.map((group, groupIndex) => (
         <React.Fragment key={group[0]}>
@@ -101,7 +104,7 @@ function OTPInput({
               <span aria-hidden="true">-</span>
             </OTPInputSeparator>
           ) : null}
-          <OTPInputGroup className="flex items-center gap-2">
+          <OTPInputGroup className="flex items-center gap-1.5 @xs:gap-2">
             {group.map((index) => (
               <OTPInputSlot
                 key={index}

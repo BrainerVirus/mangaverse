@@ -20,8 +20,9 @@ export const INPUT_FIELD =
  */
 export const POPUP_PRESENCE = cn(
   'origin-(--transform-origin)',
-  'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-96 data-open:duration-quick data-open:ease-settle',
-  'data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1',
-  'data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-96 data-closed:duration-micro data-closed:ease-decisive data-closed:fill-mode-forwards',
+  // ~120ms in / ~80ms out, opacity + a small translate only: no zoom, blur, filter or
+  // shadow animation (owner control-performance contract). Position stays anchored.
+  'data-open:animate-in data-open:fade-in-0 data-open:slide-in-from-top-1 data-open:duration-popup-in data-open:ease-settle',
+  'data-closed:animate-out data-closed:fade-out-0 data-closed:duration-popup-out data-closed:ease-decisive data-closed:fill-mode-forwards',
   'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
 );

@@ -1,5 +1,7 @@
 // @app/design-system
 export { cn } from './lib/cn.js';
+export { DISPLAY_FONT_IDS, DISPLAY_FONT_SOURCES, loadDisplayFont } from './fonts/display-fonts.js';
+export type { DisplayFontId } from './fonts/display-fonts.js';
 export { detectApplePlatform } from './lib/keyboard-shortcut.js';
 export { useStateReducer } from './hooks/use-state-reducer.js';
 export { useFocusTrap } from './hooks/use-focus-trap.js';
@@ -32,6 +34,8 @@ export {
   Sheet,
   SheetContent,
   SheetHeader,
+  SheetBody,
+  SheetFooter,
   SheetTitle,
   SheetDescription,
 } from './components/ui/sheet.js';
@@ -80,6 +84,7 @@ export {
   SelectContent,
   SelectItem,
 } from './components/ui/select.js';
+export type { SelectTriggerProps } from './components/ui/select.js';
 export { Slider } from './components/ui/slider.js';
 export { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs.js';
 export type { ScrollTabsOverflowState } from './components/ui/tabs.js';
@@ -96,6 +101,7 @@ export type {
 } from './components/section-header.js';
 export { Alert, AlertTitle, AlertDescription } from './components/ui/alert.js';
 export { Separator } from './components/ui/separator.js';
+export type { SeparatorProps } from './components/ui/separator.js';
 export { Tooltip } from './components/ui/tooltip.js';
 export { PanelSketch } from './components/panel-sketch.js';
 export type { PanelSketchProps } from './components/panel-sketch.js';
@@ -128,6 +134,20 @@ export { GlassPanel } from './components/glass-panel.js';
 export type { GlassPanelProps } from './components/glass-panel.js';
 export { AmbientBackdrop } from './components/ambient-backdrop.js';
 export { CoverGlow } from './components/cover-glow.js';
+export { CoverPlaceholder } from './components/cover-placeholder.js';
+export {
+  ThemePet,
+  THEME_PET_IDS,
+  THEME_PET_BY_THEME,
+  resolveThemePet,
+} from './components/theme-pet.js';
+export type {
+  ThemePetId,
+  ThemePetMood,
+  ThemePetProps,
+  ThemePetScene,
+} from './components/theme-pet.js';
+export type { CoverPlaceholderProps } from './components/cover-placeholder.js';
 export type { CoverGlowProps } from './components/cover-glow.js';
 export { resolveGlassProfile } from './lib/glass-profile.js';
 export type { GlassProfileInput } from './lib/glass-profile.js';

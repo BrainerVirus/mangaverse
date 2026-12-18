@@ -127,6 +127,9 @@
   --transition-duration-press: 60ms;
   --transition-duration-micro: 90ms;
   --transition-duration-quick: 140ms;
+  /* Popup presence (owner control performance): ~120ms open, ~80ms exit, opacity+transform only. */
+  --transition-duration-popup-in: 120ms;
+  --transition-duration-popup-out: 80ms;
   --transition-duration-standard: 220ms;
   --transition-duration-expressive: 360ms;
   --transition-duration-cinematic: 520ms;
@@ -394,8 +397,22 @@
   }
 }
 
+/* Neon Yatai: soft primary glow on the wordmark and display headings in dark mode only. */
+:root.dark[data-display-glow="on"] :is(.type-display-xl, .type-display-lg, .type-wordmark) {
+  text-shadow: 0 0 22px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
 :root,
 .light {
+  /* Redesign foundation — display typography defaults (Inter fallback before the theme layer
+     paints its own tokens). Body/UI text stays on --font-family-sans (Inter). */
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display-weight: 600;
+  --font-display-tracking: -0.02em;
+  --font-wordmark-tracking: -0.02em;
+  --font-wordmark-case: none;
+  --font-display-scale: 1;
+  --font-eyebrow: var(--font-family-sans);
   /* DESIGN.md §3 — the first paint is the default theme, Hanko Pop (`hanko-pop`); the theme
      layer repaints every role below and the geometry/material set on the root after hydration. */
   --background: #fff6e5;
@@ -633,6 +650,13 @@
 }
 
 .dark {
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display-weight: 600;
+  --font-display-tracking: -0.02em;
+  --font-wordmark-tracking: -0.02em;
+  --font-wordmark-case: none;
+  --font-display-scale: 1;
+  --font-eyebrow: var(--font-family-sans);
   --background: #16110e;
   --foreground: #fff3e0;
   --muted: #2d251f;
@@ -931,31 +955,54 @@
 }
 
 @utility type-display-xl {
-  font-size: clamp(34px, calc(3vw + 16px), 48px);
-  font-weight: 600;
-  letter-spacing: -0.022em;
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: calc(clamp(34px, calc(3vw + 16px), 48px) * var(--font-display-scale, 1));
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.022em);
   line-height: 1.05;
 }
 
 @utility type-display-lg {
-  font-size: clamp(28px, calc(2vw + 14px), 36px);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: calc(clamp(28px, calc(2vw + 14px), 36px) * var(--font-display-scale, 1));
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.02em);
   line-height: 1.1;
 }
 
 @utility type-title {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
   font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.015em);
   line-height: 1.2;
 }
 
 @utility type-heading {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
   font-size: 18px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.01em);
   line-height: 1.3;
+}
+
+/* Wordmark face/case tokens (owner decision: display faces for wordmark + headings). */
+@utility type-wordmark {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-wordmark-tracking, -0.02em);
+  text-transform: var(--font-wordmark-case, none);
+  line-height: 1.05;
+}
+
+/* 11px eyebrows stay Inter except Mecha Draft's JetBrains Mono. */
+@utility type-eyebrow {
+  font-family: var(--font-eyebrow, var(--font-family-sans));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
 @utility type-body {
@@ -1421,7 +1468,8 @@
 /* The cover glow shares the wash's resolution: it is off until the profile is full and stays off
    under the low-end profile or reduced transparency. */
 :root:not([data-glass="full"]) [data-cover-glow],
-:is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow] {
+:is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow],
+:root[data-cover-glow="off"] [data-cover-glow] {
   display: none;
 }
 
@@ -1744,6 +1792,8 @@
     --transition-duration-press: 0ms;
     --transition-duration-micro: 0ms;
     --transition-duration-quick: 0ms;
+    --transition-duration-popup-in: 0ms;
+    --transition-duration-popup-out: 0ms;
     --transition-duration-standard: 0ms;
     --transition-duration-expressive: 0ms;
     --transition-duration-cinematic: 0ms;
@@ -1774,4 +1824,161 @@
 [data-theme-switching] *::after {
   transition-duration: 0s !important;
   transition-delay: 0s !important;
+}
+
+/* ── Theme pets (Sumi & the Theme Pets) ───────────────────────────────────────────────
+   Inline SVG art from ThemePet paints with theme tokens only (ink, paper, primary,
+   on-primary, edge), so every pet repaints in light and dark. Motion concept 1
+   (Peek & Blink) uses transform/opacity only, is static under reduced motion, and
+   pauses when the consumer marks the svg offscreen (`data-paused="true"`). */
+[data-slot="theme-pet"] {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+[data-slot="theme-pet"][data-size="280"] {
+  width: 280px;
+}
+[data-slot="theme-pet"][data-size="340"] {
+  width: 340px;
+}
+[data-slot="theme-pet"][data-size="380"] {
+  width: 380px;
+}
+[data-slot="theme-pet"] .f-ink {
+  fill: var(--foreground);
+}
+[data-slot="theme-pet"] .f-paper {
+  fill: var(--surface);
+}
+[data-slot="theme-pet"] .f-acc {
+  fill: var(--primary);
+}
+[data-slot="theme-pet"] .f-onacc {
+  fill: var(--primary-foreground);
+}
+[data-slot="theme-pet"] .s-ink {
+  stroke: var(--foreground);
+}
+[data-slot="theme-pet"] .s-paper {
+  stroke: var(--surface);
+}
+[data-slot="theme-pet"] .s-edge {
+  stroke: var(--edge);
+}
+[data-slot="theme-pet"] .s-onacc {
+  stroke: var(--primary-foreground);
+}
+[data-slot="theme-pet"] .s-acc {
+  stroke: var(--primary);
+}
+[data-slot="theme-pet"] .sfx {
+  font-family: "Arial Black", Impact, Inter, system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+[data-slot="theme-pet"] .il-fig,
+[data-slot="theme-pet"] .il-eye,
+[data-slot="theme-pet"] .il-balloon,
+[data-slot="theme-pet"] .il-drop,
+[data-slot="theme-pet"] .il-panel,
+[data-slot="theme-pet"] .il-stamp,
+[data-slot="theme-pet"] .il-lines {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pet-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes pet-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes pet-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-drift {
+  0% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+@keyframes pet-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+[data-slot="theme-pet"][data-motion="play"] .il-fig {
+  animation: pet-bob 3.2s ease-in-out infinite;
+}
+[data-slot="theme-pet"][data-motion="play"] .il-eye {
+  animation: pet-blink 4.6s ease-in-out infinite;
+}
+[data-slot="theme-pet"][data-motion="play"] .il-balloon {
+  animation: pet-pop 0.36s cubic-bezier(0.34, 1.4, 0.64, 1) 0.35s both;
+}
+[data-slot="theme-pet"][data-motion="play"] .il-drop {
+  animation: pet-drift 4.8s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 1.3s);
+}
+[data-slot="theme-pet"][data-motion="play"] .il-panel {
+  animation: pet-drop-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+[data-slot="theme-pet"][data-motion="play"] .il-stamp {
+  animation: pet-stamp 0.46s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s both;
+}
+[data-slot="theme-pet"][data-paused="true"] *,
+[data-slot="theme-pet"][data-motion="still"] * {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="theme-pet"] * {
+    animation: none !important;
+  }
+}
+:root[data-motion="reduce"] [data-slot="theme-pet"] * {
+  animation: none !important;
 }
