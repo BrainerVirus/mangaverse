@@ -34,6 +34,10 @@ export const completeSyncSignIn = route('completeSyncSignIn', procedures.complet
 export const countExtensionLogs = route('countExtensionLogs', procedures.countExtensionLogs);
 export const countSavedSearches = route('countSavedSearches', procedures.countSavedSearches);
 export const countSearchHistory = route('countSearchHistory', procedures.countSearchHistory);
+export const countUnseenReleaseEvents = route(
+  'countUnseenReleaseEvents',
+  procedures.countUnseenReleaseEvents,
+);
 export const createLibraryCategory = route(
   'createLibraryCategory',
   procedures.createLibraryCategory,
@@ -60,6 +64,7 @@ export const deleteThemeDefinition = route(
   'deleteThemeDefinition',
   procedures.deleteThemeDefinition,
 );
+export const dismissReleaseEvent = route('dismissReleaseEvent', procedures.dismissReleaseEvent);
 export const exportBackupDocumentV1 = route(
   'exportBackupDocumentV1',
   procedures.exportBackupDocumentV1,
@@ -126,6 +131,10 @@ export const getTitleReaderSettingsLayers = route(
 );
 export const hasCacheBlobKey = route('hasCacheBlobKey', procedures.hasCacheBlobKey);
 export const listActiveDownloads = route('listActiveDownloads', procedures.listActiveDownloads);
+export const listActiveReleaseEvents = route(
+  'listActiveReleaseEvents',
+  procedures.listActiveReleaseEvents,
+);
 export const listAllCacheEntries = route('listAllCacheEntries', procedures.listAllCacheEntries);
 export const listCacheBlobKeys = route('listCacheBlobKeys', procedures.listCacheBlobKeys);
 export const listCacheEntriesByKind = route(
@@ -212,6 +221,7 @@ export const listRecentlyReadLibraryEntries = route(
   'listRecentlyReadLibraryEntries',
   procedures.listRecentlyReadLibraryEntries,
 );
+export const listReleaseEvents = route('listReleaseEvents', procedures.listReleaseEvents);
 export const listSavedSearches = route('listSavedSearches', procedures.listSavedSearches);
 export const listSearchHistory = route('listSearchHistory', procedures.listSearchHistory);
 export const listSyncSessions = route('listSyncSessions', procedures.listSyncSessions);
@@ -220,6 +230,10 @@ export const markIdentityMerged = route('markIdentityMerged', procedures.markIde
 export const markPreviousChaptersCompleted = route(
   'markPreviousChaptersCompleted',
   procedures.markPreviousChaptersCompleted,
+);
+export const markReleaseEventsSeen = route(
+  'markReleaseEventsSeen',
+  procedures.markReleaseEventsSeen,
 );
 export const mergeMangaIdentities = route('mergeMangaIdentities', procedures.mergeMangaIdentities);
 export const previewBackupRestore = route('previewBackupRestore', procedures.previewBackupRestore);
@@ -235,6 +249,7 @@ export const previewUnmergeProviderMapping = route(
   'previewUnmergeProviderMapping',
   procedures.previewUnmergeProviderMapping,
 );
+export const pruneReleaseEvents = route('pruneReleaseEvents', procedures.pruneReleaseEvents);
 export const readSyncGatewayAccess = route(
   'readSyncGatewayAccess',
   procedures.readSyncGatewayAccess,
@@ -247,6 +262,7 @@ export const recordMigrationHistory = route(
   'recordMigrationHistory',
   procedures.recordMigrationHistory,
 );
+export const recordReleaseEvents = route('recordReleaseEvents', procedures.recordReleaseEvents);
 export const refreshLibraryUnreadCount = route(
   'refreshLibraryUnreadCount',
   procedures.refreshLibraryUnreadCount,
@@ -424,6 +440,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'countExtensionLogs',
   'countSavedSearches',
   'countSearchHistory',
+  'countUnseenReleaseEvents',
   'createLibraryCategory',
   'createLibraryView',
   'createMangaIdentityWithInitialMapping',
@@ -435,6 +452,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'deleteLibraryView',
   'deleteSyncData',
   'deleteThemeDefinition',
+  'dismissReleaseEvent',
   'exportBackupDocumentV1',
   'findMigrationHistoryByProviders',
   'getAppSetting',
@@ -465,6 +483,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getTitleReaderSettingsLayers',
   'hasCacheBlobKey',
   'listActiveDownloads',
+  'listActiveReleaseEvents',
   'listAllCacheEntries',
   'listCacheBlobKeys',
   'listCacheEntriesByKind',
@@ -497,20 +516,24 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listReadingHistory',
   'listRecentReadingHistory',
   'listRecentlyReadLibraryEntries',
+  'listReleaseEvents',
   'listSavedSearches',
   'listSearchHistory',
   'listSyncSessions',
   'listThemeDefinitions',
   'markIdentityMerged',
   'markPreviousChaptersCompleted',
+  'markReleaseEventsSeen',
   'mergeMangaIdentities',
   'previewBackupRestore',
   'previewMergeMangaIdentities',
   'previewProviderMigration',
   'previewUnmergeProviderMapping',
+  'pruneReleaseEvents',
   'readSyncGatewayAccess',
   'recomputeLibraryUnreadCounts',
   'recordMigrationHistory',
+  'recordReleaseEvents',
   'refreshLibraryUnreadCount',
   'refreshLibraryUnreadCountForChapter',
   'removeDownload',

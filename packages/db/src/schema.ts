@@ -251,6 +251,37 @@ export const chapters = sqliteTable(
   ],
 );
 
+/**
+ * Release radar inbox (W4.4/B1): durable new-chapter events discovered by a
+ * user-triggered update check. Local-only (never synced), included in backups.
+ * `chapterId` is unique so re-checking a release keeps the original event.
+ */
+export const releaseEvents = sqliteTable(
+  'release_events',
+  {
+    id: text('id').primaryKey(),
+    mangaId: text('manga_id')
+      .notNull()
+      .references(() => mangaIdentities.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    chapterId: text('chapter_id')
+      .notNull()
+      .references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    providerId: text('provider_id'),
+    detectedAt: text('detected_at').notNull(),
+    seenAt: text('seen_at'),
+    dismissedAt: text('dismissed_at'),
+  },
+  (t) => [
+    uniqueIndex('release_events_chapter_uidx').on(t.chapterId),
+    index('release_events_manga_idx').on(t.mangaId),
+    index('release_events_active_idx')
+      .on(t.seenAt, t.detectedAt)
+      .where(sql`${t.dismissedAt} IS NULL`),
+    index('release_events_detected_idx').on(t.detectedAt),
+    index('release_events_dismissed_idx').on(t.dismissedAt),
+  ],
+);
+
 export const chapterPages = sqliteTable(
   'chapter_pages',
   {
@@ -569,6 +600,7 @@ export const schema = {
   mangaTagMemberships,
   categories,
   libraryViews,
+  releaseEvents,
   libraryEntries,
   libraryCategoryMemberships,
   chapters,

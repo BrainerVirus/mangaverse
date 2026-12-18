@@ -39,6 +39,8 @@ const CHAPTER_PAGE_LOCATOR_EXPIRY_MIGRATION_HASH =
   'ced8c8f46714427c6f9aa5999b0f461a5fbc558582f78b687e26830e2953b231';
 const LIBRARY_VIEWS_MIGRATION_HASH =
   'c0bded566cebfb8608b09c2f993ff688605821658190533cda48a0c8f2842a89';
+const RELEASE_EVENTS_MIGRATION_HASH =
+  'e17f665eeb46d4b63c556b9eb69929eceeeaeddada54a38a5742816e2c5ebb12';
 
 function loadBundledMigrationFixtures() {
   const testDir = dirname(fileURLToPath(import.meta.url));
@@ -87,6 +89,7 @@ function loadBundledMigrationFixtures() {
       'utf8',
     ),
     libraryViewsSql: readFileSync(join(migrationsRoot, '0015_library_views.sql'), 'utf8'),
+    releaseEventsSql: readFileSync(join(migrationsRoot, '0016_release_events.sql'), 'utf8'),
     journal: JSON.parse(readFileSync(join(migrationsRoot, 'meta/_journal.json'), 'utf8')),
   };
 }
@@ -153,6 +156,7 @@ describe('local-db bundled migration path', () => {
       chapterReleaseIdentitySql,
       chapterPageLocatorExpirySql,
       libraryViewsSql,
+      releaseEventsSql,
       journal,
     } = loadBundledMigrationFixtures();
     const SQL = await initSqlJs();
@@ -239,6 +243,11 @@ describe('local-db bundled migration path', () => {
         sql: libraryViewsSql,
         hash: LIBRARY_VIEWS_MIGRATION_HASH,
       },
+      {
+        tag: '0016_release_events',
+        sql: releaseEventsSql,
+        hash: RELEASE_EVENTS_MIGRATION_HASH,
+      },
     ]);
 
     const tables = db
@@ -251,6 +260,7 @@ describe('local-db bundled migration path', () => {
     expect(tables).toContain('themes');
     expect(tables).toContain('downloads');
     expect(tables).toContain('library_views');
+    expect(tables).toContain('release_events');
     expect(tables).toContain('sync_outbox');
     expect(tables).toContain('__drizzle_migrations');
   });
