@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import {
   ActionBar,
   ActionBarButton,
@@ -98,7 +98,7 @@ export const ReaderPrimitives: Story = {
         <TabsContent value="chapters">142 chapters</TabsContent>
         <TabsContent value="details">Ongoing · 3 sources</TabsContent>
       </Tabs>
-      <div className="rounded-control bg-glass-stage p-4">
+      <div className="dark rounded-control bg-background p-4">
         <SegmentedControl
           label="Settings scope"
           value="title"
@@ -159,6 +159,6 @@ export const SharedPrimitives: Story = {
     const canvas = within(canvasElement);
     const trigger = canvas.getByRole('combobox', { name: 'Small select' });
     await userEvent.click(trigger);
-    await expect(await within(document.body).findByRole('listbox')).toBeVisible();
+    await waitFor(() => expect(within(document.body).getByRole('listbox')).toBeVisible());
   },
 };
