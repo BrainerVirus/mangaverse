@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { AppResult } from '@app/shared';
 import {
   createAppError,
@@ -12,7 +12,14 @@ import {
   type ProviderMappingId,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
-import { chapters, libraryEntries, mangaIdentities, mangaProviderMappings } from '../schema.js';
+import {
+  chapterReadState,
+  chapters,
+  downloads,
+  libraryEntries,
+  mangaIdentities,
+  mangaProviderMappings,
+} from '../schema.js';
 import {
   addProviderMapping,
   getMangaIdentity,
@@ -54,6 +61,51 @@ export interface MigrationTargetSelection {
   readonly targetProviderTitle?: string;
 }
 
+/**
+ * Offline downloads, chapters and read state are keyed to the source mapping's
+ * chapter rows. Migration adds a target mapping and moves provider pointers; it
+ * never deletes source mappings, chapters, read state or downloaded files.
+ */
+export const MIGRATION_DOWNLOAD_POLICY = 'keep_on_source' as const;
+export type MigrationDownloadPolicy = typeof MIGRATION_DOWNLOAD_POLICY;
+
+export interface MigrationDownloadSummary {
+  readonly policy: MigrationDownloadPolicy;
+  readonly totalCount: number;
+  /** Downloads that are complete or partial and readable offline. */
+  readonly offlineCount: number;
+  readonly pendingCount: number;
+  readonly failedCount: number;
+  /** Source chapter ids that carry a download row, kept on the old source. */
+  readonly chapterIds: readonly string[];
+}
+
+export type MigrationLastReadStatus =
+  | 'no_source_progress'
+  | 'target_no_chapters'
+  | 'target_missing_chapter'
+  | 'comparable';
+
+export interface MigrationLastReadChapter {
+  readonly chapterId: string;
+  readonly index: number;
+  readonly title: string;
+  /** `null` when the chapter exists but has no read-state row. */
+  readonly readPercent: number | null;
+  readonly completed: boolean;
+}
+
+export interface MigrationLastReadComparison {
+  readonly status: MigrationLastReadStatus;
+  readonly source: MigrationLastReadChapter | null;
+  readonly target: MigrationLastReadChapter | null;
+  readonly sourceChapterCount: number;
+  readonly targetChapterCount: number;
+  readonly sourceReadStateCount: number;
+  /** Read state is keyed by chapter row; migration never copies it to the target. */
+  readonly transfersReadState: false;
+}
+
 export interface MigrationPreviewItem {
   readonly mangaId: MangaId;
   readonly canonicalTitle: string;
@@ -66,6 +118,12 @@ export interface MigrationPreviewItem {
   readonly willAddMapping: boolean;
   readonly willUpdateDefault: boolean;
   readonly willUpdateActive: boolean;
+  readonly libraryEntryPresent: boolean;
+  readonly libraryLastReadChapterId?: string;
+  readonly sourceChapterCount: number;
+  readonly targetChapterCount: number;
+  readonly downloads: MigrationDownloadSummary;
+  readonly lastRead: MigrationLastReadComparison;
   readonly blocked: boolean;
   readonly issues: readonly MigrationPreviewIssue[];
 }
@@ -73,6 +131,7 @@ export interface MigrationPreviewItem {
 export interface MigrationPreviewReport {
   readonly sourceProviderId: string;
   readonly targetProviderId: string;
+  readonly downloadPolicy: MigrationDownloadPolicy;
   readonly items: readonly MigrationPreviewItem[];
   readonly canApply: boolean;
 }
@@ -134,6 +193,159 @@ export async function listMigratableLibraryEntries(
   return [...out].sort((a, b) => a.canonicalTitle.localeCompare(b.canonicalTitle));
 }
 
+interface MappingChapterSnapshot {
+  readonly chapterId: string;
+  readonly index: number;
+  readonly title: string;
+  readonly readPercent: number | null;
+  readonly completed: boolean;
+  readonly readUpdatedAt: string | null;
+  readonly downloadStatus: string | null;
+}
+
+function loadMappingChapterSnapshot(
+  db: AppDrizzleDb,
+  providerMappingId: string,
+): MappingChapterSnapshot[] {
+  return db
+    .select({
+      chapterId: chapters.id,
+      index: chapters.chapterIndex,
+      title: chapters.title,
+      readPercent: chapterReadState.readPercent,
+      completed: chapterReadState.completed,
+      readUpdatedAt: chapterReadState.updatedAt,
+      downloadStatus: downloads.status,
+    })
+    .from(chapters)
+    .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
+    .leftJoin(downloads, eq(downloads.chapterId, chapters.id))
+    .where(eq(chapters.providerMappingId, providerMappingId))
+    .orderBy(asc(chapters.chapterIndex), asc(chapters.id))
+    .all()
+    .map((row) => ({
+      chapterId: row.chapterId,
+      index: row.index,
+      title: row.title,
+      readPercent: row.readPercent ?? null,
+      completed: row.completed === true,
+      readUpdatedAt: row.readUpdatedAt ?? null,
+      downloadStatus: row.downloadStatus ?? null,
+    }));
+}
+
+function emptyDownloadSummary(): MigrationDownloadSummary {
+  return {
+    policy: MIGRATION_DOWNLOAD_POLICY,
+    totalCount: 0,
+    offlineCount: 0,
+    pendingCount: 0,
+    failedCount: 0,
+    chapterIds: [],
+  };
+}
+
+function summarizeDownloads(rows: readonly MappingChapterSnapshot[]): MigrationDownloadSummary {
+  const downloaded = rows.filter((row) => row.downloadStatus !== null);
+  if (downloaded.length === 0) return emptyDownloadSummary();
+  const offline = downloaded.filter(
+    (row) => row.downloadStatus === 'complete' || row.downloadStatus === 'partial',
+  );
+  const pending = downloaded.filter(
+    (row) => row.downloadStatus === 'queued' || row.downloadStatus === 'downloading',
+  );
+  const failed = downloaded.filter((row) => row.downloadStatus === 'failed');
+  return {
+    policy: MIGRATION_DOWNLOAD_POLICY,
+    totalCount: downloaded.length,
+    offlineCount: offline.length,
+    pendingCount: pending.length,
+    failedCount: failed.length,
+    chapterIds: downloaded.map((row) => row.chapterId),
+  };
+}
+
+function toLastReadChapter(row: MappingChapterSnapshot): MigrationLastReadChapter {
+  return {
+    chapterId: row.chapterId,
+    index: row.index,
+    title: row.title,
+    readPercent: row.readPercent,
+    completed: row.completed,
+  };
+}
+
+function emptyLastReadComparison(
+  sourceChapterCount: number,
+  targetChapterCount: number,
+): MigrationLastReadComparison {
+  return {
+    status: 'no_source_progress',
+    source: null,
+    target: null,
+    sourceChapterCount,
+    targetChapterCount,
+    sourceReadStateCount: 0,
+    transfersReadState: false,
+  };
+}
+
+function buildLastReadComparison(
+  sourceRows: readonly MappingChapterSnapshot[],
+  targetRows: readonly MappingChapterSnapshot[],
+  lastReadChapterId: string | undefined,
+): MigrationLastReadComparison {
+  const sourceReadStateCount = sourceRows.filter((row) => row.readPercent !== null).length;
+  const byLibraryPointer =
+    lastReadChapterId === undefined || lastReadChapterId === ''
+      ? undefined
+      : sourceRows.find((row) => row.chapterId === lastReadChapterId);
+  const newestRead = sourceRows
+    .filter((row) => row.readPercent !== null)
+    .sort((a, b) => (b.readUpdatedAt ?? '').localeCompare(a.readUpdatedAt ?? ''))[0];
+  const sourceRow = byLibraryPointer ?? newestRead;
+
+  if (sourceRow === undefined) {
+    return emptyLastReadComparison(sourceRows.length, targetRows.length);
+  }
+
+  const source = toLastReadChapter(sourceRow);
+  if (targetRows.length === 0) {
+    return {
+      status: 'target_no_chapters',
+      source,
+      target: null,
+      sourceChapterCount: sourceRows.length,
+      targetChapterCount: 0,
+      sourceReadStateCount,
+      transfersReadState: false,
+    };
+  }
+
+  const equivalent = targetRows.find((row) => row.index === sourceRow.index);
+  if (equivalent === undefined) {
+    return {
+      status: 'target_missing_chapter',
+      source,
+      target: null,
+      sourceChapterCount: sourceRows.length,
+      targetChapterCount: targetRows.length,
+      sourceReadStateCount,
+      transfersReadState: false,
+    };
+  }
+
+  return {
+    status: 'comparable',
+    source,
+    target: toLastReadChapter(equivalent),
+    sourceChapterCount: sourceRows.length,
+    targetChapterCount: targetRows.length,
+    sourceReadStateCount,
+    transfersReadState: false,
+  };
+}
+
 async function buildPreviewItem(
   db: AppDrizzleDb,
   input: {
@@ -173,6 +385,11 @@ async function buildPreviewItem(
       willAddMapping: false,
       willUpdateDefault: false,
       willUpdateActive: false,
+      libraryEntryPresent: false,
+      sourceChapterCount: 0,
+      targetChapterCount: 0,
+      downloads: emptyDownloadSummary(),
+      lastRead: emptyLastReadComparison(0, 0),
       blocked: true,
       issues,
     };
@@ -217,16 +434,17 @@ async function buildPreviewItem(
     }
   }
 
-  const sourceChapterCount =
-    sourceMapping === undefined
-      ? 0
-      : db
-          .select({ id: chapters.id })
-          .from(chapters)
-          .where(eq(chapters.providerMappingId, sourceMapping.id))
-          .all().length;
+  const sourceRows =
+    sourceMapping === undefined ? [] : loadMappingChapterSnapshot(db, sourceMapping.id);
+  const targetMapping =
+    existingTarget !== undefined && existingTarget.mangaId === selection.mangaId
+      ? existingTarget
+      : undefined;
+  const targetRows =
+    targetMapping === undefined ? [] : loadMappingChapterSnapshot(db, targetMapping.id);
+  const downloadsSummary = summarizeDownloads(sourceRows);
 
-  if (sourceChapterCount > 0) {
+  if (sourceRows.length > 0) {
     issues.push({
       code: 'migration.source_chapters',
       message:
@@ -242,6 +460,7 @@ async function buildPreviewItem(
     sourceMapping !== undefined &&
     libraryEntry !== undefined &&
     libraryEntry.activeProviderMappingId === sourceMapping.id;
+  const lastRead = buildLastReadComparison(sourceRows, targetRows, libraryEntry?.lastReadChapterId);
 
   const blocked = issues.some((issue) => issue.severity === 'error');
 
@@ -258,6 +477,14 @@ async function buildPreviewItem(
     willAddMapping: willAddMapping && !blocked,
     willUpdateDefault: willUpdateDefault && !blocked,
     willUpdateActive: willUpdateActive && !blocked,
+    libraryEntryPresent: libraryEntry !== undefined,
+    ...(libraryEntry?.lastReadChapterId !== null && libraryEntry?.lastReadChapterId !== undefined
+      ? { libraryLastReadChapterId: libraryEntry.lastReadChapterId }
+      : {}),
+    sourceChapterCount: sourceRows.length,
+    targetChapterCount: targetRows.length,
+    downloads: downloadsSummary,
+    lastRead,
     blocked,
     issues,
   };
@@ -286,6 +513,7 @@ export async function previewProviderMigration(
   return {
     sourceProviderId: input.sourceProviderId,
     targetProviderId: input.targetProviderId,
+    downloadPolicy: MIGRATION_DOWNLOAD_POLICY,
     items,
     canApply,
   };
@@ -625,4 +853,483 @@ export async function rollbackProviderMigration(
   }
 
   return ok({ restored, alreadyRestored, skipped });
+}
+
+export type MigrationVerifyMode = 'applied' | 'rolled_back';
+export type MigrationVerifyStatus = 'passed' | 'warning' | 'failed';
+
+/** Preflight baseline captured for one title, so verification checks real losses. */
+export interface MigrationVerificationExpectation {
+  readonly mangaId: MangaId;
+  readonly libraryEntryExpected?: boolean;
+  readonly sourceChapterCount?: number;
+  readonly targetChapterCount?: number;
+  readonly downloadCount?: number;
+  readonly offlineDownloadCount?: number;
+  readonly downloadChapterIds?: readonly string[];
+  readonly sourceReadStateCount?: number;
+  readonly lastReadStatus?: MigrationLastReadStatus;
+  readonly lastReadChapterId?: string | null;
+  readonly lastReadSourceChapterId?: string;
+  readonly lastReadSourceReadPercent?: number | null;
+  readonly lastReadSourceCompleted?: boolean;
+  readonly lastReadTargetChapterId?: string;
+  readonly lastReadTargetReadPercent?: number | null;
+  readonly lastReadTargetCompleted?: boolean;
+}
+
+export interface MigrationVerificationItem {
+  readonly mangaId: MangaId;
+  readonly canonicalTitle: string;
+  readonly sourceProviderId: string;
+  readonly sourceProviderMangaId: string;
+  readonly targetProviderId: string;
+  readonly targetProviderMangaId: string;
+  readonly historyId: string;
+  readonly sourceMappingId?: ProviderMappingId;
+  readonly targetMappingId?: ProviderMappingId;
+  readonly status: MigrationVerifyStatus;
+  readonly sourceMappingPresent: boolean;
+  readonly targetMappingPresent: boolean;
+  readonly expectedDefaultMappingId: string;
+  readonly actualDefaultMappingId: string;
+  readonly defaultPointerOk: boolean;
+  readonly expectedActiveMappingId: string | null;
+  readonly actualActiveMappingId: string | null;
+  readonly activePointerOk: boolean;
+  readonly libraryEntryExpected: boolean;
+  readonly libraryEntryPresent: boolean;
+  readonly lastReadChapterId: string | null;
+  readonly lastReadChapterIndex?: number;
+  readonly lastReadPercent?: number | null;
+  readonly lastReadCompleted?: boolean;
+  readonly continueChapterId?: string;
+  readonly continueResolves: boolean;
+  readonly lastReadResolves: boolean | null;
+  readonly expectedSourceChapterCount: number | null;
+  readonly expectedTargetChapterCount: number | null;
+  readonly sourceChapterCount: number;
+  readonly targetChapterCount: number;
+  readonly chaptersPreserved: boolean;
+  readonly expectedSourceReadStateCount: number | null;
+  readonly sourceReadStateCount: number;
+  readonly readStateStatus: 'preserved' | 'changed' | 'lost' | 'none';
+  readonly lastReadChanged: boolean;
+  readonly targetReadStateUnchanged: boolean | null;
+  readonly expectedDownloadCount: number | null;
+  readonly expectedOfflineDownloadCount: number | null;
+  readonly downloadCount: number;
+  readonly offlineDownloadCount: number;
+  readonly orphanDownloadCount: number;
+  readonly downloadsStatus: 'retained' | 'changed' | 'lost' | 'none';
+}
+
+export interface MigrationVerifyReport {
+  readonly batchId: string;
+  readonly mode: MigrationVerifyMode;
+  readonly status: MigrationVerifyStatus;
+  readonly items: readonly MigrationVerificationItem[];
+  readonly passedCount: number;
+  readonly warningCount: number;
+  readonly failedCount: number;
+}
+
+interface ChapterLookup {
+  readonly chapterId: string;
+  readonly index: number;
+  readonly title: string;
+  readonly readPercent: number | null;
+  readonly completed: boolean;
+}
+
+function loadChapterLookup(db: AppDrizzleDb, chapterId: string): ChapterLookup | undefined {
+  const row = db
+    .select({
+      chapterId: chapters.id,
+      index: chapters.chapterIndex,
+      title: chapters.title,
+      readPercent: chapterReadState.readPercent,
+      completed: chapterReadState.completed,
+    })
+    .from(chapters)
+    .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
+    .where(eq(chapters.id, chapterId))
+    .get();
+  if (row === undefined) return undefined;
+  return {
+    chapterId: row.chapterId,
+    index: row.index,
+    title: row.title,
+    readPercent: row.readPercent ?? null,
+    completed: row.completed === true,
+  };
+}
+
+function countOrphanDownloads(db: AppDrizzleDb, mangaId: string): number {
+  return db
+    .select({ chapterId: downloads.chapterId })
+    .from(downloads)
+    .leftJoin(chapters, eq(chapters.id, downloads.chapterId))
+    .where(and(eq(downloads.mangaId, mangaId), isNull(chapters.id)))
+    .all().length;
+}
+
+function sameReadState(
+  actual: { readonly readPercent: number | null; readonly completed: boolean },
+  expectedPercent: number | null,
+  expectedCompleted: boolean,
+): boolean {
+  if (expectedPercent === null) return actual.readPercent === null;
+  return (
+    actual.readPercent !== null &&
+    Math.abs(actual.readPercent - expectedPercent) <= 1e-6 &&
+    actual.completed === expectedCompleted
+  );
+}
+
+function normalizeOptionalId(value: string | null | undefined): string | undefined {
+  return value === null || value === undefined || value === '' ? undefined : value;
+}
+
+function verifySingleMigration(input: {
+  readonly db: AppDrizzleDb;
+  readonly history: MigrationHistoryEntry;
+  readonly identity: NonNullable<Awaited<ReturnType<typeof getMangaIdentity>>>;
+  readonly libraryEntry: Awaited<ReturnType<typeof getLibraryEntryForManga>>;
+  readonly mode: MigrationVerifyMode;
+  readonly expectation: MigrationVerificationExpectation | undefined;
+}): MigrationVerificationItem {
+  const { db, history, identity, libraryEntry, mode, expectation } = input;
+  const mangaId = toMangaId(history.mangaId);
+  const sourceMapping = identity.providerMappings.find(
+    (mapping) =>
+      mapping.providerId === history.sourceProviderId &&
+      mapping.providerMangaId === history.sourceProviderMangaId,
+  );
+  const targetMapping = identity.providerMappings.find(
+    (mapping) =>
+      mapping.providerId === history.targetProviderId &&
+      mapping.providerMangaId === history.targetProviderMangaId,
+  );
+  const sourceMappingPresent = sourceMapping !== undefined;
+  const targetMappingPresent = targetMapping !== undefined;
+  const sourceRows =
+    sourceMapping === undefined ? [] : loadMappingChapterSnapshot(db, sourceMapping.id);
+  const targetRows =
+    targetMapping === undefined ? [] : loadMappingChapterSnapshot(db, targetMapping.id);
+  const downloadsSummary = summarizeDownloads(sourceRows);
+  const orphanDownloadCount = countOrphanDownloads(db, history.mangaId);
+
+  const previousDefault = history.previousDefaultMappingId ?? sourceMapping?.id ?? '';
+  const previousActive = normalizeOptionalId(history.previousActiveMappingId) ?? null;
+  const actualDefaultMappingId = identity.defaultProviderMappingId;
+  const actualActiveMappingId = normalizeOptionalId(libraryEntry?.activeProviderMappingId) ?? null;
+
+  let expectedDefaultMappingId: string;
+  let expectedActiveMappingId: string | null;
+  if (mode === 'applied') {
+    expectedDefaultMappingId =
+      targetMapping !== undefined && previousDefault === sourceMapping?.id
+        ? targetMapping.id
+        : previousDefault;
+    expectedActiveMappingId =
+      targetMapping !== undefined && previousActive === sourceMapping?.id
+        ? targetMapping.id
+        : previousActive;
+  } else {
+    expectedDefaultMappingId = previousDefault;
+    expectedActiveMappingId = previousActive;
+  }
+  const defaultPointerOk =
+    actualDefaultMappingId === expectedDefaultMappingId &&
+    !(mode === 'applied' && previousDefault === sourceMapping?.id && targetMapping === undefined);
+  const activePointerOk =
+    actualActiveMappingId === expectedActiveMappingId &&
+    !(mode === 'applied' && previousActive === sourceMapping?.id && targetMapping === undefined);
+
+  const libraryEntryExpected = expectation?.libraryEntryExpected ?? false;
+  const libraryEntryPresent = libraryEntry !== undefined;
+  const libraryEntryOk = !libraryEntryExpected || libraryEntryPresent;
+
+  const expectedSourceChapterCount = expectation?.sourceChapterCount ?? null;
+  const expectedTargetChapterCount = expectation?.targetChapterCount ?? null;
+  const chaptersPreserved =
+    sourceMappingPresent &&
+    (expectedSourceChapterCount === null || sourceRows.length >= expectedSourceChapterCount) &&
+    (expectedTargetChapterCount === null || targetRows.length >= expectedTargetChapterCount);
+
+  const lastReadChapterId = normalizeOptionalId(libraryEntry?.lastReadChapterId) ?? null;
+  const lastReadLookup =
+    lastReadChapterId === null ? undefined : loadChapterLookup(db, lastReadChapterId);
+  const lastReadResolves = lastReadChapterId === null ? null : lastReadLookup !== undefined;
+  const fallbackChapter =
+    lastReadChapterId !== null
+      ? undefined
+      : db
+          .select({ id: chapters.id })
+          .from(chapters)
+          .where(eq(chapters.mangaId, history.mangaId))
+          .orderBy(asc(chapters.chapterIndex), asc(chapters.id))
+          .limit(1)
+          .get();
+  const continueChapterId = lastReadChapterId !== null ? lastReadChapterId : fallbackChapter?.id;
+  const continueResolves =
+    lastReadChapterId !== null ? lastReadResolves === true : fallbackChapter !== undefined;
+
+  const sourceReadStateCount = sourceRows.filter((row) => row.readPercent !== null).length;
+  const expectedSourceReadStateCount = expectation?.sourceReadStateCount ?? null;
+  const expectedLastRead = expectation?.lastReadChapterId;
+  const lastReadChanged =
+    expectedLastRead !== undefined &&
+    (normalizeOptionalId(expectedLastRead) ?? null) !== lastReadChapterId;
+
+  let readStateStatus: 'preserved' | 'changed' | 'lost' | 'none' = 'none';
+  if (expectation !== undefined) {
+    if (
+      expectedSourceReadStateCount !== null &&
+      sourceReadStateCount < expectedSourceReadStateCount
+    ) {
+      readStateStatus = 'lost';
+    }
+    if (readStateStatus !== 'lost' && expectation.lastReadSourceChapterId !== undefined) {
+      const sourceRow = sourceRows.find(
+        (row) => row.chapterId === expectation.lastReadSourceChapterId,
+      );
+      if (sourceRow === undefined || sourceRow.readPercent === null) {
+        readStateStatus = 'lost';
+      } else if (
+        !sameReadState(
+          sourceRow,
+          expectation.lastReadSourceReadPercent ?? null,
+          expectation.lastReadSourceCompleted ?? false,
+        )
+      ) {
+        readStateStatus = 'changed';
+      } else {
+        readStateStatus = 'preserved';
+      }
+    }
+    if (lastReadChanged && readStateStatus !== 'lost') readStateStatus = 'changed';
+  }
+
+  let targetReadStateUnchanged: boolean | null = null;
+  if (expectation?.lastReadTargetChapterId !== undefined) {
+    const targetLookup = loadChapterLookup(db, expectation.lastReadTargetChapterId);
+    targetReadStateUnchanged =
+      targetLookup !== undefined &&
+      sameReadState(
+        targetLookup,
+        expectation.lastReadTargetReadPercent ?? null,
+        expectation.lastReadTargetCompleted ?? false,
+      );
+  }
+
+  const expectedDownloadCount = expectation?.downloadCount ?? null;
+  const expectedOfflineDownloadCount = expectation?.offlineDownloadCount ?? null;
+  const expectedDownloadIds = expectation?.downloadChapterIds;
+  const actualDownloadIds = new Set(downloadsSummary.chapterIds);
+  const missingExpectedDownload =
+    expectedDownloadIds !== undefined &&
+    expectedDownloadIds.some((chapterId) => !actualDownloadIds.has(chapterId));
+  const hasDownloadBaseline =
+    expectedDownloadIds !== undefined ||
+    expectedDownloadCount !== null ||
+    expectedOfflineDownloadCount !== null;
+  let downloadsStatus: 'retained' | 'changed' | 'lost' | 'none';
+  if (hasDownloadBaseline) {
+    const totalExpected = expectedDownloadCount ?? expectedDownloadIds?.length ?? 0;
+    const offlineExpected = expectedOfflineDownloadCount ?? 0;
+    if (
+      orphanDownloadCount > 0 ||
+      missingExpectedDownload ||
+      downloadsSummary.totalCount < totalExpected ||
+      downloadsSummary.offlineCount < offlineExpected
+    ) {
+      downloadsStatus = 'lost';
+    } else if (totalExpected === 0 && downloadsSummary.totalCount === 0) {
+      downloadsStatus = 'none';
+    } else if (
+      downloadsSummary.totalCount === totalExpected &&
+      downloadsSummary.offlineCount === offlineExpected
+    ) {
+      downloadsStatus = 'retained';
+    } else {
+      downloadsStatus = 'changed';
+    }
+  } else if (orphanDownloadCount > 0) {
+    downloadsStatus = 'lost';
+  } else {
+    downloadsStatus = downloadsSummary.totalCount > 0 ? 'retained' : 'none';
+  }
+
+  const failed =
+    !sourceMappingPresent ||
+    !defaultPointerOk ||
+    !activePointerOk ||
+    !chaptersPreserved ||
+    !libraryEntryOk ||
+    lastReadResolves === false ||
+    (mode === 'applied' && !targetMappingPresent) ||
+    readStateStatus === 'lost' ||
+    downloadsStatus === 'lost';
+  const warned =
+    (mode === 'rolled_back' && !targetMappingPresent) ||
+    lastReadChanged ||
+    readStateStatus === 'changed' ||
+    targetReadStateUnchanged === false ||
+    downloadsStatus === 'changed' ||
+    (libraryEntryPresent && !continueResolves);
+  const status: MigrationVerifyStatus = failed ? 'failed' : warned ? 'warning' : 'passed';
+
+  return {
+    mangaId,
+    canonicalTitle: identity.canonicalTitle,
+    sourceProviderId: history.sourceProviderId,
+    sourceProviderMangaId: history.sourceProviderMangaId,
+    targetProviderId: history.targetProviderId,
+    targetProviderMangaId: history.targetProviderMangaId,
+    historyId: history.id,
+    ...(sourceMapping !== undefined ? { sourceMappingId: sourceMapping.id } : {}),
+    ...(targetMapping !== undefined ? { targetMappingId: targetMapping.id } : {}),
+    status,
+    sourceMappingPresent,
+    targetMappingPresent,
+    expectedDefaultMappingId,
+    actualDefaultMappingId,
+    defaultPointerOk,
+    expectedActiveMappingId,
+    actualActiveMappingId,
+    activePointerOk,
+    libraryEntryExpected,
+    libraryEntryPresent,
+    lastReadChapterId,
+    ...(lastReadLookup !== undefined
+      ? {
+          lastReadChapterIndex: lastReadLookup.index,
+          lastReadPercent: lastReadLookup.readPercent,
+          lastReadCompleted: lastReadLookup.completed,
+        }
+      : {}),
+    ...(continueChapterId !== undefined ? { continueChapterId } : {}),
+    continueResolves,
+    lastReadResolves,
+    expectedSourceChapterCount,
+    expectedTargetChapterCount,
+    sourceChapterCount: sourceRows.length,
+    targetChapterCount: targetRows.length,
+    chaptersPreserved,
+    expectedSourceReadStateCount,
+    sourceReadStateCount,
+    readStateStatus,
+    lastReadChanged,
+    targetReadStateUnchanged,
+    expectedDownloadCount,
+    expectedOfflineDownloadCount,
+    downloadCount: downloadsSummary.totalCount,
+    offlineDownloadCount: downloadsSummary.offlineCount,
+    orphanDownloadCount,
+    downloadsStatus,
+  };
+}
+
+/**
+ * Reads the local database after apply (or rollback) and checks every recorded
+ * title in the batch against the migration history and the preflight baseline.
+ * It never trusts the apply return value alone: mappings, pointers, chapters,
+ * library entry/continue, read state and retained downloads are all re-read.
+ */
+export async function verifyProviderMigration(
+  db: AppDrizzleDb,
+  input: {
+    readonly batchId: string;
+    readonly mode?: MigrationVerifyMode;
+    readonly expectations?: readonly MigrationVerificationExpectation[];
+  },
+): Promise<AppResult<MigrationVerifyReport>> {
+  const mode = input.mode ?? 'applied';
+  const history = await listMigrationHistoryByBatch(db, input.batchId);
+  if (history.length === 0) {
+    return err(
+      createAppError({
+        code: 'migration.verify_history_missing',
+        message: 'No migration history exists for this batch.',
+      }),
+    );
+  }
+
+  const expectationsByManga = new Map<string, MigrationVerificationExpectation>();
+  for (const expectation of input.expectations ?? []) {
+    expectationsByManga.set(expectation.mangaId, expectation);
+  }
+
+  const items: MigrationVerificationItem[] = [];
+  for (const entry of history) {
+    const identity = await getMangaIdentity(db, toMangaId(entry.mangaId));
+    if (identity === undefined) {
+      items.push({
+        mangaId: toMangaId(entry.mangaId),
+        canonicalTitle: entry.canonicalTitle ?? entry.mangaId,
+        sourceProviderId: entry.sourceProviderId,
+        sourceProviderMangaId: entry.sourceProviderMangaId,
+        targetProviderId: entry.targetProviderId,
+        targetProviderMangaId: entry.targetProviderMangaId,
+        historyId: entry.id,
+        status: 'failed',
+        sourceMappingPresent: false,
+        targetMappingPresent: false,
+        expectedDefaultMappingId: entry.previousDefaultMappingId ?? '',
+        actualDefaultMappingId: '',
+        defaultPointerOk: false,
+        expectedActiveMappingId: normalizeOptionalId(entry.previousActiveMappingId) ?? null,
+        actualActiveMappingId: null,
+        activePointerOk: false,
+        libraryEntryExpected: true,
+        libraryEntryPresent: false,
+        lastReadChapterId: null,
+        continueResolves: false,
+        lastReadResolves: null,
+        expectedSourceChapterCount: null,
+        expectedTargetChapterCount: null,
+        sourceChapterCount: 0,
+        targetChapterCount: 0,
+        chaptersPreserved: false,
+        expectedSourceReadStateCount: null,
+        sourceReadStateCount: 0,
+        readStateStatus: 'none',
+        lastReadChanged: false,
+        targetReadStateUnchanged: null,
+        expectedDownloadCount: null,
+        expectedOfflineDownloadCount: null,
+        downloadCount: 0,
+        offlineDownloadCount: 0,
+        orphanDownloadCount: 0,
+        downloadsStatus: 'none',
+      });
+      continue;
+    }
+    const libraryEntry = await getLibraryEntryForManga(db, toMangaId(entry.mangaId));
+    items.push(
+      verifySingleMigration({
+        db,
+        history: entry,
+        identity,
+        libraryEntry,
+        mode,
+        expectation: expectationsByManga.get(entry.mangaId),
+      }),
+    );
+  }
+
+  const failedCount = items.filter((item) => item.status === 'failed').length;
+  const warningCount = items.filter((item) => item.status === 'warning').length;
+  const passedCount = items.length - failedCount - warningCount;
+  return ok({
+    batchId: input.batchId,
+    mode,
+    status: failedCount > 0 ? 'failed' : warningCount > 0 ? 'warning' : 'passed',
+    items,
+    passedCount,
+    warningCount,
+    failedCount,
+  });
 }

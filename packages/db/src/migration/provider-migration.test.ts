@@ -15,6 +15,13 @@ import {
   rollbackProviderMigration,
   setLibraryEntryActiveProviderMapping,
   setDefaultProviderMapping,
+  verifyProviderMigration,
+  upsertChapterMetadata,
+  upsertChapterReadState,
+  updateLibraryEntryReadingProgress,
+  upsertDownload,
+  removeDownload,
+  getDownload,
 } from '../index.js';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 
@@ -704,5 +711,599 @@ describe('provider migration rollback', () => {
     expect(rolledBack.ok).toBe(false);
     if (rolledBack.ok) return;
     expect(rolledBack.error.message).toContain('Manga identity was not found');
+  });
+});
+
+describe('provider migration continuity preflight', () => {
+  it('reports retained downloads and compares the last-read chapter where comparable', async () => {
+    const { db } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'One Piece',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'op-old',
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    const lib = await addLibraryEntry(db, {
+      mangaId: created.value.mangaId,
+      status: 'reading',
+    });
+    expect(lib.ok).toBe(true);
+    if (!lib.ok) return;
+    await setLibraryEntryActiveProviderMapping(db, lib.value, created.value.mappingId);
+
+    const source1 = await upsertChapterMetadata(db, {
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerChapterId: 'op-old-1',
+      title: 'Chapter 1',
+      index: 1,
+    });
+    const source2 = await upsertChapterMetadata(db, {
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerChapterId: 'op-old-2',
+      title: 'Chapter 2',
+      index: 2,
+    });
+    expect(source1.ok && source2.ok).toBe(true);
+    if (!source1.ok || !source2.ok) return;
+    const read = await upsertChapterReadState(db, {
+      chapterId: source2.value.chapterId,
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      progress: {
+        readPercent: 64,
+        lastPageIndex: 8,
+        completed: false,
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    expect(read.ok).toBe(true);
+    await updateLibraryEntryReadingProgress(db, {
+      mangaId: created.value.mangaId,
+      chapterId: source2.value.chapterId,
+      progressPercent: 64,
+      updatedAt: '2026-12-10T10:00:01.000Z',
+    });
+    const downloaded = await upsertDownload(db, {
+      chapterId: source2.value.chapterId,
+      mangaId: created.value.mangaId,
+      providerId: 'prov-old',
+      status: 'complete',
+      pageCount: 20,
+      completedPages: 20,
+    });
+    expect(downloaded.status).toBe('complete');
+    await upsertDownload(db, {
+      chapterId: source1.value.chapterId,
+      mangaId: created.value.mangaId,
+      providerId: 'prov-old',
+      status: 'failed',
+      pageCount: 18,
+      completedPages: 4,
+    });
+
+    const target = await addProviderMapping(db, {
+      mangaId: created.value.mangaId,
+      providerId: 'prov-new',
+      providerMangaId: 'op-new',
+    });
+    expect(target.ok).toBe(true);
+    if (!target.ok) return;
+    const target2 = await upsertChapterMetadata(db, {
+      mangaId: created.value.mangaId,
+      providerMappingId: target.value,
+      providerChapterId: 'op-new-2',
+      title: 'Chapter 2',
+      index: 2,
+    });
+    expect(target2.ok).toBe(true);
+    if (!target2.ok) return;
+
+    const preview = await previewProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: created.value.mangaId, targetProviderMangaId: 'op-new' }],
+    });
+    expect(preview.downloadPolicy).toBe('keep_on_source');
+    const item = preview.items[0];
+    expect(item).toMatchObject({
+      sourceChapterCount: 2,
+      targetChapterCount: 1,
+      willAddMapping: false,
+      willUpdateDefault: true,
+      willUpdateActive: true,
+      libraryEntryPresent: true,
+      libraryLastReadChapterId: source2.value.chapterId,
+    });
+    expect(item?.downloads).toEqual({
+      policy: 'keep_on_source',
+      totalCount: 2,
+      offlineCount: 1,
+      pendingCount: 0,
+      failedCount: 1,
+      chapterIds: [source1.value.chapterId, source2.value.chapterId],
+    });
+    expect(item?.lastRead).toMatchObject({
+      status: 'comparable',
+      source: { chapterId: source2.value.chapterId, index: 2, readPercent: 64, completed: false },
+      target: { chapterId: target2.value.chapterId, index: 2, readPercent: null, completed: false },
+      sourceChapterCount: 2,
+      targetChapterCount: 1,
+      sourceReadStateCount: 1,
+      transfersReadState: false,
+    });
+  });
+
+  it('reports no progress, no target chapters and a missing target chapter honestly', async () => {
+    const { db } = await createSqlJsHarness();
+    const seed = async (remote: string, title: string) => {
+      const created = await createMangaIdentityWithInitialMapping(db, {
+        canonicalTitle: title,
+        status: 'ongoing',
+        contentRating: 'safe',
+        providerId: 'prov-old',
+        providerMangaId: remote,
+      });
+      if (!created.ok) throw new Error('identity seed failed');
+      const lib = await addLibraryEntry(db, {
+        mangaId: created.value.mangaId,
+        status: 'reading',
+      });
+      if (!lib.ok) throw new Error('library seed failed');
+      return { ...created.value, entryId: lib.value };
+    };
+
+    const unread = await seed('unread-old', 'Unread');
+    const noTarget = await seed('no-target-old', 'No Target');
+    const missingChapter = await seed('missing-old', 'Missing Chapter');
+    const comparable = await seed('comparable-old', 'Comparable');
+
+    const noTargetChapter = await upsertChapterMetadata(db, {
+      mangaId: noTarget.mangaId,
+      providerMappingId: noTarget.mappingId,
+      providerChapterId: 'no-target-old-12',
+      title: 'Chapter 12',
+      index: 12,
+    });
+    if (!noTargetChapter.ok) throw new Error('chapter seed failed');
+    await upsertChapterReadState(db, {
+      chapterId: noTargetChapter.value.chapterId,
+      mangaId: noTarget.mangaId,
+      providerMappingId: noTarget.mappingId,
+      progress: {
+        readPercent: 30,
+        lastPageIndex: 4,
+        completed: false,
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    await updateLibraryEntryReadingProgress(db, {
+      mangaId: noTarget.mangaId,
+      chapterId: noTargetChapter.value.chapterId,
+      progressPercent: 30,
+      updatedAt: '2026-12-10T10:00:01.000Z',
+    });
+
+    const missingSource = await upsertChapterMetadata(db, {
+      mangaId: missingChapter.mangaId,
+      providerMappingId: missingChapter.mappingId,
+      providerChapterId: 'missing-old-12',
+      title: 'Chapter 12',
+      index: 12,
+    });
+    if (!missingSource.ok) throw new Error('chapter seed failed');
+    await upsertChapterReadState(db, {
+      chapterId: missingSource.value.chapterId,
+      mangaId: missingChapter.mangaId,
+      providerMappingId: missingChapter.mappingId,
+      progress: {
+        readPercent: 55,
+        lastPageIndex: 6,
+        completed: false,
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    await updateLibraryEntryReadingProgress(db, {
+      mangaId: missingChapter.mangaId,
+      chapterId: missingSource.value.chapterId,
+      progressPercent: 55,
+      updatedAt: '2026-12-10T10:00:01.000Z',
+    });
+    const targetMapping = await addProviderMapping(db, {
+      mangaId: missingChapter.mangaId,
+      providerId: 'prov-new',
+      providerMangaId: 'missing-new',
+    });
+    if (!targetMapping.ok) throw new Error('target mapping seed failed');
+    const target5 = await upsertChapterMetadata(db, {
+      mangaId: missingChapter.mangaId,
+      providerMappingId: targetMapping.value,
+      providerChapterId: 'missing-new-5',
+      title: 'Chapter 5',
+      index: 5,
+    });
+    if (!target5.ok) throw new Error('target chapter seed failed');
+
+    const comparableSource = await upsertChapterMetadata(db, {
+      mangaId: comparable.mangaId,
+      providerMappingId: comparable.mappingId,
+      providerChapterId: 'comparable-old-3',
+      title: 'Chapter 3',
+      index: 3,
+    });
+    if (!comparableSource.ok) throw new Error('chapter seed failed');
+    await upsertChapterReadState(db, {
+      chapterId: comparableSource.value.chapterId,
+      mangaId: comparable.mangaId,
+      providerMappingId: comparable.mappingId,
+      progress: {
+        readPercent: 100,
+        lastPageIndex: 9,
+        completed: true,
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    await updateLibraryEntryReadingProgress(db, {
+      mangaId: comparable.mangaId,
+      chapterId: comparableSource.value.chapterId,
+      progressPercent: 100,
+      updatedAt: '2026-12-10T10:00:01.000Z',
+    });
+    const comparableTarget = await addProviderMapping(db, {
+      mangaId: comparable.mangaId,
+      providerId: 'prov-new',
+      providerMangaId: 'comparable-new',
+    });
+    if (!comparableTarget.ok) throw new Error('target mapping seed failed');
+    const target3 = await upsertChapterMetadata(db, {
+      mangaId: comparable.mangaId,
+      providerMappingId: comparableTarget.value,
+      providerChapterId: 'comparable-new-3',
+      title: 'Chapter 3',
+      index: 3,
+    });
+    if (!target3.ok) throw new Error('target chapter seed failed');
+
+    const preview = await previewProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [
+        { mangaId: unread.mangaId, targetProviderMangaId: 'unread-new' },
+        { mangaId: noTarget.mangaId, targetProviderMangaId: 'no-target-new' },
+        { mangaId: missingChapter.mangaId, targetProviderMangaId: 'missing-new' },
+        { mangaId: comparable.mangaId, targetProviderMangaId: 'comparable-new' },
+      ],
+    });
+    const [unreadItem, noTargetItem, missingItem, comparableItem] = preview.items;
+    expect(unreadItem?.lastRead).toMatchObject({
+      status: 'no_source_progress',
+      source: null,
+      target: null,
+    });
+    expect(noTargetItem?.lastRead).toMatchObject({
+      status: 'target_no_chapters',
+      source: { index: 12, readPercent: 30 },
+      target: null,
+      targetChapterCount: 0,
+    });
+    expect(missingItem?.lastRead).toMatchObject({
+      status: 'target_missing_chapter',
+      source: { index: 12, readPercent: 55 },
+      target: null,
+      targetChapterCount: 1,
+    });
+    expect(comparableItem?.lastRead).toMatchObject({
+      status: 'comparable',
+      source: { index: 3, readPercent: 100, completed: true },
+      target: { index: 3 },
+    });
+  });
+});
+
+describe('provider migration verification', () => {
+  async function seedMigratedTitle() {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Fullmetal Alchemist',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: 'prov-old',
+      providerMangaId: 'fma-old',
+    });
+    if (!created.ok) throw new Error('identity seed failed');
+    const lib = await addLibraryEntry(db, { mangaId: created.value.mangaId, status: 'reading' });
+    if (!lib.ok) throw new Error('library seed failed');
+    await setLibraryEntryActiveProviderMapping(db, lib.value, created.value.mappingId);
+
+    const source1 = await upsertChapterMetadata(db, {
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerChapterId: 'fma-old-1',
+      title: 'Chapter 1',
+      index: 1,
+    });
+    const source2 = await upsertChapterMetadata(db, {
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerChapterId: 'fma-old-2',
+      title: 'Chapter 2',
+      index: 2,
+    });
+    if (!source1.ok || !source2.ok) throw new Error('chapter seed failed');
+    await upsertChapterReadState(db, {
+      chapterId: source2.value.chapterId,
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      progress: {
+        readPercent: 42,
+        lastPageIndex: 5,
+        completed: false,
+        updatedAt: '2026-12-10T10:00:00.000Z',
+      },
+    });
+    await updateLibraryEntryReadingProgress(db, {
+      mangaId: created.value.mangaId,
+      chapterId: source2.value.chapterId,
+      progressPercent: 42,
+      updatedAt: '2026-12-10T10:00:01.000Z',
+    });
+    await upsertDownload(db, {
+      chapterId: source2.value.chapterId,
+      mangaId: created.value.mangaId,
+      providerId: 'prov-old',
+      status: 'complete',
+      pageCount: 20,
+      completedPages: 20,
+    });
+
+    const preview = await previewProviderMigration(db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: created.value.mangaId, targetProviderMangaId: 'fma-new' }],
+    });
+    const item = preview.items[0];
+    if (item === undefined) throw new Error('preview missing');
+    const expectation = {
+      mangaId: created.value.mangaId,
+      libraryEntryExpected: item.libraryEntryPresent,
+      sourceChapterCount: item.sourceChapterCount,
+      targetChapterCount: item.targetChapterCount,
+      downloadCount: item.downloads.totalCount,
+      offlineDownloadCount: item.downloads.offlineCount,
+      downloadChapterIds: item.downloads.chapterIds,
+      sourceReadStateCount: item.lastRead.sourceReadStateCount,
+      lastReadStatus: item.lastRead.status,
+      lastReadChapterId: item.libraryLastReadChapterId ?? null,
+      ...(item.lastRead.source === null
+        ? {}
+        : {
+            lastReadSourceChapterId: item.lastRead.source.chapterId,
+            lastReadSourceReadPercent: item.lastRead.source.readPercent,
+            lastReadSourceCompleted: item.lastRead.source.completed,
+          }),
+      ...(item.lastRead.target === null
+        ? {}
+        : {
+            lastReadTargetChapterId: item.lastRead.target.chapterId,
+            lastReadTargetReadPercent: item.lastRead.target.readPercent,
+            lastReadTargetCompleted: item.lastRead.target.completed,
+          }),
+    };
+
+    return {
+      db,
+      raw,
+      mangaId: created.value.mangaId,
+      mappingId: created.value.mappingId,
+      entryId: lib.value,
+      sourceChapterIds: [source1.value.chapterId, source2.value.chapterId],
+      lastReadChapterId: source2.value.chapterId,
+      expectation,
+      item,
+    };
+  }
+
+  it('verifies the applied batch against the local database and retains downloads on the old source', async () => {
+    const seeded = await seedMigratedTitle();
+    const applied = await applyProviderMigration(seeded.db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: seeded.mangaId, targetProviderMangaId: 'fma-new' }],
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    const verified = await verifyProviderMigration(seeded.db, {
+      batchId: applied.value.batchId,
+      expectations: [seeded.expectation],
+    });
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+    expect(verified.value).toMatchObject({
+      batchId: applied.value.batchId,
+      mode: 'applied',
+      status: 'passed',
+      passedCount: 1,
+      warningCount: 0,
+      failedCount: 0,
+    });
+    const item = verified.value.items[0];
+    expect(item).toMatchObject({
+      status: 'passed',
+      canonicalTitle: 'Fullmetal Alchemist',
+      sourceMappingPresent: true,
+      targetMappingPresent: true,
+      defaultPointerOk: true,
+      activePointerOk: true,
+      libraryEntryExpected: true,
+      libraryEntryPresent: true,
+      sourceChapterCount: 2,
+      targetChapterCount: 0,
+      chaptersPreserved: true,
+      readStateStatus: 'preserved',
+      lastReadChanged: false,
+      sourceReadStateCount: 1,
+      downloadCount: 1,
+      offlineDownloadCount: 1,
+      orphanDownloadCount: 0,
+      downloadsStatus: 'retained',
+      continueResolves: true,
+      lastReadChapterId: seeded.lastReadChapterId,
+    });
+    expect(item?.lastReadChapterIndex).toBe(2);
+    expect(item?.lastReadPercent).toBe(42);
+
+    // The old mapping, chapters, read state and download row are all still there.
+    expect(await getDownload(seeded.db, seeded.lastReadChapterId)).toMatchObject({
+      status: 'complete',
+    });
+    expect(await getLibraryEntryForManga(seeded.db, seeded.mangaId)).toMatchObject({
+      lastReadChapterId: seeded.lastReadChapterId,
+    });
+    // Rolling back and verifying again reports the restored state and keeps the target mapping.
+    const rolledBack = await rollbackProviderMigration(seeded.db, {
+      batchId: applied.value.batchId,
+    });
+    expect(rolledBack.ok).toBe(true);
+    const rollbackVerified = await verifyProviderMigration(seeded.db, {
+      batchId: applied.value.batchId,
+      mode: 'rolled_back',
+      expectations: [seeded.expectation],
+    });
+    expect(rollbackVerified.ok).toBe(true);
+    if (!rollbackVerified.ok) return;
+    expect(rollbackVerified.value).toMatchObject({
+      mode: 'rolled_back',
+      status: 'passed',
+      passedCount: 1,
+    });
+    expect(rollbackVerified.value.items[0]).toMatchObject({
+      targetMappingPresent: true,
+      defaultPointerOk: true,
+      activePointerOk: true,
+      downloadsStatus: 'retained',
+    });
+    // History stays; a second undo is idempotent without losing state.
+    const secondUndo = await rollbackProviderMigration(seeded.db, {
+      batchId: applied.value.batchId,
+    });
+    expect(secondUndo.ok).toBe(true);
+    if (!secondUndo.ok) return;
+    expect(secondUndo.value.alreadyRestored).toHaveLength(1);
+    expect(await getDownload(seeded.db, seeded.lastReadChapterId)).toMatchObject({
+      status: 'complete',
+    });
+  });
+
+  it('reports failures when pointers, read state or downloads do not match preflight', async () => {
+    const seeded = await seedMigratedTitle();
+    const identity = await getMangaIdentity(seeded.db, seeded.mangaId);
+    const source = identity?.providerMappings.find((m) => m.providerId === 'prov-old');
+    const applied = await applyProviderMigration(seeded.db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: seeded.mangaId, targetProviderMangaId: 'fma-new' }],
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok || source === undefined) return;
+
+    await setDefaultProviderMapping(seeded.db, seeded.mangaId, source.id);
+    await removeDownload(seeded.db, seeded.lastReadChapterId);
+    seeded.raw.run('DELETE FROM chapter_read_state WHERE chapter_id = ?', [
+      seeded.lastReadChapterId,
+    ]);
+
+    const verified = await verifyProviderMigration(seeded.db, {
+      batchId: applied.value.batchId,
+      expectations: [seeded.expectation],
+    });
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+    expect(verified.value.status).toBe('failed');
+    expect(verified.value.failedCount).toBe(1);
+    expect(verified.value.items[0]).toMatchObject({
+      status: 'failed',
+      defaultPointerOk: false,
+      activePointerOk: true,
+      readStateStatus: 'lost',
+      downloadsStatus: 'lost',
+      downloadCount: 0,
+    });
+  });
+
+  it('reports warnings when post-migration state changes without loss', async () => {
+    const seeded = await seedMigratedTitle();
+    const applied = await applyProviderMigration(seeded.db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: seeded.mangaId, targetProviderMangaId: 'fma-new' }],
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    await upsertDownload(seeded.db, {
+      chapterId: seeded.sourceChapterIds[0]!,
+      mangaId: seeded.mangaId,
+      providerId: 'prov-old',
+      status: 'queued',
+      pageCount: 10,
+      completedPages: 0,
+    });
+    await updateLibraryEntryReadingProgress(seeded.db, {
+      mangaId: seeded.mangaId,
+      chapterId: seeded.sourceChapterIds[0]!,
+      progressPercent: 10,
+      updatedAt: '2030-01-01T10:00:00.000Z',
+    });
+
+    const verified = await verifyProviderMigration(seeded.db, {
+      batchId: applied.value.batchId,
+      expectations: [seeded.expectation],
+    });
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+    expect(verified.value).toMatchObject({ status: 'warning', warningCount: 1 });
+    expect(verified.value.items[0]).toMatchObject({
+      status: 'warning',
+      lastReadChanged: true,
+      readStateStatus: 'changed',
+      downloadsStatus: 'changed',
+    });
+  });
+
+  it('detects orphaned downloads and refuses a batch with no history', async () => {
+    const seeded = await seedMigratedTitle();
+    const applied = await applyProviderMigration(seeded.db, {
+      sourceProviderId: 'prov-old',
+      targetProviderId: 'prov-new',
+      selections: [{ mangaId: seeded.mangaId, targetProviderMangaId: 'fma-new' }],
+    });
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+
+    seeded.raw.run('PRAGMA foreign_keys = OFF');
+    seeded.raw.run('DELETE FROM chapters WHERE id = ?', [seeded.lastReadChapterId]);
+    seeded.raw.run('PRAGMA foreign_keys = ON');
+
+    const orphaned = await verifyProviderMigration(seeded.db, {
+      batchId: applied.value.batchId,
+      expectations: [seeded.expectation],
+    });
+    expect(orphaned.ok).toBe(true);
+    if (!orphaned.ok) return;
+    expect(orphaned.value.status).toBe('failed');
+    expect(orphaned.value.items[0]).toMatchObject({
+      chaptersPreserved: false,
+      orphanDownloadCount: 1,
+      downloadsStatus: 'lost',
+    });
+
+    const missing = await verifyProviderMigration(seeded.db, { batchId: 'no-such-batch' });
+    expect(missing.ok).toBe(false);
+    if (missing.ok) return;
+    expect(missing.error.code).toBe('migration.verify_history_missing');
   });
 });

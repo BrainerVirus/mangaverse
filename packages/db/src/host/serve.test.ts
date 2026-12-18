@@ -16,6 +16,7 @@ import {
   reorderLibraryCategories,
   updateChapterPageDimensions,
   upsertAppSetting,
+  verifyProviderMigration,
 } from '../routed.gen.js';
 import { NATIVE_PRAGMAS, openNativeDatabase } from './open-native.js';
 import { createDataHost, type DataHost } from './serve.js';
@@ -121,6 +122,27 @@ describe('data host', () => {
       .get();
     expect(migrations?.n).toBe(17);
     side.close();
+  });
+
+  it('routes migration verification through the data host with validated input', async () => {
+    const { client } = await opened();
+    const missing = await verifyProviderMigration(client.handle, { batchId: 'missing-batch' });
+    expect(missing.ok).toBe(false);
+    if (missing.ok) return;
+    expect(missing.error.code).toBe('migration.verify_history_missing');
+
+    const invalid = PROCEDURE_INPUTS.verifyProviderMigration.safeParse([
+      { batchId: 'b1', mode: 'other' },
+    ]);
+    expect(invalid.success).toBe(false);
+    const valid = PROCEDURE_INPUTS.verifyProviderMigration.safeParse([
+      {
+        batchId: 'b1',
+        mode: 'rolled_back',
+        expectations: [{ mangaId: 'm1', downloadCount: 1, lastReadStatus: 'comparable' }],
+      },
+    ]);
+    expect(valid.success).toBe(true);
   });
 
   it('registers the title fold functions on node:sqlite too', () => {

@@ -439,6 +439,10 @@ export const upsertTitleReaderSettings = route(
   'upsertTitleReaderSettings',
   procedures.upsertTitleReaderSettings,
 );
+export const verifyProviderMigration = route(
+  'verifyProviderMigration',
+  procedures.verifyProviderMigration,
+);
 
 export const ROUTED_PROCEDURE_NAMES = [
   'addLibraryEntriesToCategories',
@@ -615,6 +619,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'upsertThemeDefinition',
   'upsertThemeSettings',
   'upsertTitleReaderSettings',
+  'verifyProviderMigration',
 ] as const;
 
 // Fails to compile, naming the procedure, when a `db`-first export is missing here.
