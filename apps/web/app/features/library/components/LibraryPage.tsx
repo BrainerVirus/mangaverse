@@ -346,9 +346,9 @@ function LibraryUpdatesSection({
       digestChapters={digestChapters}
       {...(providerLabels === undefined ? {} : { providerLabels })}
       {...(onOpenChapter === undefined ? {} : { onOpenChapter })}
-      {...(onChooseAnotherSource === undefined ? {} : { onChooseAnotherSource })}
-      {...(canChooseAnotherSource === undefined ? {} : { canChooseAnotherSource })}
-      {...(onManageProviders === undefined ? {} : { onManageProviders })}
+      onChooseAnotherSource={onChooseAnotherSource}
+      canChooseAnotherSource={canChooseAnotherSource}
+      onManageProviders={onManageProviders}
     />
   );
 }
@@ -775,9 +775,9 @@ function LocalizedLibraryPage({
             {...(onLoadMore === undefined ? {} : { onLoadMore })}
             {...(sourceLabels === undefined ? {} : { sourceLabels })}
             {...(updates === undefined ? {} : { updates })}
-            {...(onChooseAnotherSource === undefined ? {} : { onChooseAnotherSource })}
-            {...(canChooseAnotherSource === undefined ? {} : { canChooseAnotherSource })}
-            {...(onManageProviders === undefined ? {} : { onManageProviders })}
+            onChooseAnotherSource={onChooseAnotherSource}
+            canChooseAnotherSource={canChooseAnotherSource}
+            onManageProviders={onManageProviders}
           />
         </section>
         {quickLookHost}

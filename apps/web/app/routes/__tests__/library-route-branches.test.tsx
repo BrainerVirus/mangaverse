@@ -543,9 +543,10 @@ describe('library route source health actions', () => {
       { id: 'prov-b', name: 'Provider B', enabled: true },
     ];
     renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
     await waitFor(() =>
       expect(
-        (mocks.captured?.canChooseAnotherSource as (id: string | undefined) => boolean)('prov-a'),
+        (mocks.captured!.canChooseAnotherSource as (id: string | undefined) => boolean)('prov-a'),
       ).toBe(true),
     );
     const onChooseAnotherSource = mocks.captured!.onChooseAnotherSource as (item: {
@@ -583,9 +584,10 @@ describe('library route source health actions', () => {
   it('reports no alternate when only the failing provider is installed and enabled', async () => {
     mocks.providerInfo = [{ id: 'prov-a', name: 'Provider A', enabled: true }];
     renderRoute();
+    await waitFor(() => expect(mocks.captured).not.toBeNull());
     await waitFor(() =>
       expect(
-        (mocks.captured?.canChooseAnotherSource as (id: string | undefined) => boolean)('prov-a'),
+        (mocks.captured!.canChooseAnotherSource as (id: string | undefined) => boolean)('prov-a'),
       ).toBe(false),
     );
   });

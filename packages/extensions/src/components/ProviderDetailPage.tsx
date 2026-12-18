@@ -1026,6 +1026,168 @@ function providerIsFailing(input: {
   );
 }
 
+function AffectedTitleRow({
+  title,
+  canChooseAnotherSource,
+  hintId,
+  onChooseAnotherSource,
+  labels,
+}: {
+  readonly title: ProviderAffectedTitle;
+  readonly canChooseAnotherSource: boolean;
+  readonly hintId: string;
+  readonly onChooseAnotherSource: (title: ProviderAffectedTitle) => void;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  const chooseLabel = labels.affectedTitlesChooseSourceAria(title.title);
+  const statusLine =
+    title.status === undefined
+      ? undefined
+      : `${title.status === 'failed' ? labels.affectedTitlesFailed : labels.affectedTitlesSkipped}${title.reason === undefined ? '' : `: ${title.reason}`}`;
+  return (
+    <DividedRow layout="stacked" className="sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="font-medium break-words">{title.title}</p>
+        {statusLine === undefined ? null : (
+          <p className="text-xs break-words text-muted-foreground">{statusLine}</p>
+        )}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={!canChooseAnotherSource}
+        aria-label={chooseLabel}
+        {...(canChooseAnotherSource ? {} : { 'aria-describedby': hintId })}
+        onClick={() => onChooseAnotherSource(title)}
+      >
+        {labels.affectedTitlesChooseSource}
+      </Button>
+    </DividedRow>
+  );
+}
+
+function AffectedTitlesHint({
+  id,
+  onManageProviders,
+  labels,
+}: {
+  readonly id: string;
+  readonly onManageProviders: (() => void) | undefined;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p id={id} className="text-sm text-muted-foreground">
+        {labels.affectedTitlesNoAlternate}
+      </p>
+      {onManageProviders === undefined ? null : (
+        <Button type="button" size="sm" variant="outline" onClick={onManageProviders}>
+          {labels.affectedTitlesManageProviders}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function AffectedTitlesList({
+  affectedTitles,
+  expanded,
+  onToggleExpanded,
+  hintId,
+  labels,
+}: {
+  readonly affectedTitles: ProviderAffectedTitlesState;
+  readonly expanded: boolean;
+  readonly onToggleExpanded: () => void;
+  readonly hintId: string;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  const titles = affectedTitles.titles;
+  const hasMore = titles.length > AFFECTED_TITLES_PREVIEW_LIMIT;
+  const visible = expanded || !hasMore ? titles : titles.slice(0, AFFECTED_TITLES_PREVIEW_LIMIT);
+  return (
+    <>
+      <output className="block text-sm text-muted-foreground">
+        {labels.affectedTitlesCount(titles.length)}
+      </output>
+      <DividedList aria-label={labels.affectedTitlesListAria}>
+        {visible.map((title) => (
+          <AffectedTitleRow
+            key={title.entryId}
+            title={title}
+            canChooseAnotherSource={affectedTitles.canChooseAnotherSource}
+            hintId={hintId}
+            onChooseAnotherSource={affectedTitles.onChooseAnotherSource}
+            labels={labels}
+          />
+        ))}
+      </DividedList>
+      {hasMore ? (
+        <div className="flex">
+          <Button type="button" size="sm" variant="ghost" onClick={onToggleExpanded}>
+            {expanded
+              ? labels.affectedTitlesShowFewer
+              : labels.affectedTitlesShowAll(titles.length)}
+          </Button>
+        </div>
+      ) : null}
+      {affectedTitles.canChooseAnotherSource ? null : (
+        <AffectedTitlesHint
+          id={hintId}
+          onManageProviders={affectedTitles.onManageProviders}
+          labels={labels}
+        />
+      )}
+    </>
+  );
+}
+
+function AffectedTitlesContent({
+  affectedTitles,
+  expanded,
+  onToggleExpanded,
+  hintId,
+  labels,
+}: {
+  readonly affectedTitles: ProviderAffectedTitlesState;
+  readonly expanded: boolean;
+  readonly onToggleExpanded: () => void;
+  readonly hintId: string;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  if (affectedTitles.isLoading) return <LoadingState type="list" count={3} />;
+  if (affectedTitles.error !== null) {
+    return (
+      <>
+        <Alert variant="destructive">
+          <AlertTitle>{labels.affectedTitlesLoadErrorTitle}</AlertTitle>
+          <AlertDescription>{affectedTitles.error}</AlertDescription>
+        </Alert>
+        {affectedTitles.onRetry === undefined ? null : (
+          <div className="flex">
+            <Button type="button" size="sm" variant="outline" onClick={affectedTitles.onRetry}>
+              {labels.retry}
+            </Button>
+          </div>
+        )}
+      </>
+    );
+  }
+  if (affectedTitles.titles.length === 0) {
+    return <p className="text-sm text-muted-foreground">{labels.affectedTitlesEmpty}</p>;
+  }
+  return (
+    <AffectedTitlesList
+      affectedTitles={affectedTitles}
+      expanded={expanded}
+      onToggleExpanded={onToggleExpanded}
+      hintId={hintId}
+      labels={labels}
+    />
+  );
+}
+
 /**
  * "Affected titles" (B6): shown only while the provider is failing, so a
  * healthy source keeps its detail page calm and the section always answers
@@ -1059,118 +1221,19 @@ function ProviderAffectedTitlesSection({
   ) {
     return null;
   }
-  const titles = affectedTitles.titles;
-  const hasMore = titles.length > AFFECTED_TITLES_PREVIEW_LIMIT;
-  const visible = expanded || !hasMore ? titles : titles.slice(0, AFFECTED_TITLES_PREVIEW_LIMIT);
-
   return (
     <SettingsSection
       title={labels.affectedTitlesTitle}
       description={labels.affectedTitlesDescription}
     >
       <div className="flex flex-col gap-4">
-        {affectedTitles.isLoading ? (
-          <LoadingState type="list" count={3} />
-        ) : affectedTitles.error !== null ? (
-          <>
-            <Alert variant="destructive">
-              <AlertTitle>{labels.affectedTitlesLoadErrorTitle}</AlertTitle>
-              <AlertDescription>{affectedTitles.error}</AlertDescription>
-            </Alert>
-            {affectedTitles.onRetry === undefined ? null : (
-              <div className="flex">
-                <Button type="button" size="sm" variant="outline" onClick={affectedTitles.onRetry}>
-                  {labels.retry}
-                </Button>
-              </div>
-            )}
-          </>
-        ) : titles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{labels.affectedTitlesEmpty}</p>
-        ) : (
-          <>
-            <output className="block text-sm text-muted-foreground">
-              {labels.affectedTitlesCount(titles.length)}
-            </output>
-            <DividedList aria-label={labels.affectedTitlesListAria}>
-              {visible.map((title) => {
-                const chooseLabel = labels.affectedTitlesChooseSourceAria(title.title);
-                return (
-                  <DividedRow
-                    key={title.entryId}
-                    layout="stacked"
-                    className="sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium break-words">{title.title}</p>
-                      {title.status === undefined ? null : (
-                        <p className="text-xs break-words text-muted-foreground">
-                          {title.status === 'failed'
-                            ? labels.affectedTitlesFailed
-                            : labels.affectedTitlesSkipped}
-                          {title.reason === undefined ? '' : `: ${title.reason}`}
-                        </p>
-                      )}
-                    </div>
-                    {affectedTitles.canChooseAnotherSource ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        aria-label={chooseLabel}
-                        onClick={() => affectedTitles.onChooseAnotherSource(title)}
-                      >
-                        {labels.affectedTitlesChooseSource}
-                      </Button>
-                    ) : (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled
-                        aria-label={chooseLabel}
-                        aria-describedby={hintId}
-                      >
-                        {labels.affectedTitlesChooseSource}
-                      </Button>
-                    )}
-                  </DividedRow>
-                );
-              })}
-            </DividedList>
-            {hasMore ? (
-              <div className="flex">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => setExpanded(!expanded)}
-                >
-                  {expanded
-                    ? labels.affectedTitlesShowFewer
-                    : labels.affectedTitlesShowAll(titles.length)}
-                </Button>
-              </div>
-            ) : null}
-            {affectedTitles.canChooseAnotherSource ? null : (
-              <div className="flex flex-wrap items-center gap-2">
-                <p id={hintId} className="text-sm text-muted-foreground">
-                  {labels.affectedTitlesNoAlternate}
-                </p>
-                {affectedTitles.onManageProviders === undefined ? null : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={affectedTitles.onManageProviders}
-                  >
-                    {labels.affectedTitlesManageProviders}
-                  </Button>
-                )}
-              </div>
-            )}
-          </>
-        )}
+        <AffectedTitlesContent
+          affectedTitles={affectedTitles}
+          expanded={expanded}
+          onToggleExpanded={() => setExpanded(!expanded)}
+          hintId={hintId}
+          labels={labels}
+        />
       </div>
     </SettingsSection>
   );

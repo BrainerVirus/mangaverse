@@ -448,10 +448,7 @@ describe('LibraryUpdatePanel source health actions', () => {
       within(failures).getByRole('button', { name: 'Choose another source for Skipped Title' }),
     );
     expect(onChooseAnotherSource).toHaveBeenCalledTimes(2);
-    fireEvent.click(
-      within(failures)
-        .getAllByRole('button', { name: 'Retry' })[0]!,
-    );
+    fireEvent.click(within(failures).getAllByRole('button', { name: 'Retry' })[0]!);
     expect(onRetry).toHaveBeenCalledWith([toLibraryEntryId('e2')]);
   });
 

@@ -421,6 +421,90 @@ interface DigestBodyProps {
   readonly onManageProviders?: (() => void) | undefined;
 }
 
+function DigestFailuresList({
+  problems,
+  running,
+  providerLabels,
+  onRetry,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
+}: {
+  readonly problems: readonly LibraryUpdateItem[];
+  readonly running: boolean;
+  readonly providerLabels: Readonly<Record<string, string>> | undefined;
+  readonly onRetry: LibraryUpdatesControl['onRetry'];
+  readonly onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  readonly canChooseAnotherSource?:
+    | ((providerId: LibraryUpdateItem['providerId']) => boolean)
+    | undefined;
+  readonly onManageProviders?: (() => void) | undefined;
+}) {
+  const { t, i18n: active } = useLingui();
+  const noAlternateId = useId();
+  const canSwitch = (item: LibraryUpdateItem): boolean =>
+    item.providerId !== undefined &&
+    (canChooseAnotherSource === undefined || canChooseAnotherSource(item.providerId));
+  const showsChooseAction =
+    onChooseAnotherSource !== undefined && problems.some((item) => item.providerId !== undefined);
+  const needsAlternateHint =
+    showsChooseAction && problems.some((item) => item.providerId !== undefined && !canSwitch(item));
+
+  return (
+    <>
+      <ul
+        aria-label={t({ id: 'library.updates.failuresList', message: 'Update failures' })}
+        className="flex flex-col gap-2"
+      >
+        {problems.map((item) => (
+          <ListRow
+            as="li"
+            key={item.entryId}
+            tone="muted"
+            padding="row"
+            className="flex flex-wrap items-start justify-between gap-2"
+          >
+            <div className="min-w-0 flex-1 basis-56">
+              <p className="truncate text-sm font-medium">{item.title}</p>
+              <p className="text-xs break-words text-muted-foreground">
+                {failureSource(item.providerId, providerLabels, active)} ·{' '}
+                {item.status === 'skipped'
+                  ? t({ id: 'library.updates.skipped', message: 'Skipped' })
+                  : t({ id: 'library.updates.failed', message: 'Failed' })}
+                {item.reason === undefined ? '' : `: ${item.reason}`}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {item.status === 'failed' ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={running}
+                  onClick={() => onRetry([item.entryId])}
+                >
+                  {t({ id: 'sync.retry', message: 'Retry' })}
+                </Button>
+              ) : null}
+              {onChooseAnotherSource !== undefined && item.providerId !== undefined ? (
+                <ChooseAnotherSourceButton
+                  title={item.title}
+                  disabled={running || !canSwitch(item)}
+                  ariaDescribedBy={canSwitch(item) ? undefined : noAlternateId}
+                  onChoose={() => onChooseAnotherSource(item)}
+                />
+              ) : null}
+            </div>
+          </ListRow>
+        ))}
+      </ul>
+      {needsAlternateHint ? (
+        <NoAlternateSourceHint id={noAlternateId} onManageProviders={onManageProviders} />
+      ) : null}
+    </>
+  );
+}
+
 /** The digest itself: status line, new-chapter titles, failures and the check actions. */
 function DigestBody({
   updates,
@@ -434,20 +518,12 @@ function DigestBody({
   onManageProviders,
 }: DigestBodyProps) {
   const { t, i18n: active } = useLingui();
-  const noAlternateId = useId();
   const { report, status, onCheck, onCancel, onRetry, onClearReport, onOpenUpdates } = updates;
   const running = status === 'running';
   const problems = (report?.items ?? []).filter(isProblem);
   const failed = problems.filter((item) => item.status === 'failed');
   const fresh = (report?.items ?? []).filter((item) => item.newChapterCount > 0);
   const checked = checkedLabel(report, running, active);
-  const canSwitch = (item: LibraryUpdateItem): boolean =>
-    item.providerId !== undefined &&
-    (canChooseAnotherSource === undefined || canChooseAnotherSource(item.providerId));
-  const showsChooseAction =
-    onChooseAnotherSource !== undefined && problems.some((item) => item.providerId !== undefined);
-  const needsAlternateHint =
-    showsChooseAction && problems.some((item) => item.providerId !== undefined && !canSwitch(item));
 
   return (
     <>
@@ -523,56 +599,15 @@ function DigestBody({
       ) : null}
 
       {problems.length > 0 ? (
-        <ul
-          aria-label={t({ id: 'library.updates.failuresList', message: 'Update failures' })}
-          className="flex flex-col gap-2"
-        >
-          {problems.map((item) => (
-            <ListRow
-              as="li"
-              key={item.entryId}
-              tone="muted"
-              padding="row"
-              className="flex flex-wrap items-start justify-between gap-2"
-            >
-              <div className="min-w-0 flex-1 basis-56">
-                <p className="truncate text-sm font-medium">{item.title}</p>
-                <p className="text-xs break-words text-muted-foreground">
-                  {failureSource(item.providerId, providerLabels, active)} ·{' '}
-                  {item.status === 'skipped'
-                    ? t({ id: 'library.updates.skipped', message: 'Skipped' })
-                    : t({ id: 'library.updates.failed', message: 'Failed' })}
-                  {item.reason === undefined ? '' : `: ${item.reason}`}
-                </p>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {item.status === 'failed' ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={running}
-                    onClick={() => onRetry([item.entryId])}
-                  >
-                    {t({ id: 'sync.retry', message: 'Retry' })}
-                  </Button>
-                ) : null}
-                {onChooseAnotherSource !== undefined && item.providerId !== undefined ? (
-                  <ChooseAnotherSourceButton
-                    title={item.title}
-                    disabled={running || !canSwitch(item)}
-                    ariaDescribedBy={canSwitch(item) ? undefined : noAlternateId}
-                    onChoose={() => onChooseAnotherSource(item)}
-                  />
-                ) : null}
-              </div>
-            </ListRow>
-          ))}
-        </ul>
-      ) : null}
-
-      {needsAlternateHint ? (
-        <NoAlternateSourceHint id={noAlternateId} onManageProviders={onManageProviders} />
+        <DigestFailuresList
+          problems={problems}
+          running={running}
+          providerLabels={providerLabels}
+          onRetry={onRetry}
+          onChooseAnotherSource={onChooseAnotherSource}
+          canChooseAnotherSource={canChooseAnotherSource}
+          onManageProviders={onManageProviders}
+        />
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">

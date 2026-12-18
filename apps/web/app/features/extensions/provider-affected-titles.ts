@@ -2,14 +2,14 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { ProviderAffectedTitle } from '@/data/library-repository';
 import type { LibraryUpdateReport } from '@/features/library';
 
-export type ProviderAffectedTitleStatus = 'failed' | 'skipped';
+type ProviderAffectedTitleStatus = 'failed' | 'skipped';
 
-export interface ProviderAffectedTitleRow extends ProviderAffectedTitle {
+interface ProviderAffectedTitleRow extends ProviderAffectedTitle {
   readonly status?: ProviderAffectedTitleStatus;
   readonly reason?: string;
 }
 
-export interface ProviderAffectedTitlesSummary {
+interface ProviderAffectedTitlesSummary {
   readonly titles: readonly ProviderAffectedTitleRow[];
   /** True when the last update report recorded a failed or skipped title on this provider. */
   readonly hasRecentFailures: boolean;
