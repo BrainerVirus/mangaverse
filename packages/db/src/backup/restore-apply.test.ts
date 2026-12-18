@@ -10,7 +10,13 @@ import {
   applyBackupRestore,
   exportBackupDocumentV1,
   createLibraryView,
+  ensureReleaseBaseline,
   listLibraryViews,
+  listReleaseBaselines,
+  listReleaseEvents,
+  markReleaseEventsSeen,
+  previewBackupRestore,
+  recordReleaseEvents,
 } from '../index.js';
 import { createSqlJsHarness, type SqlJsHarness } from '../testing/sqljs-harness.js';
 
@@ -597,5 +603,495 @@ describe('saved library views backup round-trip (owner decision O8d)', () => {
       error: { code: 'backup.invalid' },
     });
     expect(await listLibraryViews(target.db)).toEqual(before);
+  });
+});
+
+describe('release radar events backup round-trip (W4.4 B1)', () => {
+  it('exports events, counts them in preview, and restores identical rows into a fresh profile', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const recorded = await recordReleaseEvents(source.db, {
+      mangaId: 'm-rich',
+      chapterIds: ['ch-rich'],
+      providerId: 'alpha',
+      detectedAt: '2026-12-10T00:00:00.000Z',
+    });
+    expect(recorded).toEqual({ ok: true, value: { recorded: 1 } });
+    const event = (await listReleaseEvents(source.db))[0];
+    if (event === undefined) throw new Error('missing event');
+    expect(
+      await markReleaseEventsSeen(source.db, {
+        eventIds: [event.id],
+        seenAt: '2026-12-11T00:00:00.000Z',
+      }),
+    ).toEqual({ ok: true, value: { updated: 1 } });
+    const sourceRows = await listReleaseEvents(source.db);
+
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    expect(doc.releaseEvents).toEqual(sourceRows);
+    expect(doc.releaseEvents?.[0]).toMatchObject({
+      mangaId: 'm-rich',
+      chapterId: 'ch-rich',
+      providerId: 'alpha',
+      detectedAt: '2026-12-10T00:00:00.000Z',
+      seenAt: '2026-12-11T00:00:00.000Z',
+    });
+
+    const preview = await previewBackupRestore(source.db, doc);
+    expect(preview.counts.releaseEvents).toBe(1);
+    expect(preview.previewIssues.filter((issue) => issue.severity === 'error')).toEqual([]);
+
+    const target = await createSqlJsHarness();
+    const restored = await applyBackupRestore(target.db, doc);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) throw new Error(restored.error.message);
+    expect(await listReleaseEvents(target.db)).toEqual(sourceRows);
+    expect(restored.value.releaseEvents).toEqual(sourceRows);
+  });
+
+  it('keeps local events when an older backup omits releaseEvents, and replaces them when present', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+
+    const target = await createSqlJsHarness();
+    seedRichSource(target.raw);
+    const local = await recordReleaseEvents(target.db, {
+      mangaId: 'm-rich',
+      chapterIds: ['ch-rich'],
+      detectedAt: '2026-12-12T00:00:00.000Z',
+    });
+    expect(local).toEqual({ ok: true, value: { recorded: 1 } });
+    expect(await listReleaseEvents(target.db)).toHaveLength(1);
+
+    // Legacy v5 without the section validates and keeps the local event for the surviving chapter.
+    const legacy = structuredClone(doc) as unknown as Record<string, unknown>;
+    delete legacy['releaseEvents'];
+    expect(validateBackupDocument(legacy).ok).toBe(true);
+    const kept = await applyBackupRestore(target.db, legacy);
+    expect(kept.ok).toBe(true);
+    const keptRows = await listReleaseEvents(target.db);
+    expect(keptRows).toHaveLength(1);
+    expect(keptRows[0]).toMatchObject({
+      mangaId: 'm-rich',
+      chapterId: 'ch-rich',
+      detectedAt: '2026-12-12T00:00:00.000Z',
+    });
+
+    // Frozen v4 backups also omit the section and keep the surviving local event.
+    const v4 = toLegacyDocument(doc, 4);
+    delete v4['releaseEvents'];
+    expect((await applyBackupRestore(target.db, v4)).ok).toBe(true);
+    expect(await listReleaseEvents(target.db)).toHaveLength(1);
+
+    // A present, empty section replaces local events with none.
+    const empty = structuredClone(doc) as unknown as Record<string, unknown>;
+    empty['releaseEvents'] = [];
+    expect((await applyBackupRestore(target.db, empty)).ok).toBe(true);
+    expect(await listReleaseEvents(target.db)).toEqual([]);
+
+    // A present section replaces local events with the backup copy.
+    await recordReleaseEvents(target.db, {
+      mangaId: 'm-rich',
+      chapterIds: ['ch-rich'],
+      detectedAt: '2026-12-13T00:00:00.000Z',
+    });
+    const backupEvent = {
+      id: 'event-from-backup',
+      mangaId: 'm-rich',
+      chapterId: 'ch-rich',
+      providerId: 'alpha',
+      detectedAt: '2026-12-09T00:00:00.000Z',
+    };
+    const withEvent = structuredClone(doc) as unknown as Record<string, unknown>;
+    withEvent['releaseEvents'] = [backupEvent];
+    expect((await applyBackupRestore(target.db, withEvent)).ok).toBe(true);
+    expect(await listReleaseEvents(target.db)).toEqual([backupEvent]);
+  });
+
+  it('rejects malformed release events on import with typed errors and changes nothing', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+
+    const badDate = structuredClone(doc) as unknown as {
+      releaseEvents: Record<string, unknown>[];
+    };
+    badDate.releaseEvents = [
+      {
+        id: 'event-1',
+        mangaId: 'm-rich',
+        chapterId: 'ch-rich',
+        detectedAt: 'not-a-date',
+      },
+    ];
+    const badDateResult = validateBackupDocument(badDate);
+    expect(badDateResult.ok).toBe(false);
+    if (badDateResult.ok) return;
+    expect(badDateResult.error.code).toBe('backup.invalid');
+    expect(badDateResult.issues.map((issue) => issue.path)).toContain('releaseEvents.0.detectedAt');
+
+    const duplicateChapter = structuredClone(doc) as unknown as {
+      releaseEvents: Record<string, unknown>[];
+    };
+    duplicateChapter.releaseEvents = [
+      {
+        id: 'event-1',
+        mangaId: 'm-rich',
+        chapterId: 'ch-rich',
+        detectedAt: '2026-12-10T00:00:00.000Z',
+      },
+      {
+        id: 'event-2',
+        mangaId: 'm-rich',
+        chapterId: 'ch-rich',
+        detectedAt: '2026-12-11T00:00:00.000Z',
+      },
+    ];
+    const duplicateResult = validateBackupDocument(duplicateChapter);
+    expect(duplicateResult.ok).toBe(false);
+    if (duplicateResult.ok || duplicateResult.error === undefined) return;
+    expect(duplicateResult.issues.map((issue) => issue.path)).toContain(
+      'releaseEvents.1.chapterId',
+    );
+
+    const badId = structuredClone(doc) as unknown as {
+      releaseEvents: Record<string, unknown>[];
+    };
+    badId.releaseEvents = [
+      {
+        id: '',
+        mangaId: 'm-rich',
+        chapterId: 'ch-rich',
+        detectedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+    const badIdResult = validateBackupDocument(badId);
+    expect(badIdResult.ok).toBe(false);
+    if (badIdResult.ok) return;
+    expect(badIdResult.issues.map((issue) => issue.path)).toContain('releaseEvents.0.id');
+
+    const target = await createSqlJsHarness();
+    seedRichSource(target.raw);
+    await recordReleaseEvents(target.db, {
+      mangaId: 'm-rich',
+      chapterIds: ['ch-rich'],
+      detectedAt: '2026-12-12T00:00:00.000Z',
+    });
+    const before = await listReleaseEvents(target.db);
+    for (const malformed of [badDate, duplicateChapter, badId]) {
+      expect(await applyBackupRestore(target.db, malformed)).toMatchObject({
+        ok: false,
+        error: { code: 'backup.invalid' },
+      });
+    }
+    expect(await listReleaseEvents(target.db)).toEqual(before);
+  });
+
+  it('blocks release events whose chapter or identity is missing and warns on destructive replacement', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+
+    const missingChapter = structuredClone(doc) as unknown as {
+      releaseEvents: Record<string, unknown>[];
+    };
+    missingChapter.releaseEvents = [
+      {
+        id: 'event-missing',
+        mangaId: 'm-rich',
+        chapterId: 'ch-missing',
+        detectedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+    const preview = await previewBackupRestore(source.db, missingChapter);
+    expect(preview.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.release_event_chapter_missing',
+          severity: 'error',
+        }),
+      ]),
+    );
+    expect(await applyBackupRestore(source.db, missingChapter)).toMatchObject({
+      ok: false,
+      error: { code: 'backup.restore.blocked' },
+    });
+
+    // Destructive preview notice when the local inbox has more events than the backup.
+    const target = await createSqlJsHarness();
+    seedRichSource(target.raw);
+    await recordReleaseEvents(target.db, {
+      mangaId: 'm-rich',
+      chapterIds: ['ch-rich'],
+      detectedAt: '2026-12-12T00:00:00.000Z',
+    });
+    const empty = structuredClone(doc) as unknown as Record<string, unknown>;
+    empty['releaseEvents'] = [];
+    const destructive = await previewBackupRestore(target.db, empty);
+    expect(destructive.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.destructive.release_events_replaced',
+          severity: 'info',
+          details: { localCount: 1, backupCount: 0 },
+        }),
+      ]),
+    );
+  });
+
+  it('exports release baselines, normalizes offset instants and restores identical rows', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const ensured = await ensureReleaseBaseline(source.db, {
+      mangaId: 'm-rich',
+      providerMappingId: 'map-rich',
+      baselinedAt: '2026-12-16T12:00:00+02:00',
+    });
+    expect(ensured).toEqual({
+      ok: true,
+      value: {
+        created: true,
+        baseline: {
+          mangaId: 'm-rich',
+          providerMappingId: 'map-rich',
+          baselinedAt: '2026-12-16T10:00:00.000Z',
+        },
+      },
+    });
+    const sourceRows = await listReleaseBaselines(source.db);
+
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    expect(doc.releaseBaselines).toEqual(sourceRows);
+    const preview = await previewBackupRestore(source.db, doc);
+    expect(preview.counts.releaseBaselines).toBe(1);
+    expect(preview.previewIssues.filter((issue) => issue.severity === 'error')).toEqual([]);
+
+    const target = await createSqlJsHarness();
+    const restored = await applyBackupRestore(target.db, doc);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) throw new Error(restored.error.message);
+    expect(await listReleaseBaselines(target.db)).toEqual(sourceRows);
+    expect(restored.value.releaseBaselines).toEqual(sourceRows);
+
+    // A backup payload with offset instants validates into canonical UTC and
+    // imports the UTC spelling, never the raw offset text.
+    const offsetDoc = structuredClone(doc) as unknown as Record<string, unknown>;
+    offsetDoc['releaseEvents'] = [
+      {
+        id: 'event-offset',
+        mangaId: 'm-rich',
+        chapterId: 'ch-rich',
+        detectedAt: '2026-12-10T12:00:00+02:00',
+      },
+    ];
+    offsetDoc['releaseBaselines'] = [
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-10T12:00:00+02:00',
+      },
+    ];
+    const validation = validateBackupDocument(offsetDoc);
+    expect(validation.ok).toBe(true);
+    if (!validation.ok) return;
+    expect(validation.value.releaseEvents?.[0]?.detectedAt).toBe('2026-12-10T10:00:00.000Z');
+    expect(validation.value.releaseBaselines?.[0]?.baselinedAt).toBe('2026-12-10T10:00:00.000Z');
+    const offsetTarget = await createSqlJsHarness();
+    seedRichSource(offsetTarget.raw);
+    expect((await applyBackupRestore(offsetTarget.db, offsetDoc)).ok).toBe(true);
+    expect(await listReleaseEvents(offsetTarget.db)).toEqual([
+      {
+        id: 'event-offset',
+        mangaId: 'm-rich',
+        chapterId: 'ch-rich',
+        detectedAt: '2026-12-10T10:00:00.000Z',
+      },
+    ]);
+    expect(await listReleaseBaselines(offsetTarget.db)).toEqual([
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-10T10:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('keeps local baselines when a backup omits the section and replaces them when present', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    expect(doc.releaseBaselines).toEqual([]);
+
+    const target = await createSqlJsHarness();
+    seedRichSource(target.raw);
+    await ensureReleaseBaseline(target.db, {
+      mangaId: 'm-rich',
+      providerMappingId: 'map-rich',
+      baselinedAt: '2026-12-12T00:00:00.000Z',
+    });
+    expect(await listReleaseBaselines(target.db)).toHaveLength(1);
+
+    // Legacy v5 without the section keeps local baselines for surviving mappings.
+    const legacy = structuredClone(doc) as unknown as Record<string, unknown>;
+    delete legacy['releaseBaselines'];
+    expect(validateBackupDocument(legacy).ok).toBe(true);
+    expect((await applyBackupRestore(target.db, legacy)).ok).toBe(true);
+    expect(await listReleaseBaselines(target.db)).toEqual([
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-12T00:00:00.000Z',
+      },
+    ]);
+
+    // A legacy v4 backup also keeps the surviving local baseline.
+    const v4 = toLegacyDocument(doc, 4);
+    delete v4['releaseBaselines'];
+    expect((await applyBackupRestore(target.db, v4)).ok).toBe(true);
+    expect(await listReleaseBaselines(target.db)).toHaveLength(1);
+
+    // A present empty section replaces local baselines with none.
+    const empty = structuredClone(doc) as unknown as Record<string, unknown>;
+    empty['releaseBaselines'] = [];
+    expect((await applyBackupRestore(target.db, empty)).ok).toBe(true);
+    expect(await listReleaseBaselines(target.db)).toEqual([]);
+
+    // A present section replaces local baselines with the backup copy.
+    await ensureReleaseBaseline(target.db, {
+      mangaId: 'm-rich',
+      providerMappingId: 'map-rich',
+      baselinedAt: '2026-12-13T00:00:00.000Z',
+    });
+    const withBaseline = structuredClone(doc) as unknown as Record<string, unknown>;
+    withBaseline['releaseBaselines'] = [
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-09T00:00:00.000Z',
+      },
+    ];
+    expect((await applyBackupRestore(target.db, withBaseline)).ok).toBe(true);
+    expect(await listReleaseBaselines(target.db)).toEqual([
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-09T00:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('rejects malformed or dangling release baselines and warns on destructive replacement', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+
+    const badInstant = structuredClone(doc) as unknown as {
+      releaseBaselines: Record<string, unknown>[];
+    };
+    badInstant.releaseBaselines = [
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: 'not-a-date',
+      },
+    ];
+    const badInstantResult = validateBackupDocument(badInstant);
+    expect(badInstantResult.ok).toBe(false);
+    if (badInstantResult.ok) return;
+    expect(badInstantResult.issues.map((issue) => issue.path)).toContain(
+      'releaseBaselines.0.baselinedAt',
+    );
+
+    const duplicate = structuredClone(doc) as unknown as {
+      releaseBaselines: Record<string, unknown>[];
+    };
+    duplicate.releaseBaselines = [
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-10T00:00:00.000Z',
+      },
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-11T00:00:00.000Z',
+      },
+    ];
+    const duplicateResult = validateBackupDocument(duplicate);
+    expect(duplicateResult.ok).toBe(false);
+    if (duplicateResult.ok) return;
+    expect(duplicateResult.issues.map((issue) => issue.path)).toContain(
+      'releaseBaselines.1.providerMappingId',
+    );
+
+    const missingIdentity = structuredClone(doc) as unknown as {
+      releaseBaselines: Record<string, unknown>[];
+    };
+    missingIdentity.releaseBaselines = [
+      {
+        mangaId: 'm-missing',
+        providerMappingId: 'map-rich',
+        baselinedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+    const identityPreview = await previewBackupRestore(source.db, missingIdentity);
+    expect(identityPreview.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.release_baseline_missing_identity',
+          severity: 'error',
+        }),
+      ]),
+    );
+
+    const missingMapping = structuredClone(doc) as unknown as {
+      releaseBaselines: Record<string, unknown>[];
+    };
+    missingMapping.releaseBaselines = [
+      {
+        mangaId: 'm-rich',
+        providerMappingId: 'map-missing',
+        baselinedAt: '2026-12-10T00:00:00.000Z',
+      },
+    ];
+    const mappingPreview = await previewBackupRestore(source.db, missingMapping);
+    expect(mappingPreview.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.release_baseline_mapping_missing',
+          severity: 'error',
+        }),
+      ]),
+    );
+
+    const target = await createSqlJsHarness();
+    seedRichSource(target.raw);
+    await ensureReleaseBaseline(target.db, {
+      mangaId: 'm-rich',
+      providerMappingId: 'map-rich',
+      baselinedAt: '2026-12-12T00:00:00.000Z',
+    });
+    const before = await listReleaseBaselines(target.db);
+    for (const malformed of [badInstant, duplicate, missingIdentity, missingMapping]) {
+      expect(await applyBackupRestore(target.db, malformed)).toMatchObject({
+        ok: false,
+        error: { code: expect.stringMatching(/^backup\./) },
+      });
+    }
+    expect(await listReleaseBaselines(target.db)).toEqual(before);
+
+    const empty = structuredClone(doc) as unknown as Record<string, unknown>;
+    empty['releaseBaselines'] = [];
+    const destructive = await previewBackupRestore(target.db, empty);
+    expect(destructive.previewIssues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'restore.destructive.release_baselines_replaced',
+          severity: 'info',
+          details: { localCount: 1, backupCount: 0 },
+        }),
+      ]),
+    );
   });
 });

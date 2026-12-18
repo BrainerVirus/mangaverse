@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { ThemeProvider } from '@/providers/theme-provider.js';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
  * DESIGN.md §6 tablet class: the 72px compact rail and its full-navigation overlay sheet. The
@@ -66,12 +67,15 @@ vi.mock('@app/design-system', () => ({
 }));
 
 const { TabletRail } = await import('../shell/TabletRail.js');
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 function renderRail() {
   return render(
-    <ThemeProvider>
-      <TabletRail />
-    </ThemeProvider>,
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <TabletRail />
+      </ThemeProvider>
+    </QueryClientProvider>,
   );
 }
 

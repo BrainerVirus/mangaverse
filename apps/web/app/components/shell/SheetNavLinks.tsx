@@ -3,6 +3,8 @@ import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { cn } from '@app/design-system';
 import { isNavActive, type NavItem } from './nav-items.js';
+import { ReleaseCountBadge } from './ReleaseCountBadge.js';
+import { navItemLabel } from './release-badge.js';
 
 /** A plain primary click: modified clicks keep the browser's own link behavior. */
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -21,10 +23,12 @@ export function SheetNavLinks({
   items,
   currentPath,
   onNavigate,
+  releaseCount = 0,
 }: {
   items: readonly NavItem[];
   currentPath: string;
   onNavigate: (item: NavItem) => void;
+  releaseCount?: number;
 }) {
   const { i18n } = useLingui();
   return (
@@ -34,12 +38,13 @@ export function SheetNavLinks({
       {items.map((item) => {
         const { to, icon: Icon } = item;
         const label = i18n._(item.label);
+        const itemCount = to === '/library' ? releaseCount : 0;
         const isActive = isNavActive(currentPath, item);
         return (
           <Link
             key={to}
             to={to}
-            aria-label={label}
+            aria-label={navItemLabel(item, itemCount, i18n)}
             aria-current={isActive ? 'page' : undefined}
             onClick={(event) => {
               if (!isPlainClick(event)) return;
@@ -56,6 +61,11 @@ export function SheetNavLinks({
           >
             <Icon className="size-5" />
             {label}
+            {itemCount > 0 ? (
+              <span className="ms-auto">
+                <ReleaseCountBadge count={itemCount} />
+              </span>
+            ) : null}
           </Link>
         );
       })}

@@ -2,10 +2,18 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   addLibraryEntry,
+  applyProviderMigration,
+  countUnseenReleaseEvents,
   createMangaIdentityWithInitialMapping,
   getChapter,
   getLibraryEntryForManga,
+  getReleaseBaseline,
+  listActiveReleaseEvents,
   listChapterHeadersForMapping,
+  listReleaseBaselines,
+  listReleaseEvents,
+  markReleaseEventsSeen,
+  recordReleaseEvents,
   removeLibraryEntry,
   upsertAppSetting,
   upsertChapterWithPages,
@@ -719,5 +727,388 @@ describe('runLibraryUpdateQueue branch coverage', () => {
       reason: 'provider vanished',
     });
     expect(resolveProvider).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('runLibraryUpdateQueue release radar events (W4.4 B1)', () => {
+  it('records durable events only for genuinely new chapters after the baseline check and dedupes repeats', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Radar Series');
+    await addChapter(db, title, 1);
+
+    // First check for this mapping seeds the baseline and records nothing.
+    const baselineCheck = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': provider(() => [chapter(1)]) }),
+      now: () => '2026-12-15T09:00:00.000Z',
+    });
+    expect(baselineCheck.items[0]).toMatchObject({ status: 'done', newChapterCount: 0 });
+    expect(await listReleaseEvents(db)).toEqual([]);
+    expect(
+      await getReleaseBaseline(db, { mangaId: title.mangaId, providerMappingId: title.mappingId }),
+    ).toEqual({
+      mangaId: title.mangaId,
+      providerMappingId: title.mappingId,
+      baselinedAt: '2026-12-15T09:00:00.000Z',
+    });
+
+    const feed = provider(() => [chapter(1), chapter(2), chapter(3)]);
+    const checkTime = '2026-12-16T09:00:00.000Z';
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': feed }),
+      now: () => checkTime,
+    });
+    expect(report.items[0]).toMatchObject({ status: 'done', newChapterCount: 2 });
+
+    let events = await listActiveReleaseEvents(db);
+    expect(
+      events.map((event) => event.chapterTitle).sort((left, right) => left.localeCompare(right)),
+    ).toEqual(['Chapter 2', 'Chapter 3']);
+    expect(events.every((event) => event.detectedAt === checkTime)).toBe(true);
+    expect(events.every((event) => event.providerId === 'prov-a')).toBe(true);
+    expect(await countUnseenReleaseEvents(db)).toBe(2);
+    const firstEvent = events[0];
+    if (firstEvent === undefined) throw new Error('missing event');
+    await markReleaseEventsSeen(db, {
+      eventIds: [firstEvent.id],
+      seenAt: '2026-12-16T10:00:00.000Z',
+    });
+
+    // Re-checking the same feed adds nothing and keeps the seen state and original detection.
+    const repeated = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': feed }),
+      now: () => '2026-12-17T09:00:00.000Z',
+    });
+    expect(repeated.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 0,
+      updatedChapterCount: 0,
+    });
+    events = await listActiveReleaseEvents(db);
+    expect(events).toHaveLength(2);
+    expect(events.find((event) => event.id === firstEvent.id)).toMatchObject({
+      detectedAt: checkTime,
+      seenAt: '2026-12-16T10:00:00.000Z',
+    });
+    expect(await listReleaseEvents(db)).toHaveLength(2);
+  });
+
+  it('keeps the provider binding app chapter id for a newly discovered chapter', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'App Id Series');
+    await addChapter(db, title, 1);
+    await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': provider(() => [chapter(1)]) }),
+    });
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'prov-a': provider(() => [
+          chapter(1),
+          {
+            id: 'remote-2',
+            appChapterId: toChapterId('dev-md-ch-new-chapter'),
+            title: 'Chapter 2',
+            index: 2,
+          },
+        ]),
+      }),
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+
+    expect(report.items[0]).toMatchObject({ status: 'done', newChapterCount: 1 });
+    const headers = await listChapterHeadersForMapping(db, title.mappingId);
+    expect(headers.map((header) => String(header.id))).toContain('dev-md-ch-new-chapter');
+    expect(await listActiveReleaseEvents(db)).toEqual([
+      expect.objectContaining({ chapterId: 'dev-md-ch-new-chapter' }),
+    ]);
+  });
+
+  it('records no events for an initial library add whose chapters were already persisted', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Initial Add');
+    await addChapter(db, title, 1);
+    await addChapter(db, title, 2);
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': provider(() => [chapter(1), chapter(2)]) }),
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+
+    expect(report.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 0,
+      updatedChapterCount: 0,
+    });
+    expect(await listReleaseEvents(db)).toEqual([]);
+    expect(await countUnseenReleaseEvents(db)).toBe(0);
+    expect(await listReleaseBaselines(db)).toEqual([
+      {
+        mangaId: title.mangaId,
+        providerMappingId: title.mappingId,
+        baselinedAt: '2026-12-16T09:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('seeds a Discover/card add with no saved chapters silently and records only later new chapters', async () => {
+    const { db } = await createSqlJsHarness();
+    // Discover/card add persists the identity and mapping only, no chapters yet.
+    const title = await addTitle(db, 'Card Add Series');
+    expect(await listChapterHeadersForMapping(db, title.mappingId)).toEqual([]);
+    expect(
+      await getReleaseBaseline(db, { mangaId: title.mangaId, providerMappingId: title.mappingId }),
+    ).toBeUndefined();
+
+    const checkTime = '2026-12-16T09:00:00.000Z';
+    const initial = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': provider(() => [chapter(1), chapter(2)]) }),
+      now: () => checkTime,
+    });
+    expect(initial.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 2,
+      updatedChapterCount: 0,
+    });
+    expect(
+      (await listChapterHeadersForMapping(db, title.mappingId)).map((header) => header.index),
+    ).toEqual([1, 2]);
+    expect(await listReleaseEvents(db)).toEqual([]);
+    expect(await countUnseenReleaseEvents(db)).toBe(0);
+    expect(
+      await getReleaseBaseline(db, { mangaId: title.mangaId, providerMappingId: title.mappingId }),
+    ).toEqual({
+      mangaId: title.mangaId,
+      providerMappingId: title.mappingId,
+      baselinedAt: checkTime,
+    });
+
+    const repeated = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': provider(() => [chapter(1), chapter(2)]) }),
+      now: () => '2026-12-16T10:00:00.000Z',
+    });
+    expect(repeated.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 0,
+      updatedChapterCount: 0,
+    });
+
+    const later = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'prov-a': provider(() => [chapter(1), chapter(2), chapter(3)]),
+      }),
+      now: () => '2026-12-17T09:00:00.000Z',
+    });
+    expect(later.items[0]).toMatchObject({ status: 'done', newChapterCount: 1 });
+    expect((await listActiveReleaseEvents(db)).map((event) => event.chapterTitle)).toEqual([
+      'Chapter 3',
+    ]);
+  });
+
+  it('records a release event on the retry path for only the retried title', async () => {
+    const { db } = await createSqlJsHarness();
+    const alpha = await addTitle(db, 'Alpha Series', 'prov-a');
+    const beta = await addTitle(db, 'Beta Chronicles', 'prov-b');
+    await addChapter(db, alpha, 1);
+    await addChapter(db, beta, 1);
+    const baselineProvider = provider(() => [chapter(1)]);
+    await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': baselineProvider, 'prov-b': baselineProvider }),
+      now: () => '2026-12-15T09:00:00.000Z',
+    });
+    expect(await listReleaseBaselines(db)).toHaveLength(2);
+
+    let betaFails = true;
+    const alphaFeed = provider(() => [chapter(1), chapter(2)]);
+    const betaFeed = provider(() => {
+      if (betaFails) throw new Error('Feed unavailable');
+      return [chapter(1), chapter(2)];
+    });
+    const resolveProvider = resolver({ 'prov-a': alphaFeed, 'prov-b': betaFeed });
+
+    const first = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+    expect(first.items.find((item) => item.entryId === beta.entryId)).toMatchObject({
+      status: 'failed',
+    });
+    expect((await listActiveReleaseEvents(db)).map((event) => event.mangaId)).toEqual([
+      alpha.mangaId,
+    ]);
+
+    betaFails = false;
+    const retry = await runLibraryUpdateQueue(db, {
+      entryIds: [beta.entryId],
+      resolveProvider,
+      now: () => '2026-12-16T11:00:00.000Z',
+    });
+    expect(retry.status).toBe('done');
+    const events = await listActiveReleaseEvents(db);
+    const betaEvents = events.filter((event) => event.mangaId === beta.mangaId);
+    expect(betaEvents).toHaveLength(1);
+    expect(betaEvents[0]).toMatchObject({
+      mangaTitle: 'Beta Chronicles',
+      chapterTitle: 'Chapter 2',
+      detectedAt: '2026-12-16T11:00:00.000Z',
+    });
+    expect(events.find((event) => event.mangaId === alpha.mangaId)?.detectedAt).toBe(
+      '2026-12-16T09:00:00.000Z',
+    );
+  });
+
+  it('seeds zero events on the first check after provider migration and records only new chapters', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Migrating Series', 'prov-a');
+    await addChapter(db, title, 1);
+    await addChapter(db, title, 2);
+    await addChapter(db, title, 3);
+
+    let provAFeed: LibraryUpdateProviderChapter[] = [chapter(1), chapter(2), chapter(3)];
+    let provBFeed: LibraryUpdateProviderChapter[] = [chapter(1), chapter(2), chapter(3)];
+    const provA: LibraryUpdateProvider = { listChapters: async () => provAFeed };
+    const provB: LibraryUpdateProvider = { listChapters: async () => provBFeed };
+    const resolveProvider = resolver({ 'prov-a': provA, 'prov-b': provB });
+
+    const firstA = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+    expect(firstA.items[0]).toMatchObject({ status: 'done', newChapterCount: 0 });
+    expect(
+      await getReleaseBaseline(db, { mangaId: title.mangaId, providerMappingId: title.mappingId }),
+    ).toEqual({
+      mangaId: title.mangaId,
+      providerMappingId: title.mappingId,
+      baselinedAt: '2026-12-16T09:00:00.000Z',
+    });
+
+    const migrated = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-a',
+      targetProviderId: 'prov-b',
+      selections: [{ mangaId: title.mangaId, targetProviderMangaId: 'migrating-remote-b' }],
+    });
+    expect(migrated.ok).toBe(true);
+    if (!migrated.ok) throw new Error(migrated.error.message);
+    const targetMappingId = migrated.value.applied[0]?.mappingId;
+    if (targetMappingId === undefined) throw new Error('missing target mapping');
+    // Migration invalidates the title's baselines so the target first check seeds.
+    expect(await listReleaseBaselines(db)).toEqual([]);
+
+    const firstB = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-16T10:00:00.000Z',
+    });
+    expect(firstB.items[0]).toMatchObject({ status: 'done', newChapterCount: 3 });
+    expect(await listReleaseEvents(db)).toEqual([]);
+    expect(await countUnseenReleaseEvents(db)).toBe(0);
+    expect(
+      await getReleaseBaseline(db, {
+        mangaId: title.mangaId,
+        providerMappingId: targetMappingId,
+      }),
+    ).toEqual({
+      mangaId: title.mangaId,
+      providerMappingId: targetMappingId,
+      baselinedAt: '2026-12-16T10:00:00.000Z',
+    });
+
+    // A genuinely new chapter on the migrated provider records exactly one event.
+    provBFeed = [chapter(1), chapter(2), chapter(3), chapter(4)];
+    const secondB = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-16T11:00:00.000Z',
+    });
+    expect(secondB.items[0]).toMatchObject({ status: 'done', newChapterCount: 1 });
+    const bEvents = await listActiveReleaseEvents(db);
+    expect(bEvents).toHaveLength(1);
+    expect(bEvents[0]).toMatchObject({ providerId: 'prov-b', chapterTitle: 'Chapter 4' });
+    expect(await countUnseenReleaseEvents(db)).toBe(1);
+
+    const repeatedB = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-16T12:00:00.000Z',
+    });
+    expect(repeatedB.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 0,
+      updatedChapterCount: 0,
+    });
+    expect(await listReleaseEvents(db)).toHaveLength(1);
+
+    // Migrating back to the original provider also re-seeds; even recreated
+    // source chapters cannot flood the inbox on the first check.
+    const back = await applyProviderMigration(db, {
+      sourceProviderId: 'prov-b',
+      targetProviderId: 'prov-a',
+      selections: [{ mangaId: title.mangaId, targetProviderMangaId: 'migrating-series-remote' }],
+    });
+    expect(back.ok).toBe(true);
+    if (!back.ok) throw new Error(back.error.message);
+    expect(await listReleaseBaselines(db)).toEqual([]);
+    raw.run('DELETE FROM chapters WHERE provider_mapping_id = ?', [title.mappingId]);
+
+    const backFirst = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-17T09:00:00.000Z',
+    });
+    expect(backFirst.items[0]).toMatchObject({ status: 'done', newChapterCount: 3 });
+    expect(await listReleaseEvents(db)).toHaveLength(1);
+    expect(await countUnseenReleaseEvents(db)).toBe(1);
+    expect(
+      await getReleaseBaseline(db, { mangaId: title.mangaId, providerMappingId: title.mappingId }),
+    ).toEqual({
+      mangaId: title.mangaId,
+      providerMappingId: title.mappingId,
+      baselinedAt: '2026-12-17T09:00:00.000Z',
+    });
+
+    provAFeed = [chapter(1), chapter(2), chapter(3), chapter(4)];
+    const backNew = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-17T10:00:00.000Z',
+    });
+    expect(backNew.items[0]).toMatchObject({ status: 'done', newChapterCount: 1 });
+    expect(await countUnseenReleaseEvents(db)).toBe(2);
+  });
+
+  it('prunes expired events on the user-triggered check without touching fresh news', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Old News');
+    await addChapter(db, title, 1);
+    const headers = await listChapterHeadersForMapping(db, title.mappingId);
+    const chapterId = headers[0]?.id;
+    if (chapterId === undefined) throw new Error('missing chapter');
+    await recordReleaseEvents(db, {
+      mangaId: title.mangaId,
+      chapterIds: [chapterId],
+      detectedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const fresh = await addTitle(db, 'Fresh News');
+    await addChapter(db, fresh, 1);
+
+    // Seed both baselines first so the fresh chapter below is genuinely new.
+    await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'prov-a': provider((remoteId) =>
+          String(remoteId).startsWith('fresh-news') ? [chapter(1)] : [chapter(1)],
+        ),
+      }),
+      now: () => '2026-12-15T09:00:00.000Z',
+    });
+    await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'prov-a': provider((remoteId) =>
+          String(remoteId).startsWith('fresh-news') ? [chapter(1), chapter(2)] : [chapter(1)],
+        ),
+      }),
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+
+    const events = await listActiveReleaseEvents(db);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      mangaId: fresh.mangaId,
+      chapterTitle: 'Chapter 2',
+    });
   });
 });

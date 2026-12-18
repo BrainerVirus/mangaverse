@@ -27,6 +27,7 @@ import {
   listMigrationHistoryByBatch,
 } from '../repositories/migration-history.js';
 import type { MigrationHistoryEntry } from '../repositories/migration-history.js';
+import { clearReleaseBaselinesForManga } from '../repositories/release-events.js';
 
 export type MigrationPreviewSeverity = 'info' | 'warning' | 'error';
 
@@ -386,6 +387,11 @@ async function applySingleMigration(
     .set({ updatedAt: new Date().toISOString() })
     .where(eq(mangaIdentities.id, input.selection.mangaId));
 
+  // A provider migration starts a new checking context: invalidate the title's
+  // release baselines so the first check on the target re-seeds with zero events
+  // (and a later migration back cannot flood with recreated chapters).
+  await clearReleaseBaselinesForManga(db, input.selection.mangaId);
+
   return ok(targetMappingId);
 }
 
@@ -561,6 +567,9 @@ async function rollbackSingleMigration(
     .update(mangaIdentities)
     .set({ updatedAt: new Date().toISOString() })
     .where(eq(mangaIdentities.id, mangaId));
+
+  // Rolling back is another context switch; re-seed on the restored mapping.
+  await clearReleaseBaselinesForManga(db, mangaId);
 
   return ok('restored');
 }

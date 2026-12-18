@@ -10,6 +10,8 @@ import {
   listMigrationHistory,
   previewProviderMigration,
   applyProviderMigration,
+  ensureReleaseBaseline,
+  listReleaseBaselines,
   rollbackProviderMigration,
   setLibraryEntryActiveProviderMapping,
   setDefaultProviderMapping,
@@ -383,6 +385,25 @@ describe('provider migration rollback', () => {
       batchId: applied.value.batchId,
     };
   }
+
+  it('invalidates release baselines for the title when rolling back', async () => {
+    const { db, mangaId, batchId } = await migrateOneTitle();
+    const identity = await getMangaIdentity(db, mangaId);
+    const target = identity?.providerMappings.find((m) => m.providerId === 'prov-new');
+    if (target === undefined) throw new Error('target mapping missing');
+    expect(
+      await ensureReleaseBaseline(db, {
+        mangaId,
+        providerMappingId: target.id,
+        baselinedAt: '2026-12-16T10:00:00.000Z',
+      }),
+    ).toMatchObject({ ok: true, value: { created: true } });
+    expect(await listReleaseBaselines(db)).toHaveLength(1);
+
+    const rolledBack = await rollbackProviderMigration(db, { batchId });
+    expect(rolledBack.ok).toBe(true);
+    expect(await listReleaseBaselines(db)).toEqual([]);
+  });
 
   it('restores the default and active mapping of the last batch', async () => {
     const { db, mangaId, libraryEntryId, batchId } = await migrateOneTitle();

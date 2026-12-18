@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
  * #497: a More-sheet link holds its pick until the sheet's exit completes (or a
@@ -64,6 +65,13 @@ vi.mock('@app/design-system', () => ({
 }));
 
 const { MobileBottomNav } = await import('../shell/MobileBottomNav.js');
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const renderNav = () =>
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MobileBottomNav />
+    </QueryClientProvider>,
+  );
 
 function pick(label: string) {
   fireEvent.click(screen.getByRole('link', { name: label }));
@@ -95,7 +103,7 @@ describe('MobileBottomNav pending sheet pick', () => {
     navigate.mockReset();
     onFailure.mockReset();
     navigation.result = () => Promise.resolve();
-    render(<MobileBottomNav />);
+    renderNav();
     fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
   });
 

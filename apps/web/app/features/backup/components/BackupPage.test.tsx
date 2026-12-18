@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 import type { RestorePreviewReport } from '@/data/backup-repository';
 
 import { BackupPage } from './BackupPage.js';
+import { activateLocale } from '@/i18n/runtime';
 
 const preview = {
   backupOk: true,
@@ -22,6 +23,8 @@ const preview = {
     readingHistory: 0,
     migrationHistory: 0,
     libraryViews: 0,
+    releaseEvents: 0,
+    releaseBaselines: 0,
   },
 } as unknown as RestorePreviewReport;
 
@@ -206,5 +209,34 @@ describe('BackupPage branch coverage', () => {
     const dialog = await openConfirmation();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
+
+describe('BackupPage release events section', () => {
+  it('Given a preview with release events, Then the New releases count row is shown', () => {
+    const withEvents = {
+      ...preview,
+      counts: { ...preview.counts, releaseEvents: 2 },
+    } as unknown as RestorePreviewReport;
+    render(<BackupPage {...baseProps()} preview={withEvents} />);
+    expect(screen.getAllByText('New releases').length).toBeGreaterThanOrEqual(2);
+    const rows = screen
+      .getAllByText('New releases')
+      .filter((node) => node.tagName === 'DT')
+      .map((node) => node.parentElement?.textContent ?? '');
+    expect(rows.some((text) => text.includes('2'))).toBe(true);
+  });
+});
+
+describe('BackupPage release events section in Spanish', () => {
+  it('localizes the New releases count row', async () => {
+    await activateLocale('es');
+    const withEvents = {
+      ...preview,
+      counts: { ...preview.counts, releaseEvents: 1 },
+    } as unknown as RestorePreviewReport;
+    render(<BackupPage {...baseProps()} preview={withEvents} />);
+    expect(screen.getAllByText('Nuevos lanzamientos').length).toBeGreaterThanOrEqual(2);
+    await activateLocale('en');
   });
 });

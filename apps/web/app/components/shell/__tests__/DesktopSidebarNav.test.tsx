@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { ThemeProvider } from '@/providers/theme-provider.js';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -41,9 +44,11 @@ async function renderSidebar(expanded: boolean) {
   const root = createRoot(container);
   flushSync(() => {
     root.render(
-      <ThemeProvider>
-        <DesktopSidebar />
-      </ThemeProvider>,
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <DesktopSidebar />
+        </ThemeProvider>
+      </QueryClientProvider>,
     );
   });
   const classesOf = (label: string) =>

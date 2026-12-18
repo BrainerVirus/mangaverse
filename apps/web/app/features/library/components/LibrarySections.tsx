@@ -193,6 +193,8 @@ export interface LibraryUpdatesControl {
   readonly onRetry: (entryIds: readonly LibraryEntryId[]) => void;
   /** Drops the last report from the settings row and the panel. */
   readonly onClearReport: () => void;
+  /** Opens the durable updates inbox when the host route provides one. */
+  readonly onOpenUpdates?: (() => void) | undefined;
 }
 
 /** The latest unread chapter per entry, for the digest's "Read Ch. …" actions. */
@@ -415,7 +417,7 @@ function DigestBody({
   digestChapters,
 }: DigestBodyProps) {
   const { t, i18n: active } = useLingui();
-  const { report, status, onCheck, onCancel, onRetry, onClearReport } = updates;
+  const { report, status, onCheck, onCancel, onRetry, onClearReport, onOpenUpdates } = updates;
   const running = status === 'running';
   const problems = (report?.items ?? []).filter(isProblem);
   const failed = problems.filter((item) => item.status === 'failed');
@@ -535,6 +537,11 @@ function DigestBody({
       ) : null}
 
       <div className="flex flex-wrap items-center gap-2">
+        {onOpenUpdates === undefined ? null : (
+          <Button type="button" size="sm" variant="outline" onClick={onOpenUpdates}>
+            {t({ id: 'releaseRadar.openInbox', message: 'Open updates' })}
+          </Button>
+        )}
         {running ? (
           <Button type="button" size="sm" variant="outline" onClick={onCancel}>
             {t({ id: 'library.updates.cancel', message: 'Cancel updates' })}

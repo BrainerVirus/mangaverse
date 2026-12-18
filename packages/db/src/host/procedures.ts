@@ -488,6 +488,38 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
     }),
   ]),
 
+  // release radar (W4.4/B1)
+  recordReleaseEvents: z.tuple([
+    z.object({
+      mangaId: id,
+      chapterIds: ids,
+      providerId: text.optional(),
+      detectedAt: text.optional(),
+    }),
+  ]),
+  listReleaseEvents: z.tuple([]),
+  listActiveReleaseEvents: z.tuple([]),
+  countUnseenReleaseEvents: z.tuple([]),
+  markReleaseEventsSeen: z.tuple([
+    z.object({
+      eventIds: ids.optional(),
+      seenAt: text.optional(),
+    }),
+  ]),
+  dismissReleaseEvent: z.tuple([id, text.optional()]),
+  pruneReleaseEvents: z.tuple([z.object({ now: text.optional() })]),
+  ensureReleaseBaseline: z.tuple([
+    z.object({
+      mangaId: id,
+      providerMappingId: id,
+      baselinedAt: text.optional(),
+    }),
+  ]),
+  getReleaseBaseline: z.tuple([z.object({ mangaId: id, providerMappingId: id })]),
+  listReleaseBaselines: z.tuple([]),
+  clearReleaseBaselinesForManga: z.tuple([id]),
+  clearReleaseBaselinesForMapping: z.tuple([id]),
+
   // read state
   upsertChapterReadState: z.tuple([chapterReadState]),
   refreshLibraryUnreadCount: z.tuple([id, id.optional()]),

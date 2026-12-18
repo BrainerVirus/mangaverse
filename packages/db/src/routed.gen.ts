@@ -29,11 +29,23 @@ export const clearIdentityMergeMetadata = route(
   'clearIdentityMergeMetadata',
   procedures.clearIdentityMergeMetadata,
 );
+export const clearReleaseBaselinesForManga = route(
+  'clearReleaseBaselinesForManga',
+  procedures.clearReleaseBaselinesForManga,
+);
+export const clearReleaseBaselinesForMapping = route(
+  'clearReleaseBaselinesForMapping',
+  procedures.clearReleaseBaselinesForMapping,
+);
 export const clearSearchHistory = route('clearSearchHistory', procedures.clearSearchHistory);
 export const completeSyncSignIn = route('completeSyncSignIn', procedures.completeSyncSignIn);
 export const countExtensionLogs = route('countExtensionLogs', procedures.countExtensionLogs);
 export const countSavedSearches = route('countSavedSearches', procedures.countSavedSearches);
 export const countSearchHistory = route('countSearchHistory', procedures.countSearchHistory);
+export const countUnseenReleaseEvents = route(
+  'countUnseenReleaseEvents',
+  procedures.countUnseenReleaseEvents,
+);
 export const createLibraryCategory = route(
   'createLibraryCategory',
   procedures.createLibraryCategory,
@@ -59,6 +71,11 @@ export const deleteSyncData = route('deleteSyncData', procedures.deleteSyncData)
 export const deleteThemeDefinition = route(
   'deleteThemeDefinition',
   procedures.deleteThemeDefinition,
+);
+export const dismissReleaseEvent = route('dismissReleaseEvent', procedures.dismissReleaseEvent);
+export const ensureReleaseBaseline = route(
+  'ensureReleaseBaseline',
+  procedures.ensureReleaseBaseline,
 );
 export const exportBackupDocumentV1 = route(
   'exportBackupDocumentV1',
@@ -113,6 +130,7 @@ export const getProviderSettingsRecord = route(
 );
 export const getReaderSettings = route('getReaderSettings', procedures.getReaderSettings);
 export const getReadingRecap = route('getReadingRecap', procedures.getReadingRecap);
+export const getReleaseBaseline = route('getReleaseBaseline', procedures.getReleaseBaseline);
 export const getSyncOverview = route('getSyncOverview', procedures.getSyncOverview);
 export const getThemeDefinition = route('getThemeDefinition', procedures.getThemeDefinition);
 export const getThemeSettings = route('getThemeSettings', procedures.getThemeSettings);
@@ -126,6 +144,10 @@ export const getTitleReaderSettingsLayers = route(
 );
 export const hasCacheBlobKey = route('hasCacheBlobKey', procedures.hasCacheBlobKey);
 export const listActiveDownloads = route('listActiveDownloads', procedures.listActiveDownloads);
+export const listActiveReleaseEvents = route(
+  'listActiveReleaseEvents',
+  procedures.listActiveReleaseEvents,
+);
 export const listAllCacheEntries = route('listAllCacheEntries', procedures.listAllCacheEntries);
 export const listCacheBlobKeys = route('listCacheBlobKeys', procedures.listCacheBlobKeys);
 export const listCacheEntriesByKind = route(
@@ -212,6 +234,8 @@ export const listRecentlyReadLibraryEntries = route(
   'listRecentlyReadLibraryEntries',
   procedures.listRecentlyReadLibraryEntries,
 );
+export const listReleaseBaselines = route('listReleaseBaselines', procedures.listReleaseBaselines);
+export const listReleaseEvents = route('listReleaseEvents', procedures.listReleaseEvents);
 export const listSavedSearches = route('listSavedSearches', procedures.listSavedSearches);
 export const listSearchHistory = route('listSearchHistory', procedures.listSearchHistory);
 export const listSyncSessions = route('listSyncSessions', procedures.listSyncSessions);
@@ -220,6 +244,10 @@ export const markIdentityMerged = route('markIdentityMerged', procedures.markIde
 export const markPreviousChaptersCompleted = route(
   'markPreviousChaptersCompleted',
   procedures.markPreviousChaptersCompleted,
+);
+export const markReleaseEventsSeen = route(
+  'markReleaseEventsSeen',
+  procedures.markReleaseEventsSeen,
 );
 export const mergeMangaIdentities = route('mergeMangaIdentities', procedures.mergeMangaIdentities);
 export const previewBackupRestore = route('previewBackupRestore', procedures.previewBackupRestore);
@@ -235,6 +263,7 @@ export const previewUnmergeProviderMapping = route(
   'previewUnmergeProviderMapping',
   procedures.previewUnmergeProviderMapping,
 );
+export const pruneReleaseEvents = route('pruneReleaseEvents', procedures.pruneReleaseEvents);
 export const readSyncGatewayAccess = route(
   'readSyncGatewayAccess',
   procedures.readSyncGatewayAccess,
@@ -247,6 +276,7 @@ export const recordMigrationHistory = route(
   'recordMigrationHistory',
   procedures.recordMigrationHistory,
 );
+export const recordReleaseEvents = route('recordReleaseEvents', procedures.recordReleaseEvents);
 export const refreshLibraryUnreadCount = route(
   'refreshLibraryUnreadCount',
   procedures.refreshLibraryUnreadCount,
@@ -419,11 +449,14 @@ export const ROUTED_PROCEDURE_NAMES = [
   'clearAllCacheEntries',
   'clearExtensionLogs',
   'clearIdentityMergeMetadata',
+  'clearReleaseBaselinesForManga',
+  'clearReleaseBaselinesForMapping',
   'clearSearchHistory',
   'completeSyncSignIn',
   'countExtensionLogs',
   'countSavedSearches',
   'countSearchHistory',
+  'countUnseenReleaseEvents',
   'createLibraryCategory',
   'createLibraryView',
   'createMangaIdentityWithInitialMapping',
@@ -435,6 +468,8 @@ export const ROUTED_PROCEDURE_NAMES = [
   'deleteLibraryView',
   'deleteSyncData',
   'deleteThemeDefinition',
+  'dismissReleaseEvent',
+  'ensureReleaseBaseline',
   'exportBackupDocumentV1',
   'findMigrationHistoryByProviders',
   'getAppSetting',
@@ -458,6 +493,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getProviderSettingsRecord',
   'getReaderSettings',
   'getReadingRecap',
+  'getReleaseBaseline',
   'getSyncOverview',
   'getThemeDefinition',
   'getThemeSettings',
@@ -465,6 +501,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getTitleReaderSettingsLayers',
   'hasCacheBlobKey',
   'listActiveDownloads',
+  'listActiveReleaseEvents',
   'listAllCacheEntries',
   'listCacheBlobKeys',
   'listCacheEntriesByKind',
@@ -497,20 +534,25 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listReadingHistory',
   'listRecentReadingHistory',
   'listRecentlyReadLibraryEntries',
+  'listReleaseBaselines',
+  'listReleaseEvents',
   'listSavedSearches',
   'listSearchHistory',
   'listSyncSessions',
   'listThemeDefinitions',
   'markIdentityMerged',
   'markPreviousChaptersCompleted',
+  'markReleaseEventsSeen',
   'mergeMangaIdentities',
   'previewBackupRestore',
   'previewMergeMangaIdentities',
   'previewProviderMigration',
   'previewUnmergeProviderMapping',
+  'pruneReleaseEvents',
   'readSyncGatewayAccess',
   'recomputeLibraryUnreadCounts',
   'recordMigrationHistory',
+  'recordReleaseEvents',
   'refreshLibraryUnreadCount',
   'refreshLibraryUnreadCountForChapter',
   'removeDownload',

@@ -171,6 +171,8 @@ it('renders restore preview issues by code from the Spanish catalog', async () =
           readingHistory: 0,
           migrationHistory: 0,
           libraryViews: 0,
+          releaseEvents: 0,
+          releaseBaselines: 0,
         },
       }}
       onExport={() => {}}

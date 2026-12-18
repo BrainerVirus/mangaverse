@@ -177,6 +177,39 @@ const ISSUE_MESSAGES: Readonly<Record<string, MessageDescriptor>> = {
     id: 'backup.issue.libraryViewsReplaced',
     message: 'Restoring this backup would replace local saved views with the backup copy.',
   }),
+  'restore.release_events_require_chapters': msg({
+    id: 'backup.issue.releaseEventsRequireChapters',
+    message: 'Release events require the backup chapter section.',
+  }),
+  'restore.release_event_chapter_missing': msg({
+    id: 'backup.issue.releaseEventChapterMissing',
+    message: 'Release event points at a chapter missing from the backup document.',
+  }),
+  'restore.release_event_chapter_mismatch': msg({
+    id: 'backup.issue.releaseEventChapterMismatch',
+    message: 'Release event belongs to a different manga identity than its chapter.',
+  }),
+  'restore.release_event_missing_identity': msg({
+    id: 'backup.issue.releaseEventMissingIdentity',
+    message: 'Release event references a manga identity missing from the backup document.',
+  }),
+  'restore.destructive.release_events_replaced': msg({
+    id: 'backup.issue.releaseEventsReplaced',
+    message: 'Restoring this backup would replace local release events with the backup copy.',
+  }),
+  'restore.release_baseline_missing_identity': msg({
+    id: 'backup.issue.releaseBaselineMissingIdentity',
+    message: 'Release baseline references a manga identity missing from the backup document.',
+  }),
+  'restore.release_baseline_mapping_missing': msg({
+    id: 'backup.issue.releaseBaselineMappingMissing',
+    message:
+      'Release baseline references a provider mapping missing from its manga identity in the backup document.',
+  }),
+  'restore.destructive.release_baselines_replaced': msg({
+    id: 'backup.issue.releaseBaselinesReplaced',
+    message: 'Restoring this backup would replace local release baselines with the backup copy.',
+  }),
   'restore.legacy_sections_preserved': msg({
     id: 'backup.issue.legacySectionsPreserved',
     message:

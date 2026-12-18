@@ -201,6 +201,11 @@ function RestorePreviewPanel({ preview }: { preview: RestorePreviewReport }) {
       label: t({ id: 'backup.count.savedViews', message: 'Saved views' }),
       value: counts.libraryViews,
     },
+    {
+      key: 'releaseEvents',
+      label: t({ id: 'backup.count.releaseEvents', message: 'New releases' }),
+      value: counts.releaseEvents,
+    },
   ];
 
   return (
@@ -266,6 +271,7 @@ const INCLUDED_SECTIONS = [
   msg({ id: 'backup.count.readingHistory', message: 'Reading history' }),
   msg({ id: 'backup.count.migrationHistory', message: 'Migration history' }),
   msg({ id: 'backup.included.savedViews', message: 'Saved views' }),
+  msg({ id: 'backup.included.releaseEvents', message: 'New releases' }),
   msg({ id: 'backup.included.providers', message: 'Providers and settings' }),
 ] as const;
 
@@ -585,6 +591,11 @@ function LocalizedBackupPage({
                   id: 'backup.confirm.savedViews',
                   message:
                     'Saved views are replaced when the backup includes them; older backups keep local saved views.',
+                })}{' '}
+                {t({
+                  id: 'backup.confirm.releaseEvents',
+                  message:
+                    'Release events are replaced when the backup includes them; older backups keep local release events for surviving chapters.',
                 })}
               </DialogDescription>
             </DialogHeader>

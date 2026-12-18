@@ -113,6 +113,13 @@
       "when": 1795910400000,
       "tag": "0015_library_views",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1795996800000,
+      "tag": "0016_release_events",
+      "breakpoints": true
     }
   ]
 }

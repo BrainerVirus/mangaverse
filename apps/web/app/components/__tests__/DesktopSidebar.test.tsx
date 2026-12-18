@@ -4,6 +4,9 @@ import { flushSync } from 'react-dom';
 import { renderToString } from 'react-dom/server';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { ThemeProvider } from '@/providers/theme-provider.js';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 let currentPath = '/library';
 
@@ -27,6 +30,13 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 vi.mock('@app/design-system', () => ({
+  notify: {
+    failure: () => {},
+    success: () => {},
+    saving: () => {},
+    saved: () => {},
+    dismissSaving: () => {},
+  },
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   Separator: () => null,
   Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
@@ -44,7 +54,11 @@ vi.mock('@app/design-system', () => ({
 }));
 
 function renderWithProviders(ui: React.ReactElement) {
-  return renderToString(<ThemeProvider>{ui}</ThemeProvider>);
+  return renderToString(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>{ui}</ThemeProvider>
+    </QueryClientProvider>,
+  );
 }
 
 describe('DesktopSidebar', () => {
@@ -122,9 +136,11 @@ describe('DesktopSidebar', () => {
     const root = createRoot(container);
     flushSync(() => {
       root.render(
-        <ThemeProvider>
-          <DesktopSidebar />
-        </ThemeProvider>,
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <DesktopSidebar />
+          </ThemeProvider>
+        </QueryClientProvider>,
       );
     });
     const asideClass = container.querySelector('aside')?.className ?? '';

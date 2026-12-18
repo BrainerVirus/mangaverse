@@ -53,6 +53,7 @@ const chapterPageLocatorExpirySql = readFileSync(
   'utf8',
 );
 const libraryViewsSql = readFileSync(`${migrationsRoot}/0015_library_views.sql`, 'utf8');
+const releaseEventsSql = readFileSync(`${migrationsRoot}/0016_release_events.sql`, 'utf8');
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -135,6 +136,11 @@ const migrationFiles = [
     tag: '0015_library_views',
     sql: libraryViewsSql,
     hash: 'c0bded566cebfb8608b09c2f993ff688605821658190533cda48a0c8f2842a89',
+  },
+  {
+    tag: '0016_release_events',
+    sql: releaseEventsSql,
+    hash: '625463eb2e27f1737b7d6cbb0ea8b84540db49c57e8215f8272e6c2966116e54',
   },
 ];
 
@@ -473,7 +479,7 @@ describe('0013 chapter release identity', () => {
 });
 
 describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', () => {
-  it('Given a 0015 database, When the pre-S8 bundled runner opens it, Then it applies nothing and the schema is unchanged', async () => {
+  it('Given a 0016 database, When the pre-S8 bundled runner opens it, Then it applies nothing and the schema is unchanged', async () => {
     const SQL = await initSqlJs();
     const raw = new SQL.Database();
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
@@ -487,7 +493,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(16);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(17);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -625,6 +631,105 @@ describe('0015 library views', () => {
     // A second run applies nothing and keeps the rows.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
     expect(singleValue(raw, 'SELECT COUNT(*) FROM library_views')).toBe(1);
+    expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
+    expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
+    raw.close();
+  });
+});
+
+describe('0016 release events', () => {
+  it('Given a 0015 profile, When migrated, Then release_events is added, cascades with chapters and keeps old rows', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    // A profile stopped at 0015, with an existing title, chapter and library row.
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 16) },
+      migrationFiles.slice(0, 16),
+    );
+    raw.run(
+      `INSERT INTO manga_identities
+        (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+       VALUES ('manga-1', 'Legacy', 'ongoing', 'safe', 0, 'map-1')`,
+    );
+    raw.run(
+      `INSERT INTO manga_provider_mappings
+        (id, manga_id, provider_id, provider_manga_id)
+       VALUES ('map-1', 'manga-1', 'prov-1', 'legacy-1')`,
+    );
+    raw.run(
+      `INSERT INTO chapters
+        (id, manga_id, provider_mapping_id, provider_id, provider_chapter_id, release_id, title, chapter_index)
+       VALUES ('chapter-1', 'manga-1', 'map-1', 'prov-1', 'rel-1', 'rel-1', 'Ch. 1', 1)`,
+    );
+    raw.run(
+      `INSERT INTO library_entries (id, manga_id, favorite, status, unread_count)
+       VALUES ('entry-1', 'manga-1', 1, 'reading', 1)`,
+    );
+    expect(
+      singleValue(raw, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'release_events'"),
+    ).toBe(0);
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    expect(
+      singleValue(raw, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'release_events'"),
+    ).toBe(1);
+    expect(
+      singleValue(raw, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'release_baselines'"),
+    ).toBe(1);
+    expect(
+      ids(
+        raw,
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'release_baselines_%' ORDER BY name",
+      ),
+    ).toEqual(['release_baselines_manga_idx']);
+    expect(
+      singleValue(raw, 'SELECT canonical_title FROM manga_identities WHERE id = ?', ['manga-1']),
+    ).toBe('Legacy');
+    expect(singleValue(raw, 'SELECT favorite FROM library_entries WHERE id = ?', ['entry-1'])).toBe(
+      1,
+    );
+    expect(
+      ids(
+        raw,
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'release_events_%' ORDER BY name",
+      ),
+    ).toEqual([
+      'release_events_active_idx',
+      'release_events_chapter_uidx',
+      'release_events_detected_idx',
+      'release_events_dismissed_idx',
+      'release_events_manga_idx',
+    ]);
+
+    raw.run(
+      `INSERT INTO release_events (id, manga_id, chapter_id, provider_id, detected_at)
+       VALUES ('event-1', 'manga-1', 'chapter-1', 'prov-1', '2026-12-01T00:00:00.000Z')`,
+    );
+    // One event per chapter: the unique index refuses a duplicate detection row.
+    expect(() =>
+      raw.run(
+        `INSERT INTO release_events (id, manga_id, chapter_id, provider_id, detected_at)
+         VALUES ('event-2', 'manga-1', 'chapter-1', 'prov-1', '2026-12-02T00:00:00.000Z')`,
+      ),
+    ).toThrow(/UNIQUE constraint failed/);
+
+    // Deleting the chapter cascades its events away, while a release baseline
+    // (per mapping, not per chapter) stays until its mapping or title goes.
+    raw.run(
+      `INSERT INTO release_baselines (provider_mapping_id, manga_id, baselined_at)
+       VALUES ('map-1', 'manga-1', '2026-12-01T00:00:00.000Z')`,
+    );
+    raw.run("DELETE FROM chapters WHERE id = 'chapter-1'");
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM release_events')).toBe(0);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM release_baselines')).toBe(1);
+    raw.run("DELETE FROM manga_provider_mappings WHERE id = 'map-1'");
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM release_baselines')).toBe(0);
+
+    // Running the migration again applies nothing.
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(17);
     expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
     expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();

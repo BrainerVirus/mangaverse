@@ -4,8 +4,11 @@ import { act, cleanup, render } from '@testing-library/react';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { ThemeProvider } from '@/providers/theme-provider.js';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HotkeyManager, HotkeysProvider, type HotkeyPlatform } from '../../lib/hotkeys/index.js';
 import { AppShellLayout } from '../../layouts/AppShellLayout.js';
+
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 Object.defineProperty(globalThis, 'localStorage', {
   value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
@@ -65,21 +68,25 @@ vi.mock('@app/design-system', async (importOriginal) => {
 
 function renderWithProviders(ui: React.ReactElement, platform: HotkeyPlatform = 'mac') {
   return renderToString(
-    <HotkeysProvider platform={platform}>
-      <ThemeProvider>{ui}</ThemeProvider>
-    </HotkeysProvider>,
+    <QueryClientProvider client={queryClient}>
+      <HotkeysProvider platform={platform}>
+        <ThemeProvider>{ui}</ThemeProvider>
+      </HotkeysProvider>
+    </QueryClientProvider>,
   );
 }
 
 function renderShell(platform: HotkeyPlatform = 'mac') {
   return render(
-    <HotkeysProvider platform={platform}>
-      <ThemeProvider>
-        <AppShellLayout>
-          <div>Content</div>
-        </AppShellLayout>
-      </ThemeProvider>
-    </HotkeysProvider>,
+    <QueryClientProvider client={queryClient}>
+      <HotkeysProvider platform={platform}>
+        <ThemeProvider>
+          <AppShellLayout>
+            <div>Content</div>
+          </AppShellLayout>
+        </ThemeProvider>
+      </HotkeysProvider>
+    </QueryClientProvider>,
   );
 }
 

@@ -38,8 +38,13 @@ async function renderWithRouter(node: React.ReactNode) {
     routeTree: root,
     history: createMemoryHistory({ initialEntries: ['/library'] }),
   });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
-    render(<RouterProvider router={router as never} />);
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router as never} />
+      </QueryClientProvider>,
+    );
     await router.load();
   });
 }

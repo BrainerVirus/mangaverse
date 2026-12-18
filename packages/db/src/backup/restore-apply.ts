@@ -10,6 +10,8 @@ import type {
   LibraryCategory,
   LibrarySavedView,
   MangaIdentity,
+  ReleaseBaselineRecord,
+  ReleaseEventRecord,
 } from '@app/shared';
 import {
   APP_SETTINGS_STORAGE_KEY,
@@ -19,8 +21,13 @@ import {
   err,
   getDefaultAppSettings,
   normalizeChapterLanguage,
+  normalizeReleaseEventInstant,
   ok,
   storedAppSettingsValue,
+  toChapterId,
+  toMangaId,
+  toProviderId,
+  toProviderMappingId,
   validateAppSettings,
   validateBackupDocument,
   validateReaderSettings,
@@ -44,6 +51,8 @@ import {
   providerSettings,
   readerPreferences,
   readingHistory,
+  releaseBaselines,
+  releaseEvents,
   themePreferences,
   themes,
   trackingLinks,
@@ -220,6 +229,36 @@ function insertLibraryViewSync(tx: AppDrizzleDb, view: LibrarySavedView, now: st
       sortIndex: view.position,
       createdAt,
       updatedAt,
+    })
+    .run();
+}
+
+function insertReleaseEventSync(tx: AppDrizzleDb, event: ReleaseEventRecord): void {
+  tx.insert(releaseEvents)
+    .values({
+      id: event.id,
+      mangaId: event.mangaId,
+      chapterId: event.chapterId,
+      providerId: event.providerId ?? null,
+      detectedAt: normalizeReleaseEventInstant(event.detectedAt) ?? event.detectedAt,
+      seenAt:
+        event.seenAt === undefined
+          ? null
+          : (normalizeReleaseEventInstant(event.seenAt) ?? event.seenAt),
+      dismissedAt:
+        event.dismissedAt === undefined
+          ? null
+          : (normalizeReleaseEventInstant(event.dismissedAt) ?? event.dismissedAt),
+    })
+    .run();
+}
+
+function insertReleaseBaselineSync(tx: AppDrizzleDb, baseline: ReleaseBaselineRecord): void {
+  tx.insert(releaseBaselines)
+    .values({
+      providerMappingId: baseline.providerMappingId,
+      mangaId: baseline.mangaId,
+      baselinedAt: normalizeReleaseEventInstant(baseline.baselinedAt) ?? baseline.baselinedAt,
     })
     .run();
 }
@@ -500,6 +539,10 @@ export async function applyBackupRestore(
     doc.readingHistory === undefined ? db.select().from(readingHistory).all() : [];
   const legacyMigrationHistory =
     doc.migrationHistory === undefined ? db.select().from(migrationHistory).all() : [];
+  const legacyReleaseEvents =
+    doc.releaseEvents === undefined ? db.select().from(releaseEvents).all() : [];
+  const legacyReleaseBaselines =
+    doc.releaseBaselines === undefined ? db.select().from(releaseBaselines).all() : [];
   const identityIds = new Set<string>(doc.mangaIdentities.map((identity) => identity.id));
   const mappingIds = new Set<string>(
     doc.mangaIdentities.flatMap((identity) =>
@@ -550,6 +593,16 @@ export async function applyBackupRestore(
       if (restoreSavedViews) {
         tx.delete(libraryViews).run();
       }
+      // Same additive rule for release events: a present section replaces the
+      // local inbox; an older backup keeps events whose chapters survive.
+      const restoreReleaseEvents = doc.releaseEvents !== undefined;
+      if (restoreReleaseEvents) {
+        tx.delete(releaseEvents).run();
+      }
+      const restoreReleaseBaselines = doc.releaseBaselines !== undefined;
+      if (restoreReleaseBaselines) {
+        tx.delete(releaseBaselines).run();
+      }
 
       // Progress for a chapter the restore drops must not survive: an orphan
       // read-state row makes the next v4 export fail its own preview.
@@ -574,6 +627,42 @@ export async function applyBackupRestore(
         const now = new Date().toISOString();
         for (const view of doc.savedViews ?? []) {
           insertLibraryViewSync(tx, view, now);
+        }
+      }
+      if (restoreReleaseEvents) {
+        for (const event of doc.releaseEvents ?? []) {
+          insertReleaseEventSync(tx, event);
+        }
+      } else {
+        for (const row of legacyReleaseEvents) {
+          if (identityIds.has(row.mangaId) && keptChapterIds.has(row.chapterId)) {
+            insertReleaseEventSync(tx, {
+              id: row.id,
+              mangaId: toMangaId(row.mangaId),
+              chapterId: toChapterId(row.chapterId),
+              ...(row.providerId !== null && row.providerId !== ''
+                ? { providerId: toProviderId(row.providerId) }
+                : {}),
+              detectedAt: row.detectedAt,
+              ...(row.seenAt !== null ? { seenAt: row.seenAt } : {}),
+              ...(row.dismissedAt !== null ? { dismissedAt: row.dismissedAt } : {}),
+            });
+          }
+        }
+      }
+      if (restoreReleaseBaselines) {
+        for (const baseline of doc.releaseBaselines ?? []) {
+          insertReleaseBaselineSync(tx, baseline);
+        }
+      } else {
+        for (const row of legacyReleaseBaselines) {
+          if (identityIds.has(row.mangaId) && mappingIds.has(row.providerMappingId)) {
+            insertReleaseBaselineSync(tx, {
+              mangaId: toMangaId(row.mangaId),
+              providerMappingId: toProviderMappingId(row.providerMappingId),
+              baselinedAt: row.baselinedAt,
+            });
+          }
         }
       }
       for (const entry of library) {

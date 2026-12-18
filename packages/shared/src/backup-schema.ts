@@ -33,6 +33,7 @@ import type { ProviderManifest } from './provider.js';
 import { validateProviderManifest } from './provider.js';
 import type { ReaderSettings } from './reader-settings.js';
 import { validateReaderSettingsForBackup } from './reader-settings.js';
+import { isReleaseEventInstant, normalizeReleaseEventInstant } from './release-events.js';
 import { createAppError, ok, type AppError, type AppResult } from './result.js';
 import type { ThemeDefinition } from './theme-definition.js';
 import { normalizeThemeDefinitionShape, validateThemeDefinitionShape } from './theme-definition.js';
@@ -563,6 +564,75 @@ const backupLibraryViewsSchema = z.array(backupLibraryViewSchema).superRefine((v
   }
 });
 
+const releaseEventInstantSchema = z
+  .string({ error: 'Release event timestamp must be an ISO-8601 instant.' })
+  .refine(isReleaseEventInstant, {
+    error: 'Release event timestamp must be an ISO-8601 instant.',
+  })
+  .transform((value) => normalizeReleaseEventInstant(value) ?? value);
+
+const releaseBaselineInstantSchema = z
+  .string({ error: 'Release baseline timestamp must be an ISO-8601 instant.' })
+  .refine(isReleaseEventInstant, {
+    error: 'Release baseline timestamp must be an ISO-8601 instant.',
+  })
+  .transform((value) => normalizeReleaseEventInstant(value) ?? value);
+
+const backupReleaseEventSchema = z.object({
+  id: nonEmptyString,
+  mangaId: nonEmptyString,
+  chapterId: nonEmptyString,
+  providerId: boundedProviderId.exactOptional(),
+  detectedAt: releaseEventInstantSchema,
+  seenAt: releaseEventInstantSchema.exactOptional(),
+  dismissedAt: releaseEventInstantSchema.exactOptional(),
+});
+
+const backupReleaseEventsSchema = z.array(backupReleaseEventSchema).superRefine((events, ctx) => {
+  const seenIds = new Set<string>();
+  const seenChapters = new Set<string>();
+  for (const [index, event] of events.entries()) {
+    if (seenIds.has(event.id)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [index, 'id'],
+        message: `Duplicate release event id "${event.id}".`,
+      });
+    }
+    seenIds.add(event.id);
+    if (seenChapters.has(event.chapterId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [index, 'chapterId'],
+        message: `Duplicate release event chapter id "${event.chapterId}".`,
+      });
+    }
+    seenChapters.add(event.chapterId);
+  }
+});
+
+const backupReleaseBaselineSchema = z.object({
+  mangaId: nonEmptyString,
+  providerMappingId: nonEmptyString,
+  baselinedAt: releaseBaselineInstantSchema,
+});
+
+const backupReleaseBaselinesSchema = z
+  .array(backupReleaseBaselineSchema)
+  .superRefine((baselines, ctx) => {
+    const seenMappings = new Set<string>();
+    for (const [index, baseline] of baselines.entries()) {
+      if (seenMappings.has(baseline.providerMappingId)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [index, 'providerMappingId'],
+          message: `Duplicate release baseline for provider mapping "${baseline.providerMappingId}".`,
+        });
+      }
+      seenMappings.add(baseline.providerMappingId);
+    }
+  });
+
 const backupDocumentV5Schema = z.object({
   schemaVersion: z.literal(5),
   metadata: z.object({
@@ -584,6 +654,8 @@ const backupDocumentV5Schema = z.object({
   readingHistory: z.array(readingHistorySchema).exactOptional(),
   migrationHistory: z.array(migrationHistorySchema).exactOptional(),
   savedViews: backupLibraryViewsSchema.exactOptional(),
+  releaseEvents: backupReleaseEventsSchema.exactOptional(),
+  releaseBaselines: backupReleaseBaselinesSchema.exactOptional(),
 });
 
 export interface BackupParseOutcome {
