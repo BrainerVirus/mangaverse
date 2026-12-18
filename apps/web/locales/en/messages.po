@@ -6158,6 +6158,7 @@ msgstr "Saved"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "Saving…"
@@ -6998,6 +6999,7 @@ msgstr "Could not delete the view."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.deletePending"
 msgstr "Deleting…"
 
@@ -7015,6 +7017,7 @@ msgstr "No saved views yet."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/shelf-editor-draft.ts
 msgid "library.savedViews.emptyName"
 msgstr "View name cannot be empty."
 
@@ -7045,6 +7048,7 @@ msgstr "Saved views filter your library by a saved combination of filters. They 
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.nameLabel"
 msgstr "View name"
 
@@ -7140,6 +7144,333 @@ msgstr "Set status…"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.setStatusSelected"
 msgstr "Set status for selected"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.addRule"
+msgstr "Add rule"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.allTitles"
+msgstr "Every library title"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.shelves.clear"
+msgstr "Clear shelf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.create"
+msgstr "Create shelf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.createTitle"
+msgstr "New smart shelf"
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteAria"
+msgstr "Delete {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteConfirm"
+msgstr "Delete shelf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteDescription"
+msgstr "This removes the smart shelf from this device. Your library titles stay where they are."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteError"
+msgstr "Could not delete the shelf."
+
+#. Shelf name between curly quotes; removes the shelf.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteTitle"
+msgstr "Delete “{0}”?"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.description"
+msgstr "Rule-based library shelves that update automatically as your library changes. They stay on this device and are included in backups."
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editAria"
+msgstr "Edit {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editorDescription"
+msgstr "Titles join a smart shelf automatically when they match its rules. Shelves stay on this device and are included in backups."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editTitle"
+msgstr "Edit smart shelf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyDescription"
+msgstr "Titles join this shelf automatically when they match its rules."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListDescription"
+msgstr "Create a shelf to group titles by rules like unread chapters or favorites."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListTitle"
+msgstr "No smart shelves yet"
+
+#. Smart shelf name between curly quotes.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyTitle"
+msgstr "No titles match “{activeShelfName}”"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteFalse"
+msgstr "Not favorited"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteTrue"
+msgstr "Favorited"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.category"
+msgstr "Category"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.favorite"
+msgstr "Favorite"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.progress"
+msgstr "Reading progress"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.provider"
+msgstr "Provider"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.query"
+msgstr "Title text"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.unreadCount"
+msgstr "Unread chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.listTitle"
+msgstr "Your shelves"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadError"
+msgstr "Could not load smart shelves"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadErrorMessage"
+msgstr "Local shelf data failed to load. Try again in a moment."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAll"
+msgstr "All rules"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAny"
+msgstr "Any rule"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchLabel"
+msgstr "Match rules"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.namePlaceholder"
+msgstr "Unread favorites…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.nameTooLong"
+msgstr "View name must be at most 64 characters."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.new"
+msgstr "New shelf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noCategories"
+msgstr "No library categories yet."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noProviders"
+msgstr "No providers in your library yet."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.noRules"
+msgstr "No rules yet. This shelf includes every library title."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.gte"
+msgstr "At least"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.in"
+msgstr "Is any of"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.lte"
+msgstr "At most"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.notIn"
+msgstr "Is none of"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewCount"
+msgstr "{count, plural, one {Matches # title} other {Matches # titles}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewError"
+msgstr "Could not count matches."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewLoading"
+msgstr "Counting matches…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.queryPlaceholder"
+msgstr "Title text to match"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.removeRuleAria"
+msgstr "Remove rule {ruleNumber}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.ruleCount"
+msgstr "{ruleCount, plural, one {# rule} other {# rules}}"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleFieldAria"
+msgstr "Rule {ruleNumber} field"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleInvalid"
+msgstr "Check the shelf rules and try again."
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleOperatorAria"
+msgstr "Rule {ruleNumber} operator"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleProgressInvalid"
+msgstr "Enter a whole percentage from 0 to 100."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleQueryRequired"
+msgstr "Enter text to match in the title."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleUnreadInvalid"
+msgstr "Enter a whole number of unread chapters."
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValueAria"
+msgstr "Rule {ruleNumber} value"
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValuesAria"
+msgstr "Rule {ruleNumber} values"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleValuesRequired"
+msgstr "Choose at least one option for this rule."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.save"
+msgstr "Save shelf"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.saveError"
+msgstr "Could not save the shelf."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitChapters"
+msgstr "chapters"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitPercent"
+msgstr "%"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -10783,6 +11114,17 @@ msgid "settings.nav.row"
 msgstr "{label}, {value}"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelves"
+msgstr "Smart shelves"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelvesHint"
+msgstr "Rule-based library shelves"
+
+#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.storage"
 msgstr "Storage"
@@ -11913,6 +12255,7 @@ msgstr "Account"
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx

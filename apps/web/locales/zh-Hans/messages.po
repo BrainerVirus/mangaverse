@@ -6158,6 +6158,7 @@ msgstr "已保存"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/lib/app-feedback.ts
 msgid "feedback.saving"
 msgstr "正在保存…"
@@ -6998,6 +6999,7 @@ msgstr "无法删除视图。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.deletePending"
 msgstr "正在删除…"
 
@@ -7015,6 +7017,7 @@ msgstr "还没有已保存视图。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/shelf-editor-draft.ts
 msgid "library.savedViews.emptyName"
 msgstr "视图名称不能为空。"
 
@@ -7045,6 +7048,7 @@ msgstr "已保存视图按保存的筛选条件组合筛选你的库。它们仅
 
 #. js-lingui-explicit-id
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 msgid "library.savedViews.nameLabel"
 msgstr "视图名称"
 
@@ -7140,6 +7144,333 @@ msgstr "设置状态…"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.setStatusSelected"
 msgstr "为所选设置状态"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.addRule"
+msgstr "添加规则"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.allTitles"
+msgstr "库中的所有作品"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+#: app/features/library/components/SavedViews.tsx
+msgid "library.shelves.clear"
+msgstr "清除书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.create"
+msgstr "创建书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.createTitle"
+msgstr "新建智能书架"
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteAria"
+msgstr "删除 {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteConfirm"
+msgstr "删除书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteDescription"
+msgstr "这会从本设备移除该智能书架。你的库中作品仍保持不变。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteError"
+msgstr "无法删除书架。"
+
+#. Shelf name between curly quotes; removes the shelf.
+#. js-lingui-explicit-id
+#. placeholder {0}: deleting.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.deleteTitle"
+msgstr "删除“{0}”？"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.description"
+msgstr "基于规则的库中书架，会随你的库变化自动更新。它们保留在本设备上，并会包含在备份中。"
+
+#. Shelf name follows.
+#. js-lingui-explicit-id
+#. placeholder {0}: shelf.name
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editAria"
+msgstr "编辑 {0}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editorDescription"
+msgstr "作品符合规则时会自动加入智能书架。书架保留在本设备上，并会包含在备份中。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.editTitle"
+msgstr "编辑智能书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyDescription"
+msgstr "作品符合规则时会自动加入此书架。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListDescription"
+msgstr "创建书架，按未读章节或收藏等规则对作品分组。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.emptyListTitle"
+msgstr "还没有智能书架"
+
+#. Smart shelf name between curly quotes.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.shelves.emptyTitle"
+msgstr "没有与“{activeShelfName}”匹配的作品"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteFalse"
+msgstr "未收藏"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.favoriteTrue"
+msgstr "已收藏"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.category"
+msgstr "分类"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.favorite"
+msgstr "收藏"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.progress"
+msgstr "阅读进度"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.provider"
+msgstr "来源"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.query"
+msgstr "标题文字"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.status"
+msgstr "状态"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.field.unreadCount"
+msgstr "未读章节"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.listTitle"
+msgstr "你的书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadError"
+msgstr "无法加载智能书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.loadErrorMessage"
+msgstr "本地书架数据加载失败，请稍后再试。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAll"
+msgstr "全部规则"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchAny"
+msgstr "任一规则"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.matchLabel"
+msgstr "匹配规则"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.namePlaceholder"
+msgstr "未读收藏…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.nameTooLong"
+msgstr "视图名称最多 64 个字符。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.new"
+msgstr "新建书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noCategories"
+msgstr "还没有库分类。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.noProviders"
+msgstr "你的库中还没有来源。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.noRules"
+msgstr "还没有规则。此书架包含库中的所有作品。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.gte"
+msgstr "至少"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.in"
+msgstr "属于任一"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.lte"
+msgstr "至多"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.op.notIn"
+msgstr "不属于任一"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewCount"
+msgstr "{count, plural, one {匹配 # 部作品} other {匹配 # 部作品}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewError"
+msgstr "无法统计匹配数。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.previewLoading"
+msgstr "正在统计匹配数…"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.queryPlaceholder"
+msgstr "要匹配的标题文字"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.removeRuleAria"
+msgstr "移除规则 {ruleNumber}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.ruleCount"
+msgstr "{ruleCount, plural, one {# 条规则} other {# 条规则}}"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleFieldAria"
+msgstr "规则 {ruleNumber} 字段"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleInvalid"
+msgstr "请检查书架规则后重试。"
+
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleOperatorAria"
+msgstr "规则 {ruleNumber} 运算符"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleProgressInvalid"
+msgstr "请输入 0 到 100 的整数百分比。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleQueryRequired"
+msgstr "请输入要在标题中匹配的文字。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleUnreadInvalid"
+msgstr "请输入未读章节的整数数量。"
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValueAria"
+msgstr "规则 {ruleNumber} 值"
+
+#. Rule number follows.
+#. Rule number follows.
+#. Rule number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.ruleValuesAria"
+msgstr "规则 {ruleNumber} 的值"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/shelf-editor-draft.ts
+msgid "library.shelves.ruleValuesRequired"
+msgstr "请为此规则至少选择一项。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.save"
+msgstr "保存书架"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+msgid "library.shelves.saveError"
+msgstr "无法保存书架。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitChapters"
+msgstr "章"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ShelfRuleRow.tsx
+msgid "library.shelves.unitPercent"
+msgstr "%"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -10783,6 +11114,17 @@ msgid "settings.nav.row"
 msgstr "{label}，{value}"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/ShelvesSettingsPage.tsx
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelves"
+msgstr "智能书架"
+
+#. js-lingui-explicit-id
+#: app/features/settings/nav-sections.ts
+msgid "settings.nav.shelvesHint"
+msgstr "基于规则的库中书架"
+
+#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.storage"
 msgstr "存储"
@@ -11913,6 +12255,7 @@ msgstr "账户"
 #: app/features/library/components/MangaCustomCoverDialog.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
 #: app/features/library/components/SavedViews.tsx
+#: app/features/library/components/ShelvesSettingsPage.tsx
 #: app/features/search/components/SearchPage.tsx
 #: app/features/storage/components/StoragePage.tsx
 #: app/features/sync/components/SyncConfirmDialogs.tsx
