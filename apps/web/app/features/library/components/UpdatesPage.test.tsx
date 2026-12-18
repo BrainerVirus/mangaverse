@@ -7,7 +7,13 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { activateLocale } from '@/i18n/runtime';
-import { toChapterId, toLibraryEntryId, toMangaId, toProviderId } from '@app/shared';
+import {
+  toChapterId,
+  toLibraryEntryId,
+  toMangaId,
+  toProviderId,
+  type LibraryEntryId,
+} from '@app/shared';
 import type { ReleaseEventListItem } from '../release-events.js';
 import type { LibraryUpdateReport } from '../update-queue.js';
 import type { LibraryUpdatesControl } from './LibrarySections.js';
@@ -35,7 +41,7 @@ function updates(overrides: Partial<LibraryUpdatesControl> = {}): LibraryUpdates
     report: undefined,
     onCheck: vi.fn<() => void>(),
     onCancel: vi.fn<() => void>(),
-    onRetry: vi.fn<(entryIds: readonly never[]) => void>(),
+    onRetry: vi.fn<(entryIds: readonly LibraryEntryId[]) => void>(),
     onClearReport: vi.fn<() => void>(),
     ...overrides,
   };

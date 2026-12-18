@@ -9,7 +9,8 @@ import { useTheme } from '@/providers/theme-provider.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
 import { isNavActive, sidebarNavGroups, type NavItem } from './nav-items.js';
-import { ReleaseCountBadge, navItemLabel } from './release-badge.js';
+import { ReleaseCountBadge } from './ReleaseCountBadge.js';
+import { navItemLabel } from './release-badge.js';
 
 const EXPAND_DELAY = 200;
 

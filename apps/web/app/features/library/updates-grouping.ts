@@ -2,7 +2,7 @@ import { resolveReadingRecapTimeZone, type ProviderId } from '@app/shared';
 import type { ReleaseEventListItem } from './release-events.js';
 import type { LibraryUpdateItem } from './update-queue.js';
 
-export type ReleaseDayKind = 'today' | 'yesterday' | 'date';
+type ReleaseDayKind = 'today' | 'yesterday' | 'date';
 
 export interface ReleaseDayGroup {
   /** Local civil date key `YYYY-MM-DD` in the grouping time zone. */
@@ -25,8 +25,14 @@ function pad(value: number, length: number): string {
   return String(value).padStart(length, '0');
 }
 
+const zoneFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const dateFormatterCache = new Map<string, Intl.DateTimeFormat>();
+const timeFormatterCache = new Map<string, Intl.DateTimeFormat>();
+
 function createZoneFormatter(timeZone: string): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat('en-US', {
+  const cached = zoneFormatterCache.get(timeZone);
+  if (cached !== undefined) return cached;
+  const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone,
     calendar: 'gregory',
     numberingSystem: 'latn',
@@ -34,6 +40,26 @@ function createZoneFormatter(timeZone: string): Intl.DateTimeFormat {
     month: '2-digit',
     day: '2-digit',
   });
+  zoneFormatterCache.set(timeZone, formatter);
+  return formatter;
+}
+
+function dateFormatter(locale: string, timeZone: string): Intl.DateTimeFormat {
+  const key = `${locale}\u0000${timeZone}`;
+  const cached = dateFormatterCache.get(key);
+  if (cached !== undefined) return cached;
+  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone });
+  dateFormatterCache.set(key, formatter);
+  return formatter;
+}
+
+function timeFormatter(locale: string, timeZone: string): Intl.DateTimeFormat {
+  const key = `${locale}\u0000${timeZone}`;
+  const cached = timeFormatterCache.get(key);
+  if (cached !== undefined) return cached;
+  const formatter = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone });
+  timeFormatterCache.set(key, formatter);
+  return formatter;
 }
 
 function zonedCivilDate(
@@ -95,7 +121,7 @@ export function groupReleaseEventsByDay(
   const now = options.now ?? new Date();
   const todayKey = localCivilDateKey(now, timeZone);
   const yesterdayKey = previousCivilDateKey(todayKey);
-  const labelFormatter = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone });
+  const labelFormatter = dateFormatter(locale, timeZone);
 
   const groups = new Map<string, ReleaseEventListItem[]>();
   for (const event of events) {
@@ -130,7 +156,7 @@ export function formatReleaseEventTime(
   if (!Number.isFinite(date.getTime())) return instant;
   const timeZone = resolveReadingRecapTimeZone(options.timeZone);
   const locale = options.locale ?? 'en';
-  return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone }).format(date);
+  return timeFormatter(locale, timeZone).format(date);
 }
 
 /**

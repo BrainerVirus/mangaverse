@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react';
 import type { RestorePreviewReport } from '@/data/backup-repository';
 
 import { BackupPage } from './BackupPage.js';
+import { activateLocale } from '@/i18n/runtime';
 
 const preview = {
   backupOk: true,
@@ -223,5 +224,18 @@ describe('BackupPage release events section', () => {
       .filter((node) => node.tagName === 'DT')
       .map((node) => node.parentElement?.textContent ?? '');
     expect(rows.some((text) => text.includes('2'))).toBe(true);
+  });
+});
+
+describe('BackupPage release events section in Spanish', () => {
+  it('localizes the New releases count row', async () => {
+    await activateLocale('es');
+    const withEvents = {
+      ...preview,
+      counts: { ...preview.counts, releaseEvents: 1 },
+    } as unknown as RestorePreviewReport;
+    render(<BackupPage {...baseProps()} preview={withEvents} />);
+    expect(screen.getAllByText('Nuevos lanzamientos').length).toBeGreaterThanOrEqual(2);
+    await activateLocale('en');
   });
 });

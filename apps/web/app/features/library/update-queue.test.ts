@@ -772,6 +772,34 @@ describe('runLibraryUpdateQueue release radar events (W4.4 B1)', () => {
     expect(await listReleaseEvents(db)).toHaveLength(2);
   });
 
+  it('keeps the provider binding app chapter id for a newly discovered chapter', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'App Id Series');
+    await addChapter(db, title, 1);
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'prov-a': provider(() => [
+          chapter(1),
+          {
+            id: 'remote-2',
+            appChapterId: toChapterId('dev-md-ch-new-chapter'),
+            title: 'Chapter 2',
+            index: 2,
+          },
+        ]),
+      }),
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+
+    expect(report.items[0]).toMatchObject({ status: 'done', newChapterCount: 1 });
+    const headers = await listChapterHeadersForMapping(db, title.mappingId);
+    expect(headers.map((header) => String(header.id))).toContain('dev-md-ch-new-chapter');
+    expect(await listActiveReleaseEvents(db)).toEqual([
+      expect.objectContaining({ chapterId: 'dev-md-ch-new-chapter' }),
+    ]);
+  });
+
   it('records no events for an initial library add whose chapters were already persisted', async () => {
     const { db } = await createSqlJsHarness();
     const title = await addTitle(db, 'Initial Add');

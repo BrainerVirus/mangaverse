@@ -22,7 +22,6 @@ export {
   listLibraryRecentlyUpdated,
   listRecentlyReadLibraryEntries,
   listLibraryViews,
-  listReleaseEvents,
   markReleaseEventsSeen,
   pruneReleaseEvents,
   recordReleaseEvents,

@@ -14,6 +14,8 @@ export const LIBRARY_UPDATE_REPORT_KEY = 'library.update-report';
 /** One provider chapter, structurally compatible with the extension SDK's value. */
 export interface LibraryUpdateProviderChapter {
   readonly id: string;
+  /** The app chapter id the provider binding assigns (e.g. `dev-md-ch-<uuid>`). */
+  readonly appChapterId?: ChapterId;
   readonly releaseId?: string;
   readonly language?: string;
   readonly title: string;
@@ -427,6 +429,7 @@ export async function runLibraryUpdateQueue(
           mangaId: job.mangaId,
           providerMappingId: job.mappingId,
           providerId: String(job.providerId),
+          ...(chapter.appChapterId === undefined ? {} : { chapterId: chapter.appChapterId }),
           providerChapterId: chapter.id,
           releaseId,
           ...(chapter.language === undefined ? {} : { language: chapter.language }),

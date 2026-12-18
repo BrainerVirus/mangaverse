@@ -73,7 +73,12 @@ beforeEach(() => {
   mocks.listInstalledExtensions.mockReset().mockResolvedValue([installedEntry()]);
   mocks.loadProviderSettings.mockReset().mockResolvedValue({});
   mocks.recordProviderFailure.mockReset().mockResolvedValue(undefined);
-  mocks.getProviderBinding.mockReset().mockReturnValue({ createProvider: () => provider });
+  mocks.getProviderBinding.mockReset().mockReturnValue({
+    createProvider: () => provider,
+    toChapter: (_providerMangaId: string, chapter: { id: string }) => ({
+      id: `app-${chapter.id}`,
+    }),
+  });
   mocks.currentProviderRefusal.mockReset().mockResolvedValue(null);
   mocks.reportBackgroundProviderFailure.mockReset();
   mocks.markProviderReachable.mockReset();
@@ -291,8 +296,14 @@ describe('listChapters', () => {
       'remote-1',
     );
     expect(chapters).toEqual([
-      { id: 'rpc-1', title: 'One', index: 1, publishedAt: '2026-01-01' },
-      { id: 'rpc-2', title: 'Two', index: 2 },
+      {
+        id: 'rpc-1',
+        appChapterId: 'app-rpc-1',
+        title: 'One',
+        index: 1,
+        publishedAt: '2026-01-01',
+      },
+      { id: 'rpc-2', appChapterId: 'app-rpc-2', title: 'Two', index: 2 },
     ]);
     expect(chapters[1]).not.toHaveProperty('publishedAt');
     expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');

@@ -31,15 +31,7 @@ function UpdatesRoute() {
   );
 }
 
-function LocalizedUpdatesRoute() {
-  const { t } = useLingui();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const db = useLocalDb();
-  const dbStatus = useLocalDbStatus();
-  const retryDb = useLocalDbRetry();
-  const dbReady = dbStatus === 'ready' && db !== null;
-
+function useUpdatesRouteQueries(db: LocalDatabase | null, dbReady: boolean) {
   const appSettings = useQuery({
     ...appSettingsQueryOptions(db!),
     enabled: dbReady,
@@ -49,10 +41,10 @@ function LocalizedUpdatesRoute() {
     queryFn: () => fetchProviderUiInfo(db!),
     enabled: dbReady,
   });
-  const sourceLabels = useMemo(() => {
-    const labels: Record<string, string> = {};
-    for (const provider of providerInfo.data ?? []) labels[provider.id] = provider.name;
-    return labels;
+  const labels = useMemo(() => {
+    const next: Record<string, string> = {};
+    for (const provider of providerInfo.data ?? []) next[provider.id] = provider.name;
+    return next;
   }, [providerInfo.data]);
   const savedReport = useQuery({
     ...libraryUpdateReportQueryOptions(db!),
@@ -62,12 +54,31 @@ function LocalizedUpdatesRoute() {
     ...activeReleaseEventsQueryOptions(db!),
     enabled: dbReady,
   });
-  const updateCheck = useLibraryUpdateCheck({
-    db: dbReady ? db : null,
-    queryClient,
-    explicitContent: appSettings.data?.settings.explicitContent ?? false,
-  });
+  return { appSettings, labels, savedReport, eventsQuery };
+}
 
+type LocalDatabase = ReturnType<typeof useLocalDb>;
+
+function updatesRouteStatus(input: {
+  readonly dbStatus: ReturnType<typeof useLocalDbStatus>;
+  readonly dbReady: boolean;
+  readonly eventsQuery: ReturnType<typeof useUpdatesRouteQueries>['eventsQuery'];
+  readonly savedReport: ReturnType<typeof useUpdatesRouteQueries>['savedReport'];
+}): 'loading' | 'error' | 'ready' {
+  const { dbStatus, dbReady, eventsQuery, savedReport } = input;
+  if (dbStatus === 'loading') return 'loading';
+  if (dbStatus === 'error' || eventsQuery.isError || savedReport.isError) return 'error';
+  if (dbReady && eventsQuery.isPending) return 'loading';
+  return 'ready';
+}
+
+function useUpdatesRouteMutations(
+  db: LocalDatabase | null,
+  queryClient: ReturnType<typeof useQueryClient>,
+) {
+  const { t } = useLingui();
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: libraryQueryKeys.releaseEventsAll() });
   const markSeen = useMutation({
     meta: saveFeedback(
       t({ id: 'releaseRadar.markReadError', message: 'Could not mark updates as read.' }),
@@ -76,8 +87,7 @@ function LocalizedUpdatesRoute() {
       if (db === null) throw new Error('Local database is not ready.');
       await markReleaseEventsRead(db, input);
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: libraryQueryKeys.releaseEventsAll() }),
+    onSettled: invalidate,
   });
   const dismiss = useMutation({
     meta: saveFeedback(
@@ -87,9 +97,25 @@ function LocalizedUpdatesRoute() {
       if (db === null) throw new Error('Local database is not ready.');
       await dismissReleaseEvent(db, eventId);
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: libraryQueryKeys.releaseEventsAll() }),
+    onSettled: invalidate,
   });
+  return { markSeen, dismiss };
+}
+
+function LocalizedUpdatesRoute() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const db = useLocalDb();
+  const dbStatus = useLocalDbStatus();
+  const retryDb = useLocalDbRetry();
+  const dbReady = dbStatus === 'ready' && db !== null;
+  const { appSettings, labels, savedReport, eventsQuery } = useUpdatesRouteQueries(db, dbReady);
+  const updateCheck = useLibraryUpdateCheck({
+    db: dbReady ? db : null,
+    queryClient,
+    explicitContent: appSettings.data?.settings.explicitContent ?? false,
+  });
+  const { markSeen, dismiss } = useUpdatesRouteMutations(db, queryClient);
 
   const openChapter = (event: ReleaseEventListItem) => {
     if (event.seenAt === undefined) markSeen.mutate({ eventIds: [event.id] });
@@ -101,27 +127,21 @@ function LocalizedUpdatesRoute() {
   };
 
   const retry = () => {
-    if (dbStatus === 'error') retryDb();
-    else {
-      void eventsQuery.refetch();
-      void savedReport.refetch();
+    if (dbStatus === 'error') {
+      retryDb();
+      return;
     }
+    void eventsQuery.refetch();
+    void savedReport.refetch();
   };
 
-  const loading =
-    dbStatus === 'loading' ||
-    (dbReady && eventsQuery.isPending && !eventsQuery.isError && !savedReport.isError);
-  const error = dbStatus === 'error' || eventsQuery.isError || savedReport.isError;
-  const status = loading ? 'loading' : error ? 'error' : 'ready';
   const events = eventsQuery.data ?? [];
-  const unseenCount = events.filter((event) => event.seenAt === undefined).length;
-
   return (
     <UpdatesPage
-      status={status}
+      status={updatesRouteStatus({ dbStatus, dbReady, eventsQuery, savedReport })}
       events={events}
-      unseenCount={unseenCount}
-      providerLabels={sourceLabels}
+      unseenCount={events.filter((event) => event.seenAt === undefined).length}
+      providerLabels={labels}
       busy={markSeen.isPending || dismiss.isPending}
       updates={{
         status: updateCheck.running ? 'running' : 'idle',

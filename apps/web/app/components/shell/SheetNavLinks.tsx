@@ -3,7 +3,8 @@ import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { cn } from '@app/design-system';
 import { isNavActive, type NavItem } from './nav-items.js';
-import { ReleaseCountBadge, navItemLabel } from './release-badge.js';
+import { ReleaseCountBadge } from './ReleaseCountBadge.js';
+import { navItemLabel } from './release-badge.js';
 
 /** A plain primary click: modified clicks keep the browser's own link behavior. */
 function isPlainClick(event: MouseEvent<HTMLAnchorElement>): boolean {

@@ -111,6 +111,9 @@ export function createLibraryUpdateProviderResolver(
           markProviderReachable(String(providerId));
           return chapters.map((chapter) => ({
             id: chapter.id,
+            // Keep the binding's app chapter id so a chapter first discovered by an
+            // update check opens in the reader like one listed on the title page.
+            appChapterId: binding.toChapter(providerMangaId, chapter).id,
             title: chapter.title,
             index: chapter.index,
             ...(chapter.publishedAt === undefined ? {} : { publishedAt: chapter.publishedAt }),

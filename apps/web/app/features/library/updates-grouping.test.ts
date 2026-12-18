@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toChapterId, toMangaId, toProviderId } from '@app/shared';
 import type { ReleaseEventListItem } from './release-events.js';
 import type { LibraryUpdateItem } from './update-queue.js';
 import {
@@ -12,9 +13,9 @@ import {
 function event(overrides: Partial<ReleaseEventListItem> = {}): ReleaseEventListItem {
   return {
     id: 'event-1',
-    mangaId: 'manga-1' as ReleaseEventListItem['mangaId'],
-    chapterId: 'chapter-1' as ReleaseEventListItem['chapterId'],
-    providerId: 'prov-a' as ReleaseEventListItem['providerId'],
+    mangaId: toMangaId('manga-1'),
+    chapterId: toChapterId('chapter-1'),
+    providerId: toProviderId('prov-a'),
     detectedAt: '2026-12-17T12:00:00.000Z',
     mangaTitle: 'Title One',
     chapterTitle: 'Chapter 1',

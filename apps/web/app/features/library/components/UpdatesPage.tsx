@@ -155,7 +155,10 @@ function EventRow({
       : t({ id: 'releaseRadar.chapterFallback', message: `Chapter ${event.chapterIndex}` });
   const source = sourceName(event.providerId, providerLabels, i18n);
   const time = formatReleaseEventTime(event.detectedAt, { timeZone, locale });
-  const chapterNumber = t({ id: 'releaseRadar.chapterNumber', message: `Ch. ${event.chapterIndex}` });
+  const chapterNumber = t({
+    id: 'releaseRadar.chapterNumber',
+    message: `Ch. ${event.chapterIndex}`,
+  });
 
   return (
     <ListRow
