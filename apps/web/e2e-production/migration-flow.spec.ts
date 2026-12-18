@@ -64,6 +64,14 @@ async function mockTwoManga(
     const url = route.request().url();
     const match = titles.find((title) => url.includes(title.id));
 
+    if (url.includes('/at-home/server/')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: readFileSync(`${fixturesDir}/at-home.json`, 'utf8'),
+      });
+      return;
+    }
     if (/\/feed/.test(url)) {
       const index = titles.findIndex((title) => url.includes(title.id));
       await route.fulfill({
@@ -91,6 +99,25 @@ async function mockTwoManga(
   await page.route('**/uploads.mangadex.org/**', async (route) => {
     await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });
+  await page.route('**/*.mangadex.network/**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
+  });
+}
+
+/** Wizard step 1 -> step 2; the candidate list only renders after Continue. */
+async function continueToTitles(page: Page) {
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Library titles' })).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+/** Opens the destructive undo confirmation from the result step and confirms it. */
+async function confirmUndo(page: Page) {
+  await page.getByRole('button', { name: 'Undo this migration' }).click();
+  const undoDialog = page.getByRole('alertdialog', { name: 'Undo this migration?' });
+  await expect(undoDialog).toBeVisible();
+  await undoDialog.getByRole('button', { name: 'Undo migration' }).click();
 }
 
 async function addToLibrary(page: Page, id: string, title: string) {
@@ -174,6 +201,7 @@ test('Given two library titles and a target provider without search, When migrat
   await page.goto('/migration');
   await selectProvider(page, 'Source provider', 'MangaDex');
   await selectProvider(page, 'Target provider', 'Demo Target');
+  await continueToTitles(page);
 
   const candidates = page.getByRole('list', { name: 'Migration candidates' });
   await expect(candidates.locator(':scope > li')).toHaveCount(2, { timeout: 30_000 });
@@ -233,6 +261,7 @@ test('Given two library titles and a target provider without search, When migrat
   await expect(page.getByText('2 title(s) migrated. 0 skipped.')).toBeVisible({
     timeout: 30_000,
   });
+  await expect(page.getByText('Migration verified')).toBeVisible({ timeout: 30_000 });
   const report = page.getByRole('list', { name: 'Migration report items' });
   await expect(report.getByText(TITLES[0].title)).toBeVisible();
   await expect(report.getByText(TITLES[1].title)).toBeVisible();
@@ -240,9 +269,10 @@ test('Given two library titles and a target provider without search, When migrat
   const history = page.getByRole('list', { name: 'Migration history' });
   await expect(history.getByRole('listitem')).toHaveCount(2, { timeout: 20_000 });
 
-  // Undo restores the previous mappings instead of leaving the library on the target.
-  await page.getByRole('button', { name: 'Undo this migration' }).click();
+  // Undo asks for destructive confirmation, then restores the previous mappings.
+  await confirmUndo(page);
   await expect(page.getByText('2 title(s) restored.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Undo verified')).toBeVisible({ timeout: 20_000 });
 
   // History is persisted, not session state: a reload still shows the batch.
   await waitForPingQuiet(page);
@@ -315,6 +345,7 @@ for (const viewport of [
       await expect(page.getByText(/2 selected titles with a mapping on MangaDex/)).toBeVisible();
 
       await selectProvider(page, 'Target provider', 'Demo Target');
+      await continueToTitles(page);
 
       const candidates = page.getByRole('list', { name: 'Migration candidates' });
       await expect(candidates.locator(':scope > li')).toHaveCount(2, { timeout: 30_000 });
@@ -342,11 +373,12 @@ for (const viewport of [
       await expect(page.getByText('2 title(s) migrated. 0 skipped.')).toBeVisible({
         timeout: 30_000,
       });
+      await expect(page.getByText('Migration verified')).toBeVisible({ timeout: 30_000 });
       const report = page.getByRole('list', { name: 'Migration report items' });
       await expect(report.getByText(TITLES[0].title)).toBeVisible();
       await expect(report.getByText(TITLES[1].title)).toBeVisible();
 
-      await page.getByRole('button', { name: 'Undo this migration' }).click();
+      await confirmUndo(page);
       await expect(page.getByText(/2 title\(s\) restored/)).toBeVisible({ timeout: 20_000 });
     });
   });
@@ -481,6 +513,7 @@ test('Given a searchable target provider, When a title is searched, Then the ran
   await page.goto('/migration');
   await selectProvider(page, 'Source provider', 'Demo Target');
   await selectProvider(page, 'Target provider', 'MangaDex');
+  await continueToTitles(page);
 
   const candidates = page.getByRole('list', { name: 'Migration candidates' });
   await expect(candidates.locator(':scope > li')).toHaveCount(2, { timeout: 30_000 });
@@ -530,10 +563,11 @@ test('Given a searchable target provider, When a title is searched, Then the ran
   await expect(page.getByText('2 title(s) migrated. 0 skipped.')).toBeVisible({
     timeout: 30_000,
   });
+  await expect(page.getByText('Migration verified')).toBeVisible({ timeout: 30_000 });
 
   // No pointer moved for these titles (default/active stayed on MangaDex), so
   // undo reports the batch as already restored instead of failing.
-  await page.getByRole('button', { name: 'Undo this migration' }).click();
+  await confirmUndo(page);
   await expect(
     page.getByText('0 title(s) restored. 2 already matched the previous state.'),
   ).toBeVisible({ timeout: 20_000 });
@@ -658,4 +692,165 @@ test('Given a hand-off whose source provider is not installed, When migration op
     TITLES[0].title,
   );
   await expect(page.getByRole('list', { name: 'Migration candidates' })).toHaveCount(0);
+});
+
+test('Given a title with reading progress and an offline download, When migrated, Then preflight reports both, verification passes, downloads stay readable and history undo restores the source', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await mockTwoManga(page, [TITLES[0]]);
+  const feed = JSON.parse(readFileSync(`${fixturesDir}/feed.json`, 'utf8')) as {
+    data: { id: string; attributes: Record<string, unknown> }[];
+  };
+  const baseChapter = feed.data[0]!;
+  const firstChapter = {
+    ...baseChapter,
+    id: '0-11111111-1111-4111-8111-111111111111',
+    attributes: { ...baseChapter.attributes, chapter: '1', title: 'The Summoner', pages: 2 },
+  };
+  const secondChapter = {
+    ...baseChapter,
+    id: '0-22222222-2222-4222-8222-222222222222',
+    attributes: { ...baseChapter.attributes, chapter: '2', title: 'The Second', pages: 2 },
+  };
+  const atHome = JSON.parse(readFileSync(`${fixturesDir}/at-home.json`, 'utf8')) as {
+    chapter: { data: string[]; dataSaver: string[] };
+  };
+  atHome.chapter.data = atHome.chapter.data.slice(0, 2);
+  atHome.chapter.dataSaver = atHome.chapter.dataSaver.slice(0, 2);
+  // Registered last so it takes precedence over mockTwoManga for this title's
+  // two short chapters; everything else falls through to the shared fixture.
+  await page.route(/\/api\.mangadex\.org\//, async (route) => {
+    const url = route.request().url();
+    if (url.includes(TITLES[0].id) && /\/feed/.test(url)) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...feed, data: [firstChapter, secondChapter] }),
+      });
+      return;
+    }
+    if (url.includes('/at-home/server/')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(atHome),
+      });
+      return;
+    }
+    await route.fallback();
+  });
+
+  await addToLibrary(page, TITLES[0].id, TITLES[0].title);
+  await installTargetProvider(page);
+
+  // Read chapter 1 so it is the title's last-read progress.
+  await page.goto(`/manga/dev-md-${TITLES[0].id}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
+  await waitForPingQuiet(page);
+
+  // Download chapter 2 and remember its reader target, then go back to chapter 1
+  // so the last-read chapter returns to chapter 1.
+  await page.goto(`/manga/dev-md-${TITLES[0].id}`);
+  await page.getByRole('button', { name: 'More actions for chapter 2' }).click();
+  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  await expect(page.getByText('1 of 2 chapters offline')).toBeVisible({ timeout: 60_000 });
+  await waitForPingQuiet(page);
+  await page.getByRole('button', { name: /Ch\. 2 - The Second/ }).click({ force: true });
+  await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
+  const downloadedReaderUrl = page.url();
+  await waitForPingQuiet(page);
+  await page.goto(`/manga/dev-md-${TITLES[0].id}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
+  await waitForPingQuiet(page);
+
+  await page.goto('/migration');
+  await selectProvider(page, 'Source provider', 'MangaDex');
+  await selectProvider(page, 'Target provider', 'Demo Target');
+  await continueToTitles(page);
+  const candidates = page.getByRole('list', { name: 'Migration candidates' });
+  await expect(candidates.locator(':scope > li')).toHaveCount(1, { timeout: 30_000 });
+  await candidates.getByLabel('Target provider manga id').fill('solo-leveling-target');
+  await page.getByRole('button', { name: 'Preview migration' }).click();
+
+  // Preflight reports the retained download and the honest last-read situation.
+  await expect(page.getByRole('heading', { name: 'Preflight review' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText('Offline downloads stay on the old source')).toBeVisible();
+  await expect(page.getByText(/Downloads kept on the old source: 1 \(1 offline\)/)).toBeVisible();
+  await expect(page.getByText(/Last read on the old source: Ch\. 1 \(/)).toBeVisible();
+  await expect(page.getByText(/Target has no cached chapters yet/)).toBeVisible();
+  await expect(
+    page.getByText(/Old chapters, reading progress and downloads stay on the old source mapping/),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'Review and apply' }).click();
+  await page
+    .getByRole('dialog', { name: 'Review migration' })
+    .getByRole('button', { name: 'Confirm migration' })
+    .click();
+
+  // Applying shows progress, then the local verification re-reads the DB.
+  await expect(page.getByText('1 title(s) migrated. 0 skipped.')).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByText('Migration verified')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Downloads kept on the old source: 1 (1 offline).')).toBeVisible();
+  await expect(
+    page.getByText(/Reading progress stays on the old source \(Ch\. 1, \d+%\)\./),
+  ).toBeVisible();
+  await expect(page.getByText('Library entry is readable; continue resolves.')).toBeVisible();
+
+  // The download row stays in Storage and the old downloaded chapter still opens
+  // with network access cut, proving the retired mapping's page cache is intact.
+  await page.goto('/storage');
+  const storageDownloads = page.getByRole('list', { name: 'Downloaded chapters' });
+  await expect(storageDownloads).toContainText(TITLES[0].title, { timeout: 20_000 });
+  await expect(storageDownloads).toContainText('Ch. 2 - The Second');
+  await expect(
+    storageDownloads.getByRole('button', { name: /Remove download: .*The Second/ }),
+  ).toBeVisible();
+
+  await page.route('**/api.mangadex.org/**', (route) => route.abort('failed'));
+  await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
+  await page.goto(downloadedReaderUrl);
+  await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
+  const image = page.getByTestId('reader-surface').locator('img').first();
+  await expect
+    .poll(async () => image.evaluate((img: HTMLImageElement) => img.naturalWidth > 0), {
+      timeout: 20_000,
+    })
+    .toBe(true);
+
+  // Reloading migration keeps history. Undo from the history list asks first and
+  // then restores the source mapping with a rollback verification report.
+  await page.goto('/migration');
+  const history = page.getByRole('list', { name: 'Migration history' });
+  await expect(history.getByRole('listitem')).toHaveCount(1, { timeout: 20_000 });
+  await history
+    .getByRole('button', { name: `Undo migration batch for ${TITLES[0].title}` })
+    .click();
+  const undoDialog = page.getByRole('alertdialog', { name: 'Undo this migration?' });
+  await expect(undoDialog).toContainText(/offline downloads stay in place/);
+  await undoDialog.getByRole('button', { name: 'Undo migration' }).click();
+  await expect(page.getByText('Migration undone')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/1 title\(s\) restored\./)).toBeVisible();
+  await expect(page.getByText('Undo verified')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Previous provider mappings are restored.')).toBeVisible();
+  await expect(history.getByText('Undone')).toBeVisible();
+
+  await page.goto('/storage');
+  await expect(page.getByRole('list', { name: 'Downloaded chapters' })).toContainText(
+    'The Second',
+    {
+      timeout: 20_000,
+    },
+  );
+  await page.goto(`/manga/dev-md-${TITLES[0].id}`);
+  await expect(page.getByRole('button', { name: /Ch\. 1 - The Summoner/ })).toBeVisible({
+    timeout: 30_000,
+  });
 });
