@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LIBRARY_PAGE_MAX } from '@app/shared';
+import { LIBRARY_PAGE_MAX, validateLibraryShelfPredicate } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import type { ProcedureName } from '../procedure-names.js';
 import * as sources from '../procedure-sources.js';
@@ -100,11 +100,30 @@ const libraryShelfRule = z.discriminatedUnion('field', [
   z.strictObject({ field: z.literal('progress'), op: z.enum(['gte', 'lte']), value: count }),
 ]);
 
-const libraryShelfPredicate = z.strictObject({
-  version: z.literal(2),
-  match: z.enum(['all', 'any']),
-  rules: z.array(libraryShelfRule),
-});
+const libraryShelfPredicate = z
+  .strictObject({
+    version: z.literal(2),
+    match: z.enum(['all', 'any']),
+    rules: z.array(libraryShelfRule),
+  })
+  .superRefine((value, ctx) => {
+    // Shape alone is not enough: the shared grammar also bounds numbers, requires integer
+    // values and rejects blank query text. Reuse it so the host and app agree on one grammar.
+    const result = validateLibraryShelfPredicate(value);
+    if (result.ok) return;
+    const detailPath = result.error.details?.['path'];
+    const path =
+      typeof detailPath === 'string'
+        ? detailPath
+            .split('.')
+            .map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment))
+        : undefined;
+    ctx.addIssue({
+      code: 'custom',
+      message: result.error.message,
+      ...(path === undefined ? {} : { path }),
+    });
+  });
 
 const libraryQuery = z.object({
   filter: libraryFilter.optional(),

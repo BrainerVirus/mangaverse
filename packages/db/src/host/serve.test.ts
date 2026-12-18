@@ -164,6 +164,43 @@ describe('data host', () => {
     expect(await listLibraryCategories(db)).toEqual([]);
   });
 
+  it('validates smart shelf predicates with the shared grammar before a procedure runs', async () => {
+    const { client } = await opened();
+    const base = { version: 2, match: 'all', rules: [] };
+    const invalid = [
+      { ...base, rules: [{ field: 'query', op: 'contains', value: '   ' }] },
+      { ...base, rules: [{ field: 'progress', op: 'gte', value: 101 }] },
+      { ...base, rules: [{ field: 'unreadCount', op: 'lte', value: -1 }] },
+      { ...base, rules: [{ field: 'progress', op: 'gte', value: 49.5 }] },
+      { ...base, rules: [{ field: 'unreadCount', op: 'lte', value: 2.5 }] },
+      { ...base, rules: [{ field: 'favorite', op: 'is', value: true, extra: true }] },
+      { ...base, extra: true },
+    ];
+    for (const predicate of invalid) {
+      const error = await rejection(client.handle.call('listLibraryEntries', [{ predicate }]));
+      expect(error.code).toBe(DATA_HOST_ERROR.invalidInput);
+      expect(error).toBeInstanceOf(DataHostError);
+    }
+    const valid = await client.handle.call('listLibraryEntries', [
+      {
+        predicate: {
+          version: 2,
+          match: 'any',
+          rules: [
+            { field: 'query', op: 'contains', value: 'alpha' },
+            { field: 'status', op: 'in', values: ['reading'] },
+            { field: 'favorite', op: 'is', value: true },
+            { field: 'progress', op: 'gte', value: 100 },
+            { field: 'unreadCount', op: 'lte', value: 0 },
+          ],
+        },
+      },
+    ]);
+    expect(valid).toEqual([]);
+    const page = await client.handle.call('listLibraryEntryPage', [{ predicate: base, limit: 10 }]);
+    expect(page).toEqual({ items: [], total: 0 });
+  });
+
   it('validates decoded page sizes before they reach chapter_pages', async () => {
     const { client } = await opened();
     for (const sizes of [
