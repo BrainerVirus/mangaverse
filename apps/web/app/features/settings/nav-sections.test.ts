@@ -12,6 +12,7 @@ describe('SETTINGS_NAV_SECTIONS', () => {
       '/settings/reader',
       '/theme',
       '/settings/updates',
+      '/settings/shelves',
       '/extensions',
       '/backup',
       '/storage',

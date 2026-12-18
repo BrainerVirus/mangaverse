@@ -2,6 +2,7 @@ import {
   Activity,
   Archive,
   ArrowRightLeft,
+  Bookmark,
   BookOpen,
   Brush,
   HardDrive,
@@ -63,6 +64,15 @@ export const SETTINGS_NAV_SECTIONS: readonly {
         value: msg({ id: 'settings.nav.updatesHint', message: `Check for updates` }),
         to: '/settings/updates',
         icon: RefreshCw,
+      },
+      {
+        label: msg({ id: 'settings.nav.shelves', message: `Smart shelves` }),
+        value: msg({
+          id: 'settings.nav.shelvesHint',
+          message: `Rule-based library shelves`,
+        }),
+        to: '/settings/shelves',
+        icon: Bookmark,
       },
     ],
   },
