@@ -268,7 +268,9 @@ describe('library views repository', () => {
     expect(
       await createLibraryView(db, {
         name: 'Bad',
-        filter: { unknown: true } as unknown as Parameters<typeof createLibraryView>[1]['filter'],
+        filter: {
+          unknown: true,
+        } as unknown as NonNullable<Parameters<typeof createLibraryView>[1]['filter']>,
       }),
     ).toMatchObject({ ok: false, error: { code: 'library.view.filter_invalid' } });
     expect(

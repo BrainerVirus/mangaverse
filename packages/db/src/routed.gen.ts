@@ -398,6 +398,7 @@ export const updateLibraryEntryReadingProgress = route(
   'updateLibraryEntryReadingProgress',
   procedures.updateLibraryEntryReadingProgress,
 );
+export const updateLibraryView = route('updateLibraryView', procedures.updateLibraryView);
 export const upsertAppSetting = route('upsertAppSetting', procedures.upsertAppSetting);
 export const upsertAppSettings = route('upsertAppSettings', procedures.upsertAppSettings);
 export const upsertCacheEntry = route('upsertCacheEntry', procedures.upsertCacheEntry);
@@ -597,6 +598,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'updateInstalledExtensionHealth',
   'updateLibraryCategory',
   'updateLibraryEntryReadingProgress',
+  'updateLibraryView',
   'upsertAppSetting',
   'upsertAppSettings',
   'upsertCacheEntry',

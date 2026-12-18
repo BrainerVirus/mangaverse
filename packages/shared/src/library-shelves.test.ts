@@ -3,6 +3,7 @@ import {
   LIBRARY_SHELF_PREDICATE_VERSION,
   canonicalizeLibraryShelfRules,
   libraryFilterToShelfPredicate,
+  libraryShelfPredicateToLegacyFilter,
   libraryShelfPredicatesEqual,
   matchesLibraryShelfPredicate,
   serializeLibraryShelfPredicate,
@@ -14,7 +15,11 @@ import {
   type LibraryShelfSubject,
 } from './index.js';
 
-function subject(overrides: Partial<LibraryShelfSubject> = {}): LibraryShelfSubject {
+function subject(
+  overrides: Omit<Partial<LibraryShelfSubject>, 'progressPercent'> & {
+    readonly progressPercent?: number | undefined;
+  } = {},
+): LibraryShelfSubject {
   return {
     title: 'Kuro no Shoukanshi',
     alternativeTitles: ['The Black Summoner'],
@@ -25,7 +30,7 @@ function subject(overrides: Partial<LibraryShelfSubject> = {}): LibraryShelfSubj
     unreadCount: 3,
     progressPercent: 50,
     ...overrides,
-  };
+  } as LibraryShelfSubject;
 }
 
 function valid(input: unknown): LibraryShelfPredicate {
@@ -244,6 +249,63 @@ describe('smart shelf predicate grammar validation and canonicalization', () => 
     if (result.ok) return;
     expect(result.error.code).toBe('library.shelf.predicate_invalid');
     expect(result.error.message).toContain(message);
+  });
+
+  it('projects legacy-representable predicates and refuses smart ones', () => {
+    expect(
+      libraryShelfPredicateToLegacyFilter(
+        valid({
+          version: 1,
+          filter: {
+            query: 'Kuro',
+            categoryIds: [toCategoryId('cat-a')],
+            statuses: ['reading'],
+            favoritesOnly: true,
+            providerIds: [toProviderId('prov-a')],
+          },
+        }),
+      ),
+    ).toEqual({
+      query: 'Kuro',
+      categoryIds: ['cat-a'],
+      statuses: ['reading'],
+      favoritesOnly: true,
+      providerIds: ['prov-a'],
+    });
+    expect(libraryShelfPredicateToLegacyFilter(valid({ version: 2, rules: [] }))).toEqual({});
+    expect(
+      libraryShelfPredicateToLegacyFilter(
+        valid({
+          version: 2,
+          rules: [{ field: 'unreadCount', op: 'gte', value: 1 }],
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      libraryShelfPredicateToLegacyFilter(
+        valid({
+          version: 2,
+          rules: [{ field: 'favorite', op: 'is', value: false }],
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      libraryShelfPredicateToLegacyFilter(
+        valid({
+          version: 2,
+          rules: [{ field: 'category', op: 'not_in', values: [toCategoryId('cat-a')] }],
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      libraryShelfPredicateToLegacyFilter(
+        valid({
+          version: 2,
+          match: 'any',
+          rules: [{ field: 'favorite', op: 'is', value: true }],
+        }),
+      ),
+    ).toBeUndefined();
   });
 
   it('round-trips canonical serialization through JSON and validation', () => {

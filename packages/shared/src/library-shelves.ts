@@ -574,6 +574,55 @@ export function libraryShelfPredicatesEqual(
   return serializeLibraryShelfPredicate(left) === serializeLibraryShelfPredicate(right);
 }
 
+/**
+ * Projects a shelf predicate back to the legacy filter shape when every rule is exactly
+ * representable there (one query, one any-of category/status/provider rule and favorites).
+ * Returns undefined for smart rules (unread/progress/exclusions/any-of rules). Used only to
+ * keep hand-built legacy filter equality for simple saved views; smart shelves match by id.
+ */
+export function libraryShelfPredicateToLegacyFilter(
+  predicate: LibraryShelfPredicate,
+): LibraryFilter | undefined {
+  if (predicate.match !== 'all' && predicate.rules.length > 0) return undefined;
+  const out: {
+    query?: string;
+    categoryIds?: readonly CategoryId[];
+    statuses?: readonly LibraryStatus[];
+    favoritesOnly?: true;
+    providerIds?: readonly ProviderId[];
+  } = {};
+  const seen = new Set<LibraryShelfRuleField>();
+  for (const rule of predicate.rules) {
+    if (seen.has(rule.field)) return undefined;
+    seen.add(rule.field);
+    switch (rule.field) {
+      case 'query':
+        out.query = rule.value;
+        break;
+      case 'category':
+        if (rule.op !== 'in') return undefined;
+        out.categoryIds = rule.values;
+        break;
+      case 'status':
+        if (rule.op !== 'in') return undefined;
+        out.statuses = rule.values;
+        break;
+      case 'favorite':
+        if (rule.value !== true) return undefined;
+        out.favoritesOnly = true;
+        break;
+      case 'provider':
+        if (rule.op !== 'in') return undefined;
+        out.providerIds = rule.values;
+        break;
+      case 'unreadCount':
+      case 'progress':
+        return undefined;
+    }
+  }
+  return out;
+}
+
 /** The fields a pure evaluator (and DB compiler) reads for one library title. */
 export interface LibraryShelfSubject {
   readonly title: string;

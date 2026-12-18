@@ -70,16 +70,45 @@ const libraryEntry = z
   })
   .loose();
 
+const libraryFilter = z.object({
+  query: text.optional(),
+  categoryIds: ids.optional(),
+  statuses: z.array(libraryStatus).optional(),
+  favoritesOnly: flag.optional(),
+  providerIds: ids.optional(),
+});
+
+const libraryShelfRule = z.discriminatedUnion('field', [
+  z.strictObject({ field: z.literal('query'), op: z.literal('contains'), value: text }),
+  z.strictObject({
+    field: z.literal('category'),
+    op: z.enum(['in', 'not_in']),
+    values: z.array(id).min(1),
+  }),
+  z.strictObject({
+    field: z.literal('status'),
+    op: z.enum(['in', 'not_in']),
+    values: z.array(libraryStatus).min(1),
+  }),
+  z.strictObject({ field: z.literal('favorite'), op: z.literal('is'), value: flag }),
+  z.strictObject({
+    field: z.literal('provider'),
+    op: z.enum(['in', 'not_in']),
+    values: z.array(id).min(1),
+  }),
+  z.strictObject({ field: z.literal('unreadCount'), op: z.enum(['gte', 'lte']), value: count }),
+  z.strictObject({ field: z.literal('progress'), op: z.enum(['gte', 'lte']), value: count }),
+]);
+
+const libraryShelfPredicate = z.strictObject({
+  version: z.literal(2),
+  match: z.enum(['all', 'any']),
+  rules: z.array(libraryShelfRule),
+});
+
 const libraryQuery = z.object({
-  filter: z
-    .object({
-      query: text.optional(),
-      categoryIds: ids.optional(),
-      statuses: z.array(libraryStatus).optional(),
-      favoritesOnly: flag.optional(),
-      providerIds: ids.optional(),
-    })
-    .optional(),
+  filter: libraryFilter.optional(),
+  predicate: libraryShelfPredicate.optional(),
   sort: z
     .object({
       key: z.enum([
@@ -408,15 +437,24 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   listLibraryEntries: z.tuple([libraryQuery.optional()]),
   // Both overview shelves are top-N queries; the host never reads the whole library for them.
   listLibraryContinueReading: z.tuple([
-    z.object({ filter: libraryQuery.shape.filter, limit: z.number().int().min(0) }),
+    z.object({
+      filter: libraryQuery.shape.filter,
+      predicate: libraryShelfPredicate.optional(),
+      limit: z.number().int().min(0),
+    }),
   ]),
   listLibraryRecentlyUpdated: z.tuple([
-    z.object({ filter: libraryQuery.shape.filter, limit: z.number().int().min(0) }),
+    z.object({
+      filter: libraryQuery.shape.filter,
+      predicate: libraryShelfPredicate.optional(),
+      limit: z.number().int().min(0),
+    }),
   ]),
   // A page is required and bounded: the host refuses an unbounded library load from a window.
   listLibraryEntryPage: z.tuple([
     z.object({
       filter: libraryQuery.shape.filter,
+      predicate: libraryShelfPredicate.optional(),
       sort: libraryQuery.shape.sort,
       entryIds: ids.max(LIBRARY_PAGE_MAX).optional(),
       // Zero asks for the total alone; the maximum keeps one call from loading the library.
@@ -445,7 +483,16 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   createLibraryView: z.tuple([
     z.object({
       name: text,
-      filter: libraryQuery.shape.filter.unwrap(),
+      filter: record.optional(),
+      predicate: object.optional(),
+    }),
+  ]),
+  updateLibraryView: z.tuple([
+    id,
+    z.object({
+      name: text,
+      filter: record.optional(),
+      predicate: object.optional(),
     }),
   ]),
   renameLibraryView: z.tuple([id, z.object({ name: text })]),
