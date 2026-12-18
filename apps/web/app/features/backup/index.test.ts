@@ -190,6 +190,7 @@ describe('summarizeRestorePreview', () => {
         readingHistory: 0,
         migrationHistory: 0,
         libraryViews: 0,
+        releaseEvents: 0,
       },
     });
     expect(summary.canRestore).toBe(false);

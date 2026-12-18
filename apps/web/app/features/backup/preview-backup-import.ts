@@ -23,6 +23,7 @@ export async function previewBackupImport(
         readingHistory: 0,
         migrationHistory: 0,
         libraryViews: 0,
+        releaseEvents: 0,
       },
     };
   }

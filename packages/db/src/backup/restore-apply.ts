@@ -10,6 +10,7 @@ import type {
   LibraryCategory,
   LibrarySavedView,
   MangaIdentity,
+  ReleaseEventRecord,
 } from '@app/shared';
 import {
   APP_SETTINGS_STORAGE_KEY,
@@ -21,6 +22,9 @@ import {
   normalizeChapterLanguage,
   ok,
   storedAppSettingsValue,
+  toChapterId,
+  toMangaId,
+  toProviderId,
   validateAppSettings,
   validateBackupDocument,
   validateReaderSettings,
@@ -44,6 +48,7 @@ import {
   providerSettings,
   readerPreferences,
   readingHistory,
+  releaseEvents,
   themePreferences,
   themes,
   trackingLinks,
@@ -220,6 +225,20 @@ function insertLibraryViewSync(tx: AppDrizzleDb, view: LibrarySavedView, now: st
       sortIndex: view.position,
       createdAt,
       updatedAt,
+    })
+    .run();
+}
+
+function insertReleaseEventSync(tx: AppDrizzleDb, event: ReleaseEventRecord): void {
+  tx.insert(releaseEvents)
+    .values({
+      id: event.id,
+      mangaId: event.mangaId,
+      chapterId: event.chapterId,
+      providerId: event.providerId ?? null,
+      detectedAt: event.detectedAt,
+      seenAt: event.seenAt ?? null,
+      dismissedAt: event.dismissedAt ?? null,
     })
     .run();
 }
@@ -500,6 +519,8 @@ export async function applyBackupRestore(
     doc.readingHistory === undefined ? db.select().from(readingHistory).all() : [];
   const legacyMigrationHistory =
     doc.migrationHistory === undefined ? db.select().from(migrationHistory).all() : [];
+  const legacyReleaseEvents =
+    doc.releaseEvents === undefined ? db.select().from(releaseEvents).all() : [];
   const identityIds = new Set<string>(doc.mangaIdentities.map((identity) => identity.id));
   const mappingIds = new Set<string>(
     doc.mangaIdentities.flatMap((identity) =>
@@ -550,6 +571,12 @@ export async function applyBackupRestore(
       if (restoreSavedViews) {
         tx.delete(libraryViews).run();
       }
+      // Same additive rule for release events: a present section replaces the
+      // local inbox; an older backup keeps events whose chapters survive.
+      const restoreReleaseEvents = doc.releaseEvents !== undefined;
+      if (restoreReleaseEvents) {
+        tx.delete(releaseEvents).run();
+      }
 
       // Progress for a chapter the restore drops must not survive: an orphan
       // read-state row makes the next v4 export fail its own preview.
@@ -574,6 +601,27 @@ export async function applyBackupRestore(
         const now = new Date().toISOString();
         for (const view of doc.savedViews ?? []) {
           insertLibraryViewSync(tx, view, now);
+        }
+      }
+      if (restoreReleaseEvents) {
+        for (const event of doc.releaseEvents ?? []) {
+          insertReleaseEventSync(tx, event);
+        }
+      } else {
+        for (const row of legacyReleaseEvents) {
+          if (identityIds.has(row.mangaId) && keptChapterIds.has(row.chapterId)) {
+            insertReleaseEventSync(tx, {
+              id: row.id,
+              mangaId: toMangaId(row.mangaId),
+              chapterId: toChapterId(row.chapterId),
+              ...(row.providerId !== null && row.providerId !== ''
+                ? { providerId: toProviderId(row.providerId) }
+                : {}),
+              detectedAt: row.detectedAt,
+              ...(row.seenAt !== null ? { seenAt: row.seenAt } : {}),
+              ...(row.dismissedAt !== null ? { dismissedAt: row.dismissedAt } : {}),
+            });
+          }
         }
       }
       for (const entry of library) {
