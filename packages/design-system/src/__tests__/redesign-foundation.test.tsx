@@ -1,0 +1,370 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  ActionBar,
+  ActionBarButton,
+  ActionBarGroup,
+  CoverPlaceholder,
+  OTPInput,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+  RadioCard,
+  RadioGroup,
+  SegmentedControl,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Separator,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  ThemePet,
+  THEME_PET_IDS,
+  THEME_PET_BY_THEME,
+  DISPLAY_FONT_IDS,
+  DISPLAY_FONT_SOURCES,
+  loadDisplayFont,
+} from '../index.js';
+import { POPUP_PRESENCE } from '../components/ui/control-classes.js';
+
+afterEach(() => {
+  cleanup();
+});
+
+describe('Tabs variant="line"', () => {
+  it('renders a trackless line list with the underline indicator and line triggers', () => {
+    render(
+      <Tabs defaultValue="chapters" variant="line">
+        <TabsList aria-label="Sections">
+          <TabsTrigger value="chapters">Chapters</TabsTrigger>
+          <TabsTrigger value="details">Details</TabsTrigger>
+        </TabsList>
+        <TabsContent value="chapters">Chapters body</TabsContent>
+        <TabsContent value="details">Details body</TabsContent>
+      </Tabs>,
+    );
+    const list = screen.getByRole('tablist', { name: 'Sections' });
+    expect(list).toHaveClass('h-11', 'gap-6', 'border-b', 'bg-transparent', 'p-0');
+    expect(list).not.toHaveClass('bg-muted');
+    const trigger = screen.getByRole('tab', { name: 'Chapters' });
+    expect(trigger).toHaveClass('px-0', 'py-3', 'data-[selected]:text-foreground');
+    const indicator = list.querySelector('[aria-hidden="true"]');
+    expect(indicator).toHaveClass('bottom-0', 'h-0.75', 'rounded-badge', 'bg-foreground');
+  });
+});
+
+describe('SegmentedControl stage tone and fill', () => {
+  it('paints the stage trough/indicator and fills equal columns when fill is set', () => {
+    render(
+      <SegmentedControl
+        label="Scope"
+        value="title"
+        tone="stage"
+        fill
+        options={[
+          { value: 'title', label: 'This title' },
+          { value: 'all', label: 'All titles' },
+        ]}
+        onChange={vi.fn<(value: string) => void>()}
+      />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Scope' });
+    expect(group).toHaveClass('bg-glass-plate', 'flex', 'w-full');
+    expect(group).not.toHaveClass('bg-muted');
+    const title = screen.getByRole('radio', { name: 'This title' });
+    expect(title).toHaveClass(
+      'flex-1',
+      'text-stage-muted-foreground',
+      'data-[checked]:text-stage-selected-foreground',
+    );
+    const indicator = group.querySelector('[aria-hidden="true"]');
+    expect(indicator).toHaveClass('bg-stage-selected', 'text-stage-selected-foreground');
+    expect(indicator).not.toHaveClass('edge');
+  });
+});
+
+describe('RadioCard stage tone', () => {
+  it('renders a stage plate tile with the check radio and min-h-16', () => {
+    render(
+      <RadioGroup aria-label="Background" value="ink">
+        <RadioCard value="ink" tone="stage">
+          <span>Ink</span>
+        </RadioCard>
+        <RadioCard value="paper" tone="stage">
+          <span>Paper</span>
+        </RadioCard>
+      </RadioGroup>,
+    );
+    const label = screen.getByText('Ink').closest('label')!;
+    expect(label).toHaveClass(
+      'rounded-control',
+      'bg-glass-plate',
+      'min-h-16',
+      'has-data-checked:bg-stage-selected',
+    );
+    expect(screen.getByRole('radio', { name: 'Ink' })).toBeVisible();
+  });
+});
+
+describe('Separator stage tone', () => {
+  it('paints the glass edge instead of the hairline', () => {
+    render(<Separator tone="stage" />);
+    expect(screen.getByRole('separator')).toHaveClass('bg-glass-edge');
+    expect(screen.getByRole('separator')).not.toHaveClass('bg-border');
+  });
+});
+
+describe('SelectTrigger size', () => {
+  it('keeps the 40px default and offers a 36px sm trigger with the coarse 44px floor', async () => {
+    const user = userEvent.setup();
+    render(
+      <Select defaultValue="a" items={[{ value: 'a', label: 'Alpha' }]}>
+        <SelectTrigger aria-label="Small select" size="sm">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="a">Alpha</SelectItem>
+        </SelectContent>
+      </Select>,
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Small select' });
+    expect(trigger).toHaveClass('h-9', 'pointer-coarse:min-h-11');
+    await user.click(trigger);
+    expect(await screen.findByRole('listbox')).toBeVisible();
+  });
+});
+
+describe('CoverPlaceholder', () => {
+  it('is decorative, 2:3, token-painted and centred', () => {
+    const { container } = render(<CoverPlaceholder data-testid="cover" />);
+    const cover = screen.getByTestId('cover');
+    expect(cover).toHaveAttribute('aria-hidden', 'true');
+    expect(cover).toHaveClass('aspect-3/4', 'rounded-box', 'edge', 'bg-muted', 'texture-cover');
+    expect(container.querySelector('svg')).toHaveClass('size-8', 'text-muted-foreground');
+  });
+});
+
+describe('DialogFooter long labels', () => {
+  it('stacks with the primary on top on phones, wraps and shrinks items from sm', () => {
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogTitle>Upload library</DialogTitle>
+          <DialogDescription>
+            Transfer this long account email address: a.very.long.account.name@example-host.test
+          </DialogDescription>
+          <DialogFooter>
+            <button type="button">Keep local only</button>
+            <button type="button">Upload library with this extremely long account label</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>,
+    );
+    const footer = document.querySelector('[data-slot="dialog-footer"]')!;
+    expect(footer).toHaveClass(
+      'flex',
+      'shrink-0',
+      'flex-col-reverse',
+      'gap-2',
+      'contain-inline-size',
+      '*:min-w-0',
+      'sm:flex-row',
+      'sm:flex-wrap',
+      'sm:justify-end',
+    );
+  });
+});
+
+describe('OTPInput container query', () => {
+  it('sizes slots with the @xs container step and never wraps', () => {
+    const { container } = render(<OTPInput aria-label="Code" />);
+    const root = container.querySelector('[data-slot="otp-input"]')!;
+    expect(root).toHaveClass('@container', 'gap-1.5', '@xs:gap-2');
+    expect(root).not.toHaveClass('flex-wrap');
+    for (const slot of container.querySelectorAll('[data-slot="otp-input-slot"]')) {
+      expect(slot).toHaveClass('size-10', '@xs:size-11');
+    }
+  });
+});
+
+describe('Sheet structure', () => {
+  it('pads the header for the close button and exposes body/footer slots in fixed layout', () => {
+    render(
+      <Sheet defaultOpen>
+        <SheetContent side="right" layout="fixed">
+          <SheetHeader sticky>
+            <SheetTitle>Reader settings</SheetTitle>
+          </SheetHeader>
+          <SheetBody>Scrollable body</SheetBody>
+          <SheetFooter sticky>
+            <button type="button">Done</button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>,
+    );
+    const header = document.querySelector('[data-slot="sheet-header"]')!;
+    expect(header).toHaveClass('pr-14', 'sticky', 'top-0');
+    expect(
+      document.querySelector('[data-slot="sheet-content"]') ??
+        document.querySelector('[data-sheet-layout="fixed"]'),
+    ).toHaveClass('overflow-hidden');
+    expect(document.querySelector('[data-slot="sheet-body"]')).toHaveClass(
+      'min-h-0',
+      'flex-1',
+      'overflow-y-auto',
+    );
+    expect(document.querySelector('[data-slot="sheet-footer"]')).toHaveClass('sticky', 'bottom-0');
+  });
+});
+
+describe('Display fonts', () => {
+  it('maps every face to self-hosted fontsource assets and never a remote URL', () => {
+    for (const id of DISPLAY_FONT_IDS) {
+      for (const source of DISPLAY_FONT_SOURCES[id]) {
+        expect(source.startsWith('@fontsource')).toBe(true);
+        expect(source).not.toMatch(/https?:|fonts\.googleapis|cdn/i);
+      }
+    }
+    expect(DISPLAY_FONT_SOURCES['dela-gothic-one']).toEqual([
+      '@fontsource/dela-gothic-one/400.css',
+    ]);
+    expect(DISPLAY_FONT_SOURCES['shippori-mincho']).toEqual([
+      '@fontsource/shippori-mincho/600.css',
+      '@fontsource/shippori-mincho/800.css',
+    ]);
+    return expect(loadDisplayFont('inter')).resolves.toBeUndefined();
+  });
+});
+
+describe('ThemePet', () => {
+  const allScenes = [
+    'pet',
+    'error',
+    'crash',
+    'notfound',
+    'empty',
+    'noresults',
+    'invite',
+    'welcome',
+    'ready',
+  ] as const;
+  const allMoods = ['worried', 'dizzy', 'curious', 'content'] as const;
+
+  it.each(THEME_PET_IDS)('renders %s across every scene and mood with theme tokens only', (pet) => {
+    for (const scene of allScenes) {
+      for (const mood of allMoods) {
+        const { container, unmount } = render(
+          <ThemePet pet={pet} scene={scene} mood={mood} animated={false} />,
+        );
+        const svg = container.querySelector('svg')!;
+        expect(svg).toHaveAttribute('role', 'img');
+        expect(svg.getAttribute('aria-label')?.length ?? 0).toBeGreaterThan(4);
+        expect(svg.querySelector('.il-fig')).not.toBeNull();
+        // No raw hex/rgb colours anywhere in the rendered art; paint comes from token classes.
+        expect(svg.innerHTML).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(|oklch\(/i);
+        expect(svg.querySelector('.f-ink')).not.toBeNull();
+        expect(svg.querySelector('.s-ink')).not.toBeNull();
+        unmount();
+      }
+    }
+  });
+
+  it('picks the active theme pet and falls back to Sumi for classic/custom themes', () => {
+    expect(THEME_PET_BY_THEME['hanko-pop']).toBe('pon');
+    expect(THEME_PET_BY_THEME['mecha-draft']).toBe('kiko');
+    const { container } = render(<ThemePet themeId="classic-theme" scene="error" />);
+    expect(container.querySelector('svg')).toHaveAttribute('data-pet', 'sumi');
+    const { container: override } = render(<ThemePet themeId="hanko-pop" pet="momo" scene="pet" />);
+    expect(override.querySelector('svg')).toHaveAttribute('data-pet', 'momo');
+    cleanup();
+  });
+
+  it('is aria-hidden and role-less when decorative (onboarding)', () => {
+    const { container } = render(<ThemePet scene="welcome" decorative />);
+    const svg = container.querySelector('svg')!;
+    expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(svg).not.toHaveAttribute('role');
+    expect(svg).not.toHaveAttribute('aria-label');
+  });
+
+  it('exposes size, animation hooks and reduced-motion-safe still mode', () => {
+    const { container, rerender } = render(<ThemePet scene="error" size={380} />);
+    const svg = container.querySelector('svg')!;
+    expect(svg).toHaveAttribute('data-size', '380');
+    expect(svg).toHaveAttribute('data-motion', 'play');
+    expect(svg.querySelector('.il-eye')).not.toBeNull();
+    expect(svg.querySelector('.il-balloon')).not.toBeNull();
+    rerender(<ThemePet scene="error" animated={false} />);
+    expect(container.querySelector('svg')).toHaveAttribute('data-motion', 'still');
+  });
+
+  it('keeps the scene composition: pet on the left, props at x >= 180, no face overlap', () => {
+    const { container } = render(<ThemePet pet="sumi" scene="noresults" animated={false} />);
+    const svg = container.querySelector('svg')!;
+    // Pet transform translate(104 150) scale(0.88); its bounding box stays x 56..152.
+    const fig = svg.querySelector('.il-fig')!;
+    expect(fig.innerHTML).toContain('translate(104 150) scale(0.88)');
+    // Props (panels) start at x 182/186, leaving >= 24px gap from the pet's right edge (152*?).
+    const rects = [...svg.querySelectorAll('.il-panel rect')].map((node) =>
+      Number(node.getAttribute('x')),
+    );
+    expect(Math.min(...rects)).toBeGreaterThanOrEqual(180);
+    expect(svg.innerHTML).toContain('stroke="var(--foreground)"');
+    // The magnifier sits above the eye line (eyes near y=0 in pet units).
+    const magnifierLens = [...svg.querySelectorAll('.il-fig circle')].find(
+      (node) => Number(node.getAttribute('cy')) < -30,
+    );
+    expect(magnifierLens).toBeDefined();
+    expect(Number(magnifierLens!.getAttribute('cx'))).toBeCloseTo(50);
+  });
+});
+
+describe('ActionBar reserveNav', () => {
+  it('drops the bottom-nav spacer while keeping the safe-inset spacer', () => {
+    const { rerender } = render(
+      <ActionBar label="Step actions" reserveNav={false}>
+        <ActionBarGroup label="Step">
+          <ActionBarButton>Next</ActionBarButton>
+        </ActionBarGroup>
+      </ActionBar>,
+    );
+    expect(document.querySelector('.safe-area-bottom')).not.toBeNull();
+    expect(document.querySelector('.safe-area-bottom > .h-14')).toBeNull();
+    rerender(
+      <ActionBar label="Step actions">
+        <ActionBarGroup label="Step">
+          <ActionBarButton>Next</ActionBarButton>
+        </ActionBarGroup>
+      </ActionBar>,
+    );
+    expect(document.querySelector('.safe-area-bottom > .h-14')).not.toBeNull();
+  });
+});
+
+describe('Popup presence side direction', () => {
+  it('keeps the lightweight opacity + small translate with side-aware entry and no zoom', () => {
+    expect(POPUP_PRESENCE).toContain('data-open:fade-in-0');
+    expect(POPUP_PRESENCE).toContain('data-open:duration-popup-in');
+    expect(POPUP_PRESENCE).toContain('data-closed:duration-popup-out');
+    expect(POPUP_PRESENCE).toContain('data-[side=bottom]:slide-in-from-top-1');
+    expect(POPUP_PRESENCE).toContain('data-[side=top]:slide-in-from-bottom-1');
+    expect(POPUP_PRESENCE).toContain('data-[side=left]:slide-in-from-right-1');
+    expect(POPUP_PRESENCE).toContain('data-[side=right]:slide-in-from-left-1');
+    expect(POPUP_PRESENCE).not.toContain('zoom-in');
+    expect(POPUP_PRESENCE).not.toContain('zoom-out');
+    expect(POPUP_PRESENCE).toContain('motion-reduce:data-open:animate-none');
+  });
+});

@@ -52,8 +52,16 @@ async function setDarkMode(page: Page): Promise<void> {
   await waitForPingQuiet(page);
 }
 
+async function selectTheme(page: Page, name: string): Promise<void> {
+  await page.goto('/theme');
+  const select = page.getByRole('button', { name: `Select ${name} theme` });
+  await expect(select).toBeVisible({ timeout: 30_000 });
+  await select.click();
+  await waitForPingQuiet(page);
+}
+
 for (const themeName of ['light', 'dark'] as const) {
-  test(`Given the ${themeName} detail page, Then the cover glow, elevated cover, primary action and solid panels render`, async ({
+  test(`Given the ${themeName} detail page, Then flat themes hide the cover glow, frosted themes show it, and cover/actions/panels render`, async ({
     page,
     quickOnboarding,
     mockMangaDex,
@@ -70,24 +78,21 @@ for (const themeName of ['light', 'dark'] as const) {
       await setDarkMode(page);
       await page.goto(MANGA_PATH);
       await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     }
 
-    // §2.3 — the cover glow renders once, behind the header, decorative and clipped.
+    // The default theme (Hanko Pop) is flat/opaque: the glow element stays in the DOM
+    // behind the header, but the theme flag hides it with `display: none`.
+    const root = page.locator('html');
+    await expect(root).toHaveAttribute('data-theme-cover-glow', 'off');
     const glow = page.locator('[data-cover-glow]');
-    await expect(glow).toBeVisible({ timeout: 20_000 });
+    await expect(glow).toHaveCount(1);
+    await expect(glow).toBeHidden();
+    await expect(glow).toHaveCSS('display', 'none');
     await expect(glow).toHaveAttribute('aria-hidden', 'true');
     await expect(glow).toHaveCSS('pointer-events', 'none');
     await expect(glow).toHaveCSS('overflow', 'hidden');
-    const glowImage = glow.locator('img.cover-glow');
-    await expect(glowImage).toHaveCount(1);
-    const glowStyle = await glowImage.evaluate((element) => {
-      const styles = getComputedStyle(element);
-      return { filter: styles.filter, opacity: styles.opacity, objectFit: styles.objectFit };
-    });
-    expect(glowStyle.filter).toContain('blur(70px)');
-    expect(glowStyle.filter).toContain('saturate');
-    expect(glowStyle.opacity).toBe('0.55');
-    expect(glowStyle.objectFit).toBe('cover');
+    await expect(glow.locator('img.cover-glow')).toHaveCount(1);
 
     // §2.2/§2.4 — the cover reads as a lifted object with the specular inset ring.
     const cover = page.locator('[data-detail-cover]');
@@ -145,6 +150,29 @@ for (const themeName of ['light', 'dark'] as const) {
     );
     expect(contrast(panelTextColor, theme.card)).toBeGreaterThanOrEqual(4.5);
 
+    // A frosted theme (Sumi Glass) shows the glow, in both light and dark.
+    await selectTheme(page, 'Sumi Glass');
+    await expect(root).toHaveAttribute('data-theme-cover-glow', 'on');
+    if (themeName === 'dark') await expect(root).toHaveClass(/\bdark\b/);
+    await page.goto(MANGA_PATH);
+    await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
+    await expect(root).toHaveAttribute('data-theme-cover-glow', 'on');
+    await expect(glow).toHaveCount(1);
+    await expect(glow).toBeVisible({ timeout: 20_000 });
+    await expect(glow).toHaveAttribute('aria-hidden', 'true');
+    await expect(glow).toHaveCSS('pointer-events', 'none');
+    await expect(glow).toHaveCSS('overflow', 'hidden');
+    const glowImage = glow.locator('img.cover-glow');
+    await expect(glowImage).toHaveCount(1);
+    const glowStyle = await glowImage.evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return { filter: styles.filter, opacity: styles.opacity, objectFit: styles.objectFit };
+    });
+    expect(glowStyle.filter).toContain('blur(70px)');
+    expect(glowStyle.filter).toContain('saturate');
+    expect(glowStyle.opacity).toBe('0.55');
+    expect(glowStyle.objectFit).toBe('cover');
+
     // §2.5 — the glow resolves away with the wash under the low-end and reduced profiles.
     await page.evaluate(() => {
       document.documentElement.dataset.glass = 'cheap';
@@ -162,6 +190,20 @@ for (const themeName of ['light', 'dark'] as const) {
       delete document.documentElement.dataset.transparency;
     });
     await expect(glow).toBeVisible();
+
+    // prefers-reduced-transparency hides only the glow element; <html> stays visible.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    await expect(page.locator('html')).toBeVisible();
+    await expect(glow).toBeHidden();
+    await cdp.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-transparency', value: 'no-preference' }],
+    });
+    await expect(page.locator('html')).toBeVisible();
+    await expect(glow).toBeVisible();
+    await cdp.detach();
 
     if (process.env.DESIGN_DETAIL_SCREENSHOTS) {
       await page.screenshot({ path: testInfo.outputPath(`detail-${themeName}-1440.png`) });

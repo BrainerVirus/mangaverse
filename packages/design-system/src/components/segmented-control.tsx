@@ -24,21 +24,31 @@ export interface SegmentedControlProps<T extends string> {
   readOnly?: boolean;
   /** Which way the options run; arrow keys on both axes move between them either way. */
   orientation?: 'horizontal' | 'vertical';
+  /** `stage` paints the reader-stage tones (glass plate trough, stage-selected indicator). */
+  tone?: 'default' | 'stage';
+  /** Full width with equal columns (the trough spans its container). */
+  fill?: boolean;
   className?: string;
 }
 
 // m3: the pill glides by transform only (`translate`, standard 220ms on `ease-ink-out`); its size
 // swaps to the new option's at once (DESIGN.md §5: never animate width or height; a `scale` would
 // stretch the theme's edge and radius).
-const INDICATOR =
+const INDICATOR_BASE =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform only; there is no token for that property list.
-  'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) rounded-btn edge bg-surface-raised shadow-sm transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+  'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) rounded-btn transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+
+const INDICATOR = cn(INDICATOR_BASE, 'edge bg-surface-raised shadow-sm');
+const STAGE_INDICATOR = cn(INDICATOR_BASE, 'bg-stage-selected text-stage-selected-foreground');
 
 const ITEM = cn(
   buttonVariants.ghost,
   buttonSizes.sm,
   'relative z-10 text-muted-foreground hover:text-foreground data-[checked]:text-foreground data-[checked]:hover:bg-transparent data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
 );
+
+const STAGE_ITEM =
+  'text-stage-muted-foreground hover:text-stage-foreground data-[checked]:text-stage-selected-foreground focus-visible:ring-stage-selected focus-visible:ring-offset-0';
 
 /**
  * A tonal single-select group: one pill trough, one radio per option, and a raised
@@ -54,8 +64,11 @@ export function SegmentedControl<T extends string>({
   disabled = false,
   readOnly = false,
   orientation = 'horizontal',
+  tone = 'default',
+  fill = false,
   className,
 }: SegmentedControlProps<T>) {
+  const stage = tone === 'stage';
   return (
     <UiSdkSegmentedControl<T>
       aria-label={label}
@@ -67,17 +80,19 @@ export function SegmentedControl<T extends string>({
       readOnly={readOnly}
       orientation={orientation}
       className={cn(
-        'relative isolate inline-flex gap-0.5 rounded-badge bg-muted p-0.5 data-[orientation=vertical]:flex-col',
+        'relative isolate gap-0.5 rounded-badge p-0.5 data-[orientation=vertical]:flex-col',
+        fill ? 'flex w-full' : 'inline-flex',
+        stage ? 'bg-glass-plate' : 'bg-muted',
         className,
       )}
     >
-      <UiSdkSegmentedControlIndicator aria-hidden className={INDICATOR} />
+      <UiSdkSegmentedControlIndicator aria-hidden className={stage ? STAGE_INDICATOR : INDICATOR} />
       {options.map((option) => (
         <UiSdkSegmentedControlItem
           key={option.value}
           value={option.value}
           aria-label={option.label}
-          className={ITEM}
+          className={cn(ITEM, stage && STAGE_ITEM, fill && 'min-w-0 flex-1')}
         >
           {option.icon ?? option.label}
         </UiSdkSegmentedControlItem>

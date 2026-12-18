@@ -48,6 +48,8 @@ interface ActionBarProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'ari
    * navigation and the safe inset; `bottom-docked` spans the width with only a top edge.
    */
   placement?: ActionBarPlacement;
+  /** Reserve the phone bottom navigation height (default true); chromeless layouts pass false. */
+  reserveNav?: boolean;
 }
 
 /**
@@ -56,7 +58,18 @@ interface ActionBarProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'ari
  * GSAP owns its `transform`, `opacity` and `visibility`; no CSS transition touches them.
  */
 const ActionBar = React.forwardRef<HTMLDivElement, ActionBarProps>(
-  ({ label, open = true, placement = 'bottom-floating', className, children, ...props }, ref) => {
+  (
+    {
+      label,
+      open = true,
+      placement = 'bottom-floating',
+      reserveNav = true,
+      className,
+      children,
+      ...props
+    },
+    ref,
+  ) => {
     const bar = React.useRef<HTMLDivElement | null>(null);
     const placed = React.useRef(false);
     const reducedMotion = useReducedMotion();
@@ -113,7 +126,7 @@ const ActionBar = React.forwardRef<HTMLDivElement, ActionBarProps>(
         {/* The reserve below the bar: the phone bottom navigation (below `md`, as the shell
             draws it) and the safe inset. */}
         <div aria-hidden="true" className="safe-area-bottom">
-          <div className="h-14 md:hidden" />
+          {reserveNav ? <div className="h-14 md:hidden" /> : null}
         </div>
       </section>
     );

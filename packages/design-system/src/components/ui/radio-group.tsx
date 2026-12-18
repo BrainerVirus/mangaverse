@@ -28,6 +28,8 @@ interface RadioProps extends Omit<UiSdkRadioProps, 'children' | 'className'> {
   /** `dot` (default) scales a dot in; `check` fills the ring and stamps a check glyph, the
    * `RadioCard` cue that never relies on colour alone (DESIGN.md §3.5). */
   indicator?: 'dot' | 'check';
+  /** `stage` paints the reader-stage plate tones. */
+  tone?: 'default' | 'stage';
 }
 
 // Drawn at 20px; a coarse pointer gets its 44px target from the invisible `after` layer rather
@@ -37,6 +39,9 @@ interface RadioProps extends Omit<UiSdkRadioProps, 'children' | 'className'> {
 const radioClassName =
   'peer relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full edge bg-surface transition-colors after:absolute after:-inset-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none pointer-coarse:min-h-0 pointer-coarse:min-w-0 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-readonly:cursor-default';
 
+const stageRadioClassName =
+  'border-stage-muted-foreground bg-glass-plate focus-visible:ring-stage-selected focus-visible:ring-offset-0';
+
 const indicatorClassName =
   'block size-2.5 rounded-full border border-edge bg-primary transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
@@ -45,9 +50,12 @@ const checkIndicatorClassName =
   'flex size-full items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-micro ease-stamp motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
 /** A radio drawn as a ring with a dot; wrap it and its text in a `<label>` to name it. */
-function Radio({ className, indicator = 'dot', ...props }: RadioProps) {
+function Radio({ className, indicator = 'dot', tone = 'default', ...props }: RadioProps) {
   return (
-    <UiSdkRadio {...props} className={cn(radioClassName, className)}>
+    <UiSdkRadio
+      {...props}
+      className={cn(radioClassName, tone === 'stage' && stageRadioClassName, className)}
+    >
       {indicator === 'check' ? (
         <RadioIndicator className={checkIndicatorClassName}>
           {/* lucide's `check` path, inline so the registry item keeps no icon dependency. */}
@@ -75,6 +83,8 @@ interface RadioCardProps {
   value: string;
   disabled?: boolean;
   className?: string;
+  /** `stage` paints the reader-stage glass plate tiles (min-h-16, icon + label). */
+  tone?: 'default' | 'stage';
   /** The card's title and description; they name the radio. */
   children: React.ReactNode;
 }
@@ -86,16 +96,24 @@ interface RadioCardProps {
  * offset up; checked takes the soft primary fill, the raised offset and a check glyph in the
  * radio, so selection never rests on colour alone. Shadow steps swap instantly.
  */
-function RadioCard({ value, disabled, className, children }: RadioCardProps) {
+function RadioCard({ value, disabled, className, tone = 'default', children }: RadioCardProps) {
+  const stage = tone === 'stage';
   return (
     <label
       className={cn(
         'flex cursor-pointer items-center gap-3 rounded-box edge bg-card p-4 text-card-foreground shadow-sm transition-colors duration-quick ease-ink-out motion-reduce:transition-none pointer-coarse:min-h-11 not-has-data-disabled:pointer-fine:hover:shadow-md has-data-checked:bg-primary-soft has-data-checked:text-foreground has-data-checked:shadow-md has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
+        stage &&
+          'min-h-16 rounded-control border-0 bg-glass-plate text-stage-foreground shadow-none hover:bg-glass-plate has-data-checked:bg-stage-selected has-data-checked:text-stage-selected-foreground has-data-checked:shadow-none has-focus-visible:ring-stage-selected has-focus-visible:ring-offset-0 pointer-coarse:min-h-16 [&_svg]:size-5',
         className,
       )}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">{children}</span>
-      <Radio value={value} indicator="check" {...(disabled !== undefined ? { disabled } : {})} />
+      <Radio
+        value={value}
+        indicator="check"
+        {...(stage ? { tone: 'stage' } : {})}
+        {...(disabled !== undefined ? { disabled } : {})}
+      />
     </label>
   );
 }

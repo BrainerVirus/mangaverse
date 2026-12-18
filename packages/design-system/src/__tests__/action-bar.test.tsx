@@ -169,3 +169,26 @@ describeMotionModes('ActionBar presence (proposal m15)', (mode) => {
     expect(bar().style.visibility).toBe('hidden');
   });
 });
+
+describe('ActionBar reserveNav', () => {
+  it('reserves the phone bottom-nav height by default and drops it when reserveNav is false', () => {
+    const { rerender } = render(
+      <ActionBar label="Selection actions">
+        <ActionBarGroup label="Selection">
+          <ActionBarButton>Share</ActionBarButton>
+        </ActionBarGroup>
+      </ActionBar>,
+    );
+    expect(document.querySelector('.safe-area-bottom > .h-14')).not.toBeNull();
+
+    rerender(
+      <ActionBar label="Selection actions" reserveNav={false}>
+        <ActionBarGroup label="Selection">
+          <ActionBarButton>Share</ActionBarButton>
+        </ActionBarGroup>
+      </ActionBar>,
+    );
+    expect(document.querySelector('.safe-area-bottom')).not.toBeNull();
+    expect(document.querySelector('.safe-area-bottom > .h-14')).toBeNull();
+  });
+});

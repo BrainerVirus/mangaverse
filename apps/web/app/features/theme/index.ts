@@ -45,12 +45,19 @@ export {
 export { fetchThemeSettings, fetchThemeSettingsWithDefaults } from './fetch-theme-settings.js';
 export { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from './preview.js';
 export {
+  DEFAULT_DISPLAY_FONT,
   DEFAULT_THEME_ID,
+  DEFAULT_THEME_PET,
   getThemePreset,
   isThemePresetId,
+  resolveThemeCoverGlow,
+  resolveThemeDisplayFont,
+  resolveThemePresetPet,
   THEME_PRESET_IDS,
   THEME_PRESETS,
   type ThemeColorTokens,
+  type ThemeDisplayFont,
+  type ThemeDisplayFontId,
   type ThemePresetDefinition,
   type ThemePresetId,
 } from './presets.js';
@@ -59,6 +66,7 @@ export {
   readSystemPrefersDark,
   resolveEffectiveDark,
   resolveThemeAppearance,
+  resolveThemePet,
   resolveThemeTokens,
 } from './resolve-theme.js';
 export { saveThemeSettings } from './save-theme-settings.js';

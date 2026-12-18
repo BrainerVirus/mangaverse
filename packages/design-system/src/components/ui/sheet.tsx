@@ -318,12 +318,18 @@ interface SheetContentProps extends Omit<
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** The close button's accessible name; "Close" by default. */
   closeLabel?: string;
+  /**
+   * `scroll` (default) scrolls the whole panel as before. `fixed` keeps a sticky
+   * header/footer in view while `SheetBody` scrolls between them (reader settings).
+   */
+  layout?: 'scroll' | 'fixed';
 }
 
 /** Whether the sheet panel paints the reader stage tier (§7.6). */
 const SheetReaderContext = React.createContext(false);
 
 const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
+  // react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- one sheet panel supports scroll/fixed layout, stage/glass/default surfaces and the close button; the branch count is presentational, not logic to split.
   (
     {
       className,
@@ -333,17 +339,21 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       onCloseAutoFocus,
       onEscapeKeyDown,
       closeLabel = 'Close',
+      layout = 'scroll',
       ...props
     },
     ref,
   ) => {
+    const fixed = layout === 'fixed';
     return (
       <>
         <SheetOverlay />
         <BehaviorSheetPopup
           ref={ref}
+          data-sheet-layout={layout}
           className={cn(
-            'fixed z-50 flex flex-col overflow-y-auto bg-transparent p-0 shadow-none',
+            'fixed z-50 flex flex-col bg-transparent p-0 shadow-none',
+            fixed ? 'max-h-svh overflow-hidden' : 'overflow-y-auto',
             'data-open:animate-in data-closed:animate-out',
             'data-open:duration-300 data-closed:duration-200 data-closed:fill-mode-forwards',
             'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
@@ -371,7 +381,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
               padding="md"
               edge={false}
               className={cn(
-                'min-h-full w-full shrink-0 rounded-none',
+                'w-full shrink-0 rounded-none',
+                fixed ? 'flex min-h-0 flex-1 flex-col' : 'min-h-full',
                 sideEdges[side],
                 surface === 'reader' && 'text-stage-foreground',
               )}
@@ -385,7 +396,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
               padding="md"
               edge={false}
               className={cn(
-                'flex min-h-full w-full shrink-0 flex-col gap-4',
+                'flex w-full shrink-0 flex-col gap-4',
+                fixed ? 'min-h-0 flex-1' : 'min-h-full',
                 sideGlassRadii[side],
                 sideEdges[side],
               )}
@@ -417,12 +429,67 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
 );
 SheetContent.displayName = 'SheetContent';
 
-const SheetHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('flex flex-col gap-1.5', className)} {...props} />
+interface SheetHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Keeps the header pinned at the top while the sheet scrolls. */
+  sticky?: boolean;
+}
+
+const SheetHeader = React.forwardRef<HTMLDivElement, SheetHeaderProps>(
+  ({ className, sticky = false, ...props }, ref) => (
+    <div
+      ref={ref}
+      data-slot="sheet-header"
+      className={cn(
+        'flex shrink-0 flex-col gap-1.5 pr-14',
+        sticky && 'sticky top-0 z-10 bg-glass-thick',
+        className,
+      )}
+      {...props}
+    />
   ),
 );
 SheetHeader.displayName = 'SheetHeader';
+
+/**
+ * The explicit scrolling body slot: takes the height the sticky header and footer leave
+ * and scrolls on its own inside a `SheetContent layout="fixed"`.
+ */
+const SheetBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
+  ({ className, ...props }, ref) => (
+    <div
+      ref={ref}
+      data-slot="sheet-body"
+      className={cn(
+        'min-h-0 flex-1 overflow-y-auto overscroll-contain px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+SheetBody.displayName = 'SheetBody';
+
+interface SheetFooterProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Keeps the footer pinned at the bottom while the sheet scrolls. */
+  sticky?: boolean;
+}
+
+/** The sheet actions: stacks with the primary action on top on phones, inline from `sm`. */
+const SheetFooter = React.forwardRef<HTMLDivElement, SheetFooterProps>(
+  ({ className, sticky = false, ...props }, ref) => (
+    <div
+      ref={ref}
+      data-slot="sheet-footer"
+      className={cn(
+        'flex shrink-0 flex-col-reverse gap-2 *:min-w-0 sm:flex-row sm:flex-wrap sm:justify-end',
+        sticky && 'sticky bottom-0 z-10 bg-glass-thick pt-2',
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+SheetFooter.displayName = 'SheetFooter';
 
 const SheetTitle = React.forwardRef<HTMLHeadingElement, Omit<BehaviorSheetTitleProps, 'ref'>>(
   ({ className, ...props }, ref) => (
@@ -450,4 +517,4 @@ const SheetDescription = React.forwardRef<
 });
 SheetDescription.displayName = 'SheetDescription';
 
-export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription };
+export { Sheet, SheetContent, SheetHeader, SheetBody, SheetFooter, SheetTitle, SheetDescription };

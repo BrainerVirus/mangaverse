@@ -26,8 +26,13 @@ describe('OTPInput', () => {
     expect(input).toHaveAttribute('inputmode', 'numeric');
     expect(input).toHaveAttribute('maxlength', '6');
     expect(slots(container)).toHaveLength(6);
-    // 44px targets on every slot.
-    for (const slot of slots(container)) expect(slot).toHaveClass('size-11');
+    // Container-query sized: 40px compact slots, 44px from the @xs container step.
+    for (const slot of slots(container)) expect(slot).toHaveClass('size-10', '@xs:size-11');
+    expect(container.querySelector('[data-slot="otp-input"]')).toHaveClass(
+      '@container',
+      'gap-1.5',
+      '@xs:gap-2',
+    );
   });
 
   it('draws each slot with the shared field surface, not the quiet hairline', () => {

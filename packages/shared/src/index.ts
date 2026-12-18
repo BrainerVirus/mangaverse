@@ -26,6 +26,7 @@ export * from './reading-recap.js';
 export * from './release-events.js';
 export * from './extension-install.js';
 export * from './backup.js';
+export * from './theme-pet.js';
 export * from './redact.js';
 export * from './sync-contract.js';
 export * from './sync/index.js';

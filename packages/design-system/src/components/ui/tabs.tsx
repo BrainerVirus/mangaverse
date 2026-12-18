@@ -25,6 +25,10 @@ type DivProps = Omit<
   'defaultValue' | 'onChange' | 'className' | 'style' | 'children'
 >;
 
+type TabsVariant = 'pill' | 'line';
+
+const TabsVariantContext = React.createContext<TabsVariant>('pill');
+
 interface BehaviorTabsProps extends DivProps {
   readonly value?: string | null | undefined;
   readonly defaultValue?: string | null | undefined;
@@ -247,18 +251,23 @@ function findActivateOnFocus(node: React.ReactNode): boolean | undefined {
   return found;
 }
 
-type TabsProps = Omit<BehaviorTabsProps, 'activation' | 'ref'>;
+type TabsProps = Omit<BehaviorTabsProps, 'activation' | 'ref'> & {
+  /** `pill` (default) is the tonal sliding pill; `line` is the trackless underline tabs. */
+  variant?: TabsVariant;
+};
 
 /** The tabs root; supply `defaultValue` or controlled `value` as needed. */
-const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(({ children, ...props }, ref) => (
-  <BehaviorTabs
-    ref={ref}
-    activation={findActivateOnFocus(children) === false ? 'manual' : 'automatic'}
-    {...props}
-  >
-    {children}
-  </BehaviorTabs>
-));
+const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
+  ({ children, variant = 'pill', ...props }, ref) => (
+    <BehaviorTabs
+      ref={ref}
+      activation={findActivateOnFocus(children) === false ? 'manual' : 'automatic'}
+      {...props}
+    >
+      <TabsVariantContext value={variant}>{children}</TabsVariantContext>
+    </BehaviorTabs>
+  ),
+);
 Tabs.displayName = 'Tabs';
 
 // m3: the pill glides by transform only (`translate`, standard 220ms on `ease-ink-out`). Its width
@@ -269,6 +278,14 @@ const INDICATOR =
   'pointer-events-none absolute inset-y-1 left-0 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-control edge bg-surface-raised shadow-sm transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const LIST = 'relative h-10 items-center rounded-control bg-muted p-1 text-muted-foreground';
+
+// Redesign foundation: trackless line tabs (manga detail sections).
+const LINE_LIST =
+  'relative flex h-11 items-center gap-6 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground';
+
+const LINE_INDICATOR =
+  // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform only; there is no token for that property list.
+  'pointer-events-none absolute bottom-0 left-0 h-0.75 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-badge bg-foreground transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const OVERFLOW_BUTTON = cn(buttonVariants.ghost, buttonSizes.sm, 'shrink-0');
 
@@ -447,7 +464,12 @@ const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
     },
     ref,
   ) =>
-    overflow === 'scroll' ? (
+    React.use(TabsVariantContext) === 'line' ? (
+      <BehaviorTabsList ref={ref} className={cn(LINE_LIST, className)} {...props}>
+        {children}
+        <BehaviorTabsIndicator className={LINE_INDICATOR} />
+      </BehaviorTabsList>
+    ) : overflow === 'scroll' ? (
       <ScrollTabsList
         listRef={ref}
         className={className}
@@ -475,16 +497,21 @@ const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
 TabsList.displayName = 'TabsList';
 
 const TabsTrigger = React.forwardRef<HTMLButtonElement, Omit<BehaviorTabsTabProps, 'ref'>>(
-  ({ className, ...props }, ref) => (
-    <BehaviorTabsTab
-      ref={ref}
-      className={cn(
-        'relative z-10 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-control px-3 py-1.5 type-label pointer-coarse:min-w-11 ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[selected]:text-foreground',
-        className,
-      )}
-      {...props}
-    />
-  ),
+  ({ className, ...props }, ref) => {
+    const variant = React.use(TabsVariantContext);
+    return (
+      <BehaviorTabsTab
+        ref={ref}
+        className={cn(
+          'relative z-10 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-control px-3 py-1.5 type-label pointer-coarse:min-w-11 ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[selected]:text-foreground',
+          variant === 'line' &&
+            'rounded-none px-0 py-3 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 data-[selected]:text-foreground',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 TabsTrigger.displayName = 'TabsTrigger';
 
