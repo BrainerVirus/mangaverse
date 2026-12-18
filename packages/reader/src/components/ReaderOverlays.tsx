@@ -2,6 +2,7 @@ import { useRef, type ReactNode, type RefObject } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   Button,
+  cn,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -19,6 +20,7 @@ import {
 } from '../ui/reader-chrome.js';
 import type { KeyboardShortcut, ReaderSettings } from '@app/shared';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
+import type { ReaderStatusMessage } from './use-reader-status.js';
 import {
   ReaderDiagnosticsPanel,
   ReaderSettingsSheet,
@@ -85,7 +87,7 @@ export interface ReaderOverlaysProps {
   readonly settings: ReaderSettings;
   readonly globalSettings: ReaderSettings | undefined;
   readonly moreSettingsLink: ReactNode;
-  readonly status: string | null;
+  readonly status: ReaderStatusMessage | null;
   readonly chapterEndOpen: boolean;
   readonly chapterActionsOpen: boolean;
   readonly shortcutsOpen: boolean;
@@ -210,7 +212,7 @@ export function ReaderOverlays({
         onOpenChange={onShortcutsOpenChange}
         labels={copy}
       />
-      <ReaderStatus message={status} />
+      <ReaderStatus status={status} reservePhoneChrome={visible && phoneLayout} />
       <ChapterActions
         open={chapterActionsOpen}
         trigger={chapterActionsButtonRef}
@@ -343,23 +345,45 @@ function HiddenReaderExit({
   );
 }
 
-/** Chapter action feedback; the reading surface stays where it is. */
-function ReaderStatus({ message }: { message: string | null }) {
-  if (message === null) return null;
+/**
+ * Transient reader feedback; the reading surface stays where it is. The live
+ * region is always mounted so a message is announced when it arrives and the
+ * pill sits above the phone chrome band while that chrome is showing.
+ */
+function ReaderStatus({
+  status,
+  reservePhoneChrome,
+}: {
+  readonly status: ReaderStatusMessage | null;
+  readonly reservePhoneChrome: boolean;
+}) {
   return (
     <output
       data-testid="reader-status"
-      className="dark pointer-events-none fixed inset-x-0 bottom-12 z-50 mx-auto block w-fit"
+      aria-live="polite"
+      className={cn(
+        'dark pointer-events-none fixed inset-x-0 z-50 mx-auto block w-fit',
+        reservePhoneChrome ? 'safe-area-bottom bottom-32' : 'bottom-12',
+      )}
     >
-      <div className="relative isolate overflow-hidden rounded-full">
-        <GlassSurface
-          level="stage"
-          tone="reader"
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-        />
-        <span className="relative block px-3 py-1 text-xs text-white">{message}</span>
-      </div>
+      {status === null ? null : (
+        <div
+          key={status.id}
+          data-testid="reader-status-pill"
+          data-tone={status.tone}
+          className="relative isolate overflow-hidden rounded-full"
+        >
+          <GlassSurface
+            level="stage"
+            tone="reader"
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+          />
+          <span className="relative block px-3 py-1 type-meta text-stage-foreground">
+            {status.message}
+          </span>
+        </div>
+      )}
     </output>
   );
 }
