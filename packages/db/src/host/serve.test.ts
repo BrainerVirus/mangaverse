@@ -19,6 +19,7 @@ import {
 } from '../routed.gen.js';
 import { NATIVE_PRAGMAS, openNativeDatabase } from './open-native.js';
 import { createDataHost, type DataHost } from './serve.js';
+import { PROCEDURE_INPUTS } from './procedures.js';
 
 interface Connected {
   readonly host: DataHost;
@@ -199,6 +200,26 @@ describe('data host', () => {
     expect(valid).toEqual([]);
     const page = await client.handle.call('listLibraryEntryPage', [{ predicate: base, limit: 10 }]);
     expect(page).toEqual({ items: [], total: 0 });
+  });
+
+  it('reports a shared-grammar predicate issue at its single clean field path', () => {
+    const parsed = PROCEDURE_INPUTS.listLibraryEntries.safeParse([
+      {
+        predicate: {
+          version: 2,
+          match: 'all',
+          rules: [{ field: 'progress', op: 'gte', value: 101 }],
+        },
+      },
+    ]);
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(parsed.error.issues.map((issue) => issue.path)).toEqual([
+      [0, 'predicate', 'rules', 0, 'value'],
+    ]);
+    expect(parsed.error.issues[0]?.message).toBe(
+      'Smart shelf progress value must be a whole number from 0 to 100.',
+    );
   });
 
   it('validates decoded page sizes before they reach chapter_pages', async () => {

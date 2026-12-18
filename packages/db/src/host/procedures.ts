@@ -112,12 +112,14 @@ const libraryShelfPredicate = z
     const result = validateLibraryShelfPredicate(value);
     if (result.ok) return;
     const detailPath = result.error.details?.['path'];
+    // The shared validator roots its path at `predicate`; this issue already sits on the
+    // predicate property, so drop the shared root instead of repeating `predicate`.
+    const segments = typeof detailPath === 'string' ? detailPath.split('.') : [];
+    if (segments[0] === 'predicate') segments.shift();
     const path =
-      typeof detailPath === 'string'
-        ? detailPath
-            .split('.')
-            .map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment))
-        : undefined;
+      segments.length === 0
+        ? undefined
+        : segments.map((segment) => (/^\d+$/.test(segment) ? Number(segment) : segment));
     ctx.addIssue({
       code: 'custom',
       message: result.error.message,
