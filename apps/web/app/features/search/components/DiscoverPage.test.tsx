@@ -14,6 +14,7 @@ import {
   type NetworkCause,
 } from '@app/shared';
 import { DiscoverPage } from './DiscoverPage.js';
+import { DISCOVER_PREVIEW_SIZE, DISCOVER_SECTION_PAGE_SIZE } from '../discover-sizes.js';
 
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => {};
@@ -198,7 +199,64 @@ describe('Discover page composition', () => {
     });
     const section = screen.getByRole('region', { name: 'Latest' });
     expect(section.querySelector('[data-rail]')).not.toBeNull();
-    expect(section.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(4);
+    // One slot per title the preview asks for, so the loaded rail lands in the same slots.
+    expect(section.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(DISCOVER_PREVIEW_SIZE);
+  });
+
+  it('Given a loaded preview, Then its rail holds as many slots as its loading skeleton did', () => {
+    const results = Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => ({
+      ...MANGA,
+      id: toMangaId(`${MANGA.id}-${index}`),
+      canonicalTitle: `Title ${index}`,
+    }));
+    const { rerender } = renderPage({
+      data: pageData([{ id: 'latest', title: 'Latest', status: 'loading', results: [] }]),
+    });
+    const skeletonSlots = screen
+      .getByRole('region', { name: 'Latest' })
+      .querySelectorAll('[data-slot="rail-item"]').length;
+    rerender(
+      <DiscoverPage
+        data={pageData([{ id: 'latest', title: 'Latest', status: 'ok', results }])}
+        selectedProviderId="p"
+        expandedSection={null}
+        isLoading={false}
+        onSelectProvider={() => {}}
+        onOpenManga={() => {}}
+        onSeeAllSection={() => {}}
+        onBackFromSection={() => {}}
+      />,
+    );
+    const loadedSlots = screen
+      .getByRole('region', { name: 'Latest' })
+      .querySelectorAll('[data-slot="rail-item"]').length;
+    expect(loadedSlots).toBe(DISCOVER_PREVIEW_SIZE);
+    expect(skeletonSlots).toBe(loadedSlots);
+  });
+
+  it('Given the feed is loading, Then every section rail skeleton holds a full preview of slots', () => {
+    const { container } = renderPage({ data: undefined, isLoading: true });
+    const loading = container.querySelector('[data-discover-loading]');
+    const rails = loading?.querySelectorAll('[data-rail]') ?? [];
+    expect(rails.length).toBeGreaterThan(0);
+    for (const rail of rails) {
+      expect(rail.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(DISCOVER_PREVIEW_SIZE);
+    }
+  });
+
+  it('Given an expanded section loading its first page, Then the grid skeleton holds one page', () => {
+    const { container } = renderPage({
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [],
+        isLoading: true,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      },
+    });
+    // One cover cell per title of the first page.
+    expect(container.querySelectorAll('.texture-cover')).toHaveLength(DISCOVER_SECTION_PAGE_SIZE);
   });
 });
 

@@ -7,13 +7,15 @@ import type { PlatformCapabilities } from '@app/platform';
 // 'self' covers it under the desktop CSP.
 import interFontUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
 import { ShellProviders } from '../components/ShellProviders.js';
-import { readLocaleServer, readOnboardingCookieServer } from '../lib/onboarding-cookie-fn.js';
+import { RootErrorPage } from '../components/StatusPages.js';
+import { loadRootHints } from '../lib/root-hints-loader.js';
+import { normalizeRootHints } from '../lib/root-hints.js';
 import { cookieLocale, direction } from '../i18n/locale.js';
 import '@app/design-system/styles/globals.css';
 
 export const Route = createRootRoute({
   // A routing hint only: the local database still decides after hydration.
-  loader: () => Promise.all([readOnboardingCookieServer(), readLocaleServer()]),
+  loader: loadRootHints,
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
@@ -40,13 +42,15 @@ export const Route = createRootRoute({
     scripts: [{ src: '/theme-boot.js' }],
   }),
   component: RootDocument,
+  // The root's own failure takes the shell with it, so its page recovers with a full reload.
+  errorComponent: RootErrorPage,
 });
 
 function RootDocument() {
   const router = useRouter();
   const detectFn = (router.options.context as { platformDetectFn?: () => PlatformCapabilities })
     ?.platformDetectFn;
-  const [initialOnboardingCookie, initialLocale] = Route.useLoaderData() ?? [null, 'system'];
+  const [initialOnboardingCookie, initialLocale] = normalizeRootHints(Route.useLoaderData());
   const lang = cookieLocale(initialLocale);
 
   return (

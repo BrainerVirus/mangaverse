@@ -13,6 +13,7 @@ import { ThemeCustomizationPage } from '@/features/theme/components/ThemeCustomi
 import { ThemeEditorLoading } from '@/features/theme/components/ThemeEditorPage';
 import { OnboardingPage } from '@/features/onboarding/components/OnboardingPage';
 import { DiscoverPage } from '@/features/search/components/DiscoverPage';
+import { DISCOVER_PREVIEW_SIZE } from '@/features/search/discover-sizes';
 import { SearchPage } from '@/features/search/components/SearchPage';
 import { MangaDetailPage } from '@/features/library/components/MangaDetailPage';
 
@@ -224,8 +225,10 @@ describe('browse pages while their rows load', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    // One Spotlight cover skeleton plus three rail skeletons of four covers each.
-    expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(13);
+    // One Spotlight cover skeleton plus three rail skeletons of one full preview each.
+    expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(
+      1 + 3 * DISCOVER_PREVIEW_SIZE,
+    );
     expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(3);
   });
 

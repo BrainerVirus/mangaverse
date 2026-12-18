@@ -8,6 +8,10 @@ import type { ProviderContract } from '@app/extensions-sdk';
 import { createAppError, providerApprovalRevision } from '@app/shared';
 import type { MangaIdentity, ProviderCallSelection, ProviderSettingsValues } from '@app/shared';
 import type { DiscoverSection } from '@/features/search';
+import {
+  DISCOVER_PREVIEW_SIZE,
+  DISCOVER_SECTION_PAGE_SIZE,
+} from '@/features/search/discover-sizes';
 
 import { providerCallError } from '../lib/provider-failure.js';
 import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
@@ -22,8 +26,8 @@ import {
   type ProviderSectionDefinition,
 } from '../lib/provider-registry.js';
 
-export const PROVIDER_SECTION_PAGE_SIZE = 24;
-const PROVIDER_SECTION_PREVIEW_SIZE = 6;
+export const PROVIDER_SECTION_PAGE_SIZE = DISCOVER_SECTION_PAGE_SIZE;
+const PROVIDER_SECTION_PREVIEW_SIZE = DISCOVER_PREVIEW_SIZE;
 /**
  * Discover is interactive: a silent 30s socket wait or a multi-minute rate-gate
  * park reads as a hung page. Bound the request and expose the gate's horizon
