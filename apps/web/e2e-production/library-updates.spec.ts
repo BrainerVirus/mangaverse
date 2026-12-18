@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, reloadDurable, test, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  keepUnsignedProvider,
+  reloadDurable,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 
 const MANGA_PATH = '/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031';
 const TITLE = 'Kuro no Shoukanshi';
@@ -131,6 +137,54 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+/** The router serializes array search params as one JSON value; verify the hand-off parsed. */
+async function expectMigrationHandoff(page: Page, mangaId: string, source: string) {
+  await expect(page).toHaveURL(/\/advanced\/migration\?/);
+  const url = new URL(page.url());
+  expect(url.searchParams.get('source')).toBe(source);
+  expect(JSON.parse(url.searchParams.get('ids') ?? '[]')).toEqual([mangaId]);
+  await expect(page.getByRole('combobox', { name: 'Source provider' })).toContainText('MangaDex');
+}
+
+/** Picks the alternate target so the migration flow lists the handed-off title. */
+async function expectMigrationCandidate(page: Page, title: string) {
+  await page.getByRole('combobox', { name: 'Target provider' }).click();
+  await page.getByRole('option', { name: 'Alternate Source', exact: true }).click();
+  await expect(
+    page.getByRole('list', { name: 'Migration candidates' }).getByText(title),
+  ).toBeVisible({ timeout: 20_000 });
+}
+
+const ALTERNATE_MANIFEST_URL = 'https://e2e.example/alternate/manifest.json';
+
+async function installAlternateProvider(page: Page): Promise<void> {
+  await page.route(ALTERNATE_MANIFEST_URL, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'alternate-source',
+        name: 'Alternate Source',
+        version: '1.0.0',
+        source: { url: 'https://e2e.example/alternate' },
+        compatibility: { platforms: ['web', 'desktop'] },
+        capabilities: { 'discovery.search': true, 'metadata.details': true },
+        permissions: ['network.http'],
+        languages: ['en'],
+        contentFlags: { nsfw: false, suggestive: false, violence: false },
+      }),
+    }),
+  );
+  await page.goto('/extensions?install=1');
+  const dialog = page.getByRole('dialog', { name: 'Install provider' });
+  await dialog.getByLabel('Manifest URL').fill(ALTERNATE_MANIFEST_URL);
+  await dialog.getByRole('button', { name: 'Review manifest' }).click();
+  await expect(dialog.getByText('Alternate Source')).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole('button', { name: 'Confirm install' }).click();
+  await expect(dialog).toHaveCount(0, { timeout: 20_000 });
+  await keepUnsignedProvider(page, 'alternate-source');
+}
+
 test('Given two titles and one failing provider, When updates are checked, Then the report persists and a retry clears it', async ({
   page,
   localQuickOnboarding,
@@ -202,6 +256,66 @@ test('Given two titles and one failing provider, When updates are checked, Then 
     { timeout: 20_000 },
   );
   await expect(updatesRegion(page).getByRole('list', { name: 'Update failures' })).toHaveCount(0);
+});
+
+test('Given a failing provider and an alternate source, When the failure is viewed in Extensions and Updates, Then Choose another source opens migration preselected', async ({
+  page,
+  localQuickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let secondFails = false;
+  await mockSecondTitle(page, () => secondFails);
+  await addTitleToLibrary(page, SECOND_PATH, SECOND_TITLE);
+
+  // Seed the baseline: the clean report keeps a healthy provider detail calm.
+  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
+  await expect(updatesRegion(page).getByRole('status')).toContainText('1 checked', {
+    timeout: 30_000,
+  });
+  await page.goto('/extensions/mangadex');
+  await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByRole('heading', { name: 'Affected titles' })).toHaveCount(0);
+
+  // Make the provider fail and persist the report.
+  secondFails = true;
+  await page.goto('/library');
+  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
+  await expect(updatesRegion(page).getByRole('status')).toContainText('1 failed', {
+    timeout: 30_000,
+  });
+
+  await installAlternateProvider(page);
+
+  // Updates failures expose the title-level action alongside Retry.
+  await page.goto('/library/updates');
+  const failures = page.locator('section[aria-labelledby="updates-failures-heading"]');
+  await expect(failures.getByText(SECOND_TITLE)).toBeVisible({ timeout: 20_000 });
+  await failures.getByRole('button', { name: `Choose another source for ${SECOND_TITLE}` }).click();
+  await expectMigrationHandoff(page, `dev-md-${SECOND_MANGA_ID}`, 'mangadex');
+  await expectMigrationCandidate(page, SECOND_TITLE);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library\/updates/);
+  await expect(failures.getByText(SECOND_TITLE)).toBeVisible({ timeout: 20_000 });
+
+  // Extensions provider detail lists the affected title with the same action.
+  await page.goto('/extensions/mangadex');
+  const detail = page.getByRole('region', { name: 'Provider details' });
+  await expect(detail.getByRole('heading', { name: 'Affected titles' })).toBeVisible({
+    timeout: 20_000,
+  });
+  const affected = detail.getByRole('list', { name: 'Affected library titles' });
+  await expect(affected).toContainText(SECOND_TITLE);
+  await expect(affected).toContainText('Failed');
+  await detail.getByRole('button', { name: `Choose another source for ${SECOND_TITLE}` }).click();
+  await expectMigrationHandoff(page, `dev-md-${SECOND_MANGA_ID}`, 'mangadex');
+  await expectMigrationCandidate(page, SECOND_TITLE);
+  await page.goBack();
+  await expect(detail.getByRole('heading', { name: 'Affected titles' })).toBeVisible({
+    timeout: 20_000,
+  });
 });
 
 test('Given a phone viewport, When the library and a title are opened, Then sections fit, status persists and progress resumes', async ({
