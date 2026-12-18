@@ -4,9 +4,11 @@ import { useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
+  chooseAnotherSourceSearch,
   dismissReleaseEvent,
   libraryQueryKeys,
   markReleaseEventsRead,
+  providerHasAlternateSource,
   UpdatesPage,
   type ReleaseEventListItem,
 } from '@/features/library';
@@ -54,7 +56,13 @@ function useUpdatesRouteQueries(db: LocalDatabase | null, dbReady: boolean) {
     ...activeReleaseEventsQueryOptions(db!),
     enabled: dbReady,
   });
-  return { appSettings, labels, savedReport, eventsQuery };
+  return {
+    appSettings,
+    labels,
+    providers: providerInfo.data ?? [],
+    savedReport,
+    eventsQuery,
+  };
 }
 
 type LocalDatabase = ReturnType<typeof useLocalDb>;
@@ -109,7 +117,10 @@ function LocalizedUpdatesRoute() {
   const dbStatus = useLocalDbStatus();
   const retryDb = useLocalDbRetry();
   const dbReady = dbStatus === 'ready' && db !== null;
-  const { appSettings, labels, savedReport, eventsQuery } = useUpdatesRouteQueries(db, dbReady);
+  const { appSettings, labels, providers, savedReport, eventsQuery } = useUpdatesRouteQueries(
+    db,
+    dbReady,
+  );
   const updateCheck = useLibraryUpdateCheck({
     db: dbReady ? db : null,
     queryClient,
@@ -156,6 +167,23 @@ function LocalizedUpdatesRoute() {
       onMarkAllRead={() => markSeen.mutateAsync({})}
       onBack={() => void navigate({ to: '/library' })}
       onRetry={retry}
+      onChooseAnotherSource={(item) => {
+        if (item.providerId === undefined) return;
+        void navigate({
+          to: '/migration',
+          search: chooseAnotherSourceSearch({
+            mangaId: String(item.mangaId),
+            providerId: String(item.providerId),
+          }),
+        });
+      }}
+      canChooseAnotherSource={(providerId) =>
+        providerHasAlternateSource(
+          providers,
+          providerId === undefined ? undefined : String(providerId),
+        )
+      }
+      onManageProviders={() => void navigate({ to: '/extensions' })}
     />
   );
 }

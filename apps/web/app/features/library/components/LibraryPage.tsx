@@ -21,6 +21,7 @@ import {
   type ProviderId,
 } from '@app/shared';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
+import type { LibraryUpdateItem } from '../update-queue.js';
 import type { LibraryItem, LibraryPageData, LibraryOrganizationAction } from '../types.js';
 import type { LibraryOverviewData } from '../fetch-library-overview.js';
 import {
@@ -96,6 +97,12 @@ export interface LibraryPageProps {
   isOverviewLoading?: boolean;
   onOpenChapter?: (chapterId: ChapterId) => void;
   updates?: LibraryUpdatesControl;
+  /** Hands a failing digest title to the migration flow with its source preselected. */
+  onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  /** Whether another installed, enabled provider can receive a failing title. */
+  canChooseAnotherSource?: ((providerId: ProviderId | undefined) => boolean) | undefined;
+  /** Opens Extensions to install or enable another provider. */
+  onManageProviders?: (() => void) | undefined;
   /** Saved local-only library views shown as chips in the category row. */
   savedViews?: readonly LibrarySavedView[];
   onCreateSavedView?: (input: {
@@ -298,6 +305,9 @@ function LibraryUpdatesSection({
   overview,
   onOpenManga,
   onOpenChapter,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
 }: {
   updates: LibraryPageProps['updates'];
   isLoading: boolean;
@@ -307,6 +317,9 @@ function LibraryUpdatesSection({
   overview: LibraryOverviewData | undefined;
   onOpenManga: (mangaId: MangaId) => void;
   onOpenChapter?: ((chapterId: ChapterId) => void) | undefined;
+  onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  canChooseAnotherSource?: ((providerId: ProviderId | undefined) => boolean) | undefined;
+  onManageProviders?: (() => void) | undefined;
 }) {
   const digestChapters = useMemo(() => {
     const chapters = new Map<
@@ -333,6 +346,9 @@ function LibraryUpdatesSection({
       digestChapters={digestChapters}
       {...(providerLabels === undefined ? {} : { providerLabels })}
       {...(onOpenChapter === undefined ? {} : { onOpenChapter })}
+      onChooseAnotherSource={onChooseAnotherSource}
+      canChooseAnotherSource={canChooseAnotherSource}
+      onManageProviders={onManageProviders}
     />
   );
 }
@@ -470,6 +486,9 @@ interface LibraryCollectionProps {
   readonly onLoadMore?: (() => Promise<void>) | undefined;
   readonly sourceLabels?: Readonly<Record<string, string>> | undefined;
   readonly updates?: LibraryPageProps['updates'];
+  readonly onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  readonly canChooseAnotherSource?: ((providerId: ProviderId | undefined) => boolean) | undefined;
+  readonly onManageProviders?: (() => void) | undefined;
 }
 
 /** The settled collection: overview shelves, bulk bar and the virtual grid. */
@@ -496,6 +515,9 @@ function LibraryCollection({
   onLoadMore,
   sourceLabels,
   updates,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
 }: LibraryCollectionProps) {
   const { t } = useLingui();
   if (itemCount === 0 || regionLoading || isError) return null;
@@ -521,6 +543,9 @@ function LibraryCollection({
         overview={overview}
         onOpenManga={onOpenManga}
         onOpenChapter={onOpenChapter}
+        onChooseAnotherSource={onChooseAnotherSource}
+        canChooseAnotherSource={canChooseAnotherSource}
+        onManageProviders={onManageProviders}
       />
       {overview !== undefined ? (
         <RecentlyUpdatedSection
@@ -609,6 +634,9 @@ function LocalizedLibraryPage({
   isOverviewLoading = false,
   onOpenChapter,
   updates,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
   savedViews = EMPTY_SAVED_VIEWS,
   onCreateSavedView,
   onRenameSavedView,
@@ -747,6 +775,9 @@ function LocalizedLibraryPage({
             {...(onLoadMore === undefined ? {} : { onLoadMore })}
             {...(sourceLabels === undefined ? {} : { sourceLabels })}
             {...(updates === undefined ? {} : { updates })}
+            onChooseAnotherSource={onChooseAnotherSource}
+            canChooseAnotherSource={canChooseAnotherSource}
+            onManageProviders={onManageProviders}
           />
         </section>
         {quickLookHost}

@@ -4076,6 +4076,47 @@ msgstr "Aktivitas terbaru"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesCount"
+msgstr "{count, plural, one {# judul perpustakaan memakai penyedia ini} other {# judul perpustakaan memakai penyedia ini}}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesDescription"
+msgstr "Judul perpustakaan yang memakai penyedia ini. Pilih sumber lain untuk memindahkan satu judul ke penyedia lain."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesEmpty"
+msgstr "Tidak ada judul perpustakaan yang memakai penyedia ini."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesListAria"
+msgstr "Judul perpustakaan terdampak"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/routes/extensions.$providerId.lazy.tsx
+msgid "extensions.detail.affectedTitlesLoadErrorTitle"
+msgstr "Tidak dapat memuat judul terdampak"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowAll"
+msgstr "Tampilkan semua {count}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowFewer"
+msgstr "Tampilkan lebih sedikit"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesTitle"
+msgstr "Judul terdampak"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.backToExtensions"
 msgstr "Kembali ke ekstensi"
 
@@ -7294,6 +7335,7 @@ msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {# dilewati} other {# dilewati}}"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.failed"
@@ -7375,6 +7417,7 @@ msgid "library.updates.review"
 msgstr "Tinjau"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.skipped"
@@ -8353,7 +8396,7 @@ msgid "nav.group.manage"
 msgstr "Kelola"
 
 #. js-lingui-explicit-id
-#: app/components/shell/release-badge.tsx
+#: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {Perpustakaan, # pembaruan baru} other {Perpustakaan, # pembaruan baru}}"
 
@@ -11281,6 +11324,31 @@ msgstr "Verifikasi kode"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.verifying"
 msgstr "Memverifikasi…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSource"
+msgstr "Pilih sumber lain"
+
+#. Accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSourceAria"
+msgstr "Pilih sumber lain untuk {title}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.manageProviders"
+msgstr "Kelola penyedia"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.noAlternate"
+msgstr "Tidak ada penyedia lain yang terpasang dan aktif. Tambahkan satu di Ekstensi, lalu pilih sumber lain."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx

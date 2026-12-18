@@ -389,3 +389,103 @@ describe('LibraryUpdatePanel updates inbox link', () => {
     expect(onOpenUpdates).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('LibraryUpdatePanel source health actions', () => {
+  it('Given failing digest rows, Then Choose another source passes the title and Retry still works', () => {
+    const onChooseAnotherSource = vi.fn<(...args: any[]) => any>();
+    const onRetry = vi.fn<(...args: any[]) => any>();
+    render(
+      <LibraryUpdatePanel
+        updates={updates({
+          report: report({
+            items: [
+              reportItem({
+                entryId: toLibraryEntryId('e2'),
+                title: 'Broken Title',
+                status: 'failed',
+                newChapterCount: 0,
+                providerId: 'prov-a',
+                reason: 'Feed unavailable',
+              }),
+              reportItem({
+                entryId: toLibraryEntryId('e3'),
+                title: 'No Source Title',
+                status: 'failed',
+                newChapterCount: 0,
+                providerId: undefined,
+              }),
+              reportItem({
+                entryId: toLibraryEntryId('e4'),
+                title: 'Skipped Title',
+                status: 'skipped',
+                newChapterCount: 0,
+                providerId: 'prov-a',
+              }),
+            ],
+          }),
+          onRetry,
+        })}
+        onChooseAnotherSource={onChooseAnotherSource}
+        canChooseAnotherSource={() => true}
+      />,
+    );
+    const failures = screen.getByRole('list', { name: 'Update failures' });
+    expect(
+      within(failures).queryByRole('button', { name: 'Choose another source for No Source Title' }),
+    ).toBeNull();
+    fireEvent.click(
+      within(failures).getByRole('button', { name: 'Choose another source for Broken Title' }),
+    );
+    expect(onChooseAnotherSource).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entryId: toLibraryEntryId('e2'),
+        mangaId: manga.id,
+        title: 'Broken Title',
+        providerId: 'prov-a',
+      }),
+    );
+    fireEvent.click(
+      within(failures).getByRole('button', { name: 'Choose another source for Skipped Title' }),
+    );
+    expect(onChooseAnotherSource).toHaveBeenCalledTimes(2);
+    fireEvent.click(within(failures).getAllByRole('button', { name: 'Retry' })[0]!);
+    expect(onRetry).toHaveBeenCalledWith([toLibraryEntryId('e2')]);
+  });
+
+  it('Given no alternate provider, Then the action is disabled with an honest hint and Manage providers', () => {
+    const onChooseAnotherSource = vi.fn<(...args: any[]) => any>();
+    const onManageProviders = vi.fn<() => void>();
+    render(
+      <LibraryUpdatePanel
+        updates={updates({
+          report: report({
+            items: [
+              reportItem({
+                entryId: toLibraryEntryId('e2'),
+                title: 'Broken Title',
+                status: 'failed',
+                newChapterCount: 0,
+                providerId: 'prov-a',
+              }),
+            ],
+          }),
+        })}
+        providerLabels={{ 'prov-a': 'Provider A' }}
+        onChooseAnotherSource={onChooseAnotherSource}
+        canChooseAnotherSource={() => false}
+        onManageProviders={onManageProviders}
+      />,
+    );
+    const button = screen.getByRole('button', {
+      name: 'Choose another source for Broken Title',
+    });
+    expect(button).toBeDisabled();
+    const hint = screen.getByText(
+      'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+    );
+    expect(button).toHaveAttribute('aria-describedby', hint.id);
+    fireEvent.click(screen.getByRole('button', { name: 'Manage providers' }));
+    expect(onManageProviders).toHaveBeenCalledTimes(1);
+    expect(onChooseAnotherSource).not.toHaveBeenCalled();
+  });
+});

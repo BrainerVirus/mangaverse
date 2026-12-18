@@ -16,6 +16,8 @@ import { getDefaultAppSettings, hasProviderCapability } from '@app/shared';
 import { useState } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { LocalizedProviderDetailPage } from '@/features/extensions';
+import { chooseAnotherSourceSearch } from '@/features/library';
+import { useProviderAffectedTitlesState } from '../queries/provider-affected-titles.js';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
@@ -67,10 +69,29 @@ function ProviderDetailRouteContent() {
   const dbStatus = useLocalDbStatus();
   const [settingsError, setSettingsError] = useState<string | null>(null);
 
+  const dbReady = dbStatus === 'ready' && db !== null;
   const { data, isLoading, isError } = useQuery({
     queryKey: extensionsQueryKeys.detail(providerId),
     queryFn: () => fetchProviderDetail(db!, providerId),
-    enabled: dbStatus === 'ready' && db !== null,
+    enabled: dbReady,
+  });
+  const affectedTitles = useProviderAffectedTitlesState({
+    db,
+    providerId,
+    enabled: dbReady,
+    errorFallback: t({
+      id: 'extensions.detail.affectedTitlesLoadErrorTitle',
+      message: 'Could not load affected titles',
+    }),
+    onChooseAnotherSource: ({ mangaId, providerId: sourceProviderId }) => {
+      void navigate({
+        to: '/migration',
+        search: chooseAnotherSourceSearch({ mangaId, providerId: sourceProviderId }),
+      });
+    },
+    onManageProviders: () => {
+      void navigate({ to: '/extensions' });
+    },
   });
 
   function retryDetail() {
@@ -298,6 +319,7 @@ function ProviderDetailRouteContent() {
       activity={activity.state}
       health={health.state}
       update={update.state}
+      affectedTitles={affectedTitles}
       unreachableCause={unreachable?.cause}
       onBack={() => {
         if (!goBackIfMarked(router.history, 'extensions'))

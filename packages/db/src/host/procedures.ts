@@ -426,6 +426,7 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   ]),
   listRecentlyReadLibraryEntries: z.tuple([count]),
   listLibraryProviderIds: z.tuple([]),
+  listProviderAffectedTitles: z.tuple([text]),
   addLibraryEntry: z.tuple([z.object({ mangaId: id, status: libraryStatus, id: id.optional() })]),
   removeLibraryEntry: z.tuple([id]),
   setLibraryEntryFavorite: z.tuple([id, flag]),

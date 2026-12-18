@@ -1,7 +1,7 @@
 import { msg, plural } from '@lingui/core/macro';
 import type { I18n } from '@lingui/core';
 import { useLingui } from '@lingui/react/macro';
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { BookOpen, RefreshCw, X } from 'lucide-react';
 import {
   Badge,
@@ -14,9 +14,16 @@ import {
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { activeLocale } from '@/i18n/runtime';
-import { humanizeProviderId, providerDisplayName, resolveReadingRecapTimeZone } from '@app/shared';
+import {
+  humanizeProviderId,
+  providerDisplayName,
+  resolveReadingRecapTimeZone,
+  type ProviderId,
+} from '@app/shared';
 import type { ReleaseEventListItem } from '../release-events.js';
+import type { LibraryUpdateItem } from '../update-queue.js';
 import type { LibraryUpdatesControl } from './LibrarySections.js';
+import { ChooseAnotherSourceButton, NoAlternateSourceHint } from './SourceSwitchControls.js';
 import {
   formatReleaseEventTime,
   groupReleaseEventsByDay,
@@ -40,6 +47,12 @@ export interface UpdatesPageProps {
   readonly onMarkAllRead: () => void | Promise<void>;
   readonly onBack: () => void;
   readonly onRetry?: (() => void) | undefined;
+  /** Hands a failing title to the migration flow with its source provider preselected. */
+  readonly onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  /** Whether another installed, enabled provider can receive a failing title. */
+  readonly canChooseAnotherSource?: ((providerId: ProviderId | undefined) => boolean) | undefined;
+  /** Opens Extensions to install or enable another provider. */
+  readonly onManageProviders?: (() => void) | undefined;
 }
 
 function sourceName(
@@ -221,11 +234,18 @@ function EventRow({
 function FailuresSection({
   updates,
   providerLabels,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
 }: {
   readonly updates: LibraryUpdatesControl;
   readonly providerLabels: Readonly<Record<string, string>> | undefined;
+  readonly onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
+  readonly canChooseAnotherSource?: ((providerId: ProviderId | undefined) => boolean) | undefined;
+  readonly onManageProviders?: (() => void) | undefined;
 }) {
   const { t, i18n } = useLingui();
+  const hintBaseId = useId();
   const groups = groupUpdateFailures(updates.report?.items ?? []);
   if (groups.length === 0) return null;
   const running = updates.status === 'running';
@@ -257,6 +277,10 @@ function FailuresSection({
           providerLabels,
           i18n,
         );
+        const hintId = `${hintBaseId}-${group.providerId ?? 'none'}`;
+        const switchable =
+          group.providerId !== undefined &&
+          (canChooseAnotherSource === undefined || canChooseAnotherSource(group.providerId));
         return (
           <div key={group.providerId ?? 'no-provider'} className="flex flex-col gap-2">
             <h3 className="type-heading">{provider}</h3>
@@ -285,20 +309,35 @@ function FailuresSection({
                       {item.reason === undefined ? '' : `: ${item.reason}`}
                     </p>
                   </div>
-                  {item.status === 'failed' ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={running}
-                      onClick={() => updates.onRetry([item.entryId])}
-                    >
-                      {t({ id: 'sync.retry', message: 'Retry' })}
-                    </Button>
-                  ) : null}
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    {item.status === 'failed' ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={running}
+                        onClick={() => updates.onRetry([item.entryId])}
+                      >
+                        {t({ id: 'sync.retry', message: 'Retry' })}
+                      </Button>
+                    ) : null}
+                    {onChooseAnotherSource !== undefined && group.providerId !== undefined ? (
+                      <ChooseAnotherSourceButton
+                        title={item.title}
+                        disabled={running || !switchable}
+                        ariaDescribedBy={switchable ? undefined : hintId}
+                        onChoose={() => onChooseAnotherSource(item)}
+                      />
+                    ) : null}
+                  </div>
                 </ListRow>
               ))}
             </ul>
+            {onChooseAnotherSource !== undefined &&
+            group.providerId !== undefined &&
+            !switchable ? (
+              <NoAlternateSourceHint id={hintId} onManageProviders={onManageProviders} />
+            ) : null}
           </div>
         );
       })}
@@ -437,6 +476,9 @@ function LocalizedUpdatesPage({
   onMarkAllRead,
   onBack,
   onRetry,
+  onChooseAnotherSource,
+  canChooseAnotherSource,
+  onManageProviders,
 }: UpdatesPageProps) {
   const { t } = useLingui();
   const inboxHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -524,7 +566,13 @@ function LocalizedUpdatesPage({
               onOpenChapter={onOpenChapter}
               onDismiss={handleDismiss}
             />
-            <FailuresSection updates={updates} providerLabels={providerLabels} />
+            <FailuresSection
+              updates={updates}
+              providerLabels={providerLabels}
+              onChooseAnotherSource={onChooseAnotherSource}
+              canChooseAnotherSource={canChooseAnotherSource}
+              onManageProviders={onManageProviders}
+            />
           </>
         ) : null}
       </section>

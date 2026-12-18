@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { err, ok } from '@app/shared';
+import {
+  err,
+  ok,
+  toLibraryEntryId,
+  toMangaId,
+  toProviderId,
+  toProviderMappingId,
+} from '@app/shared';
 import type * as ExtensionsModule from '@app/extensions';
 
 const mocks = vi.hoisted(() => ({
@@ -32,6 +39,9 @@ const mocks = vi.hoisted(() => ({
   canProbe: undefined as boolean | undefined,
   captured: null as Record<string, unknown> | null,
   fetchProviderDetail: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  affectedTitlesFn: vi.fn<() => Promise<unknown[]>>(),
+  reportFn: vi.fn<() => Promise<unknown>>(),
+  providerInfoFn: vi.fn<() => Promise<unknown[]>>(),
   removeProvider: vi.fn<(...args: never[]) => Promise<unknown>>(),
   setProviderEnabled: vi.fn<(...args: never[]) => Promise<unknown>>(),
   updateProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
@@ -68,6 +78,7 @@ vi.mock('@app/extensions', async (importOriginal) => {
   return {
     ...actual,
     fetchProviderDetail: mocks.fetchProviderDetail,
+    fetchProviderUiInfo: () => mocks.providerInfoFn(),
     removeProvider: mocks.removeProvider,
     setProviderEnabled: mocks.setProviderEnabled,
     updateProviderSettings: mocks.updateProviderSettings,
@@ -81,6 +92,21 @@ vi.mock('@app/extensions', async (importOriginal) => {
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => mocks.db,
   useLocalDbStatus: () => mocks.dbStatus,
+}));
+
+vi.mock('@/data/library-repository', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    listProviderAffectedTitles: () => mocks.affectedTitlesFn(),
+  };
+});
+
+vi.mock('../../queries/library-query-options.js', () => ({
+  libraryUpdateReportQueryOptions: () => ({
+    queryKey: ['update-report'],
+    queryFn: () => mocks.reportFn(),
+  }),
 }));
 
 vi.mock('../../queries/settings-query-options.js', () => ({
@@ -183,6 +209,12 @@ beforeEach(() => {
   mocks.updateState = { kind: 'update' };
   mocks.unreachable = { cause: 'unreachable' };
   mocks.captured = null;
+  mocks.affectedTitlesFn.mockResolvedValue([]);
+  mocks.reportFn.mockResolvedValue(null);
+  mocks.providerInfoFn.mockResolvedValue([
+    { id: 'demo', name: 'Demo', enabled: true },
+    { id: 'alternate', name: 'Alternate', enabled: true, capabilities: {}, languages: [] },
+  ]);
   mocks.fetchProviderDetail.mockResolvedValue(mocks.data);
   mocks.removeProvider.mockResolvedValue(ok(undefined));
   mocks.setProviderEnabled.mockResolvedValue(ok(undefined));
@@ -391,5 +423,112 @@ describe('/extensions/$providerId route', () => {
     });
     await settle();
     expect(mocks.removeProvider).not.toHaveBeenCalled();
+  });
+
+  it('joins affected library titles with the report failures and switches another source', async () => {
+    mocks.affectedTitlesFn.mockResolvedValue([
+      {
+        entryId: toLibraryEntryId('entry-1'),
+        mangaId: toMangaId('manga-1'),
+        title: 'Broken Title',
+        providerMappingId: toProviderMappingId('map-1'),
+        providerMangaId: 'remote-1',
+        unreadCount: 0,
+      },
+    ]);
+    mocks.reportFn.mockResolvedValue({
+      status: 'done',
+      startedAt: '2026-12-17T14:00:00.000Z',
+      finishedAt: '2026-12-17T14:00:05.000Z',
+      items: [
+        {
+          entryId: toLibraryEntryId('entry-1'),
+          mangaId: toMangaId('manga-1'),
+          title: 'Broken Title',
+          providerId: toProviderId('demo'),
+          status: 'failed',
+          newChapterCount: 0,
+          updatedChapterCount: 0,
+          unreadCount: 0,
+          reason: 'Feed unavailable',
+        },
+      ],
+    });
+    renderRoute();
+    await waitFor(() =>
+      expect(mocks.captured?.affectedTitles).toMatchObject({
+        isLoading: false,
+        error: null,
+        hasRecentFailures: true,
+        canChooseAnotherSource: true,
+      }),
+    );
+    const affectedTitles = mocks.captured?.affectedTitles as {
+      titles: Array<{ entryId: string; mangaId: string; title: string }>;
+      onChooseAnotherSource: (title: { entryId: string; mangaId: string; title: string }) => void;
+      onManageProviders: () => void;
+    };
+    expect(affectedTitles.titles).toEqual([
+      expect.objectContaining({
+        entryId: 'entry-1',
+        mangaId: 'manga-1',
+        title: 'Broken Title',
+        status: 'failed',
+        reason: 'Feed unavailable',
+      }),
+    ]);
+
+    await act(async () => {
+      affectedTitles.onChooseAnotherSource(affectedTitles.titles[0]!);
+    });
+    expect(mocks.navigate).toHaveBeenCalledWith({
+      to: '/migration',
+      search: { ids: ['manga-1'], source: 'demo' },
+    });
+
+    await act(async () => {
+      affectedTitles.onManageProviders();
+    });
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/extensions' });
+  });
+
+  it('reports no alternate source when only the failing provider is installed and enabled', async () => {
+    mocks.providerInfoFn.mockResolvedValue([
+      { id: 'demo', name: 'Demo', enabled: true, capabilities: {}, languages: [] },
+      { id: 'disabled', name: 'Disabled', enabled: false, capabilities: {}, languages: [] },
+    ]);
+    renderRoute();
+    await waitFor(() =>
+      expect(mocks.captured?.affectedTitles).toMatchObject({ canChooseAnotherSource: false }),
+    );
+  });
+
+  it('surfaces affected-title read errors and refetches on retry', async () => {
+    mocks.affectedTitlesFn.mockRejectedValueOnce(new Error('local read failed')).mockResolvedValue([
+      {
+        entryId: toLibraryEntryId('entry-1'),
+        mangaId: toMangaId('manga-1'),
+        title: 'Broken Title',
+        providerMappingId: toProviderMappingId('map-1'),
+        providerMangaId: 'remote-1',
+        unreadCount: 0,
+      },
+    ]);
+    renderRoute();
+    await waitFor(() =>
+      expect(mocks.captured?.affectedTitles).toMatchObject({ error: 'local read failed' }),
+    );
+    const affectedTitles = mocks.captured?.affectedTitles as {
+      onRetry: () => void;
+    };
+    await act(async () => {
+      affectedTitles.onRetry();
+    });
+    await waitFor(() =>
+      expect(mocks.captured?.affectedTitles).toMatchObject({
+        error: null,
+        titles: [expect.objectContaining({ title: 'Broken Title' })],
+      }),
+    );
   });
 });

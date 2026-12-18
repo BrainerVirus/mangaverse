@@ -225,6 +225,10 @@ export const listMigrationHistoryByBatch = route(
   'listMigrationHistoryByBatch',
   procedures.listMigrationHistoryByBatch,
 );
+export const listProviderAffectedTitles = route(
+  'listProviderAffectedTitles',
+  procedures.listProviderAffectedTitles,
+);
 export const listReadingHistory = route('listReadingHistory', procedures.listReadingHistory);
 export const listRecentReadingHistory = route(
   'listRecentReadingHistory',
@@ -531,6 +535,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listMigratableLibraryEntries',
   'listMigrationHistory',
   'listMigrationHistoryByBatch',
+  'listProviderAffectedTitles',
   'listReadingHistory',
   'listRecentReadingHistory',
   'listRecentlyReadLibraryEntries',

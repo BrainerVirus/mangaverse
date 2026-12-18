@@ -29,6 +29,7 @@ import {
   buttonSizes,
   buttonVariants,
   cn,
+  useStateReducer,
 } from '@app/design-system';
 import type {
   ExtensionLogCounts,
@@ -52,7 +53,7 @@ import type {
 } from '@app/shared';
 import { networkCausePhrase } from '@app/shared';
 import { ExternalLink } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { downloadJson } from '../download-json.js';
 import type { ProviderDetailData } from '../types.js';
 import {
@@ -106,6 +107,28 @@ export interface ProviderUpdateState {
   readonly isApplying: boolean;
 }
 
+export type ProviderAffectedTitleStatus = 'failed' | 'skipped';
+
+export interface ProviderAffectedTitle {
+  readonly entryId: string;
+  readonly mangaId: string;
+  readonly title: string;
+  readonly status?: ProviderAffectedTitleStatus;
+  readonly reason?: string;
+}
+
+export interface ProviderAffectedTitlesState {
+  readonly titles: readonly ProviderAffectedTitle[];
+  readonly isLoading: boolean;
+  readonly error: string | null;
+  /** True when an update check failed or skipped titles on this provider. */
+  readonly hasRecentFailures: boolean;
+  readonly canChooseAnotherSource: boolean;
+  readonly onChooseAnotherSource: (title: ProviderAffectedTitle) => void;
+  readonly onManageProviders?: (() => void) | undefined;
+  readonly onRetry?: (() => void) | undefined;
+}
+
 export interface ProviderDetailPageProps {
   providerId: string;
   data: ProviderDetailData | null | undefined;
@@ -125,6 +148,8 @@ export interface ProviderDetailPageProps {
   activity?: ProviderActivityState | undefined;
   health?: ProviderHealthState | undefined;
   update?: ProviderUpdateState | undefined;
+  /** Library titles reading from this provider, shown when it is failing. */
+  affectedTitles?: ProviderAffectedTitlesState | undefined;
   /** The classified cause when the provider is currently marked unreachable. */
   unreachableCause?: NetworkCause | undefined;
   embedded?: boolean;
@@ -365,6 +390,20 @@ export interface ProviderDetailPageLabels {
   readonly contentFlagsDescription: string;
   readonly contentFlagNames: Readonly<Record<ContentFlagKey, string>>;
   readonly contentFlagAria: (flag: ContentFlagKey) => string;
+  readonly affectedTitlesTitle: string;
+  readonly affectedTitlesDescription: string;
+  readonly affectedTitlesCount: (count: number) => string;
+  readonly affectedTitlesEmpty: string;
+  readonly affectedTitlesLoadErrorTitle: string;
+  readonly affectedTitlesListAria: string;
+  readonly affectedTitlesChooseSource: string;
+  readonly affectedTitlesChooseSourceAria: (title: string) => string;
+  readonly affectedTitlesNoAlternate: string;
+  readonly affectedTitlesManageProviders: string;
+  readonly affectedTitlesFailed: string;
+  readonly affectedTitlesSkipped: string;
+  readonly affectedTitlesShowAll: (count: number) => string;
+  readonly affectedTitlesShowFewer: string;
 }
 
 export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
@@ -469,6 +508,25 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   contentFlagsDescription: 'Mature content support declared in the manifest.',
   contentFlagNames: DEFAULT_CONTENT_FLAG_NAMES,
   contentFlagAria: (flag) => `${DEFAULT_CONTENT_FLAG_NAMES[flag]} content flag`,
+  affectedTitlesTitle: 'Affected titles',
+  affectedTitlesDescription:
+    'Library titles that use this provider. Choose another source to switch one to another provider.',
+  affectedTitlesCount: (count) =>
+    count === 1
+      ? '1 library title uses this provider'
+      : `${count} library titles use this provider`,
+  affectedTitlesEmpty: 'No library titles use this provider.',
+  affectedTitlesLoadErrorTitle: 'Could not load affected titles',
+  affectedTitlesListAria: 'Affected library titles',
+  affectedTitlesChooseSource: 'Choose another source',
+  affectedTitlesChooseSourceAria: (title) => `Choose another source for ${title}`,
+  affectedTitlesNoAlternate:
+    'No other provider is installed and enabled. Add one in Extensions, then choose another source.',
+  affectedTitlesManageProviders: 'Manage providers',
+  affectedTitlesFailed: 'Failed',
+  affectedTitlesSkipped: 'Skipped',
+  affectedTitlesShowAll: (count) => `Show all ${count}`,
+  affectedTitlesShowFewer: 'Show fewer',
 };
 
 function UninstallProviderDialog({
@@ -950,6 +1008,237 @@ function ProviderOperationsSections({
   );
 }
 
+const AFFECTED_TITLES_PREVIEW_LIMIT = 5;
+
+function providerIsFailing(input: {
+  readonly health: ProviderDetailData['provider']['health'];
+  readonly report: ProviderHealthCheckReport | null;
+  readonly unreachableCause: NetworkCause | undefined;
+  readonly hasRecentFailures: boolean;
+}): boolean {
+  return (
+    input.health === 'degraded' ||
+    input.health === 'broken' ||
+    input.report?.status === 'degraded' ||
+    input.report?.status === 'broken' ||
+    input.unreachableCause !== undefined ||
+    input.hasRecentFailures
+  );
+}
+
+function AffectedTitleRow({
+  title,
+  canChooseAnotherSource,
+  hintId,
+  onChooseAnotherSource,
+  labels,
+}: {
+  readonly title: ProviderAffectedTitle;
+  readonly canChooseAnotherSource: boolean;
+  readonly hintId: string;
+  readonly onChooseAnotherSource: (title: ProviderAffectedTitle) => void;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  const chooseLabel = labels.affectedTitlesChooseSourceAria(title.title);
+  const statusLine =
+    title.status === undefined
+      ? undefined
+      : `${title.status === 'failed' ? labels.affectedTitlesFailed : labels.affectedTitlesSkipped}${title.reason === undefined ? '' : `: ${title.reason}`}`;
+  return (
+    <DividedRow layout="stacked" className="sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="font-medium break-words">{title.title}</p>
+        {statusLine === undefined ? null : (
+          <p className="text-xs break-words text-muted-foreground">{statusLine}</p>
+        )}
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={!canChooseAnotherSource}
+        aria-label={chooseLabel}
+        {...(canChooseAnotherSource ? {} : { 'aria-describedby': hintId })}
+        onClick={() => onChooseAnotherSource(title)}
+      >
+        {labels.affectedTitlesChooseSource}
+      </Button>
+    </DividedRow>
+  );
+}
+
+function AffectedTitlesHint({
+  id,
+  onManageProviders,
+  labels,
+}: {
+  readonly id: string;
+  readonly onManageProviders: (() => void) | undefined;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p id={id} className="text-sm text-muted-foreground">
+        {labels.affectedTitlesNoAlternate}
+      </p>
+      {onManageProviders === undefined ? null : (
+        <Button type="button" size="sm" variant="outline" onClick={onManageProviders}>
+          {labels.affectedTitlesManageProviders}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function AffectedTitlesList({
+  affectedTitles,
+  expanded,
+  onToggleExpanded,
+  hintId,
+  labels,
+}: {
+  readonly affectedTitles: ProviderAffectedTitlesState;
+  readonly expanded: boolean;
+  readonly onToggleExpanded: () => void;
+  readonly hintId: string;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  const titles = affectedTitles.titles;
+  const hasMore = titles.length > AFFECTED_TITLES_PREVIEW_LIMIT;
+  const visible = expanded || !hasMore ? titles : titles.slice(0, AFFECTED_TITLES_PREVIEW_LIMIT);
+  return (
+    <>
+      <output className="block text-sm text-muted-foreground">
+        {labels.affectedTitlesCount(titles.length)}
+      </output>
+      <DividedList aria-label={labels.affectedTitlesListAria}>
+        {visible.map((title) => (
+          <AffectedTitleRow
+            key={title.entryId}
+            title={title}
+            canChooseAnotherSource={affectedTitles.canChooseAnotherSource}
+            hintId={hintId}
+            onChooseAnotherSource={affectedTitles.onChooseAnotherSource}
+            labels={labels}
+          />
+        ))}
+      </DividedList>
+      {hasMore ? (
+        <div className="flex">
+          <Button type="button" size="sm" variant="ghost" onClick={onToggleExpanded}>
+            {expanded
+              ? labels.affectedTitlesShowFewer
+              : labels.affectedTitlesShowAll(titles.length)}
+          </Button>
+        </div>
+      ) : null}
+      {affectedTitles.canChooseAnotherSource ? null : (
+        <AffectedTitlesHint
+          id={hintId}
+          onManageProviders={affectedTitles.onManageProviders}
+          labels={labels}
+        />
+      )}
+    </>
+  );
+}
+
+function AffectedTitlesContent({
+  affectedTitles,
+  expanded,
+  onToggleExpanded,
+  hintId,
+  labels,
+}: {
+  readonly affectedTitles: ProviderAffectedTitlesState;
+  readonly expanded: boolean;
+  readonly onToggleExpanded: () => void;
+  readonly hintId: string;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  if (affectedTitles.isLoading) return <LoadingState type="list" count={3} />;
+  if (affectedTitles.error !== null) {
+    return (
+      <>
+        <Alert variant="destructive">
+          <AlertTitle>{labels.affectedTitlesLoadErrorTitle}</AlertTitle>
+          <AlertDescription>{affectedTitles.error}</AlertDescription>
+        </Alert>
+        {affectedTitles.onRetry === undefined ? null : (
+          <div className="flex">
+            <Button type="button" size="sm" variant="outline" onClick={affectedTitles.onRetry}>
+              {labels.retry}
+            </Button>
+          </div>
+        )}
+      </>
+    );
+  }
+  if (affectedTitles.titles.length === 0) {
+    return <p className="text-sm text-muted-foreground">{labels.affectedTitlesEmpty}</p>;
+  }
+  return (
+    <AffectedTitlesList
+      affectedTitles={affectedTitles}
+      expanded={expanded}
+      onToggleExpanded={onToggleExpanded}
+      hintId={hintId}
+      labels={labels}
+    />
+  );
+}
+
+/**
+ * "Affected titles" (B6): shown only while the provider is failing, so a
+ * healthy source keeps its detail page calm and the section always answers
+ * "what breaks if this source stays down, and where can each title move?".
+ */
+function ProviderAffectedTitlesSection({
+  providerHealth,
+  healthReport,
+  unreachableCause,
+  affectedTitles,
+  labels,
+}: {
+  readonly providerHealth: ProviderDetailData['provider']['health'];
+  readonly healthReport: ProviderHealthCheckReport | null;
+  readonly unreachableCause: NetworkCause | undefined;
+  readonly affectedTitles: ProviderAffectedTitlesState;
+  readonly labels: ProviderDetailPageLabels;
+}) {
+  const [expanded, setExpanded] = useStateReducer(
+    (_expanded: boolean, next: boolean) => next,
+    false,
+  );
+  const hintId = useId();
+  if (
+    !providerIsFailing({
+      health: providerHealth,
+      report: healthReport,
+      unreachableCause,
+      hasRecentFailures: affectedTitles.hasRecentFailures,
+    })
+  ) {
+    return null;
+  }
+  return (
+    <SettingsSection
+      title={labels.affectedTitlesTitle}
+      description={labels.affectedTitlesDescription}
+    >
+      <div className="flex flex-col gap-4">
+        <AffectedTitlesContent
+          affectedTitles={affectedTitles}
+          expanded={expanded}
+          onToggleExpanded={() => setExpanded(!expanded)}
+          hintId={hintId}
+          labels={labels}
+        />
+      </div>
+    </SettingsSection>
+  );
+}
+
 /** The back link is static; the name, badges and actions wait for the provider's record. */
 function ProviderDetailLoading({
   onBack,
@@ -1177,6 +1466,7 @@ export function ProviderDetailPage({
   activity,
   health,
   update,
+  affectedTitles,
   unreachableCause,
   embedded = false,
   onRetryLoad,
@@ -1246,6 +1536,16 @@ export function ProviderDetailPage({
       />
 
       <ProviderWarningsAlert provider={provider} labels={copy} />
+
+      {affectedTitles === undefined ? null : (
+        <ProviderAffectedTitlesSection
+          providerHealth={provider.health}
+          healthReport={health?.report ?? null}
+          unreachableCause={unreachableCause}
+          affectedTitles={affectedTitles}
+          labels={copy}
+        />
+      )}
 
       <ProviderOverviewSection provider={provider} labels={copy} />
 
