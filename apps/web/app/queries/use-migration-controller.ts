@@ -1,27 +1,30 @@
 import { msg } from '@lingui/core/macro';
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
-import type { AppDrizzleDb, MigrationApplyReport, MigrationPreviewReport } from '@app/db';
+import type { AppDrizzleDb, MigrationPreviewReport } from '@app/db';
 import { getDefaultAppSettings, toMangaId } from '@app/shared';
+import { useStateReducer } from '@app/design-system';
 import {
-  applyMigration,
   buildMigrationApplyReport,
   fetchMigrationCandidates,
   fetchMigrationHistory,
   fetchMigrationProviders,
   migrationQueryKeys,
-  previewMigration,
-  rollbackMigration,
   selectAllMatched,
-  summarizeMigrationRollback,
   toMigrationTargetSearchState,
   type MigrationPageProps,
+  type MigrationSetupStep,
   type MigrationTargetSearchState,
 } from '@/features/migration/index.js';
-import { libraryQueryKeys } from '@/features/library';
+import {
+  INITIAL_MIGRATION_WIZARD_STATE,
+  migrationWizardReducer,
+  type MigrationWizardEvent,
+  type MigrationWizardState,
+} from '@/features/migration/wizard-state.js';
+import type { MigrationVerificationExpectation } from '@/data/migration-repository';
 
 import { i18n } from '@/i18n/runtime';
-import { failureMessage } from '../lib/app-feedback.js';
 import type { MigrationSearch } from '../lib/migration-search.js';
 import {
   findUnavailableRequestedSourceProviderId,
@@ -29,6 +32,12 @@ import {
   resolveRequestedCandidates,
   resolveSourceProviderId,
 } from '../lib/migration-handoff.js';
+import {
+  useMigrationApplyMutation,
+  useMigrationPreviewMutation,
+  useMigrationRollbackMutation,
+  useMigrationVerifyMutation,
+} from './migration-mutations.js';
 import { migrationTargetSearchQueryOptions } from './migration-query-options.js';
 import { providerSelectionScopeQueryOptions } from './provider-selection-query-options.js';
 import { appSettingsQueryOptions } from './settings-query-options.js';
@@ -36,10 +45,9 @@ import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/loca
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-interface LastApply {
-  readonly report: MigrationApplyReport;
-  readonly sourceProviderId: string;
-  readonly targetProviderId: string;
+export interface MigrationControllerOptions {
+  /** Updates the URL so setup steps are Back/forward and reload addressable. */
+  readonly onStepChange?: (step: MigrationSetupStep) => void;
 }
 
 async function fetchRequestedTitles(
@@ -106,39 +114,25 @@ function isTargetSearchEnabled(input: {
   );
 }
 
-/**
- * Migration page state and side effects, kept out of the route component so the
- * page stays a thin render of one props object.
- */
-export function useMigrationController(search: MigrationSearch = {}): MigrationPageProps {
-  const queryClient = useQueryClient();
-  const db = useLocalDb();
-  const dbStatus = useLocalDbStatus();
-  const retryLocalDb = useLocalDbRetry();
-  const {
-    requestedMangaIds,
-    requestedSourceProviderIds,
-    initialSourceProviderId,
-    handoffError,
-    handoffIdCount,
-  } = readHandoff(search);
-  const [sourceProviderId, setSourceProviderId] = useState<string | null>(initialSourceProviderId);
-  const [targetProviderId, setTargetProviderId] = useState<string | null>(null);
-  const [selections, setSelections] = useState<Record<string, string>>({});
-  const [searchQueries, setSearchQueries] = useState<Record<string, string>>({});
-  const [committedQueries, setCommittedQueries] = useState<Record<string, string>>({});
-  const [preview, setPreview] = useState<MigrationPreviewReport | null>(null);
-  const [applyError, setApplyError] = useState<string | null>(null);
-  const [lastApply, setLastApply] = useState<LastApply | null>(null);
-  const [rolledBack, setRolledBack] = useState(false);
-  const [rollbackSummary, setRollbackSummary] = useState<ReturnType<
-    typeof summarizeMigrationRollback
-  > | null>(null);
-  const [rollbackError, setRollbackError] = useState<string | null>(null);
+function resolveSetupStep(input: {
+  readonly requested: MigrationSetupStep;
+  readonly sourceProviderId: string | null;
+  readonly targetProviderId: string | null;
+  readonly hasPreview: boolean;
+}): MigrationSetupStep {
+  if (input.requested === 'source') return 'source';
+  if (input.sourceProviderId === null || input.targetProviderId === null) return 'source';
+  if (input.requested === 'preflight' && !input.hasPreview) return 'titles';
+  return input.requested;
+}
 
-  const pendingQueries = useRef<Record<string, string>>({});
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
+function useMigrationCatalog(input: {
+  readonly search: MigrationSearch;
+  readonly db: AppDrizzleDb | null;
+  readonly dbStatus: string;
+}) {
+  const { search, db, dbStatus } = input;
+  const handoff = readHandoff(search);
   const providersQuery = useQuery({
     queryKey: migrationQueryKeys.providers(),
     queryFn: () => fetchMigrationProviders(db!),
@@ -148,20 +142,22 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     db,
     dbStatus === 'ready',
   );
-
+  const [rawSourceProviderId, setRawSourceProviderId] = useState<string | null>(
+    handoff.initialSourceProviderId,
+  );
+  const [targetProviderId, setTargetProviderId] = useState<string | null>(null);
   const providers = useMemo(() => providersQuery.data ?? [], [providersQuery.data]);
   const activeSourceProviderId = resolveSourceProviderId(
-    sourceProviderId,
+    rawSourceProviderId,
     providers,
     providersQuery.isSuccess,
   );
   const unavailableRequestedSourceProviderId = findUnavailableRequestedSourceProviderId({
     activeSourceProviderId,
-    requestedSourceProviderIds,
+    requestedSourceProviderIds: handoff.requestedSourceProviderIds,
     providers,
     providersSettled: providersQuery.isSuccess,
   });
-
   const candidatesQuery = useQuery({
     queryKey: migrationQueryKeys.candidates(activeSourceProviderId ?? 'none'),
     queryFn: () => fetchMigrationCandidates(db!, activeSourceProviderId!),
@@ -171,54 +167,77 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
       activeSourceProviderId !== null &&
       providersQuery.isSuccess,
   });
-
   const historyQuery = useQuery({
     queryKey: migrationQueryKeys.history(),
     queryFn: () => fetchMigrationHistory(db!),
     enabled: db !== null && dbStatus === 'ready',
   });
-
   const allCandidates = useMemo(() => candidatesQuery.data ?? [], [candidatesQuery.data]);
   const { candidates, skippedRequestedIds } = resolveRequestedCandidates({
-    requestedMangaIds,
+    requestedMangaIds: handoff.requestedMangaIds,
     allCandidates,
     candidatesLoaded: candidatesQuery.isSuccess,
     activeSourceProviderId,
     sourceUnavailable: unavailableRequestedSourceProviderId !== null,
   });
-
   const requestedTitlesQuery = useRequestedTitles(db, dbStatus === 'ready', skippedRequestedIds);
-
   const searchEnabled = isTargetSearchEnabled({
     db,
     dbStatus,
     targetProviderId,
     activeSourceProviderId,
   });
-
   const targetSelectionScopeKey = useTargetSelectionScopeKey(
     db,
     dbStatus === 'ready',
     targetProviderId,
     appContentSelection,
   );
+  return {
+    handoff,
+    providersQuery,
+    providers,
+    explicitContent,
+    activeSourceProviderId,
+    targetProviderId,
+    setTargetProviderId,
+    rawSourceProviderId,
+    setRawSourceProviderId,
+    unavailableRequestedSourceProviderId,
+    candidatesQuery,
+    historyQuery,
+    candidates,
+    skippedRequestedIds,
+    requestedTitlesQuery,
+    searchEnabled,
+    targetSelectionScopeKey,
+  };
+}
 
+function useTargetSearches(input: {
+  readonly candidates: ReturnType<typeof useMigrationCatalog>['candidates'];
+  readonly targetProviderId: string | null;
+  readonly committedQueries: Readonly<Record<string, string>>;
+  readonly searchEnabled: boolean;
+  readonly explicitContent: boolean;
+  readonly targetSelectionScopeKey: string;
+  readonly db: AppDrizzleDb | null;
+}) {
+  const { candidates, targetProviderId, committedQueries, db } = input;
   const targetSearchResults = useQueries({
     queries: candidates.map((candidate) =>
       migrationTargetSearchQueryOptions(
         db!,
         targetProviderId,
         committedQueries[candidate.mangaId] ?? candidate.canonicalTitle,
-        searchEnabled,
-        explicitContent,
-        targetSelectionScopeKey,
+        input.searchEnabled,
+        input.explicitContent,
+        input.targetSelectionScopeKey,
       ),
     ),
   });
-
   const targetSearches = useMemo(() => {
     const map: Record<string, MigrationTargetSearchState> = {};
-
     candidates.forEach((candidate, index) => {
       const query = targetSearchResults[index];
       map[candidate.mangaId] = toMigrationTargetSearchState({
@@ -227,10 +246,8 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
         error: query?.error ?? null,
       });
     });
-
     return map;
   }, [candidates, targetSearchResults]);
-
   const resultsByMangaId = useMemo(() => {
     const map: Record<string, (typeof targetSearches)[string]['results']> = {};
     for (const candidate of candidates) {
@@ -238,159 +255,173 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     }
     return map;
   }, [candidates, targetSearches]);
+  return { targetSearchResults, targetSearches, resultsByMangaId };
+}
 
-  const targetTitleFor = (mangaId: string, targetProviderMangaId: string): string | undefined => {
-    return resultsByMangaId[mangaId]?.find(
-      (result) => result.providerMangaId === targetProviderMangaId,
-    )?.title;
-  };
+function findTargetTitle(
+  resultsByMangaId: Readonly<
+    Record<string, readonly { readonly providerMangaId: string; readonly title: string }[]>
+  >,
+  mangaId: string,
+  targetProviderMangaId: string,
+): string | undefined {
+  return resultsByMangaId[mangaId]?.find(
+    (result) => result.providerMangaId === targetProviderMangaId,
+  )?.title;
+}
 
+/**
+ * Migration page state and side effects, kept out of the route component so the
+ * page stays a thin render of one props object.
+ */
+export function useMigrationController(
+  search: MigrationSearch = {},
+  options: MigrationControllerOptions = {},
+): MigrationPageProps {
+  const queryClient = useQueryClient();
+  const db = useLocalDb();
+  const dbStatus = useLocalDbStatus();
+  const retryLocalDb = useLocalDbRetry();
+  const catalog = useMigrationCatalog({ search, db, dbStatus });
+  const [selections, setSelections] = useState<Record<string, string>>({});
+  const [searchQueries, setSearchQueries] = useState<Record<string, string>>({});
+  const [committedQueries, setCommittedQueries] = useState<Record<string, string>>({});
+  const [preview, setPreview] = useState<MigrationPreviewReport | null>(null);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const [fallbackStep, setFallbackStep] = useStateReducer<MigrationSetupStep, MigrationSetupStep>(
+    (_current, next) => next,
+    search.step ?? 'source',
+  );
+  const [flow, dispatchFlow] = useStateReducer<MigrationWizardState, MigrationWizardEvent>(
+    migrationWizardReducer,
+    INITIAL_MIGRATION_WIZARD_STATE,
+  );
+  const pendingQueries = useRef<Record<string, string>>({});
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const {
+    handoff,
+    providersQuery,
+    providers,
+    explicitContent,
+    activeSourceProviderId,
+    targetProviderId,
+    setTargetProviderId,
+    setRawSourceProviderId,
+    unavailableRequestedSourceProviderId,
+    candidates,
+    skippedRequestedIds,
+    requestedTitlesQuery,
+    historyQuery,
+  } = catalog;
+  const { targetSearchResults, targetSearches, resultsByMangaId } = useTargetSearches({
+    candidates,
+    targetProviderId,
+    committedQueries,
+    searchEnabled: catalog.searchEnabled,
+    explicitContent,
+    targetSelectionScopeKey: catalog.targetSelectionScopeKey,
+    db,
+  });
   const titlesById = useMemo(() => {
-    const map: Record<string, string> = {};
+    const map: Record<string, string> = { ...(requestedTitlesQuery.data ?? {}) };
     for (const candidate of candidates) map[candidate.mangaId] = candidate.canonicalTitle;
+    for (const entry of historyQuery.data ?? []) {
+      if (entry.canonicalTitle !== undefined) map[entry.mangaId] = entry.canonicalTitle;
+    }
     return map;
-  }, [candidates]);
-
-  const blockedMangaIds = useMemo(() => {
-    return new Set(
-      (preview?.items ?? []).filter((item) => item.blocked).map((item) => String(item.mangaId)),
-    );
-  }, [preview]);
-
-  const applyReport = useMemo(() => {
-    return lastApply === null ? null : buildMigrationApplyReport(lastApply.report, titlesById);
-  }, [lastApply, titlesById]);
-
-  const canRollback =
-    lastApply !== null && lastApply.report.applied.length > 0 && rolledBack === false;
-
-  const previewMutation = useMutation({
-    mutationFn: async () => {
-      if (activeSourceProviderId === null || targetProviderId === null) {
-        throw new Error('Select source and target providers.');
-      }
-
-      const draftSelections = Object.entries(selections).flatMap(
-        ([mangaId, targetProviderMangaId]) => {
-          const targetId = targetProviderMangaId.trim();
-          if (targetId.length === 0) return [];
-          const targetProviderTitle = targetTitleFor(mangaId, targetId);
-          return [
-            {
-              mangaId: toMangaId(mangaId),
-              targetProviderMangaId: targetId,
-              ...(targetProviderTitle !== undefined ? { targetProviderTitle } : {}),
-            },
-          ];
-        },
-      );
-
-      return previewMigration(db!, {
-        sourceProviderId: activeSourceProviderId,
-        targetProviderId,
-        selections: draftSelections,
-      });
-    },
-    onSuccess: (report) => {
+  }, [candidates, historyQuery.data, requestedTitlesQuery.data]);
+  const blockedMangaIds = useMemo(
+    () =>
+      new Set(
+        (preview?.items ?? []).filter((item) => item.blocked).map((item) => String(item.mangaId)),
+      ),
+    [preview],
+  );
+  const applyReport = useMemo(
+    () => (flow.apply === null ? null : buildMigrationApplyReport(flow.apply.report, titlesById)),
+    [flow.apply, titlesById],
+  );
+  const setupStep = resolveSetupStep({
+    requested: options.onStepChange === undefined ? fallbackStep : (search.step ?? 'source'),
+    sourceProviderId: catalog.rawSourceProviderId,
+    targetProviderId,
+    hasPreview: preview !== null,
+  });
+  const goToSetupStep = (next: MigrationSetupStep) => {
+    if (options.onStepChange !== undefined) options.onStepChange(next);
+    else setFallbackStep(next);
+  };
+  const verifyMutation = useMigrationVerifyMutation({ db, queryClient, dispatchFlow });
+  const previewMutation = useMigrationPreviewMutation({
+    db,
+    activeSourceProviderId,
+    targetProviderId,
+    selections,
+    targetTitleFor: (mangaId, targetId) => findTargetTitle(resultsByMangaId, mangaId, targetId),
+    onPreviewed: (report) => {
       setPreview(report);
       setApplyError(null);
     },
-    onError: (error) => {
+    onPreviewFailed: (error) => {
       setPreview(null);
-      setApplyError(
-        failureMessage(
-          error,
-          i18n._(msg({ id: 'migration.error.preview', message: 'Could not preview migration.' })),
-        ),
-      );
+      setApplyError(error);
     },
+    onAdvance: () => goToSetupStep('preflight'),
   });
-
-  const applyMutation = useMutation({
-    mutationFn: async (): Promise<LastApply> => {
-      if (preview === null || activeSourceProviderId === null || targetProviderId === null) {
-        throw new Error('Preview migration before applying.');
-      }
-
-      const draftSelections = preview.items
-        .filter((item) => !item.blocked)
-        .map((item) => ({
-          mangaId: item.mangaId,
-          targetProviderMangaId: item.targetProviderMangaId,
-          ...(item.targetProviderTitle !== undefined
-            ? { targetProviderTitle: item.targetProviderTitle }
-            : {}),
-        }));
-
-      const result = await applyMigration(db!, {
-        sourceProviderId: activeSourceProviderId,
-        targetProviderId,
-        selections: draftSelections,
-      });
-
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
-
-      return {
-        report: result.value,
-        sourceProviderId: activeSourceProviderId,
-        targetProviderId,
-      };
-    },
-    onSuccess: (applied) => {
-      setLastApply(applied);
-      setApplyError(null);
-      setRolledBack(false);
-      setRollbackSummary(null);
-      setRollbackError(null);
+  const applyMutation = useMigrationApplyMutation({
+    db,
+    queryClient,
+    preview,
+    activeSourceProviderId,
+    targetProviderId,
+    dispatchFlow,
+    verifyMutation,
+    onApplyStarted: () => setApplyError(null),
+    onApplied: () => {
       setPreview(null);
       setSelections({});
-      void queryClient.invalidateQueries({ queryKey: migrationQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
     },
-    onError: (error) => {
-      setApplyError(
-        failureMessage(
-          error,
-          i18n._(msg({ id: 'migration.error.apply', message: 'Migration failed.' })),
-        ),
-      );
-    },
+    onApplyFailed: setApplyError,
   });
-
-  const rollbackMutation = useMutation({
-    mutationFn: async () => {
-      if (lastApply === null) {
-        throw new Error('No applied migration to undo.');
-      }
-
-      const result = await rollbackMigration(db!, {
-        batchId: lastApply.report.batchId,
-      });
-
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
-
-      return result.value;
-    },
-    onSuccess: (report) => {
-      setRollbackSummary(summarizeMigrationRollback(report, titlesById));
-      setRollbackError(null);
-      setRolledBack(true);
-      void queryClient.invalidateQueries({ queryKey: migrationQueryKeys.all });
-      void queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
-    },
-    onError: (error) => {
-      setRollbackError(
-        failureMessage(
-          error,
-          i18n._(msg({ id: 'migration.error.rollback', message: 'Could not undo migration.' })),
-        ),
-      );
-    },
+  const rollbackMutation = useMigrationRollbackMutation({
+    db,
+    queryClient,
+    titlesById,
+    dispatchFlow,
   });
+  const step =
+    flow.mode === 'result' ? 'result' : flow.mode === 'applying' ? 'applying' : setupStep;
+  const canRollback =
+    flow.apply !== null && !flow.undoneBatchIds.includes(flow.apply.report.batchId);
+
+  const resetDraftOnProviderChange = () => {
+    setSelections({});
+    setPreview(null);
+    setApplyError(null);
+  };
+
+  const onUndo = (batchId: string) => {
+    if (flow.undoPendingBatchId !== null || flow.undoneBatchIds.includes(batchId)) return;
+    const apply = flow.apply;
+    const expectations: readonly MigrationVerificationExpectation[] | undefined =
+      apply?.report.batchId === batchId ? apply.expectations : undefined;
+    rollbackMutation.mutate({
+      batchId,
+      ...(expectations === undefined ? {} : { expectations }),
+    });
+  };
+
+  const onBack = () => {
+    if (flow.mode === 'applying') {
+      if (applyMutation.isPending || verifyMutation.isPending) return;
+      setApplyError(null);
+      dispatchFlow({ type: 'back_to_preflight' });
+      goToSetupStep('preflight');
+      return;
+    }
+    if (setupStep === 'preflight') goToSetupStep('titles');
+    else if (setupStep === 'titles') goToSetupStep('source');
+  };
 
   return {
     isLoading: dbStatus === 'loading' || providersQuery.isLoading,
@@ -399,20 +430,22 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
       if (dbStatus === 'error') retryLocalDb();
       else void providersQuery.refetch();
     },
+    step,
     isPreviewing: previewMutation.isPending,
     isApplying: applyMutation.isPending,
+    isVerifying: verifyMutation.isPending,
     isRollingBack: rollbackMutation.isPending,
     providers,
     candidates,
     sourceProviderId: activeSourceProviderId,
     targetProviderId,
-    requestedMangaIds,
-    requestedSourceProviderIds,
+    requestedMangaIds: handoff.requestedMangaIds,
+    requestedSourceProviderIds: handoff.requestedSourceProviderIds,
     skippedRequestedIds,
     requestedTitles: requestedTitlesQuery.data ?? {},
     unavailableRequestedSourceProviderId,
-    ...(handoffError === undefined ? {} : { handoffError }),
-    ...(handoffIdCount === undefined ? {} : { handoffIdCount }),
+    ...(handoff.handoffError === undefined ? {} : { handoffError: handoff.handoffError }),
+    ...(handoff.handoffIdCount === undefined ? {} : { handoffIdCount: handoff.handoffIdCount }),
     selections,
     searchQueries,
     committedSearchQueries: committedQueries,
@@ -420,25 +453,22 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     preview,
     applyReport,
     applyError,
+    verifyReport: flow.verifyReport,
+    verifyError: flow.verifyError,
+    verifyErrorCode: flow.verifyErrorCode,
+    undo: flow.undo,
+    undoneBatchIds: flow.undoneBatchIds,
+    undoPendingBatchId: flow.undoPendingBatchId,
     canRollback,
-    rollbackSummary,
-    rollbackError,
     history: historyQuery.data ?? [],
     onSourceProviderChange: (providerId) => {
-      setSourceProviderId(providerId);
+      setRawSourceProviderId(providerId);
       setTargetProviderId(null);
-      setSelections({});
-      setPreview(null);
-      setApplyError(null);
+      resetDraftOnProviderChange();
     },
     onTargetProviderChange: (providerId) => {
       setTargetProviderId(providerId);
-      setSelections({});
-      setPreview(null);
-      setApplyError(null);
-      setRolledBack(false);
-      setRollbackSummary(null);
-      setRollbackError(null);
+      resetDraftOnProviderChange();
     },
     onTargetMangaIdChange: (mangaId, targetProviderMangaId) => {
       setSelections((current) => ({ ...current, [mangaId]: targetProviderMangaId }));
@@ -448,7 +478,6 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     onSearchQueryChange: (mangaId, query) => {
       pendingQueries.current = { ...pendingQueries.current, [mangaId]: query };
       setSearchQueries(pendingQueries.current);
-      // Debounce: coalesce keystrokes so a title edit issues one search.
       if (searchTimer.current !== null) clearTimeout(searchTimer.current);
       searchTimer.current = setTimeout(() => {
         searchTimer.current = null;
@@ -462,12 +491,7 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
     },
     onSelectAllMatched: () => {
       setSelections((current) =>
-        selectAllMatched({
-          candidates,
-          resultsByMangaId,
-          selections: current,
-          blockedMangaIds,
-        }),
+        selectAllMatched({ candidates, resultsByMangaId, selections: current, blockedMangaIds }),
       );
       setPreview(null);
       setApplyError(null);
@@ -478,22 +502,51 @@ export function useMigrationController(search: MigrationSearch = {}): MigrationP
       setApplyError(null);
     },
     onPreview: () => previewMutation.mutate(),
-    onApply: () => applyMutation.mutate(),
+    onApply: () => {
+      if (preview === null) {
+        setApplyError(i18n._(msg({ id: 'migration.error.apply', message: 'Migration failed.' })));
+        return;
+      }
+      applyMutation.mutate();
+    },
+    onRetryVerify: () => {
+      if (flow.apply === null) return;
+      verifyMutation.mutate({
+        batchId: flow.apply.report.batchId,
+        mode: 'applied',
+        expectations: flow.apply.expectations,
+      });
+    },
+    appliedBatchId: flow.apply === null ? null : flow.apply.report.batchId,
+    onUndo,
+    onDismissUndo: () => {
+      dispatchFlow({ type: 'dismiss_undo' });
+    },
+    onDone: () => {
+      setApplyError(null);
+      dispatchFlow({ type: 'reset' });
+      goToSetupStep('source');
+    },
+    onBack,
+    onContinue: () => {
+      const canContinue =
+        activeSourceProviderId !== null &&
+        targetProviderId !== null &&
+        activeSourceProviderId !== targetProviderId;
+      if (!canContinue) return;
+      setApplyError(null);
+      goToSetupStep('titles');
+    },
     onClearPreview: () => {
       setPreview(null);
       setApplyError(null);
+      if (setupStep === 'preflight') goToSetupStep('titles');
     },
-    onDismissApplyStatus: () => {
-      setLastApply(null);
-      setApplyError(null);
-      setRolledBack(false);
-      setRollbackSummary(null);
-      setRollbackError(null);
-    },
-    onRollback: () => rollbackMutation.mutate(),
     onOpenBackup: () => {
-      // New tab: navigating away would unmount the prepared preview and draft.
       window.open('/backup', '_blank', 'noopener,noreferrer');
+    },
+    onOpenStorage: () => {
+      window.open('/storage', '_blank', 'noopener,noreferrer');
     },
   };
 }

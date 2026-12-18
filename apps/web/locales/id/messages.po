@@ -8004,11 +8004,33 @@ msgstr "Menerapkan…"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.description"
+msgstr "Memperbarui pemetaan penyedia di perpustakaan lokal. Biarkan tab ini tetap terbuka."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.live"
+msgstr "Menerapkan migrasi ke perpustakaan Anda. Biarkan tab ini tetap terbuka."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.verifyLabel"
+msgstr "Memverifikasi migrasi…"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.back"
+msgstr "Kembali"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.badge.active"
 msgstr "aktif"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.badge.blocked"
 msgstr "diblokir"
 
@@ -8018,7 +8040,7 @@ msgid "migration.badge.default"
 msgstr "bawaan"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.badge.ready"
 msgstr "siap"
 
@@ -8168,22 +8190,57 @@ msgid "migration.description"
 msgstr "Pindahkan judul perpustakaan dari satu penyedia ke penyedia lain. Tinjau kecocokan sebelum menerapkan perubahan."
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.dismiss"
 msgstr "Tutup"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: downloads.count
+#. placeholder {1}: downloads.offline
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.body"
+msgstr "Unduhan yang dipertahankan di sumber: {0} ({1} offline). Unduhan tetap tersimpan dan dapat dibaca offline pada pemetaan sumber; migrasi tidak pernah menghapus unduhan atau halaman cache."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.manageHint"
+msgstr "Anda dapat meninjau atau menghapusnya nanti di Penyimpanan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.none"
+msgstr "Tidak ada bab yang diunduh yang terpengaruh. Tidak ada yang dihapus dari sumber."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.openStorage"
+msgstr "Buka Penyimpanan"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: downloads.totalCount
+#. placeholder {1}: downloads.offlineCount
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.perTitle"
+msgstr "Unduhan di sumber: {0} ({1} offline)."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.title"
+msgstr "Unduhan offline tetap di sumber"
+
+#. js-lingui-explicit-id
+#: app/queries/migration-mutations.ts
 #: app/queries/use-migration-controller.ts
 msgid "migration.error.apply"
 msgstr "Migrasi gagal."
 
 #. js-lingui-explicit-id
-#: app/queries/use-migration-controller.ts
+#: app/queries/migration-mutations.ts
 msgid "migration.error.preview"
 msgstr "Tidak dapat mempratinjau migrasi."
 
 #. js-lingui-explicit-id
-#: app/queries/use-migration-controller.ts
+#: app/queries/migration-mutations.ts
 msgid "migration.error.rollback"
 msgstr "Tidak dapat membatalkan migrasi."
 
@@ -8303,6 +8360,22 @@ msgid "migration.history.title"
 msgstr "Migrasi terbaru"
 
 #. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.history.undo"
+msgstr "Batalkan batch"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.history.undoAria"
+msgstr "Batalkan batch migrasi untuk {title}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.history.undone"
+msgstr "Dibatalkan"
+
+#. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.mangaMissing"
 msgstr "Identitas manga tidak ditemukan."
@@ -8333,9 +8406,45 @@ msgid "migration.issue.targetExists"
 msgstr "Pemetaan penyedia target sudah ada untuk judul ini."
 
 #. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#. placeholder {1}: comparison.target.index
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.comparable"
+msgstr "Terakhir dibaca di sumber: Bab {0} ({sourcePercent}%). Target memiliki Bab {1}; progres tidak disalin, jadi bab lama tetap menyimpannya dan target dimulai dari statusnya sendiri."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.label"
+msgstr "Terakhir dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.none"
+msgstr "Tidak ada progres baca di sumber untuk dibandingkan."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#. placeholder {1}: source.index
+#. placeholder {2}: comparison.targetChapterCount
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.targetMissingChapter"
+msgstr "Terakhir dibaca di sumber: Bab {0} ({sourcePercent}%). Target tidak memiliki Bab {1} (hanya {2}); progres tetap di bab lama dan tidak dicocokkan di target."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.targetNoChapters"
+msgstr "Terakhir dibaca di sumber: Bab {0} ({sourcePercent}%). Target belum memiliki bab yang di-cache; progres tetap di bab lama dan bab target dimuat dari sumber baru setelah beralih."
+
+#. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.matchPercent"
 msgstr "Kecocokan {percent}%"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.next"
+msgstr "Lanjutkan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8351,6 +8460,78 @@ msgstr "Id penyedia sumber, autentikasi, dan metadata khusus penyedia"
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
 msgstr "URL khusus penyedia dan cache halaman"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.activeMoved"
+msgstr "Sumber aktif dipindahkan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.defaultsMoved"
+msgstr "Penyedia default dipindahkan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.downloadsKept"
+msgstr "Unduhan dipertahankan"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: downloads.count
+#. placeholder {1}: downloads.offline
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.downloadsValue"
+msgstr "{0} ({1} offline)"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.mappingsAdded"
+msgstr "Pemetaan yang akan ditambahkan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.operationsAria"
+msgstr "Perubahan migrasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.operationsTitle"
+msgstr "Apa yang akan berubah"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.progressCopied"
+msgstr "Progres baca yang disalin"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.progressValue"
+msgstr "Tidak ada — tetap di sumber"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.providersNote"
+msgstr "Memindahkan judul dari {sourceProviderName} ke {targetProviderName}. Bab lama, progres baca, dan unduhan tetap di pemetaan sumber."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.ready"
+msgstr "Judul siap"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.reviewTitle"
+msgstr "Pratinjau awal"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.sourceChapters"
+msgstr "Bab sumber dipertahankan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.targetChapters"
+msgstr "Bab target yang ada"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8384,23 +8565,30 @@ msgstr "Pratinjau migrasi"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.preview.errorTitle"
+msgstr "Tidak dapat menampilkan pratinjau migrasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.itemsAria"
 msgstr "Item pratinjau migrasi"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.none"
 msgstr "Tidak ada judul yang dapat dimigrasikan dengan pilihan saat ini."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.appliedCount
 #. placeholder {1}: summary.skippedCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.summary"
 msgstr "{0} judul siap dimigrasikan. {1} diblokir."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.title"
 msgstr "Pratinjau migrasi"
 
@@ -8413,6 +8601,16 @@ msgstr "Mempratinjau…"
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.description"
 msgstr "Pilih dari mana judul berasal dan ke mana harus dipindahkan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.needTwo"
+msgstr "Pasang atau aktifkan setidaknya dua penyedia untuk memigrasikan judul."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.needTwoTitle"
+msgstr "Diperlukan dua penyedia"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8441,6 +8639,11 @@ msgstr "Penyedia"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.validation"
+msgstr "Pilih penyedia sumber dan target yang berbeda untuk melanjutkan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.aria"
 msgstr "Laporan migrasi"
 
@@ -8450,7 +8653,7 @@ msgid "migration.report.failed"
 msgstr "Migrasi gagal"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.itemsAria"
 msgstr "Item laporan migrasi"
 
@@ -8458,13 +8661,20 @@ msgstr "Item laporan migrasi"
 #. placeholder {0}: applyReport.appliedCount
 #. placeholder {1}: applyReport.skippedCount
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.summary"
 msgstr "{0} judul berhasil dimigrasikan. {1} dilewati."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.title"
 msgstr "Migrasi diterapkan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.result.done"
+msgstr "Selesai"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8472,12 +8682,13 @@ msgid "migration.retry"
 msgstr "Coba lagi"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.review.apply"
 msgstr "Tinjau dan terapkan"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.review.description"
 msgstr "Konfirmasi peringatan sebelum menerapkan migrasi."
 
@@ -8532,14 +8743,66 @@ msgid "migration.severity.warning"
 msgstr "peringatan"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.status.applied"
 msgstr "diterapkan"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.status.skipped"
 msgstr "dilewati"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.step.applying.title"
+msgstr "Menerapkan migrasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.step.result.description"
+msgstr "Apa yang berubah dan apa yang ditemukan pemeriksaan perpustakaan lokal."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.step.result.title"
+msgstr "Hasil migrasi"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: labels[step]
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.stepProgress"
+msgstr "Langkah {current} dari {total} · {0}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.applying"
+msgstr "Terapkan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.aria"
+msgstr "Langkah migrasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.preflight"
+msgstr "Pratinjau"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.result"
+msgstr "Verifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.source"
+msgstr "Penyedia"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.titles"
+msgstr "Judul"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8627,6 +8890,11 @@ msgstr "Migrasi"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.titles.validation"
+msgstr "Pilih setidaknya satu kecocokan target untuk melanjutkan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.unavailable"
 msgstr "Basis data lokal belum siap. Coba lagi setelah aplikasi selesai diinisialisasi."
 
@@ -8636,28 +8904,84 @@ msgid "migration.unavailableTitle"
 msgstr "Migrasi tidak tersedia"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.action"
 msgstr "Batalkan migrasi ini"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.action"
+msgstr "Batalkan migrasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.cancel"
+msgstr "Pertahankan migrasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.description"
+msgstr "Ini memulihkan pemetaan penyedia default dan aktif sebelumnya untuk batch migrasi ini. Pemetaan target, bab, progres baca, dan unduhan offline tetap di tempatnya."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.title"
+msgstr "Batalkan migrasi ini?"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.resultAria"
+msgstr "Hasil pembatalan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.unavailable"
 msgstr "Pembatalan tidak tersedia"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.undoing"
 msgstr "Membatalkan…"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verified"
+msgstr "Pembatalan terverifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyAria"
+msgstr "Hasil verifikasi pembatalan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyErrorBody"
+msgstr "Pembatalan telah diterapkan, tetapi verifikasi tidak dapat dijalankan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyErrorTitle"
+msgstr "Tidak dapat memverifikasi pembatalan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyFailed"
+msgstr "Verifikasi pembatalan menemukan masalah"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyWarning"
+msgstr "Pembatalan terverifikasi dengan peringatan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.window"
 msgstr "Pembatalan hanya tersedia hingga pemetaan ini berubah lagi."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.alreadyRestoredCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.alreadyRestored"
 msgstr " {0} sudah cocok dengan status sebelumnya."
 
@@ -8668,20 +8992,265 @@ msgstr "Tidak dipulihkan."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.restoredCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.restored"
 msgstr "{0} judul dipulihkan."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.skippedCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.skipped"
 msgstr " {0} tidak dapat dipulihkan."
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.title"
 msgstr "Migrasi dibatalkan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.aria"
+msgstr "Hasil verifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.lostSource"
+msgstr "Bab sumber hilang (ditemukan {actual}, diharapkan {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.lostTarget"
+msgstr "Bab target hilang (ditemukan {actual}, diharapkan {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.ok"
+msgstr "Bab sumber dipertahankan: {sourceCount}. Bab target: {targetCount}."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.targetEmpty"
+msgstr "Target belum memiliki bab; bab dimuat dari sumber baru saat judul dibuka."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.couldNotRunBody"
+msgstr "Migrasi telah diterapkan, tetapi verifikasi lokal tidak dapat dijalankan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.couldNotRunTitle"
+msgstr "Verifikasi tidak dapat dijalankan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.changed"
+msgstr "Unduhan di sumber berubah sejak pratinjau awal (sekarang {actual}, diharapkan {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.lost"
+msgstr "Unduhan di sumber hilang (ditemukan {actual}, diharapkan {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.none"
+msgstr "Tidak ada unduhan di sumber; tidak ada yang perlu dipertahankan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.orphan"
+msgstr "Unduhan kehilangan babnya."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.retained"
+msgstr "Unduhan dipertahankan di sumber: {count} ({offline} offline)."
+
+#. js-lingui-explicit-id
+#: app/queries/migration-mutations.ts
+msgid "migration.verify.error"
+msgstr "Tidak dapat memverifikasi migrasi."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.continue"
+msgstr "Entri perpustakaan dapat dibaca; lanjutkan dapat diselesaikan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.continueUnresolved"
+msgstr "Bab untuk melanjutkan tidak dapat diselesaikan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.lastReadMissing"
+msgstr "Bab terakhir dibaca tidak ada lagi."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.missing"
+msgstr "Entri perpustakaan hilang."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.error"
+msgstr "Kesalahan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.info"
+msgstr "Info"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.ok"
+msgstr "OK"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.warning"
+msgstr "Peringatan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.mapping.missing"
+msgstr "Pemetaan target hilang."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.mapping.ok"
+msgstr "Pemetaan target ada."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.activeMismatch"
+msgstr "Penyedia aktif tidak mengarah ke target."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.defaultMismatch"
+msgstr "Penyedia default tidak mengarah ke target."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.ok"
+msgstr "Penyedia default dan aktif mengarah ke target."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.changed"
+msgstr "Progres baca berubah sejak pratinjau awal."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.lastReadChanged"
+msgstr "Bab terakhir dibaca berubah sejak pratinjau awal."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.lost"
+msgstr "Progres baca yang diharapkan dari pratinjau awal hilang."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.none"
+msgstr "Tidak ada progres baca untuk dibandingkan; progres yang ada tetap di sumber."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.observed"
+msgstr "{count} catatan progres baca tetap di sumber; progres tidak disalin ke target."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.preserved"
+msgstr "Progres baca tetap di sumber (Bab {index}, {percent}%)."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.preservedGeneric"
+msgstr "Progres baca tetap di sumber."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.targetChanged"
+msgstr "Progres yang ada pada bab target berubah sejak pratinjau awal."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.retry"
+msgstr "Coba verifikasi lagi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.pointers.mismatch"
+msgstr "Pemetaan penyedia tidak dipulihkan ke status sebelumnya."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.pointers.ok"
+msgstr "Pemetaan penyedia sebelumnya telah dipulihkan."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.targetKept"
+msgstr "Pemetaan target tetap tersedia."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.targetMissing"
+msgstr "Pemetaan target tidak lagi ada."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.sourceMissing"
+msgstr "Pemetaan sumber hilang."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.failed"
+msgstr "gagal"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.passed"
+msgstr "lulus"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.warning"
+msgstr "peringatan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.failed"
+msgstr "Verifikasi migrasi menemukan masalah"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.passed"
+msgstr "Migrasi terverifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.warning"
+msgstr "Migrasi diterapkan dengan peringatan"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summaryCounts"
+msgstr "{checked} judul diperiksa: {passed} lulus, {warnings} peringatan, {failed} gagal."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.title"
+msgstr "Verifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.verifying.live"
+msgstr "Memeriksa pemetaan penyedia, bab, progres baca, dan unduhan."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

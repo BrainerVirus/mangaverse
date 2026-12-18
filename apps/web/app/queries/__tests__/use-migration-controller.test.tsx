@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   previewMigration: vi.fn<(...args: never[]) => Promise<unknown>>(),
   applyMigration: vi.fn<(...args: never[]) => Promise<unknown>>(),
   rollbackMigration: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  runVerification: vi.fn<(...args: never[]) => Promise<unknown>>(),
   getMangaIdentities: vi.fn<(...args: never[]) => Promise<unknown[]>>(),
   resolveInstalledProvider: vi.fn<(...args: never[]) => Promise<unknown>>(),
   loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
@@ -41,6 +42,7 @@ vi.mock('@/features/migration/index.js', async (importOriginal) => {
     previewMigration: mocks.previewMigration,
     applyMigration: mocks.applyMigration,
     rollbackMigration: mocks.rollbackMigration,
+    runVerification: mocks.runVerification,
   };
 });
 
@@ -92,6 +94,7 @@ function previewReport(items: readonly Record<string, unknown>[]) {
   return {
     sourceProviderId: 'source',
     targetProviderId: 'target',
+    downloadPolicy: 'keep_on_source',
     canApply: true,
     items: items.map((item) => ({
       canonicalTitle: 'Title',
@@ -101,13 +104,50 @@ function previewReport(items: readonly Record<string, unknown>[]) {
       willAddMapping: true,
       willUpdateDefault: false,
       willUpdateActive: false,
+      libraryEntryPresent: true,
+      sourceChapterCount: 1,
+      targetChapterCount: 0,
+      downloads: {
+        policy: 'keep_on_source',
+        totalCount: 0,
+        offlineCount: 0,
+        pendingCount: 0,
+        failedCount: 0,
+        chapterIds: [],
+      },
+      lastRead: {
+        status: 'no_source_progress',
+        source: null,
+        target: null,
+        sourceChapterCount: 1,
+        targetChapterCount: 0,
+        sourceReadStateCount: 0,
+        transfersReadState: false,
+      },
       issues: [],
       ...item,
     })),
   };
 }
 
-function setup(search: MigrationSearch = {}) {
+const PASSED_VERIFY_REPORT = {
+  batchId: 'batch-1',
+  mode: 'applied',
+  status: 'passed',
+  items: [],
+  passedCount: 0,
+  warningCount: 0,
+  failedCount: 0,
+};
+
+function verifyOutcome(overrides: Record<string, unknown> = {}) {
+  return { report: PASSED_VERIFY_REPORT, error: null, errorCode: null, ...overrides };
+}
+
+function setup(
+  search: MigrationSearch = {},
+  options: Parameters<typeof useMigrationController>[1] = {},
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -115,7 +155,7 @@ function setup(search: MigrationSearch = {}) {
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  const hook = renderHook(() => useMigrationController(search), { wrapper });
+  const hook = renderHook(() => useMigrationController(search, options), { wrapper });
   return { ...hook, client, invalidate };
 }
 
@@ -142,6 +182,17 @@ beforeEach(() => {
   mocks.previewMigration.mockReset();
   mocks.applyMigration.mockReset();
   mocks.rollbackMigration.mockReset();
+  mocks.runVerification
+    .mockReset()
+    .mockImplementation(async (_db: never, input: { batchId: string; mode?: string }) =>
+      verifyOutcome({
+        report: {
+          ...PASSED_VERIFY_REPORT,
+          batchId: input.batchId,
+          mode: input.mode ?? 'applied',
+        },
+      }),
+    );
   mocks.getMangaIdentities.mockReset().mockResolvedValue([]);
   mocks.loadProviderSettings.mockReset().mockResolvedValue({});
   mocks.providerSearch
@@ -697,33 +748,56 @@ describe('apply and rollback', () => {
       hook.result.current.onApply();
     });
     await waitFor(() => expect(hook.result.current.canRollback).toBe(true));
+    await waitFor(() => expect(hook.result.current.step).toBe('result'));
 
     await act(async () => {
-      hook.result.current.onRollback();
+      hook.result.current.onUndo('batch-1');
     });
 
-    await waitFor(() => expect(hook.result.current.rollbackSummary).not.toBeNull());
+    await waitFor(() => expect(hook.result.current.undo?.summary).not.toBeNull());
     expect(mocks.rollbackMigration).toHaveBeenCalledWith({ id: 'fake-db' }, { batchId: 'batch-1' });
-    expect(hook.result.current.rollbackSummary).toEqual({
+    expect(hook.result.current.undo?.summary).toEqual({
       restoredCount: 1,
       alreadyRestoredCount: 0,
       skippedCount: 1,
       skipped: [{ mangaId: 'm2', title: 'Title Two', reason: 'Mapping gone' }],
     });
     expect(hook.result.current.canRollback).toBe(false);
-    expect(hook.result.current.rollbackError).toBeNull();
+    expect(hook.result.current.undo?.error).toBeNull();
+    expect(hook.result.current.undoneBatchIds).toContain('batch-1');
+    expect(mocks.runVerification).toHaveBeenLastCalledWith(
+      { id: 'fake-db' },
+      expect.objectContaining({ batchId: 'batch-1', mode: 'rolled_back' }),
+      expect.any(String),
+    );
+
+    // A second undo is guarded while the batch is in the session's undone list.
+    const calls = mocks.rollbackMigration.mock.calls.length;
+    await act(async () => {
+      hook.result.current.onUndo('batch-1');
+    });
+    expect(mocks.rollbackMigration.mock.calls.length).toBe(calls);
   });
 
-  it('Given nothing applied, When rolling back, Then the guard error shows', async () => {
+  it('undoes a history batch without a current apply result and summarizes by title', async () => {
+    mocks.rollbackMigration.mockResolvedValue(
+      ok({
+        restored: [{ mangaId: toMangaId('m2'), ok: true }],
+        alreadyRestored: [],
+        skipped: [],
+      }),
+    );
     const hook = setup();
     await chooseSource(hook);
 
     await act(async () => {
-      hook.result.current.onRollback();
+      hook.result.current.onUndo('batch-9');
     });
 
-    await waitFor(() => expect(hook.result.current.rollbackError).not.toBeNull());
-    expect(mocks.rollbackMigration).not.toHaveBeenCalled();
+    await waitFor(() => expect(hook.result.current.undo?.summary).not.toBeNull());
+    expect(mocks.rollbackMigration).toHaveBeenCalledWith({ id: 'fake-db' }, { batchId: 'batch-9' });
+    expect(hook.result.current.undo?.summary?.restoredCount).toBe(1);
+    expect(hook.result.current.undo?.verifyReport?.mode).toBe('rolled_back');
   });
 
   it('a failed rollback result keeps the batch rollbackable and shows the undo failure', async () => {
@@ -743,18 +817,18 @@ describe('apply and rollback', () => {
     });
     await waitFor(() => expect(hook.result.current.canRollback).toBe(true));
 
+    await waitFor(() => expect(hook.result.current.step).toBe('result'));
+
     await act(async () => {
-      hook.result.current.onRollback();
+      hook.result.current.onUndo('batch-1');
     });
 
-    await waitFor(() =>
-      expect(hook.result.current.rollbackError).toBe('Could not undo migration.'),
-    );
-    expect(hook.result.current.rollbackSummary).toBeNull();
+    await waitFor(() => expect(hook.result.current.undo?.error).toBe('Could not undo migration.'));
+    expect(hook.result.current.undo?.summary).toBeNull();
     expect(hook.result.current.canRollback).toBe(true);
   });
 
-  it('dismissing the apply status drops the report, rollbackability and errors', async () => {
+  it('verifies after applying, stores the report, retries a failed verify and resets on Done', async () => {
     mocks.previewMigration.mockResolvedValue(
       previewReport([
         { mangaId: toMangaId('m1'), targetProviderMangaId: 'remote-1', blocked: false },
@@ -763,23 +837,86 @@ describe('apply and rollback', () => {
     mocks.applyMigration.mockResolvedValue(ok(applyReport));
     const hook = setup();
     await previewedHook(hook);
+    expect(hook.result.current.step).toBe('preflight');
     await act(async () => {
       hook.result.current.onApply();
     });
-    await waitFor(() => expect(hook.result.current.canRollback).toBe(true));
+    await waitFor(() => expect(hook.result.current.step).toBe('result'));
+    expect(hook.result.current.verifyReport).toMatchObject({
+      mode: 'applied',
+      batchId: 'batch-1',
+      status: 'passed',
+    });
+    expect(hook.result.current.appliedBatchId).toBe('batch-1');
+    expect(hook.result.current.verifyError).toBeNull();
+    expect(mocks.runVerification).toHaveBeenCalledWith(
+      { id: 'fake-db' },
+      expect.objectContaining({
+        batchId: 'batch-1',
+        mode: 'applied',
+        expectations: [expect.objectContaining({ mangaId: 'm1', sourceChapterCount: 1 })],
+      }),
+      expect.any(String),
+    );
+
+    // Retrying verification reruns the read-only check and updates the report.
+    mocks.runVerification.mockResolvedValueOnce(
+      verifyOutcome({
+        report: {
+          ...PASSED_VERIFY_REPORT,
+          status: 'warning',
+          warningCount: 1,
+        },
+      }),
+    );
+    await act(async () => {
+      hook.result.current.onRetryVerify();
+    });
+    await waitFor(() => expect(hook.result.current.verifyReport?.status).toBe('warning'));
+    expect(hook.result.current.step).toBe('result');
 
     await act(async () => {
-      hook.result.current.onDismissApplyStatus();
+      hook.result.current.onDismissUndo();
     });
-
+    await act(async () => {
+      hook.result.current.onDone();
+    });
+    expect(hook.result.current.step).toBe('source');
     expect(hook.result.current.applyReport).toBeNull();
+    expect(hook.result.current.verifyReport).toBeNull();
     expect(hook.result.current.canRollback).toBe(false);
-    expect(hook.result.current.rollbackSummary).toBeNull();
+  });
 
+  it('walks setup steps and reports them to the URL callback', async () => {
+    const onStepChange = vi.fn<(step: string) => void>();
+    const hook = setup({}, { onStepChange });
+    await chooseSource(hook);
+    await chooseTarget(hook);
     await act(async () => {
-      hook.result.current.onRollback();
+      hook.result.current.onContinue();
     });
-    await waitFor(() => expect(hook.result.current.rollbackError).not.toBeNull());
-    expect(mocks.rollbackMigration).not.toHaveBeenCalled();
+    expect(onStepChange).toHaveBeenLastCalledWith('titles');
+
+    const backHook = setup({ source: 'source', step: 'titles' }, { onStepChange });
+    await waitFor(() => expect(backHook.result.current.providers).toHaveLength(2));
+    await act(async () => {
+      backHook.result.current.onTargetProviderChange('target');
+    });
+    await act(async () => {
+      backHook.result.current.onBack();
+    });
+    expect(onStepChange).toHaveBeenLastCalledWith('source');
+  });
+
+  it('Given no preview, When applying, Then the tab stays off the applying state', async () => {
+    const hook = setup();
+    await chooseSource(hook);
+    await act(async () => {
+      hook.result.current.onApply();
+    });
+    await waitFor(() => expect(hook.result.current.applyError).not.toBeNull());
+    expect(hook.result.current.step).toBe('source');
+    expect(hook.result.current.isApplying).toBe(false);
+    expect(mocks.applyMigration).not.toHaveBeenCalled();
   });
 });

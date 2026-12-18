@@ -40,6 +40,8 @@ scan of a key query. Timing budgets from spec 4 are measured on the reference ma
 - Given a user adds a title, When saved, Then it appears immediately even if the network fails.
 - Given a chapter list saved locally and no network, When its title opens, Then chapters show from SQLite without waiting.
 
+- Given a title with downloaded chapters, When a provider migration applies, Then its downloads, source chapters and reading progress stay on the old source mapping, remain readable offline, and preflight plus verification report the retained counts; migration never deletes downloaded pages. The old source mapping, chapters, read state and download rows are kept, and the target mapping is added beside them.
+
 ### TanStack DB
 
 Screens read local data through TanStack DB live queries, adopted gradually starting with the library.

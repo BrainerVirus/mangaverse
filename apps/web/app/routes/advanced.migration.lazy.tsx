@@ -13,7 +13,13 @@ function MigrationRoute() {
 
   return (
     <MigrationPage
-      {...useMigrationController(search)}
+      {...useMigrationController(search, {
+        onStepChange: (step) =>
+          void navigate({
+            to: '/advanced/migration',
+            search: (previous) => ({ ...previous, step }),
+          }),
+      })}
       onClearHandoff={() => void navigate({ to: '/advanced/migration', search: {}, replace: true })}
     />
   );

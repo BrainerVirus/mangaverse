@@ -38,6 +38,19 @@ describe('/advanced/migration route', () => {
     });
     expect(validateSearch?.({ source: 42 })).toEqual({ handoffError: 'invalid' });
     expect(validateSearch?.({ id: ['m1'] })).toEqual({});
+    expect(validateSearch?.({ source: 'mangadex', step: 'titles' })).toEqual({
+      source: 'mangadex',
+      step: 'titles',
+    });
+    expect(validateSearch?.({ step: 'preflight' })).toEqual({ step: 'preflight' });
+    // Unknown or malformed step params are ignored instead of blocking the page.
+    expect(validateSearch?.({ step: 'applying' })).toEqual({});
+    expect(validateSearch?.({ step: 42 })).toEqual({});
+    expect(validateSearch?.({ ids: ['m1'], sources: ['mangadex'], step: 'preflight' })).toEqual({
+      ids: ['m1'],
+      sources: ['mangadex'],
+      step: 'preflight',
+    });
   });
 
   it('accepts a full batch and rejects one id more instead of truncating', () => {

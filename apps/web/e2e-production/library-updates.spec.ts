@@ -146,13 +146,23 @@ async function expectMigrationHandoff(page: Page, mangaId: string, source: strin
   await expect(page.getByRole('combobox', { name: 'Source provider' })).toContainText('MangaDex');
 }
 
-/** Picks the alternate target so the migration flow lists the handed-off title. */
+/** Picks the alternate target and continues so the wizard lists the handed-off title. */
 async function expectMigrationCandidate(page: Page, title: string) {
   await page.getByRole('combobox', { name: 'Target provider' }).click();
   await page.getByRole('option', { name: 'Alternate Source', exact: true }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(
     page.getByRole('list', { name: 'Migration candidates' }).getByText(title),
   ).toBeVisible({ timeout: 20_000 });
+}
+
+/** Back from the titles step lands on the providers step, then back to the origin page. */
+async function backToOrigin(page: Page) {
+  await page.goBack();
+  await expect(page.getByRole('navigation', { name: 'Migration steps' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await page.goBack();
 }
 
 const ALTERNATE_MANIFEST_URL = 'https://e2e.example/alternate/manifest.json';
@@ -296,7 +306,7 @@ test('Given a failing provider and an alternate source, When the failure is view
   await failures.getByRole('button', { name: `Choose another source for ${SECOND_TITLE}` }).click();
   await expectMigrationHandoff(page, `dev-md-${SECOND_MANGA_ID}`, 'mangadex');
   await expectMigrationCandidate(page, SECOND_TITLE);
-  await page.goBack();
+  await backToOrigin(page);
   await expect(page).toHaveURL(/\/library\/updates/);
   await expect(failures.getByText(SECOND_TITLE)).toBeVisible({ timeout: 20_000 });
 
@@ -312,7 +322,7 @@ test('Given a failing provider and an alternate source, When the failure is view
   await detail.getByRole('button', { name: `Choose another source for ${SECOND_TITLE}` }).click();
   await expectMigrationHandoff(page, `dev-md-${SECOND_MANGA_ID}`, 'mangadex');
   await expectMigrationCandidate(page, SECOND_TITLE);
-  await page.goBack();
+  await backToOrigin(page);
   await expect(detail.getByRole('heading', { name: 'Affected titles' })).toBeVisible({
     timeout: 20_000,
   });

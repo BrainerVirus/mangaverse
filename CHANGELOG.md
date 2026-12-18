@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- migration continuity wizard: choose source and target, select titles, review a preflight (offline downloads stay on the old source, last-read comparison where a target chapter exists, and what will change), then verify the local library after applying and undo from the result or history; the bulk Migrate… entry and Choose another source hand-off keep working and progress is reflected in the URL
 - smart shelves: save a Library filter as a live rule-based shelf (title text, categories, status, favorites, providers, unread chapters and reading progress; all/any rules and exclusions), apply it from Library chips over the whole live library with URL state and Clear shelf, edit rules from Settings → Smart shelves with a live match preview, and round-trip versioned predicates in v5 backups while staying local-only
 - a failing source now lists the library titles it affects, with a Choose another source action from the source detail, update digest and Updates inbox
 - Library → Updates: a durable local release inbox that groups new chapters found by user-triggered update checks by day, with Read next new, Mark all read, per-row Dismiss, per-provider failures with Retry, and an unseen-count badge on the Library nav item; release events stay on this device, are included in backups, and never sync or check in the background

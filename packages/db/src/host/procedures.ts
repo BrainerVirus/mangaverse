@@ -270,6 +270,41 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   previewProviderMigration: z.tuple([migrationRequest]),
   applyProviderMigration: z.tuple([migrationRequest]),
   rollbackProviderMigration: z.tuple([z.object({ batchId: text })]),
+  verifyProviderMigration: z.tuple([
+    z.object({
+      batchId: text,
+      mode: z.enum(['applied', 'rolled_back']).optional(),
+      expectations: z
+        .array(
+          z.object({
+            mangaId: id,
+            libraryEntryExpected: flag.optional(),
+            sourceChapterCount: count.optional(),
+            targetChapterCount: count.optional(),
+            downloadCount: count.optional(),
+            offlineDownloadCount: count.optional(),
+            downloadChapterIds: ids.optional(),
+            sourceReadStateCount: count.optional(),
+            lastReadStatus: z
+              .enum([
+                'no_source_progress',
+                'target_no_chapters',
+                'target_missing_chapter',
+                'comparable',
+              ])
+              .optional(),
+            lastReadChapterId: id.nullable().optional(),
+            lastReadSourceChapterId: id.optional(),
+            lastReadSourceReadPercent: count.nullable().optional(),
+            lastReadSourceCompleted: flag.optional(),
+            lastReadTargetChapterId: id.optional(),
+            lastReadTargetReadPercent: count.nullable().optional(),
+            lastReadTargetCompleted: flag.optional(),
+          }),
+        )
+        .optional(),
+    }),
+  ]),
 
   // cache
   upsertCacheEntry: z.tuple([

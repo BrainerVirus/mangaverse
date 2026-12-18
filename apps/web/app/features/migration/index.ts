@@ -30,6 +30,13 @@ export {
   summarizeMigrationPreview,
   summarizeMigrationRollback,
 } from './summarize-migration.js';
+export { buildMigrationExpectations, runVerification } from './verify-migration.js';
+export {
+  INITIAL_MIGRATION_WIZARD_STATE,
+  migrationWizardReducer,
+  type MigrationWizardEvent,
+  type MigrationWizardState,
+} from './wizard-state.js';
 export type {
   MigrationApplyReportLine,
   MigrationApplyReportView,
@@ -44,5 +51,8 @@ export type {
   MigrationSearchCandidate,
   MigrationSearchResult,
   MigrationSelectionDraft,
+  MigrationSetupStep,
   MigrationTargetSearchState,
+  MigrationUndoResultView,
+  MigrationWizardStep,
 } from './types.js';

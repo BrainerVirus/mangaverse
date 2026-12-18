@@ -137,7 +137,7 @@
     "no-try-catch": 6
   },
   "apps/web/app/queries/use-migration-controller.ts": {
-    "no-use-state": 11
+    "no-use-state": 7
   },
   "apps/web/app/routes/advanced.theme.lazy.tsx": {
     "no-use-state": 3
