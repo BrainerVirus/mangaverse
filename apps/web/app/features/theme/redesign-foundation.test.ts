@@ -36,12 +36,29 @@ describe('theme settings model extensions', () => {
     });
   });
 
-  it('normalizes an unknown pet to auto and rejects an invalid appearance', () => {
-    const pet = validateThemeSettings({ themeId: 'gekiga', dark: false, pet: 'mystery' });
-    expect(pet.ok && pet.value.pet).toBe('auto');
-    expect(validateThemeSettings({ themeId: 'gekiga', dark: false, appearance: 'sepia' }).ok).toBe(
-      false,
-    );
+  it('normalizes invalid optional fields independently without dropping the valid one', () => {
+    const badPet = validateThemeSettings({ themeId: 'gekiga', dark: false, pet: 'mystery' });
+    expect(badPet.ok && badPet.value.pet).toBe('auto');
+    // An invalid appearance is dropped, but a valid pet survives (and vice versa).
+    expect(
+      validateThemeSettings({
+        themeId: 'gekiga',
+        dark: false,
+        appearance: 'sepia',
+        pet: 'momo',
+      }),
+    ).toEqual({ ok: true, value: { themeId: 'gekiga', dark: false, pet: 'momo' } });
+    expect(
+      validateThemeSettings({
+        themeId: 'gekiga',
+        dark: false,
+        appearance: 'system',
+        pet: 'mystery',
+      }),
+    ).toEqual({
+      ok: true,
+      value: { themeId: 'gekiga', dark: false, appearance: 'system', pet: 'auto' },
+    });
   });
 
   it('resolveEffectiveDark honours appearance system and resolves the pet override', () => {
@@ -106,13 +123,15 @@ describe('theme tokens per theme', () => {
     expect(root.style.getPropertyValue('--font-wordmark-case')).toBe('uppercase');
     expect(root.style.getPropertyValue('--font-eyebrow')).toBe('var(--font-family-sans)');
     expect(root.dataset.pet).toBe('kon');
-    expect(root.dataset.coverGlow).toBe('on');
+    expect(root.dataset.themeCoverGlow).toBe('on');
+    expect(root.hasAttribute('data-cover-glow')).toBe(false);
     expect(root.dataset.displayGlow).toBe('on');
     expect(root.dataset.displayFont).toBe('chakra-petch');
 
     applyThemeToRoot(root, { themeId: 'hanko-pop', dark: false });
     expect(root.dataset.pet).toBe('pon');
-    expect(root.dataset.coverGlow).toBe('off');
+    expect(root.dataset.themeCoverGlow).toBe('off');
+    expect(root.hasAttribute('data-cover-glow')).toBe(false);
     expect(root.dataset.displayGlow).toBe('off');
 
     applyThemeToRoot(root, { themeId: 'mecha-draft', dark: false, pet: 'sumi' });
@@ -121,7 +140,8 @@ describe('theme tokens per theme', () => {
 
     clearAppliedTheme(root);
     expect(root.dataset.pet).toBeUndefined();
-    expect(root.dataset.coverGlow).toBeUndefined();
+    expect(root.dataset.themeCoverGlow).toBeUndefined();
+    expect(root.hasAttribute('data-cover-glow')).toBe(false);
     expect(root.style.getPropertyValue('--font-display')).toBe('');
   });
 

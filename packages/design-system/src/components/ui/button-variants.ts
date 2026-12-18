@@ -10,7 +10,7 @@
 // colour Tailwind paints it white, a halo on every dark theme. A consumer on another surface
 // (the reader stage) overrides `focus-visible:ring-offset-*`, and `cn` lets its class win.
 const buttonBase =
-  'inline-flex min-w-0 max-w-full items-center justify-center gap-2 whitespace-nowrap rounded-btn type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background pointer-coarse:min-h-11 pointer-coarse:min-w-11 disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0';
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-btn type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background pointer-coarse:min-h-11 pointer-coarse:min-w-11 disabled:pointer-events-none disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0';
 
 // DESIGN.md §2.6: a solid action wears the theme's material. `edge` is the theme's control
 // boundary (Hanko Pop's 3px ink, Sumi's 1.5px ink, Glass's 1px hairline), so a pale fill

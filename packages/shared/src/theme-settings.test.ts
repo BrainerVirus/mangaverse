@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { validateBackupDocument } from './backup.js';
 import { getDefaultReaderSettings } from './reader-settings.js';
-import { isThemePetId, normalizeThemePetPreference, THEME_PET_IDS } from './theme-pet.js';
+import {
+  isThemePetId,
+  normalizeThemePetPreference,
+  resolveThemePet,
+  THEME_PET_IDS,
+} from './theme-pet.js';
 
 const BASE = {
   schemaVersion: 5,
@@ -45,7 +50,19 @@ describe('ThemeSettings model extensions', () => {
     expect(result.value.themeSettings).toEqual({ themeId: 'gekiga', dark: false, pet: 'auto' });
   });
 
-  it('exposes the 7 pet ids and validates them', () => {
+  it('keeps a valid pet when only the appearance is invalid', () => {
+    const result = validateBackupDocument({
+      ...BASE,
+      themeSettings: { themeId: 'gekiga', dark: false, appearance: 'sepia', pet: 'momo' },
+    });
+    if (!result.ok) throw new Error('expected a valid backup');
+    expect(result.value.themeSettings).toEqual({ themeId: 'gekiga', dark: false, pet: 'momo' });
+  });
+
+  it('exposes the 7 pet ids, mapping and validates them', () => {
+    expect(resolveThemePet('neon-yatai')).toBe('kon');
+    expect(resolveThemePet('custom:abc')).toBe('sumi');
+    expect(resolveThemePet('hanko-pop', 'kiri')).toBe('kiri');
     expect(THEME_PET_IDS).toEqual(['pon', 'sumi', 'kiri', 'onimaru', 'momo', 'kon', 'kiko']);
     expect(isThemePetId('momo')).toBe(true);
     expect(isThemePetId('auto')).toBe(false);

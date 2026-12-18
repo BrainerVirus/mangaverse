@@ -35,6 +35,7 @@
     "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json"
   },
   "dependencies": {
+    "@app/shared": "workspace:*",
     "@fontsource-variable/cormorant-garamond": "^5.3.1",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",

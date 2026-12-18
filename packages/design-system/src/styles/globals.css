@@ -1469,7 +1469,7 @@
    under the low-end profile or reduced transparency. */
 :root:not([data-glass="full"]) [data-cover-glow],
 :is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow],
-:root[data-cover-glow="off"] [data-cover-glow] {
+:root[data-theme-cover-glow="off"] [data-cover-glow] {
   display: none;
 }
 

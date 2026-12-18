@@ -17,6 +17,23 @@ export type ThemeAppearancePreference = (typeof THEME_APPEARANCE_PREFERENCES)[nu
 
 export const FALLBACK_THEME_PET_ID: ThemePetId = 'sumi';
 
+/** Active theme id to its pet; classic/custom themes resolve to Sumi. */
+export const THEME_PET_BY_THEME = {
+  'hanko-pop': 'pon',
+  'sumi-tone': 'sumi',
+  'sumi-glass': 'kiri',
+  gekiga: 'onimaru',
+  'shojo-bloom': 'momo',
+  'neon-yatai': 'kon',
+  'mecha-draft': 'kiko',
+} as const satisfies Readonly<Record<string, ThemePetId>>;
+
+export function resolveThemePet(themeId: string | undefined, override?: ThemePetId): ThemePetId {
+  if (override !== undefined) return override;
+  const byTheme: Readonly<Record<string, ThemePetId>> = THEME_PET_BY_THEME;
+  return (themeId !== undefined ? byTheme[themeId] : undefined) ?? FALLBACK_THEME_PET_ID;
+}
+
 export function isThemePetId(value: unknown): value is ThemePetId {
   return typeof value === 'string' && (THEME_PET_IDS as readonly string[]).includes(value);
 }

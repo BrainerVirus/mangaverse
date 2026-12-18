@@ -58,21 +58,16 @@ export function validateThemeSettings(input: unknown): AppResult<ThemeSettings> 
     );
   }
 
+  // Optional fields are normalized independently and tolerantly, like the backup path:
+  // an invalid appearance is dropped without discarding a valid pet (and vice versa).
   const rawAppearance = record['appearance'];
-  if (rawAppearance !== undefined && !isThemeAppearancePreference(rawAppearance)) {
-    return err(
-      createAppError({
-        code: 'theme.invalid',
-        message: 'Theme appearance must be light, dark or system.',
-      }),
-    );
-  }
+  const appearance = isThemeAppearancePreference(rawAppearance) ? rawAppearance : undefined;
   const pet = normalizeThemePetPreference(record['pet']);
 
   return ok({
     themeId,
     dark,
-    ...(isThemeAppearancePreference(rawAppearance) ? { appearance: rawAppearance } : {}),
+    ...(appearance !== undefined ? { appearance } : {}),
     ...(pet !== undefined ? { pet } : {}),
   });
 }

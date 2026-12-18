@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { cn } from '../lib/cn.js';
-import { resolveThemePet, type ThemePetId } from '../lib/theme-pet.js';
+import { resolveThemePet, type ThemePetId } from '@app/shared';
 
 /**
  * Sumi & the Theme Pets (owner-approved redesign). One original inline-SVG pet per theme,

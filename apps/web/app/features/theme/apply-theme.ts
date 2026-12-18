@@ -68,7 +68,7 @@ function paintThemeOnRoot(
   root.dataset.displayFont = displayFont.id;
   root.dataset.displayGlow = displayFont.glow ? 'on' : 'off';
   root.dataset.pet = resolveThemePet(settings);
-  root.dataset.coverGlow = resolveThemeCoverGlow(settings.themeId) ? 'on' : 'off';
+  root.dataset.themeCoverGlow = resolveThemeCoverGlow(settings.themeId) ? 'on' : 'off';
 
   for (const key of THEME_CSS_VARIABLES) {
     root.style.setProperty(key, cssVariables[key]);
@@ -118,5 +118,5 @@ export function clearAppliedTheme(root: HTMLElement): void {
   delete root.dataset.displayFont;
   delete root.dataset.displayGlow;
   delete root.dataset.pet;
-  delete root.dataset.coverGlow;
+  delete root.dataset.themeCoverGlow;
 }

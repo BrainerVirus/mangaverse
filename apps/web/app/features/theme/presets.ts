@@ -1,4 +1,11 @@
-import type { ThemeGeometry, ThemeMaterial, ThemeOverrides, ThemePetId } from '@app/shared';
+import {
+  FALLBACK_THEME_PET_ID,
+  THEME_PET_BY_THEME,
+  type ThemeGeometry,
+  type ThemeMaterial,
+  type ThemeOverrides,
+  type ThemePetId,
+} from '@app/shared';
 
 /** The fresh-install theme (ledger decision f987c686). */
 export const DEFAULT_THEME_ID = 'hanko-pop';
@@ -293,16 +300,6 @@ const MANGA_DISPLAY_FONTS: Readonly<Record<MangaThemeId, ThemeDisplayFont>> = {
   },
 };
 
-const MANGA_PETS: Readonly<Record<MangaThemeId, ThemePetId>> = {
-  'hanko-pop': 'pon',
-  'sumi-tone': 'sumi',
-  'sumi-glass': 'kiri',
-  gekiga: 'onimaru',
-  'shojo-bloom': 'momo',
-  'neon-yatai': 'kon',
-  'mecha-draft': 'kiko',
-};
-
 /** Opaque/flat themes keep covers quiet; frosted themes show the soft halo. */
 const MANGA_COVER_GLOW: Readonly<Record<MangaThemeId, boolean>> = {
   'hanko-pop': false,
@@ -315,7 +312,7 @@ const MANGA_COVER_GLOW: Readonly<Record<MangaThemeId, boolean>> = {
 };
 
 /** The default pet for classic and custom themes (family lead). */
-export const DEFAULT_THEME_PET: ThemePetId = 'sumi';
+export const DEFAULT_THEME_PET: ThemePetId = FALLBACK_THEME_PET_ID;
 
 function mangaTheme(input: {
   readonly id: MangaThemeId;
@@ -338,7 +335,7 @@ function mangaTheme(input: {
     geometry: input.geometry,
     material: { light: boardMaterial(input.light), dark: boardMaterial(input.dark) },
     font: MANGA_DISPLAY_FONTS[input.id],
-    pet: MANGA_PETS[input.id],
+    pet: THEME_PET_BY_THEME[input.id],
     coverGlow: MANGA_COVER_GLOW[input.id],
   };
 }

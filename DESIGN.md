@@ -208,15 +208,15 @@ stack renders before it loads. The theme layer paints `--font-display`, `--font-
 eyebrows (`type-eyebrow`) use Inter in Gekiga and Neon Yatai and JetBrains Mono in Mecha Draft.
 Only Neon Yatai dark mode adds a soft primary glow (`h1` / wordmark, root `data-display-glow="on"`).
 
-| Theme         | Package (self-hosted)                                | Weights   | Display fallback stack                                |
-| ------------- | ---------------------------------------------------- | --------- | ----------------------------------------------------- |
-| Hanko Pop     | `@fontsource/dela-gothic-one`                        | 400       | `"Arial Black", Inter, system-ui, sans-serif`         |
-| Sumi & Tone   | `@fontsource/shippori-mincho`                        | 600, 800  | `"Hiragino Mincho ProN", "Yu Mincho", Georgia, serif` |
-| Sumi Glass    | `@fontsource-variable/cormorant-garamond`            | wght 500–700 | `"Iowan Old Style", Georgia, serif`                |
-| Gekiga        | `@fontsource/anton`                                  | 400       | `Impact, "Arial Narrow Bold", sans-serif`             |
-| Shōjo Bloom   | `@fontsource/zen-maru-gothic`                        | 500, 700  | `"Hiragino Maru Gothic ProN", ui-rounded, Inter, sans-serif` |
-| Neon Yatai    | `@fontsource/chakra-petch`                           | 600, 700  | `Bahnschrift, "DIN Condensed", "Arial Narrow", sans-serif` |
-| Mecha Draft   | `@fontsource-variable/jetbrains-mono` (existing)     | wght 600–800 | `ui-monospace, SFMono-Regular, Menlo, monospace`   |
+| Theme       | Package (self-hosted)                            | Weights      | Display fallback stack                                       |
+| ----------- | ------------------------------------------------ | ------------ | ------------------------------------------------------------ |
+| Hanko Pop   | `@fontsource/dela-gothic-one`                    | 400          | `"Arial Black", Inter, system-ui, sans-serif`                |
+| Sumi & Tone | `@fontsource/shippori-mincho`                    | 600, 800     | `"Hiragino Mincho ProN", "Yu Mincho", Georgia, serif`        |
+| Sumi Glass  | `@fontsource-variable/cormorant-garamond`        | wght 500–700 | `"Iowan Old Style", Georgia, serif`                          |
+| Gekiga      | `@fontsource/anton`                              | 400          | `Impact, "Arial Narrow Bold", sans-serif`                    |
+| Shōjo Bloom | `@fontsource/zen-maru-gothic`                    | 500, 700     | `"Hiragino Maru Gothic ProN", ui-rounded, Inter, sans-serif` |
+| Neon Yatai  | `@fontsource/chakra-petch`                       | 600, 700     | `Bahnschrift, "DIN Condensed", "Arial Narrow", sans-serif`   |
+| Mecha Draft | `@fontsource-variable/jetbrains-mono` (existing) | wght 600–800 | `ui-monospace, SFMono-Regular, Menlo, monospace`             |
 
 Display faces apply only at heading sizes (18px and up) and names; running text and controls stay
 Inter. Keep fallback stacks (size-adjust faces only if measured CLS requires them; not fitted yet).
@@ -228,8 +228,8 @@ Inter. Keep fallback stacks (size-adjust faces only if measured CLS requires the
 | Reading and UI body       | `type-body-lg` 16px, `type-body` or component `text-sm` 14px                         |
 | Labels                    | `type-label` 14px, medium                                                            |
 | Supporting text           | `type-meta` 12px; `type-micro` 11px for compact hints, not essential text on imagery |
-| Wordmark                  | `type-wordmark` display face + theme case/tracking                                  |
-| Eyebrows                  | `type-eyebrow` 11px bold uppercase (Inter; JetBrains Mono in Mecha Draft)           |
+| Wordmark                  | `type-wordmark` display face + theme case/tracking                                   |
+| Eyebrows                  | `type-eyebrow` 11px bold uppercase (Inter; JetBrains Mono in Mecha Draft)            |
 | Code and diagnostics      | `type-code` 13px, mono                                                               |
 
 The root inherits browser font size; body line-height is 1.55. Keep glass text at least 12px for
@@ -423,8 +423,8 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `SheetBody` (explicit scrolling body) and sticky `SheetHeader` / `SheetFooter` for the reader
   settings sheet; existing scroll layout stays unchanged.
 - **Popup presence** (Select, Combobox, Menu, Popover): ~120ms open / ~80ms exit, opacity + small
-  translate only, no zoom/blur/filter/shadow animation, anchored positions, reduced motion instant;
-  popup state stays local (opening never re-renders the parent).
+  side-aware translate from the trigger edge, no zoom/blur/filter/shadow animation, anchored
+  positions, reduced motion instant; popup state stays local (opening never re-renders the parent).
 - **Pets:** `ThemePet` (`mood`: worried | dizzy | curious | content; `scene`: `pet`, `error`,
   `crash`, `notfound`, `empty`, `noresults`, `invite`, `welcome`, `ready`) picks the active theme's
   pet (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko; Sumi fallback for classic/custom and pinned with
@@ -432,14 +432,17 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   x −55…55 / y −80…62 and face system, pet left at ×0.88 scale, props right from x 180 (≥24px gap),
   balloon tail above the head. Sizes 280/340/380 via `size`; labelled `role="img"` or
   `aria-hidden` when decorative (onboarding). Animation concept 1 (Peek & Blink: `il-fig`,
-  `il-eye`, `il-balloon`, `il-drop` role hooks) uses transform/opacity only, is static under
-  reduced motion and paused offscreen. Never overlap a face with a prop.
+  `il-eye`, `il-balloon`, `il-drop` role hooks) uses transform/opacity only and is static under
+  reduced motion; consumers pause it offscreen by setting `data-paused="true"` on the SVG (the
+  stylesheet pauses all child animations). Never overlap a face with a prop.
 - **Theme settings model:** optional `appearance?: 'light' | 'dark' | 'system'` (system follows
   `prefers-color-scheme`; `setTheme` clears it) and `pet?: 'auto' | PetId` (`auto` follows the
   theme; unknown falls back to `auto`/Sumi). Optional in backups so old files stay valid.
 - **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
   Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the
-  root as `data-cover-glow="on|off"`; the stylesheet hides `[data-cover-glow]` when off.
+  root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow
+  element when off (the root attribute is distinct so selectors for the glow element never match
+  `<html>`).
 
 ### 7.6. Reader
 

@@ -174,6 +174,11 @@ describe('glass tokens', () => {
     expect(normalized).toContain(
       ':is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow]',
     );
+    // The theme flag uses its own root attribute so `[data-cover-glow]` only ever matches
+    // glow elements and `<html>` is never hidden (including under reduced transparency).
+    expect(normalized).toContain(':root[data-theme-cover-glow="off"] [data-cover-glow]');
+    expect(normalized).not.toMatch(/:root\[data-cover-glow/);
+    expect(normalized).not.toMatch(/\[data-cover-glow\]\s*\[data-cover-glow\]/);
     expect(normalized).toMatch(
       /@media \(prefers-reduced-transparency: reduce\)[\s\S]*?\[data-cover-glow\]\s*\{\s*display: none;/,
     );

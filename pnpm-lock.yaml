@@ -396,6 +396,9 @@ importers:
 
   packages/design-system:
     dependencies:
+      '@app/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@fontsource-variable/cormorant-garamond':
         specifier: ^5.3.1
         version: 5.3.1

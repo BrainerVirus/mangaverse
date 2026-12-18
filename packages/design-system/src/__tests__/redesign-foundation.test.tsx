@@ -38,6 +38,7 @@ import {
   DISPLAY_FONT_SOURCES,
   loadDisplayFont,
 } from '../index.js';
+import { POPUP_PRESENCE } from '../components/ui/control-classes.js';
 
 afterEach(() => {
   cleanup();
@@ -350,5 +351,20 @@ describe('ActionBar reserveNav', () => {
       </ActionBar>,
     );
     expect(document.querySelector('.safe-area-bottom > .h-14')).not.toBeNull();
+  });
+});
+
+describe('Popup presence side direction', () => {
+  it('keeps the lightweight opacity + small translate with side-aware entry and no zoom', () => {
+    expect(POPUP_PRESENCE).toContain('data-open:fade-in-0');
+    expect(POPUP_PRESENCE).toContain('data-open:duration-popup-in');
+    expect(POPUP_PRESENCE).toContain('data-closed:duration-popup-out');
+    expect(POPUP_PRESENCE).toContain('data-[side=bottom]:slide-in-from-top-1');
+    expect(POPUP_PRESENCE).toContain('data-[side=top]:slide-in-from-bottom-1');
+    expect(POPUP_PRESENCE).toContain('data-[side=left]:slide-in-from-right-1');
+    expect(POPUP_PRESENCE).toContain('data-[side=right]:slide-in-from-left-1');
+    expect(POPUP_PRESENCE).not.toContain('zoom-in');
+    expect(POPUP_PRESENCE).not.toContain('zoom-out');
+    expect(POPUP_PRESENCE).toContain('motion-reduce:data-open:animate-none');
   });
 });
