@@ -329,6 +329,7 @@ interface SheetContentProps extends Omit<
 const SheetReaderContext = React.createContext(false);
 
 const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
+  // react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- one sheet panel supports scroll/fixed layout, stage/glass/default surfaces and the close button; the branch count is presentational, not logic to split.
   (
     {
       className,
@@ -517,4 +518,3 @@ const SheetDescription = React.forwardRef<
 SheetDescription.displayName = 'SheetDescription';
 
 export { Sheet, SheetContent, SheetHeader, SheetBody, SheetFooter, SheetTitle, SheetDescription };
-export type { SheetHeaderProps, SheetFooterProps };

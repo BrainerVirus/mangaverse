@@ -135,18 +135,10 @@ export type { GlassPanelProps } from './components/glass-panel.js';
 export { AmbientBackdrop } from './components/ambient-backdrop.js';
 export { CoverGlow } from './components/cover-glow.js';
 export { CoverPlaceholder } from './components/cover-placeholder.js';
-export {
-  ThemePet,
-  THEME_PET_IDS,
-  THEME_PET_BY_THEME,
-  resolveThemePet,
-} from './components/theme-pet.js';
-export type {
-  ThemePetId,
-  ThemePetMood,
-  ThemePetProps,
-  ThemePetScene,
-} from './components/theme-pet.js';
+export { ThemePet } from './components/theme-pet.js';
+export type { ThemePetMood, ThemePetProps, ThemePetScene } from './components/theme-pet.js';
+export { THEME_PET_IDS, THEME_PET_BY_THEME, resolveThemePet } from './lib/theme-pet.js';
+export type { ThemePetId } from './lib/theme-pet.js';
 export type { CoverPlaceholderProps } from './components/cover-placeholder.js';
 export type { CoverGlowProps } from './components/cover-glow.js';
 export { resolveGlassProfile } from './lib/glass-profile.js';

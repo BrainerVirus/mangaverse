@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { cn } from '../lib/cn.js';
+import { resolveThemePet, type ThemePetId } from '../lib/theme-pet.js';
 
 /**
  * Sumi & the Theme Pets (owner-approved redesign). One original inline-SVG pet per theme,
@@ -8,8 +9,6 @@ import { cn } from '../lib/cn.js';
  * left (x 56-152 at .88 scale) and props on the right (x >= 180), balloon top-left with
  * its tail ending above the head, so no prop ever overlaps the face or eyes.
  */
-export type ThemePetId = 'pon' | 'sumi' | 'kiri' | 'onimaru' | 'momo' | 'kon' | 'kiko';
-
 export type ThemePetMood = 'worried' | 'dizzy' | 'curious' | 'content';
 
 export type ThemePetScene =
@@ -22,32 +21,6 @@ export type ThemePetScene =
   | 'invite'
   | 'welcome'
   | 'ready';
-
-export const THEME_PET_IDS: readonly ThemePetId[] = [
-  'pon',
-  'sumi',
-  'kiri',
-  'onimaru',
-  'momo',
-  'kon',
-  'kiko',
-];
-
-/** Active theme id to pet id; classic/custom themes resolve to Sumi. */
-export const THEME_PET_BY_THEME: Readonly<Record<string, ThemePetId>> = {
-  'hanko-pop': 'pon',
-  'sumi-tone': 'sumi',
-  'sumi-glass': 'kiri',
-  gekiga: 'onimaru',
-  'shojo-bloom': 'momo',
-  'neon-yatai': 'kon',
-  'mecha-draft': 'kiko',
-};
-
-export function resolveThemePet(themeId: string | undefined, override?: ThemePetId): ThemePetId {
-  if (override !== undefined) return override;
-  return (themeId !== undefined ? THEME_PET_BY_THEME[themeId] : undefined) ?? 'sumi';
-}
 
 export interface ThemePetProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'children'> {
   /** Active theme id; picks its pet. Unknown/classic/custom themes fall back to Sumi. */
@@ -355,7 +328,8 @@ function buildScene(scene: ThemePetScene, petId: ThemePetId, mood: InternalMood)
  * The theme pet pattern: one inline SVG that picks the active theme's pet (Sumi
  * fallback), composes the requested scene, and exposes role hooks (`il-fig`, `il-eye`,
  * `il-balloon`, `il-drop`) for animation concept 1 (Peek & Blink). Motion is CSS
- * transform/opacity only, static under reduced motion, and paused offscreen.
+ * transform/opacity only, static under reduced motion; consumers pause it offscreen with
+ * `data-paused="true"` (CSS `animation-play-state: paused`).
  */
 const ThemePet = React.forwardRef<SVGSVGElement, ThemePetProps>(
   (
@@ -385,27 +359,12 @@ const ThemePet = React.forwardRef<SVGSVGElement, ThemePetProps>(
       label ??
       (scene === 'pet' ? `Your theme's pet, ${mood ?? DEFAULT_MOOD.pet}` : SCENE_LABELS[scene]);
 
-    const observe = React.useCallback((node: SVGSVGElement | null): (() => void) | undefined => {
-      if (node === null || typeof IntersectionObserver === 'undefined') return undefined;
-      const observer = new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            node.dataset.paused = entry.isIntersecting ? 'false' : 'true';
-          }
-        },
-        { rootMargin: '120px' },
-      );
-      observer.observe(node);
-      return () => observer.disconnect();
-    }, []);
-
     const setRef = React.useCallback(
       (node: SVGSVGElement | null) => {
-        observe(node);
         if (typeof forwardedRef === 'function') forwardedRef(node);
         else if (forwardedRef !== null) forwardedRef.current = node;
       },
-      [forwardedRef, observe],
+      [forwardedRef],
     );
 
     return (
