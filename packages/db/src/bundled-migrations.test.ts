@@ -140,7 +140,7 @@ const migrationFiles = [
   {
     tag: '0016_release_events',
     sql: releaseEventsSql,
-    hash: 'e17f665eeb46d4b63c556b9eb69929eceeeaeddada54a38a5742816e2c5ebb12',
+    hash: '625463eb2e27f1737b7d6cbb0ea8b84540db49c57e8215f8272e6c2966116e54',
   },
 ];
 
@@ -676,6 +676,15 @@ describe('0016 release events', () => {
       singleValue(raw, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'release_events'"),
     ).toBe(1);
     expect(
+      singleValue(raw, "SELECT COUNT(*) FROM sqlite_master WHERE name = 'release_baselines'"),
+    ).toBe(1);
+    expect(
+      ids(
+        raw,
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'release_baselines_%' ORDER BY name",
+      ),
+    ).toEqual(['release_baselines_manga_idx']);
+    expect(
       singleValue(raw, 'SELECT canonical_title FROM manga_identities WHERE id = ?', ['manga-1']),
     ).toBe('Legacy');
     expect(singleValue(raw, 'SELECT favorite FROM library_entries WHERE id = ?', ['entry-1'])).toBe(
@@ -706,9 +715,17 @@ describe('0016 release events', () => {
       ),
     ).toThrow(/UNIQUE constraint failed/);
 
-    // Deleting the chapter cascades its events away.
+    // Deleting the chapter cascades its events away, while a release baseline
+    // (per mapping, not per chapter) stays until its mapping or title goes.
+    raw.run(
+      `INSERT INTO release_baselines (provider_mapping_id, manga_id, baselined_at)
+       VALUES ('map-1', 'manga-1', '2026-12-01T00:00:00.000Z')`,
+    );
     raw.run("DELETE FROM chapters WHERE id = 'chapter-1'");
     expect(singleValue(raw, 'SELECT COUNT(*) FROM release_events')).toBe(0);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM release_baselines')).toBe(1);
+    raw.run("DELETE FROM manga_provider_mappings WHERE id = 'map-1'");
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM release_baselines')).toBe(0);
 
     // Running the migration again applies nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);

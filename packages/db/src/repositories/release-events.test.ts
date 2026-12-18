@@ -5,7 +5,10 @@ import { createSqlJsHarness, type SqlJsHarness } from '../testing/sqljs-harness.
 import {
   countUnseenReleaseEvents,
   dismissReleaseEvent,
+  ensureReleaseBaseline,
+  getReleaseBaseline,
   listActiveReleaseEvents,
+  listReleaseBaselines,
   listReleaseEvents,
   markReleaseEventsSeen,
   pruneReleaseEvents,
@@ -320,11 +323,9 @@ describe('release events repository', () => {
     });
 
     expect(await pruneReleaseEvents(db, { now })).toEqual({ pruned: 3 });
-    expect((await listReleaseEvents(db)).map((event) => event.id).sort()).toEqual([
-      'dismissed-recent',
-      'seen-recent',
-      'unseen-recent',
-    ]);
+    expect(
+      (await listReleaseEvents(db)).map((event) => event.id).sort((a, b) => a.localeCompare(b)),
+    ).toEqual(['dismissed-recent', 'seen-recent', 'unseen-recent']);
     // Re-running at the same instant removes nothing more.
     expect(await pruneReleaseEvents(db, { now })).toEqual({ pruned: 0 });
     await expect(pruneReleaseEvents(db, { now: 'bad' })).rejects.toThrow(/valid now instant/);
@@ -363,6 +364,12 @@ describe('release events repository', () => {
     expect(recorded).toEqual({ ok: true, value: { recorded: 1 } });
     const event = (await listActiveReleaseEvents(db))[0];
     if (event === undefined) throw new Error('seed');
+    const baseline = await ensureReleaseBaseline(db, {
+      mangaId: 'manga-a',
+      providerMappingId: 'map-manga-a',
+      baselinedAt: '2026-12-16T10:00:00.000Z',
+    });
+    expect(baseline).toMatchObject({ ok: true, value: { created: true } });
     await markReleaseEventsSeen(db, { eventIds: [event.id] });
     await dismissReleaseEvent(db, event.id);
     await pruneReleaseEvents(db, { now: '2026-12-17T00:00:00.000Z' });
@@ -370,6 +377,197 @@ describe('release events repository', () => {
     expect(raw.exec('SELECT COUNT(*) FROM sync_outbox')[0]?.values[0]?.[0]).toBe(0);
     expect(raw.exec('SELECT COUNT(*) FROM sync_pending')[0]?.values[0]?.[0]).toBe(0);
     expect([...SYNC_COLLECTIONS]).not.toContain('release_events');
+    expect([...SYNC_COLLECTIONS]).not.toContain('release_baselines');
     expect(Object.keys(SYNCED_TABLES)).not.toContain('release_events');
+    expect(Object.keys(SYNCED_TABLES)).not.toContain('release_baselines');
+  });
+
+  it('normalizes offset instants to canonical UTC on record, seen, dismiss and retention', async () => {
+    const { db, raw } = await seedBasic();
+    const recorded = await recordReleaseEvents(db, {
+      mangaId: 'manga-a',
+      chapterIds: ['c-a1'],
+      detectedAt: '2026-12-16T12:00:00+02:00',
+    });
+    expect(recorded).toEqual({ ok: true, value: { recorded: 1 } });
+    expect((await listReleaseEvents(db))[0]?.detectedAt).toBe('2026-12-16T10:00:00.000Z');
+
+    const event = (await listActiveReleaseEvents(db))[0];
+    if (event === undefined) throw new Error('seed');
+    expect(
+      await markReleaseEventsSeen(db, {
+        eventIds: [event.id],
+        seenAt: '2026-12-16T14:00:00+02:00',
+      }),
+    ).toEqual({ ok: true, value: { updated: 1 } });
+    expect((await listReleaseEvents(db))[0]?.seenAt).toBe('2026-12-16T12:00:00.000Z');
+    expect(await dismissReleaseEvent(db, event.id, '2026-12-16T15:00:00+02:00')).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect((await listReleaseEvents(db))[0]?.dismissedAt).toBe('2026-12-16T13:00:00.000Z');
+
+    // 00:30+02:00 is 22:30Z the previous day, inside the 90-day prune window.
+    // Stored as written it would sort after the 00:00Z UTC cutoff and survive.
+    seedChapter(raw, 'c-offset-old', 'manga-a', 40);
+    await recordReleaseEvents(db, {
+      mangaId: 'manga-a',
+      chapterIds: ['c-offset-old'],
+      detectedAt: '2026-09-18T00:30:00+02:00',
+    });
+    const old = (await listReleaseEvents(db)).find((row) => row.chapterId === 'c-offset-old');
+    expect(old?.detectedAt).toBe('2026-09-17T22:30:00.000Z');
+    expect(await pruneReleaseEvents(db, { now: '2026-12-17T00:00:00.000Z' })).toEqual({
+      pruned: 1,
+    });
+    expect((await listReleaseEvents(db)).map((row) => row.chapterId)).not.toContain('c-offset-old');
+
+    expect(
+      await recordReleaseEvents(db, {
+        mangaId: 'manga-a',
+        chapterIds: ['c-a2'],
+        detectedAt: '2026-12-16T10:00:00+25:00',
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.release_events.invalid_instant' } });
+  });
+
+  it('seeds one durable baseline per mapping context and normalizes its timestamp', async () => {
+    const { db, raw } = await seedBasic();
+    expect(
+      await getReleaseBaseline(db, { mangaId: 'manga-a', providerMappingId: 'map-manga-a' }),
+    ).toBeUndefined();
+    expect(await listReleaseBaselines(db)).toEqual([]);
+
+    const first = await ensureReleaseBaseline(db, {
+      mangaId: 'manga-a',
+      providerMappingId: 'map-manga-a',
+      baselinedAt: '2026-12-16T12:00:00+02:00',
+    });
+    expect(first).toEqual({
+      ok: true,
+      value: {
+        created: true,
+        baseline: {
+          mangaId: 'manga-a',
+          providerMappingId: 'map-manga-a',
+          baselinedAt: '2026-12-16T10:00:00.000Z',
+        },
+      },
+    });
+    const second = await ensureReleaseBaseline(db, {
+      mangaId: 'manga-a',
+      providerMappingId: 'map-manga-a',
+      baselinedAt: '2026-12-17T00:00:00.000Z',
+    });
+    expect(second).toEqual({
+      ok: true,
+      value: {
+        created: false,
+        baseline: {
+          mangaId: 'manga-a',
+          providerMappingId: 'map-manga-a',
+          baselinedAt: '2026-12-16T10:00:00.000Z',
+        },
+      },
+    });
+    expect(
+      await getReleaseBaseline(db, { mangaId: 'manga-a', providerMappingId: 'map-manga-a' }),
+    ).toEqual({
+      mangaId: 'manga-a',
+      providerMappingId: 'map-manga-a',
+      baselinedAt: '2026-12-16T10:00:00.000Z',
+    });
+
+    await ensureReleaseBaseline(db, {
+      mangaId: 'manga-b',
+      providerMappingId: 'map-manga-b',
+      baselinedAt: '2026-12-16T11:00:00.000Z',
+    });
+    expect(await listReleaseBaselines(db)).toEqual([
+      {
+        mangaId: 'manga-a',
+        providerMappingId: 'map-manga-a',
+        baselinedAt: '2026-12-16T10:00:00.000Z',
+      },
+      {
+        mangaId: 'manga-b',
+        providerMappingId: 'map-manga-b',
+        baselinedAt: '2026-12-16T11:00:00.000Z',
+      },
+    ]);
+    expect(raw.exec('SELECT COUNT(*) FROM release_baselines')[0]?.values[0]?.[0]).toBe(2);
+  });
+
+  it('rejects a baseline for a mismatched mapping or invalid instant and re-seeds a moved mapping', async () => {
+    const { db, raw } = await seedBasic();
+    expect(
+      await ensureReleaseBaseline(db, {
+        mangaId: 'manga-a',
+        providerMappingId: 'map-manga-b',
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.release_baselines.mapping_missing' } });
+    expect(
+      await ensureReleaseBaseline(db, {
+        mangaId: 'manga-a',
+        providerMappingId: 'map-manga-a',
+        baselinedAt: 'not-a-date',
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'db.release_baselines.invalid_instant' } });
+
+    // A stale baseline owned by another title (a mapping moved) is re-seeded
+    // for the mapping's current title so the new context records zero on first check.
+    raw.run(
+      `INSERT INTO release_baselines (provider_mapping_id, manga_id, baselined_at)
+       VALUES ('map-manga-a', 'manga-b', '2026-12-01T00:00:00.000Z')`,
+    );
+    expect(
+      await ensureReleaseBaseline(db, {
+        mangaId: 'manga-a',
+        providerMappingId: 'map-manga-a',
+        baselinedAt: '2026-12-16T10:00:00.000Z',
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        created: true,
+        baseline: {
+          mangaId: 'manga-a',
+          providerMappingId: 'map-manga-a',
+          baselinedAt: '2026-12-16T10:00:00.000Z',
+        },
+      },
+    });
+    expect(await listReleaseBaselines(db)).toEqual([
+      {
+        mangaId: 'manga-a',
+        providerMappingId: 'map-manga-a',
+        baselinedAt: '2026-12-16T10:00:00.000Z',
+      },
+    ]);
+  });
+
+  it('cascades release baselines with the mapping or title, while chapters alone do not', async () => {
+    const { db, raw } = await seedBasic();
+    await ensureReleaseBaseline(db, {
+      mangaId: 'manga-a',
+      providerMappingId: 'map-manga-a',
+      baselinedAt: '2026-12-16T10:00:00.000Z',
+    });
+    await ensureReleaseBaseline(db, {
+      mangaId: 'manga-b',
+      providerMappingId: 'map-manga-b',
+      baselinedAt: '2026-12-16T10:00:00.000Z',
+    });
+    raw.run("DELETE FROM chapters WHERE id = 'c-a1'");
+    expect((await listReleaseBaselines(db)).map((row) => row.providerMappingId)).toEqual([
+      'map-manga-a',
+      'map-manga-b',
+    ]);
+    raw.run("DELETE FROM manga_identities WHERE id = 'manga-a'");
+    expect((await listReleaseBaselines(db)).map((row) => row.providerMappingId)).toEqual([
+      'map-manga-b',
+    ]);
+    raw.run("DELETE FROM manga_provider_mappings WHERE id = 'map-manga-b'");
+    expect(await listReleaseBaselines(db)).toEqual([]);
   });
 });

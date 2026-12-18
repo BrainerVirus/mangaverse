@@ -89,7 +89,7 @@ const LIBRARY_VIEWS_MIGRATION_HASH =
   'c0bded566cebfb8608b09c2f993ff688605821658190533cda48a0c8f2842a89';
 
 const RELEASE_EVENTS_MIGRATION_HASH =
-  'e17f665eeb46d4b63c556b9eb69929eceeeaeddada54a38a5742816e2c5ebb12';
+  '625463eb2e27f1737b7d6cbb0ea8b84540db49c57e8215f8272e6c2966116e54';
 
 export interface BundledMigrations {
   readonly journal: BundledMigrationJournal;

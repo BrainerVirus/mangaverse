@@ -40,7 +40,7 @@ const CHAPTER_PAGE_LOCATOR_EXPIRY_MIGRATION_HASH =
 const LIBRARY_VIEWS_MIGRATION_HASH =
   'c0bded566cebfb8608b09c2f993ff688605821658190533cda48a0c8f2842a89';
 const RELEASE_EVENTS_MIGRATION_HASH =
-  'e17f665eeb46d4b63c556b9eb69929eceeeaeddada54a38a5742816e2c5ebb12';
+  '625463eb2e27f1737b7d6cbb0ea8b84540db49c57e8215f8272e6c2966116e54';
 
 function loadBundledMigrationFixtures() {
   const testDir = dirname(fileURLToPath(import.meta.url));
@@ -261,6 +261,7 @@ describe('local-db bundled migration path', () => {
     expect(tables).toContain('downloads');
     expect(tables).toContain('library_views');
     expect(tables).toContain('release_events');
+    expect(tables).toContain('release_baselines');
     expect(tables).toContain('sync_outbox');
     expect(tables).toContain('__drizzle_migrations');
   });

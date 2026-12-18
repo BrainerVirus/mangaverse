@@ -3,17 +3,25 @@ import {
   RELEASE_EVENT_RETENTION,
   createAppError,
   err,
-  isReleaseEventInstant,
+  normalizeReleaseEventInstant,
   ok,
   toChapterId,
   toMangaId,
   toProviderId,
+  toProviderMappingId,
   type AppResult,
+  type ReleaseBaselineRecord,
   type ReleaseEventRecord,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import { readIdChunks } from '../read-id-chunks.js';
-import { chapters, mangaIdentities, releaseEvents } from '../schema.js';
+import {
+  chapters,
+  mangaIdentities,
+  mangaProviderMappings,
+  releaseBaselines,
+  releaseEvents,
+} from '../schema.js';
 import { withTransaction } from '../transactions.js';
 
 /** One active (not dismissed) event with the title and chapter the inbox shows. */
@@ -40,6 +48,15 @@ export interface PruneReleaseEventsInput {
   readonly now?: string;
 }
 
+export interface ReleaseBaselineKey {
+  readonly mangaId: string;
+  readonly providerMappingId: string;
+}
+
+export interface EnsureReleaseBaselineInput extends ReleaseBaselineKey {
+  readonly baselinedAt?: string;
+}
+
 function newId(): string {
   return crypto.randomUUID();
 }
@@ -49,6 +66,15 @@ function invalidInstant(field: string): AppResult<never> {
     createAppError({
       code: 'db.release_events.invalid_instant',
       message: `Release event ${field} must be an ISO-8601 instant.`,
+    }),
+  );
+}
+
+function invalidBaselineInstant(): AppResult<never> {
+  return err(
+    createAppError({
+      code: 'db.release_baselines.invalid_instant',
+      message: 'Release baseline timestamp must be an ISO-8601 instant.',
     }),
   );
 }
@@ -81,8 +107,9 @@ export async function recordReleaseEvents(
   db: AppDrizzleDb,
   input: RecordReleaseEventsInput,
 ): Promise<AppResult<{ readonly recorded: number }>> {
-  const detectedAt = input.detectedAt ?? new Date().toISOString();
-  if (!isReleaseEventInstant(detectedAt)) return invalidInstant('detectedAt');
+  const rawDetectedAt = input.detectedAt ?? new Date().toISOString();
+  const detectedAt = normalizeReleaseEventInstant(rawDetectedAt);
+  if (detectedAt === undefined) return invalidInstant('detectedAt');
   if (input.chapterIds.length === 0) return ok({ recorded: 0 });
 
   const chapterIds = [...new Set(input.chapterIds.map((id) => String(id)))];
@@ -129,6 +156,134 @@ export async function listReleaseEvents(db: AppDrizzleDb): Promise<ReleaseEventR
     .orderBy(asc(releaseEvents.detectedAt), asc(releaseEvents.id))
     .all()
     .map(toRecord);
+}
+
+type ReleaseBaselineRow = typeof releaseBaselines.$inferSelect;
+
+function baselineFromRow(row: ReleaseBaselineRow): ReleaseBaselineRecord {
+  return {
+    mangaId: toMangaId(row.mangaId),
+    providerMappingId: toProviderMappingId(row.providerMappingId),
+    baselinedAt: row.baselinedAt,
+  };
+}
+
+/** The baseline for one (manga, provider mapping) context, when one exists. */
+export async function getReleaseBaseline(
+  db: AppDrizzleDb,
+  input: ReleaseBaselineKey,
+): Promise<ReleaseBaselineRecord | undefined> {
+  const row = db
+    .select()
+    .from(releaseBaselines)
+    .where(
+      and(
+        eq(releaseBaselines.mangaId, input.mangaId),
+        eq(releaseBaselines.providerMappingId, input.providerMappingId),
+      ),
+    )
+    .get();
+  return row === undefined ? undefined : baselineFromRow(row);
+}
+
+/** Every stored baseline, ordered by title then mapping, for backup export. */
+export async function listReleaseBaselines(db: AppDrizzleDb): Promise<ReleaseBaselineRecord[]> {
+  return db
+    .select()
+    .from(releaseBaselines)
+    .orderBy(asc(releaseBaselines.mangaId), asc(releaseBaselines.providerMappingId))
+    .all()
+    .map(baselineFromRow);
+}
+
+/**
+ * Establishes the durable baseline for one (manga, provider mapping) context
+ * if it does not exist yet. `created` is true only for the first call, which
+ * tells the update check to record no release events for that first pass.
+ * Local-only: no sync outbox hook. The timestamp is normalized to UTC.
+ */
+export async function ensureReleaseBaseline(
+  db: AppDrizzleDb,
+  input: EnsureReleaseBaselineInput,
+): Promise<AppResult<{ readonly created: boolean; readonly baseline: ReleaseBaselineRecord }>> {
+  const rawBaselinedAt = input.baselinedAt ?? new Date().toISOString();
+  const baselinedAt = normalizeReleaseEventInstant(rawBaselinedAt);
+  if (baselinedAt === undefined) return invalidBaselineInstant();
+
+  const mapping = db
+    .select({ id: mangaProviderMappings.id })
+    .from(mangaProviderMappings)
+    .where(
+      and(
+        eq(mangaProviderMappings.id, input.providerMappingId),
+        eq(mangaProviderMappings.mangaId, input.mangaId),
+      ),
+    )
+    .get();
+  if (mapping === undefined) {
+    return err(
+      createAppError({
+        code: 'db.release_baselines.mapping_missing',
+        message: 'Provider mapping does not belong to this title.',
+      }),
+    );
+  }
+
+  const outcome = withTransaction(db, (tx) => {
+    const existing = tx
+      .select()
+      .from(releaseBaselines)
+      .where(eq(releaseBaselines.providerMappingId, input.providerMappingId))
+      .get();
+    if (existing !== undefined && existing.mangaId === input.mangaId) {
+      return { created: false, baseline: baselineFromRow(existing) };
+    }
+    // A mapping moved away from its old title (unmerge/merge): the old context
+    // must not suppress or flood the new title's first check, so re-seed.
+    if (existing !== undefined) {
+      tx.delete(releaseBaselines)
+        .where(eq(releaseBaselines.providerMappingId, input.providerMappingId))
+        .run();
+    }
+    tx.insert(releaseBaselines)
+      .values({
+        providerMappingId: input.providerMappingId,
+        mangaId: input.mangaId,
+        baselinedAt,
+      })
+      .run();
+    return {
+      created: true,
+      baseline: {
+        mangaId: toMangaId(input.mangaId),
+        providerMappingId: toProviderMappingId(input.providerMappingId),
+        baselinedAt,
+      },
+    };
+  });
+  return ok(outcome);
+}
+
+/**
+ * Invalidates all baselines for a title. Provider migration (apply or
+ * rollback) calls this so the next check on either mapping re-seeds the
+ * baseline and cannot flood the inbox with recreated chapters.
+ */
+export async function clearReleaseBaselinesForManga(
+  db: AppDrizzleDb,
+  mangaId: string,
+): Promise<void> {
+  db.delete(releaseBaselines).where(eq(releaseBaselines.mangaId, mangaId)).run();
+}
+
+/** Invalidates the baseline for one mapping (a mapping moved to another title). */
+export async function clearReleaseBaselinesForMapping(
+  db: AppDrizzleDb,
+  providerMappingId: string,
+): Promise<void> {
+  db.delete(releaseBaselines)
+    .where(eq(releaseBaselines.providerMappingId, providerMappingId))
+    .run();
 }
 
 /** Active (not dismissed) events joined with their title and chapter, newest first. */
@@ -186,8 +341,9 @@ export async function markReleaseEventsSeen(
   db: AppDrizzleDb,
   input: MarkReleaseEventsSeenInput = {},
 ): Promise<AppResult<{ readonly updated: number }>> {
-  const seenAt = input.seenAt ?? new Date().toISOString();
-  if (!isReleaseEventInstant(seenAt)) return invalidInstant('seenAt');
+  const rawSeenAt = input.seenAt ?? new Date().toISOString();
+  const seenAt = normalizeReleaseEventInstant(rawSeenAt);
+  if (seenAt === undefined) return invalidInstant('seenAt');
   const activeUnseen = and(isNull(releaseEvents.dismissedAt), isNull(releaseEvents.seenAt));
   if (input.eventIds !== undefined && input.eventIds.length === 0) {
     return ok({ updated: 0 });
@@ -211,8 +367,9 @@ export async function dismissReleaseEvent(
   eventId: string,
   dismissedAt?: string,
 ): Promise<AppResult<void>> {
-  const at = dismissedAt ?? new Date().toISOString();
-  if (!isReleaseEventInstant(at)) return invalidInstant('dismissedAt');
+  const rawAt = dismissedAt ?? new Date().toISOString();
+  const at = normalizeReleaseEventInstant(rawAt);
+  if (at === undefined) return invalidInstant('dismissedAt');
   const existing = db
     .select({ id: releaseEvents.id, dismissedAt: releaseEvents.dismissedAt })
     .from(releaseEvents)
@@ -251,8 +408,9 @@ export async function pruneReleaseEvents(
   db: AppDrizzleDb,
   input: PruneReleaseEventsInput = {},
 ): Promise<{ readonly pruned: number }> {
-  const now = input.now ?? new Date().toISOString();
-  if (!isReleaseEventInstant(now)) {
+  const rawNow = input.now ?? new Date().toISOString();
+  const now = normalizeReleaseEventInstant(rawNow);
+  if (now === undefined) {
     throw new RangeError('Release event pruning needs a valid now instant.');
   }
   const nowMs = Date.parse(now);

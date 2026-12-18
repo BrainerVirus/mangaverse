@@ -29,6 +29,14 @@ export const clearIdentityMergeMetadata = route(
   'clearIdentityMergeMetadata',
   procedures.clearIdentityMergeMetadata,
 );
+export const clearReleaseBaselinesForManga = route(
+  'clearReleaseBaselinesForManga',
+  procedures.clearReleaseBaselinesForManga,
+);
+export const clearReleaseBaselinesForMapping = route(
+  'clearReleaseBaselinesForMapping',
+  procedures.clearReleaseBaselinesForMapping,
+);
 export const clearSearchHistory = route('clearSearchHistory', procedures.clearSearchHistory);
 export const completeSyncSignIn = route('completeSyncSignIn', procedures.completeSyncSignIn);
 export const countExtensionLogs = route('countExtensionLogs', procedures.countExtensionLogs);
@@ -65,6 +73,10 @@ export const deleteThemeDefinition = route(
   procedures.deleteThemeDefinition,
 );
 export const dismissReleaseEvent = route('dismissReleaseEvent', procedures.dismissReleaseEvent);
+export const ensureReleaseBaseline = route(
+  'ensureReleaseBaseline',
+  procedures.ensureReleaseBaseline,
+);
 export const exportBackupDocumentV1 = route(
   'exportBackupDocumentV1',
   procedures.exportBackupDocumentV1,
@@ -118,6 +130,7 @@ export const getProviderSettingsRecord = route(
 );
 export const getReaderSettings = route('getReaderSettings', procedures.getReaderSettings);
 export const getReadingRecap = route('getReadingRecap', procedures.getReadingRecap);
+export const getReleaseBaseline = route('getReleaseBaseline', procedures.getReleaseBaseline);
 export const getSyncOverview = route('getSyncOverview', procedures.getSyncOverview);
 export const getThemeDefinition = route('getThemeDefinition', procedures.getThemeDefinition);
 export const getThemeSettings = route('getThemeSettings', procedures.getThemeSettings);
@@ -221,6 +234,7 @@ export const listRecentlyReadLibraryEntries = route(
   'listRecentlyReadLibraryEntries',
   procedures.listRecentlyReadLibraryEntries,
 );
+export const listReleaseBaselines = route('listReleaseBaselines', procedures.listReleaseBaselines);
 export const listReleaseEvents = route('listReleaseEvents', procedures.listReleaseEvents);
 export const listSavedSearches = route('listSavedSearches', procedures.listSavedSearches);
 export const listSearchHistory = route('listSearchHistory', procedures.listSearchHistory);
@@ -435,6 +449,8 @@ export const ROUTED_PROCEDURE_NAMES = [
   'clearAllCacheEntries',
   'clearExtensionLogs',
   'clearIdentityMergeMetadata',
+  'clearReleaseBaselinesForManga',
+  'clearReleaseBaselinesForMapping',
   'clearSearchHistory',
   'completeSyncSignIn',
   'countExtensionLogs',
@@ -453,6 +469,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'deleteSyncData',
   'deleteThemeDefinition',
   'dismissReleaseEvent',
+  'ensureReleaseBaseline',
   'exportBackupDocumentV1',
   'findMigrationHistoryByProviders',
   'getAppSetting',
@@ -476,6 +493,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getProviderSettingsRecord',
   'getReaderSettings',
   'getReadingRecap',
+  'getReleaseBaseline',
   'getSyncOverview',
   'getThemeDefinition',
   'getThemeSettings',
@@ -516,6 +534,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listReadingHistory',
   'listRecentReadingHistory',
   'listRecentlyReadLibraryEntries',
+  'listReleaseBaselines',
   'listReleaseEvents',
   'listSavedSearches',
   'listSearchHistory',

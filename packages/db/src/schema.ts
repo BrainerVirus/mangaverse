@@ -282,6 +282,27 @@ export const releaseEvents = sqliteTable(
   ],
 );
 
+/**
+ * Release radar baseline (W4.4/B1): one durable row per provider mapping check
+ * context. The first successful update check for a mapping seeds it without
+ * recording events; later checks record only genuinely new chapters. Local-only
+ * (never synced), included in backups, and cascades with its title or mapping.
+ */
+export const releaseBaselines = sqliteTable(
+  'release_baselines',
+  {
+    providerMappingId: text('provider_mapping_id')
+      .primaryKey()
+      .notNull()
+      .references(() => mangaProviderMappings.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    mangaId: text('manga_id')
+      .notNull()
+      .references(() => mangaIdentities.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
+    baselinedAt: text('baselined_at').notNull(),
+  },
+  (t) => [index('release_baselines_manga_idx').on(t.mangaId)],
+);
+
 export const chapterPages = sqliteTable(
   'chapter_pages',
   {

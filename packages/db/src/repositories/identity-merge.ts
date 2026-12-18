@@ -29,6 +29,7 @@ import {
   mangaTitles,
   migrationHistory,
   readingHistory,
+  releaseBaselines,
   trackingLinks,
 } from '../schema.js';
 import { getMangaIdentity } from './identities.js';
@@ -1380,6 +1381,10 @@ export async function unmergeProviderMapping(
         .set({ mangaId: newMangaId })
         .where(eq(mangaProviderMappings.id, mappingId))
         .run();
+
+      // The moved mapping belongs to a new title context; its old baseline must
+      // not follow it or block the new title's first check. Seed on next check.
+      tx.delete(releaseBaselines).where(eq(releaseBaselines.providerMappingId, mappingId)).run();
 
       let movedReadStates = 0;
       if (chapterRows.length > 0) {
