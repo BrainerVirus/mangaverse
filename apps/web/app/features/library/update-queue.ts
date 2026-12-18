@@ -1,6 +1,12 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { errorMessage } from '@app/shared';
-import type { LibraryEntryId, MangaId, ProviderId, ProviderMappingId } from '@app/shared';
+import type {
+  ChapterId,
+  LibraryEntryId,
+  MangaId,
+  ProviderId,
+  ProviderMappingId,
+} from '@app/shared';
 
 /** The last completed update check lives in one app-settings row, not a table. */
 export const LIBRARY_UPDATE_REPORT_KEY = 'library.update-report';
@@ -204,6 +210,39 @@ export async function clearLibraryUpdateReport(db: LocalDataHandle): Promise<voi
   await deleteAppSetting(db, LIBRARY_UPDATE_REPORT_KEY);
 }
 
+interface NewChaptersForReleaseRadar {
+  readonly mangaId: MangaId;
+  readonly chapterIds: readonly ChapterId[];
+  readonly providerId: ProviderId;
+  readonly detectedAt: string;
+}
+
+/**
+ * Records durable release events for genuinely new chapters (and prunes the inbox
+ * by retention). A storage refusal or host failure must never fail the update
+ * check: the check still reports its result and the next run can try again.
+ */
+async function recordReleaseEventsSafely(
+  db: LocalDataHandle,
+  input: NewChaptersForReleaseRadar,
+): Promise<void> {
+  await import('@/data/library-repository')
+    .then(({ recordReleaseEvents }) => recordReleaseEvents(db, input))
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
+async function pruneReleaseEventsSafely(db: LocalDataHandle, now: string): Promise<void> {
+  await import('@/data/library-repository')
+    .then(({ pruneReleaseEvents }) => pruneReleaseEvents(db, { now }))
+    .then(
+      () => undefined,
+      () => undefined,
+    );
+}
+
 interface QueueJob {
   readonly entryId: LibraryEntryId;
   readonly title: string;
@@ -379,6 +418,7 @@ export async function runLibraryUpdateQueue(
       );
       let newChapterCount = 0;
       let updatedChapterCount = 0;
+      const newChapterIds: ChapterId[] = [];
 
       for (const chapter of chapters) {
         const releaseId = chapter.releaseId ?? chapter.id;
@@ -397,6 +437,7 @@ export async function runLibraryUpdateQueue(
         if (!saved.ok) throw new Error(saved.error.message);
         if (before === undefined) {
           newChapterCount += 1;
+          newChapterIds.push(saved.value.chapterId);
         } else if (
           before.title !== chapter.title ||
           before.publishedAt !== chapter.publishedAt ||
@@ -404,6 +445,18 @@ export async function runLibraryUpdateQueue(
         ) {
           updatedChapterCount += 1;
         }
+      }
+
+      // Only chapters the diff above classified as genuinely new (absent from the
+      // local chapter set before this check) become release events; initial library
+      // adds, restores and unchanged re-checks never flood the inbox.
+      if (newChapterIds.length > 0) {
+        await recordReleaseEventsSafely(db, {
+          mangaId: job.mangaId,
+          chapterIds: newChapterIds,
+          providerId: job.providerId,
+          detectedAt: now(),
+        });
       }
 
       const unread = await recomputeLibraryUnreadCounts(db, [entry]);
@@ -464,6 +517,9 @@ export async function runLibraryUpdateQueue(
       ];
     }
   }
+
+  // Retention pruning runs after the user-triggered check, never on a timer.
+  await pruneReleaseEventsSafely(db, now());
 
   const report: LibraryUpdateReport = {
     status: signal.aborted ? 'cancelled' : 'done',

@@ -2,10 +2,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   addLibraryEntry,
+  countUnseenReleaseEvents,
   createMangaIdentityWithInitialMapping,
   getChapter,
   getLibraryEntryForManga,
+  listActiveReleaseEvents,
   listChapterHeadersForMapping,
+  markReleaseEventsSeen,
+  listReleaseEvents,
+  recordReleaseEvents,
   removeLibraryEntry,
   upsertAppSetting,
   upsertChapterWithPages,
@@ -719,5 +724,148 @@ describe('runLibraryUpdateQueue branch coverage', () => {
       reason: 'provider vanished',
     });
     expect(resolveProvider).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('runLibraryUpdateQueue release radar events (W4.4 B1)', () => {
+  it('records durable events only for genuinely new chapters and dedupes repeated checks', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Radar Series');
+    await addChapter(db, title, 1);
+    const feed = provider(() => [chapter(1), chapter(2), chapter(3)]);
+    const checkTime = '2026-12-16T09:00:00.000Z';
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': feed }),
+      now: () => checkTime,
+    });
+    expect(report.items[0]).toMatchObject({ status: 'done', newChapterCount: 2 });
+
+    let events = await listActiveReleaseEvents(db);
+    expect(events.map((event) => event.chapterTitle).sort()).toEqual(['Chapter 2', 'Chapter 3']);
+    expect(events.every((event) => event.detectedAt === checkTime)).toBe(true);
+    expect(events.every((event) => event.providerId === 'prov-a')).toBe(true);
+    expect(await countUnseenReleaseEvents(db)).toBe(2);
+    const firstEvent = events[0];
+    if (firstEvent === undefined) throw new Error('missing event');
+    await markReleaseEventsSeen(db, {
+      eventIds: [firstEvent.id],
+      seenAt: '2026-12-16T10:00:00.000Z',
+    });
+
+    // Re-checking the same feed adds nothing and keeps the seen state and original detection.
+    const repeated = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': feed }),
+      now: () => '2026-12-17T09:00:00.000Z',
+    });
+    expect(repeated.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 0,
+      updatedChapterCount: 0,
+    });
+    events = await listActiveReleaseEvents(db);
+    expect(events).toHaveLength(2);
+    expect(events.find((event) => event.id === firstEvent.id)).toMatchObject({
+      detectedAt: checkTime,
+      seenAt: '2026-12-16T10:00:00.000Z',
+    });
+    expect(await listReleaseEvents(db)).toHaveLength(2);
+  });
+
+  it('records no events for an initial library add whose chapters were already persisted', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Initial Add');
+    await addChapter(db, title, 1);
+    await addChapter(db, title, 2);
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({ 'prov-a': provider(() => [chapter(1), chapter(2)]) }),
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+
+    expect(report.items[0]).toMatchObject({
+      status: 'done',
+      newChapterCount: 0,
+      updatedChapterCount: 0,
+    });
+    expect(await listReleaseEvents(db)).toEqual([]);
+    expect(await countUnseenReleaseEvents(db)).toBe(0);
+  });
+
+  it('records a release event on the retry path for only the retried title', async () => {
+    const { db } = await createSqlJsHarness();
+    const alpha = await addTitle(db, 'Alpha Series', 'prov-a');
+    const beta = await addTitle(db, 'Beta Chronicles', 'prov-b');
+    await addChapter(db, alpha, 1);
+    await addChapter(db, beta, 1);
+    let betaFails = true;
+    const alphaFeed = provider(() => [chapter(1), chapter(2)]);
+    const betaFeed = provider(() => {
+      if (betaFails) throw new Error('Feed unavailable');
+      return [chapter(1), chapter(2)];
+    });
+    const resolveProvider = resolver({ 'prov-a': alphaFeed, 'prov-b': betaFeed });
+
+    const first = await runLibraryUpdateQueue(db, {
+      resolveProvider,
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+    expect(first.items.find((item) => item.entryId === beta.entryId)).toMatchObject({
+      status: 'failed',
+    });
+    expect((await listActiveReleaseEvents(db)).map((event) => event.mangaId)).toEqual([
+      alpha.mangaId,
+    ]);
+
+    betaFails = false;
+    const retry = await runLibraryUpdateQueue(db, {
+      entryIds: [beta.entryId],
+      resolveProvider,
+      now: () => '2026-12-16T11:00:00.000Z',
+    });
+    expect(retry.status).toBe('done');
+    const events = await listActiveReleaseEvents(db);
+    const betaEvents = events.filter((event) => event.mangaId === beta.mangaId);
+    expect(betaEvents).toHaveLength(1);
+    expect(betaEvents[0]).toMatchObject({
+      mangaTitle: 'Beta Chronicles',
+      chapterTitle: 'Chapter 2',
+      detectedAt: '2026-12-16T11:00:00.000Z',
+    });
+    expect(events.find((event) => event.mangaId === alpha.mangaId)?.detectedAt).toBe(
+      '2026-12-16T09:00:00.000Z',
+    );
+  });
+
+  it('prunes expired events on the user-triggered check without touching fresh news', async () => {
+    const { db } = await createSqlJsHarness();
+    const title = await addTitle(db, 'Old News');
+    await addChapter(db, title, 1);
+    const headers = await listChapterHeadersForMapping(db, title.mappingId);
+    const chapterId = headers[0]?.id;
+    if (chapterId === undefined) throw new Error('missing chapter');
+    await recordReleaseEvents(db, {
+      mangaId: title.mangaId,
+      chapterIds: [chapterId],
+      detectedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const fresh = await addTitle(db, 'Fresh News');
+    await addChapter(db, fresh, 1);
+
+    await runLibraryUpdateQueue(db, {
+      resolveProvider: resolver({
+        'prov-a': provider((remoteId) =>
+          String(remoteId).startsWith('fresh-news') ? [chapter(1), chapter(2)] : [chapter(1)],
+        ),
+      }),
+      now: () => '2026-12-16T09:00:00.000Z',
+    });
+
+    const events = await listActiveReleaseEvents(db);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      mangaId: fresh.mangaId,
+      chapterTitle: 'Chapter 2',
+    });
   });
 });
