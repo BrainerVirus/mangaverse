@@ -105,11 +105,15 @@ const TITLES: readonly SeedTitle[] = [
   },
 ];
 
+function compareIds(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
 function seed(harness: SqlJsHarness): void {
   const { raw } = harness;
   const categoryIds = new Set<string>();
   for (const title of TITLES) for (const category of title.categories) categoryIds.add(category);
-  for (const category of [...categoryIds].sort()) {
+  for (const category of [...categoryIds].sort(compareIds)) {
     raw.run('INSERT INTO categories (id, name, pinned, sort_index) VALUES (?, ?, 0, 0)', [
       category,
       category,
@@ -211,7 +215,7 @@ function canonical(input: unknown): LibraryShelfPredicate {
 function expectedIds(predicate: LibraryShelfPredicate): string[] {
   return TITLES.filter((title) => matchesLibraryShelfPredicate(predicate, subjectFor(title)))
     .map((title) => `entry-${title.id}`)
-    .sort();
+    .sort(compareIds);
 }
 
 async function pageIds(
@@ -360,9 +364,9 @@ describe('library shelf predicate SQL evaluation', () => {
       seed(harness);
       const page = await pageIds(harness, predicate);
       expect(page.total).toBe(expectedIds(predicate).length);
-      expect(page.items.map((entry) => entry.id).sort()).toEqual(expectedIds(predicate));
+      expect(page.items.map((entry) => entry.id).sort(compareIds)).toEqual(expectedIds(predicate));
       const all = await listLibraryEntries(harness.db, { predicate });
-      expect(all.map((entry) => entry.id).sort()).toEqual(expectedIds(predicate));
+      expect(all.map((entry) => entry.id).sort(compareIds)).toEqual(expectedIds(predicate));
     },
   );
 
