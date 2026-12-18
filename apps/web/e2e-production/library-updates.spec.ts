@@ -142,6 +142,14 @@ test('Given two titles and one failing provider, When updates are checked, Then 
 
   await addTitleToLibrary(page, SECOND_PATH, SECOND_TITLE);
   await addTitleToLibrary(page, MANGA_PATH, TITLE);
+
+  // The first check for each title seeds its release baseline and records no events.
+  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
+  await expect(updatesRegion(page).getByRole('status')).toContainText('2 checked', {
+    timeout: 30_000,
+  });
+  await expect(updatesRegion(page).getByRole('status')).toContainText('0 new chapters');
+
   await mockNewChapter(page);
 
   // Reading one title makes "Up next" real; the other stays unread.

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addLibraryEntry,
   createMangaIdentityWithInitialMapping,
+  ensureReleaseBaseline,
   getLibraryEntryForManga,
   listChapterHeadersForMapping,
   upsertChapterWithPages,
@@ -47,6 +48,13 @@ async function seedTitle(db: AppDrizzleDb) {
     pages: [],
   });
   if (!saved.ok) throw new Error('chapter setup failed');
+  // Later-check behaviour: the mapping already has its first-check baseline.
+  const baseline = await ensureReleaseBaseline(db, {
+    mangaId: created.value.mangaId,
+    providerMappingId: created.value.mappingId,
+    baselinedAt: '2026-12-15T09:00:00.000Z',
+  });
+  if (!baseline.ok) throw new Error('baseline setup failed');
   return { ...created.value, entryId: entry.id };
 }
 

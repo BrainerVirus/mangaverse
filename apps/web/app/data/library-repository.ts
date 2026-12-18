@@ -8,6 +8,7 @@ export {
   deleteLibraryCategory,
   deleteLibraryView,
   dismissReleaseEvent,
+  ensureReleaseBaseline,
   getLibraryChapterStats,
   getLibraryEntryForManga,
   getLibraryEntryUnreadCount,

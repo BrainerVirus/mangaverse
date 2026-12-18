@@ -245,6 +245,29 @@ async function pruneReleaseEventsSafely(db: LocalDataHandle, now: string): Promi
     );
 }
 
+/**
+ * Seeds or confirms the durable baseline for this mapping. Returns true when
+ * this check created the baseline (the first check for the mapping context),
+ * which suppresses release events so an initial add or migration never floods
+ * the inbox. A storage failure is treated as a first check so events are
+ * skipped rather than risking a flood; the next check retries the baseline.
+ */
+async function establishReleaseBaseline(
+  db: LocalDataHandle,
+  input: {
+    readonly mangaId: MangaId;
+    readonly providerMappingId: ProviderMappingId;
+    readonly baselinedAt: string;
+  },
+): Promise<boolean> {
+  return import('@/data/library-repository')
+    .then(({ ensureReleaseBaseline }) => ensureReleaseBaseline(db, input))
+    .then(
+      (result) => (result.ok ? result.value.created : true),
+      () => true,
+    );
+}
+
 interface QueueJob {
   readonly entryId: LibraryEntryId;
   readonly title: string;
@@ -450,10 +473,15 @@ export async function runLibraryUpdateQueue(
         }
       }
 
-      // Only chapters the diff above classified as genuinely new (absent from the
-      // local chapter set before this check) become release events; initial library
-      // adds, restores and unchanged re-checks never flood the inbox.
-      if (newChapterIds.length > 0) {
+      // The durable per-mapping baseline makes the first check for a title or a
+      // new provider mapping seed silently. Only checks with an existing baseline
+      // record release events for chapters absent from the local chapter set.
+      const firstCheck = await establishReleaseBaseline(db, {
+        mangaId: job.mangaId,
+        providerMappingId: job.mappingId,
+        baselinedAt: now(),
+      });
+      if (!firstCheck && newChapterIds.length > 0) {
         await recordReleaseEventsSafely(db, {
           mangaId: job.mangaId,
           chapterIds: newChapterIds,
