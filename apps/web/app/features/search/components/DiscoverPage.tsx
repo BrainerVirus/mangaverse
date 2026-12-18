@@ -44,6 +44,7 @@ import type {
   MangaIdentity,
   NetworkCause,
 } from '@app/shared';
+import { DISCOVER_PREVIEW_SIZE, DISCOVER_SECTION_PAGE_SIZE } from '../discover-sizes.js';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
@@ -285,16 +286,7 @@ function DiscoverSectionPreview({
 
       {status === 'loading' ? (
         <div aria-busy="true">
-          <Rail size="cover-md">
-            {Array.from({ length: 4 }, (_, index) => (
-              <RailItem key={index}>
-                <div className="flex flex-col gap-2" aria-hidden="true">
-                  <Skeleton className="aspect-3/4 w-full" />
-                  <Skeleton className="h-4 w-4/5" />
-                </div>
-              </RailItem>
-            ))}
-          </Rail>
+          <DiscoverRailSkeleton />
         </div>
       ) : null}
 
@@ -354,6 +346,26 @@ function DiscoverSectionPreview({
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * A section rail while its preview loads: one slot per title the preview asks for, so the rail
+ * the previews land in has the same slots at every width. The rail scrolls; a narrow screen shows
+ * as many slots as it will show cards, and the rest wait off-screen exactly as the cards will.
+ */
+function DiscoverRailSkeleton() {
+  return (
+    <Rail size="cover-md">
+      {Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => (
+        <RailItem key={index}>
+          <div className="flex flex-col gap-2" aria-hidden="true">
+            <Skeleton className="aspect-3/4 w-full" />
+            <Skeleton className="h-4 w-4/5" />
+          </div>
+        </RailItem>
+      ))}
+    </Rail>
   );
 }
 
@@ -702,7 +714,7 @@ function ExpandedResults({
 
   if (state.results.length === 0) {
     return state.isLoading ? (
-      <LoadingState type="grid" count={12} />
+      <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
     ) : (
       <EmptyState type="no-results" />
     );
@@ -725,7 +737,9 @@ function ExpandedResults({
         {...(onResultAction === undefined ? {} : { onResultAction })}
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
-      {state.isFetchingNextPage ? <LoadingState type="grid" count={6} /> : null}
+      {state.isFetchingNextPage ? (
+        <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
+      ) : null}
       {state.nextPageError !== undefined ? (
         <LoadMoreFailure
           message={state.nextPageError.message}
@@ -808,16 +822,7 @@ function DiscoverLoading() {
         {Array.from({ length: 3 }, (_, sectionIndex) => (
           <div key={sectionIndex} className="flex flex-col gap-3">
             <SectionHeaderSkeleton action />
-            <Rail size="cover-md">
-              {Array.from({ length: 4 }, (_, index) => (
-                <RailItem key={index}>
-                  <div className="flex flex-col gap-2">
-                    <Skeleton className="aspect-3/4 w-full" />
-                    <Skeleton className="h-4 w-4/5" />
-                  </div>
-                </RailItem>
-              ))}
-            </Rail>
+            <DiscoverRailSkeleton />
           </div>
         ))}
       </div>
