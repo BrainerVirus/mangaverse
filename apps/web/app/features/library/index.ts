@@ -1,5 +1,6 @@
 export { LibraryPage, type LibraryPageProps } from './components/LibraryPage.js';
 export { ActivityPage, type ActivityPageProps } from './components/ActivityPage.js';
+export { UpdatesPage, type UpdatesPageProps } from './components/UpdatesPage.js';
 export { fetchReadingRecap, type FetchReadingRecapInput } from './fetch-reading-recap.js';
 export { LibraryPaginator, type LibraryPaginatorProps } from './components/LibraryPaginator.js';
 export { LibraryToolbar, type LibraryToolbarProps } from './components/LibraryToolbar.js';
@@ -92,6 +93,22 @@ export {
   type LibraryUpdateReport,
   type RunLibraryUpdateOptions,
 } from './update-queue.js';
+export {
+  dismissReleaseEvent,
+  fetchActiveReleaseEvents,
+  fetchUnseenReleaseCount,
+  markReleaseEventsRead,
+  type ReleaseEventListItem,
+} from './release-events.js';
+export {
+  formatReleaseEventTime,
+  groupReleaseEventsByDay,
+  groupUpdateFailures,
+  localCivilDateKey,
+  selectNextNewEvent,
+  type ReleaseDayGroup,
+  type ReleaseEventFailureGroup,
+} from './updates-grouping.js';
 export { filterLibraryItemsByQuery } from './filter-items.js';
 export {
   collectLibraryMigrationSelection,

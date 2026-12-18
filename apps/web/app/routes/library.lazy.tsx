@@ -274,6 +274,7 @@ function LibraryRouteContent({
         viewState={viewState}
         onViewStateChange={updateViewState}
         onOpenManga={openManga}
+        onOpenUpdates={() => void navigate({ to: '/library/updates' })}
         onOpenActivity={() => void navigate({ to: '/library/activity' })}
         onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
         onOpenChapter={openChapter}
@@ -287,6 +288,7 @@ function LibraryRouteContent({
           onCancel: updateCheck.cancel,
           onRetry: (entryIds) => void updateCheck.retry(entryIds),
           onClearReport: () => void updateCheck.clearReport(),
+          onOpenUpdates: () => void navigate({ to: '/library/updates' }),
         }}
         {...(hasMore ? { onLoadMore: loadMore } : {})}
         onOrganize={(action) => organize(action)}

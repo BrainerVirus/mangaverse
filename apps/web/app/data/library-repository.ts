@@ -1,3 +1,4 @@
+export type { ReleaseEventListItem } from '@app/db';
 export {
   addLibraryEntriesToCategories,
   addLibraryEntry,

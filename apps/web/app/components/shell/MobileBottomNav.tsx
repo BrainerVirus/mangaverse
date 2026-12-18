@@ -12,7 +12,9 @@ import {
 } from '@app/design-system';
 import { SheetContent } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
 import { isNavActive, mobileMoreItems, mobileTabs } from './nav-items.js';
+import { ReleaseCountBadge, navItemLabel } from './release-badge.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
 import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
@@ -41,6 +43,7 @@ export function MobileBottomNav() {
 function LocalizedMobileBottomNav() {
   const { t, i18n } = useLingui();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const releaseCount = useUnseenReleaseCount();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
     useSheetNavigation(setSheetOpen, 'mobile-nav.more-sheet');
@@ -104,12 +107,13 @@ function LocalizedMobileBottomNav() {
             {mobileTabs.map((item, index) => {
               const { to, icon: Icon } = item;
               const label = i18n._(item.label);
+              const itemCount = to === '/library' ? releaseCount : 0;
               const isActive = isNavActive(currentPath, item);
               return (
                 <Link
                   key={to}
                   to={to}
-                  aria-label={label}
+                  aria-label={navItemLabel(item, itemCount, i18n)}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
                     TAB_CLASS,
@@ -128,9 +132,18 @@ function LocalizedMobileBottomNav() {
                   <span
                     aria-hidden="true"
                     ref={bindItem(index)}
-                    className={cn(TAB_INDICATOR_CLASS, isActive && 'text-accent-foreground')}
+                    className={cn(
+                      TAB_INDICATOR_CLASS,
+                      'relative',
+                      isActive && 'text-accent-foreground',
+                    )}
                   >
                     <Icon className="size-5" />
+                    {itemCount > 0 ? (
+                      <span className="pointer-events-none absolute -top-1.5 -end-2">
+                        <ReleaseCountBadge count={itemCount} />
+                      </span>
+                    ) : null}
                   </span>
                   <span className="max-w-full truncate">{label}</span>
                 </Link>

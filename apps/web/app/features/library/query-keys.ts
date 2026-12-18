@@ -15,6 +15,9 @@ export const libraryQueryKeys = {
   recap: (period: ReadingRecapPeriod, timeZone: string) =>
     [...libraryQueryKeys.recapAll(), period, timeZone] as const,
   updateReport: () => [...libraryQueryKeys.all, 'update-report'] as const,
+  releaseEventsAll: () => [...libraryQueryKeys.all, 'release-events'] as const,
+  activeReleaseEvents: () => [...libraryQueryKeys.releaseEventsAll(), 'active'] as const,
+  unseenReleaseCount: () => [...libraryQueryKeys.releaseEventsAll(), 'unseen-count'] as const,
   offlineSummariesAll: () => [...libraryQueryKeys.all, 'offline-summaries'] as const,
   offlineSummaries: (mangaIds: readonly MangaId[]) =>
     [

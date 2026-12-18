@@ -373,3 +373,19 @@ describe('LibraryUpdatePanel digest branches', () => {
     expect(screen.queryByRole('button', { name: /Review/ })).toBeNull();
   });
 });
+
+describe('LibraryUpdatePanel updates inbox link', () => {
+  it('Given an inbox callback, Then the digest offers Open updates and calls it', () => {
+    const onOpenUpdates = vi.fn<() => void>();
+    render(
+      <LibraryUpdatePanel
+        updates={updates({
+          report: report({ items: [reportItem({ newChapterCount: 1 })] }),
+          onOpenUpdates,
+        })}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open updates' }));
+    expect(onOpenUpdates).toHaveBeenCalledTimes(1);
+  });
+});

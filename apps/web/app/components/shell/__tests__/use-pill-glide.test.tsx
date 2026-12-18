@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
  * The pill glide (m3) re-measures on resize so the pill tracks its cell. The subscription must
@@ -44,6 +45,13 @@ vi.mock('@app/design-system', () => ({
 }));
 
 const { MobileBottomNav } = await import('../MobileBottomNav.js');
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const renderNav = () =>
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MobileBottomNav />
+    </QueryClientProvider>,
+  );
 
 describe('usePillGlide resize subscription', () => {
   beforeEach(() => {
@@ -56,7 +64,7 @@ describe('usePillGlide resize subscription', () => {
   });
 
   it('Given rapid tab navigations, When a resize fires, Then the pill measures exactly once', () => {
-    const { container, rerender } = render(<MobileBottomNav />);
+    const { container, rerender } = renderNav();
     const track = container.querySelector<HTMLElement>('div.safe-area-x');
     expect(track).not.toBeNull();
     const measure = vi.spyOn(track!, 'getBoundingClientRect');
@@ -65,7 +73,11 @@ describe('usePillGlide resize subscription', () => {
     // stacked another resize handler).
     for (const pathname of ['/search', '/library', '/search', '/library', '/search']) {
       router.state.location.pathname = pathname;
-      rerender(<MobileBottomNav />);
+      rerender(
+        <QueryClientProvider client={queryClient}>
+          <MobileBottomNav />
+        </QueryClientProvider>,
+      );
     }
     // Placement really did measure per navigation.
     expect(measure.mock.calls.length).toBeGreaterThan(0);
@@ -79,7 +91,7 @@ describe('usePillGlide resize subscription', () => {
   });
 
   it('Given the bar unmounts, When a resize fires, Then nothing measures', () => {
-    const { container } = render(<MobileBottomNav />);
+    const { container } = renderNav();
     const track = container.querySelector<HTMLElement>('div.safe-area-x');
     expect(track).not.toBeNull();
     const measure = vi.spyOn(track!, 'getBoundingClientRect');

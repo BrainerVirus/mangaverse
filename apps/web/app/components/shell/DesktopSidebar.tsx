@@ -7,7 +7,9 @@ import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { useTheme } from '@/providers/theme-provider.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
 import { isNavActive, sidebarNavGroups, type NavItem } from './nav-items.js';
+import { ReleaseCountBadge, navItemLabel } from './release-badge.js';
 
 const EXPAND_DELAY = 200;
 
@@ -15,28 +17,44 @@ function SidebarNavLink({
   item,
   active,
   expanded,
+  releaseCount,
 }: {
   item: NavItem;
   active: boolean;
   expanded: boolean;
+  releaseCount: number;
 }) {
   const { i18n } = useLingui();
   const { to, icon: Icon } = item;
   const label = i18n._(item.label);
+  const accessibleLabel = navItemLabel(item, releaseCount, i18n);
   const content = (
     <Link
       to={to}
-      aria-label={label}
+      aria-label={accessibleLabel}
       aria-current={active ? 'page' : undefined}
       className={cn(
         buttonVariants.ghost,
-        'h-10 w-full justify-start px-2.5 text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+        'relative h-10 w-full justify-start px-2.5 text-sidebar-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
         active && 'bg-sidebar-accent text-sidebar-accent-foreground hover:bg-sidebar-accent',
         !expanded && 'justify-center px-0',
       )}
     >
       <Icon />
-      {expanded ? <span className="truncate">{label}</span> : null}
+      {expanded ? (
+        <>
+          <span className="truncate">{label}</span>
+          {releaseCount > 0 ? (
+            <span className="ms-auto">
+              <ReleaseCountBadge count={releaseCount} />
+            </span>
+          ) : null}
+        </>
+      ) : releaseCount > 0 ? (
+        <span className="pointer-events-none absolute top-0.5 end-0.5">
+          <ReleaseCountBadge count={releaseCount} />
+        </span>
+      ) : null}
     </Link>
   );
 
@@ -53,10 +71,10 @@ function SidebarNavLink({
       <Tooltip
         content={
           shortcutHint === null ? (
-            label
+            accessibleLabel
           ) : (
             <span className="inline-flex items-center gap-2">
-              {label}
+              {accessibleLabel}
               {shortcutHint}
             </span>
           )
@@ -85,6 +103,7 @@ function LocalizedDesktopSidebar() {
   const toggleSidebarExpand = useLayoutStore((s) => s.toggleSidebarExpand);
   const openCommandPalette = useCommandPaletteStore((s) => s.open);
   const { theme, setTheme } = useTheme();
+  const releaseCount = useUnseenReleaseCount();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const expandTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [hoverExpanded, setHoverExpanded] = useState(false);
@@ -151,6 +170,7 @@ function LocalizedDesktopSidebar() {
                     item={item}
                     active={isNavActive(currentPath, item)}
                     expanded={visuallyExpanded}
+                    releaseCount={item.to === '/library' ? releaseCount : 0}
                   />
                 </li>
               ))}

@@ -16,7 +16,9 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { useTheme } from '@/providers/theme-provider.js';
+import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
 import { isNavActive, sidebarNavGroups } from './nav-items.js';
+import { ReleaseCountBadge, navItemLabel } from './release-badge.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
 import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
@@ -48,6 +50,7 @@ function LocalizedTabletRail() {
   const setNavSheetOpen = useLayoutStore((s) => s.setNavSheetOpen);
   const openCommandPalette = useCommandPaletteStore((s) => s.open);
   const { theme, setTheme } = useTheme();
+  const releaseCount = useUnseenReleaseCount();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
     useSheetNavigation(setNavSheetOpen, 'tablet-rail.nav-sheet');
@@ -108,11 +111,13 @@ function LocalizedTabletRail() {
             {railItems.map((item, index) => {
               const { to, icon: Icon } = item;
               const label = i18n._(item.label);
+              const itemCount = to === '/library' ? releaseCount : 0;
               const active = isNavActive(currentPath, item);
               return (
                 <li key={to} className="relative">
                   <Link
                     to={to}
+                    aria-label={navItemLabel(item, itemCount, i18n)}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       // One rail cell: the icon's pill over a `type-micro` label, a 56px row.
@@ -123,8 +128,17 @@ function LocalizedTabletRail() {
                     )}
                   >
                     {/* The measure target for the gliding pill; the fill lives on it. */}
-                    <span aria-hidden="true" ref={bindItem(index)} className={RAIL_PILL_CLASS}>
+                    <span
+                      aria-hidden="true"
+                      ref={bindItem(index)}
+                      className={cn(RAIL_PILL_CLASS, 'relative')}
+                    >
                       <Icon className="size-5" />
+                      {itemCount > 0 ? (
+                        <span className="pointer-events-none absolute -top-1 -end-1.5">
+                          <ReleaseCountBadge count={itemCount} />
+                        </span>
+                      ) : null}
                     </span>
                     <span className="max-w-full truncate">{label}</span>
                   </Link>
@@ -156,6 +170,7 @@ function LocalizedTabletRail() {
                 items={group.items}
                 currentPath={currentPath}
                 onNavigate={closeThenNavigate}
+                releaseCount={releaseCount}
               />
             </div>
           ))}

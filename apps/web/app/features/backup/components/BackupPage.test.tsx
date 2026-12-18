@@ -209,3 +209,19 @@ describe('BackupPage branch coverage', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 });
+
+describe('BackupPage release events section', () => {
+  it('Given a preview with release events, Then the New releases count row is shown', () => {
+    const withEvents = {
+      ...preview,
+      counts: { ...preview.counts, releaseEvents: 2 },
+    } as unknown as RestorePreviewReport;
+    render(<BackupPage {...baseProps()} preview={withEvents} />);
+    expect(screen.getAllByText('New releases').length).toBeGreaterThanOrEqual(2);
+    const rows = screen
+      .getAllByText('New releases')
+      .filter((node) => node.tagName === 'DT')
+      .map((node) => node.parentElement?.textContent ?? '');
+    expect(rows.some((text) => text.includes('2'))).toBe(true);
+  });
+});

@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react/macro';
 import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { Activity } from 'lucide-react';
+import { Activity, RefreshCw } from 'lucide-react';
 import { Button, PageContainer, PageHeader } from '@app/design-system';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -68,6 +68,8 @@ export interface LibraryPageProps {
   viewState: LibraryViewState;
   onViewStateChange: (next: LibraryViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Opens Library → Updates, the durable release inbox. */
+  onOpenUpdates?: () => void;
   /** Opens Library → Activity, the local-only reading recap. */
   onOpenActivity?: () => void;
   /** Card overflow actions; omitted leaves them inert. */
@@ -108,11 +110,13 @@ export interface LibraryPageProps {
 
 function LibraryHeaderActions({
   showSelect,
+  onOpenUpdates,
   onOpenActivity,
   onToggleSelection,
   selectDisabled,
 }: {
   readonly showSelect: boolean;
+  readonly onOpenUpdates: (() => void) | undefined;
   readonly onOpenActivity: (() => void) | undefined;
   readonly onToggleSelection: () => void;
   readonly selectDisabled: boolean;
@@ -120,6 +124,12 @@ function LibraryHeaderActions({
   const { t } = useLingui();
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {onOpenUpdates === undefined ? null : (
+        <Button type="button" variant="ghost" size="sm" onClick={onOpenUpdates}>
+          <RefreshCw aria-hidden className="size-4" />
+          {t({ id: 'library.updates.title', message: 'Updates' })}
+        </Button>
+      )}
       {onOpenActivity === undefined ? null : (
         <Button type="button" variant="ghost" size="sm" onClick={onOpenActivity}>
           <Activity aria-hidden className="size-4" />
@@ -584,6 +594,7 @@ function LocalizedLibraryPage({
   viewState,
   onViewStateChange,
   onOpenManga,
+  onOpenUpdates,
   onOpenActivity,
   onCardAction,
   onBrowse,
@@ -666,11 +677,15 @@ function LocalizedLibraryPage({
                   }),
                 })}
             {...(!selection.selectionMode &&
-            (itemCount > 0 || isLoading || onOpenActivity !== undefined)
+            (itemCount > 0 ||
+              isLoading ||
+              onOpenActivity !== undefined ||
+              onOpenUpdates !== undefined)
               ? {
                   actions: (
                     <LibraryHeaderActions
                       showSelect={itemCount > 0 || isLoading}
+                      onOpenUpdates={onOpenUpdates}
                       onOpenActivity={onOpenActivity}
                       onToggleSelection={toggleSelectionMode}
                       selectDisabled={itemCount === 0}
