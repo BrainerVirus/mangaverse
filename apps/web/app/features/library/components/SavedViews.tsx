@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { Bookmark, BookmarkPlus, Pencil, Trash2 } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Pencil, Trash2, X } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Button,
@@ -25,6 +25,7 @@ export interface SavedViewChipsProps {
   readonly activeId: LibraryViewId | undefined;
   readonly onSelect: (view: LibrarySavedView) => void;
   readonly onManage?: (() => void) | undefined;
+  readonly onClear?: (() => void) | undefined;
 }
 
 /** Saved-view chips, separate from the category tabs and labelled as their own group. */
@@ -36,10 +37,16 @@ export function SavedViewChips(props: SavedViewChipsProps) {
   );
 }
 
-function LocalizedSavedViewChips({ views, activeId, onSelect, onManage }: SavedViewChipsProps) {
+function LocalizedSavedViewChips({
+  views,
+  activeId,
+  onSelect,
+  onManage,
+  onClear,
+}: SavedViewChipsProps) {
   const { t } = useLingui();
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <ChipGroup
         label={t({ id: 'library.savedViews.groupLabel', message: 'Saved views' })}
         layout="scroll"
@@ -59,6 +66,12 @@ function LocalizedSavedViewChips({ views, activeId, onSelect, onManage }: SavedV
           </Chip>
         ))}
       </ChipGroup>
+      {activeId !== undefined && onClear !== undefined ? (
+        <Button type="button" size="sm" variant="ghost" className="shrink-0" onClick={onClear}>
+          <X aria-hidden className="size-4" />
+          {t({ id: 'library.shelves.clear', message: 'Clear shelf' })}
+        </Button>
+      ) : null}
       {onManage !== undefined ? (
         <Button
           type="button"

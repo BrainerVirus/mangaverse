@@ -146,6 +146,20 @@ describe('useLibraryList with collections', () => {
     expect(collections.loadMore).toHaveBeenCalledTimes(1);
   });
 
+  it('forwards a smart shelf predicate to the collections', () => {
+    const collections = makeCollections();
+    mocks.libraryCollections.mockReturnValue(collections);
+    queueResults(pending(), pending(), pending(), pending());
+    const predicate = {
+      version: 2 as const,
+      match: 'all' as const,
+      rules: [{ field: 'favorite' as const, op: 'is' as const, value: true }],
+    };
+    renderHook(() => useLibraryList(db, VIEW, subscribe, predicate));
+
+    expect(mocks.libraryCollections).toHaveBeenCalledWith(db, VIEW, subscribe, predicate);
+  });
+
   it('Given one query still loading, Then data stays undefined but the items collection is exposed', () => {
     const collections = makeCollections();
     mocks.libraryCollections.mockReturnValue(collections);

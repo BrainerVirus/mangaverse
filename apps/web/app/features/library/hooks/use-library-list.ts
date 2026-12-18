@@ -2,6 +2,7 @@ import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
   LIBRARY_PAGE_MAX,
   type LibraryCategory,
+  type LibraryShelfPredicate,
   type LibraryViewState,
   type ProviderId,
 } from '@app/shared';
@@ -63,8 +64,14 @@ export function useLibraryList(
   db: LocalDataHandle | null,
   viewState: LibraryViewState,
   subscribe: ChangeFeed,
+  predicate?: LibraryShelfPredicate,
 ): LibraryList {
-  const collections = db === null ? undefined : libraryCollections(db, viewState, subscribe);
+  const collections =
+    db === null
+      ? undefined
+      : predicate === undefined
+        ? libraryCollections(db, viewState, subscribe)
+        : libraryCollections(db, viewState, subscribe, predicate);
   const items = useLiveQuery({ query: ordered(collections?.items) });
   const total = useLiveQuery({ query: ordered(collections?.total) });
   const categories = useLiveQuery({ query: ordered(collections?.categories) });

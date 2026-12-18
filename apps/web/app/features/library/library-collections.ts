@@ -5,6 +5,7 @@ import {
   toLibraryEntryId,
   type LibraryCategory,
   type LibraryEntryId,
+  type LibraryShelfPredicate,
   type LibrarySortKey,
   type LibraryStatus,
   type LibraryViewState,
@@ -121,7 +122,8 @@ async function persistEntryEdits(
   }
 }
 
-const viewKey = (viewState: LibraryViewState) => JSON.stringify([viewState.sort, viewState.filter]);
+const viewKey = (viewState: LibraryViewState, predicate: LibraryShelfPredicate | undefined) =>
+  JSON.stringify([viewState.sort, viewState.filter, predicate ?? null]);
 
 /** The loaded window's last row in the host's order. */
 function lastListed(items: HostListCollection<LibraryItem>): ListedRow<LibraryItem> | undefined {
@@ -152,6 +154,7 @@ export function libraryCollections(
   db: LocalDataHandle,
   viewState: LibraryViewState,
   subscribe: ChangeFeed,
+  predicate?: LibraryShelfPredicate,
 ): LibraryCollections {
   let entry = cache.get(db);
   if (entry === undefined) {
@@ -160,7 +163,7 @@ export function libraryCollections(
     cache.set(db, entry);
   }
   const store = entry;
-  const key = viewKey(viewState);
+  const key = viewKey(viewState, predicate);
   const existing = store.views.get(key);
   if (existing !== undefined) return existing;
 
@@ -173,9 +176,10 @@ export function libraryCollections(
   const items: HostListCollection<LibraryItem> = createHostListCollection<LibraryItem>({
     id: `${scope}:items:${key}`,
     load: () =>
-      fetchLibraryItems(db, viewState, { limit: windowLimit(loadedPages()) }).then(
-        (page) => page.items,
-      ),
+      fetchLibraryItems(db, viewState, {
+        limit: windowLimit(loadedPages()),
+        ...(predicate === undefined ? {} : { predicate }),
+      }).then((page) => page.items),
     keyOf: (item) => item.entry.id,
     tables: ITEM_TABLES,
     subscribe,
@@ -188,8 +192,8 @@ export function libraryCollections(
       // A title the loaded window does not hold belongs to it only if it ranks before the
       // window's last row; while the window holds the whole view, any match belongs.
       return items.size < windowLimit(loadedPages()) || last === undefined
-        ? fetchLibraryItem(db, viewState, id)
-        : fetchLibraryItem(db, viewState, id, toLibraryEntryId(last.key));
+        ? fetchLibraryItem(db, viewState, id, undefined, predicate)
+        : fetchLibraryItem(db, viewState, id, toLibraryEntryId(last.key), predicate);
     },
     patchRows: ROW_STABLE_SORTS.has(viewState.sort.key),
     persistUpdate: (updates) => persistEntryEdits(db, updates),
@@ -198,7 +202,7 @@ export function libraryCollections(
     items,
     total: createHostListCollection<{ readonly total: number }>({
       id: `${scope}:total:${key}`,
-      load: async () => [{ total: await fetchLibraryTotal(db, viewState) }],
+      load: async () => [{ total: await fetchLibraryTotal(db, viewState, predicate) }],
       keyOf: () => 'total',
       tables: ITEM_TABLES,
       subscribe,

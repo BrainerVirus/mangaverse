@@ -42,6 +42,7 @@ export {
   fetchLibraryItemsByIds,
   fetchLibraryItems,
   fetchLibraryPage,
+  fetchLibraryShelfCount,
   fetchLibraryTitleMatches,
   fetchLibraryTotal,
   LIBRARY_PAGE_SIZE,
@@ -142,8 +143,16 @@ export {
   createSavedLibraryView,
   deleteSavedLibraryView,
   fetchLibrarySavedViews,
+  fetchShelfEditorOptions,
   renameSavedLibraryView,
+  updateSavedLibraryView,
+  type CreateSavedLibraryViewInput,
+  type ShelfEditorOptions,
 } from './saved-views.js';
+export {
+  ShelvesSettingsPage,
+  type ShelvesSettingsPageProps,
+} from './components/ShelvesSettingsPage.js';
 export type {
   ChapterWindowProps,
   LibraryItem,

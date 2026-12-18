@@ -3,6 +3,7 @@ import type {
   LibraryCategory,
   LibraryEntry,
   LibraryEntryId,
+  LibraryShelfPredicate,
   LibraryViewState,
   MangaId,
 } from '@app/shared';
@@ -14,6 +15,8 @@ export const LIBRARY_PAGE_SIZE = 200;
 export interface LibraryPageRequest {
   readonly limit?: number;
   readonly offset?: number;
+  /** Optional smart-shelf predicate ANDed with the view filter. */
+  readonly predicate?: LibraryShelfPredicate;
 }
 
 export interface LibraryItemPage {
@@ -33,6 +36,7 @@ export async function fetchLibraryItems(
   const { listLibraryEntryPage } = await import('@/data/library-repository');
   const page = await listLibraryEntryPage(db, {
     filter: viewState.filter,
+    ...(request.predicate === undefined ? {} : { predicate: request.predicate }),
     sort: viewState.sort,
     limit: request.limit ?? LIBRARY_PAGE_SIZE,
     ...(request.offset === undefined ? {} : { offset: request.offset }),
@@ -50,10 +54,12 @@ export async function fetchLibraryItem(
   viewState: LibraryViewState,
   entryId: LibraryEntryId,
   before?: LibraryEntryId,
+  predicate?: LibraryShelfPredicate,
 ): Promise<LibraryItem | undefined> {
   const { listLibraryEntryPage } = await import('@/data/library-repository');
   const page = await listLibraryEntryPage(db, {
     filter: viewState.filter,
+    ...(predicate === undefined ? {} : { predicate }),
     sort: viewState.sort,
     entryIds: before === undefined ? [entryId] : [entryId, before],
     limit: 1,
@@ -85,9 +91,24 @@ async function withIdentities(
 export async function fetchLibraryTotal(
   db: LocalDataHandle,
   viewState: LibraryViewState,
+  predicate?: LibraryShelfPredicate,
 ): Promise<number> {
   const { listLibraryEntryPage } = await import('@/data/library-repository');
-  const page = await listLibraryEntryPage(db, { filter: viewState.filter, limit: 0 });
+  const page = await listLibraryEntryPage(db, {
+    filter: viewState.filter,
+    ...(predicate === undefined ? {} : { predicate }),
+    limit: 0,
+  });
+  return page.total;
+}
+
+/** How many library titles a smart-shelf predicate matches right now (whole library). */
+export async function fetchLibraryShelfCount(
+  db: LocalDataHandle,
+  predicate: LibraryShelfPredicate,
+): Promise<number> {
+  const { listLibraryEntryPage } = await import('@/data/library-repository');
+  const page = await listLibraryEntryPage(db, { predicate, limit: 0 });
   return page.total;
 }
 

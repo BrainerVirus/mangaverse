@@ -5,11 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+  libraryFilterToShelfPredicate,
   toCategoryId,
   toLibraryViewId,
   toProviderId,
   type LibraryFilter,
   type LibrarySavedView,
+  type LibraryShelfPredicate,
   type LibraryViewId,
   type LibraryViewState,
 } from '@app/shared';
@@ -21,13 +23,22 @@ import type { LibraryOrganizationAction } from '../types.js';
 function savedView(
   id: string,
   name: string,
-  filter: LibrarySavedView['filter'],
+  filter: LibraryFilter,
+  position: number,
+): LibrarySavedView {
+  return savedPredicateView(id, name, libraryFilterToShelfPredicate(filter), position);
+}
+
+function savedPredicateView(
+  id: string,
+  name: string,
+  predicate: LibraryShelfPredicate,
   position: number,
 ): LibrarySavedView {
   return {
     id: toLibraryViewId(id),
     name,
-    filter,
+    predicate,
     position,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -191,7 +202,77 @@ describe('library saved views', () => {
     });
     // The applied filter is a fresh array, not the stored reference.
     const applied = vi.mocked(props.onFilterChange).mock.calls[0]?.[0];
-    expect(applied?.categoryIds).not.toBe(views[1]?.filter.categoryIds);
+    const storedRule = views[1]?.predicate.rules.find((rule) => rule.field === 'category');
+    expect(applied?.categoryIds).not.toBe(
+      storedRule?.field === 'category' ? storedRule.values : undefined,
+    );
+  });
+
+  it('activates a live smart shelf by id, so manual search filters within it and clear calls the handler', async () => {
+    const user = userEvent.setup();
+    const smart = savedPredicateView(
+      'view-unread',
+      'Unread faves',
+      {
+        version: 2,
+        match: 'all',
+        rules: [
+          { field: 'favorite', op: 'is', value: true },
+          { field: 'unreadCount', op: 'gte', value: 1 },
+        ],
+      },
+      0,
+    );
+    const other = savedPredicateView(
+      'view-all',
+      'All titles',
+      { version: 2, match: 'all', rules: [] },
+      1,
+    );
+    const props = renderToolbar({
+      savedViews: [smart, other],
+      activeShelfId: toLibraryViewId('view-unread'),
+      onSelectShelf: vi.fn<(view: LibrarySavedView) => void>(),
+      onClearShelf: vi.fn<() => void>(),
+    });
+    const group = screen.getByRole('radiogroup', { name: 'Saved views' });
+    expect(within(group).getByRole('radio', { name: 'Unread faves' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Clear shelf' }));
+    expect(props.onClearShelf).toHaveBeenCalledTimes(1);
+
+    // Selecting a different shelf routes through the shelf handler, not filter copying.
+    await user.click(within(group).getByRole('radio', { name: 'All titles' }));
+    expect(props.onSelectShelf).toHaveBeenCalledWith(other);
+    expect(props.onFilterChange).not.toHaveBeenCalled();
+  });
+
+  it('names the shelf and offers Clear shelf when the active shelf matches nothing', async () => {
+    const smart = savedPredicateView(
+      'view-empty',
+      'Nothing here',
+      { version: 2, match: 'all', rules: [{ field: 'unreadCount', op: 'gte', value: 10 }] },
+      0,
+    );
+    const onClearShelf = vi.fn<() => void>();
+    render(
+      <LibraryPage
+        data={{ items: [], total: 0, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={vi.fn<(next: LibraryViewState) => void>()}
+        onOpenManga={() => {}}
+        savedViews={[smart]}
+        activeShelfId={smart.id}
+        onClearShelf={onClearShelf}
+      />,
+    );
+    expect(screen.getByText('No titles match “Nothing here”')).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Clear shelf' }));
+    expect(onClearShelf).toHaveBeenCalledTimes(1);
   });
 
   it('renames and deletes saved views from the manager with destructive confirmation', async () => {

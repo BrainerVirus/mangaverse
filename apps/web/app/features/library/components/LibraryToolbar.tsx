@@ -14,7 +14,11 @@ import type {
   LibraryViewState,
   ProviderId,
 } from '@app/shared';
-import { humanizeProviderId, providerDisplayName } from '@app/shared';
+import {
+  humanizeProviderId,
+  libraryShelfPredicateToLegacyFilter,
+  providerDisplayName,
+} from '@app/shared';
 
 import {
   Badge,
@@ -75,8 +79,12 @@ export interface LibraryToolbarProps {
   onOrganize?: (action: LibraryOrganizationAction) => Promise<void>;
   /** Registered provider names keyed by provider id; an unregistered id reads humanized. */
   providerLabels?: Readonly<Record<string, string>>;
-  /** Saved local-only library views shown as chips in the category row. */
+  /** Saved local-only library shelves shown as chips in the category row. */
   savedViews?: readonly LibrarySavedView[];
+  /** The active live shelf; absent means only manual filters narrow the view. */
+  activeShelfId?: LibraryViewId | undefined;
+  onSelectShelf?: (view: LibrarySavedView) => void;
+  onClearShelf?: () => void;
   /** Saves the current filter predicate under a user-chosen name. */
   onCreateSavedView?: (input: {
     readonly name: string;
@@ -273,8 +281,11 @@ interface LibraryFilterRowsProps {
   readonly categories: readonly LibraryCategory[];
   readonly filter: LibraryFilter;
   readonly savedViews: readonly LibrarySavedView[];
+  readonly activeShelfId: LibraryViewId | undefined;
   readonly changeFilter: (patch: LibraryFilterPatch) => void;
   readonly onFilterChange: (filter: LibraryFilter) => void;
+  readonly onSelectShelf: ((view: LibrarySavedView) => void) | undefined;
+  readonly onClearShelf: (() => void) | undefined;
   readonly onRenameSavedView: ((id: LibraryViewId, name: string) => Promise<void>) | undefined;
   readonly onDeleteSavedView: ((id: LibraryViewId) => Promise<void>) | undefined;
   readonly onManageCategories: (() => void) | undefined;
@@ -285,15 +296,29 @@ function LibraryFilterRows({
   categories,
   filter,
   savedViews,
+  activeShelfId,
   changeFilter,
   onFilterChange,
+  onSelectShelf,
+  onClearShelf,
   onRenameSavedView,
   onDeleteSavedView,
   onManageCategories,
   onOpenManageViews,
 }: LibraryFilterRowsProps) {
   if (categories.length === 0 && savedViews.length === 0) return null;
-  const activeSavedViewId = savedViews.find((view) => libraryFiltersEqual(view.filter, filter))?.id;
+  const activeSavedViewId =
+    activeShelfId ??
+    savedViews.find((view) => {
+      const legacy = libraryShelfPredicateToLegacyFilter(view.predicate);
+      return legacy !== undefined && libraryFiltersEqual(legacy, filter);
+    })?.id;
+  const selectShelf =
+    onSelectShelf ??
+    ((view: LibrarySavedView) => {
+      const legacy = libraryShelfPredicateToLegacyFilter(view.predicate);
+      if (legacy !== undefined) onFilterChange(cloneLibraryFilter(legacy));
+    });
   const manageSavedViews =
     onRenameSavedView !== undefined && onDeleteSavedView !== undefined
       ? onOpenManageViews
@@ -314,8 +339,11 @@ function LibraryFilterRows({
         <SavedViewChips
           views={savedViews}
           activeId={activeSavedViewId}
-          onSelect={(view) => onFilterChange(cloneLibraryFilter(view.filter))}
+          onSelect={selectShelf}
           onManage={manageSavedViews}
+          {...(activeShelfId !== undefined && onClearShelf !== undefined
+            ? { onClear: onClearShelf }
+            : {})}
         />
       ) : null}
     </div>
@@ -398,6 +426,8 @@ interface FiltersSheetProps {
   changeFilter: (patch: LibraryFilterPatch) => void;
   /** Offered only while no category exists, when the row has no Categories button. */
   onManageCategories?: (() => void) | undefined;
+  readonly shelfActive: boolean;
+  readonly onClearShelf?: (() => void) | undefined;
 }
 
 function FiltersSheet({
@@ -409,15 +439,21 @@ function FiltersSheet({
   onViewStateChange,
   changeFilter,
   onManageCategories,
+  shelfActive,
+  onClearShelf,
 }: FiltersSheetProps) {
   const { t, i18n } = useLingui();
   const activeStatus = viewState.filter.statuses?.[0];
   const activeProvider = viewState.filter.providerIds?.[0];
-  const canClearAll = countActiveFilters(viewState) > 0 || hasLibraryFilters(viewState.filter);
+  const canClearAll =
+    countActiveFilters(viewState) > 0 ||
+    hasLibraryFilters(viewState.filter) ||
+    (shelfActive && onClearShelf !== undefined);
 
   // One state change: a filter call followed by a sort call would overwrite each other.
   function clearAll(): void {
     onViewStateChange({ ...viewState, sort: DEFAULT_LIBRARY_VIEW_STATE.sort, filter: {} });
+    onClearShelf?.();
   }
 
   return (
@@ -557,6 +593,9 @@ function LocalizedLibraryToolbar({
   onOrganize,
   providerLabels,
   savedViews = EMPTY_SAVED_VIEWS,
+  activeShelfId,
+  onSelectShelf,
+  onClearShelf,
   onCreateSavedView,
   onRenameSavedView,
   onDeleteSavedView,
@@ -582,8 +621,11 @@ function LocalizedLibraryToolbar({
         categories={categories}
         filter={viewState.filter}
         savedViews={savedViews}
+        activeShelfId={activeShelfId}
         changeFilter={changeFilter}
         onFilterChange={onFilterChange}
+        onSelectShelf={onSelectShelf}
+        onClearShelf={onClearShelf}
         onRenameSavedView={onRenameSavedView}
         onDeleteSavedView={onDeleteSavedView}
         onManageCategories={manageCategories}
@@ -690,6 +732,8 @@ function LocalizedLibraryToolbar({
         providerLabels={providerLabels}
         onViewStateChange={onViewStateChange}
         changeFilter={changeFilter}
+        shelfActive={activeShelfId !== undefined}
+        onClearShelf={onClearShelf}
         onManageCategories={
           categories.length === 0 && manageCategories !== undefined
             ? () => setOverlay({ filtersOpen: false, categoryManagerOpen: true })

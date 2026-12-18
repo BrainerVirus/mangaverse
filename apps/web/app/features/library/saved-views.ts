@@ -1,5 +1,12 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
-import type { LibraryFilter, LibrarySavedView, LibraryViewId } from '@app/shared';
+import type {
+  LibraryCategory,
+  LibraryFilter,
+  LibrarySavedView,
+  LibraryShelfPredicate,
+  LibraryViewId,
+  ProviderId,
+} from '@app/shared';
 
 export async function fetchLibrarySavedViews(
   db: LocalDataHandle,
@@ -8,14 +15,30 @@ export async function fetchLibrarySavedViews(
   return listLibraryViews(db);
 }
 
+export interface CreateSavedLibraryViewInput {
+  readonly name: string;
+  readonly filter?: LibraryFilter;
+  readonly predicate?: LibraryShelfPredicate;
+}
+
 export async function createSavedLibraryView(
   db: LocalDataHandle,
-  input: { readonly name: string; readonly filter: LibraryFilter },
+  input: CreateSavedLibraryViewInput,
 ): Promise<LibraryViewId> {
   const { createLibraryView } = await import('@/data/library-repository');
   const result = await createLibraryView(db, input);
   if (!result.ok) throw result.error;
   return result.value;
+}
+
+export async function updateSavedLibraryView(
+  db: LocalDataHandle,
+  id: LibraryViewId,
+  input: { readonly name: string; readonly predicate: LibraryShelfPredicate },
+): Promise<void> {
+  const { updateLibraryView } = await import('@/data/library-repository');
+  const result = await updateLibraryView(db, id, input);
+  if (!result.ok) throw result.error;
 }
 
 export async function renameSavedLibraryView(
@@ -26,6 +49,22 @@ export async function renameSavedLibraryView(
   const { renameLibraryView } = await import('@/data/library-repository');
   const result = await renameLibraryView(db, id, { name });
   if (!result.ok) throw result.error;
+}
+
+export interface ShelfEditorOptions {
+  readonly categories: readonly LibraryCategory[];
+  readonly providers: readonly ProviderId[];
+}
+
+/** Categories and providers already present in the library, for the shelf rule editor. */
+export async function fetchShelfEditorOptions(db: LocalDataHandle): Promise<ShelfEditorOptions> {
+  const { listLibraryCategories, listLibraryProviderIds } =
+    await import('@/data/library-repository');
+  const [categories, providers] = await Promise.all([
+    listLibraryCategories(db),
+    listLibraryProviderIds(db),
+  ]);
+  return { categories, providers };
 }
 
 export async function deleteSavedLibraryView(

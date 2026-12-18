@@ -5,9 +5,10 @@ import type {
   LibrarySortDirection,
   LibrarySortKey,
   LibraryStatus,
+  LibraryViewId,
   LibraryViewState,
 } from '@app/shared';
-import { toCategoryId, toProviderId } from '@app/shared';
+import { toCategoryId, toLibraryViewId, toProviderId } from '@app/shared';
 import { z } from 'zod';
 
 import { DEFAULT_LIBRARY_VIEW_STATE } from '@/features/library/view-state.js';
@@ -46,6 +47,8 @@ export interface LibraryRouteSearch {
   readonly status?: readonly LibraryStatus[] | undefined;
   readonly favorites?: boolean | undefined;
   readonly provider?: readonly string[] | undefined;
+  /** Active smart-shelf (saved view) id. */
+  readonly shelf?: string | undefined;
 }
 
 const libraryRouteSearchSchema = z.object({
@@ -56,6 +59,7 @@ const libraryRouteSearchSchema = z.object({
   status: z.array(z.enum(STATUSES)).optional().catch(undefined),
   favorites: z.boolean().optional().catch(undefined),
   provider: z.array(z.string()).optional().catch(undefined),
+  shelf: z.string().optional().catch(undefined),
 });
 
 /** A malformed link falls back to the matching field instead of failing the route. */
@@ -91,6 +95,12 @@ function filterFromSearch(search: LibraryRouteSearch): LibraryFilter {
   };
 }
 
+/** The active smart-shelf id carried in the URL, if non-empty. */
+export function libraryShelfIdFromSearch(search: LibraryRouteSearch): LibraryViewId | undefined {
+  const shelf = search.shelf?.trim() ?? '';
+  return shelf.length > 0 ? toLibraryViewId(shelf) : undefined;
+}
+
 /** Reads the restorable view. Missing params are the defaults, not an empty library. */
 export function libraryViewStateFromSearch(search: LibraryRouteSearch): LibraryViewState {
   return {
@@ -104,7 +114,10 @@ export function libraryViewStateFromSearch(search: LibraryRouteSearch): LibraryV
  * Writes only the non-default fields, so a plain `/library` stays clean and a
  * restored view is byte-for-byte the same URL the toolbar produced.
  */
-export function librarySearchFromViewState(viewState: LibraryViewState): LibraryRouteSearch {
+export function librarySearchFromViewState(
+  viewState: LibraryViewState,
+  shelfId?: LibraryViewId,
+): LibraryRouteSearch {
   const defaultSort = DEFAULT_LIBRARY_VIEW_STATE.sort;
   const { layout, sort, filter } = viewState;
   return {
@@ -123,5 +136,6 @@ export function librarySearchFromViewState(viewState: LibraryViewState): Library
     ...(filter.providerIds !== undefined && filter.providerIds.length > 0
       ? { provider: [...filter.providerIds] }
       : {}),
+    ...(shelfId !== undefined ? { shelf: shelfId } : {}),
   };
 }

@@ -9,6 +9,7 @@ import {
   getLibraryEntryForManga,
   setLibraryEntryActiveProviderMapping,
   setLibraryEntryCategories,
+  setLibraryEntryFavorite,
   updateLibraryEntryReadingProgress,
   upsertChapterReadState,
   upsertChapterWithPages,
@@ -17,6 +18,7 @@ import {
 } from '@/data/testing';
 import {
   toChapterId,
+  validateLibraryShelfPredicate,
   type LibraryEntryId,
   type MangaId,
   type ProviderMappingId,
@@ -263,6 +265,35 @@ describe('fetchLibraryOverview', () => {
     expect(searched.continueReading.map((item) => item.item.manga.canonicalTitle)).toEqual([
       'Alpha Series',
     ]);
+  });
+
+  it('applies an active smart shelf predicate to both overview sections', async () => {
+    const { db } = await createSqlJsHarness();
+    const alpha = await addTitle(db, 'Alpha Series', { status: 'reading' });
+    const beta = await addTitle(db, 'Beta Chronicles', { status: 'reading' });
+    await addChapter(db, alpha, 1);
+    await addChapter(db, beta, 1);
+    await markRead(db, alpha, 1, '2026-01-01T00:00:00.000Z');
+    await markRead(db, beta, 1, '2026-02-01T00:00:00.000Z');
+    expect((await setLibraryEntryFavorite(db, alpha.entryId, true)).ok).toBe(true);
+    const favorites = validateLibraryShelfPredicate({
+      version: 2,
+      rules: [{ field: 'favorite', op: 'is', value: true }],
+    });
+    expect(favorites.ok).toBe(true);
+    if (!favorites.ok) return;
+    const overview = await fetchLibraryOverview(db, { predicate: favorites.value });
+    expect(overview.continueReading.map((item) => item.item.manga.canonicalTitle)).toEqual([
+      'Alpha Series',
+    ]);
+    expect(overview.recentlyUpdated).toEqual([]);
+
+    // Manual filters AND with the shelf predicate.
+    const mismatched = await fetchLibraryOverview(db, {
+      filter: { statuses: ['completed'] },
+      predicate: favorites.value,
+    });
+    expect(mismatched.continueReading).toEqual([]);
   });
 
   it('shows no updated time when the chapter row has none', async () => {

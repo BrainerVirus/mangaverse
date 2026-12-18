@@ -30,6 +30,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   toChapterId,
   toLibraryEntryId,
+  validateLibraryShelfPredicate,
   type LibraryEntryId,
   type LibrarySortKey,
   type LibraryViewState,
@@ -402,6 +403,36 @@ describe('library list after a write', () => {
     expect(items.has(outside)).toBe(false);
     expect(items.size).toBe(200);
     expect(listReads(calls[1])).toEqual([]);
+  });
+
+  it('evaluates a smart shelf predicate live when a title joins and leaves it', async () => {
+    const { windows } = await hostWithWindows();
+    const [a, b] = windows;
+    const { alpha, beta } = await seedLibrary(a.handle);
+    const predicate = validateLibraryShelfPredicate({
+      version: 2,
+      match: 'all',
+      rules: [{ field: 'status', op: 'in', values: ['completed'] }],
+    });
+    if (!predicate.ok) throw new Error(predicate.error.message);
+    const collections = libraryCollections(
+      b.handle,
+      DEFAULT_LIBRARY_VIEW_STATE,
+      (listener) => b.onChange(listener),
+      predicate.value,
+    );
+    await Promise.all([collections.items.preload(), collections.total.preload()]);
+    expect(collections.items.size).toBe(0);
+    expect(collections.total.get('total')?.value.total).toBe(0);
+
+    expect((await setLibraryEntriesStatus(a.handle, [alpha.entryId], 'completed')).ok).toBe(true);
+    await expect.poll(() => collections.items.has(alpha.entryId)).toBe(true);
+    expect(collections.items.has(beta.entryId)).toBe(false);
+    await expect.poll(() => collections.total.get('total')?.value.total).toBe(1);
+
+    await setLibraryEntriesStatus(a.handle, [alpha.entryId], 'reading');
+    await expect.poll(() => collections.items.has(alpha.entryId)).toBe(false);
+    await expect.poll(() => collections.total.get('total')?.value.total).toBe(0);
   });
 
   it('shows a title change in every window', async () => {
