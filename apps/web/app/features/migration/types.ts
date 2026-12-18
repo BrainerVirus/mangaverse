@@ -1,3 +1,4 @@
+import type { MigrationVerifyReport } from '@/data/migration-repository';
 /** Why a library hand-off could not be read as a migration batch. */
 export type MigrationHandoffError = 'invalid' | 'too-many';
 
@@ -77,4 +78,16 @@ export interface MigrationRollbackSummary {
   readonly alreadyRestoredCount: number;
   readonly skippedCount: number;
   readonly skipped: readonly MigrationRollbackReportLine[];
+}
+
+/** Wizard steps that can be deep-linked in the URL. Applying/result stay session state. */
+export type MigrationSetupStep = 'source' | 'titles' | 'preflight';
+export type MigrationWizardStep = MigrationSetupStep | 'applying' | 'result';
+
+export interface MigrationUndoResultView {
+  readonly batchId: string;
+  readonly summary: MigrationRollbackSummary | null;
+  readonly verifyReport: MigrationVerifyReport | null;
+  readonly verifyError: string | null;
+  readonly error: string | null;
 }

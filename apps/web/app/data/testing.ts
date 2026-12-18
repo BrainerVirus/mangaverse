@@ -4,7 +4,6 @@ export type {
   IdentityMatchProfile,
   MergePreview,
   MigrationApplyReport,
-  MigrationPreviewReport,
   UnmergeMappingPreview,
 } from '@app/db';
 export { createSqlJsHarness } from '@app/db/testing';

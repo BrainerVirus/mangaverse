@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MIGRATION_BATCH_LIMIT } from '@/features/migration/batch-migration.js';
-import type { MigrationHandoffError } from '@/features/migration/types.js';
+import type { MigrationHandoffError, MigrationSetupStep } from '@/features/migration/types.js';
 
 const MIGRATION_SOURCES_LIMIT = 50;
 
@@ -9,9 +9,19 @@ export interface MigrationSearch {
   readonly sources?: readonly string[];
   /** Manga-detail prefill (`/migration?source=<provider>`). */
   readonly source?: string;
+  /** Setup step shown on the wizard; applying/result are session-only. */
+  readonly step?: MigrationSetupStep;
   readonly handoffError?: MigrationHandoffError;
   /** Titles in an over-limit link; shown in the rejection message. */
   readonly handoffIdCount?: number;
+}
+
+const SETUP_STEPS: ReadonlySet<string> = new Set(['source', 'titles', 'preflight']);
+
+function parseSetupStep(value: unknown): MigrationSetupStep | undefined {
+  return typeof value === 'string' && SETUP_STEPS.has(value)
+    ? (value as MigrationSetupStep)
+    : undefined;
 }
 
 type ParsedIds =
@@ -65,10 +75,12 @@ export function parseMigrationSearch(search: Record<string, unknown>): Migration
   }
   const source = rawSource?.trim() ?? '';
 
+  const step = parseSetupStep(search['step']);
   return {
     ...(ids.status === 'ok' ? { ids: ids.ids } : {}),
     ...(sources.status === 'ok' ? { sources: sources.ids } : {}),
     ...(source.length > 0 ? { source } : {}),
+    ...(step === undefined ? {} : { step }),
   };
 }
 
@@ -78,5 +90,6 @@ export const migrationSearchSchema = z
     sources: z.unknown().optional(),
     // Parsed by `parseMigrationSearch`: a repeated `?source=` is an array, not a string.
     source: z.unknown().optional(),
+    step: z.unknown().optional(),
   })
   .transform((search) => parseMigrationSearch(search));

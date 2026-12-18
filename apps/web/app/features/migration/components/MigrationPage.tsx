@@ -3,8 +3,12 @@ import type { I18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { useId, useMemo, useState, type ReactNode } from 'react';
-import type { MigrationHistoryEntry, MigrationPreviewReport } from '@/data/migration-repository';
+import { useId, useMemo, useState } from 'react';
+import type {
+  MigrationHistoryEntry,
+  MigrationPreviewReport,
+  MigrationVerifyReport,
+} from '@/data/migration-repository';
 import {
   Alert,
   AlertDescription,
@@ -23,6 +27,7 @@ import {
   DividedList,
   DividedRow,
   LoadingState,
+  Progress,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -31,35 +36,50 @@ import {
   SettingsSection,
   PageContainer,
   PageHeader,
+  useStateReducer,
 } from '@app/design-system';
+import { ConfirmDestructiveDialog } from '@/components/ConfirmDestructiveDialog';
 import { DialogContent, Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 
 import { MIGRATION_BATCH_LIMIT, summarizeMigrationBatch } from '../batch-migration.js';
 import { migrationConfidenceBand } from '../score-migration-match.js';
-import { summarizeMigrationPreview } from '../summarize-migration.js';
-import {
-  migrationBandLabel,
-  migrationIssueText,
-  migrationSeverityLabel,
-} from '../migration-copy.js';
+import { migrationBandLabel, migrationIssueText } from '../migration-copy.js';
+import { targetMappingLabel } from '../migration-labels.js';
 import type {
   MigrationApplyReportView,
   MigrationCandidate,
   MigrationConfidenceBand,
   MigrationHandoffError,
   MigrationProviderOption,
-  MigrationRollbackSummary,
   MigrationSearchResult,
   MigrationTargetSearchState,
+  MigrationUndoResultView,
+  MigrationWizardStep,
 } from '../types.js';
+import {
+  buildMigrationTitlesById,
+  canRequestMigrationUndo,
+  computeUndoDialogModel,
+  countReadyMigrationSelections,
+  migrationCanPreview,
+  migrationProviderNames,
+  resolveMigrationPageDefaults,
+  showSetupStepUndoStrip,
+  type ResolvedMigrationPage,
+} from '../migration-page-model.js';
+import { MigrationPreflight } from './MigrationPreflight.js';
+import { MigrationUndoOutcome, MigrationVerification } from './MigrationVerification.js';
+import { MigrationStepper, StepFocusRegion } from './MigrationStepper.js';
 
 export interface MigrationPageProps {
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly onRetryLoad?: () => void;
+  readonly step: MigrationWizardStep;
   readonly isPreviewing?: boolean;
   readonly isApplying?: boolean;
+  readonly isVerifying?: boolean;
   readonly isRollingBack?: boolean;
   readonly providers: readonly MigrationProviderOption[];
   readonly candidates: readonly MigrationCandidate[];
@@ -72,9 +92,14 @@ export interface MigrationPageProps {
   readonly preview: MigrationPreviewReport | null;
   readonly applyReport: MigrationApplyReportView | null;
   readonly applyError: string | null;
+  readonly verifyReport: MigrationVerifyReport | null;
+  readonly verifyError: string | null;
+  readonly verifyErrorCode?: string | null;
+  readonly undo: MigrationUndoResultView | null;
+  readonly undoneBatchIds?: readonly string[];
+  readonly undoPendingBatchId?: string | null;
   readonly canRollback: boolean;
-  readonly rollbackSummary: MigrationRollbackSummary | null;
-  readonly rollbackError: string | null;
+  readonly appliedBatchId?: string | null;
   readonly history: readonly MigrationHistoryEntry[];
   /** Manga ids handed over by the library bulk action. */
   readonly requestedMangaIds?: readonly string[];
@@ -99,10 +124,15 @@ export interface MigrationPageProps {
   onDeselectAll: () => void;
   onPreview: () => void;
   onApply: () => void;
+  onRetryVerify: () => void;
+  onUndo: (batchId: string) => void;
+  onDismissUndo?: () => void;
+  onDone: () => void;
+  onBack: () => void;
+  onContinue: () => void;
   onClearPreview: () => void;
-  onDismissApplyStatus: () => void;
-  onRollback: () => void;
   onOpenBackup: () => void;
+  onOpenStorage: () => void;
   /** Clears a rejected hand-off link and returns to a plain migration page. */
   onClearHandoff?: () => void;
 }
@@ -137,18 +167,6 @@ function useMigrationHeader() {
         'Move library titles from one provider to another. Review matches before applying changes.',
     }),
   };
-}
-
-const EMPTY_REQUESTED_IDS: readonly string[] = [];
-const EMPTY_REQUESTED_TITLES: Readonly<Record<string, string>> = {};
-
-function targetMappingLabel(item: {
-  readonly targetProviderTitle?: string;
-  readonly targetProviderMangaId: string;
-}): string {
-  return item.targetProviderTitle !== undefined
-    ? `${item.targetProviderTitle} (${item.targetProviderMangaId})`
-    : item.targetProviderMangaId;
 }
 
 function confidenceVariant(band: MigrationConfidenceBand) {
@@ -216,67 +234,6 @@ function TargetSearchStatus({
   }
 
   return null;
-}
-
-function PreviewIssueList({ preview }: { preview: MigrationPreviewReport }) {
-  const { t, i18n } = useLingui();
-  const summary = summarizeMigrationPreview(preview);
-  const blockedLabel = t({ id: 'migration.badge.blocked', message: 'blocked' });
-
-  return (
-    <div className="flex flex-col gap-4">
-      <Alert>
-        <AlertTitle>
-          {t({ id: 'migration.preview.title', message: 'Migration preview' })}
-        </AlertTitle>
-        <AlertDescription>
-          {summary.canApply
-            ? t({
-                id: 'migration.preview.summary',
-                message: `${summary.appliedCount} title(s) ready to migrate. ${summary.skippedCount} blocked.`,
-              })
-            : t({
-                id: 'migration.preview.none',
-                message: 'No titles can be migrated with the current selections.',
-              })}
-        </AlertDescription>
-      </Alert>
-
-      <DividedList
-        aria-label={t({ id: 'migration.preview.itemsAria', message: 'Migration preview items' })}
-      >
-        {preview.items.map((item) => (
-          <DividedRow key={item.mangaId} layout="stacked">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-foreground">{item.canonicalTitle}</span>
-              {item.blocked ? (
-                <Badge variant="destructive">{blockedLabel}</Badge>
-              ) : (
-                <Badge variant="secondary">
-                  {t({ id: 'migration.badge.ready', message: 'ready' })}
-                </Badge>
-              )}
-            </div>
-            <p className="text-muted-foreground">
-              {item.sourceProviderMangaId} → {targetMappingLabel(item)}
-            </p>
-            {item.issues.length > 0 ? (
-              <ul className="mt-2 flex flex-col gap-1">
-                {item.issues.map((issue) => (
-                  <li key={`${issue.code}-${issue.message}`} className="text-muted-foreground">
-                    <Badge variant={issue.severity === 'error' ? 'destructive' : 'secondary'}>
-                      {migrationSeverityLabel(issue.severity, i18n)}
-                    </Badge>{' '}
-                    {migrationIssueText(issue, i18n)}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </DividedRow>
-        ))}
-      </DividedList>
-    </div>
-  );
 }
 
 function ProviderSection({
@@ -398,7 +355,7 @@ function CandidateRow({
   const includeId = useId();
 
   return (
-    <DividedRow key={candidate.mangaId} layout="form">
+    <DividedRow layout="form">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium text-foreground">{candidate.canonicalTitle}</span>
         {candidate.isDefaultProvider ? (
@@ -490,8 +447,6 @@ function CandidateRow({
                   }`}
                   onClick={() => onTargetMangaIdChange(candidate.mangaId, result.providerMangaId)}
                 >
-                  {/* Spaces keep the accessible name word-separated now that every part is an
-                      inline span; a flex container does not render whitespace-only text. */}
                   <span className="font-medium">{result.title}</span>{' '}
                   <ConfidenceBadge confidence={result.confidence} />{' '}
                   <span className="text-xs text-muted-foreground">{result.providerMangaId}</span>
@@ -546,6 +501,7 @@ function CandidateSection({
   onDeselectAll,
   onPreview,
   onClearPreview,
+  onBack,
 }: {
   candidates: readonly MigrationCandidate[];
   selections: Readonly<Record<string, string>>;
@@ -565,6 +521,7 @@ function CandidateSection({
   onDeselectAll: () => void;
   onPreview: () => void;
   onClearPreview: () => void;
+  onBack: () => void;
 }) {
   const { t } = useLingui();
   const [hideBlocked, setHideBlocked] = useState(false);
@@ -689,7 +646,10 @@ function CandidateSection({
         </>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Button variant="outline" onClick={onBack} disabled={isPreviewing || isApplying}>
+          {t({ id: 'migration.back', message: 'Back' })}
+        </Button>
         <Button onClick={onPreview} disabled={!canPreview || isPreviewing || isApplying}>
           {isPreviewing
             ? t({ id: 'migration.previewing', message: 'Previewing…' })
@@ -701,39 +661,14 @@ function CandidateSection({
           </Button>
         ) : null}
       </div>
-    </SettingsSection>
-  );
-}
-
-function ReviewSection({
-  preview,
-  isPreviewing,
-  isApplying,
-  onRequestApply,
-}: {
-  preview: MigrationPreviewReport;
-  isPreviewing: boolean;
-  isApplying: boolean;
-  onRequestApply: () => void;
-}) {
-  const { t } = useLingui();
-  return (
-    <SettingsSection
-      title={t({ id: 'migration.review.title', message: 'Review' })}
-      description={t({
-        id: 'migration.review.description',
-        message: 'Confirm warnings before applying migration.',
-      })}
-    >
-      <PreviewIssueList preview={preview} />
-      <div className="mt-4">
-        <Button
-          onClick={onRequestApply}
-          disabled={!summarizeMigrationPreview(preview).canApply || isPreviewing || isApplying}
-        >
-          {t({ id: 'migration.review.apply', message: 'Review and apply' })}
-        </Button>
-      </div>
+      {!canPreview && candidates.length > 0 ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t({
+            id: 'migration.titles.validation',
+            message: 'Select at least one target match to continue.',
+          })}
+        </p>
+      ) : null}
     </SettingsSection>
   );
 }
@@ -892,175 +827,22 @@ function BlockedReason({
     : migrationIssueText(issue, i18n);
 }
 
-function RollbackStatus({
-  summary,
-  error,
-}: {
-  summary: MigrationRollbackSummary | null;
-  error: string | null;
-}) {
-  const { t, i18n } = useLingui();
-  if (summary === null && error === null) return null;
-
-  return (
-    <>
-      {summary !== null ? (
-        <Alert>
-          <AlertTitle>
-            {t({ id: 'migration.undone.title', message: 'Migration undone' })}
-          </AlertTitle>
-          <AlertDescription>
-            {i18n._(
-              msg({
-                id: 'migration.undone.restored',
-                message: `${summary.restoredCount} title(s) restored.`,
-              }),
-            )}
-            {summary.alreadyRestoredCount > 0
-              ? i18n._(
-                  msg({
-                    id: 'migration.undone.alreadyRestored',
-                    message: ` ${summary.alreadyRestoredCount} already matched the previous state.`,
-                  }),
-                )
-              : ''}
-            {summary.skippedCount > 0
-              ? i18n._(
-                  msg({
-                    id: 'migration.undone.skipped',
-                    message: ` ${summary.skippedCount} could not be restored.`,
-                  }),
-                )
-              : ''}
-          </AlertDescription>
-          {summary.skipped.length > 0 ? (
-            <ul className="mt-2 flex flex-col gap-1 text-sm">
-              {summary.skipped.map((item) => (
-                <li key={item.mangaId}>
-                  {item.title}: {item.reason}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </Alert>
-      ) : null}
-
-      {error !== null ? (
-        <Alert variant="destructive">
-          <AlertTitle>
-            {t({ id: 'migration.undo.unavailable', message: 'Undo unavailable' })}
-          </AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-    </>
-  );
-}
-
-function ApplyReportPanel({
-  applyReport,
-  applyError,
-  canRollback,
-  isRollingBack,
-  rollbackSummary,
-  rollbackError,
-  onRollback,
-  onDismissApplyStatus,
-}: {
-  applyReport: MigrationApplyReportView | null;
-  applyError: string | null;
-  canRollback: boolean;
-  isRollingBack: boolean;
-  rollbackSummary: MigrationRollbackSummary | null;
-  rollbackError: string | null;
-  onRollback: () => void;
-  onDismissApplyStatus: () => void;
-}) {
-  const { t } = useLingui();
-  if (applyReport === null && applyError === null) return null;
-
-  return (
-    <section
-      aria-label={t({ id: 'migration.report.aria', message: 'Migration report' })}
-      className="flex flex-col gap-3"
-    >
-      {applyReport !== null ? (
-        <Alert>
-          <AlertTitle>
-            {t({ id: 'migration.report.title', message: 'Migration applied' })}
-          </AlertTitle>
-          <AlertDescription>
-            {t({
-              id: 'migration.report.summary',
-              message: `${applyReport.appliedCount} title(s) migrated. ${applyReport.skippedCount} skipped.`,
-            })}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {applyError !== null ? (
-        <Alert variant="destructive">
-          <AlertTitle>
-            {t({ id: 'migration.report.failed', message: 'Migration failed' })}
-          </AlertTitle>
-          <AlertDescription>{applyError}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {applyReport !== null ? (
-        <DividedList
-          aria-label={t({ id: 'migration.report.itemsAria', message: 'Migration report items' })}
-        >
-          {applyReport.items.map((item) => (
-            <DividedRow key={`${item.mangaId}-${item.status}`} layout="stacked">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={item.status === 'applied' ? 'secondary' : 'destructive'}>
-                  {item.status === 'applied'
-                    ? t({ id: 'migration.status.applied', message: 'applied' })
-                    : t({ id: 'migration.status.skipped', message: 'skipped' })}
-                </Badge>
-                <span className="font-medium">{item.title}</span>
-              </div>
-              {item.reason !== undefined ? (
-                <p className="text-xs text-muted-foreground">{item.reason}</p>
-              ) : null}
-            </DividedRow>
-          ))}
-        </DividedList>
-      ) : null}
-
-      <RollbackStatus summary={rollbackSummary} error={rollbackError} />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" onClick={onRollback} disabled={!canRollback || isRollingBack}>
-          {isRollingBack
-            ? t({ id: 'migration.undo.undoing', message: 'Undoing…' })
-            : t({ id: 'migration.undo.action', message: 'Undo this migration' })}
-        </Button>
-        {!canRollback && rollbackSummary === null ? (
-          <p className="text-xs text-muted-foreground">
-            {t({
-              id: 'migration.undo.window',
-              message: 'Undo is only available until these mappings change again.',
-            })}
-          </p>
-        ) : null}
-        <Button variant="ghost" onClick={onDismissApplyStatus}>
-          {t({ id: 'migration.dismiss', message: 'Dismiss' })}
-        </Button>
-      </div>
-    </section>
-  );
-}
-
 function HistorySection({
   history,
   titleFor,
+  undoneBatchIds,
+  undoPendingBatchId,
+  onUndoRequest,
 }: {
   history: readonly MigrationHistoryEntry[];
   titleFor: (mangaId: string) => string;
+  undoneBatchIds: readonly string[];
+  undoPendingBatchId: string | null;
+  onUndoRequest: (batchId: string) => void;
 }) {
   const { t } = useLingui();
+  const seenBatchIds = new Set<string>();
+  const undoneBatchSet = new Set(undoneBatchIds);
   return (
     <SettingsSection
       title={t({ id: 'migration.history.title', message: 'Recent migrations' })}
@@ -1075,15 +857,46 @@ function HistorySection({
         </p>
       ) : (
         <DividedList aria-label={t({ id: 'migration.history.aria', message: 'Migration history' })}>
-          {history.map((entry) => (
-            <DividedRow key={entry.id} layout="stacked">
-              <span className="font-medium">{entry.canonicalTitle ?? titleFor(entry.mangaId)}</span>
-              <span className="block text-xs text-muted-foreground">
-                {entry.sourceProviderId} → {entry.targetProviderId} ·{' '}
-                {formatters().timestamp.format(new Date(entry.completedAt))}
-              </span>
-            </DividedRow>
-          ))}
+          {history.map((entry) => {
+            const title = entry.canonicalTitle ?? titleFor(entry.mangaId);
+            const batchId = entry.batchId;
+            const canUndoBatch =
+              batchId !== undefined && batchId !== '' && !seenBatchIds.has(batchId);
+            if (batchId !== undefined && batchId !== '') seenBatchIds.add(batchId);
+            const undone = batchId !== undefined && undoneBatchSet.has(batchId);
+            return (
+              <DividedRow key={entry.id} layout="stacked">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{title}</span>
+                  {undone ? (
+                    <Badge variant="secondary">
+                      {t({ id: 'migration.history.undone', message: 'Undone' })}
+                    </Badge>
+                  ) : null}
+                  {canUndoBatch && batchId !== undefined ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={undone || undoPendingBatchId !== null}
+                      aria-label={t({
+                        id: 'migration.history.undoAria',
+                        message: `Undo migration batch for ${title}`,
+                      })}
+                      onClick={() => onUndoRequest(batchId)}
+                    >
+                      {undoPendingBatchId === batchId
+                        ? t({ id: 'migration.undo.undoing', message: 'Undoing…' })
+                        : t({ id: 'migration.history.undo', message: 'Undo batch' })}
+                    </Button>
+                  ) : null}
+                </div>
+                <span className="block text-xs text-muted-foreground">
+                  {entry.sourceProviderId} → {entry.targetProviderId} ·{' '}
+                  {formatters().timestamp.format(new Date(entry.completedAt))}
+                </span>
+              </DividedRow>
+            );
+          })}
         </DividedList>
       )}
     </SettingsSection>
@@ -1257,8 +1070,8 @@ function HandoffErrorNotice({
   onClearHandoff,
 }: {
   error: MigrationHandoffError;
-  idCount?: number;
-  onClearHandoff?: () => void;
+  idCount?: number | undefined;
+  onClearHandoff?: (() => void) | undefined;
 }) {
   const { t } = useLingui();
   const tooMany = error === 'too-many';
@@ -1300,84 +1113,89 @@ function HandoffErrorNotice({
   );
 }
 
-function HandoffSection({
-  handoffError,
-  handoffIdCount,
-  onClearHandoff,
-  requestedMangaIds,
-  requestedSourceProviderIds,
-  skippedRequestedIds,
-  requestedTitles,
-  unavailableRequestedSourceProviderId,
-  providers,
-  sourceProviderId,
-  targetProviderId,
-  onSourceProviderChange,
-  onTargetProviderChange,
-  children,
+function ApplyingStep({
+  applyError,
+  applyReport,
+  isApplying,
+  isVerifying,
+  onRetryApply,
+  onBack,
 }: {
-  handoffError: MigrationHandoffError | undefined;
-  handoffIdCount: number | undefined;
-  onClearHandoff: (() => void) | undefined;
-  requestedMangaIds: readonly string[];
-  requestedSourceProviderIds: readonly string[];
-  skippedRequestedIds: readonly string[];
-  requestedTitles: Readonly<Record<string, string>>;
-  unavailableRequestedSourceProviderId: string | null;
-  providers: readonly MigrationProviderOption[];
-  sourceProviderId: string | null;
-  targetProviderId: string | null;
-  onSourceProviderChange: (providerId: string) => void;
-  onTargetProviderChange: (providerId: string) => void;
-  children: ReactNode;
+  applyError: string | null;
+  applyReport: MigrationApplyReportView | null;
+  isApplying: boolean;
+  isVerifying: boolean;
+  onRetryApply: () => void;
+  onBack: () => void;
 }) {
   const { t } = useLingui();
-  if (handoffError !== undefined) {
-    return (
-      <HandoffErrorNotice
-        error={handoffError}
-        {...(handoffIdCount === undefined ? {} : { idCount: handoffIdCount })}
-        {...(onClearHandoff === undefined ? {} : { onClearHandoff })}
-      />
-    );
-  }
-
+  const verifying = applyReport !== null || isVerifying;
   return (
-    <>
-      <SelectionHandoffNotice
-        requestedMangaIds={requestedMangaIds}
-        requestedSourceProviderIds={requestedSourceProviderIds}
-        sourceProviderId={sourceProviderId}
-        providers={providers}
-      />
-
-      <ProviderSection
-        providers={providers}
-        sourceProviderId={sourceProviderId}
-        targetProviderId={targetProviderId}
-        onSourceProviderChange={onSourceProviderChange}
-        onTargetProviderChange={onTargetProviderChange}
-      />
-
-      {unavailableRequestedSourceProviderId !== null ? (
-        <UnavailableSourceNotice
-          providerId={unavailableRequestedSourceProviderId}
-          requestedMangaIds={requestedMangaIds}
-          requestedTitles={requestedTitles}
-        />
-      ) : (
-        <SkippedSelectionNotice
-          skippedRequestedIds={skippedRequestedIds}
-          requestedTitles={requestedTitles}
-          sourceProviderName={
-            providers.find((provider) => provider.id === sourceProviderId)?.name ??
-            t({ id: 'migration.handoff.selectedSource', message: 'the selected source provider' })
-          }
-        />
-      )}
-
-      {children}
-    </>
+    <SettingsSection
+      title={t({ id: 'migration.step.applying.title', message: 'Applying migration' })}
+      description={t({
+        id: 'migration.applying.description',
+        message: 'Updating provider mappings in the local library. Keep this tab open.',
+      })}
+    >
+      <div className="flex flex-col gap-4">
+        {applyError !== null && !isApplying ? (
+          <Alert variant="destructive">
+            <AlertTitle>
+              {t({ id: 'migration.report.failed', message: 'Migration failed' })}
+            </AlertTitle>
+            <AlertDescription>
+              <p>{applyError}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="outline" onClick={onBack}>
+                  {t({ id: 'migration.back', message: 'Back' })}
+                </Button>
+                <Button onClick={onRetryApply}>
+                  {t({ id: 'migration.retry', message: 'Retry' })}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <>
+            {applyReport !== null ? (
+              <Alert>
+                <AlertTitle>
+                  {t({ id: 'migration.report.title', message: 'Migration applied' })}
+                </AlertTitle>
+                <AlertDescription>
+                  {t({
+                    id: 'migration.report.summary',
+                    message: `${applyReport.appliedCount} title(s) migrated. ${applyReport.skippedCount} skipped.`,
+                  })}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            <Progress
+              value={null}
+              size="md"
+              label={
+                verifying
+                  ? t({ id: 'migration.applying.verifyLabel', message: 'Verifying migration…' })
+                  : t({ id: 'migration.applying', message: 'Applying…' })
+              }
+            />
+            <output aria-live="polite" className="block text-sm text-muted-foreground">
+              {verifying
+                ? t({
+                    id: 'migration.verifying.live',
+                    message:
+                      'Checking provider mappings, chapters, reading progress and downloads.',
+                  })
+                : t({
+                    id: 'migration.applying.live',
+                    message: 'Applying migration to your library. Keep this tab open.',
+                  })}
+            </output>
+          </>
+        )}
+      </div>
+    </SettingsSection>
   );
 }
 
@@ -1389,184 +1207,556 @@ export function MigrationPage(props: MigrationPageProps) {
   );
 }
 
-function LocalizedMigrationPage({
-  isLoading,
-  isError,
-  onRetryLoad,
-  isPreviewing = false,
-  isApplying = false,
-  isRollingBack = false,
+function MigrationLoadingView() {
+  const { t } = useLingui();
+  const header = useMigrationHeader();
+  return (
+    <PageContainer variant="read">
+      <section
+        aria-label={t({ id: 'migration.title', message: 'Migration' })}
+        className="flex flex-col gap-6"
+      >
+        <PageHeader {...header} />
+        <LoadingState type="sections" count={2} />
+      </section>
+    </PageContainer>
+  );
+}
+
+function MigrationErrorView({ onRetryLoad }: { readonly onRetryLoad?: (() => void) | undefined }) {
+  const { t } = useLingui();
+  return (
+    <PageContainer variant="read">
+      <section aria-label={t({ id: 'migration.title', message: 'Migration' })}>
+        <ErrorState
+          title={t({ id: 'migration.unavailableTitle', message: 'Migration unavailable' })}
+          message={t({
+            id: 'migration.unavailable',
+            message: 'Local database is not ready. Try again after the app finishes initializing.',
+          })}
+          {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
+        />
+      </section>
+    </PageContainer>
+  );
+}
+
+interface SourceStepProps {
+  readonly providers: readonly MigrationProviderOption[];
+  readonly sourceProviderId: string | null;
+  readonly targetProviderId: string | null;
+  readonly requestedMangaIds: readonly string[];
+  readonly requestedSourceProviderIds: readonly string[];
+  readonly skippedRequestedIds: readonly string[];
+  readonly requestedTitles: Readonly<Record<string, string>>;
+  readonly unavailableRequestedSourceProviderId: string | null;
+  readonly onSourceProviderChange: (providerId: string) => void;
+  readonly onTargetProviderChange: (providerId: string) => void;
+  readonly onContinue: () => void;
+}
+
+function SourceStep({
   providers,
-  candidates,
   sourceProviderId,
   targetProviderId,
+  requestedMangaIds,
+  requestedSourceProviderIds,
+  skippedRequestedIds,
+  requestedTitles,
+  unavailableRequestedSourceProviderId,
+  onSourceProviderChange,
+  onTargetProviderChange,
+  onContinue,
+}: SourceStepProps) {
+  const { t } = useLingui();
+  const sourceReady =
+    sourceProviderId !== null &&
+    targetProviderId !== null &&
+    sourceProviderId !== targetProviderId &&
+    providers.length >= 2;
+  const sourceProviderName =
+    providers.find((provider) => provider.id === sourceProviderId)?.name ??
+    t({ id: 'migration.handoff.selectedSource', message: 'the selected source provider' });
+
+  return (
+    <>
+      <SelectionHandoffNotice
+        requestedMangaIds={requestedMangaIds}
+        requestedSourceProviderIds={requestedSourceProviderIds}
+        sourceProviderId={sourceProviderId}
+        providers={providers}
+      />
+      <ProviderSection
+        providers={providers}
+        sourceProviderId={sourceProviderId}
+        targetProviderId={targetProviderId}
+        onSourceProviderChange={onSourceProviderChange}
+        onTargetProviderChange={onTargetProviderChange}
+      />
+      {unavailableRequestedSourceProviderId !== null ? (
+        <UnavailableSourceNotice
+          providerId={unavailableRequestedSourceProviderId}
+          requestedMangaIds={requestedMangaIds}
+          requestedTitles={requestedTitles}
+        />
+      ) : (
+        <SkippedSelectionNotice
+          skippedRequestedIds={skippedRequestedIds}
+          requestedTitles={requestedTitles}
+          sourceProviderName={sourceProviderName}
+        />
+      )}
+      {providers.length < 2 ? (
+        <Alert>
+          <AlertTitle>
+            {t({
+              id: 'migration.providers.needTwoTitle',
+              message: 'Two providers needed',
+            })}
+          </AlertTitle>
+          <AlertDescription>
+            {t({
+              id: 'migration.providers.needTwo',
+              message: 'Install or enable at least two providers to migrate titles.',
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {providers.length >= 2 && !sourceReady ? (
+        <p className="text-xs text-muted-foreground">
+          {t({
+            id: 'migration.providers.validation',
+            message: 'Choose different source and target providers to continue.',
+          })}
+        </p>
+      ) : null}
+      <div className="flex justify-end">
+        <Button onClick={onContinue} disabled={!sourceReady}>
+          {t({ id: 'migration.next', message: 'Continue' })}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+interface TitlesStepProps {
+  readonly candidates: readonly MigrationCandidate[];
+  readonly selections: Readonly<Record<string, string>>;
+  readonly searchQueries: Readonly<Record<string, string>>;
+  readonly committedSearchQueries: Readonly<Record<string, string>>;
+  readonly targetSearches: Readonly<Record<string, MigrationTargetSearchState>>;
+  readonly preview: MigrationPreviewReport | null;
+  readonly targetProviderName: string;
+  readonly isPreviewing: boolean;
+  readonly isApplying: boolean;
+  readonly canPreview: boolean;
+  readonly applyError: string | null;
+  readonly onSearchQueryChange: (mangaId: string, query: string) => void;
+  readonly onRetryTargetSearch: (mangaId: string) => void;
+  readonly onTargetMangaIdChange: (mangaId: string, targetProviderMangaId: string) => void;
+  readonly onSelectAllMatched: () => void;
+  readonly onDeselectAll: () => void;
+  readonly onPreview: () => void;
+  readonly onClearPreview: () => void;
+  readonly onBack: () => void;
+}
+
+function TitlesStep({
+  candidates,
   selections,
   searchQueries,
   committedSearchQueries,
   targetSearches,
   preview,
-  applyReport,
+  targetProviderName,
+  isPreviewing,
+  isApplying,
+  canPreview,
   applyError,
-  canRollback,
-  rollbackSummary,
-  rollbackError,
-  history,
-  requestedMangaIds = EMPTY_REQUESTED_IDS,
-  requestedSourceProviderIds = EMPTY_REQUESTED_IDS,
-  skippedRequestedIds = EMPTY_REQUESTED_IDS,
-  requestedTitles = EMPTY_REQUESTED_TITLES,
-  unavailableRequestedSourceProviderId = null,
-  handoffError,
-  handoffIdCount,
-  onSourceProviderChange,
-  onTargetProviderChange,
-  onTargetMangaIdChange,
   onSearchQueryChange,
   onRetryTargetSearch,
+  onTargetMangaIdChange,
   onSelectAllMatched,
   onDeselectAll,
   onPreview,
-  onApply,
   onClearPreview,
-  onDismissApplyStatus,
-  onRollback,
+  onBack,
+}: TitlesStepProps) {
+  const { t } = useLingui();
+  return (
+    <>
+      <CandidateSection
+        candidates={candidates}
+        selections={selections}
+        searchQueries={searchQueries}
+        committedSearchQueries={committedSearchQueries}
+        targetSearches={targetSearches}
+        preview={preview}
+        targetProviderName={targetProviderName}
+        isPreviewing={isPreviewing}
+        isApplying={isApplying}
+        canPreview={canPreview}
+        hasPreview={preview !== null}
+        onSearchQueryChange={onSearchQueryChange}
+        onRetryTargetSearch={onRetryTargetSearch}
+        onTargetMangaIdChange={onTargetMangaIdChange}
+        onSelectAllMatched={onSelectAllMatched}
+        onDeselectAll={onDeselectAll}
+        onPreview={onPreview}
+        onClearPreview={onClearPreview}
+        onBack={onBack}
+      />
+      {applyError !== null ? (
+        <Alert variant="destructive">
+          <AlertTitle>
+            {t({ id: 'migration.preview.errorTitle', message: 'Could not preview migration' })}
+          </AlertTitle>
+          <AlertDescription>
+            <p>{applyError}</p>
+            <Button
+              className="mt-2"
+              variant="outline"
+              size="sm"
+              onClick={onPreview}
+              disabled={!canPreview || isPreviewing}
+            >
+              {t({ id: 'migration.retry', message: 'Retry' })}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+    </>
+  );
+}
+
+function PreflightStep({
+  preview,
+  sourceProviderName,
+  targetProviderName,
+  isApplying,
+  isPreviewing,
+  onBack,
+  onRequestApply,
+  onOpenStorage,
+}: {
+  readonly preview: MigrationPreviewReport | null;
+  readonly sourceProviderName: string;
+  readonly targetProviderName: string;
+  readonly isApplying: boolean;
+  readonly isPreviewing: boolean;
+  readonly onBack: () => void;
+  readonly onRequestApply: () => void;
+  readonly onOpenStorage: () => void;
+}) {
+  const { t } = useLingui();
+  if (preview !== null) {
+    return (
+      <MigrationPreflight
+        preview={preview}
+        sourceProviderName={sourceProviderName}
+        targetProviderName={targetProviderName}
+        isApplying={isApplying}
+        isPreviewing={isPreviewing}
+        onBack={onBack}
+        onRequestApply={onRequestApply}
+        onOpenStorage={onOpenStorage}
+      />
+    );
+  }
+  return (
+    <SettingsSection
+      title={t({ id: 'migration.preview.title', message: 'Migration preview' })}
+      description={t({
+        id: 'migration.review.description',
+        message: 'Confirm warnings before applying migration.',
+      })}
+    >
+      <Alert>
+        <AlertDescription>
+          {t({
+            id: 'migration.preview.none',
+            message: 'No titles can be migrated with the current selections.',
+          })}
+        </AlertDescription>
+      </Alert>
+      <div className="mt-4">
+        <Button variant="outline" onClick={onBack}>
+          {t({ id: 'migration.back', message: 'Back' })}
+        </Button>
+      </div>
+    </SettingsSection>
+  );
+}
+
+function MigrationDialogs({
+  confirmOpen,
+  onConfirmOpenChange,
+  preview,
+  isApplying,
   onOpenBackup,
-  onClearHandoff,
-}: MigrationPageProps) {
+  onApply,
+  undoDialogOpen,
+  undoPending,
+  onUndoDialogOpenChange,
+  onConfirmUndo,
+}: {
+  readonly confirmOpen: boolean;
+  readonly onConfirmOpenChange: (open: boolean) => void;
+  readonly preview: MigrationPreviewReport | null;
+  readonly isApplying: boolean;
+  readonly onOpenBackup: () => void;
+  readonly onApply: () => void;
+  readonly undoDialogOpen: boolean;
+  readonly undoPending: boolean;
+  readonly onUndoDialogOpenChange: (open: boolean) => void;
+  readonly onConfirmUndo: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <>
+      <SummaryDialog
+        open={confirmOpen}
+        onOpenChange={onConfirmOpenChange}
+        preview={preview}
+        isApplying={isApplying}
+        onOpenBackup={onOpenBackup}
+        onConfirm={() => {
+          onConfirmOpenChange(false);
+          onApply();
+        }}
+      />
+      <ConfirmDestructiveDialog
+        open={undoDialogOpen}
+        title={t({ id: 'migration.undo.confirm.title', message: 'Undo this migration?' })}
+        description={t({
+          id: 'migration.undo.confirm.description',
+          message:
+            'This restores the previous default and active provider mappings for this migration batch. Target mappings, chapters, reading progress and offline downloads stay in place.',
+        })}
+        cancelLabel={t({ id: 'migration.undo.confirm.cancel', message: 'Keep migration' })}
+        actionLabel={t({ id: 'migration.undo.confirm.action', message: 'Undo migration' })}
+        pendingLabel={t({ id: 'migration.undo.undoing', message: 'Undoing…' })}
+        isPending={undoPending}
+        onOpenChange={onUndoDialogOpenChange}
+        onConfirm={onConfirmUndo}
+      />
+    </>
+  );
+}
+
+function LocalizedMigrationPage(props: MigrationPageProps) {
+  if (props.isLoading) return <MigrationLoadingView />;
+  if (props.isError) return <MigrationErrorView onRetryLoad={props.onRetryLoad} />;
+  return <LoadedMigrationPage {...props} />;
+}
+
+function StepFocusContent({
+  page,
+  model,
+  onRequestApply,
+  onRequestUndo,
+}: {
+  readonly page: ResolvedMigrationPage;
+  readonly model: {
+    readonly targetProviderName: string;
+    readonly sourceProviderName: string;
+    readonly canPreview: boolean;
+  };
+  readonly onRequestApply: () => void;
+  readonly onRequestUndo: (batchId: string) => void;
+}) {
+  switch (page.step) {
+    case 'source':
+      return (
+        <SourceStep
+          providers={page.providers}
+          sourceProviderId={page.sourceProviderId}
+          targetProviderId={page.targetProviderId}
+          requestedMangaIds={page.requestedMangaIds}
+          requestedSourceProviderIds={page.requestedSourceProviderIds}
+          skippedRequestedIds={page.skippedRequestedIds}
+          requestedTitles={page.requestedTitles}
+          unavailableRequestedSourceProviderId={page.unavailableRequestedSourceProviderId}
+          onSourceProviderChange={page.onSourceProviderChange}
+          onTargetProviderChange={page.onTargetProviderChange}
+          onContinue={page.onContinue}
+        />
+      );
+    case 'titles':
+      return (
+        <TitlesStep
+          candidates={page.candidates}
+          selections={page.selections}
+          searchQueries={page.searchQueries}
+          committedSearchQueries={page.committedSearchQueries}
+          targetSearches={page.targetSearches}
+          preview={page.preview}
+          targetProviderName={model.targetProviderName}
+          isPreviewing={page.isPreviewing}
+          isApplying={page.isApplying}
+          canPreview={model.canPreview}
+          applyError={page.applyError}
+          onSearchQueryChange={page.onSearchQueryChange}
+          onRetryTargetSearch={page.onRetryTargetSearch}
+          onTargetMangaIdChange={page.onTargetMangaIdChange}
+          onSelectAllMatched={page.onSelectAllMatched}
+          onDeselectAll={page.onDeselectAll}
+          onPreview={page.onPreview}
+          onClearPreview={page.onClearPreview}
+          onBack={page.onBack}
+        />
+      );
+    case 'preflight':
+      return (
+        <PreflightStep
+          preview={page.preview}
+          sourceProviderName={model.sourceProviderName}
+          targetProviderName={model.targetProviderName}
+          isApplying={page.isApplying}
+          isPreviewing={page.isPreviewing}
+          onBack={page.onBack}
+          onRequestApply={onRequestApply}
+          onOpenStorage={page.onOpenStorage}
+        />
+      );
+    case 'applying':
+      return (
+        <ApplyingStep
+          applyError={page.applyError}
+          applyReport={page.applyReport}
+          isApplying={page.isApplying}
+          isVerifying={page.isVerifying}
+          onRetryApply={page.onApply}
+          onBack={page.onBack}
+        />
+      );
+    case 'result':
+      return (
+        <MigrationVerification
+          batchId={page.appliedBatchId}
+          applyReport={page.applyReport}
+          verifyReport={page.verifyReport}
+          verifyError={page.verifyError}
+          isVerifying={page.isVerifying}
+          undo={page.undo}
+          undoneBatchIds={page.undoneBatchIds}
+          undoPendingBatchId={page.undoPendingBatchId}
+          canRollback={page.canRollback}
+          isRollingBack={page.isRollingBack}
+          onRetryVerify={page.onRetryVerify}
+          onRequestUndo={onRequestUndo}
+          onDismissUndo={page.onDismissUndo}
+          onDone={page.onDone}
+        />
+      );
+  }
+}
+
+function LoadedMigrationPage(props: MigrationPageProps) {
   const { t } = useLingui();
   const header = useMigrationHeader();
   const pageLabel = t({ id: 'migration.title', message: 'Migration' });
   const [confirmOpen, setConfirmOpen] = useState(false);
-
-  const titlesById = useMemo(() => {
-    const map: Record<string, string> = {};
-    for (const candidate of candidates) map[candidate.mangaId] = candidate.canonicalTitle;
-    return map;
-  }, [candidates]);
-
-  const readySelectionCount = useMemo(() => {
-    return candidates.filter((candidate) => {
-      const targetId = selections[candidate.mangaId]?.trim();
-      return targetId !== undefined && targetId.length > 0;
-    }).length;
-  }, [candidates, selections]);
-
-  const canPreview =
-    sourceProviderId !== null &&
-    targetProviderId !== null &&
-    sourceProviderId !== targetProviderId &&
-    readySelectionCount > 0;
-
-  const showCandidates =
-    sourceProviderId !== null && targetProviderId !== null && sourceProviderId !== targetProviderId;
-  const targetProviderName =
-    providers.find((provider) => provider.id === targetProviderId)?.name ??
-    t({ id: 'migration.targetFallback', message: 'the target provider' });
-
-  if (isLoading) {
-    return (
-      <PageContainer variant="read">
-        <section aria-label={pageLabel} className="flex flex-col gap-6">
-          <PageHeader {...header} />
-          <LoadingState type="sections" count={2} />
-        </section>
-      </PageContainer>
-    );
-  }
-
-  if (isError) {
-    return (
-      <PageContainer variant="read">
-        <section aria-label={pageLabel}>
-          <ErrorState
-            title={t({ id: 'migration.unavailableTitle', message: 'Migration unavailable' })}
-            message={t({
-              id: 'migration.unavailable',
-              message:
-                'Local database is not ready. Try again after the app finishes initializing.',
-            })}
-            {...(onRetryLoad !== undefined ? { onRetry: onRetryLoad } : {})}
-          />
-        </section>
-      </PageContainer>
-    );
-  }
-
+  const [undoBatchId, setUndoBatchId] = useStateReducer<string | null, string | null>(
+    (_current, next) => next,
+    null,
+  );
+  const page = resolveMigrationPageDefaults(props);
+  const undoneBatchIds = page.undoneBatchIds;
+  const undoPendingBatchId = page.undoPendingBatchId;
+  const titlesById = useMemo(
+    () => buildMigrationTitlesById(props.history, props.candidates),
+    [props.history, props.candidates],
+  );
+  const readySelectionCount = countReadyMigrationSelections(props.candidates, props.selections);
+  const canPreview = migrationCanPreview({
+    providers: props.providers,
+    sourceProviderId: props.sourceProviderId,
+    targetProviderId: props.targetProviderId,
+    readySelectionCount,
+  });
+  const names = migrationProviderNames({
+    providers: props.providers,
+    sourceProviderId: props.sourceProviderId,
+    targetProviderId: props.targetProviderId,
+    sourceFallback: t({
+      id: 'migration.handoff.selectedSource',
+      message: 'the selected source provider',
+    }),
+    targetFallback: t({ id: 'migration.targetFallback', message: 'the target provider' }),
+  });
+  const stepLabels: Readonly<Record<MigrationWizardStep, string>> = {
+    source: t({ id: 'migration.providers.title', message: 'Providers' }),
+    titles: t({ id: 'migration.candidates.title', message: 'Library titles' }),
+    preflight: t({ id: 'migration.review.title', message: 'Review' }),
+    applying: t({ id: 'migration.step.applying.title', message: 'Applying migration' }),
+    result: t({ id: 'migration.step.result.title', message: 'Migration result' }),
+  };
+  const requestUndo = (batchId: string) => {
+    if (canRequestMigrationUndo(batchId, { undoPendingBatchId, undoneBatchIds })) {
+      setUndoBatchId(batchId);
+    }
+  };
+  const undoModel = computeUndoDialogModel({
+    undoBatchId,
+    undoneBatchIds,
+    undo: props.undo,
+    undoPendingBatchId,
+    isRollingBack: page.isRollingBack,
+  });
+  const model = {
+    targetProviderName: names.target,
+    sourceProviderName: names.source,
+    canPreview,
+  };
   return (
     <PageContainer variant="read">
       <section aria-label={pageLabel} className="flex flex-col gap-6">
         <PageHeader {...header} />
-
-        <ApplyReportPanel
-          applyReport={applyReport}
-          applyError={applyError}
-          canRollback={canRollback}
-          isRollingBack={isRollingBack}
-          rollbackSummary={rollbackSummary}
-          rollbackError={rollbackError}
-          onRollback={onRollback}
-          onDismissApplyStatus={onDismissApplyStatus}
+        {props.handoffError !== undefined ? (
+          <HandoffErrorNotice
+            error={props.handoffError}
+            idCount={props.handoffIdCount}
+            onClearHandoff={props.onClearHandoff}
+          />
+        ) : (
+          <>
+            <MigrationStepper step={props.step} />
+            <StepFocusRegion key={props.step} label={stepLabels[props.step]}>
+              <StepFocusContent
+                page={page}
+                model={model}
+                onRequestApply={() => setConfirmOpen(true)}
+                onRequestUndo={requestUndo}
+              />
+            </StepFocusRegion>
+            {showSetupStepUndoStrip({ step: props.step, undo: props.undo }) &&
+            props.undo !== null ? (
+              <MigrationUndoOutcome undo={props.undo} onDismiss={props.onDismissUndo} />
+            ) : null}
+          </>
+        )}
+        <HistorySection
+          history={props.history}
+          titleFor={(mangaId) => titlesById[mangaId] ?? mangaId}
+          undoneBatchIds={undoneBatchIds}
+          undoPendingBatchId={undoPendingBatchId}
+          onUndoRequest={requestUndo}
         />
-
-        <HandoffSection
-          handoffError={handoffError}
-          handoffIdCount={handoffIdCount}
-          onClearHandoff={onClearHandoff}
-          requestedMangaIds={requestedMangaIds}
-          requestedSourceProviderIds={requestedSourceProviderIds}
-          skippedRequestedIds={skippedRequestedIds}
-          requestedTitles={requestedTitles}
-          unavailableRequestedSourceProviderId={unavailableRequestedSourceProviderId}
-          providers={providers}
-          sourceProviderId={sourceProviderId}
-          targetProviderId={targetProviderId}
-          onSourceProviderChange={onSourceProviderChange}
-          onTargetProviderChange={onTargetProviderChange}
-        >
-          {showCandidates ? (
-            <CandidateSection
-              candidates={candidates}
-              selections={selections}
-              searchQueries={searchQueries}
-              committedSearchQueries={committedSearchQueries}
-              targetSearches={targetSearches}
-              preview={preview}
-              targetProviderName={targetProviderName}
-              isPreviewing={isPreviewing}
-              isApplying={isApplying}
-              canPreview={canPreview}
-              hasPreview={preview !== null}
-              onSearchQueryChange={onSearchQueryChange}
-              onRetryTargetSearch={onRetryTargetSearch}
-              onTargetMangaIdChange={onTargetMangaIdChange}
-              onSelectAllMatched={onSelectAllMatched}
-              onDeselectAll={onDeselectAll}
-              onPreview={onPreview}
-              onClearPreview={onClearPreview}
-            />
-          ) : null}
-
-          {preview !== null ? (
-            <ReviewSection
-              preview={preview}
-              isPreviewing={isPreviewing}
-              isApplying={isApplying}
-              onRequestApply={() => setConfirmOpen(true)}
-            />
-          ) : null}
-        </HandoffSection>
-
-        <HistorySection history={history} titleFor={(mangaId) => titlesById[mangaId] ?? mangaId} />
-
-        <SummaryDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
-          preview={preview}
-          isApplying={isApplying}
-          onOpenBackup={onOpenBackup}
-          onConfirm={() => {
-            setConfirmOpen(false);
-            onApply();
+        <MigrationDialogs
+          confirmOpen={confirmOpen}
+          onConfirmOpenChange={setConfirmOpen}
+          preview={props.preview}
+          isApplying={page.isApplying}
+          onOpenBackup={props.onOpenBackup}
+          onApply={props.onApply}
+          undoDialogOpen={undoModel.undoDialogOpen}
+          undoPending={undoModel.undoPending}
+          onUndoDialogOpenChange={(open) => {
+            if (!open) setUndoBatchId(null);
+          }}
+          onConfirmUndo={() => {
+            if (undoBatchId !== null) props.onUndo(undoBatchId);
           }}
         />
       </section>
