@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
 import {
@@ -70,6 +70,7 @@ type Change = { readonly patch: Partial<ReaderSettings>; readonly scope: ReaderS
 function buildData(
   global: Partial<ReaderSettings>,
   titleOverrides: ReaderSettingsOverride = {},
+  chapterId = 'chapter-1',
 ): ReaderPageData {
   const globalSettings = { ...getDefaultReaderSettings(), ...global };
   const settings = { ...globalSettings, ...titleOverrides };
@@ -79,9 +80,9 @@ function buildData(
     image: { url: `https://example.com/${index}.jpg` },
   }));
   return {
-    chapter: { id: 'chapter-1', mangaId: 'manga-1', title: 'Chapter 1', pages, pageCount: 5 },
+    chapter: { id: chapterId, mangaId: 'manga-1', title: 'Chapter 1', pages, pageCount: 5 },
     mangaId: 'manga-1' as ReaderPageData['mangaId'],
-    chapterId: 'chapter-1' as ReaderPageData['chapterId'],
+    chapterId: chapterId as ReaderPageData['chapterId'],
     providerId: 'mangadex',
     initialPageIndex: 0,
     settings,
@@ -119,6 +120,37 @@ function Harness({
         setData(resetReaderTitleSettings);
       }}
     />
+  );
+}
+
+/** Plays the route's part while a chapter switch replaces the open chapter. */
+function ChapterHarness() {
+  const [data, setData] = useState<ReaderPageData>(() => buildData({ readingMode: 'rtl' }));
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          setData((current) =>
+            current.chapter.id === 'chapter-1'
+              ? buildData({ readingMode: 'rtl' }, {}, 'chapter-2')
+              : buildData({ readingMode: 'rtl' }),
+          )
+        }
+      >
+        Toggle chapter
+      </button>
+      <ReaderScreen
+        data={data}
+        isLoading={false}
+        isError={false}
+        chromeVisible
+        onToggleChrome={() => {}}
+        onChangeSettings={(patch, scope) =>
+          setData((current) => applyReaderSettingsChange(current, patch, scope))
+        }
+      />
+    </>
   );
 }
 
@@ -484,6 +516,79 @@ describe('ReaderScreen settings', () => {
       expect(buttonNamed(fit, 'Original size').getAttribute('aria-pressed')).toBe('true');
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
       expect(buttonNamed(fit, 'Fit screen').getAttribute('aria-pressed')).toBe('true');
+      act(() => root.unmount());
+    });
+  });
+
+  describe('transient status', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('Given a layout status, When the timeout elapses, Then the pill disappears and the live region stays', () => {
+      vi.useFakeTimers();
+      const { root, container } = renderReader(buildData({ readingMode: 'rtl' }));
+
+      click(buttonNamed(document, 'Scroll'));
+      click(buttonNamed(document, 'Single'));
+      const live = container.querySelector<HTMLElement>('[data-testid="reader-status"]');
+      expect(live?.getAttribute('aria-live')).toBe('polite');
+      expect(live?.textContent).toContain('right to left');
+      expect(live?.querySelector('[data-testid="reader-status-pill"]')).not.toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(4_000);
+      });
+      expect(live?.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+      expect(live?.textContent).toBe('');
+      expect(container.querySelector('[data-testid="reader-status"]')).toBe(live);
+      act(() => root.unmount());
+    });
+
+    it('Given a status is showing, When the same status arrives again, Then the timer restarts and the pill remounts', () => {
+      vi.useFakeTimers();
+      const { root, container } = renderReader(buildData({ readingMode: 'rtl' }));
+
+      click(buttonNamed(document, 'Scroll'));
+      click(buttonNamed(document, 'Single'));
+      const firstPill = container.querySelector('[data-testid="reader-status-pill"]');
+      expect(firstPill).not.toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
+      click(buttonNamed(document, 'Scroll'));
+      click(buttonNamed(document, 'Single'));
+      const secondPill = container.querySelector('[data-testid="reader-status-pill"]');
+      expect(secondPill).not.toBeNull();
+      expect(secondPill).not.toBe(firstPill);
+
+      act(() => {
+        vi.advanceTimersByTime(3_999);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+      act(() => root.unmount());
+    });
+
+    it('Given a layout status, When the chapter changes, Then the status clears', () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      act(() => root.render(<ChapterHarness />));
+
+      click(buttonNamed(document, 'Scroll'));
+      click(buttonNamed(document, 'Single'));
+      expect(container.querySelector('[data-testid="reader-status"]')?.textContent).toContain(
+        'right to left',
+      );
+
+      click(buttonNamed(document, 'Toggle chapter'));
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+      expect(container.querySelector('[data-testid="reader-status"]')?.textContent).toBe('');
       act(() => root.unmount());
     });
   });

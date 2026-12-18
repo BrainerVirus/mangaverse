@@ -218,6 +218,36 @@ describe('ReaderScreen chapter actions', () => {
     cleanup(root, container);
   });
 
+  it('Given a failing action, When it is reported, Then the failure tone stays for six seconds', async () => {
+    vi.useFakeTimers();
+    const onMarkPreviousRead = vi.fn<() => Promise<void>>(async () => {
+      throw new Error('write rejected');
+    });
+    const { root, container } = renderScreen({ onMarkPreviousRead });
+    try {
+      act(() => buttonNamed(document, 'More reader controls').click());
+      await act(async () => {
+        buttonNamed(document, 'Mark previous chapters read').click();
+        await Promise.resolve();
+      });
+      const pill = container.querySelector('[data-testid="reader-status-pill"]');
+      expect(pill?.getAttribute('data-tone')).toBe('error');
+
+      act(() => {
+        vi.advanceTimersByTime(5_999);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it('Given a provider name, When the reading surface renders, Then the chrome receives attribution', () => {
     const { root, container } = renderScreen();
     expect(container.querySelector('[data-testid="reader-source"]')?.textContent).toBe('MangaDex');

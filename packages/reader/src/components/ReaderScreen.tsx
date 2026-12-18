@@ -55,6 +55,7 @@ import {
 } from '../reader-timing.js';
 import { useReaderProgress } from './use-reader-progress.js';
 import { useReaderSession } from './use-reader-session.js';
+import { useReaderStatus, type ReaderStatusShowOptions } from './use-reader-status.js';
 import { useReaderViewport } from './use-reader-viewport.js';
 import { useReaderZoom } from './use-reader-zoom.js';
 import { useScreenWakeLock } from './use-screen-wake-lock.js';
@@ -183,16 +184,16 @@ async function runReaderAction(
   action: (() => void | Promise<void>) | undefined,
   success: string,
   failure: string,
-  setStatus: (message: string) => void,
+  showStatus: (message: string, options?: ReaderStatusShowOptions) => void,
   onSuccess?: () => void,
 ): Promise<void> {
   if (action === undefined) return;
   try {
     await action();
     onSuccess?.();
-    setStatus(success);
+    showStatus(success);
   } catch {
-    setStatus(failure);
+    showStatus(failure, { tone: 'error' });
   }
 }
 function readerGateView({
@@ -514,7 +515,14 @@ function ReaderReadyView({
     (_current, next) => next,
     false,
   );
-  const [status, setStatus] = useState<string | null>(null);
+  const { status, show: showStatus, clear: clearStatus } = useReaderStatus();
+  // Status belongs to the chapter that raised it: a new chapter starts clean.
+  const chapterIdRef = useRef(data.chapter.id);
+  useLayoutEffect(() => {
+    if (chapterIdRef.current === data.chapter.id) return;
+    chapterIdRef.current = data.chapter.id;
+    clearStatus();
+  }, [data.chapter.id, clearStatus]);
   const modalOpen = settingsOpen || chapterEndOpen || chapterActionsOpen || shortcutsOpen;
   // From the settings sheet the help opens after the sheet closes: the sheet
   // popup lives in the top layer, so a stacked dialog would paint under it.
@@ -612,7 +620,7 @@ function ReaderReadyView({
       readerState,
       onChangeSettings,
       onResetTitleSettings,
-      setStatus,
+      showStatus,
       pagedDirectionRtl: copy.pagedDirectionRtl,
       pagedDirectionLtr: copy.pagedDirectionLtr,
       layoutStartsPaged: copy.layoutStartsPaged,
@@ -624,7 +632,7 @@ function ReaderReadyView({
         onMarkRead === undefined ? undefined : () => onMarkRead(completed),
         completed ? copy.markedRead : copy.markedUnread,
         copy.updateReadStateFailed,
-        setStatus,
+        showStatus,
         progress.cancelPendingCheckpoint,
       ),
     [
@@ -633,6 +641,7 @@ function ReaderReadyView({
       copy.updateReadStateFailed,
       onMarkRead,
       progress.cancelPendingCheckpoint,
+      showStatus,
     ],
   );
   const handleMarkPreviousRead = useCallback(
@@ -641,7 +650,7 @@ function ReaderReadyView({
         onMarkPreviousRead,
         copy.previousMarkedRead,
         copy.updateReadStateFailed,
-        setStatus,
+        showStatus,
         progress.cancelPendingCheckpoint,
       ),
     [
@@ -649,6 +658,7 @@ function ReaderReadyView({
       copy.updateReadStateFailed,
       onMarkPreviousRead,
       progress.cancelPendingCheckpoint,
+      showStatus,
     ],
   );
 
@@ -790,7 +800,7 @@ function useReaderSettingsChange({
   readerState,
   onChangeSettings,
   onResetTitleSettings,
-  setStatus,
+  showStatus,
   pagedDirectionRtl,
   pagedDirectionLtr,
   layoutStartsPaged,
@@ -800,7 +810,7 @@ function useReaderSettingsChange({
   readonly readerState: ReaderState;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
   readonly onResetTitleSettings: (() => void) | undefined;
-  readonly setStatus: (message: string) => void;
+  readonly showStatus: (message: string, options?: ReaderStatusShowOptions) => void;
   readonly pagedDirectionRtl: string;
   readonly pagedDirectionLtr: string;
   readonly layoutStartsPaged: (direction: string) => string;
@@ -836,7 +846,7 @@ function useReaderSettingsChange({
       onChangeSettings(next, scope);
       if (leavesStrip && (next.readingMode === 'rtl' || next.readingMode === 'ltr')) {
         const direction = next.readingMode === 'rtl' ? pagedDirectionRtl : pagedDirectionLtr;
-        setStatus(layoutStartsPaged(direction));
+        showStatus(layoutStartsPaged(direction));
       }
     },
     [
@@ -846,15 +856,15 @@ function useReaderSettingsChange({
       onChangeSettings,
       pagedDirectionLtr,
       pagedDirectionRtl,
-      setStatus,
+      showStatus,
       shownMode,
     ],
   );
   const handleResetTitleSettings = useCallback(() => {
     if (!onResetTitleSettings) return;
     onResetTitleSettings();
-    setStatus(resetTitleSettingsStatus);
-  }, [onResetTitleSettings, resetTitleSettingsStatus, setStatus]);
+    showStatus(resetTitleSettingsStatus);
+  }, [onResetTitleSettings, resetTitleSettingsStatus, showStatus]);
   const handleModeChange = useCallback(
     (mode: 'single' | 'double' | 'scroll' | 'webtoon') =>
       handleChangeSettings(readingModeChangePatch(mode), 'title'),
