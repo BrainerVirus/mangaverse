@@ -593,6 +593,74 @@ export async function listLibraryProviderIds(db: AppDrizzleDb): Promise<Provider
     .map(toProviderId);
 }
 
+/** One library title whose effective source mapping reads from a provider. */
+export interface ProviderAffectedTitle {
+  readonly entryId: LibraryEntryId;
+  readonly mangaId: MangaId;
+  readonly title: string;
+  readonly providerMappingId: ProviderMappingId;
+  readonly providerMangaId: string;
+  readonly unreadCount: number;
+}
+
+/**
+ * Library titles whose effective mapping points at `providerId`, mirroring the
+ * update queue's resolution: the active mapping wins, then the manga default,
+ * then the first mapping for that title. A title counts only for the provider it
+ * actually reads from, so two mappings on one title never double-list it.
+ */
+export async function listProviderAffectedTitles(
+  db: AppDrizzleDb,
+  providerId: string,
+): Promise<ProviderAffectedTitle[]> {
+  if (providerId.trim() === '') return [];
+  const effectiveMappingId = sql`coalesce(
+    (select active.id from manga_provider_mappings active
+      where active.manga_id = ${libraryEntries.mangaId}
+        and active.id = nullif(${libraryEntries.activeProviderMappingId}, '')
+      limit 1),
+    (select fallback.id from manga_provider_mappings fallback
+      where fallback.manga_id = ${libraryEntries.mangaId}
+        and fallback.id = nullif(${mangaIdentities.defaultProviderMappingId}, '')
+      limit 1),
+    (select first_mapping.id from manga_provider_mappings first_mapping
+      where first_mapping.manga_id = ${libraryEntries.mangaId}
+      order by first_mapping.id asc
+      limit 1)
+  )`;
+  const rows = db
+    .select({
+      entryId: libraryEntries.id,
+      mangaId: libraryEntries.mangaId,
+      title: mangaIdentities.canonicalTitle,
+      providerMappingId: mangaProviderMappings.id,
+      providerMangaId: mangaProviderMappings.providerMangaId,
+      unreadCount: libraryEntries.unreadCount,
+    })
+    .from(libraryEntries)
+    .innerJoin(mangaIdentities, eq(mangaIdentities.id, libraryEntries.mangaId))
+    .innerJoin(
+      mangaProviderMappings,
+      and(
+        eq(mangaProviderMappings.id, effectiveMappingId),
+        eq(mangaProviderMappings.providerId, providerId),
+      ),
+    )
+    .orderBy(
+      sql`${sortableTitle(sql`${mangaIdentities.canonicalTitle}`)} ASC`,
+      sql`${libraryEntries.id} ASC`,
+    )
+    .all();
+  return rows.map((row) => ({
+    entryId: toLibraryEntryId(row.entryId),
+    mangaId: toMangaId(row.mangaId),
+    title: row.title,
+    providerMappingId: toProviderMappingId(row.providerMappingId),
+    providerMangaId: row.providerMangaId,
+    unreadCount: row.unreadCount,
+  }));
+}
+
 export async function addLibraryEntry(
   db: AppDrizzleDb,
   input: {

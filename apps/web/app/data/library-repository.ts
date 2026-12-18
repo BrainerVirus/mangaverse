@@ -1,4 +1,4 @@
-export type { ReleaseEventListItem } from '@app/db';
+export type { ProviderAffectedTitle, ReleaseEventListItem } from '@app/db';
 export {
   addLibraryEntriesToCategories,
   addLibraryEntry,
@@ -23,6 +23,7 @@ export {
   listLibraryRecentlyUpdated,
   listRecentlyReadLibraryEntries,
   listLibraryViews,
+  listProviderAffectedTitles,
   markReleaseEventsSeen,
   pruneReleaseEvents,
   recordReleaseEvents,
