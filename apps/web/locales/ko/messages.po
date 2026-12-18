@@ -4076,6 +4076,47 @@ msgstr "최근 활동"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesCount"
+msgstr "{count, plural, one {#개의 라이브러리 제목이 이 제공자를 사용합니다} other {#개의 라이브러리 제목이 이 제공자를 사용합니다}}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesDescription"
+msgstr "이 제공자를 사용하는 라이브러리 제목입니다. 다른 제공자로 옮기려면 다른 소스를 선택하세요."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesEmpty"
+msgstr "이 제공자를 사용하는 라이브러리 제목이 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesListAria"
+msgstr "영향을 받는 라이브러리 제목"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/routes/extensions.$providerId.lazy.tsx
+msgid "extensions.detail.affectedTitlesLoadErrorTitle"
+msgstr "영향을 받는 제목을 불러오지 못했습니다"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowAll"
+msgstr "모두 {count}개 보기"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowFewer"
+msgstr "적게 표시"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesTitle"
+msgstr "영향을 받는 제목"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.backToExtensions"
 msgstr "확장 프로그램으로 돌아가기"
 
@@ -7294,6 +7335,7 @@ msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {#개 건너뜀} other {#개 건너뜀}}"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.failed"
@@ -7375,6 +7417,7 @@ msgid "library.updates.review"
 msgstr "검토"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.skipped"
@@ -8353,7 +8396,7 @@ msgid "nav.group.manage"
 msgstr "관리"
 
 #. js-lingui-explicit-id
-#: app/components/shell/release-badge.tsx
+#: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {라이브러리, 새 업데이트 #개} other {라이브러리, 새 업데이트 #개}}"
 
@@ -11281,6 +11324,31 @@ msgstr "코드 확인"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.verifying"
 msgstr "확인 중…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSource"
+msgstr "다른 소스 선택"
+
+#. Accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSourceAria"
+msgstr "{title}의 다른 소스 선택"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.manageProviders"
+msgstr "제공자 관리"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.noAlternate"
+msgstr "설치되어 활성화된 다른 제공자가 없습니다. 확장에서 추가한 뒤 다른 소스를 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx

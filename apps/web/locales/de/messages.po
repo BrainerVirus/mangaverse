@@ -4076,6 +4076,47 @@ msgstr "Aktuelle Aktivität"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesCount"
+msgstr "{count, plural, one {# Bibliothekstitel verwendet diesen Anbieter} other {# Bibliothekstitel verwenden diesen Anbieter}}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesDescription"
+msgstr "Bibliothekstitel, die diesen Anbieter verwenden. Wähle eine andere Quelle, um einen Titel zu einem anderen Anbieter zu verschieben."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesEmpty"
+msgstr "Kein Bibliothekstitel verwendet diesen Anbieter."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesListAria"
+msgstr "Betroffene Bibliothekstitel"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/routes/extensions.$providerId.lazy.tsx
+msgid "extensions.detail.affectedTitlesLoadErrorTitle"
+msgstr "Betroffene Titel konnten nicht geladen werden"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowAll"
+msgstr "Alle {count} anzeigen"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowFewer"
+msgstr "Weniger anzeigen"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesTitle"
+msgstr "Betroffene Titel"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.backToExtensions"
 msgstr "Zurück zu den Erweiterungen"
 
@@ -7294,6 +7335,7 @@ msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {# übersprungen} other {# übersprungen}}"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.failed"
@@ -7375,6 +7417,7 @@ msgid "library.updates.review"
 msgstr "Rezension"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.skipped"
@@ -8353,7 +8396,7 @@ msgid "nav.group.manage"
 msgstr "Verwalten"
 
 #. js-lingui-explicit-id
-#: app/components/shell/release-badge.tsx
+#: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {Bibliothek, # neue Veröffentlichung} other {Bibliothek, # neue Veröffentlichungen}}"
 
@@ -11281,6 +11324,31 @@ msgstr "Code überprüfen"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.verifying"
 msgstr "Überprüfen…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSource"
+msgstr "Andere Quelle wählen"
+
+#. Accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSourceAria"
+msgstr "Andere Quelle für {title} wählen"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.manageProviders"
+msgstr "Anbieter verwalten"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.noAlternate"
+msgstr "Es ist kein anderer Anbieter installiert und aktiviert. Füge in Erweiterungen einen hinzu und wähle dann eine andere Quelle."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx

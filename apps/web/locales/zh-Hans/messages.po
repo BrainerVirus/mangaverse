@@ -4076,6 +4076,47 @@ msgstr "最近活动"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesCount"
+msgstr "{count, plural, one {# 个库标题使用此提供商} other {# 个库标题使用此提供商}}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesDescription"
+msgstr "使用此提供商的库标题。选择其他来源可将标题切换到另一个提供商。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesEmpty"
+msgstr "没有库标题使用此提供商。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesListAria"
+msgstr "受影响的库标题"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/routes/extensions.$providerId.lazy.tsx
+msgid "extensions.detail.affectedTitlesLoadErrorTitle"
+msgstr "无法加载受影响的标题"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowAll"
+msgstr "显示全部 {count}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesShowFewer"
+msgstr "显示更少"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.affectedTitlesTitle"
+msgstr "受影响的标题"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.backToExtensions"
 msgstr "返回扩展"
 
@@ -7294,6 +7335,7 @@ msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {#个已跳过} other {#个已跳过}}"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.failed"
@@ -7375,6 +7417,7 @@ msgid "library.updates.review"
 msgstr "查看"
 
 #. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 #: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.skipped"
@@ -8353,7 +8396,7 @@ msgid "nav.group.manage"
 msgstr "管理"
 
 #. js-lingui-explicit-id
-#: app/components/shell/release-badge.tsx
+#: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {书库，# 个新更新} other {书库，# 个新更新}}"
 
@@ -11281,6 +11324,31 @@ msgstr "验证验证码"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.verifying"
 msgstr "正在验证…"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSource"
+msgstr "选择其他来源"
+
+#. Accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.chooseSourceAria"
+msgstr "为 {title} 选择其他来源"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.manageProviders"
+msgstr "管理提供商"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+#: app/features/library/components/SourceSwitchControls.tsx
+msgid "sourceHealth.noAlternate"
+msgstr "没有其他已安装并启用的提供商。请在扩展中添加一个，然后选择其他来源。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
