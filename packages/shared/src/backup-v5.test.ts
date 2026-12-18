@@ -633,15 +633,34 @@ describe('saved views in v5 backups (W4.3)', () => {
     for (const [patch, path] of [
       [{ predicate: { version: 3, match: 'all', rules: [] } }, 'savedViews.0.predicate'],
       [
-        { predicate: { version: 2, match: 'all', rules: [{ field: 'rating', op: 'gte', value: 3 }] } },
+        {
+          predicate: {
+            version: 2,
+            match: 'all',
+            rules: [{ field: 'rating', op: 'gte', value: 3 }],
+          },
+        },
         'savedViews.0.predicate',
       ],
       [
-        { predicate: { version: 2, match: 'all', rules: [{ field: 'unreadCount', op: 'gt', value: 1 }] } },
+        {
+          predicate: {
+            version: 2,
+            match: 'all',
+            rules: [{ field: 'unreadCount', op: 'gt', value: 1 }],
+          },
+        },
         'savedViews.0.predicate',
       ],
       [
-        { predicate: { version: 2, match: 'all', rules: [{ field: 'favorite', op: 'is', value: true }] }, filter: {} },
+        {
+          predicate: {
+            version: 2,
+            match: 'all',
+            rules: [{ field: 'favorite', op: 'is', value: true }],
+          },
+          filter: {},
+        },
         'savedViews.0.filter',
       ],
       [{ filter: undefined, predicate: undefined }, 'savedViews.0.filter'],
