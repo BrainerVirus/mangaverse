@@ -625,7 +625,7 @@ export async function listProviderAffectedTitles(
       limit 1),
     (select first_mapping.id from manga_provider_mappings first_mapping
       where first_mapping.manga_id = ${libraryEntries.mangaId}
-      order by first_mapping.id asc
+      order by first_mapping.rowid asc
       limit 1)
   )`;
   const rows = db

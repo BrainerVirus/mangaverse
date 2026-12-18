@@ -154,6 +154,27 @@ describe('listProviderAffectedTitles', () => {
     ]);
   });
 
+  it('orders the first-mapping fallback by insertion, matching the update queue', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    // Inserted B first with an id that sorts after A: insertion order, not id, decides.
+    seedManga(raw, {
+      id: 'm-fallback-insertion',
+      title: 'Insertion Order',
+      defaultMappingId: 'map-missing-default',
+      mappings: [
+        { id: 'zz-b', providerId: 'prov-b' },
+        { id: 'aa-a', providerId: 'prov-a' },
+      ],
+      entryId: 'entry-fallback',
+    });
+
+    const beta = await listProviderAffectedTitles(db, 'prov-b');
+    expect(beta.map((row) => row.providerMappingId)).toEqual(['zz-b']);
+    expect(
+      (await listProviderAffectedTitles(db, 'prov-a')).map((row) => row.providerMappingId),
+    ).toEqual([]);
+  });
+
   it('lists a title once even when it carries several mappings on the same provider', async () => {
     const { db, raw } = await createSqlJsHarness();
     seedManga(raw, {
