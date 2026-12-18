@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { broker } from '../../server/auth-broker.js';
 import { browserAuthStore } from '../lib/browser-data-host/auth-store.js';
 import worker from '../../server/pages-worker.js';
@@ -259,6 +259,18 @@ it('strips both credentials from every asset request', async () => {
     },
   );
   expect(await response.json()).toEqual([false, false]);
+});
+
+it('answers a stray server-function call with 404 instead of the SPA fallback', async () => {
+  const assets = vi.fn<(request: Request) => Promise<Response>>(
+    async () => new Response('<!doctype html>', { status: 200 }),
+  );
+  const response = await worker.fetch(new Request(`${origin}/_serverFn/abc123?payload=x`), {
+    ASSETS: { fetch: assets },
+  });
+  expect(response.status).toBe(404);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(assets).not.toHaveBeenCalled();
 });
 function mutation(path: string, cookie = '', csrf = '1', from = origin) {
   return new Request(`${origin}/api/auth/${path}`, {
