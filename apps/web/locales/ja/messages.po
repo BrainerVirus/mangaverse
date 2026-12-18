@@ -8004,11 +8004,33 @@ msgstr "適用中…"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.description"
+msgstr "ローカルライブラリのプロバイダーマッピングを更新しています。このタブを開いたままにしてください。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.live"
+msgstr "ライブラリに移行を適用しています。このタブを開いたままにしてください。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.verifyLabel"
+msgstr "移行を検証しています…"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.back"
+msgstr "戻る"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.badge.active"
 msgstr "有効"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.badge.blocked"
 msgstr "ブロック"
 
@@ -8018,7 +8040,7 @@ msgid "migration.badge.default"
 msgstr "既定"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.badge.ready"
 msgstr "準備完了"
 
@@ -8168,22 +8190,57 @@ msgid "migration.description"
 msgstr "ライブラリの作品をあるプロバイダーから別のプロバイダーに移動します。変更を適用する前に一致を確認してください。"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.dismiss"
 msgstr "閉じる"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: downloads.count
+#. placeholder {1}: downloads.offline
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.body"
+msgstr "元のソースに保持されたダウンロード: {0}（オフライン {1}）。元のマッピングに保存されたままでオフラインでも読めます。移行でダウンロードやキャッシュ済みページが削除されることはありません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.manageHint"
+msgstr "後でストレージで確認または削除できます。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.none"
+msgstr "ダウンロード済みのチャプターには影響しません。元のソースから何も削除されません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.openStorage"
+msgstr "ストレージを開く"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: downloads.totalCount
+#. placeholder {1}: downloads.offlineCount
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.perTitle"
+msgstr "元のソースのダウンロード: {0}（オフライン {1}）。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.title"
+msgstr "オフラインのダウンロードは元のソースに残ります"
+
+#. js-lingui-explicit-id
+#: app/queries/migration-mutations.ts
 #: app/queries/use-migration-controller.ts
 msgid "migration.error.apply"
 msgstr "移行に失敗しました。"
 
 #. js-lingui-explicit-id
-#: app/queries/use-migration-controller.ts
+#: app/queries/migration-mutations.ts
 msgid "migration.error.preview"
 msgstr "移行をプレビューできませんでした。"
 
 #. js-lingui-explicit-id
-#: app/queries/use-migration-controller.ts
+#: app/queries/migration-mutations.ts
 msgid "migration.error.rollback"
 msgstr "移行を元に戻せませんでした。"
 
@@ -8303,6 +8360,22 @@ msgid "migration.history.title"
 msgstr "最近の移行"
 
 #. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.history.undo"
+msgstr "バッチを元に戻す"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.history.undoAria"
+msgstr "{title} の移行バッチを元に戻す"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.history.undone"
+msgstr "元に戻しました"
+
+#. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.mangaMissing"
 msgstr "漫画の識別情報が見つかりませんでした。"
@@ -8333,9 +8406,45 @@ msgid "migration.issue.targetExists"
 msgstr "この作品のターゲットプロバイダーマッピングはすでに存在します。"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#. placeholder {1}: comparison.target.index
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.comparable"
+msgstr "元のソースの最後に読んだ位置: 第{0}話（{sourcePercent}%）。ターゲットには第{1}話がありますが、進捗はコピーされないため、元のチャプターに保持され、ターゲットは独自の状態から始まります。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.label"
+msgstr "最後に読んだ位置"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.none"
+msgstr "比較できる元のソースの読書進捗はありません。"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#. placeholder {1}: source.index
+#. placeholder {2}: comparison.targetChapterCount
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.targetMissingChapter"
+msgstr "元のソースの最後に読んだ位置: 第{0}話（{sourcePercent}%）。ターゲットに第{1}話はありません（全{2}話）。進捗は元のチャプターに残り、ターゲットでは対応しません。"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.targetNoChapters"
+msgstr "元のソースの最後に読んだ位置: 第{0}話（{sourcePercent}%）。ターゲットにはまだキャッシュされたチャプターがありません。進捗は元のチャプターに残り、ターゲットのチャプターは切り替え後に新しいソースから読み込まれます。"
+
+#. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.matchPercent"
 msgstr "{percent}% 一致"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.next"
+msgstr "続ける"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8351,6 +8460,78 @@ msgstr "ソースプロバイダーの id、認証、プロバイダー専用メ
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
 msgstr "プロバイダー固有の URL とページキャッシュ"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.activeMoved"
+msgstr "移動したアクティブソース"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.defaultsMoved"
+msgstr "移動したデフォルトプロバイダー"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.downloadsKept"
+msgstr "保持されたダウンロード"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: downloads.count
+#. placeholder {1}: downloads.offline
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.downloadsValue"
+msgstr "{0}（オフライン {1}）"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.mappingsAdded"
+msgstr "追加するマッピング"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.operationsAria"
+msgstr "移行の変更"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.operationsTitle"
+msgstr "変更される内容"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.progressCopied"
+msgstr "コピーされる読書進捗"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.progressValue"
+msgstr "なし — 元のソースに残ります"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.providersNote"
+msgstr "{sourceProviderName} から {targetProviderName} へ作品を移動します。元のチャプター、読書の進捗、ダウンロードは元のソースのマッピングに残ります。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.ready"
+msgstr "移行可能な作品"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.reviewTitle"
+msgstr "事前確認"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.sourceChapters"
+msgstr "保持された元のチャプター"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.targetChapters"
+msgstr "存在するターゲットのチャプター"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8384,23 +8565,30 @@ msgstr "移行をプレビュー"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.preview.errorTitle"
+msgstr "移行をプレビューできませんでした"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.itemsAria"
 msgstr "移行プレビュー項目"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.none"
 msgstr "現在の選択では移行できる作品がありません。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.appliedCount
 #. placeholder {1}: summary.skippedCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.summary"
 msgstr "{0} 件の作品を移行できます。{1} 件ブロック。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.title"
 msgstr "移行プレビュー"
 
@@ -8413,6 +8601,16 @@ msgstr "プレビュー中…"
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.description"
 msgstr "作品の移行元と移行先を選択します。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.needTwo"
+msgstr "作品を移行するには、少なくとも 2 つのプロバイダーをインストールまたは有効にしてください。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.needTwoTitle"
+msgstr "2 つのプロバイダーが必要です"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8441,6 +8639,11 @@ msgstr "プロバイダー"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.validation"
+msgstr "続けるには異なるソースプロバイダーとターゲットプロバイダーを選択してください。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.aria"
 msgstr "移行レポート"
 
@@ -8450,7 +8653,7 @@ msgid "migration.report.failed"
 msgstr "移行に失敗しました"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.itemsAria"
 msgstr "移行レポート項目"
 
@@ -8458,13 +8661,20 @@ msgstr "移行レポート項目"
 #. placeholder {0}: applyReport.appliedCount
 #. placeholder {1}: applyReport.skippedCount
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.summary"
 msgstr "{0} 件の作品を移行しました。{1} 件スキップ。"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.title"
 msgstr "移行を適用しました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.result.done"
+msgstr "完了"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8472,12 +8682,13 @@ msgid "migration.retry"
 msgstr "再試行"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.review.apply"
 msgstr "確認して適用"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.review.description"
 msgstr "移行を適用する前に警告を確認してください。"
 
@@ -8532,14 +8743,66 @@ msgid "migration.severity.warning"
 msgstr "警告"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.status.applied"
 msgstr "適用済み"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.status.skipped"
 msgstr "スキップ"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.step.applying.title"
+msgstr "移行を適用中"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.step.result.description"
+msgstr "変更内容とローカルライブラリの確認結果です。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.step.result.title"
+msgstr "移行結果"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: labels[step]
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.stepProgress"
+msgstr "ステップ {current}/{total} · {0}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.applying"
+msgstr "適用"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.aria"
+msgstr "移行の手順"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.preflight"
+msgstr "事前確認"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.result"
+msgstr "検証"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.source"
+msgstr "プロバイダー"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.titles"
+msgstr "作品"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8627,6 +8890,11 @@ msgstr "移行"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.titles.validation"
+msgstr "続けるには対象の一致を 1 つ以上選択してください。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.unavailable"
 msgstr "ローカルデータベースの準備ができていません。アプリの初期化が完了してからもう一度お試しください。"
 
@@ -8636,28 +8904,84 @@ msgid "migration.unavailableTitle"
 msgstr "移行を利用できません"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.action"
 msgstr "この移行を元に戻す"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.action"
+msgstr "移行を元に戻す"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.cancel"
+msgstr "移行を維持"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.description"
+msgstr "この移行バッチの以前のデフォルトおよびアクティブなプロバイダーマッピングを復元します。ターゲットのマッピング、チャプター、読書の進捗、オフラインのダウンロードはそのまま残ります。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.title"
+msgstr "この移行を元に戻しますか？"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.resultAria"
+msgstr "元に戻す操作の結果"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.unavailable"
 msgstr "元に戻せません"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.undoing"
 msgstr "元に戻しています…"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verified"
+msgstr "元に戻す操作を検証しました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyAria"
+msgstr "元に戻す操作の検証結果"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyErrorBody"
+msgstr "元に戻す操作は適用されましたが、検証を実行できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyErrorTitle"
+msgstr "元に戻す操作を検証できませんでした"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyFailed"
+msgstr "元に戻す操作の検証で問題が見つかりました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyWarning"
+msgstr "元に戻す操作を警告付きで検証しました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.window"
 msgstr "元に戻せるのは、これらのマッピングが再び変更されるまでです。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.alreadyRestoredCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.alreadyRestored"
 msgstr " {0} はすでに以前の状態と一致していました。"
 
@@ -8668,20 +8992,265 @@ msgstr "復元されませんでした。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.restoredCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.restored"
 msgstr "{0} 件の作品を復元しました。"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.skippedCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.skipped"
 msgstr " {0} を復元できませんでした。"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.title"
 msgstr "移行を元に戻しました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.aria"
+msgstr "検証結果"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.lostSource"
+msgstr "元のチャプターが不足しています（見つかった数 {actual}、期待 {expected}）。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.lostTarget"
+msgstr "ターゲットのチャプターが不足しています（見つかった数 {actual}、期待 {expected}）。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.ok"
+msgstr "元のチャプターを保持: {sourceCount}。ターゲットのチャプター: {targetCount}。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.targetEmpty"
+msgstr "ターゲットにはまだチャプターがありません。作品を開くと新しいソースから読み込まれます。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.couldNotRunBody"
+msgstr "移行は適用されましたが、ローカル検証を実行できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.couldNotRunTitle"
+msgstr "検証を実行できませんでした"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.changed"
+msgstr "事前確認後に元のソースのダウンロードが変わりました（現在 {actual}、期待 {expected}）。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.lost"
+msgstr "元のソースのダウンロードが不足しています（見つかった数 {actual}、期待 {expected}）。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.none"
+msgstr "元のソースにダウンロードはありません。保持するものはありません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.orphan"
+msgstr "ダウンロードに対応するチャプターがありません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.retained"
+msgstr "元のソースに保持されたダウンロード: {count}（オフライン {offline}）。"
+
+#. js-lingui-explicit-id
+#: app/queries/migration-mutations.ts
+msgid "migration.verify.error"
+msgstr "移行を検証できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.continue"
+msgstr "ライブラリの項目は読み込めます。続きを開けます。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.continueUnresolved"
+msgstr "続きのチャプターを解決できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.lastReadMissing"
+msgstr "最後に読んだチャプターはもう存在しません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.missing"
+msgstr "ライブラリの項目がありません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.error"
+msgstr "エラー"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.info"
+msgstr "情報"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.ok"
+msgstr "OK"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.warning"
+msgstr "警告"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.mapping.missing"
+msgstr "ターゲットのマッピングがありません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.mapping.ok"
+msgstr "ターゲットのマッピングがあります。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.activeMismatch"
+msgstr "アクティブなプロバイダーがターゲットを指していません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.defaultMismatch"
+msgstr "デフォルトのプロバイダーがターゲットを指していません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.ok"
+msgstr "デフォルトとアクティブなプロバイダーがターゲットを指しています。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.changed"
+msgstr "事前確認後に読書の進捗が変わりました。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.lastReadChanged"
+msgstr "事前確認後に最後に読んだチャプターが変わりました。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.lost"
+msgstr "事前確認で期待された読書の進捗がありません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.none"
+msgstr "比較する読書の進捗がありません。既存の進捗は元のソースに残ります。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.observed"
+msgstr "{count} 件の読書進捗記録が元のソースに残ります。進捗はターゲットにコピーされません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.preserved"
+msgstr "読書の進捗は元のソースに残ります（第{index}話、{percent}%）。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.preservedGeneric"
+msgstr "読書の進捗は元のソースに残ります。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.targetChanged"
+msgstr "事前確認後にターゲットのチャプターの既存の進捗が変わりました。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.retry"
+msgstr "検証を再試行"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.pointers.mismatch"
+msgstr "プロバイダーマッピングが以前の状態に復元されていません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.pointers.ok"
+msgstr "以前のプロバイダーマッピングが復元されました。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.targetKept"
+msgstr "ターゲットのマッピングは引き続き利用できます。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.targetMissing"
+msgstr "ターゲットのマッピングはもう存在しません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.sourceMissing"
+msgstr "ソースのマッピングがありません。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.failed"
+msgstr "失敗"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.passed"
+msgstr "合格"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.warning"
+msgstr "警告"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.failed"
+msgstr "移行の検証で問題が見つかりました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.passed"
+msgstr "移行を検証しました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.warning"
+msgstr "移行を警告付きで適用しました"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summaryCounts"
+msgstr "{checked} 件の作品を確認: 合格 {passed}、警告 {warnings}、失敗 {failed}。"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.title"
+msgstr "検証"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.verifying.live"
+msgstr "プロバイダーマッピング、チャプター、読書の進捗、ダウンロードを確認しています。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx

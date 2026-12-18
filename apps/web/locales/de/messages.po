@@ -8004,11 +8004,33 @@ msgstr "Bewerben…"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.description"
+msgstr "Anbieterzuordnungen in der lokalen Bibliothek werden aktualisiert. Lassen Sie diesen Tab geöffnet."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.live"
+msgstr "Migration wird auf Ihre Bibliothek angewendet. Lassen Sie diesen Tab geöffnet."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.applying.verifyLabel"
+msgstr "Migration wird überprüft…"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.back"
+msgstr "Zurück"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.badge.active"
 msgstr "aktiv"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.badge.blocked"
 msgstr "blockiert"
 
@@ -8018,7 +8040,7 @@ msgid "migration.badge.default"
 msgstr "Standard"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.badge.ready"
 msgstr "fertig"
 
@@ -8168,22 +8190,57 @@ msgid "migration.description"
 msgstr "Verschieben Sie Bibliothekstitel von einem Anbieter zu einem anderen. Überprüfen Sie Übereinstimmungen, bevor Sie Änderungen anwenden."
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.dismiss"
 msgstr "Entlassen"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: downloads.count
+#. placeholder {1}: downloads.offline
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.body"
+msgstr "Downloads bleiben bei der Quelle: {0} ({1} offline). Sie bleiben gespeichert und offline lesbar in der Quellzuordnung; die Migration löscht niemals Downloads oder zwischengespeicherte Seiten."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.manageHint"
+msgstr "Sie können sie später im Speicher überprüfen oder entfernen."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.none"
+msgstr "Es sind keine heruntergeladenen Kapitel betroffen. Bei der Quelle wird nichts gelöscht."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.openStorage"
+msgstr "Speicher öffnen"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: downloads.totalCount
+#. placeholder {1}: downloads.offlineCount
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.perTitle"
+msgstr "Downloads bei der Quelle: {0} ({1} offline)."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.downloads.title"
+msgstr "Offline-Downloads bleiben bei der Quelle"
+
+#. js-lingui-explicit-id
+#: app/queries/migration-mutations.ts
 #: app/queries/use-migration-controller.ts
 msgid "migration.error.apply"
 msgstr "Die Migration ist fehlgeschlagen."
 
 #. js-lingui-explicit-id
-#: app/queries/use-migration-controller.ts
+#: app/queries/migration-mutations.ts
 msgid "migration.error.preview"
 msgstr "Migration konnte nicht in der Vorschau angezeigt werden."
 
 #. js-lingui-explicit-id
-#: app/queries/use-migration-controller.ts
+#: app/queries/migration-mutations.ts
 msgid "migration.error.rollback"
 msgstr "Die Migration konnte nicht rückgängig gemacht werden."
 
@@ -8303,6 +8360,22 @@ msgid "migration.history.title"
 msgstr "Aktuelle Migrationen"
 
 #. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.history.undo"
+msgstr "Stapel rückgängig machen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.history.undoAria"
+msgstr "Migrationsstapel für {title} rückgängig machen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.history.undone"
+msgstr "Rückgängig"
+
+#. js-lingui-explicit-id
 #: app/features/migration/migration-copy.ts
 msgid "migration.issue.mangaMissing"
 msgstr "Manga-Identität wurde nicht gefunden."
@@ -8333,9 +8406,45 @@ msgid "migration.issue.targetExists"
 msgstr "Für diesen Titel existiert bereits eine Zielanbieterzuordnung."
 
 #. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#. placeholder {1}: comparison.target.index
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.comparable"
+msgstr "Zuletzt gelesen bei der Quelle: Kap. {0} ({sourcePercent}%). Das Ziel hat Kap. {1}; der Fortschritt wird nicht kopiert, das alte Kapitel behält ihn und das Ziel startet mit seinem eigenen Stand."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.label"
+msgstr "Zuletzt gelesen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.none"
+msgstr "Kein Lesefortschritt bei der Quelle zum Vergleichen."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#. placeholder {1}: source.index
+#. placeholder {2}: comparison.targetChapterCount
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.targetMissingChapter"
+msgstr "Zuletzt gelesen bei der Quelle: Kap. {0} ({sourcePercent}%). Das Ziel hat kein Kap. {1} (es hat {2}); der Fortschritt bleibt beim alten Kapitel und wird im Ziel nicht zugeordnet."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.index
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.lastRead.targetNoChapters"
+msgstr "Zuletzt gelesen bei der Quelle: Kap. {0} ({sourcePercent}%). Das Ziel hat noch keine zwischengespeicherten Kapitel; der Fortschritt bleibt beim alten Kapitel und die Zielkapitel werden nach dem Wechsel von der neuen Quelle geladen."
+
+#. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.matchPercent"
 msgstr "{percent}% Übereinstimmung"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.next"
+msgstr "Weiter"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8351,6 +8460,78 @@ msgstr "Quellanbieter-IDs, Authentifizierung und Nur-Anbieter-Metadaten"
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.notMigrated.urls"
 msgstr "Anbieterspezifische URLs und Seitencaches"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.activeMoved"
+msgstr "Aktive Quellen verschoben"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.defaultsMoved"
+msgstr "Standardanbieter verschoben"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.downloadsKept"
+msgstr "Behaltene Downloads"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: downloads.count
+#. placeholder {1}: downloads.offline
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.downloadsValue"
+msgstr "{0} ({1} offline)"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.mappingsAdded"
+msgstr "Hinzuzufügende Zuordnungen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.operationsAria"
+msgstr "Änderungen der Migration"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.operationsTitle"
+msgstr "Was sich ändert"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.progressCopied"
+msgstr "Kopierter Lesefortschritt"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.progressValue"
+msgstr "Keiner — bleibt bei der Quelle"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.providersNote"
+msgstr "Titel werden von {sourceProviderName} nach {targetProviderName} verschoben. Alte Kapitel, Lesefortschritt und Downloads bleiben in der Quellzuordnung."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.ready"
+msgstr "Bereite Titel"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.reviewTitle"
+msgstr "Vorabprüfung"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.sourceChapters"
+msgstr "Behaltene Quellkapitel"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
+msgid "migration.preflight.targetChapters"
+msgstr "Vorhandene Zielkapitel"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8384,23 +8565,30 @@ msgstr "Vorschau der Migration"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.preview.errorTitle"
+msgstr "Migrationsvorschau konnte nicht erstellt werden"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.itemsAria"
 msgstr "Migrationsvorschauelemente"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.none"
 msgstr "Mit der aktuellen Auswahl können keine Titel migriert werden."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.appliedCount
 #. placeholder {1}: summary.skippedCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.summary"
 msgstr "{0} Titel zur Migration bereit. {1} blockiert."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.preview.title"
 msgstr "Migrationsvorschau"
 
@@ -8413,6 +8601,16 @@ msgstr "Vorschau..."
 #: app/features/migration/components/MigrationPage.tsx
 msgid "migration.providers.description"
 msgstr "Wählen Sie aus, woher die Titel kommen und wohin sie verschoben werden sollen."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.needTwo"
+msgstr "Installieren oder aktivieren Sie mindestens zwei Anbieter, um Titel zu migrieren."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.needTwoTitle"
+msgstr "Zwei Anbieter erforderlich"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8441,6 +8639,11 @@ msgstr "Anbieter"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.providers.validation"
+msgstr "Wählen Sie unterschiedliche Quell- und Zielanbieter, um fortzufahren."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.aria"
 msgstr "Migrationsbericht"
 
@@ -8450,7 +8653,7 @@ msgid "migration.report.failed"
 msgstr "Die Migration ist fehlgeschlagen"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.itemsAria"
 msgstr "Elemente des Migrationsberichts"
 
@@ -8458,13 +8661,20 @@ msgstr "Elemente des Migrationsberichts"
 #. placeholder {0}: applyReport.appliedCount
 #. placeholder {1}: applyReport.skippedCount
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.summary"
 msgstr "{0} Titel wurden migriert. {1} übersprungen."
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.report.title"
 msgstr "Migration angewendet"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.result.done"
+msgstr "Fertig"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8472,12 +8682,13 @@ msgid "migration.retry"
 msgstr "Versuchen Sie es noch einmal"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.review.apply"
 msgstr "Überprüfen und bewerben"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationPreflight.tsx
 msgid "migration.review.description"
 msgstr "Bestätigen Sie die Warnungen, bevor Sie die Migration anwenden."
 
@@ -8532,14 +8743,66 @@ msgid "migration.severity.warning"
 msgstr "Warnung"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.status.applied"
 msgstr "angewendet"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.status.skipped"
 msgstr "übersprungen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.step.applying.title"
+msgstr "Migration wird angewendet"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.step.result.description"
+msgstr "Was sich geändert hat und was die Prüfung der lokalen Bibliothek ergeben hat."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.step.result.title"
+msgstr "Migrationsergebnis"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: labels[step]
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.stepProgress"
+msgstr "Schritt {current} von {total} · {0}"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.applying"
+msgstr "Anwenden"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.aria"
+msgstr "Migrationsschritte"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.preflight"
+msgstr "Vorabprüfung"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.result"
+msgstr "Prüfen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.source"
+msgstr "Anbieter"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationStepper.tsx
+msgid "migration.steps.titles"
+msgstr "Titel"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
@@ -8627,6 +8890,11 @@ msgstr "Migration"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.titles.validation"
+msgstr "Wählen Sie mindestens eine Zielübereinstimmung aus, um fortzufahren."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
 msgid "migration.unavailable"
 msgstr "Die lokale Datenbank ist nicht bereit. Versuchen Sie es erneut, nachdem die Initialisierung der App abgeschlossen ist."
 
@@ -8636,28 +8904,84 @@ msgid "migration.unavailableTitle"
 msgstr "Migration nicht verfügbar"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.action"
 msgstr "Machen Sie diese Migration rückgängig"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.action"
+msgstr "Migration rückgängig machen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.cancel"
+msgstr "Migration behalten"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.description"
+msgstr "Dadurch werden die vorherigen Standard- und aktiven Anbieterzuordnungen dieses Migrationsstapels wiederhergestellt. Zielzuordnungen, Kapitel, Lesefortschritt und Offline-Downloads bleiben erhalten."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.undo.confirm.title"
+msgstr "Diese Migration rückgängig machen?"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.resultAria"
+msgstr "Ergebnis des Rückgängigmachens"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.unavailable"
 msgstr "Rückgängig machen nicht verfügbar"
 
 #. js-lingui-explicit-id
 #: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.undoing"
 msgstr "Rückgängig machen…"
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verified"
+msgstr "Rückgängigmachen überprüft"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyAria"
+msgstr "Prüfergebnisse des Rückgängigmachens"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyErrorBody"
+msgstr "Das Rückgängigmachen wurde angewendet, aber die Überprüfung konnte nicht ausgeführt werden."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyErrorTitle"
+msgstr "Rückgängigmachen konnte nicht überprüft werden"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyFailed"
+msgstr "Die Überprüfung des Rückgängigmachens hat Probleme gefunden"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.undo.verifyWarning"
+msgstr "Rückgängigmachen mit Warnungen überprüft"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undo.window"
 msgstr "Das Rückgängigmachen ist nur verfügbar, bis sich diese Zuordnungen erneut ändern."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.alreadyRestoredCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.alreadyRestored"
 msgstr " {0} stimmte bereits mit dem vorherigen Status überein."
 
@@ -8668,20 +8992,265 @@ msgstr "Nicht wiederhergestellt."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.restoredCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.restored"
 msgstr "{0} Titel wiederhergestellt."
 
 #. js-lingui-explicit-id
 #. placeholder {0}: summary.skippedCount
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.skipped"
 msgstr " {0} konnte nicht wiederhergestellt werden."
 
 #. js-lingui-explicit-id
-#: app/features/migration/components/MigrationPage.tsx
+#: app/features/migration/components/MigrationVerification.tsx
 msgid "migration.undone.title"
 msgstr "Migration rückgängig gemacht"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.aria"
+msgstr "Prüfergebnisse"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.lostSource"
+msgstr "Quellkapitel fehlen (gefunden {actual}, erwartet {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.lostTarget"
+msgstr "Zielkapitel fehlen (gefunden {actual}, erwartet {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.ok"
+msgstr "Behaltene Quellkapitel: {sourceCount}. Zielkapitel: {targetCount}."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.chapters.targetEmpty"
+msgstr "Das Ziel hat noch keine Kapitel; sie werden beim Öffnen des Titels von der neuen Quelle geladen."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.couldNotRunBody"
+msgstr "Die Migration wurde angewendet, aber die lokale Überprüfung konnte nicht ausgeführt werden."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.couldNotRunTitle"
+msgstr "Überprüfung konnte nicht ausgeführt werden"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.changed"
+msgstr "Downloads bei der Quelle haben sich seit der Vorabprüfung geändert (jetzt {actual}, erwartet {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.lost"
+msgstr "Downloads bei der Quelle fehlen (gefunden {actual}, erwartet {expected})."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.none"
+msgstr "Keine Downloads bei der Quelle; nichts zu behalten."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.orphan"
+msgstr "Bei Downloads fehlen die Kapitel."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.downloads.retained"
+msgstr "Downloads bei der Quelle behalten: {count} ({offline} offline)."
+
+#. js-lingui-explicit-id
+#: app/queries/migration-mutations.ts
+msgid "migration.verify.error"
+msgstr "Migration konnte nicht überprüft werden."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.continue"
+msgstr "Der Bibliothekseintrag ist lesbar; Weitermachen wird aufgelöst."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.continueUnresolved"
+msgstr "Das Kapitel zum Weitermachen konnte nicht ermittelt werden."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.lastReadMissing"
+msgstr "Das zuletzt gelesene Kapitel existiert nicht mehr."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.library.missing"
+msgstr "Der Bibliothekseintrag fehlt."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.error"
+msgstr "Fehler"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.info"
+msgstr "Info"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.ok"
+msgstr "OK"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.line.warning"
+msgstr "Warnung"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.mapping.missing"
+msgstr "Die Zielzuordnung fehlt."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.mapping.ok"
+msgstr "Die Zielzuordnung ist vorhanden."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.activeMismatch"
+msgstr "Der aktive Anbieter zeigt nicht auf das Ziel."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.defaultMismatch"
+msgstr "Der Standardanbieter zeigt nicht auf das Ziel."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.pointers.ok"
+msgstr "Standard- und aktiver Anbieter zeigen auf das Ziel."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.changed"
+msgstr "Der Lesefortschritt hat sich seit der Vorabprüfung geändert."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.lastReadChanged"
+msgstr "Das zuletzt gelesene Kapitel hat sich seit der Vorabprüfung geändert."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.lost"
+msgstr "Der erwartete Lesefortschritt aus der Vorabprüfung fehlt."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.none"
+msgstr "Kein Lesefortschritt zum Vergleichen; der vorhandene Fortschritt bleibt bei der Quelle."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.observed"
+msgstr "{count} Lesefortschrittseintrag/-einträge bleiben bei der Quelle; der Fortschritt wird nicht auf das Ziel kopiert."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.preserved"
+msgstr "Der Lesefortschritt bleibt bei der Quelle (Kap. {index}, {percent} %)."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.preservedGeneric"
+msgstr "Der Lesefortschritt bleibt bei der Quelle."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.read.targetChanged"
+msgstr "Der vorhandene Fortschritt des Zielkapitels hat sich seit der Vorabprüfung geändert."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.retry"
+msgstr "Überprüfung erneut versuchen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.pointers.mismatch"
+msgstr "Anbieterzuordnungen wurden nicht in ihren vorherigen Zustand zurückversetzt."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.pointers.ok"
+msgstr "Die vorherigen Anbieterzuordnungen sind wiederhergestellt."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.targetKept"
+msgstr "Zielzuordnungen bleiben verfügbar."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.rollback.targetMissing"
+msgstr "Die Zielzuordnung ist nicht mehr vorhanden."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.sourceMissing"
+msgstr "Die Quellzuordnung fehlt."
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.failed"
+msgstr "fehlgeschlagen"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.passed"
+msgstr "bestanden"
+
+#. js-lingui-explicit-id
+#: app/features/migration/verify-copy.ts
+msgid "migration.verify.status.warning"
+msgstr "Warnung"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.failed"
+msgstr "Die Migrationsüberprüfung hat Probleme gefunden"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.passed"
+msgstr "Migration überprüft"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summary.warning"
+msgstr "Migration mit Warnungen angewendet"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.summaryCounts"
+msgstr "{checked} Titel geprüft: {passed} bestanden, {warnings} Warnungen, {failed} fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationVerification.tsx
+msgid "migration.verify.title"
+msgstr "Überprüfung"
+
+#. js-lingui-explicit-id
+#: app/features/migration/components/MigrationPage.tsx
+msgid "migration.verifying.live"
+msgstr "Anbieterzuordnungen, Kapitel, Lesefortschritt und Downloads werden geprüft."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
