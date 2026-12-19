@@ -9,7 +9,12 @@ import {
   type ContentSelection,
 } from '@app/shared';
 
-import { Combobox, ComboboxChips, ComboboxContent, ComboboxInput } from '@/components/LocalizedChrome';
+import {
+  Combobox,
+  ComboboxChips,
+  ComboboxContent,
+  ComboboxInput,
+} from '@/components/LocalizedChrome';
 import { languageOptionsFor, languageOptionsWithExtras } from '@/lib/language-options.js';
 
 /**

@@ -859,7 +859,8 @@ function OnboardingHeader({
           <div className="min-w-0 flex-1">
             {progress === undefined ? null : (
               // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The stepper draws six step segments; a native <progress> cannot contain them.
-              <div role="progressbar"
+              <div
+                role="progressbar"
                 aria-valuemin={1}
                 aria-valuemax={progress.total}
                 aria-valuenow={progress.current}

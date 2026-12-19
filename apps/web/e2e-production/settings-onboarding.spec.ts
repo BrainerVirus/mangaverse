@@ -39,9 +39,9 @@ test('Given the phone languages step, When Only these languages is chosen and a 
   await expect(page.getByRole('heading', { name: 'Language and content' })).toBeVisible();
 
   await page.getByRole('radio', { name: /All languages/ }).click();
-  expect(await page.getByRole('radio', { name: /All languages/ }).getAttribute('aria-checked')).toBe(
-    'true',
-  );
+  expect(
+    await page.getByRole('radio', { name: /All languages/ }).getAttribute('aria-checked'),
+  ).toBe('true');
   await page.getByRole('radio', { name: /Only these languages/ }).click();
   const field = page.getByRole('combobox', { name: 'Add a language' });
   await expect(field).toBeVisible();
@@ -67,7 +67,9 @@ test('Given the phone languages step, When the last language is removed, Then an
   await openLanguagesStep(page);
   await page.getByRole('radio', { name: /Only these languages/ }).click();
   await page.getByRole('button', { name: 'Remove English' }).click();
-  await expect(page.getByText('Choose at least one language, or pick All languages.')).toBeVisible();
+  await expect(
+    page.getByText('Choose at least one language, or pick All languages.'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Languages' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Add a language' })).toBeFocused();
@@ -189,9 +191,7 @@ test('Given the phone wizard on a short viewport, When scrolling, Then step cont
           return document.querySelector('[data-onboarding-step-content]');
         }
         const contentBox = content?.getBoundingClientRect();
-        const barBox = document
-          .querySelector('[data-slot="action-bar"]')
-          ?.getBoundingClientRect();
+        const barBox = document.querySelector('[data-slot="action-bar"]')?.getBoundingClientRect();
         return {
           scrolled: scrollport.scrollTop,
           contentBottom: contentBox?.bottom ?? Number.NaN,

@@ -184,8 +184,12 @@ function LocalizedComboboxChips({
   return (
     <BaseComboboxChips
       {...props}
-      removeLabel={removeLabel ?? ((label) => t({ id: 'setup.languages.remove', message: `Remove ${label}` }))}
-      triggerLabel={triggerLabel ?? t({ id: 'setup.languages.showOptions', message: `Show languages` })}
+      removeLabel={
+        removeLabel ?? ((label) => t({ id: 'setup.languages.remove', message: `Remove ${label}` }))
+      }
+      triggerLabel={
+        triggerLabel ?? t({ id: 'setup.languages.showOptions', message: `Show languages` })
+      }
     />
   );
 }
