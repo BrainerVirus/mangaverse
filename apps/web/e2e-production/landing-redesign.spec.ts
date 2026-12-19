@@ -50,6 +50,30 @@ async function expectNoOverflow(page: Page, label: string): Promise<void> {
   expect(overflow, `${label}: document horizontal overflow`).toBeLessThanOrEqual(1);
 }
 
+/**
+ * The box of a locator once its first-paint rise (a ~200ms GSAP translate) has settled:
+ * two reads 150ms apart agree, so geometry baselines never capture a mid-rise offset.
+ */
+async function settledBox(locator: ReturnType<Page['locator']>) {
+  let previous: { x: number; y: number; width: number; height: number } | null = null;
+  await expect
+    .poll(
+      async () => {
+        const box = await locator.boundingBox();
+        const stable =
+          box !== null &&
+          previous !== null &&
+          Math.abs(box.x - previous.x) < 0.01 &&
+          Math.abs(box.y - previous.y) < 0.01;
+        previous = box;
+        return stable;
+      },
+      { timeout: 5_000, intervals: [150] },
+    )
+    .toBe(true);
+  return locator.boundingBox();
+}
+
 /** Waits until a drawer's entry motion has settled at the bottom edge. */
 async function expectDrawerSettled(page: Page, dialog: ReturnType<Page['getByRole']>) {
   const height = page.viewportSize()!.height;
@@ -123,10 +147,13 @@ async function driveLandingStates(
     level: 1,
     name: 'Your manga shelf, everywhere you read.',
   });
-  const heroBox = await heading.boundingBox();
-  const panelBox = await page.locator('[data-landing-panel]').boundingBox();
+  const heroBox = await settledBox(heading);
+  const panelBox = await settledBox(page.locator('[data-landing-panel]'));
   expect(heroBox).not.toBeNull();
   expect(panelBox).not.toBeNull();
+  // Nothing moves after the rise settles (no layout jump while the email step idles).
+  await page.waitForTimeout(400);
+  expect((await heading.boundingBox())!.y).toBe(heroBox!.y);
   // Top-aligned, not vertically centred; the hero starts in the upper half.
   expect(heroBox!.y).toBeLessThan(420);
   if (width >= 1100) {
@@ -142,7 +169,7 @@ async function driveLandingStates(
 
   // Invalid format: inline error under the field; the hero never moves.
   await email.fill('not-an-email');
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await expect(page.getByText('Enter a valid email address, like name@example.com.')).toBeVisible();
   await expect(email).toBeFocused();
   await expect(email).toHaveAttribute('aria-invalid', 'true');
@@ -151,14 +178,14 @@ async function driveLandingStates(
 
   // Server request failure: destructive compact Alert, hero fixed, then retry works.
   await email.fill(E2E_ACCOUNT_EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   const requestAlert = page.getByRole('alert');
   await expect(requestAlert).toBeVisible({ timeout: 20_000 });
   await expect(requestAlert).toHaveAttribute('data-alert', '');
   expect((await heading.boundingBox())!.y).toBeCloseTo(heroBox!.y, 0);
   await shot(page, testInfo, `${themeName}-${width}-3-request-failed`);
 
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   const code = page.getByLabel('One-time code');
   await expect(code).toBeVisible({ timeout: 20_000 });
   await expect(code).toBeFocused();
@@ -298,7 +325,9 @@ test('Given a 1440px landing resized down to 600px, Then only the desktop screen
         2,
       );
     }
-    const send = await page.getByRole('button', { name: 'Send code', exact: true }).boundingBox();
+    const send = await page
+      .getByRole('button', { name: 'Email me a code', exact: true })
+      .boundingBox();
     expect(send!.x).toBeGreaterThanOrEqual(0);
     expect(send!.x + send!.width).toBeLessThanOrEqual(width);
   }
@@ -365,7 +394,7 @@ test("Given the landing's email step at 390px, Then a very long account address 
   await page.goto('/');
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(LONG_EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
@@ -396,7 +425,7 @@ test('Given 320px and 360px phones, Then the six OTP slots stay in one row insid
   const email = page.getByLabel('Email');
   await expect(email).toBeVisible({ timeout: 20_000 });
   await email.fill(E2E_ACCOUNT_EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await expect(page.getByLabel('One-time code')).toBeVisible({ timeout: 20_000 });
   for (const width of [320, 360] as const) {
     await page.setViewportSize({ width, height: 700 });
@@ -429,10 +458,26 @@ test('Given the landing at 390px, Then keyboard focus order starts at the sign-i
   await page.keyboard.press('Tab');
   const active = await page.evaluate(() => document.activeElement?.getAttribute('id'));
   expect(active).toBe('sync-email');
-  const buttons = page.locator('[data-landing-panel] button');
-  const heights = await buttons.evaluateAll((elements) =>
-    elements.map((element) => element.getBoundingClientRect().height),
+  // Every visible control in the card (buttons, links and the email field) meets the
+  // 44px touch target floor.
+  const controls = page.locator('[data-landing-panel] :is(button, a[href], input)');
+  const heights = await controls.evaluateAll((elements) =>
+    elements
+      .map((element) => element.getBoundingClientRect())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .map((rect) => rect.height),
   );
-  expect(heights.length).toBeGreaterThan(0);
+  expect(heights.length).toBeGreaterThanOrEqual(2);
   for (const height of heights) expect(height).toBeGreaterThanOrEqual(44);
+  const emailBox = await page.getByLabel('Email').boundingBox();
+  expect(emailBox!.height).toBeGreaterThanOrEqual(44);
+  // The primary stays full-colour at rest (never a washed-out disabled button) and an
+  // empty submit is answered by the inline error.
+  const primary = page.getByRole('button', { name: 'Email me a code', exact: true });
+  await expect(primary).toBeEnabled();
+  await expect(page.getByLabel('Email')).toHaveAttribute('placeholder', 'you@example.com');
+  await primary.click();
+  await expect(page.getByText('Enter a valid email address, like name@example.com.')).toBeVisible();
+  await expect(page.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByLabel('Email')).toBeFocused();
 });

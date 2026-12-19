@@ -12417,6 +12417,11 @@ msgstr "Email"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Kirim kode ke email saya"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailHint"
 msgstr "Khusus undangan: gunakan alamat yang menerima undangan Anda."
 
@@ -12429,6 +12434,11 @@ msgstr "Masukkan alamat email yang valid, seperti name@example.com."
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailLimit"
 msgstr "Terlalu banyak email masuk yang diminta. Tunggu hingga satu jam lalu coba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "kamu@contoh.com"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

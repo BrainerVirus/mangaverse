@@ -12417,6 +12417,11 @@ msgstr "メール"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "コードをメールで送る"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailHint"
 msgstr "招待制です。招待メールが届いたアドレスを使用してください。"
 
@@ -12429,6 +12434,11 @@ msgstr "name@example.com のような有効なメールアドレスを入力し�
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailLimit"
 msgstr "サインインメールのリクエストが多すぎます。最大 1 時間待ってからもう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "you@example.com"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

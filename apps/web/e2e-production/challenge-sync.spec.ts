@@ -157,7 +157,7 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
   );
 
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await expect(page.getByLabel('One-time code')).toBeVisible({ timeout: 20_000 });
 
   // Wrong code: filling the last slot submits it; a visible, local error stays with

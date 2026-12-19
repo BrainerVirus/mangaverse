@@ -12417,6 +12417,11 @@ msgstr "이메일"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "이메일로 코드 받기"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailHint"
 msgstr "초대 전용: 초대받은 이메일 주소를 사용하세요."
 
@@ -12429,6 +12434,11 @@ msgstr "name@example.com 같은 유효한 이메일 주소를 입력하세요."
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailLimit"
 msgstr "로그인 이메일 요청이 너무 많습니다. 최대 1시간 기다린 후 다시 시도하세요."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "you@example.com"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

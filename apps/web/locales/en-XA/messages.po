@@ -12417,6 +12417,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailHint"
 msgstr ""
 
@@ -12428,6 +12433,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailLimit"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
 msgstr ""
 
 #. js-lingui-explicit-id

@@ -117,7 +117,22 @@ describe('SignInForm email step', () => {
     expect(email).toHaveAttribute('aria-describedby', 'sync-email-hint');
     expect(email).not.toHaveFocus();
     // The primary button is full width in the gate layout.
-    expect(screen.getByRole('button', { name: 'Send code' })).toHaveClass('w-full', 'h-11');
+    expect(screen.getByRole('button', { name: 'Email me a code' })).toHaveClass('w-full', 'h-11');
+  });
+
+  it('keeps the gate primary enabled and answers an empty submit with the inline error', () => {
+    const onRequestCode = vi.fn<RequestCode>();
+    render(<SignInForm {...baseProps({ variant: 'gate', onRequestCode })} />);
+    const email = screen.getByLabelText('Email');
+    expect(email).toHaveAttribute('placeholder', 'you@example.com');
+    expect(email).toHaveClass('h-11');
+    const send = screen.getByRole('button', { name: 'Email me a code' });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    expect(onRequestCode).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter a valid email address, like name@example.com.')).toBeVisible();
+    expect(email).toHaveAttribute('aria-invalid', 'true');
+    expect(email).toHaveFocus();
   });
 
   it('focuses the email field when the gate opens at the visitor request', () => {
@@ -205,7 +220,7 @@ describe('SignInForm code step', () => {
     const { rerender } = render(<SignInForm {...props} />);
     const email = screen.getByLabelText('Email');
     await user.type(email, 'reader@test');
-    fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }));
     expect(onRequestCode).toHaveBeenCalledWith('reader@test');
 
     rerender(<SignInForm {...props} codeSent />);

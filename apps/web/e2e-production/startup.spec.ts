@@ -114,7 +114,7 @@ function expectNoAppContent(frames: StartupFrame[]) {
 async function signIn(page: Page): Promise<void> {
   await mockSupabaseSignIn(page);
   await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
@@ -277,7 +277,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
 
   await page.goto('/');
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await expect(page.getByText(/If that email has an account/)).toBeVisible();
   await page.getByLabel('One-time code').fill('123456');
   await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toBeVisible({

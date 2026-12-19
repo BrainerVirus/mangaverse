@@ -472,7 +472,7 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
       : `?signIn=true&redirect=${encodeURIComponent(redirect)}`;
   await page.goto(`/${search}`);
   await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   // Filling the last slot commits the full code, which submits the verify step.
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });

@@ -200,7 +200,7 @@ describe('SignInGate focused sign-in flow', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Sign in to sync' })).toBeVisible();
     expect(screen.getByText(/Enter your invite email/)).toBeVisible();
     await user.type(screen.getByLabelText('Email'), ' reader@example.test ');
-    await user.click(screen.getByRole('button', { name: 'Send code' }));
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
     expect(mocks.requestSignInCode).toHaveBeenCalledWith(DB, CONFIG, 'reader@example.test');
 
     expect(
@@ -248,7 +248,7 @@ describe('SignInGate focused sign-in flow', () => {
     );
     renderGate();
     await user.type(await screen.findByLabelText('Email'), 'reader@example.test');
-    await user.click(screen.getByRole('button', { name: 'Send code' }));
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
     const code = await screen.findByLabelText('One-time code');
     await user.click(code);
     await user.paste('000000');

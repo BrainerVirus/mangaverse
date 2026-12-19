@@ -267,7 +267,7 @@ async function signIn(page: Page): Promise<void> {
   await page.goto('/?signIn=true');
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
@@ -656,9 +656,12 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
 
       // Still signed in: the account form, not the sign-in form.
       await page.goto('/settings/app');
-      await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0, {
-        timeout: 20_000,
-      });
+      await expect(page.getByRole('button', { name: 'Email me a code', exact: true })).toHaveCount(
+        0,
+        {
+          timeout: 20_000,
+        },
+      );
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
     } finally {
       await close();
@@ -724,7 +727,9 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       // The session is kept: the outcome is surfaced, never a silent sign-out.
       await page.goto('/settings/app');
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Email me a code', exact: true })).toHaveCount(
+        0,
+      );
     } finally {
       await close();
     }

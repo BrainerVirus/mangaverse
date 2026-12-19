@@ -12417,6 +12417,11 @@ msgstr "Correo electrónico"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Envíame un código por correo"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailHint"
 msgstr "Solo por invitación: usa la dirección a la que llegó tu invitación."
 
@@ -12429,6 +12434,11 @@ msgstr "Introduce una dirección de correo válida, como nombre@ejemplo.com."
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailLimit"
 msgstr "Se solicitaron demasiados correos de inicio de sesión. Es posible que tengas que esperar hasta una hora para volver a intentarlo."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "tu@ejemplo.com"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

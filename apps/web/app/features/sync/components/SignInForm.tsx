@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode, RefObject } from 'react';
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { ArrowLeft, CircleAlert, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ArrowLeft, CircleAlert, LoaderCircle, Mail, RefreshCw } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Alert,
@@ -220,12 +220,56 @@ function emailDescribedBy({
   return ids.length > 0 ? ids.join(' ') : undefined;
 }
 
+function EmailInput({
+  assignRef,
+  value,
+  disabled,
+  invalidShown,
+  describedBy,
+  placeholder,
+  className,
+  onChange,
+  onValidEmail,
+}: {
+  assignRef: (node: HTMLInputElement | null) => void;
+  value: string;
+  disabled: boolean;
+  invalidShown: boolean;
+  describedBy: string | undefined;
+  placeholder?: string;
+  className?: string;
+  onChange: (value: string) => void;
+  onValidEmail: () => void;
+}) {
+  return (
+    <Input
+      ref={assignRef}
+      id="sync-email"
+      type="email"
+      autoComplete="email"
+      inputMode="email"
+      enterKeyHint="send"
+      value={value}
+      disabled={disabled}
+      {...(placeholder !== undefined ? { placeholder } : {})}
+      {...(className !== undefined ? { className } : {})}
+      {...(invalidShown ? { 'aria-invalid': true } : {})}
+      {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
+      onChange={(event) => {
+        onChange(event.target.value);
+        if (isValidEmail(event.target.value)) onValidEmail();
+      }}
+    />
+  );
+}
+
 function EmailField({
   value,
   disabled,
   invalidShown,
   describedBy,
   hint,
+  gate,
   focusOnEntry,
   inputRef,
   onChange,
@@ -236,6 +280,7 @@ function EmailField({
   invalidShown: boolean;
   describedBy: string | undefined;
   hint: boolean;
+  gate: boolean;
   focusOnEntry: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   onChange: (value: string) => void;
@@ -259,22 +304,35 @@ function EmailField({
   return (
     <div className="grid gap-2">
       <Label htmlFor="sync-email">{t({ id: 'signin.email', message: `Email` })}</Label>
-      <Input
-        ref={assignRef}
-        id="sync-email"
-        type="email"
-        autoComplete="email"
-        inputMode="email"
-        enterKeyHint="send"
-        value={value}
-        disabled={disabled}
-        {...(invalidShown ? { 'aria-invalid': true } : {})}
-        {...(describedBy !== undefined ? { 'aria-describedby': describedBy } : {})}
-        onChange={(event) => {
-          onChange(event.target.value);
-          if (isValidEmail(event.target.value)) onValidEmail();
-        }}
-      />
+      {gate ? (
+        <div className="relative">
+          <Mail
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-3 my-auto size-4 text-muted-foreground"
+          />
+          <EmailInput
+            assignRef={assignRef}
+            value={value}
+            disabled={disabled}
+            invalidShown={invalidShown}
+            describedBy={describedBy}
+            placeholder={t({ id: 'signin.emailPlaceholder', message: `you@example.com` })}
+            className="h-11 pl-10"
+            onChange={onChange}
+            onValidEmail={onValidEmail}
+          />
+        </div>
+      ) : (
+        <EmailInput
+          assignRef={assignRef}
+          value={value}
+          disabled={disabled}
+          invalidShown={invalidShown}
+          describedBy={describedBy}
+          onChange={onChange}
+          onValidEmail={onValidEmail}
+        />
+      )}
       {invalidShown ? (
         <FieldError id="sync-email-error" match>
           {t({
@@ -432,6 +490,7 @@ function EmailStepForm({
           invalidShown={emailInvalidShown}
           describedBy={describedBy}
           hint={gate}
+          gate={gate}
           focusOnEntry={focusOnEntry}
           inputRef={emailInputRef}
           onChange={onEmailChange}
@@ -442,7 +501,9 @@ function EmailStepForm({
             type="submit"
             size={gate ? 'lg' : 'default'}
             className={gate ? 'w-full' : undefined}
-            disabled={!canSend}
+            // The gate keeps its primary at full colour: an empty or malformed address is
+            // answered by the inline FieldError on submit, not a washed-out disabled button.
+            disabled={gate ? busy : !canSend}
             aria-busy={isRequesting}
           >
             {isRequesting ? (
@@ -450,6 +511,8 @@ function EmailStepForm({
                 {gate ? <Spinner /> : null}
                 {t({ id: 'signin.sending', message: `Sending…` })}
               </>
+            ) : gate ? (
+              t({ id: 'signin.emailCode', message: `Email me a code` })
             ) : (
               t({ id: 'signin.send', message: `Send code` })
             )}
@@ -644,7 +707,7 @@ function LocalizedSignInForm({
   };
   const submitEmail = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!busy && canSend) tryRequestCode();
+    if (!busy && (gate || canSend)) tryRequestCode();
   };
   const submitCode = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

@@ -12417,6 +12417,11 @@ msgstr "E-mail"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Inviami un codice via e-mail"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailHint"
 msgstr "Solo su invito: usa l’indirizzo a cui è arrivato l’invito."
 
@@ -12429,6 +12434,11 @@ msgstr "Inserisci un indirizzo email valido, ad esempio nome@esempio.com."
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailLimit"
 msgstr "Sono state richieste troppe email di accesso. Attendi fino a un’ora e riprova."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "tu@esempio.it"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

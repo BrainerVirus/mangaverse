@@ -183,7 +183,7 @@ async function addOneTitle(page: Page): Promise<void> {
 
 async function openPreview(page: Page) {
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
@@ -322,7 +322,7 @@ test('Given an account with a long address on a phone, When the upload preview o
 
   await page.goto('/?signIn=true');
   await page.getByLabel('Email').fill(longEmail);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
 
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
@@ -408,7 +408,7 @@ async function expectLanding(page: Page): Promise<void> {
  */
 async function signInOnLanding(page: Page, dialog = /Upload this device’s library/): Promise<void> {
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: dialog });
   await expect(preview).toBeVisible({ timeout: 20_000 });
@@ -524,7 +524,7 @@ test('Given a chapter open during a refresh outage, When the network returns, Th
   // Still signed in on this device: the account view, not the sign-in form.
   await page.goto('/settings/app');
   await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Email me a code', exact: true })).toHaveCount(0);
 });
 
 test('Given a reader open in one tab, When another tab signs out and a different account signs in here, Then the reading route is never handed over', async ({

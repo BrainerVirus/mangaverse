@@ -443,15 +443,19 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Landing & sign-in (Option A, Hero + Action Card):** top-aligned and never vertically centred,
   so the hero stays put through email/code/error/resize/keyboard changes. The theme's hero texture
   is a decorative top band (max 300px, faded before text), the wordmark seal and `type-display-xl`
-  promise lead, the decorative cover strip is token-only, and the three highlight lines show from
-  the desktop class. One action `Card` (~440px beside the hero at desktop, stacked and centred at
+  promise lead, the decorative cover strip is five illustrated inline-SVG covers (blade, moon, burst,
+  wave and sun, each with its title; fixed `--art-*` palette, the blade stripe and burst taking the
+  theme primary, the theme's `texture-cover` halftone over all five, `aria-hidden`), and the three
+  highlight lines show from the desktop class. One action `Card` (~440px beside the hero at desktop, stacked and centred at
   tablet/phone) holds every state: the hosted web gate opens straight into `SignInGate` (no dead
   local-reading button); local-first builds show local reading + invited sign-in and a Continue
   without an account escape hatch with Back to welcome; a sync-unconfigured build explains itself
   without a dead sign-in. Email step: Email `Input` (`type=email`, `inputMode=email`,
   `enterKeyHint=send`, focused only when the visitor opens the panel), inline format `FieldError`,
-  compact destructive `Alert` for server failures, full-width `lg` primary ("Send code" /
-  "Sending…", `aria-busy`). Code step: step heading + neutral `<output>`, labelled six-slot OTP
+  compact destructive `Alert` for server failures, full-width `lg` primary ("Email me a code" /
+  "Sending…", `aria-busy`; it stays full-colour at rest and an empty or malformed submit shows
+  the inline error rather than a disabled button). The gate's email field is 44px (`h-11`) with a
+  leading Mail icon and the `you@example.com` placeholder; Settings keeps "Send code". Code step: step heading + neutral `<output>`, labelled six-slot OTP
   (`autoFocus` moved by step entry via ref) with invalid state and linked error, helper "It expires
   in 10 minutes.", full-width `lg` Verify first, then a `@container` recovery row (secondary Use a
   different email + ghost Resend code, two-up from `@sm` and stacked on phones); paste/full commit

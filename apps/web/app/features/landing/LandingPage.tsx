@@ -13,6 +13,7 @@ import {
   useLocalDbStatus,
 } from '../../providers/local-db-provider.js';
 import { LocaleScope } from '../../i18n/LocaleScope.js';
+import { LandingCoverStrip } from './LandingCovers.js';
 import { SignInSkeleton } from '../sync/components/SignInSkeleton.js';
 
 const indexRoute = getRouteApi('/');
@@ -56,59 +57,6 @@ function LandingSeal() {
         strokeLinejoin="round"
       />
     </svg>
-  );
-}
-
-const STRIP_TILES = [
-  {
-    key: 'ink',
-    tone: 'bg-muted',
-    mark: 'absolute inset-x-2 bottom-3 h-1/2 rounded-badge bg-primary/35',
-  },
-  {
-    key: 'sun',
-    tone: 'bg-secondary',
-    mark: 'absolute -right-4 top-2 size-12 rounded-badge bg-foreground/15',
-  },
-  {
-    key: 'bloom',
-    tone: 'bg-accent',
-    mark: 'absolute inset-x-2 top-2 h-1/3 rounded-control bg-primary/30',
-  },
-  {
-    key: 'wave',
-    tone: 'bg-primary-soft',
-    mark: 'absolute -left-3 bottom-2 size-10 rounded-badge bg-primary/25',
-  },
-  {
-    key: 'peak',
-    tone: 'bg-muted',
-    mark: 'absolute inset-x-3 top-4 h-2/5 rotate-12 rounded-control bg-foreground/15',
-  },
-] as const;
-
-/**
- * A decorative row of five cover-shaped tiles: theme tokens only, no text or imagery,
- * so it reads as "a shelf" in every theme without inventing or loading cover art.
- */
-function CoverStrip() {
-  return (
-    <div
-      aria-hidden="true"
-      className="my-1.5 flex items-center justify-center gap-2 desktop:justify-start"
-    >
-      {STRIP_TILES.map(({ key, tone, mark }) => (
-        <span
-          key={key}
-          className={cn(
-            'relative aspect-2/3 w-16 shrink-0 overflow-hidden rounded-control edge shadow-sm even:translate-y-2.5 tablet:w-21',
-            tone,
-          )}
-        >
-          <span className={mark} />
-        </span>
-      ))}
-    </div>
   );
 }
 
@@ -261,7 +209,7 @@ function LocalizedLandingPage() {
                 message: `A calm, local-first reader for manga, comics and webtoons. Sign in to sync, or just start reading.`,
               })}
             </p>
-            <CoverStrip />
+            <LandingCoverStrip />
             <Highlights />
           </section>
 

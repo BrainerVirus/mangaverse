@@ -12417,6 +12417,11 @@ msgstr "Courriel"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Envoyez-moi un code par e-mail"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailHint"
 msgstr "Sur invitation uniquement : utilisez l’adresse à laquelle l’invitation a été envoyée."
 
@@ -12429,6 +12434,11 @@ msgstr "Saisissez une adresse e-mail valide, par exemple nom@exemple.com."
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailLimit"
 msgstr "Trop d’e-mails de connexion ont été demandés. Attendez jusqu’à une heure et réessayez."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "vous@exemple.fr"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

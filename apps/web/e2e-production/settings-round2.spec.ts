@@ -350,7 +350,7 @@ test('Given a signed-in non-owner, when Invites is opened directly, then the ser
     { timeout: 20_000 },
   );
   await page.getByLabel('Email', { exact: true }).fill(fakeAddress);
-  await page.getByRole('button', { name: 'Send code', exact: true }).tap();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).tap();
   await page.getByLabel('One-time code').fill('123456');
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await preview.getByRole('button', { name: 'Upload library', exact: true }).tap();
