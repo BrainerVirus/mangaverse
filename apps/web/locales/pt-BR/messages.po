@@ -9253,6 +9253,11 @@ msgid "migration.verifying.live"
 msgstr "Verificando mapeamentos de provedor, capítulos, progresso de leitura e downloads."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.allThemes"
+msgstr "Todos os temas…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 msgid "nav.backup"
@@ -9276,7 +9281,6 @@ msgstr "Paleta de comandos (⌘K)"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.commands"
 msgstr "Comandos"
 
@@ -9284,6 +9288,11 @@ msgstr "Comandos"
 #: app/components/shell/TabletRail.tsx
 msgid "nav.expandNavigation"
 msgstr "Expandir a navegação"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.expandSidebar"
+msgstr "Expandir barra lateral"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
@@ -9296,9 +9305,19 @@ msgid "nav.group.manage"
 msgstr "Gerenciar"
 
 #. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.jumpTo"
+msgstr "Ir para…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {Biblioteca, # atualização nova} other {Biblioteca, # atualizações novas}}"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.localLibrary"
+msgstr "Biblioteca local · funciona offline"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9348,14 +9367,19 @@ msgid "nav.sheet.description"
 msgstr "Todos os destinos no aplicativo."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.current"
+msgstr "Tema: {themeName}, {modeLabel}"
+
+#. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
 msgid "nav.theme.dark"
 msgstr "Modo escuro"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.darkTooltip"
-msgstr "Modo escuro"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.default"
+msgstr "Padrão"
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -9363,20 +9387,14 @@ msgid "nav.theme.light"
 msgstr "Modo claro"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.lightTooltip"
-msgstr "Modo claro"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.system"
+msgstr "Sistema"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.toggleSidebar"
 msgstr "Alternar barra lateral"
-
-#. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.toggleTheme"
-msgstr "Alternar tema"
 
 #. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
@@ -11449,6 +11467,7 @@ msgstr "Todas as configurações"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -11715,7 +11734,8 @@ msgid "settings.nav.support"
 msgstr "Suporte"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
+#: app/components/shell/MobileBottomNav.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/settings/nav-sections.ts
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "settings.nav.theme"
@@ -13217,6 +13237,7 @@ msgid "theme.advanced.appearance"
 msgstr "Aparência do tema"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.dark"
 msgstr "Escuro"
@@ -13312,6 +13333,7 @@ msgid "theme.advanced.json"
 msgstr "JSON"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.light"
 msgstr "Luz"
@@ -13607,6 +13629,7 @@ msgid "theme.gallery.current"
 msgstr "Atual"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.custom"
 msgstr "Tema personalizado"

@@ -9253,6 +9253,11 @@ msgid "migration.verifying.live"
 msgstr "Verifica di associazioni dei provider, capitoli, avanzamento della lettura e download."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.allThemes"
+msgstr "Tutti i temi…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 msgid "nav.backup"
@@ -9276,7 +9281,6 @@ msgstr "Tavolozza dei comandi (⌘K)"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.commands"
 msgstr "Comandi"
 
@@ -9284,6 +9288,11 @@ msgstr "Comandi"
 #: app/components/shell/TabletRail.tsx
 msgid "nav.expandNavigation"
 msgstr "Espandi la navigazione"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.expandSidebar"
+msgstr "Espandi barra laterale"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
@@ -9296,9 +9305,19 @@ msgid "nav.group.manage"
 msgstr "Gestisci"
 
 #. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.jumpTo"
+msgstr "Vai a…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {Biblioteca, # nuova uscita} other {Biblioteca, # nuove uscite}}"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.localLibrary"
+msgstr "Libreria locale · funziona offline"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9348,14 +9367,19 @@ msgid "nav.sheet.description"
 msgstr "Tutte le destinazioni nell’app."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.current"
+msgstr "Tema: {themeName}, {modeLabel}"
+
+#. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
 msgid "nav.theme.dark"
 msgstr "Modalità oscura"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.darkTooltip"
-msgstr "Modalità oscura"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.default"
+msgstr "Predefinito"
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -9363,20 +9387,14 @@ msgid "nav.theme.light"
 msgstr "Modalità luce"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.lightTooltip"
-msgstr "Modalità luce"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.system"
+msgstr "Sistema"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.toggleSidebar"
 msgstr "Attiva/disattiva la barra laterale"
-
-#. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.toggleTheme"
-msgstr "Cambia tema"
 
 #. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
@@ -11449,6 +11467,7 @@ msgstr "Tutte le impostazioni"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -11715,7 +11734,8 @@ msgid "settings.nav.support"
 msgstr "Supporto"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
+#: app/components/shell/MobileBottomNav.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/settings/nav-sections.ts
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "settings.nav.theme"
@@ -13217,6 +13237,7 @@ msgid "theme.advanced.appearance"
 msgstr "Aspetto del tema"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.dark"
 msgstr "Buio"
@@ -13312,6 +13333,7 @@ msgid "theme.advanced.json"
 msgstr "JSON"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.light"
 msgstr "Luce"
@@ -13607,6 +13629,7 @@ msgid "theme.gallery.current"
 msgstr "Corrente"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.custom"
 msgstr "Tema personalizzato"

@@ -63,8 +63,6 @@ async function renderSidebar(expanded: boolean) {
   };
 }
 
-// `buttonVariants` alone is not a button: without the shared base the link loses
-// `inline-flex items-center` and the icon stacks above the label.
 describe('DesktopSidebar nav link classes', () => {
   beforeEach(() => {
     route.pathname = '/library';
@@ -73,33 +71,38 @@ describe('DesktopSidebar nav link classes', () => {
 
   it('lays out the icon and label inline when expanded', async () => {
     const { classesOf, cleanup } = await renderSidebar(true);
-    expect(classesOf('Library')).toContain('inline-flex');
+    expect(classesOf('Library')).toContain('flex');
     expect(classesOf('Library')).toContain('items-center');
-    expect(classesOf('Library')).toContain('justify-start');
+    expect(classesOf('Library')).toContain('min-h-11');
     cleanup();
   });
 
-  it('fills the current route with the sidebar accent and tints the rest on hover', async () => {
+  it('raises the current route as a paper tab and leaves the rest quiet until hover', async () => {
     const { classesOf, cleanup } = await renderSidebar(true);
-    expect(classesOf('Library')).toContain('bg-sidebar-accent');
-    expect(classesOf('Library')).not.toContain('bg-secondary');
-    expect(classesOf('Search')).not.toContain('bg-sidebar-accent ');
-    expect(classesOf('Search')).toContain('hover:bg-sidebar-accent/60');
+    expect(classesOf('Library')).toContain('bg-surface');
+    expect(classesOf('Library')).toContain('shadow-md');
+    expect(classesOf('Search')).not.toMatch(/(^|\s)bg-surface(\s|$)/);
+    expect(classesOf('Search')).toContain('hover:bg-surface/70');
     cleanup();
   });
 
-  it('centres the icon and keeps the row height on the collapsed rail', async () => {
-    const { classesOf, cleanup } = await renderSidebar(false);
-    expect(classesOf('Library')).toContain('inline-flex');
-    expect(classesOf('Library')).toContain('justify-center');
-    expect(classesOf('Library')).toContain('h-10');
+  it('centres the icon seal and keeps a 44px target on the collapsed rail', async () => {
+    const { container, classesOf, cleanup } = await renderSidebar(false);
+    expect(classesOf('Library')).toContain('flex-col');
+    expect(classesOf('Library')).toContain('min-h-11');
+    const icon = container.querySelector('a[aria-label="Library"] [data-nav-icon]');
+    expect(icon?.className).toContain('h-11');
+    expect(icon?.className).toContain('w-12');
     cleanup();
   });
 
-  it('shows the group labels when expanded', async () => {
+  it('shows the group labels and local line when expanded', async () => {
     const { container, cleanup } = await renderSidebar(true);
-    const labels = [...container.querySelectorAll('nav p')].map((node) => node.textContent);
+    const labels = [...container.querySelectorAll('nav p[aria-hidden="true"]')].map(
+      (node) => node.textContent,
+    );
     expect(labels).toEqual(['Browse', 'Manage']);
+    expect(container.querySelector('nav')?.textContent).toContain('Local library · works offline');
     cleanup();
   });
 

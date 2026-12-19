@@ -1982,3 +1982,202 @@
 :root[data-motion="reduce"] [data-slot="theme-pet"] * {
   animation: none !important;
 }
+
+/* App navigation — Ink Spine (App navigation Option A, 2026-12-18).
+   The expanded sidebar is the theme canvas with the canvas texture; the active destination is a
+   raised paper tab with the theme edge, elevation-2, a primary icon seal and a 5px primary spine
+   on the window edge. The desktop collapsed rail and tablet rail share the primary seal. All
+   values come from theme tokens; only the fixed menu swatch previews below carry literal colours
+   from the theme presets (they preview themes that are not active). */
+[data-ink-spine] {
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--texture-canvas);
+  background-size: var(--texture-canvas-size);
+  opacity: 0.9;
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"] > nav {
+  z-index: 1;
+}
+
+[data-ink-spine="sidebar"] [data-nav-item] {
+  transition-property: background-color, color, transform;
+  transition-duration: 140ms, 140ms, 90ms;
+  transition-timing-function: ease;
+}
+
+[data-ink-spine="sidebar"] [data-nav-item]:active {
+  transform: scale(0.98);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"] [data-nav-item][aria-current="page"] {
+  outline: var(--edge-width) solid var(--edge);
+  outline-offset: calc(var(--edge-width) * -1);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"]
+  [data-nav-item][aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 8px;
+  bottom: 8px;
+  width: 5px;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--primary);
+  box-shadow: inset -1px 0 0 var(--edge);
+}
+
+[data-ink-spine="sidebar"] [data-nav-item][aria-current="page"] [data-nav-icon] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  outline: var(--edge-width) solid var(--edge);
+  outline-offset: calc(var(--edge-width) * -1);
+  box-shadow: var(--elevation-1);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"]
+  [data-nav-item][aria-current="page"]
+  [data-nav-icon] {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ink-spine="sidebar"] [data-nav-item] {
+    transition: none;
+  }
+}
+:root[data-motion="reduce"] [data-ink-spine="sidebar"] [data-nav-item] {
+  transition: none;
+}
+
+/* Theme swatches: three overlapping dots (canvas, primary, ink). Live swatches follow the active
+   theme tokens; named menu swatches preview each built-in theme's light tokens. */
+[data-swatch-live],
+[data-theme-swatch] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+[data-swatch-dot] {
+  width: 14px;
+  height: 14px;
+  margin-left: -5px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--swatch-edge, var(--edge));
+  background-color: var(--swatch-bg, var(--background));
+}
+
+[data-swatch-dot]:first-child {
+  margin-left: 0;
+}
+
+[data-swatch-dot]:nth-child(2) {
+  background-color: var(--swatch-primary, var(--primary));
+}
+
+[data-swatch-dot]:nth-child(3) {
+  background-color: var(--swatch-fg, var(--foreground));
+}
+
+[data-theme-swatch="hanko-pop"] {
+  --swatch-bg: #fff6e5;
+  --swatch-primary: #c8261b;
+  --swatch-fg: #121010;
+  --swatch-edge: #121010;
+}
+[data-theme-swatch="sumi-tone"] {
+  --swatch-bg: #f7f1e6;
+  --swatch-primary: #ff5a3c;
+  --swatch-fg: #1d1a17;
+  --swatch-edge: #1d1a17;
+}
+[data-theme-swatch="sumi-glass"] {
+  --swatch-bg: #f4eee4;
+  --swatch-primary: #ff5a3c;
+  --swatch-fg: #1c1916;
+  --swatch-edge: #847a6f;
+}
+[data-theme-swatch="gekiga"] {
+  --swatch-bg: #ecebe7;
+  --swatch-primary: #b0141c;
+  --swatch-fg: #111111;
+  --swatch-edge: #111111;
+}
+[data-theme-swatch="shojo-bloom"] {
+  --swatch-bg: #fff6f9;
+  --swatch-primary: #ff8fb8;
+  --swatch-fg: #3b1d33;
+  --swatch-edge: #a26d8b;
+}
+[data-theme-swatch="neon-yatai"] {
+  --swatch-bg: #f4f2fa;
+  --swatch-primary: #ff3ea5;
+  --swatch-fg: #15122b;
+  --swatch-edge: #7a74a3;
+}
+[data-theme-swatch="mecha-draft"] {
+  --swatch-bg: #eef2f5;
+  --swatch-primary: #ffb21a;
+  --swatch-fg: #0f1a24;
+  --swatch-edge: #5b6b7e;
+}
+
+/* Theme names in the theme menu carry each theme's display face (fallback stacks before the
+   lazy display font for that theme loads). */
+[data-theme-name="hanko-pop"] {
+  font-family: "Dela Gothic One", "Arial Black", Inter, system-ui, sans-serif;
+  font-weight: 400;
+}
+[data-theme-name="sumi-tone"] {
+  font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  font-weight: 600;
+}
+[data-theme-name="sumi-glass"] {
+  font-family:
+    "Cormorant Garamond Variable", "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  font-weight: 500;
+}
+[data-theme-name="gekiga"] {
+  font-family: "Anton", Impact, "Arial Narrow Bold", sans-serif;
+  font-weight: 400;
+}
+[data-theme-name="shojo-bloom"] {
+  font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", ui-rounded, Inter, sans-serif;
+  font-weight: 700;
+}
+[data-theme-name="neon-yatai"] {
+  font-family: "Chakra Petch", Bahnschrift, "DIN Condensed", "Arial Narrow", sans-serif;
+  font-weight: 700;
+}
+[data-theme-name="mecha-draft"] {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+}
+
+/* Ink Spine type hooks: the wordmark face and the section-label eyebrow face, kept as data
+   hooks so the theme tokens (display face, wordmark case/tracking, Mecha mono eyebrow) apply
+   without adding new Tailwind utilities. */
+[data-wordmark] {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-wordmark-tracking, -0.02em);
+  text-transform: var(--font-wordmark-case, none);
+  line-height: 1.05;
+}
+
+[data-nav-group] {
+  font-family: var(--font-eyebrow, var(--font-family-sans));
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+}

@@ -74,3 +74,13 @@ export function isSidebarToggleShortcut(event: KeyboardEvent): boolean {
   if (isShellShortcutEventBlocked(event)) return false;
   return event.key.toLowerCase() === 'b';
 }
+
+/**
+ * Cmd/Ctrl+\ collapses or expands the desktop rail: the same bare primary-modifier
+ * guards as Cmd/Ctrl+B, and the backslash key as either character or physical code.
+ */
+export function isSidebarExpandShortcut(event: KeyboardEvent): boolean {
+  if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return false;
+  if (isShellShortcutEventBlocked(event)) return false;
+  return event.key === '\\' || event.code === 'Backslash';
+}

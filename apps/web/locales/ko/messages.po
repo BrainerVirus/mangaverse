@@ -9253,6 +9253,11 @@ msgid "migration.verifying.live"
 msgstr "제공자 매핑, 챕터, 읽기 진행률, 다운로드를 확인하는 중입니다."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.allThemes"
+msgstr "모든 테마…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 msgid "nav.backup"
@@ -9276,7 +9281,6 @@ msgstr "명령 팔레트(⌘K)"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.commands"
 msgstr "명령"
 
@@ -9284,6 +9288,11 @@ msgstr "명령"
 #: app/components/shell/TabletRail.tsx
 msgid "nav.expandNavigation"
 msgstr "탐색 펼치기"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.expandSidebar"
+msgstr "사이드바 확장"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
@@ -9296,9 +9305,19 @@ msgid "nav.group.manage"
 msgstr "관리"
 
 #. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.jumpTo"
+msgstr "이동…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {라이브러리, 새 업데이트 #개} other {라이브러리, 새 업데이트 #개}}"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.localLibrary"
+msgstr "로컬 라이브러리 · 오프라인에서 작동"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9348,14 +9367,19 @@ msgid "nav.sheet.description"
 msgstr "앱의 모든 목적지."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.current"
+msgstr "테마: {themeName}, {modeLabel}"
+
+#. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
 msgid "nav.theme.dark"
 msgstr "다크 모드"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.darkTooltip"
-msgstr "다크 모드"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.default"
+msgstr "기본"
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -9363,20 +9387,14 @@ msgid "nav.theme.light"
 msgstr "라이트 모드"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.lightTooltip"
-msgstr "라이트 모드"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.system"
+msgstr "시스템"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.toggleSidebar"
 msgstr "사이드바 전환"
-
-#. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.toggleTheme"
-msgstr "테마 전환"
 
 #. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
@@ -11449,6 +11467,7 @@ msgstr "모든 설정"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -11715,7 +11734,8 @@ msgid "settings.nav.support"
 msgstr "지원"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
+#: app/components/shell/MobileBottomNav.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/settings/nav-sections.ts
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "settings.nav.theme"
@@ -13217,6 +13237,7 @@ msgid "theme.advanced.appearance"
 msgstr "테마 모양"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.dark"
 msgstr "어둡게"
@@ -13312,6 +13333,7 @@ msgid "theme.advanced.json"
 msgstr "JSON"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.light"
 msgstr "밝게"
@@ -13607,6 +13629,7 @@ msgid "theme.gallery.current"
 msgstr "현재"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.custom"
 msgstr "사용자 지정 테마"

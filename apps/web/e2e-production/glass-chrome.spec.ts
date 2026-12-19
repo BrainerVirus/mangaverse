@@ -123,7 +123,13 @@ function contrastRatio(a: Rgb, b: Rgb): number {
 async function useDarkTheme(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 700 });
   if (!(await page.locator('html').evaluate((element) => element.classList.contains('dark')))) {
-    await page.getByRole('button', { name: 'Toggle theme' }).click();
+    const themeRow = page.getByRole('button', { name: /^Theme: / });
+    await themeRow.click();
+    const themeMenu = page.getByRole('dialog', { name: 'Theme' });
+    await expect(themeMenu).toBeVisible();
+    await themeMenu.getByRole('radio', { name: 'Dark' }).click();
+    await page.keyboard.press('Escape');
+    await expect(themeMenu).toBeHidden();
   }
   await expect(page.locator('html')).toHaveClass(/dark/);
   await page.setViewportSize(PHONE);

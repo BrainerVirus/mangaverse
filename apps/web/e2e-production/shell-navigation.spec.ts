@@ -93,7 +93,7 @@ test('Given the collapsed rail, When a rail link takes keyboard focus, Then its 
   // The rail animates its width; measure once it has settled.
   await expect
     .poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width))
-    .toBeLessThanOrEqual(60);
+    .toBeLessThanOrEqual(80);
   await expect(sidebar.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 

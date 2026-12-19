@@ -2,6 +2,7 @@ import { hotkey, useHotkey } from '../../lib/hotkeys/index.js';
 import {
   isModalDialogOpen,
   isShellShortcutContextBlocked,
+  isSidebarExpandShortcut,
   isSidebarToggleShortcut,
 } from '../../lib/shell-shortcuts.js';
 import { useCommandPaletteStore } from '../../stores/useCommandPaletteStore.js';
@@ -17,10 +18,26 @@ const SIDEBAR_TOGGLE_HOTKEY = hotkey({
   alternates: ['Meta+B', 'Control+B', 'Control+Meta+B'],
 });
 
+/** Cmd/Ctrl+\ collapses or expands the desktop rail (Ink Spine frame 3). */
+const SIDEBAR_EXPAND_HOTKEY = hotkey({
+  default: 'Mod+\\',
+  alternates: ['Meta+\\', 'Control+\\', 'Control+Meta+\\'],
+});
+
+function shortcutContextBlocked(event: KeyboardEvent): boolean {
+  return isShellShortcutContextBlocked({
+    paletteOpen: useCommandPaletteStore.getState().isOpen,
+    navSheetOpen: useLayoutStore.getState().navSheetOpen,
+    modalOpen: isModalDialogOpen(),
+    target: event.target,
+  });
+}
+
 /**
- * The shell's Cmd/Ctrl+B sidebar shortcut, owned by TanStack Hotkeys.
+ * The shell's Cmd/Ctrl+B sidebar shortcut and Cmd/Ctrl+\ collapsed-rail shortcut,
+ * owned by TanStack Hotkeys.
  *
- * The callback repeats the pure shell-shortcut guards before acting so the
+ * Each callback repeats the pure shell-shortcut guards before acting so the
  * binding preserves #698 exactly: bare Meta/Ctrl chords only, no repeat, IME,
  * composition or already-prevented events, and never while a field, palette,
  * nav sheet or modal dialog/alertdialog owns the keyboard. TanStack's
@@ -33,23 +50,34 @@ const SIDEBAR_TOGGLE_HOTKEY = hotkey({
  */
 export function useSidebarToggleHotkey(): void {
   const toggleSidebar = useLayoutStore((state) => state.toggleSidebar);
+  const toggleSidebarExpand = useLayoutStore((state) => state.toggleSidebarExpand);
 
   useHotkey(
     SIDEBAR_TOGGLE_HOTKEY,
     (event) => {
       if (!isSidebarToggleShortcut(event)) return;
-      if (
-        isShellShortcutContextBlocked({
-          paletteOpen: useCommandPaletteStore.getState().isOpen,
-          navSheetOpen: useLayoutStore.getState().navSheetOpen,
-          modalOpen: isModalDialogOpen(),
-          target: event.target,
-        })
-      ) {
+      if (shortcutContextBlocked(event)) {
         return;
       }
       event.preventDefault();
       toggleSidebar();
+    },
+    {
+      preventDefault: false,
+      stopPropagation: false,
+      requireReset: true,
+    },
+  );
+
+  useHotkey(
+    SIDEBAR_EXPAND_HOTKEY,
+    (event) => {
+      if (!isSidebarExpandShortcut(event)) return;
+      if (shortcutContextBlocked(event)) {
+        return;
+      }
+      event.preventDefault();
+      toggleSidebarExpand();
     },
     {
       preventDefault: false,

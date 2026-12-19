@@ -238,7 +238,7 @@ test('Given the command palette, When it opens from the shortcut and the button,
   await expect(palette).toBeHidden();
 
   // The sidebar button path returns focus to the button that opened it.
-  const opener = page.getByRole('button', { name: 'Open command palette' });
+  const opener = page.getByRole('button', { name: /Jump to/ });
   await opener.click();
   await expect(page.getByLabel('Search commands')).toBeFocused();
   await page.keyboard.press('Escape');

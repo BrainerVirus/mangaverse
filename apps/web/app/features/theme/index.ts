@@ -50,6 +50,7 @@ export {
   DEFAULT_THEME_PET,
   getThemePreset,
   isThemePresetId,
+  MANGA_THEME_IDS,
   resolveThemeCoverGlow,
   resolveThemeDisplayFont,
   resolveThemePresetPet,
