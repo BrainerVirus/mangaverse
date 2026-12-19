@@ -36,8 +36,8 @@ test('Given the phone languages step, When Only these languages is chosen and a 
   page,
 }) => {
   await openLanguagesStep(page);
-  await expect(page.getByRole('heading', { name: 'Language and content' })).toBeVisible();
-
+  // The onboarding Languages step is flat (book Option A): no "Language and content" card.
+  await expect(page.getByRole('heading', { name: 'Language and content' })).toHaveCount(0);
   await page.getByRole('radio', { name: /All languages/ }).click();
   expect(
     await page.getByRole('radio', { name: /All languages/ }).getAttribute('aria-checked'),

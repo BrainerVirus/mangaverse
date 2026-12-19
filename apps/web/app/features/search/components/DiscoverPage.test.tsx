@@ -251,7 +251,7 @@ describe('Discover page composition', () => {
     const { container } = renderPage({ data: undefined, isLoading: true });
     const loading = container.querySelector('[data-discover-loading]');
     const grids = loading?.querySelectorAll('[data-testid="discover-grid-skeleton"]') ?? [];
-    expect(grids).toHaveLength(3);
+    expect(grids).toHaveLength(5);
     for (const grid of grids) {
       expect(grid.children).toHaveLength(DISCOVER_PREVIEW_SIZE);
     }

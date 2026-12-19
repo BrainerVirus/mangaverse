@@ -100,6 +100,7 @@ function paintThemeOnRoot(
     appearance,
     background: cssVariables['--background'],
     foreground: cssVariables['--foreground'],
+    edgeWidth: materialVariables['--edge-width'],
   });
 
   // The desktop's overlay controls sit on the title bar, which paints the sidebar's chrome colours.

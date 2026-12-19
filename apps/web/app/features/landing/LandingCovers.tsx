@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { cn } from '@app/design-system';
 
 /**
  * The landing's illustrated cover strip (DESIGN.md §7.5, book Option A): five 2:3 covers
@@ -170,13 +170,64 @@ function SunArt() {
   );
 }
 
-const COVERS: readonly { readonly key: string; readonly art: ReactNode }[] = [
+const COVERS = [
   { key: 'blade', art: <BladeArt /> },
   { key: 'moon', art: <MoonArt /> },
   { key: 'burst', art: <BurstArt /> },
   { key: 'wave', art: <WaveArt /> },
   { key: 'sun', art: <SunArt /> },
-];
+] as const;
+
+type LandingCoverKey = (typeof COVERS)[number]['key'];
+
+/**
+ * One illustrated cover, sized by its parent (`className` sets width, rotation and position).
+ * The landing strip and the onboarding Welcome fan share this art, so both stay in step.
+ * Decorative: render it inside an `aria-hidden` container.
+ */
+export function LandingCover({
+  cover,
+  className,
+  volume,
+}: {
+  readonly cover: LandingCoverKey;
+  readonly className?: string;
+  readonly volume?: number;
+}) {
+  const art = COVERS.find((entry) => entry.key === cover)?.art ?? null;
+  return (
+    <span
+      className={cn(
+        'relative isolate block aspect-2/3 overflow-hidden rounded-control edge bg-muted shadow-sm',
+        className,
+      )}
+    >
+      <svg
+        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+        preserveAspectRatio="xMidYMid slice"
+        className="absolute inset-0 size-full"
+        focusable="false"
+      >
+        {art}
+        {volume === undefined ? null : (
+          <text
+            x="7"
+            y="15"
+            fontWeight="800"
+            fontSize="9"
+            fill="var(--art-blade-paper)"
+            stroke="var(--art-blade-ink)"
+            strokeWidth="2"
+            paintOrder="stroke"
+          >
+            VOL. {volume}
+          </text>
+        )}
+      </svg>
+      <span className="texture-cover absolute inset-0 opacity-90" />
+    </span>
+  );
+}
 
 export function LandingCoverStrip() {
   return (
@@ -184,21 +235,12 @@ export function LandingCoverStrip() {
       aria-hidden="true"
       className="my-1.5 flex items-center justify-center gap-2 desktop:justify-start"
     >
-      {COVERS.map(({ key, art }) => (
-        <span
+      {COVERS.map(({ key }) => (
+        <LandingCover
           key={key}
-          className="relative isolate aspect-2/3 w-16 shrink-0 overflow-hidden rounded-control edge bg-muted shadow-sm even:translate-y-2.5 tablet:w-21"
-        >
-          <svg
-            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-            preserveAspectRatio="xMidYMid slice"
-            className="absolute inset-0 size-full"
-            focusable="false"
-          >
-            {art}
-          </svg>
-          <span className="texture-cover absolute inset-0 opacity-90" />
-        </span>
+          cover={key}
+          className="w-16 shrink-0 even:translate-y-2.5 tablet:w-21"
+        />
       ))}
     </div>
   );

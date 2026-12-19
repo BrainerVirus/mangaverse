@@ -96,11 +96,15 @@ must meet the web policy. See the [feature audit and production test coverage](b
 - User launches the app for the first time.
 - App explains local-first storage, extension safety, content responsibility, and optional cloud sync later.
 - User chooses theme, reading defaults, language/content preferences, and initial source setup.
+- Reading starts with automatic per-title mode detection and includes the keep-screen-awake
+  preference. Ready summarizes the choices and illustrates the selected tap direction.
 - Onboarding is skippable; every choice stays editable later in Settings (there is no replay).
 
 ### Landing & Sign-In
 
 - A web visitor lands on a top-aligned hero with one action card; the hero never moves when the sign-in step, error, keyboard or viewport changes.
+- A failed sign-in service request offers a retry without clearing the address. Rejected codes
+  keep every slot visibly invalid, including filled slots.
 - On the invite-only hosted web build the card opens directly into focused sign-in: email → neutral 6-digit email code (paste/autofill, Enter, invalid state, resend, use a different email), with no public sign-up and no dead local-reading button.
 - Local-first builds keep "Start reading locally" available and offer invited sign-in only as an option; a build without sync explains itself instead of showing a dead sign-in form.
 - The first sign-in preview shows what will upload to the account and offers explicit choices (keep local only, upload library, or for another account keep unsynced / remove local data), with a wrapping footer at every width.
@@ -332,7 +336,7 @@ Settings must affect search, browse, recommendations, updates, library refresh, 
 - A provider's declared languages narrow an explicit list; a list with no overlap shows a typed no-match with the available choices instead of broadening the request.
 - Chapter lists filter by the effective choice, matching a base tag to its script/region variants (`pt` covers `pt-BR`, `pt-BR` covers only itself). A bookmarked chapter or download stays addressable after the choice changes.
 - Existing saved language lists are read as the `only` choice they meant, canonicalized and in order; the new field is the only one written afterwards.
-- Settings → App edits the app choice with the same picker as first-run setup (All / Only cards and a searchable multi-select with chips, a 32-language cap and inline validation); a mode switch saves at once, chip edits save when the combobox closes or the field is left, and an empty `only` list is never saved. Search shares the same language list.
+- Settings → App edits the app choice with the same picker as first-run setup (All / Only cards and a searchable multi-select with chips, a 32-language cap and inline validation); onboarding's Languages step shows each language's native name beside its localized name, the option list has a match-count header while filtering, and removing a chip names the localized language; a mode switch saves at once, chip edits save when the combobox closes or the field is left, and an empty `only` list is never saved. Search shares the same language list.
 
 ### Theme appearance and pet
 
@@ -575,7 +579,8 @@ column count (16 titles) and render the auto-fill browse grid (148px phone / 168
 minimum tracks: 2 columns at 390, 3 at 834, 6 at 1440), clamped to exactly two rows of real
 `MangaCardSkeleton` cards so loading and loaded geometry match; provider and section titles are
 real, skeletons are decorative, one polite loading status names the provider, and all-sections
-failure is one page-level ErrorState.
+failure is one page-level ErrorState. A short, nonempty result keeps the two-row reservation so
+later sections stay in place.
 
 ### Desktop
 

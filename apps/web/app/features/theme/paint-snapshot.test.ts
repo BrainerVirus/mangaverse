@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { applyThemeToRoot, buildThemeCssVariables } from './apply-theme.js';
+import { resolveThemeDefinitionForSettings } from './apply-theme.js';
+import { buildThemeMaterialVariables } from './material.js';
 import {
   THEME_PAINT_SNAPSHOT_KEY,
   serializeThemePaintSnapshot,
@@ -55,6 +57,12 @@ describe('writeThemePaintSnapshot', () => {
     await writeThemePaintSnapshot(sakura);
 
     expect(stored()).toBe('light|#fff5f7|#3b1f2b');
+  });
+
+  it('stores the saved theme edge width so borders keep their first-paint size', async () => {
+    await writeThemePaintSnapshot({ ...sakura, edgeWidth: '1.5px' });
+
+    expect(stored()).toBe('light|#fff5f7|#3b1f2b|1.5px');
   });
 
   it('does not reject when the write is refused', async () => {
@@ -132,11 +140,24 @@ describe('public/theme-boot.js', () => {
     ['a missing field', 'dark|#000'],
     ['an empty colour', 'dark||#fff'],
     ['an extra field', 'dark|#000|#fff|#123'],
+    ['an unsafe edge width', 'dark|#000|#fff|calc(1px)'],
+    ['an edge width with no unit', 'dark|#000|#fff|2'],
   ])('touches nothing for %s', async (_label, raw) => {
     const { root } = await runAgainstFakes(raw);
 
     expect(root.dark).toEqual([]);
     expect(root.properties).toEqual({});
+  });
+
+  it('applies the saved theme edge width before hydration', async () => {
+    const { root } = await runAgainstFakes('dark|#000|#fff|1.5px');
+
+    expect(root.dark).toEqual([true]);
+    expect(root.properties).toEqual({
+      '--background': '#000',
+      '--foreground': '#fff',
+      '--edge-width': '1.5px',
+    });
   });
 
   it('paints the real document from storage before any render', async () => {
@@ -180,10 +201,14 @@ describe('public/theme-boot.js', () => {
 describe('public/theme-boot.js display font preload', () => {
   const MAP = JSON.stringify({ 'hanko-pop': '/assets/dela.woff2', gekiga: '/assets/anton.woff2' });
 
-  function runPreload(themeId: string | null, manifest: string | null): HTMLLinkElement[] {
+  function runPreload(
+    themeId: string | null,
+    manifest: string | null,
+    root = document.createElement('html'),
+  ): HTMLLinkElement[] {
     const links: HTMLLinkElement[] = [];
     const fakeDocument = {
-      documentElement: { classList: { toggle: () => 0 }, style: { setProperty: () => undefined } },
+      documentElement: root,
       getElementById: (id: string) =>
         id === 'display-font-preloads' && manifest !== null ? { textContent: manifest } : null,
       createElement: () => ({}) as HTMLLinkElement,
@@ -194,6 +219,16 @@ describe('public/theme-boot.js display font preload', () => {
     new Function('document', 'localStorage', BOOT_SCRIPT)(fakeDocument, fakeStorage);
     return links;
   }
+
+  it('applies the saved display face and optical scale synchronously before hydration', async () => {
+    const { DISPLAY_FONT_PRELOADS } = await import('../../lib/display-font-preloads.js');
+    const root = document.createElement('html');
+    const links = runPreload('neon-yatai', JSON.stringify(DISPLAY_FONT_PRELOADS), root);
+    expect(root.dataset.displayFont).toBe('chakra-petch');
+    expect(root.style.getPropertyValue('--font-display')).toContain('Chakra Petch');
+    expect(root.style.getPropertyValue('--font-display-scale')).toBe('1.2');
+    expect(links).toHaveLength(1);
+  });
 
   it('preloads the saved theme face as a same-origin font', async () => {
     const links = runPreload('gekiga', MAP);
@@ -240,11 +275,17 @@ describe('applyThemeToRoot snapshot', () => {
     await flushSnapshotWrite();
 
     const variables = buildThemeCssVariables(settings);
+    const appearance = resolveThemeAppearance(settings);
+    const material = buildThemeMaterialVariables(
+      resolveThemeDefinitionForSettings(settings),
+      appearance,
+    );
     expect(stored()).toBe(
       serializeThemePaintSnapshot({
-        appearance: resolveThemeAppearance(settings),
+        appearance,
         background: variables['--background'],
         foreground: variables['--foreground'],
+        edgeWidth: material['--edge-width'],
       }),
     );
   });

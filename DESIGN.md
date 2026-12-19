@@ -206,8 +206,14 @@ Only the active theme's fontsource CSS is lazily imported (`loadDisplayFont`, mo
 (`document.fonts.load`, 2.5s cap) so the fetch starts with the CSS rather than at first use. The
 saved theme's loader starts when the theme provider module evaluates, not after hydration, and
 `public/theme-boot.js` preloads that theme's latin file from the head (a JSON map the root head
-embeds: local hashed assets, the same in the web and Electron shells, no external URL), so the
-face is ready before the shell paints its first heading. A face that swaps in under painted text
+embeds: local hashed assets, the same in the web and Electron shells, no external URL). The base
+stylesheet also declares each display face's latin `@font-face`, so the preloaded file can back the
+first paint instead of waiting for the lazy CSS chunk; the browser still fetches a family only when
+the active theme uses it. The same manifest supplies the family, weight, tracking and scale
+synchronously, before hydration, and `theme-boot.js` applies the saved theme's edge width from the
+paint snapshot alongside the canvas, so bordered controls, cards and badges keep their first-frame
+size through hydration. The stacked landing also reserves headline space so a late face does not
+push the action card down. A face that swaps in under painted text
 re-wraps and moves it, and loading-shell asserts zero layout shift across the tour; the shell's
 rule is therefore "ready before paint", not a metric-matched fallback (a `size-adjust` face cannot
 match per-glyph widths, and measured zero shift under 4x CPU throttle made it unnecessary). The
@@ -490,7 +496,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   heading while its grid shows the loading cards); skeletons are `aria-hidden`; one polite
   "Loading Discover from …" status per page, suppressed while the in-context offline note is the
   page's live region; the pulse is opacity only (1.6s), static under reduced motion. Previews ask
-  for two rows at the widest column count (16 titles).
+  for two rows at the widest column count (16 titles). Reserve both equal-height rows even
+  for a single result, and the same minimum Spotlight height while loading and loaded. Before
+  provider metadata arrives reserve the five default rails, then use the provider's section list.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 
@@ -526,8 +534,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **OTPInput** uses a container query: the root is a `@container` and `w-full`, each group is an
   equal-column grid (`auto-cols-fr`) with `gap-1 @xs:gap-1.5 @sm:gap-2`, and every slot is fluid
   (`aspect-5/6 max-h-16 min-w-0`, type `text-lg @xs:text-xl @sm:text-2xl`); six slots share one row
-  and never wrap even inside a narrow (~280px) card. Rejected codes mark every slot
-  `border-destructive` with `aria-invalid`.
+  and never wrap even inside a narrow (~280px) card. Rejected codes mark every slot destructive
+  with `aria-invalid`, overriding the filled, active and complete slot borders so a typed code
+  stays visibly wrong.
 - **Badge** adds `soft` (`bg-primary-soft`, transparent edge, foreground text) for quiet preview
   labels such as the landing's "Invite-only preview".
 - **ActionBar** adds `reserveNav` (default true); chromeless layouts pass `false` to drop the phone
@@ -538,23 +547,34 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Popup presence** (Select, Combobox, Menu, Popover): ~120ms open / ~80ms exit, opacity + small
   side-aware translate from the trigger edge, no zoom/blur/filter/shadow animation, anchored
   positions, reduced motion instant; popup state stays local (opening never re-renders the parent).
+- **Onboarding (Option A, Focused Flow):** a textured header band, step eyebrow and persistent
+  actions frame the six steps. Welcome pairs a static volume fan with the active pet. Appearance
+  uses compact light-paper samples with a primary Read chip, a display-face label and a separate
+  selection check. Reading shows Auto and three page diagrams; Ready shows a non-interactive phone
+  diagram and label/value summary. Languages is a flat step: content-language options and chips
+  show each language's native name beside its localized name, and the searchable list has a
+  "Matches for …" count header (a removal button keeps the localized name). Leave scroll space
+  for the action bar and safe area.
 - **Landing & sign-in (Option A, Hero + Action Card):** top-aligned and never vertically centred,
   so the hero stays put through email/code/error/resize/keyboard changes. The theme's hero texture
   is a decorative top band (max 300px, faded before text), the wordmark seal and `type-display-xl`
   promise lead, the decorative cover strip is five illustrated inline-SVG covers (blade, moon, burst,
   wave and sun, each with its title; fixed `--art-*` palette, the blade stripe and burst taking the
   theme primary, the theme's `texture-cover` halftone over all five, `aria-hidden`), and the three
-  highlight lines show from the desktop class. One action `Card` (~440px beside the hero at desktop, stacked and centred at
+  highlight lines show from the desktop class. The head boot applies the saved display face and
+  edge width before the first frame, and the phone/tablet headline reserves two lines, so the
+  hero, cover strip and action card hold still through hydration and the font swap. One action `Card` (~440px beside the hero at desktop, stacked and centred at
   tablet/phone) holds every state: the hosted web gate opens straight into `SignInGate` (no dead
   local-reading button); local-first builds show local reading + invited sign-in and a Continue
   without an account escape hatch with Back to welcome; a sync-unconfigured build explains itself
   without a dead sign-in. Email step: Email `Input` (`type=email`, `inputMode=email`,
   `enterKeyHint=send`, focused only when the visitor opens the panel), inline format `FieldError`,
-  compact destructive `Alert` for server failures, full-width `lg` primary ("Email me a code" /
+  titled destructive `Alert` and a retry icon with “Try again” on service failure, full-width `lg` primary ("Email me a code" /
   "Sending…", `aria-busy`; it stays full-colour at rest and an empty or malformed submit shows
   the inline error rather than a disabled button). The gate's email field is 44px (`h-11`) with a
   leading Mail icon and the `you@example.com` placeholder; Settings keeps "Send code". Code step: step heading + neutral `<output>`, labelled six-slot OTP
-  (`autoFocus` moved by step entry via ref) with invalid state and linked error, helper "It expires
+  (`autoFocus` moved by step entry via ref) with destructive borders overriding filled, active and
+  complete states and a linked error, helper "It expires
   in 10 minutes.", full-width `lg` Verify first, then a `@container` recovery row (secondary Use a
   different email + ghost Resend code, two-up from `@sm` and stacked on phones); paste/full commit
   submits once through the single-flight guard, Enter submits, and focusing returns to a selected

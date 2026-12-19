@@ -548,6 +548,7 @@ describe('ThemeProvider stored settings', () => {
       appearance: 'light',
       background: customDefinition.light.seeds.background,
       foreground: customDefinition.light.seeds.foreground,
+      edgeWidth: '1px',
     });
 
     function renderWithPendingDefinitions() {
@@ -635,6 +636,7 @@ describe('ThemeProvider stored settings', () => {
             appearance: 'light',
             background: fallback['--background'],
             foreground: fallback['--foreground'],
+            edgeWidth: '3px',
           }),
         );
       });
@@ -680,6 +682,7 @@ describe('ThemeProvider stored settings', () => {
             appearance: 'light',
             background: fallback['--background'],
             foreground: fallback['--foreground'],
+            edgeWidth: '3px',
           }),
         );
       });

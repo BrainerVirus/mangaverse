@@ -35,6 +35,35 @@ function gateCodeProps(overrides: Partial<React.ComponentProps<typeof SignInForm
   return baseProps({ variant: 'gate', codeSent: true, ...overrides });
 }
 
+describe('SignInForm gate service failure', () => {
+  it.each([
+    'Could not send a code (HTTP 503).',
+    'Could not reach the sync service. Check your connection.',
+  ])('titles the alert and turns the primary into Try again for "%s"', (error) => {
+    render(<SignInForm {...baseProps({ variant: 'gate', error })} />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent("Couldn't reach the sign-in service");
+    expect(alert).toHaveTextContent('Check your connection, then try again. Nothing was sent.');
+    expect(alert).not.toHaveTextContent('HTTP');
+    expect(alert).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Email me a code' })).toBeNull();
+  });
+
+  it('keeps rate-limit failures untitled with the usual primary', () => {
+    render(
+      <SignInForm
+        {...baseProps({
+          variant: 'gate',
+          error: 'Too many attempts. Wait a moment and try again.',
+        })}
+      />,
+    );
+    expect(screen.getByRole('alert')).not.toHaveTextContent("Couldn't reach");
+    expect(screen.getByRole('button', { name: 'Email me a code' })).toBeVisible();
+  });
+});
+
 describe('SignInForm email step', () => {
   it('states that sign-up is not available and sends a code for the trimmed email', () => {
     const onRequestCode = vi.fn<RequestCode>();
@@ -151,7 +180,7 @@ describe('SignInForm email step', () => {
       />,
     );
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Could not reach the sync service. Check your connection.');
+    expect(alert).toHaveTextContent("Couldn't reach the sign-in service");
     expect(alert).toHaveFocus();
     expect(screen.getByLabelText('Email')).toHaveAttribute(
       'aria-describedby',
@@ -338,7 +367,12 @@ describe('SignInForm code step', () => {
     const input = screen.getByLabelText('One-time code');
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAttribute('aria-describedby', `sync-otp-help ${alert.id}`);
-    for (const slot of slots(container)) expect(slot).toHaveClass('border-destructive');
+    for (const slot of slots(container)) {
+      expect(slot).toHaveClass('border-destructive');
+      // Filled/active/complete slot styles carry more specificity; each is overridden.
+      expect(slot).toHaveClass('data-filled:border-destructive');
+      expect(slot).toHaveClass('group-data-complete/otp:border-destructive');
+    }
   });
 
   it('disables the code field while a request is in flight', () => {

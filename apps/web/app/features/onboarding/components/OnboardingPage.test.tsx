@@ -89,6 +89,9 @@ describe('OnboardingPage', () => {
     expect(pet).toHaveAttribute('data-scene', 'welcome');
     expect(pet).toHaveAttribute('aria-hidden', 'true');
     expect(pet).toHaveAttribute('data-motion', 'still');
+    expect(
+      document.querySelectorAll('[data-onboarding-pet="welcome"] svg[viewBox="0 0 100 150"]'),
+    ).toHaveLength(3);
 
     expect(
       screen.getByText('Skip anytime — every choice stays editable in Settings.'),
@@ -264,7 +267,24 @@ describe('OnboardingPage', () => {
   });
 
   describe('Reading defaults', () => {
-    it('shows the three mode cards with diagrams and the Page fit select', async () => {
+    it('defaults to per-title detection and saves the screen-awake choice', async () => {
+      const user = userEvent.setup();
+      const onReaderSettingsChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+      render(
+        <OnboardingPage
+          {...baseProps}
+          state={stateAt('reading')}
+          onReaderSettingsChange={onReaderSettingsChange}
+        />,
+      );
+      expect(screen.getByRole('radio', { name: /^Auto\s*Detect per title/ })).toBeChecked();
+      await user.click(screen.getByRole('switch', { name: 'Keep screen awake' }));
+      expect(onReaderSettingsChange).toHaveBeenCalledWith({
+        keepScreenOn: !getDefaultReaderSettings().keepScreenOn,
+      });
+    });
+
+    it('shows the four mode cards with diagrams and the Page fit select', async () => {
       const user = userEvent.setup();
       const onReaderSettingsChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
       render(
@@ -381,6 +401,31 @@ describe('OnboardingPage', () => {
         "“klingonzz” isn't a valid language code. Pick one from the list.",
       );
       expect(screen.getByRole('button', { name: 'Remove English' })).toBeInTheDocument();
+    });
+
+    it('shows the native and localized names and a matches header while filtering', async () => {
+      const user = userEvent.setup();
+      const { onAppSettingsChange } = renderLanguages({
+        ...getDefaultAppSettings(),
+        contentLanguages: { kind: 'only', tags: ['en'] },
+      });
+
+      const input = screen.getByRole('combobox', { name: 'Add a language' });
+      await user.click(input);
+      await user.keyboard('Japanese');
+      const option = await screen.findByRole('option', { name: /日本語 Japanese/ });
+      expect(option).toHaveTextContent('日本語 Japanese');
+      expect(await screen.findByText(/Matches for “Japanese” · \d+ of \d+/)).toBeInTheDocument();
+      await user.click(option);
+      expect(screen.getByRole('button', { name: 'Remove Japanese' })).toBeInTheDocument();
+      // The chip shows the native name beside the localized one, while removal stays English.
+      expect(
+        screen.getByRole('button', { name: 'Remove Japanese' }).parentElement,
+      ).toHaveTextContent('日本語 Japanese');
+      await user.click(screen.getByRole('heading', { level: 1 }));
+      expect(onAppSettingsChange).toHaveBeenCalledWith(
+        expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja'] } }),
+      );
     });
 
     it('caps the selection at 32 languages', () => {
