@@ -6,6 +6,7 @@
 import anton from '@fontsource/anton/files/anton-latin-400-normal.woff2?url';
 import chakraPetch from '@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2?url';
 import cormorantGaramond from '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2?url';
+import jetbrainsMono from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import delaGothicOne from '@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2?url';
 import shipporiMincho from '@fontsource/shippori-mincho/files/shippori-mincho-latin-600-normal.woff2?url';
 import zenMaruGothic from '@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-700-normal.woff2?url';
@@ -17,6 +18,7 @@ export const DISPLAY_FONT_PRELOADS: Readonly<Record<string, string>> = {
   gekiga: anton,
   'shojo-bloom': zenMaruGothic,
   'neon-yatai': chakraPetch,
+  'mecha-draft': jetbrainsMono,
 };
 
 /** The element id `theme-boot.js` reads the map from. */

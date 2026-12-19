@@ -47,7 +47,7 @@ const DISPLAY_FONT_FACES: Readonly<
   anton: [{ family: 'Anton', weight: 400 }],
   'zen-maru-gothic': [{ family: 'Zen Maru Gothic', weight: 700 }],
   'chakra-petch': [{ family: 'Chakra Petch', weight: 700 }],
-  'jetbrains-mono': [],
+  'jetbrains-mono': [{ family: 'JetBrains Mono', weight: 700 }],
 };
 
 /** Upper bound on waiting for a face: a slow or failed fetch must never hold the app. */
