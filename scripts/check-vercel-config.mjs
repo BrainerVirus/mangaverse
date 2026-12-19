@@ -136,12 +136,17 @@ export function vercelConfigDefects(config, text, expectedHeaders) {
 export function pipelineDefects({
   rootScripts,
   nodeEngine,
+  packageType,
   viteConfig,
   webScripts,
   stagingWorkflow,
   vercelIgnore,
 }) {
   const defects = [];
+  if (packageType !== "module")
+    defects.push(
+      'package.json "type" must be "module": Vercel transpiles api/*.ts as ESM and Node would load the .js function files as CommonJS',
+    );
   const build = rootScripts["build:vercel"] ?? "";
   const deps = build.indexOf("turbo run build --filter='@app/web^...'");
   const shell = build.indexOf("@app/web run build:vercel-static");
@@ -172,7 +177,10 @@ export function pipelineDefects({
   else if (staticStep !== -1 && depsStep > staticStep)
     defects.push("web-staging.yml must build the workspace dependencies before the static build");
   if (!/^\.vercel$/m.test(vercelIgnore)) defects.push(".vercelignore must exclude .vercel");
-  if (!/VERCEL:\s*["']?1["']?/.test(stagingWorkflow) || !/check-vercel-config\.mjs\s+--output/.test(stagingWorkflow))
+  if (
+    !/VERCEL:\s*["']?1["']?/.test(stagingWorkflow) ||
+    !/check-vercel-config\.mjs\s+--output/.test(stagingWorkflow)
+  )
     defects.push(
       "web-staging.yml must rebuild with VERCEL=1 and check the Vercel output (Nitro preset regression)",
     );
@@ -225,6 +233,7 @@ export async function collectDefects(output) {
     ...pipelineDefects({
       rootScripts: root.scripts,
       nodeEngine: root.engines?.node,
+      packageType: root.type,
       webScripts: readJson(join(repoRoot, "apps/web/package.json")).scripts,
       viteConfig: readFileSync(join(repoRoot, "apps/web/vite.config.ts"), "utf8"),
       stagingWorkflow: readFileSync(join(repoRoot, ".github/workflows/web-staging.yml"), "utf8"),
