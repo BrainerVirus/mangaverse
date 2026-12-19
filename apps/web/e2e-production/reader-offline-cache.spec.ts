@@ -83,16 +83,16 @@ test('Given a partially cached chapter, When reopened offline, Then the missing 
   const note = page.getByTestId('reader-offline-note');
   await expect(note).toBeVisible({ timeout: 20_000 });
   await expect(note).toHaveText('Offline: pages 3 and 5 are not saved locally.');
-  // Split Plates: one chrome plate and the note's own stage surface.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(2);
+  // Split Plates: the two chrome plates and the note's own stage surface.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(3);
 
   await showReaderControls(page);
   const rail = page.getByRole('slider', { name: 'Page slider' });
   const railBox = await settledBox(rail);
   await page.mouse.move(railBox.x + railBox.width / 2, railBox.y + railBox.height / 2);
   await expect(page.getByTestId('reader-rail-preview')).toBeVisible();
-  // The chrome and note plates plus the preview's stage surface.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(3);
+  // The two chrome plates, the note and the preview's stage surface.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
 
   await showReaderControls(page);
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -101,10 +101,10 @@ test('Given a partially cached chapter, When reopened offline, Then the missing 
   // O4: the settings sheet is stage glass now, not thick app glass.
   await expect(dialog.locator('[data-glass-tier="stage"]')).toBeVisible();
   // The preview leaves as the pointer moves; the sheet replaces it on the stage tier.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(3);
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
   expect(
     await page.locator('[data-glass-tier]:not([data-glass-tier="thin"]), .glass-scrim').count(),
-  ).toBe(4);
+  ).toBe(5);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
