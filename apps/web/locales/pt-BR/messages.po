@@ -11545,19 +11545,16 @@ msgid "settings.contentLanguagesHelp"
 msgstr "Quais traduções de capítulo mostrar. Um provedor pode substituir isso e um filtro de pesquisa se aplica somente a essa pesquisa."
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScope"
 msgstr "Escopo do idioma do conteúdo"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeAll"
 msgstr "Todos os idiomas"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeOnly"
 msgstr "Idiomas selecionados"
@@ -11725,17 +11722,6 @@ msgid "settings.nav.migrationHint"
 msgstr "Mova títulos entre provedores"
 
 #. js-lingui-explicit-id
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboarding"
-msgstr "Integração"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboardingHint"
-msgstr "Repetir a configuração da primeira execução"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "Leitor"
@@ -11777,11 +11763,6 @@ msgstr "Controles de uso e cache"
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.storageSummary"
 msgstr "{size}, {count, plural, one {# título offline} other {# títulos offline}}"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.support"
-msgstr "Suporte"
 
 #. js-lingui-explicit-id
 #: app/components/shell/MobileBottomNav.tsx
@@ -11894,13 +11875,41 @@ msgstr " · Usado: {used}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allow"
-msgstr "Permitir conteúdo explícito"
+msgid "setup.addCommunitySource"
+msgstr "Adicionar uma fonte da comunidade…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: progress.current
+#. placeholder {1}: progress.total
+#. placeholder {2}: labels[currentStep]
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.announce.step"
+msgstr "Etapa {0} de {1}: {2}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allowHelp"
-msgstr "Quando desativado, os resultados maduros são filtrados da pesquisa e da descoberta."
+msgid "setup.appearance.dark"
+msgstr "Escuro"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.light"
+msgstr "Claro"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.system"
+msgstr "Sistema"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceLead"
+msgstr "Escolha um tema. Ele é aplicado ao app inteiro na hora e pode ser alterado depois em Configurações."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceTitle"
+msgstr "Deixe do seu jeito"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11915,28 +11924,65 @@ msgstr "Voltar"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.codes"
-msgstr "Códigos de idioma separados por vírgulas, por exemplo en, ja, es."
+msgid "setup.classicThemesNote"
+msgstr "Os temas Minimal, Sakura e outros clássicos estão em Configurações → Tema."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages"
+msgstr "Idiomas do conteúdo"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages.all"
+msgstr "Todos os idiomas"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.allHint"
+msgstr "Tudo o que uma fonte oferecer"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.only"
+msgstr "Somente estes idiomas"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.onlyHint"
+msgstr "Até {maxLanguages}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.content"
-msgstr "Conteúdo"
+msgid "setup.currentTheme"
+msgstr "Atual"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.dark"
-msgstr "Aparência escura"
+msgid "setup.currentThemeTile"
+msgstr "Tema atual: {currentName}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.darkHelp"
-msgstr "Use superfícies escuras para leitura com baixo brilho."
+msgid "setup.customTheme"
+msgstr "Tema personalizado"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.direction"
-msgstr "Direção de leitura"
+msgid "setup.defaultTheme"
+msgstr "Padrão"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.edit"
+msgstr "Editar"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "Editar {label}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11945,39 +11991,75 @@ msgstr "Não foi possível carregar a integração"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.finish"
-msgstr "Concluir sem provedor"
+msgid "setup.getStarted"
+msgstr "Começar"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.firstProvider"
-msgstr "Adicione seu primeiro provedor"
+msgid "setup.goDiscover"
+msgstr "Ir para Descobrir"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.install"
-msgstr "Instalação do provedor aberto"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "Idioma"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageHelp"
-msgstr "Ajuste a localização e a visibilidade do conteúdo adulto para resultados de pesquisa e de provedores."
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.add"
+msgstr "Adicionar um idioma"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.count"
+msgstr "{selectedCount} de {maxLanguages} selecionados"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.empty"
+msgstr "Escolha pelo menos um idioma ou selecione Todos os idiomas."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.noMatches"
+msgstr "Nenhum idioma corresponde"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.placeholder"
+msgstr "Adicionar um idioma…"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.remove"
+msgstr "Remover {label}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.showOptions"
+msgstr "Mostrar idiomas"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.unknown"
+msgstr "“{unknown}” não é um código de idioma válido. Escolha um da lista."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageTitle"
+msgid "setup.languageSection"
 msgstr "Idioma e conteúdo"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.layout"
-msgstr "Layout da página"
+msgid "setup.languagesLead"
+msgstr "O idioma do app e quais idiomas Descobrir e Busca devem mostrar."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.languagesTitle"
+msgstr "Idiomas"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12001,23 +12083,43 @@ msgstr "Propagação inteligente"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.auto"
-msgstr "Automático (detecção por título)"
+msgid "setup.matureContent"
+msgstr "Mostrar conteúdo adulto"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.ltr"
-msgstr "Da esquerda para a direita"
+msgid "setup.matureContentHelp"
+msgstr "Títulos marcados como 18+ pela fonte. Desativado por padrão."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.rtl"
-msgstr "Da direita para a esquerda (mangá)"
+msgid "setup.modeCard.ltr"
+msgstr "Paginado · da esquerda para a direita"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.vertical"
-msgstr "Vertical (webtoon)"
+msgid "setup.modeCard.ltrHint"
+msgstr "Quadrinhos"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtl"
+msgstr "Paginado · da direita para a esquerda"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtlHint"
+msgstr "Mangá"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.vertical"
+msgstr "Tira vertical"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.verticalHint"
+msgstr "Webtoons"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12026,23 +12128,13 @@ msgstr "Continuar"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferences"
-msgstr "Idioma e conteúdo"
+msgid "setup.openLibrary"
+msgstr "Abrir biblioteca"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferred"
-msgstr "Idiomas de conteúdo preferidos"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preset"
-msgstr "Predefinição de tema"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.presets"
-msgstr "Predefinições de tema"
+msgid "setup.pageFit"
+msgstr "Ajuste da página"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -12058,38 +12150,43 @@ msgstr "Progresso da integração"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.provider"
-msgstr "Instale um provedor"
+msgid "setup.readingLead"
+msgstr "Seu padrão para novos títulos. Qualquer título pode mudar isso no leitor."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.providersHelp"
-msgstr "Os provedores fornecem pesquisa de catálogos e fontes de capítulos. Instale um agora ou conclua a configuração e adicione provedores posteriormente em Extensões."
+msgid "setup.readingMode"
+msgstr "Modo de leitura"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reading"
-msgstr "Lendo padrões"
+msgid "setup.readingSummary.auto"
+msgstr "Automático (detectar por título)"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.readingHelp"
-msgstr "Defina a direção padrão e o layout da página. As substituições por título permanecem disponíveis no leitor."
+msgid "setup.readingTitle"
+msgstr "Como você lê?"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyLead"
+msgstr "Isto é o que configuramos. Tudo pode ser alterado depois em Configurações."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyTitle"
+msgstr "Tudo pronto"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.resetTheme"
+msgstr "Redefinir para Hanko Pop"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.retry"
 msgstr "Os dados de configuração local não foram carregados. Tente novamente em alguns instantes."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.review"
-msgstr "Revise antes de instalar"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reviewHelp"
-msgstr "Você revisará o que um provedor pode acessar antes de qualquer coisa ser instalada."
 
 #. Accessible name of a theme preset tile; name is the preset name.
 #. js-lingui-explicit-id
@@ -12098,15 +12195,99 @@ msgid "setup.selectPreset"
 msgstr "Selecione o tema {name}"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingWelcomeSurface.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.setup"
-msgstr "Configuração"
+msgid "setup.skipAction"
+msgstr "Pular"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skip"
-msgstr "Ignorar configuração"
+msgid "setup.sourceBuiltIn"
+msgstr "Integrada"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceInstalled"
+msgstr "Instalada"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceLanguagesUnknown"
+msgstr "Lista de idiomas não declarada"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceReady"
+msgstr "Pronta"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopBody"
+msgstr "Fontes da comunidade estão disponíveis no app para desktop. O MangaDex funciona em todos os lugares; gerencie fontes depois em Extensões."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopTitle"
+msgstr "Mais fontes no app para desktop"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyBody"
+msgstr "Você pode continuar e ativar ou adicionar fontes depois em Extensões."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyTitle"
+msgstr "Nenhuma fonte ativada ainda"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesLead"
+msgstr "Fontes são de onde vêm os títulos. O MangaVerse já inclui uma; Continuar sempre funciona."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesNone"
+msgstr "Nenhuma ativada ainda"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesTitle"
+msgstr "Fontes"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceTrustNote"
+msgstr "Fontes executam código de terceiros. Adicione apenas as que você confia. Você pode gerenciá-las depois em Extensões."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.appearance"
+msgstr "Aparência"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.languages"
+msgstr "Idiomas"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.reading"
+msgstr "Leitura"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.ready"
+msgstr "Pronto"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.sources"
+msgstr "Fontes"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.welcome"
+msgstr "Boas-vindas"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12115,18 +12296,43 @@ msgstr "Etapas de integração"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.theme"
+msgid "setup.summary"
+msgstr "Resumo da configuração"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.body"
+msgstr "Toque na borda para avançar e no meio para mostrar os controles. Setas e gestos também funcionam."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.menu"
+msgstr "Menu"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.next"
+msgstr "Próxima"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.previous"
+msgstr "Anterior"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleLtr"
+msgstr "Zonas de toque (da esquerda para a direita)."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleRtl"
+msgstr "Zonas de toque (da direita para a esquerda)."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.themeLabel"
 msgstr "Tema"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeHelp"
-msgstr "Escolha uma predefinição de tema e aparência. Você pode personalizar ainda mais nas configurações do tema."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeTitle"
-msgstr "Escolha seu visual"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingWelcomeSurface.tsx
@@ -12136,8 +12342,8 @@ msgstr "Integração"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.welcome"
-msgstr "Bem vindo"
+msgid "setup.wizardNav"
+msgstr "Navegação do assistente"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ShellShortcutsDialog.tsx
@@ -14452,53 +14658,48 @@ msgstr "As atualizações são gerenciadas pelo aplicativo de desktop. Em um nav
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.content"
-msgstr "Você escolhe filtros de idioma e conteúdo. Os provedores podem expor conteúdo adulto quando habilitado."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.contentTitle"
-msgstr "Responsabilidade pelo conteúdo"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.highlights"
 msgstr "Destaques de integração"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.intro"
-msgstr "Um leitor calmo e local de mangás, quadrinhos e webtoons. Sua biblioteca reside primeiro neste dispositivo."
+msgid "welcome.lead"
+msgstr "Um leitor local-first de mangá, quadrinhos e webtoons. Sua biblioteca fica neste dispositivo e nenhuma conta é necessária."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.local"
-msgstr "As entradas da biblioteca, o progresso e as configurações permanecem no seu dispositivo. A sincronização opcional na nuvem pode ocorrer mais tarde."
+msgid "welcome.offline"
+msgstr "Downloads e progresso ficam no seu dispositivo."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.localTitle"
-msgstr "Armazenamento local"
+msgid "welcome.offlineTitle"
+msgstr "Funciona offline"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safety"
-msgstr "Os provedores são instalados somente após você revisá-los e confirmá-los."
+msgid "welcome.private"
+msgstr "Sem conta, sem rastreamento. A sincronização é opcional."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safetyTitle"
-msgstr "Segurança de extensão"
+msgid "welcome.privateTitle"
+msgstr "Privado por padrão"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skip"
-msgstr "Esta configuração é opcional. Você pode retomar ou reproduzir mais tarde em Configurações."
+msgid "welcome.skipNote"
+msgstr "Pule quando quiser — cada escolha continua editável em Configurações."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipTitle"
-msgstr "Pular a qualquer momento"
+msgid "welcome.sources"
+msgstr "O MangaDex já vem incluído; adicione outras quando quiser."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sourcesTitle"
+msgstr "Fontes que você escolhe"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

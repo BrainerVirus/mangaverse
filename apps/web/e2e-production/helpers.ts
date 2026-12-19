@@ -166,7 +166,7 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
 }
 
 export async function clickContinue(page: Page) {
-  const button = page.getByRole('button', { name: 'Continue', exact: true });
+  const button = page.getByRole('button', { name: /^(Get started|Continue)$/ });
   await expect(button).toBeEnabled({ timeout: 20_000 });
   await button.click();
 }
@@ -181,7 +181,7 @@ export async function clickContinue(page: Page) {
 export async function openOnboarding(page: Page): Promise<void> {
   await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('section[aria-label="Onboarding"]')).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled({
+  await expect(page.getByRole('button', { name: /^(Get started|Continue)$/ })).toBeEnabled({
     timeout: 20_000,
   });
 }
@@ -192,12 +192,13 @@ async function advanceOnboarding(page: Page) {
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
+  await clickContinue(page);
 }
 
 async function finishOnboardingQuick(page: Page) {
   await signInOnLanding(page);
   await advanceOnboarding(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 
@@ -457,7 +458,9 @@ export async function mockSupabaseSignIn(page: Page): Promise<void> {
  * runner has.
  */
 async function waitForGateHandOff(page: Page): Promise<void> {
-  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-app-shell], [data-onboarding-shell]')).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /**
@@ -706,7 +709,7 @@ export const test = base.extend<{
     await signInOnLanding(page);
     await advanceOnboarding(page);
     const pingBefore = await currentPing(page);
-    await page.getByRole('button', { name: 'Finish without provider' }).click();
+    await page.getByRole('button', { name: 'Open Library' }).click();
     await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
     // Durability checkpoint: finish-state must be committed before reloading.
     await reloadDurable(page, pingBefore);

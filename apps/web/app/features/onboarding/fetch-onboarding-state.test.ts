@@ -20,7 +20,7 @@ describe('onboarding persistence', () => {
       ...getDefaultOnboardingState(),
       status: 'in_progress' as const,
       currentStep: 'reading' as const,
-      completedSteps: ['welcome', 'theme'] as const,
+      completedSteps: ['welcome', 'appearance'] as const,
       startedAt: '2026-05-23T00:00:00.000Z',
     };
 

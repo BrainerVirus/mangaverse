@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- the first-run setup is rebuilt as the Focused Flow wizard — chromeless layout with a floating action bar, the seven real themed appearance tiles with Light/Dark/System, reading defaults, a real multi-select content-language picker, inline desktop source setup, theme pets on Welcome and Ready, and no onboarding replay (finished setups go straight to the library)
 - the app navigation now follows the theme-driven Ink Spine design — textured theme rails, a raised active tab with the theme edge, primary seal and 5px spine, a Jump to… command field, a 7-theme menu with appearance control, Ctrl/⌘\ collapse, and a restyled phone bar and More sheet with overflow-safe theme labels
 - each of the seven themes now brings its own self-hosted display typeface and its own pet mascot (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko), with shared redesign primitives and smoother popups; the theme model supports following the system appearance and choosing a pet (controls arrive with the redesigned screens)
 - migration continuity wizard: choose source and target, select titles, review a preflight (offline downloads stay on the old source, last-read comparison where a target chapter exists, and what will change), then verify the local library after applying and undo from the result or history; the bulk Migrate… entry and Choose another source hand-off keep working and progress is reflected in the URL
@@ -80,6 +81,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- served web hosting is prepared for Vercel — dependency-complete build and Cloudflare-free output, Vercel auth/not-found functions, security headers/SPA rewrites and a deployment guide; Cloudflare Pages remains documented as an alternative and no deployment is made yet
 - sources installed before signature checking existed start paused with clear Keep or reinstall choices, and revoked sources stop immediately while your downloaded chapters stay readable
 - chapter pages whose download links expire while reading now quietly get fresh links once, instead of failing to load
 - sync now matches reading progress by the chapter's stable release identity even when a source's raw chapter ID changes, carries provider language selections on the first upload, propagates deleted settings and uninstalled-source selections as ordered tombstones, and keeps each account's sync bookkeeping isolated on a shared device

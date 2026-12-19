@@ -267,9 +267,9 @@ search, settings, storage and theme. `theme` moved there because it imports `@ap
 Recorded in the Workit ledger with `workit ledger list --type decision`, and in the specs.
 
 - Electron first and complete, with no account or external service required.
-- Website later: free, invite-only with Supabase, through a Cloudflare gateway.
+- Website later: free, invite-only with Supabase, hosted on Vercel Hobby (static shell and `/api/auth/*`; `docs/vercel-deploy.md`), through a Cloudflare gateway. Cloudflare Pages is the documented alternative host.
 - Sync metadata and shareable settings only. Page images never sync or get hosted.
-- No native mobile, phone bridge, browser extension route, paired helper, Vercel or Redis.
+- No native mobile, phone bridge, browser extension route, paired helper or Redis. Vercel hosts the served shell only; it never runs the gateway.
 - No rotating hosts or anti-bot circumvention.
 - TanStack DB is the UI data layer on Drizzle and SQLite, not a replacement. Pin `@tanstack/db` and
   `@tanstack/react-db` to exactly `1.0.0-rc.1.7`. The #209 spike installed it in a throwaway directory, so product code adds it on first use, because `knip` fails on an unused dependency.

@@ -2,19 +2,33 @@ import { useMatches } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { TitleBar } from '../components/shell/TitleBar.js';
 import { AppShellLayout } from './AppShellLayout.js';
+import { OnboardingLayout } from './OnboardingLayout.js';
 import { ReaderLayout } from './ReaderLayout.js';
 
 const READER_ROUTE_ID = '/reader/$chapterId';
+const ONBOARDING_ROUTE_ID = '/onboarding';
 
 /**
- * The reader or the app shell, picked from the matches on screen rather than the URL: the URL
- * changes as soon as a navigation starts, while the page it leads to may still be loading, and
- * the page on screen must never be drawn inside the other layout meanwhile.
+ * The reader, the chromeless onboarding flow or the app shell, picked from the matches on
+ * screen rather than the URL: the URL changes as soon as a navigation starts, while the
+ * page it leads to may still be loading, and the page on screen must never be drawn inside
+ * the other layout meanwhile.
  */
-export function AppLayout({ children }: { children: ReactNode }) {
+export function AppLayout({
+  children,
+  onboarding = false,
+}: {
+  children: ReactNode;
+  /** Server-rendered first-visit fallback renders the chromeless onboarding layout too. */
+  onboarding?: boolean;
+}) {
   const isReader = useMatches({
     select: (matches) => matches.some((match) => match.routeId === READER_ROUTE_ID),
   });
+  const isOnboardingMatch = useMatches({
+    select: (matches) => matches.some((match) => match.routeId === ONBOARDING_ROUTE_ID),
+  });
+  const isOnboarding = onboarding || isOnboardingMatch;
 
   return (
     <>
@@ -37,6 +51,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <TitleBar />
       {isReader ? (
         <ReaderLayout>{children}</ReaderLayout>
+      ) : isOnboarding ? (
+        <OnboardingLayout>{children}</OnboardingLayout>
       ) : (
         <AppShellLayout>{children}</AppShellLayout>
       )}

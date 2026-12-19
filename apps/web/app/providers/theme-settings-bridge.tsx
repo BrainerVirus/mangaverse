@@ -9,7 +9,10 @@ import {
 import type { ThemeSettings } from '@app/shared';
 
 import { useLocalDb, useLocalDbStatus } from './local-db-provider.js';
+import { flushLocalDb } from '../lib/local-db.js';
 import { useTheme } from './theme-provider.js';
+
+const THEME_SETTINGS_MUTATION_SCOPE = 'theme-settings-bridge';
 
 export function ThemeSettingsBridge() {
   const queryClient = useQueryClient();
@@ -58,6 +61,8 @@ export function ThemeSettingsBridge() {
   }, [data?.settings, hydrateThemeSettings]);
 
   const saveMutation = useMutation({
+    // Serialize writes so rapid toggles commit in call order (latest wins).
+    scope: { id: THEME_SETTINGS_MUTATION_SCOPE },
     mutationFn: async (nextSettings: ThemeSettings) => {
       if (db === null) {
         return nextSettings;
@@ -66,6 +71,9 @@ export function ThemeSettingsBridge() {
       if (!result.ok) {
         throw new Error(result.error.message);
       }
+      // Durability checkpoint: a reload right after a theme change must not
+      // rehydrate the pre-change snapshot and revert the theme.
+      await flushLocalDb();
       return nextSettings;
     },
     onMutate: async (nextSettings) => {

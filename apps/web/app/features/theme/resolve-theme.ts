@@ -1,4 +1,4 @@
-import type { ThemeDefinition, ThemeSettings } from '@app/shared';
+import type { ThemeDefinition, ThemePetId, ThemeSettings } from '@app/shared';
 
 import { getBuiltInThemeDefinition } from './built-in-themes.js';
 import { buildThemeCssVariablesForDefinition } from './derive.js';
@@ -44,7 +44,7 @@ export function resolveThemeAppearance(settings: ThemeSettings): ThemeAppearance
  * The pet shown for these settings: a pinned override wins; `auto` (or absent)
  * follows the active theme's preset; unknown/classic/custom themes fall back to Sumi.
  */
-export function resolveThemePet(settings: ThemeSettings): NonNullable<ThemeSettings['pet']> {
+export function resolveThemePet(settings: ThemeSettings): ThemePetId {
   const override = settings.pet;
   if (override !== undefined && override !== 'auto') return override;
   return resolveThemePresetPet(settings.themeId);

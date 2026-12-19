@@ -324,7 +324,7 @@ describe('Ink Spine navigation', () => {
     expect(name.className).toContain('text-ellipsis');
     expect(within(themeRow).getByText('Light')).toHaveAttribute('title', 'Light');
     expect(within(dialog).getByRole('link', { name: 'Extensions' })).toBeVisible();
-    expect(within(dialog).getByRole('link', { name: 'Onboarding' })).toBeVisible();
+    expect(within(dialog).queryByRole('link', { name: 'Onboarding' })).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Diagnostics' })).toBeVisible();
   });
 

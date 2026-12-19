@@ -815,7 +815,8 @@
     --title-bar-height: 32px;
   }
 
-  [data-app-shell] {
+  [data-app-shell],
+  [data-onboarding-shell] {
     height: 100vh;
     height: 100svh;
     padding-block-start: calc(env(safe-area-inset-top) + var(--title-bar-height));
