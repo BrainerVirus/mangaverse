@@ -11902,7 +11902,7 @@ msgstr "Solo estos idiomas"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.onlyHint"
-msgstr "Hasta 32"
+msgstr "Hasta {maxLanguages}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11931,6 +11931,11 @@ msgstr "Editar"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "Editar {label}"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.error"
 msgstr "No se pudo cargar la configuración inicial"
 
@@ -11955,10 +11960,9 @@ msgid "setup.languages.add"
 msgstr "Añadir un idioma"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: tags.length
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.count"
-msgstr "{0} de 32 seleccionados"
+msgstr "{selectedCount} de {maxLanguages} seleccionados"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx

@@ -58,6 +58,8 @@ export function ContentLanguagesPicker({
     null as string | null,
   );
   const tags = value.kind === 'only' ? value.tags : [];
+  const maxLanguages = MAX_CONTENT_LANGUAGES;
+  const selectedCount = tags.length;
   const baseOptions = languageOptionsFor(i18n.locale);
   const options = languageOptionsWithExtras(baseOptions, tags);
   const latest = useRef<ContentLanguagesDraft>(value);
@@ -122,7 +124,7 @@ export function ContentLanguagesPicker({
           <span className="type-meta text-muted-foreground">
             {t({
               id: 'setup.contentLanguages.onlyHint',
-              message: `Up to 32`,
+              message: `Up to ${maxLanguages}`,
             })}
           </span>
         </RadioCard>
@@ -188,7 +190,7 @@ export function ContentLanguagesPicker({
             >
               {t({
                 id: 'setup.languages.count',
-                message: `${tags.length} of 32 selected`,
+                message: `${selectedCount} of ${maxLanguages} selected`,
               })}
             </p>
           </div>

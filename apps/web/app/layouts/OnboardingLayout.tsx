@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { AmbientBackdrop } from '@app/design-system';
 
+import { AppNotices } from '../components/AppNotices.js';
+
 /**
  * Chromeless onboarding shell (Option A, Focused Flow): keeps the title bar (drawn
  * above by AppLayout) and the ambient backdrop, drops the sidebar, tablet rail and
@@ -17,6 +19,9 @@ export function OnboardingLayout({ children }: { children: ReactNode }) {
         data-onboarding-scroller
         className="scroll-fade-overlay-y min-w-0 flex-1 overflow-auto outline-none"
       >
+        {/* In-flow notice stack, like the app shell: install guidance, storage errors and
+            the update prompt belong on the setup screen too. */}
+        <AppNotices />
         {children}
       </main>
     </div>

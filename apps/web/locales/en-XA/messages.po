@@ -11931,6 +11931,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.error"
 msgstr ""
 
@@ -11955,7 +11960,6 @@ msgid "setup.languages.add"
 msgstr ""
 
 #. js-lingui-explicit-id
-#. placeholder {0}: tags.length
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.count"
 msgstr ""

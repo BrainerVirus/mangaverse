@@ -520,6 +520,17 @@ describe('OnboardingPage', () => {
   });
 
   describe('Ready', () => {
+    it('shows the translated System label when the appearance follows the system', () => {
+      render(
+        <OnboardingPage
+          {...baseProps}
+          state={{ ...stateAt('ready'), completedSteps: [] }}
+          themeSettings={{ ...getDefaultThemeSettings(), appearance: 'system' }}
+        />,
+      );
+      expect(screen.getByText('Hanko Pop · System')).toBeInTheDocument();
+    });
+
     it('summarizes the setup, shows the pet and tap zones, and finishes to either target', async () => {
       const user = userEvent.setup();
       const onFinish = vi.fn<(target: '/library' | '/discover') => void>();

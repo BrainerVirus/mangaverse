@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, openOnboarding, signInOnLanding, test } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 // Short enough that the detail page overflows the main column, so it has edges to fade.
@@ -64,17 +64,19 @@ test('Given the main column overflows, Then each edge fades only while content i
   expect(await fadesAt('end')).toEqual({ top: 1, bottom: 0 });
 });
 
-test('Given the onboarding page with its sticky footer, Then the bottom fade is off and the top one still works', async ({
+test('Given the onboarding page with its floating action bar, Then the bottom fade is off and the top one still works', async ({
   page,
-  quickOnboarding,
 }) => {
   await page.setViewportSize({ width: 1024, height: 400 });
-  await page.goto('/onboarding');
-  const footer = page.locator('footer[data-no-bottom-fade]');
-  await expect(footer).toBeVisible({ timeout: 40_000 });
+  await signInOnLanding(page);
+  await openOnboarding(page);
+  await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
+    timeout: 40_000,
+  });
+  await expect(page.locator('[data-no-bottom-fade]')).toBeVisible();
 
-  // The route outlet is its own stacking context, so the footer cannot be raised above the
-  // overlay; the page opts out of the bottom fade instead of being painted over.
+  // The route outlet is its own stacking context, so the floating bar cannot be raised above
+  // the overlay; the page opts out of the bottom fade instead of being painted over.
   const overlays = await page.evaluate(() => {
     const main = document.querySelector('main')!;
     return {

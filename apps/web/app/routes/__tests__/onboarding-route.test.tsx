@@ -13,7 +13,6 @@ import type * as ThemeModule from '@/features/theme';
 const mocks = vi.hoisted(() => ({
   db: { id: 'db' } as unknown,
   dbStatus: 'ready' as string,
-  navigate: vi.fn<(...args: never[]) => Promise<void>>(),
   themeSettings: { themeId: 'hanko-pop', dark: false },
   setThemeSettings: vi.fn<(...args: any[]) => any>(),
   captured: null as Record<string, unknown> | null,
@@ -59,7 +58,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   return {
     ...actual,
     createLazyFileRoute: () => (options: Record<string, unknown>) => ({ options }),
-    useNavigate: () => mocks.navigate,
+    Navigate: (props: { to: string; replace?: boolean }) => (
+      <div
+        data-testid="navigate"
+        data-to={props.to}
+        data-replace={String(props.replace === true)}
+      />
+    ),
   };
 });
 
@@ -162,7 +167,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.db = { id: 'db' };
   mocks.dbStatus = 'ready';
-  mocks.navigate.mockResolvedValue(undefined);
   mocks.themeSettings = { themeId: 'hanko-pop', dark: false };
   mocks.onboardingState = { status: 'not_started', currentStep: 'welcome', completedSteps: [] };
   mocks.appSettings = { settings: { explicitContent: false } };
@@ -322,16 +326,17 @@ describe('/onboarding route', () => {
       (mocks.captured!.onFinish as (target: string) => void)('/discover');
     });
     await waitFor(() =>
-      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/discover', replace: true }),
+      expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/discover'),
     );
+    expect(screen.getByTestId('navigate')).toHaveAttribute('data-replace', 'true');
 
     await act(async () => {
       (mocks.captured!.onSkip as () => void)();
     });
     await waitFor(() =>
-      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library', replace: true }),
+      expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/library'),
     );
-    expect(mocks.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: '/extensions' }));
+    expect(screen.getByTestId('navigate')).toHaveAttribute('data-replace', 'true');
   });
 
   it('redirects a finished profile from /onboarding to /library once with no replay', async () => {
@@ -343,11 +348,11 @@ describe('/onboarding route', () => {
     };
     renderRoute();
     await waitFor(() =>
-      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library', replace: true }),
+      expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/library'),
     );
+    expect(screen.getByTestId('navigate')).toHaveAttribute('data-replace', 'true');
     expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
     expect(screen.queryByTestId('onboarding-page')).toBeNull();
-    expect(document.querySelector('[data-onboarding-redirect]')).not.toBeNull();
   });
 
   it('opens the recipe dialog over the wizard on desktop and cancel keeps the step', async () => {
@@ -376,7 +381,7 @@ describe('/onboarding route', () => {
     expect(mocks.dialogProps?.open).toBe(false);
     expect(mocks.captured?.state).toMatchObject({ currentStep: 'sources' });
     expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('navigate')).toBeNull();
 
     await act(async () => {
       (mocks.dialogProps!.onConfirm as () => void)();
@@ -409,6 +414,6 @@ describe('/onboarding route', () => {
       (mocks.captured!.onFinish as (target: string) => void)('/library');
     });
     expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
-    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('navigate')).toBeNull();
   });
 });

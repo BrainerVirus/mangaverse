@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
+import { createLazyFileRoute, Navigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useStateReducer } from '@app/design-system';
 import {
@@ -42,13 +41,16 @@ export const Route = createLazyFileRoute('/onboarding')({
 });
 
 function OnboardingRoute() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
   const { settings: themeSettings, setThemeSettings } = useTheme();
   const isDesktop = hasDesktopBridge();
-  const leavingRef = useRef(false);
+  const [leaving, setLeaving] = useStateReducer((_previous: boolean, next: boolean) => next, false);
+  const [finishTarget, setFinishTarget] = useStateReducer(
+    (_previous: '/library' | '/discover' | null, next: '/library' | '/discover' | null) => next,
+    null as '/library' | '/discover' | null,
+  );
   const [recipeOpen, setRecipeOpen] = useStateReducer(
     (_previous: boolean, next: boolean) => next,
     false,
@@ -111,7 +113,8 @@ function OnboardingRoute() {
       queryClient.setQueryData(onboardingQueryKeys.state(), savedState);
     },
     onError: (_error, _state, context) => {
-      leavingRef.current = false;
+      setLeaving(false);
+      setFinishTarget(null);
       if (context?.previous !== undefined) {
         queryClient.setQueryData(onboardingQueryKeys.state(), context.previous);
       }
@@ -186,14 +189,6 @@ function OnboardingRoute() {
 
   const finished = onboardingQuery.data !== undefined && isOnboardingFinished(onboardingQuery.data);
 
-  // There is no replay: a finished profile visiting /onboarding goes straight to the library.
-  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: onboarding-finished-redirect: redirecting a finished profile away from /onboarding is a router side effect that may only run after the state query resolves.
-  useEffect(() => {
-    if (finished && !leavingRef.current) {
-      void navigate({ to: '/library', replace: true });
-    }
-  }, [finished, navigate]);
-
   const updateOnboarding = (
     nextState: Parameters<typeof saveOnboardingState>[1],
     onSaved?: () => void,
@@ -213,14 +208,23 @@ function OnboardingRoute() {
     if (current === undefined) {
       return;
     }
-    leavingRef.current = true;
+    setFinishTarget(target);
+    setLeaving(true);
+    // Redirect happens render-time once the durable write settles (Navigate below).
     updateOnboarding(completeOnboarding(current), () => {
-      void navigate({ to: target, replace: true });
+      setLeaving(false);
     });
   };
 
+  // There is no replay: a finished profile visiting /onboarding goes straight to the
+  // library with replace, and a finish/skip goes to the target it chose. While a
+  // leave write is settling the optimistic finished row shows the neutral placeholder
+  // instead of navigating before the flush is durable.
   if (finished) {
-    return <div data-onboarding-redirect="" className="min-h-full" />;
+    if (leaving) {
+      return <div data-onboarding-redirect="" className="min-h-full" />;
+    }
+    return <Navigate to={finishTarget ?? '/library'} replace />;
   }
 
   return (
@@ -246,9 +250,10 @@ function OnboardingRoute() {
           if (current === undefined) {
             return;
           }
-          leavingRef.current = true;
+          setFinishTarget('/library');
+          setLeaving(true);
           updateOnboarding(skipOnboarding(current), () => {
-            void navigate({ to: '/library', replace: true });
+            setLeaving(false);
           });
         }}
         onBack={() => {

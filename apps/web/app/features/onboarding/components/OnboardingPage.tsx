@@ -695,9 +695,11 @@ function ReadyStep({
     : (themeDisplayName(themeSettings.themeId) ??
       t({ id: 'setup.customTheme', message: `Custom theme` }));
   const modeLabel =
-    resolveThemeAppearance(themeSettings) === 'dark'
-      ? t({ id: 'setup.appearance.dark', message: `Dark` })
-      : t({ id: 'setup.appearance.light', message: `Light` });
+    themeSettings.appearance === 'system'
+      ? t({ id: 'setup.appearance.system', message: `System` })
+      : resolveThemeAppearance(themeSettings) === 'dark'
+        ? t({ id: 'setup.appearance.dark', message: `Dark` })
+        : t({ id: 'setup.appearance.light', message: `Light` });
   const readingModeLabel =
     readerSettings.readingMode === 'rtl'
       ? t({ id: 'setup.modeCard.rtl', message: `Paged · right to left` })
@@ -734,7 +736,7 @@ function ReadyStep({
         type="button"
         variant="ghost"
         size="sm"
-        aria-label={`${t({ id: 'setup.edit', message: `Edit` })} ${label}`}
+        aria-label={t({ id: 'setup.editLabel', message: `Edit ${label}` })}
         onClick={() => onEditStep(step)}
       >
         {t({ id: 'setup.edit', message: `Edit` })}
@@ -926,8 +928,8 @@ export function OnboardingPage(props: OnboardingPageProps) {
   );
 }
 
-// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- the wizard controller coordinates six step branches, the language draft validation gate and the keyboard/resume rules in one place; the step bodies are already extracted components.
-// react-doctor-disable-next-line react-doctor/no-giant-component -- same wizard controller: extracting further would split one state machine across prop-drilling boundaries.
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-wizard-controller-complexity (ledger mxts9baq-6e708d1d201f): the wizard controller coordinates six step branches, the language draft validation gate and the keyboard/resume rules in one place; the step bodies are already extracted components.
+// react-doctor-disable-next-line react-doctor/no-giant-component -- ruling: onboarding-wizard-controller-size (ledger mxts9bhn-196af02f9656): same wizard controller: extracting further would split one state machine across prop-drilling boundaries.
 function LocalizedOnboardingPage({
   state,
   themeSettings,
@@ -1131,7 +1133,7 @@ function LocalizedOnboardingPage({
   );
 
   return (
-    <div className="flex min-h-full w-full flex-col">
+    <div data-no-bottom-fade className="flex min-h-full w-full flex-col">
       <OnboardingHeader currentStep={currentStep} progress={progress} skip={skip} />
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Enter continues the wizard from anywhere outside a field, combobox or open popup; focus can sit on the step heading or body. */}
       <section

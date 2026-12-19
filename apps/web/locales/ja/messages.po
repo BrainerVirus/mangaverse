@@ -11902,7 +11902,7 @@ msgstr "これらの言語のみ"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.onlyHint"
-msgstr "最大32"
+msgstr "最大{maxLanguages}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11931,6 +11931,11 @@ msgstr "編集"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "{label} を編集"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.error"
 msgstr "セットアップを読み込めませんでした"
 
@@ -11955,10 +11960,9 @@ msgid "setup.languages.add"
 msgstr "言語を追加"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: tags.length
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.count"
-msgstr "{0}/32 選択中"
+msgstr "{selectedCount}/{maxLanguages} 選択中"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx

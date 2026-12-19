@@ -11902,7 +11902,7 @@ msgstr "이 언어만"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.onlyHint"
-msgstr "최대 32개"
+msgstr "최대 {maxLanguages}개"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11931,6 +11931,11 @@ msgstr "편집"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "{label} 편집"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.error"
 msgstr "온보딩을 불러올 수 없습니다"
 
@@ -11955,10 +11960,9 @@ msgid "setup.languages.add"
 msgstr "언어 추가"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: tags.length
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.count"
-msgstr "32개 중 {0}개 선택됨"
+msgstr "{maxLanguages}개 중 {selectedCount}개 선택됨"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx

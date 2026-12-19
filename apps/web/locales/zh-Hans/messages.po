@@ -11902,7 +11902,7 @@ msgstr "仅这些语言"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.onlyHint"
-msgstr "最多 32 种"
+msgstr "最多 {maxLanguages} 种"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11931,6 +11931,11 @@ msgstr "编辑"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "编辑 {label}"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.error"
 msgstr "无法加载初始设置"
 
@@ -11955,10 +11960,9 @@ msgid "setup.languages.add"
 msgstr "添加语言"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: tags.length
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.count"
-msgstr "已选 {0}/32"
+msgstr "已选 {selectedCount}/{maxLanguages}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx

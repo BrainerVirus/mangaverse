@@ -11902,7 +11902,7 @@ msgstr "Hanya bahasa ini"
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.contentLanguages.onlyHint"
-msgstr "Hingga 32"
+msgstr "Hingga {maxLanguages}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11931,6 +11931,11 @@ msgstr "Ubah"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "Ubah {label}"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.error"
 msgstr "Tidak dapat memuat penyiapan awal"
 
@@ -11955,10 +11960,9 @@ msgid "setup.languages.add"
 msgstr "Tambahkan bahasa"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: tags.length
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.count"
-msgstr "{0} dari 32 dipilih"
+msgstr "{selectedCount} dari {maxLanguages} dipilih"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
