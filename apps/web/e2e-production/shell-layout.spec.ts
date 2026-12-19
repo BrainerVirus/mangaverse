@@ -163,11 +163,9 @@ test('Given a fine pointer at 1440px, Then dense control sizes stay unchanged', 
   expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(false);
 
   const sizes = await page.evaluate(() => {
-    // W3.2 replaced the filter fieldset with the ChapterToolbar SegmentedControl
-    // (proposal §2.4); its items use the same `sm` button size, so 36px still holds.
-    const filter = document.querySelector(
-      '[aria-label="Filter chapters"] [role="radio"]',
-    ) as HTMLElement;
+    // The redesign (Canvas Hero + Sticky Cover) matches the filter trough, sort select and
+    // download button at the dense 36px `sm` height on a fine pointer.
+    const filter = document.querySelector('[aria-label="Filter chapters"]') as HTMLElement;
     const sort = document.querySelector('[aria-label="Sort chapters"]') as HTMLElement;
     return {
       filter: filter.getBoundingClientRect().height,
@@ -175,9 +173,10 @@ test('Given a fine pointer at 1440px, Then dense control sizes stay unchanged', 
     };
   });
 
-  // `sm` buttons stay 36px and the select trigger stays 40px for a fine pointer.
+  // The segmented trough and the `sm` select trigger both stay 36px on a fine pointer (44px on
+  // coarse; the segments fill the trough and remain 44px touch targets).
   expect(sizes.filter).toBe(36);
-  expect(sizes.sort).toBe(40);
+  expect(sizes.sort).toBe(36);
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
 
@@ -415,9 +414,9 @@ test('Given the detail page at 390px, Then the title fills the width beside the 
       Number.parseFloat(style.paddingLeft) -
       Number.parseFloat(style.paddingRight);
     const title = section.querySelector('h1') as HTMLElement;
-    const description = section.querySelector('p.max-w-3xl') as HTMLElement | null;
-    // W3.2 hero (§3.5): the title sits beside the 112px cover, so its row is
-    // cover + gap + title across the full content width (358 − 112 − 12 = 234 at 390px).
+    const description = section.querySelector('[data-detail-synopsis] p') as HTMLElement | null;
+    // Canvas Hero + Sticky Cover: the title sits beside the 112px cover, so its row is
+    // cover + gap + title across the full content width (358 − 112 − 16 = 230 at 390px).
     const cover = section.querySelector('[data-detail-cover]') as HTMLElement | null;
     const coverRect = cover?.getBoundingClientRect();
     const titleRect = title.getBoundingClientRect();
@@ -457,17 +456,20 @@ test('Given the detail page at 1440px, Then no empty box sits under the cover', 
     }
     const box = image.parentElement;
     if (box === null) throw new Error('cover image has no box');
+    const style = getComputedStyle(box);
     return {
       boxHeight: box.getBoundingClientRect().height,
       imageHeight: image.getBoundingClientRect().height,
+      borderHeight:
+        Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth),
       boxRight: box.getBoundingClientRect().right,
       titleLeft: title.getBoundingClientRect().left,
     };
   }, TITLE);
 
-  // The cover box hugs its art (plus the 1px border on each side) instead of
-  // stretching to the summary's height with `bg-muted` showing underneath.
-  expect(Math.abs(cover.boxHeight - cover.imageHeight)).toBeLessThanOrEqual(3);
+  // The cover box hugs its art plus the theme edge on each side, instead of stretching to the
+  // summary's height with `bg-muted` showing underneath.
+  expect(Math.abs(cover.boxHeight - cover.imageHeight - cover.borderHeight)).toBeLessThanOrEqual(1);
   expect(cover.boxRight).toBeLessThan(cover.titleLeft);
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });

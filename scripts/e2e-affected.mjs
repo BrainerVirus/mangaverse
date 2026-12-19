@@ -120,6 +120,7 @@ const AREA_SPECS = {
     "manga-detail-library",
     "manga-detail-local-first",
     "manga-detail-mappings",
+    "manga-detail-redesign",
     "manga-detail-skeleton",
     "mangadex-flow",
   ],
