@@ -7899,11 +7899,6 @@ msgstr "Portugais (Brésil)"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "Ce ne sont pas des codes de langue ; non ajoutés : {codes}. Utilisez des codes comme en ou pt-BR."
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
 msgid "locale.system"
 msgstr "Langue par défaut du système"
 
@@ -9437,6 +9432,7 @@ msgstr "Mode lumière"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "nav.theme.system"
 msgstr "Système"
 
@@ -11560,21 +11556,6 @@ msgstr "Quelles traductions de chapitre afficher. Un fournisseur peut remplacer 
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "Portée de la langue du contenu"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "Toutes les langues"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "Langues sélectionnées"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.description"
 msgstr "Préférences globales pour le contenu, les performances et la localisation."
 
@@ -13637,6 +13618,7 @@ msgstr "Apparition du thème"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "Sombre"
 
@@ -13733,6 +13715,7 @@ msgstr "JSON"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "Lumière"
 
@@ -13775,6 +13758,16 @@ msgstr "Réinitialiser {token} à la couleur dérivée"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "Jetons"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "Mode de couleur"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "Clair, sombre ou celui de l’appareil."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -14517,6 +14510,26 @@ msgstr "État du verre d’avertissement"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.pair.warningGlass.fix"
 msgstr "Déplace la graine d’avertissement jusqu’à ce que l’état du verre efface 4,5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "Suivre le thème"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "Actuellement {followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "La mascotte vous accompagne sur les pages d’état, les états vides et la configuration. Elle suit votre thème, sauf si vous en choisissez une."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "Mascotte du thème"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts

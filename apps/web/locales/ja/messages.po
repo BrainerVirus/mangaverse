@@ -7899,11 +7899,6 @@ msgstr "ポルトガル語（ブラジル）"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "言語コードではないため追加されませんでした: {codes}。en や pt-BR などのコードを使用してください。"
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
 msgid "locale.system"
 msgstr "システムの既定"
 
@@ -9437,6 +9432,7 @@ msgstr "ライトモード"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "nav.theme.system"
 msgstr "システム"
 
@@ -11560,21 +11556,6 @@ msgstr "表示するチャプターの翻訳。プロバイダーが上書きで
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "コンテンツ言語の範囲"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "すべての言語"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "選択した言語"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.description"
 msgstr "コンテンツ、パフォーマンス、ローカライズのグローバル設定。"
 
@@ -13637,6 +13618,7 @@ msgstr "テーマの外観"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "ダーク"
 
@@ -13733,6 +13715,7 @@ msgstr "JSON"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "ライト"
 
@@ -13775,6 +13758,16 @@ msgstr "{token} を派生色にリセット"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "トークン"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "カラーモード"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "ライト、ダーク、またはデバイスの設定に合わせます。"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -14517,6 +14510,26 @@ msgstr "警告ガラスのステータス"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.pair.warningGlass.fix"
 msgstr "ガラスステータスが 4.5:1 を満たすまで警告シードを動かします。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "テーマに合わせる"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "現在は{followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "ステータスページ、空の画面、セットアップでそばにいてくれるマスコットです。選ばない限り、テーマに合わせて変わります。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "テーマのマスコット"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts

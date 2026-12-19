@@ -7899,11 +7899,6 @@ msgstr "Portugiesisch (Brasilien)"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "Keine Sprachcodes, nicht hinzugefügt: {codes}. Verwenden Sie Codes wie en oder pt-BR."
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
 msgid "locale.system"
 msgstr "Systemstandard"
 
@@ -9437,6 +9432,7 @@ msgstr "Lichtmodus"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "nav.theme.system"
 msgstr "System"
 
@@ -11560,21 +11556,6 @@ msgstr "Welche Kapitelübersetzungen angezeigt werden sollen. Ein Anbieter kann 
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "Umfang der Inhaltssprache"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "Alle Sprachen"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "Ausgewählte Sprachen"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.description"
 msgstr "Globale Präferenzen für Inhalt, Leistung und Lokalisierung."
 
@@ -13637,6 +13618,7 @@ msgstr "Themenauftritt"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "Dunkel"
 
@@ -13733,6 +13715,7 @@ msgstr "JSON"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "Licht"
 
@@ -13775,6 +13758,16 @@ msgstr "Setzen Sie {token} auf die abgeleitete Farbe zurück"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "Token"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "Farbmodus"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "Hell, dunkel oder dem Gerät folgen."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -14517,6 +14510,26 @@ msgstr "Status des Warnglases"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.pair.warningGlass.fix"
 msgstr "Verschiebt den Warnstartwert, bis der Glasstatus 4,5:1 erreicht."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "Thema folgen"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "Jetzt {followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "Das Maskottchen begleitet dich auf Statusseiten, in leeren Zuständen und bei der Einrichtung. Es folgt deinem Thema, solange du keines wählst."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "Themen-Maskottchen"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts

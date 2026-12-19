@@ -1,24 +1,10 @@
 import { readFile } from 'node:fs/promises';
 
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { currentPing, reloadDurable, test, waitForNewPing, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
-
-/** The chips a token field shows, in order. */
-function chipsOf(field: Locator): Locator {
-  return field.locator('[data-slot="token-input-token"]');
-}
-
-/** Empties a chip field, chips included, and types a fresh list. */
-async function retypeTokens(page: Page, field: Locator, text: string): Promise<void> {
-  await field.click();
-  await field.selectText();
-  await page.keyboard.press('Backspace');
-  await expect(chipsOf(field)).toHaveCount(0);
-  await page.keyboard.type(text);
-}
 
 /** Client-side navigation: a full document load would reset the query cache under test. */
 async function openAppSettingsFromBackup(page: Page): Promise<void> {
@@ -83,41 +69,27 @@ test('Given a backup exported before a settings edit, When restored, Then app se
   await expect(page.getByRole('switch', { name: 'Motion' })).toBeChecked();
 });
 
-test('Given a typed language list, When it is committed, Then invalid fragments are dropped and the list persists', async ({
+test('Given a chosen language list, When it is committed, Then the list persists across a reload', async ({
   page,
   quickOnboarding,
 }) => {
   await page.goto('/settings/app');
 
-  // The fresh default is `all` (no narrowing), so the token field only renders once
-  // the scope is switched to Selected languages — which seeds the list with `en`.
-  await page.getByRole('combobox', { name: 'Content language scope' }).click();
-  await page.getByRole('option', { name: 'Selected languages' }).click();
-
-  const languages = page.getByRole('textbox', { name: 'Content languages', exact: true });
-  await expect(chipsOf(languages)).toHaveText(['en']);
-
-  // `english` is not a code the language codec accepts: a primary subtag is 2–3 ASCII
-  // letters, so a 7-letter word is rejected (unlike `zzz`, which is a valid ISO 639-3 tag).
-  await retypeTokens(page, languages, 'en, english');
-  await languages.press('Tab');
-  await expect(chipsOf(languages)).toHaveText(['en']);
-  // The rejected fragment is announced on the field instead of dropped silently.
-  await expect(languages).toHaveAttribute('aria-invalid', 'true');
-  const describedBy = await languages.getAttribute('aria-describedby');
-  expect(describedBy).toBeTruthy();
-  await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(
-    'Not language codes, not added: english. Use codes like en or pt-BR.',
-  );
+  // The fresh default is `all` (no narrowing), so the chip field only renders once the
+  // scope is switched to Only these languages, which seeds the list with `en`.
+  await page.getByRole('radio', { name: /Only these languages/ }).click();
+  await expect(page.getByRole('button', { name: 'Remove English' })).toBeVisible();
 
   const beforeCommit = await currentPing(page);
-  await retypeTokens(page, languages, 'en, ja');
-  await languages.press('Enter');
-  await expect(chipsOf(languages)).toHaveText(['en', 'ja']);
+  const input = page.getByRole('combobox', { name: 'Add a language' });
+  await input.click();
+  await page.keyboard.type('Japanese');
+  await page.getByRole('option', { name: /Japanese/ }).click();
+  await page.getByRole('heading', { level: 1, name: 'App settings' }).click();
   await waitForNewPing(page, beforeCommit);
 
   await reloadDurable(page);
-  await expect(
-    chipsOf(page.getByRole('textbox', { name: 'Content languages', exact: true })),
-  ).toHaveText(['en', 'ja']);
+  await expect(page.getByRole('button', { name: 'Remove English' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
+  await expect(page.getByText('2 of 32 selected')).toBeVisible();
 });

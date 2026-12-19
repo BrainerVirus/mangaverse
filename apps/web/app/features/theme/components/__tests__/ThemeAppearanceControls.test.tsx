@@ -1,0 +1,118 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ThemeSettings } from '@app/shared';
+import { THEME_PET_IDS } from '@app/shared';
+
+import { resolveThemePet } from '../../resolve-theme.js';
+import { ThemeCustomizationPage } from '../ThemeCustomizationPage.js';
+
+// UI SDK's radio presence reads getAnimations(); jsdom has no Web Animations.
+Object.defineProperty(Element.prototype, 'getAnimations', {
+  configurable: true,
+  value: () => [],
+});
+
+afterEach(cleanup);
+
+function renderPage(settings: ThemeSettings) {
+  const onChange = vi.fn<(next: ThemeSettings) => void>();
+  render(
+    <ThemeCustomizationPage
+      settings={settings}
+      isLoading={false}
+      isError={false}
+      onChange={onChange}
+    />,
+  );
+  return onChange;
+}
+
+describe('Settings → Theme appearance', () => {
+  it('Given a light theme, When Dark is chosen, Then appearance and dark are saved together', async () => {
+    const user = userEvent.setup();
+    const onChange = renderPage({ themeId: 'hanko-pop', dark: false });
+
+    expect(screen.getByRole('radio', { name: 'Light' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Dark' }));
+
+    expect(onChange).toHaveBeenCalledWith({ themeId: 'hanko-pop', dark: true, appearance: 'dark' });
+  });
+
+  it('Given System, Then the flag is left alone and the choice is saved', async () => {
+    const user = userEvent.setup();
+    const onChange = renderPage({ themeId: 'hanko-pop', dark: true, appearance: 'dark' });
+
+    await user.click(screen.getByRole('radio', { name: 'System' }));
+
+    expect(onChange).toHaveBeenCalledWith({
+      themeId: 'hanko-pop',
+      dark: true,
+      appearance: 'system',
+    });
+  });
+
+  it('Given an explicit appearance, When the Dark mode switch flips, Then the choice follows it', async () => {
+    const user = userEvent.setup();
+    const onChange = renderPage({ themeId: 'hanko-pop', dark: false, appearance: 'light' });
+
+    await user.click(screen.getByRole('switch', { name: 'Dark mode' }));
+
+    expect(onChange).toHaveBeenCalledWith({ themeId: 'hanko-pop', dark: true, appearance: 'dark' });
+  });
+
+  it('Given a legacy fixed-appearance preset, Then the mode control is disabled', () => {
+    renderPage({ themeId: 'minimal-dark', dark: true });
+
+    expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Settings → Theme pet picker', () => {
+  it('Given no override, Then Follow theme is chosen and names the theme pet', () => {
+    renderPage({ themeId: 'neon-yatai', dark: false });
+
+    const auto = screen.getByRole('radio', { name: /Follow theme/ });
+    expect(auto).toBeChecked();
+    expect(screen.getByText('Now Kon')).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="theme-pet"][data-pet="kon"]')).toBeInTheDocument();
+  });
+
+  it('Then every pet has a card with a preview of that pet', () => {
+    renderPage({ themeId: 'hanko-pop', dark: false });
+
+    for (const pet of THEME_PET_IDS) {
+      expect(document.querySelector(`[data-slot="theme-pet"][data-pet="${pet}"]`)).not.toBeNull();
+    }
+    expect(
+      screen.getAllByRole('radio', { name: /Pon|Sumi|Kiri|Onimaru|Momo|Kon|Kiko|Follow/ }),
+    ).toHaveLength(THEME_PET_IDS.length + 1);
+  });
+
+  it('When a pet is picked, Then it is saved as the override and resolves ahead of the theme', async () => {
+    const user = userEvent.setup();
+    const onChange = renderPage({ themeId: 'hanko-pop', dark: false });
+
+    await user.click(screen.getByRole('radio', { name: /Kiko/ }));
+
+    const saved = onChange.mock.calls[0]?.[0];
+    expect(saved).toEqual({ themeId: 'hanko-pop', dark: false, pet: 'kiko' });
+    expect(saved === undefined ? undefined : resolveThemePet(saved)).toBe('kiko');
+  });
+
+  it('Given a pinned pet, When Follow theme is chosen, Then auto resolves to the theme pet again', async () => {
+    const user = userEvent.setup();
+    const onChange = renderPage({ themeId: 'gekiga', dark: false, pet: 'momo' });
+
+    expect(screen.getByRole('radio', { name: /Momo/ })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: /Follow theme/ }));
+
+    const saved = onChange.mock.calls[0]?.[0];
+    expect(saved).toEqual({ themeId: 'gekiga', dark: false, pet: 'auto' });
+    expect(saved === undefined ? undefined : resolveThemePet(saved)).toBe('onimaru');
+  });
+});

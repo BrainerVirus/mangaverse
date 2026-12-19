@@ -7899,11 +7899,6 @@ msgstr "포르투갈어(브라질)"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "언어 코드가 아니어서 추가하지 않았습니다: {codes}. en 또는 pt-BR 같은 코드를 사용하세요."
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
 msgid "locale.system"
 msgstr "시스템 기본값"
 
@@ -9437,6 +9432,7 @@ msgstr "라이트 모드"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "nav.theme.system"
 msgstr "시스템"
 
@@ -11560,21 +11556,6 @@ msgstr "표시할 챕터 번역. 제공자가 이를 재정의할 수 있으며 
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "콘텐츠 언어 범위"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "모든 언어"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "선택한 언어"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.description"
 msgstr "콘텐츠, 성능, 지역화에 대한 전역 환경설정."
 
@@ -13637,6 +13618,7 @@ msgstr "테마 모양"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "어둡게"
 
@@ -13733,6 +13715,7 @@ msgstr "JSON"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "밝게"
 
@@ -13775,6 +13758,16 @@ msgstr "{token}: 파생 색상으로 초기화"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "토큰"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "색상 모드"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "라이트, 다크 또는 기기 설정을 따릅니다."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -14517,6 +14510,26 @@ msgstr "경고 유리 상태"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.pair.warningGlass.fix"
 msgstr "유리 상태가 4.5:1을 통과할 때까지 경고 시드를 이동합니다."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "테마 따라가기"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "현재 {followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "상태 페이지, 빈 화면, 설정 과정에서 함께하는 마스코트입니다. 직접 고르지 않으면 테마를 따라갑니다."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "테마 마스코트"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
