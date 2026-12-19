@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- the app navigation now follows the theme-driven Ink Spine design — textured theme rails, a raised active tab with the theme edge, primary seal and 5px spine, a Jump to… command field, a 7-theme menu with appearance control, Ctrl/⌘\ collapse, and a restyled phone bar and More sheet with overflow-safe theme labels
 - each of the seven themes now brings its own self-hosted display typeface and its own pet mascot (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko), with shared redesign primitives and smoother popups; the theme model supports following the system appearance and choosing a pet (controls arrive with the redesigned screens)
 - migration continuity wizard: choose source and target, select titles, review a preflight (offline downloads stay on the old source, last-read comparison where a target chapter exists, and what will change), then verify the local library after applying and undo from the result or history; the bulk Migrate… entry and Choose another source hand-off keep working and progress is reflected in the URL
 - smart shelves: save a Library filter as a live rule-based shelf (title text, categories, status, favorites, providers, unread chapters and reading progress; all/any rules and exclusions), apply it from Library chips over the whole live library with URL state and Clear shelf, edit rules from Settings → Smart shelves with a live match preview, and round-trip versioned predicates in v5 backups while staying local-only
