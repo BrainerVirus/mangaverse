@@ -12,6 +12,7 @@ import { DiagnosticsPage } from '@/features/diagnostics/components/DiagnosticsPa
 import { ThemeCustomizationPage } from '@/features/theme/components/ThemeCustomizationPage';
 import { ThemeEditorLoading } from '@/features/theme/components/ThemeEditorPage';
 import { OnboardingPage } from '@/features/onboarding/components/OnboardingPage';
+import { setInAppReducedMotionPreference } from '@app/design-system/motion';
 import { DiscoverPage } from '@/features/search/components/DiscoverPage';
 import { DISCOVER_PREVIEW_SIZE } from '@/features/search/discover-sizes';
 import { SearchPage } from '@/features/search/components/SearchPage';
@@ -184,6 +185,7 @@ describe('settings-style pages while their data loads', () => {
   });
 
   it('Onboarding keeps its step list, skip control and footer around the loading step', () => {
+    setInAppReducedMotionPreference(true);
     render(
       <OnboardingPage
         state={undefined}
@@ -198,14 +200,14 @@ describe('settings-style pages while their data loads', () => {
         onSkip={noop}
         onBack={noop}
         onNext={noop}
-        onInstallProvider={noop}
         onFinish={noop}
       />,
     );
 
     expect(screen.getByRole('navigation', { name: 'Onboarding steps' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Skip setup' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    setInAppReducedMotionPreference(false);
   });
 });
 

@@ -345,8 +345,8 @@ test.describe('More sheet', () => {
     page,
     quickOnboarding,
   }, testInfo) => {
-    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible({
       timeout: 30_000,
     });
 
@@ -356,7 +356,7 @@ test.describe('More sheet', () => {
       timeout: 30_000,
     });
 
-    // The onboarding replay page is long enough to scroll (main or document).
+    // The settings page is long enough to scroll (main or document).
     await page.evaluate(() => {
       const main = document.querySelector('main');
       if (main !== null) main.scrollTop = 160;

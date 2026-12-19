@@ -3,6 +3,7 @@ import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import {
   Combobox as BaseCombobox,
+  ComboboxChips as BaseComboboxChips,
   ComboboxContent as BaseComboboxContent,
   ComboboxInput as BaseComboboxInput,
   Command as BaseCommand,
@@ -162,6 +163,29 @@ function LocalizedComboboxInput({
       triggerLabel={
         triggerLabel ?? t({ id: 'chrome.combobox.showOptions', message: 'Show options' })
       }
+    />
+  );
+}
+
+export function ComboboxChips(props: ComponentProps<typeof BaseComboboxChips>) {
+  return (
+    <LocaleScope>
+      <LocalizedComboboxChips {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedComboboxChips({
+  removeLabel,
+  triggerLabel,
+  ...props
+}: ComponentProps<typeof BaseComboboxChips>) {
+  const { t } = useLingui();
+  return (
+    <BaseComboboxChips
+      {...props}
+      removeLabel={removeLabel ?? ((label) => t({ id: 'setup.languages.remove', message: `Remove ${label}` }))}
+      triggerLabel={triggerLabel ?? t({ id: 'setup.languages.showOptions', message: `Show languages` })}
     />
   );
 }

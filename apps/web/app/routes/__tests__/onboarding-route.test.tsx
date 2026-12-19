@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { err, ok } from '@app/shared';
 import type * as OnboardingModule from '@/features/onboarding/index.js';
@@ -14,9 +14,8 @@ const mocks = vi.hoisted(() => ({
   db: { id: 'db' } as unknown,
   dbStatus: 'ready' as string,
   navigate: vi.fn<(...args: never[]) => Promise<void>>(),
-  themeSettings: { themeId: 'ink', dark: true },
+  themeSettings: { themeId: 'hanko-pop', dark: false },
   setThemeSettings: vi.fn<(...args: any[]) => any>(),
-  setThemeSaving: vi.fn<(...args: any[]) => any>(),
   captured: null as Record<string, unknown> | null,
   onboardingState: {
     status: 'not_started',
@@ -25,10 +24,9 @@ const mocks = vi.hoisted(() => ({
   } as unknown,
   appSettings: { settings: { explicitContent: false } } as unknown,
   readerSettings: { settings: { readingMode: 'rtl' } } as unknown,
-  installedSources: [{ id: 'src', name: 'Source', languages: ['en'] }] as unknown,
-  fetchStateError: null as Error | null,
-  appError: null as Error | null,
-  readerError: null as Error | null,
+  installedSources: [
+    { id: 'mangadex', name: 'MangaDex', languages: ['en'], enabled: true },
+  ] as unknown,
   fetchOnboardingState: vi.fn<() => Promise<unknown>>(),
   saveOnboardingState: vi.fn<(...args: never[]) => Promise<unknown>>(),
   fetchAppSettings: vi.fn<() => Promise<unknown>>(),
@@ -36,9 +34,24 @@ const mocks = vi.hoisted(() => ({
   saveAppSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   writeReaderSettings: vi.fn<(...args: never[]) => Promise<void>>(),
   fetchProviderUiInfo: vi.fn<() => Promise<unknown>>(),
-  saveThemeSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   flushLocalDb: vi.fn<() => Promise<void>>(),
   invalidateProviderContentQueries: vi.fn<(...args: any[]) => any>(),
+  hasDesktopBridge: vi.fn<() => boolean>(),
+  recipe: {
+    review: null as unknown,
+    ready: true,
+    isLoading: false,
+    error: null as string | null,
+    trustedKey: null as unknown,
+    prepareText: vi.fn<() => void>(),
+    prepareUrl: vi.fn<() => void>(),
+    prepareFile: vi.fn<() => void>(),
+    trustKey: vi.fn<() => void>(),
+    confirm: vi.fn<() => void>(),
+    reset: vi.fn<() => void>(),
+  },
+  recipeClose: null as (() => void) | null,
+  dialogProps: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@tanstack/react-router', async (importOriginal) => {
@@ -76,16 +89,35 @@ vi.mock('@/features/settings', async (importOriginal) => {
 
 vi.mock('@/features/theme', async (importOriginal) => {
   const actual = await importOriginal<typeof ThemeModule>();
-  return {
-    ...actual,
-    saveThemeSettings: mocks.saveThemeSettings,
-  };
+  return { ...actual };
 });
 
 vi.mock('@app/extensions', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return { ...actual, fetchProviderUiInfo: mocks.fetchProviderUiInfo };
 });
+
+vi.mock('@/features/extensions', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    LocalizedRecipeInstallDialog: (props: Record<string, unknown>) => {
+      mocks.dialogProps = props;
+      return <div data-testid="recipe-dialog" data-open={String(props.open)} />;
+    },
+  };
+});
+
+vi.mock('../../lib/use-recipe-install.js', () => ({
+  useRecipeInstall: (_db: unknown, _client: unknown, close: () => void) => {
+    mocks.recipeClose = close;
+    return mocks.recipe;
+  },
+}));
+
+vi.mock('../../features/diagnostics/create-app-platform-adapter.js', () => ({
+  hasDesktopBridge: mocks.hasDesktopBridge,
+}));
 
 vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDb: () => mocks.db,
@@ -96,7 +128,7 @@ vi.mock('../../providers/theme-provider.js', () => ({
   useTheme: () => ({
     settings: mocks.themeSettings,
     setThemeSettings: mocks.setThemeSettings,
-    setThemeSaving: mocks.setThemeSaving,
+    setThemeSaving: vi.fn<() => void>(),
   }),
 }));
 
@@ -131,12 +163,15 @@ beforeEach(() => {
   mocks.db = { id: 'db' };
   mocks.dbStatus = 'ready';
   mocks.navigate.mockResolvedValue(undefined);
-  mocks.themeSettings = { themeId: 'ink', dark: true };
+  mocks.themeSettings = { themeId: 'hanko-pop', dark: false };
   mocks.onboardingState = { status: 'not_started', currentStep: 'welcome', completedSteps: [] };
   mocks.appSettings = { settings: { explicitContent: false } };
   mocks.readerSettings = { settings: { readingMode: 'rtl' } };
-  mocks.installedSources = [{ id: 'src', name: 'Source', languages: ['en'] }];
+  mocks.installedSources = [{ id: 'mangadex', name: 'MangaDex', languages: ['en'], enabled: true }];
   mocks.captured = null;
+  mocks.recipeClose = null;
+  mocks.dialogProps = null;
+  mocks.hasDesktopBridge.mockReturnValue(false);
   mocks.fetchOnboardingState.mockImplementation(async () => mocks.onboardingState);
   mocks.fetchAppSettings.mockImplementation(async () => mocks.appSettings);
   mocks.fetchReaderSettings.mockImplementation(async () => mocks.readerSettings);
@@ -144,7 +179,6 @@ beforeEach(() => {
   mocks.saveOnboardingState.mockResolvedValue(ok(undefined));
   mocks.saveAppSettings.mockResolvedValue(ok(undefined));
   mocks.writeReaderSettings.mockResolvedValue(undefined);
-  mocks.saveThemeSettings.mockResolvedValue(ok(undefined));
   mocks.flushLocalDb.mockResolvedValue(undefined);
 });
 
@@ -153,7 +187,7 @@ afterEach(() => {
 });
 
 describe('/onboarding route', () => {
-  it('passes resolved state and settings to the page', async () => {
+  it('passes resolved state and settings to the page with entry started', async () => {
     renderRoute();
     await waitFor(() => expect(mocks.captured?.state).toBeDefined());
     expect(mocks.captured).toMatchObject({
@@ -164,6 +198,7 @@ describe('/onboarding route', () => {
       isLoading: false,
       isError: false,
       isSaving: false,
+      isDesktop: false,
     });
     expect(mocks.captured?.state).toMatchObject({
       status: 'in_progress',
@@ -185,7 +220,7 @@ describe('/onboarding route', () => {
     expect(mocks.captured?.isLoading).toBe(false);
   });
 
-  it('reports onboarding and settings query failures', async () => {
+  it('reports onboarding and settings query failures and defaults sources to empty', async () => {
     mocks.fetchOnboardingState.mockRejectedValue(new Error('onboarding failed'));
     const { unmount } = renderRoute();
     await waitFor(() => expect(mocks.captured?.isError).toBe(true));
@@ -201,34 +236,17 @@ describe('/onboarding route', () => {
     expect(mocks.captured?.installedSources).toEqual([]);
   });
 
-  it('persists theme changes, shows saving and settles the theme flag', async () => {
-    let resolveSave!: (value: unknown) => void;
-    mocks.saveThemeSettings.mockImplementation(
-      () => new Promise((resolve) => (resolveSave = resolve)),
-    );
+  it('applies theme changes live through setThemeSettings only (no duplicate write, no page lock)', async () => {
     renderRoute();
     await waitFor(() => expect(mocks.captured?.state).toBeDefined());
-    const nextTheme = { themeId: 'paper', dark: false };
+    const nextTheme = { themeId: 'mecha-draft', dark: false, appearance: 'light' };
     await act(async () => {
       (mocks.captured!.onThemeChange as (next: unknown) => void)(nextTheme);
     });
     expect(mocks.setThemeSettings).toHaveBeenCalledWith(nextTheme);
-    expect(mocks.setThemeSaving).toHaveBeenCalledWith(true);
-    await waitFor(() => expect(mocks.captured?.isSaving).toBe(true));
-    resolveSave(ok(undefined));
-    await waitFor(() => expect(mocks.setThemeSaving).toHaveBeenLastCalledWith(false));
-    expect(mocks.flushLocalDb).toHaveBeenCalled();
-  });
-
-  it('does not flush theme on save failure', async () => {
-    mocks.saveThemeSettings.mockResolvedValue(err({ message: 'theme failed' }));
-    renderRoute();
-    await waitFor(() => expect(mocks.captured?.state).toBeDefined());
-    await act(async () => {
-      (mocks.captured!.onThemeChange as (next: unknown) => void)({ themeId: 'x', dark: false });
-    });
-    await waitFor(() => expect(mocks.setThemeSaving).toHaveBeenLastCalledWith(false));
     expect(mocks.flushLocalDb).not.toHaveBeenCalled();
+    expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
+    expect(mocks.captured?.isSaving).toBe(false);
   });
 
   it('optimistically writes app settings and rolls back on failure', async () => {
@@ -243,17 +261,17 @@ describe('/onboarding route', () => {
       (mocks.captured!.onAppSettingsChange as (next: unknown) => void)(next);
     });
     await waitFor(() => expect(mocks.captured?.appSettings).toEqual(next));
-    await waitFor(() => expect(mocks.captured?.isSaving).toBe(true));
+    // Only the onboarding row save gates the wizard; an app-settings write does not.
+    expect(mocks.captured?.isSaving).toBe(false);
     resolveSave(ok(undefined));
-    await waitFor(() => expect(mocks.captured?.isSaving).toBe(false));
-    expect(mocks.invalidateProviderContentQueries).toHaveBeenCalled();
+    await waitFor(() => expect(mocks.invalidateProviderContentQueries).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalled();
 
     mocks.saveAppSettings.mockResolvedValueOnce(err({ message: 'app failed' }));
     await act(async () => {
       (mocks.captured!.onAppSettingsChange as (next: unknown) => void)({ explicitContent: false });
     });
-    await waitFor(() => expect(mocks.captured?.isSaving).toBe(false));
+    await waitFor(() => expect(mocks.invalidateProviderContentQueries).toHaveBeenCalled());
   });
 
   it('optimistically writes reader settings with default fallback and rollback', async () => {
@@ -278,10 +296,10 @@ describe('/onboarding route', () => {
     await act(async () => {
       (mocks.captured!.onReaderSettingsChange as (patch: unknown) => void)({ readingMode: 'ltr' });
     });
-    await waitFor(() => expect(mocks.captured?.isSaving).toBe(false));
+    await waitFor(() => expect(mocks.writeReaderSettings).toHaveBeenCalled());
   });
 
-  it('advances, retreats, skips, finishes and installs while persisting', async () => {
+  it('persists advance, back, skip, edit, finish targets with replace and never navigates to extensions', async () => {
     renderRoute();
     await waitFor(() => expect(mocks.captured?.state).toBeDefined());
     await act(async () => {
@@ -293,7 +311,19 @@ describe('/onboarding route', () => {
     await act(async () => {
       (mocks.captured!.onBack as () => void)();
     });
-    await waitFor(() => expect(mocks.captured?.isSaving).toBe(false));
+    await waitFor(() => expect(mocks.saveOnboardingState).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      (mocks.captured!.onEditStep as (step: string) => void)('reading');
+    });
+    await waitFor(() => expect(mocks.saveOnboardingState).toHaveBeenCalledTimes(3));
+
+    await act(async () => {
+      (mocks.captured!.onFinish as (target: string) => void)('/discover');
+    });
+    await waitFor(() =>
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/discover', replace: true }),
+    );
 
     await act(async () => {
       (mocks.captured!.onSkip as () => void)();
@@ -301,21 +331,57 @@ describe('/onboarding route', () => {
     await waitFor(() =>
       expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library', replace: true }),
     );
+    expect(mocks.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: '/extensions' }));
+  });
 
-    await act(async () => {
-      (mocks.captured!.onFinish as () => void)();
-    });
-    await waitFor(() => expect(mocks.saveOnboardingState).toHaveBeenCalledTimes(4));
-
-    await act(async () => {
-      (mocks.captured!.onInstallProvider as () => void)();
-    });
+  it('redirects a finished profile from /onboarding to /library once with no replay', async () => {
+    mocks.onboardingState = {
+      status: 'completed',
+      currentStep: 'ready',
+      completedSteps: ['welcome', 'appearance', 'reading', 'languages', 'sources', 'ready'],
+      completedAt: '2026-05-23T00:00:00.000Z',
+    };
+    renderRoute();
     await waitFor(() =>
-      expect(mocks.navigate).toHaveBeenCalledWith({
-        to: '/extensions',
-        search: { install: true },
-      }),
+      expect(mocks.navigate).toHaveBeenCalledWith({ to: '/library', replace: true }),
     );
+    expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('onboarding-page')).toBeNull();
+    expect(document.querySelector('[data-onboarding-redirect]')).not.toBeNull();
+  });
+
+  it('opens the recipe dialog over the wizard on desktop and cancel keeps the step', async () => {
+    mocks.hasDesktopBridge.mockReturnValue(true);
+    mocks.onboardingState = {
+      status: 'in_progress',
+      currentStep: 'sources',
+      completedSteps: ['welcome', 'appearance', 'reading', 'languages'],
+      startedAt: '2026-05-23T00:00:00.000Z',
+    };
+    renderRoute();
+    await waitFor(() => expect(mocks.captured?.state).toBeDefined());
+    expect(mocks.captured?.isDesktop).toBe(true);
+    expect(mocks.dialogProps?.open).toBe(false);
+
+    await act(async () => {
+      (mocks.captured!.onAddSource as () => void)();
+    });
+    expect(mocks.dialogProps?.open).toBe(true);
+    expect(mocks.captured?.state).toMatchObject({ currentStep: 'sources' });
+
+    await act(async () => {
+      (mocks.dialogProps!.onCancel as () => void)();
+    });
+    expect(mocks.recipe.reset).toHaveBeenCalled();
+    expect(mocks.dialogProps?.open).toBe(false);
+    expect(mocks.captured?.state).toMatchObject({ currentStep: 'sources' });
+    expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+
+    await act(async () => {
+      (mocks.dialogProps!.onConfirm as () => void)();
+    });
+    expect(mocks.recipe.confirm).toHaveBeenCalled();
   });
 
   it('rolls back onboarding persistence failures and invalidates', async () => {
@@ -330,27 +396,6 @@ describe('/onboarding route', () => {
     expect(mocks.flushLocalDb).not.toHaveBeenCalled();
   });
 
-  it('walks a completed profile replay without saving its in-progress steps', async () => {
-    const client = makeClient();
-    client.setQueryData(onboardingQueryKeys.state(), {
-      status: 'completed',
-      currentStep: 'finish',
-      completedSteps: ['welcome'],
-    });
-    renderRoute(client);
-    await waitFor(() => expect(mocks.captured?.state).toBeDefined());
-    expect(mocks.captured?.state).toMatchObject({ status: 'in_progress', currentStep: 'welcome' });
-    await act(async () => {
-      (mocks.captured!.onNext as () => void)();
-    });
-    expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
-    expect(client.getQueryData(onboardingQueryKeys.entry())).toMatchObject({
-      status: 'in_progress',
-      currentStep: 'theme',
-      completedSteps: ['welcome'],
-    });
-  });
-
   it('ignores callbacks when onboarding state is not loaded yet', async () => {
     mocks.fetchOnboardingState.mockImplementation(() => new Promise(() => {}));
     renderRoute();
@@ -361,8 +406,7 @@ describe('/onboarding route', () => {
       (mocks.captured!.onNext as () => void)();
       (mocks.captured!.onBack as () => void)();
       (mocks.captured!.onSkip as () => void)();
-      (mocks.captured!.onFinish as () => void)();
-      (mocks.captured!.onInstallProvider as () => void)();
+      (mocks.captured!.onFinish as (target: string) => void)('/library');
     });
     expect(mocks.saveOnboardingState).not.toHaveBeenCalled();
     expect(mocks.navigate).not.toHaveBeenCalled();

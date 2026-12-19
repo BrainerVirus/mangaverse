@@ -1,12 +1,17 @@
 export const ONBOARDING_STEP_IDS = [
   'welcome',
-  'theme',
+  'appearance',
   'reading',
-  'preferences',
-  'provider',
+  'languages',
+  'sources',
+  'ready',
 ] as const;
 
-export const ONBOARDING_STORAGE_KEY = 'onboarding' as const;
+/** Step ids stored by earlier builds, mapped forward when a profile is read. */
+export const LEGACY_ONBOARDING_STEP_IDS = {
+  theme: 'appearance',
+  preferences: 'languages',
+  provider: 'sources',
+} as const;
 
-/** Curated presets shown during onboarding theme selection. */
-export const ONBOARDING_THEME_PRESET_IDS = ['default', 'minimal-dark', 'sakura', 'system'] as const;
+export const ONBOARDING_STORAGE_KEY = 'onboarding' as const;

@@ -149,15 +149,17 @@ async function walkOnboarding(page: Page): Promise<void> {
   await signInOnLanding(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Reading defaults' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Content|Language/i }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Add your first provider' })).toBeVisible();
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: 'Make it yours' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: 'How do you read?' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: 'Languages' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: 'Sources' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: "You're all set" })).toBeVisible();
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
 }
 
@@ -240,7 +242,7 @@ test.describe('iOS install guidance', () => {
       timeout: 30_000,
     });
     // The seed library is empty here; finish setup with the first-step skip.
-    await page.getByRole('button', { name: 'Skip setup' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
     await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
 
     const guidance = page.getByText('Add MangaVerse to your Home Screen');

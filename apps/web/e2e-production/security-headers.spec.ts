@@ -70,10 +70,10 @@ test.describe('SEC-WEB-1 web security headers', () => {
     await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
       timeout: 30_000,
     });
-    for (let step = 0; step < 4; step += 1) {
+    for (let step = 0; step < 5; step += 1) {
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
     }
-    await page.getByRole('button', { name: 'Finish without provider' }).click();
+    await page.getByRole('button', { name: 'Open Library' }).click();
     await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
     await expect(page.getByRole('heading', { name: 'Library' }).first()).toBeVisible({
       timeout: 30_000,

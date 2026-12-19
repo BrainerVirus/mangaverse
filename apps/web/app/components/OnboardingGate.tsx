@@ -348,8 +348,7 @@ function useGateRouting(decision: GateDecision): void {
   // can read "fresh" while the database turns out finished (Electron's native
   // file, a browser that cannot enumerate OPFS/IndexedDB); when the database
   // answers finished, a probe-caused detour is undone instead of stranding an
-  // onboarded user in setup. An intentional onboarding visit (replay from
-  // Settings) has no entry here and is never bounced out.
+  // onboarded user in setup. A direct /onboarding visit has no entry here.
   const probeRedirectFromRef = useRef<string | null>(null);
 
   // Once the database has answered finished this session, a later unfinished

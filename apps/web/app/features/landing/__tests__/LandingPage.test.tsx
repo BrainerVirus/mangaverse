@@ -53,13 +53,13 @@ function renderLanding(initialEntry: string) {
     },
     component: LandingPage,
   });
-  const onboardingRoute = createRoute({
+  const libraryRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/onboarding',
-    component: () => <div>Onboarding stub</div>,
+    path: '/library',
+    component: () => <div>Library stub</div>,
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([indexRoute, onboardingRoute]),
+    routeTree: rootRoute.addChildren([indexRoute, libraryRoute]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
   });
   return render(<RouterProvider router={router} />);
@@ -91,7 +91,7 @@ describe('LandingPage welcome view', () => {
     expect(screen.getByText('Private — reading needs no account')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Start reading locally' })).toHaveAttribute(
       'href',
-      '/onboarding',
+      '/library',
     );
     const signIn = screen.getByRole('link', { name: 'Sign in if invited' });
     expect(signIn.getAttribute('href')).toContain('signIn=true');
@@ -116,7 +116,7 @@ describe('LandingPage sign-in view', () => {
     expect(await screen.findByTestId('sync-section')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Start reading locally' })).toHaveAttribute(
       'href',
-      '/onboarding',
+      '/library',
     );
     const back = screen.getByRole('link', { name: 'Back to welcome' });
     expect(back.getAttribute('href')).toContain('redirect=%2Freader%2Fabc');
