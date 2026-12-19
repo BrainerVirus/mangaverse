@@ -165,9 +165,9 @@ async function expectNoOverflow(page: Page, where: string): Promise<void> {
 }
 
 /** The status page's primary and secondary actions are 44px targets at every width. */
-async function expectActions44(page: Page, where: string): Promise<void> {
+async function expectActions44(page: Page, where: string, expectedCount = 2): Promise<void> {
   const actions = page.locator('[data-slot="status-page-actions"] > *');
-  await expect(actions).toHaveCount(2);
+  await expect(actions).toHaveCount(expectedCount);
   const sizes = await actions.evaluateAll((nodes) =>
     nodes.map((node) => {
       const rect = node.getBoundingClientRect();
@@ -326,7 +326,7 @@ for (const theme of THEMES) {
         await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Back to library' })).toBeVisible();
         await expect(page.locator('body')).not.toContainText('INTERNAL_SECRET');
-        await expectActions44(page, `500 ${where}`);
+        await expectActions44(page, `500 ${where}`, 3);
         await expectNoOverflow(page, `500 ${where}`);
         await expectTextContrast(page, `500 ${where}`);
         await capture(
@@ -427,9 +427,9 @@ for (const theme of THEMES) {
           'href',
           '/?signIn=true',
         );
-        await expect(
-          page.getByRole('link', { name: 'Continue without an account' }),
-        ).toHaveAttribute('href', '/onboarding');
+        await expect(page.getByRole('link', { name: 'Continue without an account' })).toHaveCount(
+          0,
+        );
         await expectNoOverflow(page, where);
         await expectTextContrast(page, where);
         await capture(
@@ -476,7 +476,7 @@ test('Given the root throws, Then the chromeless crash alert is an alert with a 
   await expect(page.locator('[data-app-shell]')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('INTERNAL_SECRET');
   await expect(alert).toContainText('Technical details');
-  await expectActions44(page, 'crash');
+  await expectActions44(page, 'crash', 3);
   await expectNoOverflow(page, 'crash');
 
   await page.evaluate(() => sessionStorage.setItem('__root-crash', '0'));
