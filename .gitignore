@@ -60,3 +60,4 @@ coverage-host/
 # Vercel / Wrangler local state
 .vercel/
 .wrangler/
+.vercel

@@ -21,7 +21,7 @@
       "destination": "/api/not-found"
     },
     {
-      "source": "/:path((?!api/|assets/|_serverFn(?:/|$)).*)",
+      "source": "/:path((?!api(?:/|$)|assets(?:/|$)|_serverFn(?:/|$)).*)",
       "destination": "/index.html"
     }
   ],

@@ -115,6 +115,9 @@ export function vercelConfigDefects(config, text, expectedHeaders) {
         ["library", true],
         ["manga/abc/chapter/1", true],
         ["api/auth/verify", false],
+        ["api", false],
+        ["assets", false],
+        ["_serverFn", false],
         ["api/anything", false],
         ["assets/missing.js", false],
         ["_serverFn/x", false],
@@ -133,6 +136,7 @@ export function vercelConfigDefects(config, text, expectedHeaders) {
 export function pipelineDefects({
   rootScripts,
   nodeEngine,
+  viteConfig,
   webScripts,
   stagingWorkflow,
   vercelIgnore,
@@ -150,10 +154,15 @@ export function pipelineDefects({
     defects.push("apps/web build:vercel-static must assemble the output with build-vercel-output");
   if (/build-pages|--write-static|wrangler/.test(staticShell))
     defects.push("apps/web build:vercel-static must not produce Cloudflare files");
-  if (!/(?:^|[^\d])24(?:[^\d]|$)/.test(nodeEngine ?? ""))
+  if (nodeEngine !== "24.x")
     defects.push(
-      "package.json engines.node must allow Node 24 (Vercel runs the highest supported major in range)",
+      "package.json engines.node must be exactly 24.x (a range makes Vercel warn about automatic major upgrades)",
     );
+
+  // Nitro picks its `vercel` preset when the host sets VERCEL=1, which skips
+  // dist/static-shell/public; the static-shell build must pin a preset.
+  if (!/staticShell\s*\?[^]*?preset:\s*'node-server'/.test(viteConfig ?? ""))
+    defects.push("apps/web/vite.config.ts must pin the Nitro preset for the static-shell build");
 
   const lines = stagingWorkflow.split("\n");
   const index = (needle) => lines.findIndex((line) => line.includes(needle));
@@ -163,6 +172,10 @@ export function pipelineDefects({
   else if (staticStep !== -1 && depsStep > staticStep)
     defects.push("web-staging.yml must build the workspace dependencies before the static build");
   if (!/^\.vercel$/m.test(vercelIgnore)) defects.push(".vercelignore must exclude .vercel");
+  if (!/VERCEL:\s*["']?1["']?/.test(stagingWorkflow) || !/check-vercel-config\.mjs\s+--output/.test(stagingWorkflow))
+    defects.push(
+      "web-staging.yml must rebuild with VERCEL=1 and check the Vercel output (Nitro preset regression)",
+    );
   return defects;
 }
 
@@ -213,6 +226,7 @@ export async function collectDefects(output) {
       rootScripts: root.scripts,
       nodeEngine: root.engines?.node,
       webScripts: readJson(join(repoRoot, "apps/web/package.json")).scripts,
+      viteConfig: readFileSync(join(repoRoot, "apps/web/vite.config.ts"), "utf8"),
       stagingWorkflow: readFileSync(join(repoRoot, ".github/workflows/web-staging.yml"), "utf8"),
       vercelIgnore: readFileSync(join(repoRoot, ".vercelignore"), "utf8"),
     }),

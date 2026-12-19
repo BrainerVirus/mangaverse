@@ -35,15 +35,15 @@ on-device libraries working.
 
 Create the project from the dashboard or `vercel` CLI after approval.
 
-| Setting                  | Value                                                                                                                     |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| Project name             | `mangaverse-web` (`mangaverse-web.vercel.app`). If taken: `mangaverse-reader`, `mangaverse-web-app`, `mangaverse-comics`. |
-| Root Directory           | repository root                                                                                                           |
-| Framework Preset         | Other (`vercel.json` sets `framework: null`)                                                                              |
-| Install / Build / Output | from `vercel.json`: `pnpm install --frozen-lockfile` / `pnpm run build:vercel` / `apps/web/dist/vercel`                   |
-| Node.js Version          | 24.x (also `engines.node` in `package.json`)                                                                              |
-| Function region          | `cle1` (set in `vercel.json`)                                                                                             |
-| Git                      | Connect the GitHub repository; Production Branch `main`                                                                   |
+| Setting                  | Value                                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Project name             | `mangaverse-web` (`mangaverse-web.vercel.app`). If taken: `mangaverse-reader`, `mangaverse-web-app`, `mangaverse-comics`.                         |
+| Root Directory           | repository root                                                                                                                                   |
+| Framework Preset         | Other (`vercel.json` sets `framework: null`)                                                                                                      |
+| Install / Build / Output | from `vercel.json`: `pnpm install --frozen-lockfile` / `pnpm run build:vercel` / `apps/web/dist/vercel`                                           |
+| Node.js Version          | 24.x (`engines.node` is exactly `24.x`; a range makes Vercel warn about automatic major upgrades. Local Node 25 gets a non-blocking pnpm warning) |
+| Function region          | `cle1` (set in `vercel.json`)                                                                                                                     |
+| Git                      | Connect the GitHub repository; Production Branch `main`                                                                                           |
 
 ### Environment variables (names only)
 
@@ -88,13 +88,21 @@ node scripts/check-vercel-config.mjs --output apps/web/dist/vercel
 (`pnpm lint` runs `check-vercel-config.mjs` to keep them equal). Differences from the Cloudflare artifact to
 know about:
 
-- `script-src` allows `'unsafe-inline'`, as the Nitro server policy does, because `vercel.json` is static and the
-  shell's two inline bootstrap scripts have build-specific hashes. The Cloudflare build pins those hashes.
-  Tightening this on Vercel means moving to the Build Output API; it is a known residual, not an oversight.
-- `connect-src` is `'self' https:` (the server policy) rather than a build-specific origin list.
 - Hashed `/assets/*` are `public, max-age=31536000, immutable`. `/`, `index.html`, `sw.js` and `theme-boot.js` revalidate on every load
   (`max-age=0, must-revalidate`) so updates and the service worker stay fresh. `/api/auth/*` responses set `private, no-store` themselves.
-- The SPA rewrite excludes `/api/*`, `/assets/*` and `/_serverFn/*`: a missing asset is a real 404.
+- The SPA rewrite excludes `/api`, `/assets` and `/_serverFn` (with or without a trailing path): a missing asset or an unknown API path is a real 404, never the shell.
+- Tracked residual (CSP): the policy is deliberately the Nitro server policy, not the tighter Cloudflare one, because a static
+  `vercel.json` fixes headers before the build and cannot know build-specific hashes or origins. Do not weaken it further.
+  - `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'`: the shell's router bootstrap script embeds chunk names, so its hash
+    changes every build. Removing `'unsafe-inline'` needs either the Build Output API (a generated `.vercel/output` with
+    per-build headers, which moves the functions and routing out of `vercel.json`/`api/`) or extracting that script to a hashed
+    asset, which TanStack Start does not support. The Cloudflare artifact keeps its hashed policy.
+  - `img-src 'self' data: blob: https:` and `connect-src 'self' https:`: provider cover and API hosts are user-installed and not
+    knowable at build time, so both keep the scheme source the server policy uses instead of the Cloudflare artifact's explicit
+    list (`api.mangadex.org`, `uploads.mangadex.org`, Supabase, gateway). Narrowing this to the configured origins plus known
+    provider domains would be a product change; it is tracked here, not an oversight.
+- Known limitation: the recipe engine worker (`engine-worker-*.js`) does not get its own stricter response CSP on Vercel; the Cloudflare artifact does not either. The page policy (`worker-src 'self'`) still governs it.
+- Build host note: Vercel sets `VERCEL=1` during builds, which makes Nitro choose its own `vercel` preset. `apps/web/vite.config.ts` pins `node-server` for the static-shell build, and `scripts/check-vercel-config.mjs` enforces that pin.
 
 ## Previews and approval
 

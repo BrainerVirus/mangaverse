@@ -64,13 +64,15 @@ test("the build must compile workspace dependencies before the shell, with no Cl
       "build:vercel":
         "pnpm exec turbo run build --filter='@app/web^...' && pnpm --filter @app/web run build:vercel-static",
     },
-    nodeEngine: ">=24 <26",
+    nodeEngine: "24.x",
+    viteConfig: "staticShell ? { preset: 'node-server', output: {} } : {}",
     webScripts: {
       "build:vercel-static":
         "check --profile web-served && vite build && node build-vercel-output.mjs",
     },
     stagingWorkflow:
-      "run: pnpm exec turbo run build --filter='@app/web^...'\nrun: pnpm --filter @app/web run build:web-static\n",
+      "run: pnpm exec turbo run build --filter='@app/web^...'\nrun: pnpm --filter @app/web run build:web-static\n" +
+      "env:\n  VERCEL: \"1\"\nrun: pnpm run build:vercel\nrun: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel\n",
     vercelIgnore: ".vercel\n",
   };
   assert.deepEqual(pipelineDefects(good), []);
@@ -97,7 +99,22 @@ test("the build must compile workspace dependencies before the shell, with no Cl
     pipelineDefects({ ...good, stagingWorkflow: "" }).join("\n"),
     /must build the workspace/,
   );
-  assert.match(pipelineDefects({ ...good, nodeEngine: "22.x" }).join("\n"), /allow Node 24/);
+  assert.match(pipelineDefects({ ...good, nodeEngine: ">=24 <26" }).join("\n"), /exactly 24\.x/);
+  assert.match(
+    pipelineDefects({ ...good, viteConfig: "nitro({ output: {} })" }).join("\n"),
+    /pin the Nitro preset/,
+  );
+  assert.match(
+    pipelineDefects({ ...good, stagingWorkflow: "run: pnpm exec turbo run build --filter='@app/web^...'\n" }).join("\n"),
+    /VERCEL=1/,
+  );
+  assert.match(
+    pipelineDefects({
+      ...good,
+      stagingWorkflow: good.stagingWorkflow.replace("VERCEL: \"1\"", 'VERCEL: ""'),
+    }).join("\n"),
+    /VERCEL=1/,
+  );
 });
 
 test("a Vercel output with Cloudflare files or external assets is reported", () => {
