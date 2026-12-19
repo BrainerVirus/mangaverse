@@ -502,7 +502,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `tone="stage"` (`rounded-control bg-glass-plate`, `min-h-16`, stage-selected checked fill) for
   icon + label tiles. **Separator** adds `tone="stage"` (`bg-glass-edge`).
 - **SelectTrigger** adds `size="sm"` (36px fine pointer, 44px coarse); default stays 40/44px.
-  **CoverPlaceholder** is the decorative 2:3 cover stand-in: `aspect-3/4 rounded-box edge bg-muted
+  **CoverPlaceholder** is the decorative cover stand-in (the approved book's cover ratio is 2:3, and the manga detail cover, its skeleton and halo use `aspect-2/3`; the placeholder still carries `aspect-3/4` until the design-system change lands): `aspect-3/4 rounded-box edge bg-muted
   texture-cover` with a centred BookOpen (`size-8 text-muted-foreground`, `aria-hidden`).
 - **DialogFooter** uses `flex shrink-0 flex-col-reverse gap-2 contain-inline-size *:min-w-0
   sm:flex-row sm:flex-wrap sm:justify-end`; buttons shrink (`min-w-0 max-w-full`) and wrap their

@@ -54,7 +54,7 @@ export const SETTINGS_NAV_SECTIONS: readonly {
       },
       {
         label: msg({ id: 'settings.nav.theme', message: `Theme` }),
-        value: msg({ id: 'settings.nav.themeHint', message: `Hanko Pop, light` }),
+        value: msg({ id: 'settings.nav.themeHint', message: `Hanko Pop · Light` }),
         to: '/theme',
         icon: Palette,
       },

@@ -623,7 +623,7 @@ function MangaFacts({
       {manga.tags.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {manga.tags.map((tag) => (
-            <Badge key={tag.id ?? tag.label} variant="outline">
+            <Badge key={tag.id ?? tag.label} variant="soft">
               {tag.label}
             </Badge>
           ))}
@@ -727,6 +727,16 @@ function MangaCoverHalo({
   );
 }
 
+/** A tab's count (the approved book's "Chapters 128"): quiet, tabular, left to the label for AT. */
+function TabCount({ value }: { readonly value: number }) {
+  if (value <= 0) return null;
+  return (
+    <span aria-hidden="true" className="ms-1.5 type-meta text-muted-foreground tabular-nums">
+      {value}
+    </span>
+  );
+}
+
 /**
  * The cover column's cover: the theme's edge and elevation on the canvas (no glass ring), and
  * the shared 2:3 placeholder when the title has no cover so the grid never jumps. It carries
@@ -760,7 +770,7 @@ function MangaDetailCover({ view }: { readonly view: MangaDetailView }) {
             mangaId={manga.id}
             remoteUrl={coverUrl}
             alt={manga.canonicalTitle}
-            className="aspect-3/4 w-full object-cover"
+            className="aspect-2/3 w-full object-cover"
             {...(coverIsCustom ? { userProvided: true } : {})}
           />
         ) : (
@@ -999,10 +1009,12 @@ function DetailTabs({
         <TabsList aria-label={t({ id: 'detail.label', message: 'Manga details' })}>
           <TabsTrigger value="chapters">
             {t({ id: 'chapters.title', message: 'Chapters' })}
+            <TabCount value={view.activeChapters.length} />
           </TabsTrigger>
           <TabsTrigger value="about">{t({ id: 'detail.tab.about', message: 'About' })}</TabsTrigger>
           <TabsTrigger value="sources">
             {t({ id: 'detail.tab.sources', message: 'Sources' })}
+            <TabCount value={view.data.manga.providerMappings.length} />
           </TabsTrigger>
           <TabsTrigger value="related">
             {t({ id: 'detail.tab.related', message: 'Related' })}
@@ -1527,7 +1539,7 @@ function DetailPrimaryActions({
     <div
       data-detail-actions=""
       data-cover-morph-follow=""
-      className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:flex-row @2xl:flex-wrap @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
+      className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:self-start @4xl:self-auto @2xl:flex-row @2xl:flex-wrap @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
     >
       <ContinueAction
         chapter={view.continueChapter}
@@ -1632,7 +1644,7 @@ function StickyContinueCta({
  */
 const HERO_GRID =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- Fixed hero columns (112px, 168px, 300px) have no spacing token; no utility expresses a two-column template.
-  'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10';
+  'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:grid-rows-[auto_1fr] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10';
 const HERO_SIDE =
   'contents @4xl:sticky @4xl:top-0 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-5';
 const HERO_MAIN =
@@ -1859,12 +1871,12 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
         <div className={HERO_SIDE}>
           <div className="col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto">
             <div data-detail-cover="" className="overflow-hidden rounded-box bg-muted">
-              <Skeleton className="aspect-3/4 w-full" />
+              <Skeleton className="aspect-2/3 w-full" />
             </div>
           </div>
           <div
             data-detail-actions=""
-            className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:flex-row @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
+            className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:self-start @4xl:self-auto @2xl:flex-row @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
           >
             <Skeleton className="h-11 w-full @2xl:w-44 @4xl:w-full" />
             <div className="flex items-center gap-2">

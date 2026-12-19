@@ -31,7 +31,7 @@ describe('EmptyState', () => {
   it('renders no-library type correctly', () => {
     render(<EmptyState type="no-library" />);
 
-    expect(screen.getByText('Your library is empty')).toBeInTheDocument();
+    expect(screen.getByText('Your shelf is empty')).toBeInTheDocument();
     expect(
       screen.getByText('Start by adding manga to your library from a provider.'),
     ).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe('EmptyState', () => {
   it('renders the title as a compact heading, not a display hero', () => {
     render(<EmptyState type="no-library" />);
 
-    const title = screen.getByText('Your library is empty');
+    const title = screen.getByText('Your shelf is empty');
     expect(title).toHaveClass('type-heading');
     expect(title).not.toHaveClass('type-display-xl');
   });
@@ -49,7 +49,7 @@ describe('EmptyState', () => {
     render(<EmptyState type="no-library" />);
 
     expect(
-      screen.getByRole('heading', { name: 'Your library is empty', level: 2 }),
+      screen.getByRole('heading', { name: 'Your shelf is empty', level: 2 }),
     ).toBeInTheDocument();
   });
 
@@ -155,7 +155,7 @@ describe('EmptyState', () => {
   it('has proper semantic structure', () => {
     render(<EmptyState type="no-library" />);
 
-    const container = screen.getByText('Your library is empty').parentElement;
+    const container = screen.getByText('Your shelf is empty').parentElement;
     expect(container?.tagName).toBe('DIV');
   });
 

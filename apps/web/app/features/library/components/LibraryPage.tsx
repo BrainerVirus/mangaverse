@@ -328,7 +328,7 @@ function LibraryStatus({
       {...(onBrowse === undefined
         ? {}
         : {
-            action: {
+            secondaryAction: {
               label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
               onClick: onBrowse,
             },
@@ -336,7 +336,7 @@ function LibraryStatus({
       {...(onGoDiscover === undefined
         ? {}
         : {
-            secondaryAction: {
+            action: {
               label: t({ id: 'status.notFound.discover', message: 'Go to Discover' }),
               onClick: onGoDiscover,
             },

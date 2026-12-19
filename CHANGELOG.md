@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- design QA pass on the app shell and pages: the sidebar and tablet rail wear the theme edge and the tablet rail keeps expand and commands at the bottom; Settings shows the theme's display name and the Extensions provider row lays badges inline with the switch at the end; the offline chip and sidebar footer no longer duplicate each other; empty library reads "Your shelf is empty" with Go to Discover first; the 500/crash page offers Copy error details with a short ID, a chevron on Technical details, the seal wordmark and no sign-in bypass on hosted builds; the manga detail page loses the gap above the synopsis, shows chapter and source counts and uses a 2:3 cover; soft badges replace heavy bordered ones in the touched surfaces
+
 ### Added
 
 - the reader chrome and settings sheet follow the Split Plates design — a top plate and a separate bottom plate with flat controls, a plain series/chapter title with metadata, a borderless Single/Double/Strip view toggle, no gradient, symmetric phone bars, and a rebuilt stage-toned settings sheet with scope first, Fit tiles, conditional Strip gap, Background swatches, sticky header/footer and a phone bottom sheet

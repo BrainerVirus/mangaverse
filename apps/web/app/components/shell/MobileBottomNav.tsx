@@ -60,44 +60,46 @@ function LocalizedMobileBottomNav() {
         <SheetContent side="bottom">
           <SheetHeader>
             <SheetTitle>{t({ id: 'library.more', message: 'More' })}</SheetTitle>
-            <SheetDescription>
+            <SheetDescription className="sr-only">
               {t({
                 id: 'nav.more.description',
                 message: 'Navigate to secondary MangaVerse tools.',
               })}
             </SheetDescription>
           </SheetHeader>
-          <ThemeMenu
-            side="top"
-            align="end"
-            trigger={
-              <button
-                type="button"
-                aria-label={themeLabel}
-                className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-left text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <ThemeSwatch live />
-                <span className="shrink-0 text-sm font-semibold">
-                  {t({ id: 'settings.nav.theme', message: 'Theme' })}
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col items-end gap-px leading-tight">
-                  <span
-                    title={themeName}
-                    className="max-w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold"
-                  >
-                    {themeName}
+          <div className="-mx-3">
+            <ThemeMenu
+              side="top"
+              align="end"
+              trigger={
+                <button
+                  type="button"
+                  aria-label={themeLabel}
+                  className="flex min-h-12 w-full items-center gap-3 rounded-control px-3 py-2 text-start text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                >
+                  <ThemeSwatch live />
+                  <span className="shrink-0 text-sm font-semibold">
+                    {t({ id: 'settings.nav.theme', message: 'Theme' })}
                   </span>
-                  <span
-                    title={modeLabel}
-                    className="max-w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap type-micro text-muted-foreground"
-                  >
-                    {modeLabel}
+                  <span className="flex min-w-0 flex-1 flex-col items-end gap-px leading-tight">
+                    <span
+                      title={themeName}
+                      className="max-w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold"
+                    >
+                      {themeName}
+                    </span>
+                    <span
+                      title={modeLabel}
+                      className="max-w-full min-w-0 overflow-hidden text-ellipsis whitespace-nowrap type-micro text-muted-foreground"
+                    >
+                      {modeLabel}
+                    </span>
                   </span>
-                </span>
-                <ChevronUp aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            }
-          />
+                  <ChevronUp aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                </button>
+              }
+            />
+          </div>
           {/* The sheet's panel already spaces its children 16px apart; a wrapper
               margin on top of that doubled the gap under the header. */}
           <SheetNavLinks

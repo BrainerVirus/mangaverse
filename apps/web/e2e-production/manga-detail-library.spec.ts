@@ -98,11 +98,11 @@ test('Given a provider manga, When it is added, favorited and removed, Then ever
   await expect(page.getByText('In library')).toHaveCount(0);
 
   await page.goto('/library');
-  await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
     timeout: 20_000,
   });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
     timeout: 20_000,
   });
 });

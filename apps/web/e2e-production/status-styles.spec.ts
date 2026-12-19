@@ -299,7 +299,7 @@ for (const viewport of VIEWPORTS) {
 
     // Empty states keep the theme pet whatever the style: layout and art unchanged.
     await page.goto('/library');
-    await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
       timeout: 30_000,
     });
     const empty = page.locator('svg[data-slot="theme-pet"]').first();

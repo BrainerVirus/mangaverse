@@ -11874,7 +11874,7 @@ msgstr "Thema"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, dunkel"
+msgstr "{theme} · Dunkel"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11891,12 +11891,12 @@ msgstr "Erstellen Sie benutzerdefinierte Themen"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, hell"
+msgstr "Hanko Pop · Hell"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, Licht"
+msgstr "{theme} · Hell"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12715,12 +12715,12 @@ msgstr "Keine Kapitel verfügbar"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "Beginnen Sie damit, Mangas von einem Anbieter zu Ihrer Bibliothek hinzuzufügen."
+msgstr "Fügen Sie Titel über Entdecken oder Suche hinzu – sie erscheinen hier und sind offline lesbar."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "Ihre Bibliothek ist leer"
+msgstr "Ihr Regal ist leer"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12817,6 +12817,11 @@ msgstr "Zurück zur Bibliothek"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "Fehlerdetails kopieren"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "App-Fehler"
 
@@ -12843,7 +12848,7 @@ msgstr "Seitenfehler"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "Diese Seite konnte nicht angezeigt werden. Versuchen Sie es erneut."
+msgstr "Diese Seite konnte nicht angezeigt werden. Ihre Bibliothek ist auf diesem Gerät sicher; versuchen Sie es erneut."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
