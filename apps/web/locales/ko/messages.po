@@ -893,11 +893,6 @@ msgstr "모두 읽지 않음"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.downloadMenu.button"
-msgstr "다운로드…"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.downloadMenu.description"
 msgstr "오프라인 읽기를 위해 읽지 않은 챕터를 다운로드합니다."
 
@@ -1629,6 +1624,12 @@ msgstr "뒤로"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.label"
 msgstr "만화 상세"
+
+#. Page progress in the last read fact: current page of total pages.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.lastReadPage"
+msgstr "{lastReadPage} / {pageCount}페이지"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
