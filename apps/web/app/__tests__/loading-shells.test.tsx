@@ -228,7 +228,7 @@ describe('browse pages while their rows load', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
     // One Spotlight cover skeleton plus five section skeletons of two-row previews.
-    expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(
+    expect(container.querySelectorAll('[data-discover-loading] .aspect-2\\/3')).toHaveLength(
       1 + 5 * DISCOVER_PREVIEW_SIZE,
     );
     expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(0);
@@ -312,7 +312,7 @@ describe('browse pages while their rows load', () => {
     );
 
     expect(screen.getByRole('searchbox', { name: 'Search manga' })).toHaveValue('berserk');
-    expect(container.querySelectorAll('.aspect-3\\/4').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.aspect-2\\/3').length).toBeGreaterThan(0);
   });
 });
 

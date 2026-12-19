@@ -206,6 +206,7 @@ It must support:
 - Optional page cache.
 - Low-memory mode.
 - Reader performance diagnostics.
+- Stage-tier reader errors and completion: chapter and page failures stay on theme-independent stage panels with stage buttons; loading and hydrating share the same halftone panel sketch; pending/hydrating/error headers use the same two-line series-over-chapter control as the chrome; chapter actions is a phone bottom sheet and an md+ 380px popover anchored under the More button (View and Page tiles at every width, collapsible Diagnostics, no Cancel); the end-of-chapter card names the next chapter (eyebrow, title, 48×68 cover thumbnail, page count, "Read Ch. N") with Back to chapter, Mark read & close, Close reader and a caught-up state at the last chapter.
 
 ### Reader Settings
 
@@ -336,11 +337,11 @@ Settings must affect search, browse, recommendations, updates, library refresh, 
 - A provider's declared languages narrow an explicit list; a list with no overlap shows a typed no-match with the available choices instead of broadening the request.
 - Chapter lists filter by the effective choice, matching a base tag to its script/region variants (`pt` covers `pt-BR`, `pt-BR` covers only itself). A bookmarked chapter or download stays addressable after the choice changes.
 - Existing saved language lists are read as the `only` choice they meant, canonicalized and in order; the new field is the only one written afterwards.
-- Settings → App edits the app choice with the same picker as first-run setup (All / Only cards and a searchable multi-select with chips, a 32-language cap and inline validation); onboarding's Languages step shows each language's native name beside its localized name, the option list has a match-count header while filtering, and removing a chip names the localized language; a mode switch saves at once, chip edits save when the combobox closes or the field is left, and an empty `only` list is never saved. Search shares the same language list.
+- Settings → App edits the app choice with the same picker as first-run setup (All / Only cards and a searchable multi-select with chips, a 32-language cap and inline validation); onboarding's Languages step shows each language's native name beside its localized name, the option list has a match-count header while filtering, and removing a chip names the localized language; a mode switch saves at once, chip edits save when the combobox closes or the field is left, and an empty `only` list is never saved. The App settings choices sit flat inside the Content card (no nested card) and switch rows keep the switch inline beside the label from phone widths up. Search shares the same language list.
 
 ### Theme appearance and pet
 
-- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces). It also exposes the status-page illustration style and animation concept (below).
+- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) as one control with labels and icons visible at every width (44px targets) and no duplicate Dark mode switch (fixed-mode legacy presets disable it), and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces). It also exposes the status-page illustration style and animation concept (below). Shared cover frames, placeholders and skeletons use the approved 2:3 cover ratio.
 - Both settings are optional, persist locally, sync with the theme preference and are included in backups. Older backups without them stay valid; an unknown stored or imported pet falls back to `auto` and an unknown appearance is ignored.
 
 ### Recipe v2 contract
@@ -555,16 +556,19 @@ The app should support:
 
 Offline is a state, not a page: local surfaces (Library, downloaded chapters in the Reader, Settings,
 Backup) never block or change layout without a connection. A quiet "Offline" chip beside the page
-title and in the sidebar footer is the only global cue; network actions (Discover, source search,
+title (a soft badge with a 6px icon gap) and in the sidebar footer is the only global cue; network actions (Discover, source search,
 sync, downloads) explain themselves in place, keep cached content visible and run queued work
 automatically on return, with a debounced (about 3s) polite announcement and no takeover. A fully
 saved chapter read offline names "Downloaded · Offline" in the reader chrome metadata.
 
-Status pages share one `StatusPage` pattern wearing the active theme's pet (Sumi fallback) and a
+Status pages share one `StatusPage` pattern wearing the active theme's pet (Sumi fallback; a
+root crash before a saved non-default theme applies wears the default Hanko Pop pet, Pon) and a
 single `h1` that receives focus: route errors inside the shell are polite status regions with
 Retry reloading data then clearing the boundary and Back to library; the root crash is chromeless
 with `role="alert"` and hard-reload recovery; 404 offers library search plus Back to library and
-Go to Discover; empty library and no search results wear the pet decoratively and lead outward
+Go to Discover; empty library and no search results wear the pet decoratively at the same
+280/340/380px art sizes and lead outward (the first-run library offers Go to Discover and Restore
+a backup)
 (no-results names the query, suggests a near recent search and offers wider scope / clear search);
 an expired invite entry at `/?invite=expired` is chromeless sign-in recovery. Motion is Peek &
 Blink by default (transform and opacity only), static under reduced motion, paused offscreen.
@@ -577,7 +581,7 @@ Both choices persist locally, travel in backups and sync, and old backups restor
 Discover loading mirrors the real browse grid: preview sections request two rows at the widest
 column count (16 titles) and render the auto-fill browse grid (148px phone / 168px tablet-desktop
 minimum tracks: 2 columns at 390, 3 at 834, 6 at 1440), clamped to exactly two rows of real
-`MangaCardSkeleton` cards so loading and loaded geometry match; provider and section titles are
+`MangaCardSkeleton` cards (2:3 covers) so loading and loaded geometry match; provider and section titles are
 real, skeletons are decorative, one polite loading status names the provider, and all-sections
 failure is one page-level ErrorState. A short, nonempty result keeps the two-row reservation so
 later sections stay in place.

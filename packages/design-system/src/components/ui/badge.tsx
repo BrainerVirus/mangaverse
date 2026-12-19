@@ -50,7 +50,7 @@ const Badge = React.forwardRef<HTMLElement, BadgeProps>(
         className: cn(
           'inline-flex items-center rounded-badge border-(length:--edge-width) border-edge px-2.5 py-0.5 transition-colors',
           size === 'meta' ? 'type-meta' : 'text-xs font-semibold',
-          icon !== undefined && 'gap-1 [&>svg]:size-3.5 [&>svg]:shrink-0',
+          icon !== undefined && 'gap-1.5 [&>svg]:size-3.5 [&>svg]:shrink-0',
           {
             'bg-primary text-primary-foreground': variant === 'default',
             'bg-secondary text-secondary-foreground': variant === 'secondary',

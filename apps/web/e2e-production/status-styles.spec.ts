@@ -438,7 +438,11 @@ for (const theme of THEMES) {
       await routeFailures(page);
       await page.goto('/theme');
       await page.getByRole('button', { name: `Select ${theme.name} theme` }).click();
-      if (dark) await page.getByRole('switch', { name: 'Dark mode' }).click();
+      if (dark)
+        await page
+          .getByRole('radiogroup', { name: 'Color mode' })
+          .getByRole('radio', { name: 'Dark', exact: true })
+          .click();
       await expect(page.locator('html')).toHaveAttribute('data-pet', theme.pet, {
         timeout: 30_000,
       });

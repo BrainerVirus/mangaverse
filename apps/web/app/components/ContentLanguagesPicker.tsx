@@ -24,6 +24,8 @@ export interface ContentLanguagesPickerProps {
   readonly idPrefix?: string;
   /** Show each language's native name beside its localized name (onboarding). */
   readonly showNativeNames?: boolean;
+  /** Render the All / Only cards flat inside an existing settings card. */
+  readonly flat?: boolean;
   /** Called with every draft change (chip added/removed, mode switched). */
   readonly onValueChange: (next: ContentLanguagesDraft) => void;
   /**
@@ -52,6 +54,7 @@ export function ContentLanguagesPicker({
   disabled = false,
   idPrefix = 'content-languages',
   showNativeNames = false,
+  flat = false,
   onValueChange,
   onCommit,
 }: ContentLanguagesPickerProps) {
@@ -131,7 +134,7 @@ export function ContentLanguagesPicker({
           if (valid(next)) onCommit(next);
         }}
       >
-        <RadioCard value="all">
+        <RadioCard value="all" flat={flat}>
           <span className="type-label text-foreground">
             {t({ id: 'setup.contentLanguages.all', message: `All languages` })}
           </span>
@@ -142,7 +145,7 @@ export function ContentLanguagesPicker({
             })}
           </span>
         </RadioCard>
-        <RadioCard value="only">
+        <RadioCard value="only" flat={flat}>
           <span className="type-label text-foreground">
             {t({ id: 'setup.contentLanguages.only', message: `Only these languages` })}
           </span>

@@ -56,6 +56,9 @@ describe('quiet offline indicator', () => {
     });
     const chip = document.querySelector('[data-slot="connectivity-chip"]');
     expect(chip).toHaveTextContent('Offline');
+    // The soft badge carries a 6px icon-to-text gap and its leading glyph.
+    expect(chip).toHaveClass('bg-primary-soft', 'gap-1.5');
+    expect(chip?.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
     // Same flex line as the h1, decorative to AT, and never a second live region.
     expect(chip?.parentElement).toBe(
       screen.getByRole('heading', { name: 'Library' }).parentElement,

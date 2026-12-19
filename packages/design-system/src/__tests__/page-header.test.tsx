@@ -52,6 +52,13 @@ describe('PageHeader', () => {
     expect(header.firstElementChild?.firstElementChild).toHaveClass('min-w-0');
   });
 
+  it('renders the count badge in the quiet soft style, including a zero count', () => {
+    render(<PageHeader title="Library" count={0} countLabel="titles" />);
+    const badge = screen.getByText('0 titles');
+    expect(badge).toHaveClass('bg-primary-soft', 'text-foreground', 'border-transparent');
+    expect(badge).not.toHaveClass('bg-secondary');
+  });
+
   it('lets an uncounted title fill its column and keeps a count badge beside a counted title', () => {
     const { rerender } = render(<PageHeader title="Detail" />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveClass('flex-1');

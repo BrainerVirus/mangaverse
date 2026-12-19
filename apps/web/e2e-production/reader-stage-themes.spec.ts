@@ -33,7 +33,9 @@ const WIDTHS = [
 async function applyTheme(page: Page, name: string, dark: boolean): Promise<void> {
   await page.goto('/theme');
   await page.getByRole('button', { name: `Select ${name} theme` }).click();
-  const toggle = page.getByRole('switch', { name: 'Dark mode' });
+  const toggle = page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true });
   if (((await toggle.getAttribute('aria-checked')) === 'true') !== dark) await toggle.click();
   if (dark) await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);

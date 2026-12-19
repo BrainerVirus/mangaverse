@@ -253,7 +253,7 @@ function ProviderNavigation({
             padding="none"
             {...(selectedProviderId === provider.id ? { 'data-current': '' } : {})}
           >
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex w-full min-w-0 flex-1 items-center gap-2">
               <button
                 type="button"
                 aria-current={selectedProviderId === provider.id ? 'page' : undefined}

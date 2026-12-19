@@ -26,8 +26,8 @@ const VIEWPORTS = [
   { width: 1440, height: 900 },
 ] as const;
 
-function expectedPetWidth(viewportWidth: number, size: 'page' | 'compact'): number {
-  if (size === 'compact') return 240;
+function expectedPetWidth(viewportWidth: number, _size: 'page' | 'compact'): number {
+  // Empty states and status pages share the 280/340/380 art sizes from the approved book.
   if (viewportWidth >= 1100) return 380;
   if (viewportWidth >= 600) return 340;
   return 280;
@@ -249,7 +249,11 @@ async function applyTheme(
   // choice persists across full document navigations.
   await page.goto('/theme');
   await page.getByRole('button', { name: `Select ${theme.name} theme` }).click();
-  if (dark) await page.getByRole('switch', { name: 'Dark mode' }).click();
+  if (dark)
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true })
+      .click();
   await expect(page.locator('html')).toHaveAttribute('data-pet', theme.pet, {
     timeout: 30_000,
   });
@@ -466,12 +470,9 @@ test('Given the root throws, Then the chromeless crash alert is an alert with a 
   ).toBeVisible();
   await expect(alert.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(alert.locator('svg[data-slot="theme-pet"]')).toHaveAttribute('data-scene', 'crash');
-  await expectPetInside(
-    page,
-    'sumi',
-    'crash',
-    expectedPetWidth(page.viewportSize()!.width, 'page'),
-  );
+  // The theme applies before the crash (Hanko Pop default); a startup crash before any saved
+  // non-default theme applies wears the default theme's pet, Pon, not Sumi.
+  await expectPetInside(page, 'pon', 'crash', expectedPetWidth(page.viewportSize()!.width, 'page'));
   await expectArtContained(page, 'root crash');
   await expect(page.locator('[data-app-shell]')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('INTERNAL_SECRET');

@@ -101,7 +101,9 @@ test('Given a persisted profile, When the whole browser restarts, Then onboardin
     await page.getByRole('button', { name: 'Open Library' }).click();
     await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
 
-    const dark = page.getByRole('switch', { name: 'Dark mode' });
+    const dark = page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true });
     await page.goto('/theme');
     await expect(dark).toBeVisible({ timeout: 30_000 });
     if ((await dark.getAttribute('aria-checked')) !== 'true') await dark.click();

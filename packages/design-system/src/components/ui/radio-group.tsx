@@ -129,6 +129,11 @@ interface RadioCardProps {
   /** `stage` paints the reader-stage glass plate tiles (min-h-17, icon over label, centred, the
    * checked tile an inverted fill, no visible radio circle). */
   tone?: 'default' | 'stage';
+  /**
+   * Drop the resting card edge and elevation so the cards sit flat inside an existing settings
+   * card as the row's choices (the checked tint and ring still mark the choice).
+   */
+  flat?: boolean;
   /** The card's title and description; they name the radio. */
   children: React.ReactNode;
 }
@@ -141,14 +146,29 @@ interface RadioCardProps {
  * corner check badge, so selection never rests on colour alone. Below 240px card width a
  * horizontal icon + text child stacks vertically. Shadow steps swap instantly.
  */
-function RadioCard({ value, disabled, className, tone = 'default', children }: RadioCardProps) {
+function RadioCard({
+  value,
+  disabled,
+  className,
+  tone = 'default',
+  flat = false,
+  children,
+}: RadioCardProps) {
   const stage = tone === 'stage';
+  const flatCard = flat && !stage;
   return (
     <label
       className={cn(
-        '@container/radio-card relative flex cursor-pointer items-center gap-3 rounded-box edge bg-card p-4 pe-11 text-card-foreground shadow-sm transition-colors duration-quick ease-ink-out motion-reduce:transition-none pointer-coarse:min-h-11 not-has-data-disabled:pointer-fine:hover:shadow-md has-data-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
+        '@container/radio-card relative flex cursor-pointer items-center gap-3 rounded-box p-4 pe-11 text-card-foreground transition-colors duration-quick ease-ink-out motion-reduce:transition-none pointer-coarse:min-h-11 has-data-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
         !stage &&
-          'has-data-checked:bg-primary-soft has-data-checked:shadow-md has-data-checked:ring-2 has-data-checked:ring-primary',
+          !flatCard &&
+          'edge bg-card shadow-sm not-has-data-disabled:pointer-fine:hover:shadow-md',
+        flatCard && 'min-h-11 px-3 py-2.5 pe-9 hover:bg-muted/40',
+        !stage &&
+          cn(
+            'has-data-checked:bg-primary-soft has-data-checked:ring-2 has-data-checked:ring-primary',
+            !flatCard && 'has-data-checked:shadow-md',
+          ),
         stage &&
           // §7.6: a separate tile on the faint plate; the checked tile inverts to white with black
           // text. The ring is white with a dark offset so it shows on the white checked tile.

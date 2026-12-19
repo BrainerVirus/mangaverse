@@ -108,10 +108,10 @@ test('Given the local database is slow, When /library loads, Then only the neutr
   await shot(page, 'library.loaded');
   await expect(selectTitles).toBeEnabled();
 
-  // The covers sit in the 3:4 grid the page always renders them in; the frame
-  // button also carries title/meta below the cover, so it is taller than 3:4.
+  // The covers sit in the 2:3 ratio the page always renders them in; the frame
+  // button also carries title/meta below the cover, so it is taller than 2:3.
   const loadedCard = await boxOf(card.locator('[data-manga-cover]').first());
-  expect(Math.abs(loadedCard.height - (loadedCard.width * 4) / 3)).toBeLessThanOrEqual(
+  expect(Math.abs(loadedCard.height - (loadedCard.width * 3) / 2)).toBeLessThanOrEqual(
     SHELL_TOLERANCE_PX + 1,
   );
 
@@ -235,7 +235,7 @@ test('Given a route chunk is slow, When the router shows its pending component, 
   // A library-shaped card grid here would be wrong for every route that is not the library.
   // (Suspense keeps the outgoing page in the DOM with display:none, so only visible nodes count.)
   await expect(page.locator('main .animate-pulse:visible')).toHaveCount(0);
-  await expect(page.locator('main .aspect-3\\/4:visible')).toHaveCount(0);
+  await expect(page.locator('main .aspect-2\\/3:visible')).toHaveCount(0);
 
   release();
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({

@@ -121,7 +121,13 @@ const EMPTY_COPY: Readonly<
  * The app's empty state. The first-run library and no-results pages take two more outward paths
  * (the book's "actions lead outward"): a second action beside the first, and one quiet text link.
  */
-export interface AppEmptyStateProps extends EmptyStateProps {
+export interface AppEmptyStateProps extends Omit<EmptyStateProps, 'action'> {
+  readonly action?: {
+    readonly label: string;
+    readonly onClick: () => void;
+    /** Leading glyph on the primary action, such as the compass for Go to Discover. */
+    readonly icon?: ReactNode;
+  };
   readonly secondaryAction?: { readonly label: string; readonly onClick: () => void };
   readonly tertiaryAction?: { readonly label: string; readonly onClick: () => void };
   /** A suggestion chip or hint between the copy and the outward actions. */
@@ -176,6 +182,7 @@ function LocalizedEmptyState({
         <>
           {props.action !== undefined ? (
             <Button size="lg" onClick={props.action.onClick}>
+              {props.action.icon}
               {props.action.label}
             </Button>
           ) : null}

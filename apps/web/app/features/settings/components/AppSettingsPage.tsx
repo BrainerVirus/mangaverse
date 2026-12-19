@@ -144,6 +144,7 @@ function ContentLanguagesField({
     <ContentLanguagesPicker
       value={shown}
       idPrefix={EDITOR_ID}
+      flat
       onValueChange={(draft) => {
         sentKey.current = null;
         setState({ base: savedKey, draft });

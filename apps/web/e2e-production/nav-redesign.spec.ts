@@ -41,7 +41,10 @@ async function applyTheme(page: Page, name: string, dark: boolean): Promise<void
   await page.goto('/theme');
   await page.getByRole('button', { name: `Select ${name} theme` }).click();
   if (dark) {
-    await page.getByRole('switch', { name: 'Dark mode' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true })
+      .click();
   }
   if (dark) await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);

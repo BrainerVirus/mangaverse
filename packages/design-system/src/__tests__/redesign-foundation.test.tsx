@@ -186,7 +186,7 @@ describe('CoverPlaceholder', () => {
     const { container } = render(<CoverPlaceholder data-testid="cover" />);
     const cover = screen.getByTestId('cover');
     expect(cover).toHaveAttribute('aria-hidden', 'true');
-    expect(cover).toHaveClass('aspect-3/4', 'rounded-box', 'edge', 'bg-muted', 'texture-cover');
+    expect(cover).toHaveClass('aspect-2/3', 'rounded-box', 'edge', 'bg-muted', 'texture-cover');
     expect(container.querySelector('svg')).toHaveClass('size-8', 'text-muted-foreground');
   });
 });

@@ -421,7 +421,7 @@ function DiscoverSpotlight({
           (the cover and copy start below it: pt-4 plus mt-3 clears the 28px band). */}
       <div aria-hidden="true" className="texture-hero absolute inset-x-0 top-0 h-7" />
       <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
-        <div className="mt-3 aspect-3/4 w-30 shrink-0 overflow-hidden rounded-control bg-muted">
+        <div className="mt-3 aspect-2/3 w-30 shrink-0 overflow-hidden rounded-control bg-muted">
           {coverUrl !== undefined ? (
             <CachedCoverImage
               providerId={
@@ -802,7 +802,7 @@ function DiscoverSpotlightSkeleton() {
     <Card aria-hidden="true" className="relative overflow-hidden">
       <div className="texture-hero absolute inset-x-0 top-0 h-7" />
       <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
-        <Skeleton className="mt-3 aspect-3/4 w-30 shrink-0" />
+        <Skeleton className="mt-3 aspect-2/3 w-30 shrink-0" />
         <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-7 w-3/4" />

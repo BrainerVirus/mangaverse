@@ -3,7 +3,7 @@ import { useLingui } from '@lingui/react/macro';
 import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useCallback, useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { Activity, RefreshCw } from 'lucide-react';
+import { Activity, Compass, RefreshCw } from 'lucide-react';
 import { Button, PageContainer, PageHeader } from '@app/design-system';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
@@ -75,8 +75,9 @@ export interface LibraryPageProps {
   onOpenActivity?: () => void;
   /** Card overflow actions; omitted leaves them inert. */
   onCardAction?: (manga: MangaIdentity, action: string, entry?: LibraryEntry) => void;
+  /** Retained for host wiring; the first-run empty library's outward paths are Discover and restore. */
   onBrowse?: () => void;
-  /** First-run empty library: the outward paths beside Browse providers. */
+  /** First-run empty library: Go to Discover leads outward, beside Restore a backup. */
   onGoDiscover?: () => void;
   onRestoreBackup?: () => void;
   onRetry?: () => void;
@@ -247,7 +248,6 @@ interface LibraryStatusProps {
   filtersActive: boolean;
   manualFiltersActive: boolean;
   activeShelfName: string | undefined;
-  onBrowse?: (() => void) | undefined;
   onGoDiscover?: (() => void) | undefined;
   onRestoreBackup?: (() => void) | undefined;
   onRetry?: (() => void) | undefined;
@@ -264,7 +264,6 @@ function LibraryStatus({
   filtersActive,
   manualFiltersActive,
   activeShelfName,
-  onBrowse,
   onGoDiscover,
   onRestoreBackup,
   onRetry,
@@ -325,26 +324,19 @@ function LibraryStatus({
   return (
     <EmptyState
       type="no-library"
-      {...(onBrowse === undefined
-        ? {}
-        : {
-            secondaryAction: {
-              label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
-              onClick: onBrowse,
-            },
-          })}
       {...(onGoDiscover === undefined
         ? {}
         : {
             action: {
               label: t({ id: 'status.notFound.discover', message: 'Go to Discover' }),
+              icon: <Compass aria-hidden="true" />,
               onClick: onGoDiscover,
             },
           })}
       {...(onRestoreBackup === undefined
         ? {}
         : {
-            tertiaryAction: {
+            secondaryAction: {
               label: t({ id: 'status.empty.restore', message: 'Restore a backup' }),
               onClick: onRestoreBackup,
             },
@@ -739,7 +731,6 @@ function LocalizedLibraryPage({
   onOpenUpdates,
   onOpenActivity,
   onCardAction,
-  onBrowse,
   onGoDiscover,
   onRestoreBackup,
   onRetry,
@@ -850,7 +841,6 @@ function LocalizedLibraryPage({
             filtersActive={filtersActive}
             manualFiltersActive={manualFiltersActive}
             activeShelfName={activeShelf?.name}
-            onBrowse={onBrowse}
             onGoDiscover={onGoDiscover}
             onRestoreBackup={onRestoreBackup}
             onRetry={onRetry}

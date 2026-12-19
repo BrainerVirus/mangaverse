@@ -10,7 +10,6 @@ import {
   DividedList,
   SettingsSection,
   SettingRow,
-  Switch,
   ThemeOption,
   ThemePreview,
   PageContainer,
@@ -306,14 +305,12 @@ function CustomThemesSection({
 
 function AppearanceSection({
   settings,
-  previewDark,
   usesSystemAppearance,
   appearanceLocked,
   isSaving,
   onChange,
 }: {
   settings: ThemeSettings;
-  previewDark: boolean;
   usesSystemAppearance: boolean;
   appearanceLocked: boolean;
   isSaving: boolean;
@@ -331,30 +328,29 @@ function AppearanceSection({
           message: 'This preset uses a fixed appearance mode.',
         })
       : t({
-          id: 'theme.gallery.appearance.toggle',
-          message: 'Toggle dark surfaces for the selected preset.',
+          id: 'theme.appearance.modeHelp',
+          message: 'Light, dark, or follow your device.',
         });
   const appearance: ThemeAppearancePreference =
     settings.appearance ?? resolveThemeAppearance(settings);
   const appearanceDisabled = isSaving || usesSystemAppearance || appearanceLocked;
   // Instant controls: they apply on tap and persist in the background, so they carry no
-  // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles).
+  // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles). The
+  // Color mode control is the single dark/light choice; there is no duplicate Dark mode switch.
   return (
     <SettingsSection title={t({ id: 'settings.appearance', message: 'Appearance' })}>
       <DividedList>
         <SettingRow
           as="li"
           label={t({ id: 'theme.appearance.mode', message: 'Color mode' })}
-          description={t({
-            id: 'theme.appearance.modeHelp',
-            message: 'Light, dark, or follow your device.',
-          })}
+          description={description}
           disabled={appearanceDisabled}
         >
           <SegmentedControl<ThemeAppearancePreference>
             label={t({ id: 'theme.appearance.mode', message: 'Color mode' })}
             value={appearance}
             disabled={appearanceDisabled}
+            size="lg"
             onChange={(next) =>
               onChange({
                 ...settings,
@@ -379,27 +375,6 @@ function AppearanceSection({
                 icon: <Monitor aria-hidden="true" className="size-4" />,
               },
             ]}
-          />
-        </SettingRow>
-        <SettingRow
-          as="li"
-          label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
-          description={description}
-        >
-          <Switch
-            id="theme-dark-mode"
-            checked={previewDark}
-            disabled={appearanceDisabled}
-            aria-label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
-            onClick={() =>
-              onChange({
-                ...settings,
-                dark: !previewDark,
-                ...(settings.appearance !== undefined
-                  ? { appearance: previewDark ? 'light' : 'dark' }
-                  : {}),
-              })
-            }
           />
         </SettingRow>
       </DividedList>
@@ -536,7 +511,6 @@ function LocalizedThemeCustomizationPage({
 
         <AppearanceSection
           settings={settings}
-          previewDark={previewDark}
           usesSystemAppearance={usesSystemAppearance}
           appearanceLocked={appearanceLocked}
           isSaving={isSaving}

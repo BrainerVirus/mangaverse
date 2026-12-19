@@ -44,7 +44,9 @@ async function waitForAdvancedHub(page: Page): Promise<void> {
 async function setTheme(page: Page, theme: (typeof THEMES)[number]): Promise<void> {
   await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
   await page.goto('/theme');
-  const toggle = page.getByRole('switch', { name: 'Dark mode' });
+  const toggle = page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true });
   const isDark = (await toggle.getAttribute('aria-checked')) === 'true';
   if (isDark !== (theme === 'dark')) await toggle.click();
   await expect(page.locator('html')).toHaveClass(

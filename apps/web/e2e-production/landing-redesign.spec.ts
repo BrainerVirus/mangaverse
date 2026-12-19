@@ -387,7 +387,11 @@ for (const mode of THEME_MODES) {
     // and sign out to reach the landing under that theme.
     await page.goto('/theme');
     await page.getByRole('button', { name: `Select ${mode.themeName} theme` }).click();
-    if (mode.dark) await page.getByRole('switch', { name: 'Dark mode' }).click();
+    if (mode.dark)
+      await page
+        .getByRole('radiogroup', { name: 'Color mode' })
+        .getByRole('radio', { name: 'Dark', exact: true })
+        .click();
     await expect(page.locator('html')).toHaveAttribute('data-display-font', THEMES[mode.themeId]);
     if (mode.dark) await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     await waitForPingQuiet(page);

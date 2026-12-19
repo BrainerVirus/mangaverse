@@ -28,8 +28,8 @@ export interface SegmentedControlProps<T extends string> {
   tone?: 'default' | 'stage';
   /** Full width with equal columns (the trough spans its container). */
   fill?: boolean;
-  /** `sm` is the 36px toolbar trough (44px on coarse pointers) that sits beside `SelectTrigger size="sm"`. */
-  size?: 'default' | 'sm';
+  /** `sm` is the 36px toolbar trough (44px on coarse pointers) that sits beside `SelectTrigger size="sm"`; `lg` is a 44px target that shows an option's icon beside its label. */
+  size?: 'default' | 'sm' | 'lg';
   className?: string;
 }
 
@@ -108,12 +108,13 @@ export function SegmentedControl<T extends string>({
           className={cn(
             ITEM,
             size === 'sm' && 'h-8 pointer-coarse:min-h-11',
+            size === 'lg' && 'h-11 min-h-11 gap-1.5 px-3',
             stage && STAGE_ITEM,
             fill && 'min-w-0 flex-1',
-            stage && option.icon !== undefined && 'min-w-0',
+            (stage || size === 'lg') && option.icon !== undefined && 'min-w-0',
           )}
         >
-          {stage && option.icon !== undefined ? (
+          {(stage || size === 'lg') && option.icon !== undefined ? (
             <>
               {option.icon}
               <span className="min-w-0 truncate">{option.label}</span>

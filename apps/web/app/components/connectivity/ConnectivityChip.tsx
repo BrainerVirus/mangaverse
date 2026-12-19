@@ -32,12 +32,14 @@ function LocalizedConnectivityChip() {
       data-slot="connectivity-chip"
       data-status={status}
       className="shrink-0"
+      icon={
+        syncing ? (
+          <RefreshCw aria-hidden className="animate-spin motion-reduce:animate-none" />
+        ) : (
+          <CloudOff aria-hidden />
+        )
+      }
     >
-      {syncing ? (
-        <RefreshCw aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
-      ) : (
-        <CloudOff aria-hidden className="size-3.5" />
-      )}
       {syncing
         ? t({
             id: 'connectivity.syncing',

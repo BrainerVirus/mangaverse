@@ -379,7 +379,10 @@ test('Given full glass and reading progress, When the library renders, Then the 
     await page.screenshot({ path: testInfo.outputPath('library-light-390.png') });
 
     await page.goto('/theme');
-    await page.getByRole('switch', { name: 'Dark mode' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true })
+      .click();
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     await page.goto('/library');
     await expect(toolbar).toBeVisible();

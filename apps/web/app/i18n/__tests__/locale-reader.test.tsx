@@ -194,7 +194,12 @@ describe('Spanish reader package seam', () => {
     const en = readerScreenLabels(i18n);
     expect(en.pageOf(3, 20)).toBe('Page 3 of 20');
     expect(en.chapterNumber('4')).toBe('Ch. 4');
-    expect(en.loadFailed(2)).toBe('Could not load page 2');
+    expect(en.loadFailed(2)).toBe("Page 2 didn't load");
+    expect(en.loadFailedReason).toBe('The page image could not be loaded. Try again.');
+    expect(en.chapterCompleteEyebrow('2')).toBe('CHAPTER 2 COMPLETE');
+    expect(en.readChapterNumber('3')).toBe('Read Ch. 3');
+    expect(en.pagesRead(1)).toBe('1 page · read');
+    expect(en.pagesRead(37)).toBe('37 pages · read');
     expect(en.pageEvent(undefined)).toBe('Page ?');
     expect(en.prefetchEvent(3)).toBe('Prefetch 3');
     expect(en.currentChoice('Smart spread')).toBe('Current choice: Smart spread');
@@ -208,7 +213,14 @@ describe('Spanish reader package seam', () => {
     const es = readerScreenLabels(i18n);
     expect(es.pageOf(3, 20)).toBe('Página 3 de 20');
     expect(es.chapterNumber('4')).toBe('Cap. 4');
-    expect(es.loadFailed(2)).toBe('No se pudo cargar la página 2');
+    expect(es.loadFailed(2)).toBe('La página 2 no se cargó');
+    expect(es.loadFailedReason).toBe(
+      'No se pudo cargar la imagen de la página. Inténtalo de nuevo.',
+    );
+    expect(es.chapterCompleteEyebrow('2')).toBe('CAPÍTULO 2 COMPLETADO');
+    expect(es.readChapterNumber('3')).toBe('Leer cap. 3');
+    expect(es.pagesRead(1)).toBe('1 página · leído');
+    expect(es.pagesRead(37)).toBe('37 páginas · leído');
     expect(es.pageEvent(undefined)).toBe('Página ?');
     expect(es.prefetchEvent(3)).toBe('Precarga 3');
     expect(es.currentChoice('Doble página inteligente')).toBe(

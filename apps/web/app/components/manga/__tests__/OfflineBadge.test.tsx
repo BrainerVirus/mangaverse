@@ -31,7 +31,7 @@ describe('OfflineBadge', () => {
     expect(badge.tagName).toBe('SPAN');
     expect(badge).toHaveAttribute('aria-label', '12 of 12 chapters offline');
     expect(badge).toHaveAttribute('title', '12 of 12 chapters offline');
-    expect(badge).toHaveClass('bg-surface', 'text-success');
+    expect(badge).toHaveClass('bg-primary-soft', 'text-foreground');
     const glyph = badge.querySelector('svg');
     expect(glyph).not.toBeNull();
     expect(glyph).toHaveAttribute('aria-hidden', 'true');
