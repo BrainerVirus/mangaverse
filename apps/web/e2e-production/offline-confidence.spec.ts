@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  MANGADEX_APP_MANGA_ID,
+  showReaderControls,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -84,6 +90,27 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
+/** Wait for the offline shell to control the page and cache the reader chunk. */
+async function warmReaderChunk(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  if (await page.evaluate(() => navigator.serviceWorker.controller === null)) {
+    await page.reload();
+    await expect
+      .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null), {
+        timeout: 15_000,
+      })
+      .toBe(true);
+  }
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await expect(page.getByText('1 / 2')).toBeVisible({ timeout: 30_000 });
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Kuro no Shoukanshi' })).toBeVisible({
+    timeout: 30_000,
+  });
+}
+
 test('Given a title with offline chapters, Then cards, detail facts, storage summary and Retry missing pages agree', async ({
   page,
   quickOnboarding,
@@ -162,4 +189,14 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   await expect(completeDetailBadge).toBeVisible({ timeout: 30_000 });
   await expect(completeDetailBadge).toHaveAttribute('aria-label', '2 of 2 chapters offline');
   await expect(page.getByText('2 of 2 chapters offline')).toBeVisible();
+
+  // Offline reading of a downloaded chapter stays local and names its state in the reader chrome.
+  await warmReaderChunk(page);
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await expect(page.getByText('1 / 2')).toBeVisible({ timeout: 30_000 });
+  await showReaderControls(page);
+  await expect(page.getByTestId('reader-offline-metadata')).toHaveText('Downloaded · Offline');
+  await expect(page.getByTestId('reader-offline-note')).toHaveCount(0);
+  await page.context().setOffline(false);
 });

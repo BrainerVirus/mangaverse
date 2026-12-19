@@ -1,12 +1,9 @@
+import type { ReactNode } from 'react';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { Link, useRouter } from '@tanstack/react-router';
 import {
   Button,
-  buttonSizes,
-  buttonVariants,
-  cn,
   EmptyState as BaseEmptyState,
   ErrorState as BaseErrorState,
   type EmptyStateProps,
@@ -120,7 +117,18 @@ const EMPTY_COPY: Readonly<
   },
 };
 
-export function EmptyState(props: EmptyStateProps) {
+/**
+ * The app's empty state. The first-run library and no-results pages take two more outward paths
+ * (the book's "actions lead outward"): a second action beside the first, and one quiet text link.
+ */
+export interface AppEmptyStateProps extends EmptyStateProps {
+  readonly secondaryAction?: { readonly label: string; readonly onClick: () => void };
+  readonly tertiaryAction?: { readonly label: string; readonly onClick: () => void };
+  /** A suggestion chip or hint between the copy and the outward actions. */
+  readonly suggestion?: ReactNode;
+}
+
+export function EmptyState(props: AppEmptyStateProps) {
   return (
     <LocaleScope>
       <LocalizedEmptyState {...props} />
@@ -134,10 +142,15 @@ const PET_SCENES: Readonly<Partial<Record<EmptyStateType, 'empty' | 'noresults'>
   'no-results': 'noresults',
 };
 
-function LocalizedEmptyState({ title, description, ...props }: EmptyStateProps) {
+function LocalizedEmptyState({
+  title,
+  description,
+  secondaryAction,
+  tertiaryAction,
+  suggestion,
+  ...props
+}: AppEmptyStateProps) {
   const { t, i18n } = useLingui();
-  // Routed destinations only exist under a router; a bare render keeps just the given action.
-  const routed = Boolean(useRouter({ warn: false }));
   const copy = EMPTY_COPY[props.type];
   const scene = PET_SCENES[props.type];
   const heading = title ?? i18n._(copy.title);
@@ -158,6 +171,7 @@ function LocalizedEmptyState({ title, description, ...props }: EmptyStateProps) 
       }
       title={heading}
       description={body}
+      search={suggestion}
       actions={
         <>
           {props.action !== undefined ? (
@@ -165,27 +179,22 @@ function LocalizedEmptyState({ title, description, ...props }: EmptyStateProps) 
               {props.action.label}
             </Button>
           ) : null}
-          {isLibrary && routed ? (
-            <Link
-              to="/discover"
-              className={cn(
-                props.action === undefined ? buttonVariants.default : buttonVariants.outline,
-                buttonSizes.lg,
-              )}
+          {secondaryAction !== undefined ? (
+            <Button
+              size="lg"
+              variant={props.action === undefined ? 'default' : 'outline'}
+              onClick={secondaryAction.onClick}
             >
-              {t({ id: 'status.notFound.discover', message: 'Go to Discover' })}
-            </Link>
+              {secondaryAction.label}
+            </Button>
           ) : null}
         </>
       }
       tertiary={
-        isLibrary && routed ? (
-          <Link
-            to="/backup"
-            className="type-label inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {t({ id: 'status.empty.restore', message: 'Restore a backup' })}
-          </Link>
+        tertiaryAction !== undefined ? (
+          <Button variant="ghost" onClick={tertiaryAction.onClick}>
+            {tertiaryAction.label}
+          </Button>
         ) : undefined
       }
     />

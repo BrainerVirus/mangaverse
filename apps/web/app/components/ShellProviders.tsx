@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
+import { getRouteApi, useMatches, useNavigate, useRouterState } from '@tanstack/react-router';
 import { useGSAP } from '@gsap/react';
 import { Toaster, useStateReducer } from '@app/design-system';
 import { registerGsapPlugins } from '@app/design-system/motion';
@@ -25,6 +25,7 @@ import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
 import { useQuickLookStore } from '../stores/useQuickLookStore';
 import type { ShellNavigationTarget } from '../lib/shell-shortcuts.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
+import { InviteExpiredPage } from './StatusPages.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
 import type { HotkeyPlatform } from '../lib/hotkeys/index.js';
 import { ShellHotkeysProvider } from '../providers/shell-hotkeys-provider.js';
@@ -178,6 +179,14 @@ function ShellLayout({ children }: { readonly children: ReactNode }) {
   );
 }
 
+const indexRoute = getRouteApi('/');
+
+/** The public web entry: the landing, or the expired-invite status page. */
+function WebEntry() {
+  const invite = indexRoute.useSearch({ select: (search) => search.invite });
+  return invite === 'expired' ? <InviteExpiredPage /> : <LandingPage />;
+}
+
 function ShellRoutes({
   children,
   initialOnboardingCookie,
@@ -191,7 +200,7 @@ function ShellRoutes({
 
   return (
     <OnboardingGate
-      landing={showWebEntry ? <LandingPage /> : undefined}
+      landing={showWebEntry ? <WebEntry /> : undefined}
       initialCookie={initialOnboardingCookie}
       fallback={
         <ShellLayout>

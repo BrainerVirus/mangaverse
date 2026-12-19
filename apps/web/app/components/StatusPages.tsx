@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import { BookOpen, Compass, RefreshCw, Search } from 'lucide-react';
+import { BookOpen, Compass, Mail, RefreshCw, Search, UserRound } from 'lucide-react';
 import { Button, Input, buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
@@ -67,10 +67,10 @@ function ErrorDetails({ error }: { readonly error: unknown }) {
       <summary className="type-label flex min-h-11 cursor-pointer items-center text-foreground">
         {t({ id: 'status.details', message: 'Technical details' })}
       </summary>
-      <p className="type-meta mt-2 rounded-control bg-muted p-3 font-mono break-words text-foreground">
+      <pre className="type-meta mt-2 rounded-control bg-muted p-3 font-mono break-words whitespace-pre-wrap text-foreground">
         {kind}
         {where === '' ? '' : ` · ${where}`}
-      </p>
+      </pre>
     </details>
   );
 }
@@ -86,6 +86,8 @@ function LocalizedRouteErrorPage({
     <ThemedStatusPage
       scene={fatal ? 'crash' : 'error'}
       focusHeading
+      // The crash page's wrapper is already the alert; a second live region would read twice.
+      live={!fatal}
       eyebrow={
         fatal
           ? t({ id: 'status.crash.eyebrow', message: 'App error' })
@@ -125,7 +127,7 @@ function LocalizedRouteErrorPage({
   if (!fatal) return page;
   return (
     <div role="alert" className="min-h-dvh bg-background px-4 pt-6">
-      <p className="type-wordmark text-center text-foreground">MangaVerse</p>
+      <p className="type-heading text-center text-foreground">MangaVerse</p>
       {page}
     </div>
   );
@@ -145,22 +147,30 @@ function NotFoundSearch() {
   const navigate = useNavigate();
   const label = t({ id: 'status.notFound.searchLabel', message: 'Search your library' });
   return (
-    <form
-      role="search"
-      className="flex w-full max-w-md items-center gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const raw = new FormData(event.currentTarget).get('q');
-        const q = typeof raw === 'string' ? raw.trim() : '';
-        void navigate({ to: '/search', search: q === '' ? {} : { q } });
-      }}
-    >
-      <Input type="search" name="q" aria-label={label} placeholder={label} enterKeyHint="search" />
-      <Button type="submit" size="lg" variant="outline">
-        <Search aria-hidden />
-        {t({ id: 'status.notFound.search', message: 'Search' })}
-      </Button>
-    </form>
+    <search className="w-full max-w-md">
+      {/* react-doctor-disable-next-line react-doctor/no-prevent-default -- ruling: status-404-search: the library search must stay a client route change on the status page; a native GET would reload the app shell and drop local route state. */}
+      <form
+        className="flex w-full items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const raw = new FormData(event.currentTarget).get('q');
+          const q = typeof raw === 'string' ? raw.trim() : '';
+          void navigate({ to: '/search', search: q === '' ? {} : { q } });
+        }}
+      >
+        <Input
+          type="search"
+          name="q"
+          aria-label={label}
+          placeholder={label}
+          enterKeyHint="search"
+        />
+        <Button type="submit" size="lg" variant="outline">
+          <Search aria-hidden />
+          {t({ id: 'status.notFound.search', message: 'Search' })}
+        </Button>
+      </form>
+    </search>
   );
 }
 
@@ -187,5 +197,67 @@ function LocalizedNotFoundPage() {
         </>
       }
     />
+  );
+}
+
+/**
+ * Entry-flow status page for an expired invitation link (chromeless: no app shell or
+ * navigation). Recovery goes back to the email-code sign-in or continues locally.
+ */
+export function InviteExpiredPage() {
+  return (
+    <LocaleScope>
+      <LocalizedInviteExpiredPage />
+    </LocaleScope>
+  );
+}
+
+function LocalizedInviteExpiredPage() {
+  const { t } = useLingui();
+  return (
+    <main className="relative isolate flex min-h-dvh flex-col bg-background">
+      <header className="flex items-center gap-3 px-4 py-4 sm:px-8">
+        {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
+        <span className="type-wordmark text-xl text-foreground">MangaVerse</span>
+      </header>
+      <div className="flex flex-1 flex-col items-center">
+        <ThemedStatusPage
+          scene="invite"
+          focusHeading
+          eyebrow={t({ id: 'status.invite.eyebrow', message: 'Sign-in' })}
+          title={t({ id: 'status.invite.title', message: 'This invite link has expired' })}
+          description={t({
+            id: 'status.invite.description',
+            message:
+              'Invite links work for 7 days. Ask for a new one, or sign in with a code sent to your email.',
+          })}
+          actions={
+            <>
+              <Link
+                to="/"
+                search={{ signIn: true }}
+                className={cn(buttonVariants.default, ACTION_SIZE)}
+              >
+                <Mail aria-hidden />
+                {t({ id: 'status.invite.code', message: 'Email me a code' })}
+              </Link>
+              <Link
+                to="/"
+                search={{ signIn: true }}
+                className={cn(buttonVariants.outline, ACTION_SIZE)}
+              >
+                <UserRound aria-hidden />
+                {t({ id: 'status.invite.otherEmail', message: 'Use a different email' })}
+              </Link>
+            </>
+          }
+          tertiary={
+            <Link to="/onboarding" className={cn(buttonVariants.link, buttonSizes.default)}>
+              {t({ id: 'status.invite.local', message: 'Continue without an account' })}
+            </Link>
+          }
+        />
+      </div>
+    </main>
   );
 }

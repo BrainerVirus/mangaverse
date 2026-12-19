@@ -87,7 +87,7 @@ test('Given unknown ids, Then each detail page names what is missing and offers 
   await expect(page.getByRole('heading', { name: 'Manga not found' })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByText('No results found')).toHaveCount(0);
+  await expect(page.getByText('No matches for')).toHaveCount(0);
   await page.getByRole('button', { name: 'Go Back' }).click();
   await expect(page).toHaveURL(/\/library/);
 

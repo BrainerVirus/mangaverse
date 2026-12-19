@@ -91,7 +91,7 @@ describe('Spanish smart-shelf render probes', () => {
       />,
     );
     expect(screen.getByText('Ningún título coincide con «Mi estante»')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Quitar estante' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: 'Quitar estante' })[0]).toBeVisible();
   });
 
   it('localizes plural shelf counts and the live preview', async () => {

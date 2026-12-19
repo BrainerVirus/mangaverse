@@ -23,8 +23,12 @@ export interface StatusPageProps extends Omit<React.HTMLAttributes<HTMLElement>,
   headingLevel?: 1 | 2;
   /** Moves focus to the heading once, when the page first renders (a route error, a 404). */
   focusHeading?: boolean;
-  /** Polite one-line announcement for assistive technology. Defaults to the title when it is text; an empty string renders no live region. */
-  announce?: string;
+  /**
+   * The copy block (eyebrow, heading, reason) is a polite live region (`output`, role status), so
+   * a route error is announced without a second copy of the text. A compact empty state inside a
+   * page is not an announcement: it defaults to off.
+   */
+  live?: boolean;
 }
 
 function focusOnce(node: HTMLElement | null) {
@@ -52,7 +56,7 @@ export const StatusPage = React.forwardRef<HTMLElement, StatusPageProps>(
       size = 'page',
       headingLevel = 1,
       focusHeading = false,
-      announce,
+      live = size === 'page',
       className,
       children,
       ...props
@@ -60,7 +64,7 @@ export const StatusPage = React.forwardRef<HTMLElement, StatusPageProps>(
     ref,
   ) => {
     const Heading = headingLevel === 1 ? 'h1' : 'h2';
-    const announcement = announce ?? (typeof title === 'string' ? title : undefined);
+    const Copy = live ? 'output' : 'div';
     return (
       <section
         ref={ref}
@@ -72,7 +76,7 @@ export const StatusPage = React.forwardRef<HTMLElement, StatusPageProps>(
         {illustration !== undefined && illustration !== null ? (
           <div data-slot="status-page-art">{illustration}</div>
         ) : null}
-        <div data-slot="status-page-copy" className="flex flex-col items-center gap-2.5">
+        <Copy data-slot="status-page-copy" className="flex flex-col items-center gap-2.5">
           {eyebrow !== undefined && eyebrow !== null ? (
             <span className="type-eyebrow text-muted-foreground">{eyebrow}</span>
           ) : null}
@@ -86,7 +90,7 @@ export const StatusPage = React.forwardRef<HTMLElement, StatusPageProps>(
           {description !== undefined && description !== null ? (
             <p className="type-body max-w-prose text-muted-foreground">{description}</p>
           ) : null}
-        </div>
+        </Copy>
         {search}
         {actions !== undefined && actions !== null ? (
           <div data-slot="status-page-actions">{actions}</div>
@@ -94,11 +98,6 @@ export const StatusPage = React.forwardRef<HTMLElement, StatusPageProps>(
         {tertiary}
         {details}
         {children}
-        {announcement !== undefined && announcement !== '' ? (
-          <output data-slot="status-page-live" className="sr-only">
-            {announcement}
-          </output>
-        ) : null}
       </section>
     );
   },

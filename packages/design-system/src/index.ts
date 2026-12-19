@@ -145,7 +145,7 @@ export { resolveGlassProfile } from './lib/glass-profile.js';
 export type { GlassProfileInput } from './lib/glass-profile.js';
 
 export { PageContainer } from './components/page-container.js';
-export { PageHeader } from './components/page-header.js';
+export { PageHeader, PageHeaderAccessoryProvider } from './components/page-header.js';
 
 export { EmptyState } from './components/empty-state.js';
 export { DividedList, DividedRow } from './components/divided-list.js';

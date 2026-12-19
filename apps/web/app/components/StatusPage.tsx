@@ -49,7 +49,6 @@ export function ThemedStatusPage({ scene, size = 'page', ...props }: ThemedStatu
   return (
     <StatusPage
       size={size}
-      {...(compact ? { announce: '' } : {})}
       illustration={
         <ThemePet
           scene={scene}

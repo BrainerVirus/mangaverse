@@ -199,6 +199,11 @@ describe('Discover page composition', () => {
       data: pageData([{ id: 'latest', title: 'Latest', status: 'loading', results: [] }]),
     });
     const section = screen.getByRole('region', { name: 'Latest' });
+    // One polite loading status names the provider while the section settles.
+    expect(screen.getAllByTestId('discover-loading-status')).toHaveLength(1);
+    expect(screen.getByTestId('discover-loading-status')).toHaveTextContent(
+      'Loading Discover from Provider',
+    );
     // The title is real while the cards load.
     expect(within(section).getByRole('heading', { name: 'Latest' })).toBeInTheDocument();
     expect(section.querySelector('[data-rail]')).toBeNull();
@@ -832,5 +837,50 @@ describe('DiscoverPage branch coverage', () => {
     });
     fireEvent.click(screen.getByRole('tab', { name: 'Provider Two' }));
     expect(onSelectProvider).toHaveBeenCalledWith('p2');
+  });
+
+  it('Given offline with a loading section, Then one polite note names the need and offers the Library, without an alert', () => {
+    const onOpenLibrary = vi.fn<() => void>();
+    renderPage({
+      offline: true,
+      onOpenLibrary,
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'loading', results: [] },
+      ]),
+    });
+    const note = screen.getByTestId('discover-offline-note');
+    expect(screen.getByRole('status', { name: '' })).toBe(note);
+    expect(note).toHaveTextContent('Discover needs a connection');
+    // Cached content stays visible next to the note.
+    expect(screen.getByTestId('discover-section-trending')).toBeInTheDocument();
+    fireEvent.click(within(note).getByRole('button', { name: 'Open library' }));
+    expect(onOpenLibrary).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('discover-offline-note')).toHaveLength(1);
+  });
+
+  it('Given offline and every section failed, Then the offline note replaces the page-level error', () => {
+    renderPage({
+      offline: true,
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'error', results: [] },
+        { id: 'latest', title: 'Latest', status: 'error', results: [] },
+      ]),
+    });
+    expect(screen.getByTestId('discover-offline-note')).toBeInTheDocument();
+    expect(screen.queryByTestId('discover-all-sections-error')).toBeNull();
+    expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
+  });
+
+  it('Given online and every section failed, Then exactly one page-level ErrorState shows, not one per section', () => {
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'error', results: [] },
+        { id: 'latest', title: 'Latest', status: 'error', results: [] },
+      ]),
+    });
+    expect(screen.getAllByTestId('discover-all-sections-error')).toHaveLength(1);
+    expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
+    expect(screen.queryByTestId('discover-offline-note')).toBeNull();
   });
 });

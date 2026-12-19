@@ -206,7 +206,7 @@ function sampleFrames(): void {
       `failure=${hasText('Provider search unavailable')}`,
       `signIn=${hasText('Sign in to browse providers') || hasText('Your session ended')}`,
       `pending=${hasText('Searching providers…')}`,
-      `noResults=${hasText('No results found')}`,
+      `noResults=${hasText('No matches for')}`,
       `prompt=${hasText('Search your manga')}`,
       `recent=${has('section[aria-label="Recent searches"]')}`,
       `results=${grid !== null}`,

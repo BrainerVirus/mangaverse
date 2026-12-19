@@ -1,6 +1,6 @@
 import { useRef, type ReactNode, type Ref } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CloudOff } from 'lucide-react';
 import {
   Alert,
   AlertDescription,
@@ -157,6 +157,13 @@ export interface DiscoverPageProps {
   onRetryExpandedSection?: () => void;
   onRetrySettings?: () => void;
   onBrowseProviders?: () => void;
+  /**
+   * The committed (debounced) connection is offline. Discover then says so in place, only where
+   * the network is needed, keeps whatever is cached and offers the Library instead.
+   */
+  readonly offline?: boolean;
+  /** The local fallback while offline: the Library works without a connection. */
+  onOpenLibrary?: () => void;
   onRetry?: () => void;
   /** Writes the redacted failure line; false when the clipboard refused. */
   onCopyDetails?: (text: string) => Promise<boolean>;
@@ -322,6 +329,7 @@ function DiscoverSectionPreview({
       {status === 'ok' ? (
         <DiscoverSectionGrid
           section={section}
+          providerName={providerName}
           onOpenManga={onOpenManga}
           {...(onResultAction === undefined ? {} : { onResultAction })}
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
@@ -338,10 +346,17 @@ function DiscoverSectionPreview({
  */
 function DiscoverGridSkeleton() {
   return (
-    <div className={BROWSE_PREVIEW_GRID_CLASSES} data-testid="discover-grid-skeleton">
-      {Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => (
-        <MangaCardSkeleton key={index} />
-      ))}
+    // The grid's columns read the content column, not the viewport (same wrapper as Library/Search).
+    <div className="@container">
+      <div
+        className={BROWSE_PREVIEW_GRID_CLASSES}
+        data-testid="discover-grid-skeleton"
+        aria-hidden="true"
+      >
+        {Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => (
+          <MangaCardSkeleton key={index} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -349,28 +364,33 @@ function DiscoverGridSkeleton() {
 /** A loaded section: the same grid and clamp as its skeleton, two rows of real cards. */
 function DiscoverSectionGrid({
   section,
+  providerName,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
 }: {
   section: DiscoverSection;
+  providerName: string;
   onOpenManga: (mangaId: MangaId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   return (
-    <div data-testid={`discover-section-${section.id}`} className={BROWSE_PREVIEW_GRID_CLASSES}>
-      {section.results.slice(0, DISCOVER_PREVIEW_SIZE).map((manga) => (
-        <ResultCard
-          key={manga.id}
-          manga={manga}
-          onOpen={() => onOpenManga(manga.id)}
-          inLibrary={libraryMangaIds?.has(manga.id) ?? false}
-          {...(onResultAction === undefined
-            ? {}
-            : { onAction: (action: string) => onResultAction(manga, action) })}
-        />
-      ))}
+    <div className="@container">
+      <div data-testid={`discover-section-${section.id}`} className={BROWSE_PREVIEW_GRID_CLASSES}>
+        {section.results.slice(0, DISCOVER_PREVIEW_SIZE).map((manga) => (
+          <ResultCard
+            key={manga.id}
+            manga={manga}
+            sourceLabel={providerName}
+            onOpen={() => onOpenManga(manga.id)}
+            inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+            {...(onResultAction === undefined
+              ? {}
+              : { onAction: (action: string) => onResultAction(manga, action) })}
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -773,34 +793,50 @@ function LoadMoreFailure({
  * geometry it will be replaced by (proposal §3.5, M2 settle), so the loaded page does not jump.
  * Three section skeletons stand in for the provider's sections; the rest is below the fold.
  */
-function DiscoverLoading({ providerName }: { readonly providerName?: string | undefined }) {
+/** The Spotlight's loading frame: same card, cover and text rhythm it will replace. */
+function DiscoverSpotlightSkeleton() {
+  return (
+    <Card aria-hidden="true" className="relative overflow-hidden">
+      <div className="texture-hero absolute inset-x-0 top-0 h-7" />
+      <CardContent className="relative flex items-start gap-3 pt-4">
+        <Skeleton className="mt-3 aspect-3/4 w-30 shrink-0" />
+        <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-7 w-3/4" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="mt-auto h-9 w-40" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DiscoverLoading({
+  providerName,
+  offline = false,
+}: {
+  readonly providerName?: string | undefined;
+  readonly offline?: boolean;
+}) {
   const { t } = useLingui();
   return (
     <div className="flex flex-col gap-4" aria-busy="true" data-discover-loading>
-      {/* One polite status per page; every placeholder below is aria-hidden. */}
-      <output className="sr-only" data-testid="discover-loading-status">
-        {providerName === undefined
-          ? t({ id: 'discover.loadingStatusGeneric', message: 'Loading Discover' })
-          : t({
-              id: 'discover.loadingStatus',
-              comment: 'Polite status while Discover loads, followed by the provider name.',
-              message: `Loading Discover from ${providerName}`,
-            })}
-      </output>
+      {/* One polite status per page; every placeholder below is aria-hidden. While offline the
+          in-context connectivity note is the one live region, so the loading status stays quiet. */}
+      {offline ? null : (
+        <output className="sr-only" data-testid="discover-loading-status">
+          {providerName === undefined
+            ? t({ id: 'discover.loadingStatusGeneric', message: 'Loading Discover' })
+            : t({
+                id: 'discover.loadingStatus',
+                comment: 'Polite status while Discover loads, followed by the provider name.',
+                message: `Loading Discover from ${providerName}`,
+              })}
+        </output>
+      )}
       <Skeleton className="h-11 w-48 max-w-full" />
-      <Card aria-hidden="true" className="relative overflow-hidden">
-        <div className="texture-hero absolute inset-x-0 top-0 h-7" />
-        <CardContent className="relative flex items-start gap-3 pt-4">
-          <Skeleton className="mt-3 aspect-3/4 w-30 shrink-0" />
-          <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-7 w-3/4" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-5/6" />
-            <Skeleton className="mt-auto h-9 w-40" />
-          </div>
-        </CardContent>
-      </Card>
+      <DiscoverSpotlightSkeleton />
       <div className="flex flex-col gap-6" aria-hidden="true">
         {Array.from({ length: 3 }, (_, sectionIndex) => (
           <div key={sectionIndex} className="flex flex-col gap-3">
@@ -813,6 +849,49 @@ function DiscoverLoading({ providerName }: { readonly providerName?: string | un
   );
 }
 
+/**
+ * The in-context offline message (Offline & connection, Option C): a polite status where a
+ * network action was attempted, never a page. Cached sections stay; refreshing is already queued
+ * behind the connection and runs by itself when it returns.
+ */
+function DiscoverOfflineNote({
+  onOpenLibrary,
+}: {
+  readonly onOpenLibrary: (() => void) | undefined;
+}) {
+  const { t } = useLingui();
+  return (
+    <output className="block" data-testid="discover-offline-note" data-connectivity-note="">
+      <Alert>
+        <CloudOff aria-hidden />
+        <AlertTitle>
+          {t({ id: 'discover.offline.title', message: 'Discover needs a connection' })}
+        </AlertTitle>
+        <AlertDescription>
+          <p>
+            {t({
+              id: 'discover.offline.body',
+              message:
+                'Showing what is saved on this device. Refreshing runs by itself when you are back online.',
+            })}
+          </p>
+          {onOpenLibrary !== undefined ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={onOpenLibrary}
+            >
+              {t({ id: 'discover.offline.openLibrary', message: 'Open library' })}
+            </Button>
+          ) : null}
+        </AlertDescription>
+      </Alert>
+    </output>
+  );
+}
+
 export function DiscoverPage(props: DiscoverPageProps) {
   return (
     <LocaleScope>
@@ -821,6 +900,7 @@ export function DiscoverPage(props: DiscoverPageProps) {
   );
 }
 
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: discover-page-surface: the route wires optional offline, session, provider, failure, settings and expanded-section surfaces; the branch count is composition, not logic to split.
 function LocalizedDiscoverPage({
   data,
   selectedProviderId,
@@ -846,6 +926,8 @@ function LocalizedDiscoverPage({
   onRetryExpandedSection,
   onRetrySettings,
   onBrowseProviders,
+  offline = false,
+  onOpenLibrary,
   onRetry,
   onCopyDetails,
   renderCheckConnection,
@@ -902,7 +984,7 @@ function LocalizedDiscoverPage({
             {sessionGated ? (
               <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
             ) : sessionPending ? (
-              <DiscoverLoading providerName={activeProvider?.providerName} />
+              <DiscoverLoading providerName={activeProvider?.providerName} offline={offline} />
             ) : (
               <>
                 <DiscoverLoadingSurface
@@ -910,6 +992,7 @@ function LocalizedDiscoverPage({
                   isExpandedView={isExpandedView}
                   failure={failure}
                   providerName={activeProvider?.providerName}
+                  offline={offline}
                 />
                 <DiscoverFailureSurface
                   failure={failure}
@@ -921,6 +1004,9 @@ function LocalizedDiscoverPage({
                   activeProviderName={activeProvider?.providerName}
                   renderCheckConnection={renderCheckConnection}
                 />
+                {offline && failure === undefined && !isExpandedView ? (
+                  <DiscoverOfflineNote onOpenLibrary={onOpenLibrary} />
+                ) : null}
                 <DiscoverSettingsSurface
                   settingsFailure={settingsFailure}
                   onRetrySettings={onRetrySettings}
@@ -949,6 +1035,7 @@ function LocalizedDiscoverPage({
                   onRetryExpandedSection={onRetryExpandedSection}
                   onCopyDetails={onCopyDetails}
                   renderCheckConnection={renderCheckConnection}
+                  offline={offline}
                 />
               </>
             )}
@@ -969,14 +1056,16 @@ function DiscoverLoadingSurface({
   isExpandedView,
   failure,
   providerName,
+  offline,
 }: {
   isLoading: boolean;
   isExpandedView: boolean;
   failure: DiscoverPageFailure | undefined;
   providerName: string | undefined;
+  offline: boolean;
 }) {
   if (!isLoading || isExpandedView || failure !== undefined) return null;
-  return <DiscoverLoading providerName={providerName} />;
+  return <DiscoverLoading providerName={providerName} offline={offline} />;
 }
 
 function DiscoverFailureSurface({
@@ -1107,8 +1196,10 @@ function DiscoverBrowserSurface({
   onRetryExpandedSection,
   onCopyDetails,
   renderCheckConnection,
+  offline,
 }: {
   browserRef: Ref<HTMLDivElement>;
+  offline: boolean;
   failure: DiscoverPageFailure | undefined;
   providers: readonly DiscoverProviderFeed[];
   activeProvider: DiscoverProviderFeed | undefined;
@@ -1132,6 +1223,7 @@ function DiscoverBrowserSurface({
   return (
     <DiscoverProviderBrowser
       browserRef={browserRef}
+      offline={offline}
       providers={providers}
       activeProvider={activeProvider}
       isExpandedView={isExpandedView}
@@ -1162,9 +1254,42 @@ function sharedSectionFailureValue<T>(
   return rest.every((section) => pick(section) === value) ? value : undefined;
 }
 
+/** The Spotlight slot: a loading frame while Trending settles, then the real Spotlight. */
+function DiscoverSpotlightSlot({
+  provider,
+  onOpenManga,
+  onResultAction,
+  libraryMangaIds,
+}: {
+  provider: DiscoverProviderFeed;
+  onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
+}) {
+  const { t } = useLingui();
+  const trendingSection = provider.sections.find((section) => section.id === 'trending');
+  const spotlightManga = trendingSection?.results[0];
+  if (
+    spotlightManga === undefined &&
+    (trendingSection === undefined || trendingSection.status === 'loading')
+  ) {
+    return <DiscoverSpotlightSkeleton />;
+  }
+  return (
+    <DiscoverSpotlight
+      manga={spotlightManga}
+      sectionTitle={trendingSection?.title ?? t({ id: 'discover.trending', message: 'Trending' })}
+      onOpenManga={onOpenManga}
+      {...(onResultAction === undefined ? {} : { onResultAction })}
+      inLibrary={spotlightManga !== undefined && (libraryMangaIds?.has(spotlightManga.id) ?? false)}
+    />
+  );
+}
+
 /** The healthy panel: the Spotlight over one rail per section. */
 function DiscoverRailSections({
   provider,
+  offline,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
@@ -1174,6 +1299,7 @@ function DiscoverRailSections({
   renderCheckConnection,
 }: {
   provider: DiscoverProviderFeed;
+  offline: boolean;
   onOpenManga: (mangaId: MangaId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
@@ -1183,18 +1309,24 @@ function DiscoverRailSections({
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const { t } = useLingui();
-  const trendingSection = provider.sections.find((section) => section.id === 'trending');
-  const spotlightManga = trendingSection?.results[0];
+  const providerName = provider.providerName;
+  const hasLoadingSection = provider.sections.some((section) => section.status === 'loading');
   return (
     <>
-      <DiscoverSpotlight
-        manga={spotlightManga}
-        sectionTitle={trendingSection?.title ?? t({ id: 'discover.trending', message: 'Trending' })}
+      {hasLoadingSection && !offline ? (
+        <output className="sr-only" data-testid="discover-loading-status">
+          {t({
+            id: 'discover.loadingStatus',
+            comment: 'Polite status while Discover loads, followed by the provider name.',
+            message: `Loading Discover from ${providerName}`,
+          })}
+        </output>
+      ) : null}
+      <DiscoverSpotlightSlot
+        provider={provider}
         onOpenManga={onOpenManga}
         {...(onResultAction === undefined ? {} : { onResultAction })}
-        inLibrary={
-          spotlightManga !== undefined && (libraryMangaIds?.has(spotlightManga.id) ?? false)
-        }
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
       {provider.sections.map((section) => (
         <DiscoverSectionPreview
@@ -1318,6 +1450,7 @@ function failedSectionsOf(
 }
 
 /** The panel under the tabs: the expanded section, the all-fail page error, or the rails. */
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: discover-provider-panel: presentational choice among expanded, offline, all-failed and grid states with optional handler props.
 function DiscoverProviderPanel({
   provider,
   isExpandedView,
@@ -1333,7 +1466,9 @@ function DiscoverProviderPanel({
   onRetryExpandedSection,
   onCopyDetails,
   renderCheckConnection,
+  offline,
 }: {
+  offline: boolean;
   provider: DiscoverProviderFeed;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
@@ -1367,6 +1502,8 @@ function DiscoverProviderPanel({
     );
   }
   if (failedSections.length > 0) {
+    // Offline, every section failing is not an error: the page-level offline note already says so.
+    if (offline) return null;
     return (
       <DiscoverAllSectionsFailurePanel
         provider={provider}
@@ -1380,6 +1517,7 @@ function DiscoverProviderPanel({
   return (
     <DiscoverRailSections
       provider={provider}
+      offline={offline}
       onOpenManga={onOpenManga}
       {...(onResultAction === undefined ? {} : { onResultAction })}
       {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
@@ -1413,8 +1551,11 @@ function DiscoverProviderBrowser({
   onRetryExpandedSection,
   onCopyDetails,
   renderCheckConnection,
+  offline,
 }: {
   browserRef: Ref<HTMLDivElement>;
+  /** Offline with every section failed: the page-level offline note speaks, not an error. */
+  offline: boolean;
   providers: readonly DiscoverProviderFeed[];
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
@@ -1447,6 +1588,7 @@ function DiscoverProviderBrowser({
               isExpandedView={isExpandedView}
               expandedSectionState={expandedSectionState}
               failedSections={failedSectionsOf(activeProvider, isExpandedView)}
+              offline={offline}
               onOpenManga={onOpenManga}
               {...(onResultAction === undefined ? {} : { onResultAction })}
               {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}

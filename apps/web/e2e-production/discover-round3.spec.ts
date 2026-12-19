@@ -244,20 +244,23 @@ async function discoverGateFrames(page: Page): Promise<string[]> {
   return Array.isArray(seen) ? seen.filter((entry) => typeof entry === 'string') : [];
 }
 
-/** The provider rows are section headings over a cover row, directly on the page. */
-async function expectCoverRails(page: Page): Promise<void> {
+/** The provider rows are section headings over the exact-geometry grids, directly on the page. */
+async function expectCoverGrids(page: Page): Promise<void> {
   const sections = page.locator('section[aria-labelledby^="discover-section-"]');
   await expect(sections.first()).toBeVisible({ timeout: 30_000 });
   const count = await sections.count();
   expect(count).toBeGreaterThan(0);
   for (let index = 0; index < count; index += 1) {
     const section = sections.nth(index);
-    // No error card or alert wrapper around a healthy rail.
+    // No error card or alert wrapper around a healthy grid.
     await expect(section.locator('[data-alert]')).toHaveCount(0);
-    const cells = section.locator('[data-testid^="discover-section-"] > div');
-    await expect(cells.first()).toBeVisible();
+    const grid = section.locator(
+      '[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]',
+    );
+    await expect(grid.first()).toBeVisible();
+    await expect(grid.first()).toHaveClass(/cover-grid-browse-clamp/);
   }
-  // The rails sit on the page background: the stack is not inside a Card.
+  // The grids sit on the page background: the stack is not inside a Card.
   await expect(sections.first().locator('xpath=ancestor::*[@data-slot="card"]')).toHaveCount(0);
   // Tight token rhythm: the section stack's gap stays at the small end of the scale.
   const gap = await sections.first().evaluate((element) => {
@@ -270,7 +273,7 @@ async function expectCoverRails(page: Page): Promise<void> {
 
 for (const engine of ENGINES) {
   test.describe(`Discover storefront on a phone (${engine})`, () => {
-    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are cover rails', async ({
+    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are exact-geometry grids', async ({
       browser,
       baseURL,
     }) => {
@@ -298,46 +301,45 @@ for (const engine of ENGINES) {
         );
         for (const height of heights) expect(Math.round(height)).toBeGreaterThanOrEqual(44);
 
-        await expectCoverRails(page);
+        await expectCoverGrids(page);
 
-        // The Spotlight leads the rails (first Trending item), and each rail is a
-        // snap-scrolling list Tab can walk.
+        // The Spotlight leads the grids (first Trending item), and every section grid is
+        // the real two-row clamped template: 2 columns on a 390px phone.
         await expect(page.getByTestId('discover-spotlight')).toBeVisible();
-        const railShape = await page
-          .locator('[data-rail-viewport]')
-          .first()
-          .evaluate((viewport) => ({
-            snapType: getComputedStyle(viewport).scrollSnapType,
-            overflowX: getComputedStyle(viewport).overflowX,
-          }));
-        expect(railShape.snapType).toContain('x');
-        expect(railShape.overflowX).toBe('auto');
         const firstSection = page.locator('section[aria-labelledby^="discover-section-"]').first();
-        // Tab order inside the rail: the card press areas are tabbable in DOM order
-        // (the DS rail unit tests prove the Tab walk itself; WebKit here swallows a
-        // synthetic Tab after a programmatic focus, so assert the tabbables directly).
-        const railTabbables = await firstSection.evaluate((section) => {
-          const focusables = Array.from(
-            section.querySelectorAll<HTMLElement>('button:not([disabled])'),
-          ).filter((el) => el.tabIndex >= 0 && el.getBoundingClientRect().width > 0);
-          const cardFaces = focusables.filter((el) => el.querySelector('[data-manga-card-title]'));
-          cardFaces[0]?.focus();
-          return {
-            focusableCount: focusables.length,
-            cardFaceCount: cardFaces.length,
-            focusLandsInSection: section.contains(document.activeElement),
-            focusLandsOnCard: cardFaces[0]?.contains(document.activeElement) ?? false,
-          };
-        });
-        expect(railTabbables.cardFaceCount).toBeGreaterThan(0);
-        expect(railTabbables.focusLandsInSection).toBe(true);
-        expect(railTabbables.focusLandsOnCard).toBe(true);
+        const gridShape = await firstSection
+          .locator('[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]')
+          .first()
+          .evaluate((grid) => {
+            const section = grid.closest('section');
+            const focusables = section
+              ? Array.from(section.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
+                  (el) => el.tabIndex >= 0 && el.getBoundingClientRect().width > 0,
+                )
+              : [];
+            const cardFaces = focusables.filter((el) =>
+              el.querySelector('[data-manga-card-title]'),
+            );
+            cardFaces[0]?.focus();
+            const rows = new Set(
+              Array.from(grid.children)
+                .filter((cell) => getComputedStyle(cell).display !== 'none')
+                .map((cell) => Math.round(cell.getBoundingClientRect().top)),
+            );
+            return {
+              columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+              rows: rows.size,
+              cardFaceCount: cardFaces.length,
+              focusLandsInSection: section?.contains(document.activeElement) ?? false,
+              focusLandsOnCard: cardFaces[0]?.contains(document.activeElement) ?? false,
+            };
+          });
+        expect(gridShape.columns).toBe(2);
+        expect(gridShape.rows).toBeLessThanOrEqual(2);
+        expect(gridShape.cardFaceCount).toBeGreaterThan(0);
+        expect(gridShape.focusLandsInSection).toBe(true);
+        expect(gridShape.focusLandsOnCard).toBe(true);
 
-        // Fit measurement (method: span from the first section's top to the last
-        // section's bottom, in document space, divided by the viewport height).
-        // A rail section is one row tall however many items it holds, so the bound
-        // below (288px measured at W3.4 on the 390x844 fixture, plus headroom)
-        // guards the single-row geometry against a wrapped-grid regression.
         const fit = await page.evaluate(() => {
           const sections = Array.from(
             document.querySelectorAll<HTMLElement>('section[aria-labelledby^="discover-section-"]'),
@@ -357,7 +359,7 @@ for (const engine of ENGINES) {
           body: JSON.stringify(fit, null, 2),
           contentType: 'application/json',
         });
-        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(340);
+        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(680);
 
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,

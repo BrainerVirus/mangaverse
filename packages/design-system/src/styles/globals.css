@@ -2016,6 +2016,21 @@
   animation: none !important;
 }
 
+/* Offline & connection (Quiet Indicator + In-context): the chip and the sidebar line fade and
+   rise 8px in 140ms (`--transition-duration-quick`, which resolves to 0ms under reduced motion,
+   so they show and hide instantly). Opacity and transform only; they never move other content. */
+[data-slot="connectivity-chip"],
+[data-slot="connectivity-sidebar"],
+[data-connectivity-note] {
+  animation: connectivity-in var(--transition-duration-quick) var(--ease-settle) both;
+}
+@keyframes connectivity-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
 /* Status pages (Sumi & the Theme Pets, owner-approved Option A). One centred column: the
    theme pet at 280px (phone), 340px (tablet) or 380px (desktop), a code eyebrow, the h1, the
    reason and the recovery actions. Actions stack full width on phones (44px coarse targets)
