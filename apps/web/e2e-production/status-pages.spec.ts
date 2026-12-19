@@ -395,7 +395,9 @@ for (const theme of THEMES) {
       // chromeless expired-invite page wears the same pet light and dark at every width.
       await page.goto('/settings/app');
       await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+      ).toBeVisible({
         timeout: 30_000,
       });
       for (const viewport of VIEWPORTS) {
