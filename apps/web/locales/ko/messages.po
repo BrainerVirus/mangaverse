@@ -12836,6 +12836,26 @@ msgid "status.error.title"
 msgstr "문제가 발생했습니다"
 
 #. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "충돌 후 어지러워하는 한코군"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "500 도장이 찍힌 걱정스러운 도장 한코군"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "'만료됨' 도장이 찍힌 한코군"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "404 도장이 찍힌 채 주위를 둘러보는 한코군"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.invite.code"
 msgstr "코드 이메일 받기"
@@ -12864,6 +12884,26 @@ msgstr "다른 이메일 사용"
 #: app/components/StatusPages.tsx
 msgid "status.invite.title"
 msgstr "이 초대 링크는 만료되었습니다"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "페이지에서 떨어져 나온 만화 칸들"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "가운데 칸이 갈라진 만화 페이지"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "'만료됨' 도장이 찍힌 봉투 칸"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "칸 하나가 빠지고 404가 적힌 만화 페이지"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12908,32 +12948,32 @@ msgid "status.notFound.title"
 msgstr "페이지를 찾을 수 없음"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.crash"
 msgstr "테마 마스코트가 쓰러진 컷 옆에서 어지러워하는 모습"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.empty"
 msgstr "테마 마스코트가 빈 책장 옆에서 흐뭇해하는 모습"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.error"
 msgstr "테마 마스코트가 금이 간 컷 옆에서 걱정하는 모습"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.invite"
 msgstr "테마 펫이 만료 도장이 찍힌 봉투 옆에서 걱정스러운 표정을 짓고 있습니다"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.noresults"
 msgstr "테마 마스코트가 돋보기를 들고 빈 컷 옆에 있는 모습"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.notfound"
 msgstr "테마 마스코트가 찢어진 404 페이지를 호기심 있게 바라보는 모습"
 
@@ -14755,6 +14795,66 @@ msgstr "경고"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "주의 상태."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "애니메이션"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "부드럽게 흔들리고 깜빡입니다"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "칸이 미끄러져 들어온 뒤 눈이 깜빡입니다"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "도장이 눌리듯 내려앉습니다"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "404와 충돌 복구 같은 오류 페이지의 일러스트입니다. 빈 상태와 설정 과정에서는 항상 테마 펫이 표시됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "404 페이지 미리보기입니다. 동작 줄이기를 켜면 멈춰 있고 화면 밖에서는 일시 정지됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "애니메이션 다시 재생"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "망점 위에 얼굴이 있는 굵은 도장"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "눈 클로즈업 칸이 있는 깨진 만화 페이지"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "일러스트 스타일"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "테마 펫이 각 페이지를 연기합니다"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "상태 페이지"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts

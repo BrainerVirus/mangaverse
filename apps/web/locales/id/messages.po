@@ -12836,6 +12836,26 @@ msgid "status.error.title"
 msgstr "Terjadi kesalahan"
 
 #. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "Hanko-kun, pusing setelah crash"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "Hanko-kun, segel yang cemas dengan cap 500"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "Hanko-kun dengan cap kedaluwarsa"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "Hanko-kun dengan cap 404, menengok sekitar"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.invite.code"
 msgstr "Kirimi saya kode"
@@ -12864,6 +12884,26 @@ msgstr "Gunakan email lain"
 #: app/components/StatusPages.tsx
 msgid "status.invite.title"
 msgstr "Tautan undangan ini telah kedaluwarsa"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "Panel manga yang terlepas dari halaman"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "Halaman manga dengan panel tengah yang retak"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "Panel amplop dengan cap kedaluwarsa"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "Halaman manga dengan satu panel hilang, bertanda 404"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12908,32 +12948,32 @@ msgid "status.notFound.title"
 msgstr "Halaman tidak ditemukan"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.crash"
 msgstr "Maskot tema Anda, pusing, di samping panel yang roboh"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.empty"
 msgstr "Maskot tema Anda, senang, di samping rak buku kosong"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.error"
 msgstr "Maskot tema Anda, cemas, di samping panel yang retak"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.invite"
 msgstr "Hewan peliharaan tema Anda, khawatir, di samping amplop bertanda kedaluwarsa"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.noresults"
 msgstr "Maskot tema Anda dengan kaca pembesar di samping panel kosong"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.notfound"
 msgstr "Maskot tema Anda, penasaran, menatap halaman 404 yang sobek"
 
@@ -14755,6 +14795,66 @@ msgstr "Peringatan"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "Status kehati-hatian."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "Animasi"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "Bergoyang dan berkedip lembut"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "Panel meluncur masuk, lalu mata berkedip"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "Segel mendarat dengan penyok"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "Ilustrasi pada halaman galat seperti 404 dan pemulihan crash. Status kosong dan penyiapan selalu memakai maskot tema Anda."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "Pratinjau halaman 404. Gerakan tetap diam saat gerakan dikurangi dan berhenti di luar layar."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "Putar ulang animasi"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "Segel tegas berwajah di atas halftone"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "Halaman manga yang rusak dengan panel mata close-up"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "Gaya ilustrasi"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "Maskot tema Anda memerankan setiap halaman"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "Halaman status"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts

@@ -142,6 +142,8 @@ export function themePreferencePayload(row: ThemePreferenceRow): Record<string, 
     // Optional additions: only sent when set, so older devices and payloads are unchanged.
     ...(row.appearance !== null ? { appearance: row.appearance } : {}),
     ...(row.pet !== null ? { pet: row.pet } : {}),
+    ...(row.statusStyle !== null ? { statusStyle: row.statusStyle } : {}),
+    ...(row.statusAnimation !== null ? { statusAnimation: row.statusAnimation } : {}),
     updatedAt: row.updatedAt,
   };
 }

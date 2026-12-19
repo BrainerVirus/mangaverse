@@ -12836,6 +12836,26 @@ msgid "status.error.title"
 msgstr "Algo salió mal"
 
 #. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "Hanko-kun, mareado tras un fallo"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "Hanko-kun, un sello preocupado con el sello 500"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "Hanko-kun con el sello «Caducado»"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "Hanko-kun con el sello 404, mirando alrededor"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.invite.code"
 msgstr "Enviarme un código"
@@ -12864,6 +12884,26 @@ msgstr "Usar otro correo"
 #: app/components/StatusPages.tsx
 msgid "status.invite.title"
 msgstr "Este enlace de invitación ha caducado"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "Viñetas de manga desprendidas de la página"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "Una página de manga con la viñeta central rota"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "Una viñeta con un sobre sellado como caducado"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "Una página de manga con una viñeta ausente, marcada con 404"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12908,32 +12948,32 @@ msgid "status.notFound.title"
 msgstr "Página no encontrada"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.crash"
 msgstr "La mascota de tu tema, mareada, junto a viñetas derribadas"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.empty"
 msgstr "La mascota de tu tema, contenta, junto a una estantería vacía"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.error"
 msgstr "La mascota de tu tema, preocupada, junto a una viñeta rota"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.invite"
 msgstr "La mascota de tu tema, preocupada, junto a un sobre con el sello de caducado"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.noresults"
 msgstr "La mascota de tu tema con una lupa junto a una viñeta en blanco"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.notfound"
 msgstr "La mascota de tu tema, curiosa, mirando una página 404 rasgada"
 
@@ -14755,6 +14795,66 @@ msgstr "Aviso"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "Estados de precaución."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "Animación"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "Balanceo suave y parpadeo"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "Las viñetas se deslizan y luego los ojos parpadean"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "El sello aterriza con un aplastamiento"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "Las ilustraciones de las páginas de error como 404 y la recuperación tras un fallo. Los estados vacíos y la configuración inicial siempre muestran la mascota de tu tema."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "Vista previa de una página 404. Con movimiento reducido permanece quieta y se pausa fuera de pantalla."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "Repetir animación"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "Un sello atrevido con cara sobre trama"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "Una página de manga rota con una viñeta de ojos en primer plano"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "Estilo de ilustración"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "La mascota de tu tema representa cada página"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "Páginas de estado"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts

@@ -61,6 +61,60 @@ describe('theme settings model extensions', () => {
     });
   });
 
+  it('accepts the status style and animation, drops unknown values and keeps old settings unchanged', () => {
+    expect(
+      validateThemeSettings({
+        themeId: 'gekiga',
+        dark: false,
+        statusStyle: 'hanko-kun',
+        statusAnimation: 'panel-slide',
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        themeId: 'gekiga',
+        dark: false,
+        statusStyle: 'hanko-kun',
+        statusAnimation: 'panel-slide',
+      },
+    });
+    expect(
+      validateThemeSettings({
+        themeId: 'gekiga',
+        dark: false,
+        statusStyle: 'retro',
+        statusAnimation: 'panel-slide',
+      }),
+    ).toEqual({
+      ok: true,
+      value: { themeId: 'gekiga', dark: false, statusAnimation: 'panel-slide' },
+    });
+    expect(validateThemeSettings({ themeId: 'gekiga', dark: false })).toEqual({
+      ok: true,
+      value: { themeId: 'gekiga', dark: false },
+    });
+  });
+
+  it('applyThemeToRoot writes the status style and animation (defaults when unset) and clear removes them', () => {
+    const root = document.documentElement;
+    applyThemeToRoot(root, { themeId: 'hanko-pop', dark: false });
+    expect(root.dataset.statusStyle).toBe('theme-pets');
+    expect(root.dataset.statusAnimation).toBe('peek-blink');
+
+    applyThemeToRoot(root, {
+      themeId: 'hanko-pop',
+      dark: false,
+      statusStyle: 'broken-koma',
+      statusAnimation: 'stamp-impact',
+    });
+    expect(root.dataset.statusStyle).toBe('broken-koma');
+    expect(root.dataset.statusAnimation).toBe('stamp-impact');
+
+    clearAppliedTheme(root);
+    expect(root.dataset.statusStyle).toBeUndefined();
+    expect(root.dataset.statusAnimation).toBeUndefined();
+  });
+
   it('resolveEffectiveDark honours appearance system and resolves the pet override', () => {
     const matchMedia = vi.fn<(query: string) => { matches: boolean }>().mockReturnValue({
       matches: true,

@@ -1,4 +1,9 @@
-import type { ThemeDefinition, ThemeSettings } from '@app/shared';
+import {
+  resolveStatusAnimation,
+  resolveStatusStyle,
+  type ThemeDefinition,
+  type ThemeSettings,
+} from '@app/shared';
 import { withThemeSwitchGuard } from '@app/design-system/motion';
 
 import { setTitleBarColors } from '../../lib/window-chrome-store.js';
@@ -68,6 +73,10 @@ function paintThemeOnRoot(
   root.dataset.displayFont = displayFont.id;
   root.dataset.displayGlow = displayFont.glow ? 'on' : 'off';
   root.dataset.pet = resolveThemePet(settings);
+  // Status pages read these from the document, so the root crash page (outside every provider)
+  // wears the chosen illustration style and animation concept too.
+  root.dataset.statusStyle = resolveStatusStyle(settings.statusStyle);
+  root.dataset.statusAnimation = resolveStatusAnimation(settings.statusAnimation);
   root.dataset.themeCoverGlow = resolveThemeCoverGlow(settings.themeId) ? 'on' : 'off';
 
   for (const key of THEME_CSS_VARIABLES) {
@@ -118,5 +127,7 @@ export function clearAppliedTheme(root: HTMLElement): void {
   delete root.dataset.displayFont;
   delete root.dataset.displayGlow;
   delete root.dataset.pet;
+  delete root.dataset.statusStyle;
+  delete root.dataset.statusAnimation;
   delete root.dataset.themeCoverGlow;
 }

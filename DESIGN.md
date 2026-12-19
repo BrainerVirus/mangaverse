@@ -448,9 +448,27 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
     app shell or navigation), wears the worried `invite` pet at full status-page size, and offers
     Email me a code (primary), Use a different email (secondary) and Continue without an account
     (quiet tertiary to `/onboarding`).
-  - The pet is never required to understand or act, motion is Peek & Blink (transform and opacity
-    only), static under reduced motion, paused offscreen (`data-paused`, set by an
+  - The pet is never required to understand or act, motion is transform and opacity only, static
+    under reduced motion and the in-app Static setting, paused offscreen (`data-paused`, set by an
     `IntersectionObserver` attached through the ref, no effect).
+  - **Illustration style and animation (Settings → Theme → Status pages):** the error pages (500,
+    crash, 404, expired invite) take one of three styles, `statusStyle`: Sumi & the Theme Pets
+    (`theme-pets`, default), **Broken Koma** (`broken-koma`: a manga page with a cracked, missing or
+    knocked-loose panel and a close-up eye panel; the layout aligns text to the start and, from
+    840px, puts the art left and the copy right) or **Hanko-kun Seal** (`hanko-kun`: a primary seal
+    with a face stamped with the code over halftone and a brush stroke; the eyebrow becomes a
+    primary badge, the h1 is larger and the theme's hero texture fades in behind the art). Empty
+    states (empty library, no results), onboarding Welcome/Ready and the standalone pet **always
+    keep the active theme's pet**, and a `compact` page never changes layout, whatever the style.
+    The app reads the choice from the root `data-status-style` and `data-status-animation`
+    attributes (written by `applyThemeToRoot`, so the provider-less root crash page honours it).
+    Three animation concepts, `statusAnimation`, drive the same role hooks (`il-fig`, `il-eye`,
+    `il-balloon`, `il-drop`, `il-panel`, `il-stamp`, `il-lines`) on every style: **Peek & Blink**
+    (`peek-blink`, default: the figure bobs, eyes blink, balloon pops, drops drift), **Panel Slide**
+    (`panel-slide`: panels slide in one by one, burst lines sweep, balloon and seal pop, eyes blink
+    once) and **Stamp Impact** (`stamp-impact`: the seal lands, burst lines flash, the figure
+    squashes, balloon pops). The art stays inside its art box (viewBox clip; rays are clipped to
+    the box) and the Broken Koma ghost sheet is inset so the bob never leaves it.
 - **Offline is never a page.** Local surfaces (Library, Reader with downloaded chapters, Settings,
   Backup) never block or change layout offline. The only global cue is a quiet "Offline" chip
   beside the page title (`PageHeaderAccessoryProvider`, so it shares the title's own flex line) and
@@ -554,7 +572,12 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `RadioGroup` of `RadioCard`s: Follow theme (previews the pet the theme resolves to) and the seven
   pets, each a decorative still `ThemePet` (`scene="pet"`, 64px wrapper) named in its theme's name.
   Choosing a pet pins `pet`; Follow theme writes `auto`. Pet and theme names are proper nouns and
-  stay untranslated. Content languages in Settings → App use the shared `ContentLanguagesPicker`
+  stay untranslated. Below it the Status pages section picks the illustration style (three
+  `RadioCard`s, each a decorative still 404 in that style) and the animation concept (three
+  `RadioCard`s), over a live bounded preview of a 404 page with a 44px Replay animation button; the
+  choices persist as nullable `status_style` and `status_animation` columns (migration 0018), travel
+  in backups and sync, and an unknown stored value reads as the default. Style and concept names are
+  proper nouns and stay untranslated. Content languages in Settings → App use the shared `ContentLanguagesPicker`
   (the same All / Only cards and chip combobox as setup), never a free-text field.
 - **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
   Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the

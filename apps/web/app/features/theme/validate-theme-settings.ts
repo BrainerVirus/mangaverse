@@ -4,6 +4,8 @@ import {
   err,
   isCustomThemeId,
   isThemeAppearancePreference,
+  normalizeStatusAnimation,
+  normalizeStatusStyle,
   normalizeThemePetPreference,
   ok,
   type AppResult,
@@ -63,11 +65,15 @@ export function validateThemeSettings(input: unknown): AppResult<ThemeSettings> 
   const rawAppearance = record['appearance'];
   const appearance = isThemeAppearancePreference(rawAppearance) ? rawAppearance : undefined;
   const pet = normalizeThemePetPreference(record['pet']);
+  const statusStyle = normalizeStatusStyle(record['statusStyle']);
+  const statusAnimation = normalizeStatusAnimation(record['statusAnimation']);
 
   return ok({
     themeId,
     dark,
     ...(appearance !== undefined ? { appearance } : {}),
     ...(pet !== undefined ? { pet } : {}),
+    ...(statusStyle !== undefined ? { statusStyle } : {}),
+    ...(statusAnimation !== undefined ? { statusAnimation } : {}),
   });
 }

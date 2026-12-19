@@ -1,4 +1,5 @@
 import * as React from 'react';
+import type { StatusStyle } from '@app/shared';
 import { cn } from '../lib/cn.js';
 
 export interface StatusPageProps extends Omit<React.HTMLAttributes<HTMLElement>, 'title'> {
@@ -21,6 +22,13 @@ export interface StatusPageProps extends Omit<React.HTMLAttributes<HTMLElement>,
   /** `page` is a whole route; `compact` is an empty state inside a page that has its own header. */
   size?: 'page' | 'compact';
   headingLevel?: 1 | 2;
+  /**
+   * The illustration style the page's layout follows: `broken-koma` sets the copy left of
+   * the art in two columns from 840px, `hanko-kun` turns the eyebrow into a primary badge,
+   * enlarges the heading and lays the theme texture band behind the art. `theme-pets`
+   * (default) is the centred stack. Only a whole page (`size="page"`) takes a style.
+   */
+  artStyle?: StatusStyle;
   /** Moves focus to the heading once, when the page first renders (a route error, a 404). */
   focusHeading?: boolean;
   /**
@@ -55,6 +63,7 @@ export const StatusPage = React.forwardRef<HTMLElement, StatusPageProps>(
       details,
       size = 'page',
       headingLevel = 1,
+      artStyle = 'theme-pets',
       focusHeading = false,
       live = size === 'page',
       className,
@@ -70,15 +79,21 @@ export const StatusPage = React.forwardRef<HTMLElement, StatusPageProps>(
         ref={ref}
         data-slot="status-page"
         data-size={size}
+        data-art-style={size === 'page' ? artStyle : 'theme-pets'}
         className={cn('flex flex-col items-center gap-5 text-center', className)}
         {...props}
       >
+        {size === 'page' && artStyle === 'hanko-kun' ? (
+          <div data-slot="status-page-texture" aria-hidden="true" />
+        ) : null}
         {illustration !== undefined && illustration !== null ? (
           <div data-slot="status-page-art">{illustration}</div>
         ) : null}
         <Copy data-slot="status-page-copy" className="flex flex-col items-center gap-2.5">
           {eyebrow !== undefined && eyebrow !== null ? (
-            <span className="type-eyebrow text-muted-foreground">{eyebrow}</span>
+            <span data-slot="status-page-eyebrow" className="type-eyebrow text-muted-foreground">
+              {eyebrow}
+            </span>
           ) : null}
           <Heading
             ref={focusHeading ? focusOnce : undefined}

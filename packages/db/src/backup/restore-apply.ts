@@ -418,6 +418,8 @@ function upsertThemeSettingsSync(
       dark: settings.dark,
       appearance: settings.appearance ?? null,
       pet: settings.pet ?? null,
+      statusStyle: settings.statusStyle ?? null,
+      statusAnimation: settings.statusAnimation ?? null,
       updatedAt: now,
     })
     .onConflictDoUpdate({
@@ -427,6 +429,8 @@ function upsertThemeSettingsSync(
         dark: settings.dark,
         appearance: settings.appearance ?? null,
         pet: settings.pet ?? null,
+        statusStyle: settings.statusStyle ?? null,
+        statusAnimation: settings.statusAnimation ?? null,
         updatedAt: now,
       },
     })
