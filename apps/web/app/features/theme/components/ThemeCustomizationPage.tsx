@@ -56,7 +56,7 @@ export interface ThemeCustomizationPageProps {
 function CurrentMark() {
   const { t } = useLingui();
   return (
-    <Badge as="span" size="meta" variant="outline" className="h-7">
+    <Badge as="span" size="meta" variant="outline" className="h-7 self-start">
       {t({ id: 'theme.gallery.current', message: 'Current' })}
     </Badge>
   );

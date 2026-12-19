@@ -154,7 +154,7 @@ export function AppearanceOption({
         if (!disabled) onKeyDown?.(event);
       }}
       className={cn(
-        'relative flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left text-foreground transition-colors pointer-coarse:min-h-16.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+        'relative flex min-h-16 w-full items-center gap-3 px-3.5 py-2.5 text-left text-foreground transition-colors pointer-coarse:min-h-16.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
         disabled ? 'cursor-not-allowed' : selected ? 'selection-tint' : 'hover:bg-muted/45',
         className,
       )}

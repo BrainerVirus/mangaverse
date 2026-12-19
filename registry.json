@@ -900,8 +900,8 @@
         }
       ],
       "meta": {
-        "version": "0f8ed016",
-        "source": "https://github.com/BrainerVirus/mangaverse/blob/0f8ed016/packages/design-system/src/components/appearance-option.tsx",
+        "version": "2636cf94",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/2636cf94/packages/design-system/src/components/appearance-option.tsx",
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"

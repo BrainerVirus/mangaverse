@@ -638,7 +638,8 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Settings → Theme appearance controls:** the Appearance section holds the shared
   `AppearanceSelector` Color mode panel (Option C radio rows, `framed={false}` flat inside the
   Settings card): Light / Dark / System rows with the theme's live light/dark palette swatch,
-  one-line explanation and radio seal, 62–66px targets, roving focus with arrow keys, Home/End,
+  one-line explanation and radio seal, 62–66px single-line rows (taller when text wraps on narrow
+  phones), roving focus with arrow keys, Home/End,
   `aria-describedby` help and disabled for the fixed-mode legacy presets; there is no duplicate
   Dark mode switch. The same control is used in onboarding Appearance. Below it the Theme pet section is a
   `RadioGroup` of `RadioCard`s: Follow theme (previews the pet the theme resolves to) and the seven
