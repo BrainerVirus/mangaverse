@@ -453,8 +453,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
     the quiet second path (provider-scoped and filtered library emptiness keep their reset action).
   - Expired invite: the public web entry at `/?invite=expired` is chromeless (wordmark only, no
     app shell or navigation), wears the worried `invite` pet at full status-page size, and offers
-    Email me a code (primary), Use a different email (secondary) and Continue without an account
-    (quiet tertiary to `/onboarding`).
+    Email me a code (primary) and Use a different email (secondary). Local-first builds also offer
+    Continue without an account (quiet tertiary to `/onboarding`); hosted account-gate builds omit
+    that local bypass.
   - The pet is never required to understand or act, motion is transform and opacity only, static
     under reduced motion and the in-app Static setting, paused offscreen (`data-paused`, set by an
     `IntersectionObserver` attached through the ref, no effect).

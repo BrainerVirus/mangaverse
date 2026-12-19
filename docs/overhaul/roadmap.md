@@ -11,17 +11,17 @@ tracked on [GitHub](https://github.com/BrainerVirus/mangaverse/milestones) under
 | 4   | Local data, downloads | 6       | Fast library and dependable offline reading                  | Milestone 2                   |
 | 5   | Reader                | 7       | Page turns under 50ms and three-level settings               | Milestones 2 and 4            |
 | 6   | Sync                  | 8       | Library and settings across devices                          | Milestone 2; Supabase project |
-| 7   | Design                | 9       | Playful liquid glass across the app                          | #228 concepts approved        |
+| 7   | Design                | 9       | Full redesign landed across the app; design QA pass complete | Owner-gated: Vercel / 1.0.0   |
 | 8   | Web                   | 10      | Invite-only website with gateway and offline PWA             | Gateway test; legal advice    |
 
-Milestones 3 and 4 can run in parallel, and concept screens for milestone 7 can start at any time.
+Milestones 3 and 4 can run in parallel. Milestone 7's redesign landed on 2026-12-19; further polish continues toward 1.0.0.
 Milestone 5's current delivery order and exit proofs are in
 [reader-first-plan.md](reader-first-plan.md); it defers to this table for every other milestone.
 
 ## Rules for every milestone
 
 - Milestones 1-6 make functional UI repairs with existing tokens: status pages, toasts, layouts and reader
-  controls. They need no concept approval. Milestone 7 restyles them, and concept approval gates only that.
+  controls. They need no concept approval. Milestone 7 restyled them (landed 2026-12-19); concept approval gated only that.
 - Milestone 2 replaces the forked Nitro server in Electron (X11). Dropping SSR on web happens in milestone 8.
 - Live proof runs against the real app, not only mocks.
 - Implementers, verifiers and reviewers use the models in the Workit config, set explicitly at launch.

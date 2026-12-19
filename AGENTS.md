@@ -105,7 +105,7 @@ Critical flows: add/search provider, add manga, open details, start/continue rea
 
 ## Current State
 
-The overhaul is active: milestones 1, 2 and 4 have landed; 3 awaits owner-approved recipes; 5 (reader) is in progress. Order and issues: `docs/overhaul/roadmap.md`; current state: `docs/overhaul/handoff.md`.
+The redesign pass has landed (December 2026): display fonts and 7 theme pets, Ink Spine navigation, required Focused Flow onboarding, Hero + Action Card landing/sign-in, Canvas Hero + Sticky Cover detail, Split Plates reader, status pages with theme pets/Broken Koma/Hanko-kun and 3 animations, settings appearance/pet/status/language pickers, quiet offline UX, exact-geometry Discover loading, typography/CLS durability and the design QA pass. Desktop version is 0.1.0 preview; hosted web build is Vercel-ready (not deployed). Milestones 1, 2 and 4 landed; 3 awaits owner-approved recipes; owner-gated: Vercel deploy/domain/Resend, signing/packaged Windows-Linux proof, 1.0.0 maturity. Order and issues: `docs/overhaul/roadmap.md`; current state: `docs/overhaul/handoff.md`.
 
 ## Effect Rules
 
