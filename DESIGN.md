@@ -325,13 +325,22 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   not the screen class.
 - **Phones:** touch-first bottom navigation below 600px, respecting safe-area insets. Use a sheet
   or full-screen flow for dense controls, never hover-only actions.
-- **Tablets:** a 72px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
+- **Tablets:** an 84px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
   control opens the full navigation as an overlay sheet that never pushes content. Split views
   (such as Settings, Extensions or a two-column detail) start at an 840px container width.
+- **Navigation — Ink Spine (all classes):** the rail paints the theme canvas texture; the active
+  item is a raised paper tab with the theme edge and elevation, a primary icon seal and a 5px
+  primary spine on the window edge (on phones the active item uses the primary pill/seal). The
+  expanded desktop sidebar carries the wordmark seal, a `Jump to…` command field (Ctrl/⌘K), small
+  caps section labels with a hairline rule, a theme row with name-over-mode taking the 7-theme
+  menu plus appearance control, a Collapse control with the Ctrl/⌘\\ hint, and the local-library
+  line. Collapsed and tablet rails keep the seal and icon treatment with tooltips; the phone More
+  sheet repeats the theme row. Library counts show only the existing local unseen count above 0;
+  source-attention dots appear only from a cheap existing local signal.
 - **Desktop:** use a persistent or collapsible rail, visible shortcut hints and a native-feeling
   command palette. Prefer hover under `(hover: hover) and (pointer: fine)` and pair it with visible
   focus and pressed feedback. Keep the rail toggle and shortcuts usable without hover. Shortcut
-  hints use `Kbd` (platform-aware ⌘/Ctrl) _(additive, not yet shipped)_. From 1280px, Library,
+  hints use `Kbd` (platform-aware ⌘/Ctrl). From 1280px, Library,
   Search and expanded Discover may dock Quick Look as a 360px non-modal right pane; below that it
   opens as a sheet _(additive, not yet shipped)_. Click and Enter still open the full detail route.
 - **Electron:** preserve platform window controls and their hit regions (native traffic lights on
