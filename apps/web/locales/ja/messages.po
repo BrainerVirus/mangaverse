@@ -9822,6 +9822,16 @@ msgstr "チャプターを未読にする"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "ページ"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "進捗"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "チャプターの操作"
 
@@ -10250,6 +10260,11 @@ msgstr "閲覧状態を更新できませんでした。もう一度お試しく
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "チャプターに戻る"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "最新まで読みました"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

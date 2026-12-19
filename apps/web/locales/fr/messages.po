@@ -9822,6 +9822,16 @@ msgstr "Marquer le chapitre comme non lu"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Page"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Progression"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Actions du chapitre"
 
@@ -10250,6 +10260,11 @@ msgstr "Impossible de mettre à jour l’état de lecture. Essayer à nouveau."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "Retour au chapitre"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "Vous êtes à jour"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

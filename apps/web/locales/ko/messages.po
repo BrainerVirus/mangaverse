@@ -9822,6 +9822,16 @@ msgstr "챕터 읽지 않음 표시"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "페이지"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "진행 상황"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "챕터 작업"
 
@@ -10250,6 +10260,11 @@ msgstr "읽기 상태를 업데이트할 수 없습니다. 다시 시도하세�
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "챕터로 돌아가기"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "모두 읽었어요"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

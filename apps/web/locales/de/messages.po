@@ -9822,6 +9822,16 @@ msgstr "Kapitel als ungelesen markieren"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Seite"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Fortschritt"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Kapitelaktionen"
 
@@ -10250,6 +10260,11 @@ msgstr "Der Lesestatus konnte nicht aktualisiert werden. Versuchen Sie es erneut
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "Zurück zum Kapitel"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "Du bist auf dem neuesten Stand"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

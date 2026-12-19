@@ -9822,6 +9822,16 @@ msgstr "Mark chapter unread"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Page"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Progress"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Chapter actions"
 
@@ -10250,6 +10260,11 @@ msgstr "Could not update read state. Try again."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "Back to chapter"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "You’re caught up"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

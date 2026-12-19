@@ -9,3 +9,11 @@ export const READER_STAGE_BUTTON_CLASS =
 
 /** The outlined variant: the same stage button with a 1px stage hairline frame. */
 export const READER_STAGE_OUTLINE_BUTTON_CLASS = `${READER_STAGE_BUTTON_CLASS} border border-stage-foreground/25`;
+
+/**
+ * The stage's primary action (§7.6): a white fill with black text, the 44px target and the press
+ * scale. The end-of-chapter "Read next" and the page failure's Retry wear it, so the stage never
+ * shows an app-themed primary button.
+ */
+export const READER_STAGE_FILLED_BUTTON_CLASS =
+  'inline-flex h-11 items-center justify-center gap-2 rounded-control bg-stage-selected px-4 type-label text-stage-selected-foreground outline-none transition-transform hover:bg-stage-selected/90 focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black active:scale-96 motion-reduce:active:scale-100';

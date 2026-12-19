@@ -118,4 +118,56 @@ describe('ReaderOverlays (Split Plates)', () => {
     expect(onChapterActionsOpenChange).toHaveBeenCalledWith(false);
     expect(onModeChange).toHaveBeenCalledWith('scroll');
   });
+
+  it('Given the chapter actions, Then progress rows carry icons, no Cancel remains and every target is stage-toned', () => {
+    render(
+      overlays({
+        chapterActionsOpen: true,
+        phoneLayout: true,
+        onMarkRead: () => {},
+        onMarkPreviousRead: () => {},
+      }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter actions' });
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    for (const name of [
+      'Mark chapter read',
+      'Mark chapter unread',
+      'Mark previous chapters read',
+    ]) {
+      const row = within(dialog).getByRole('button', { name });
+      expect(row.querySelector('svg')).not.toBeNull();
+      expect(row).toHaveClass('min-h-12', 'text-stage-foreground');
+    }
+    expect(within(dialog).getByRole('button', { name: 'Next page' })).toHaveClass('min-h-17');
+    expect(dialog.className + dialog.innerHTML).not.toMatch(/bg-primary|border-ink|bg-background/);
+  });
+
+  it('Given the end of a chapter with a next one, Then a white primary leads two outlined actions', () => {
+    render(
+      overlays({
+        chapterEndOpen: true,
+        onNextChapter: () => {},
+        onMarkRead: () => {},
+      }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete' });
+    expect(within(dialog).getByRole('button', { name: 'Read next chapter' })).toHaveClass(
+      'bg-stage-selected',
+      'h-11',
+      'w-full',
+    );
+    for (const name of ['Back to chapter', 'Mark read & close']) {
+      expect(within(dialog).getByRole('button', { name })).toHaveClass('border', 'h-11');
+    }
+    expect(within(dialog).queryByTestId('reader-caught-up-seal')).toBeNull();
+  });
+
+  it('Given the end of the last chapter, Then the caught-up state shows a seal and no primary', () => {
+    render(overlays({ chapterEndOpen: true }));
+    const dialog = screen.getByRole('dialog', { name: 'Chapter complete' });
+    expect(within(dialog).getByTestId('reader-caught-up-seal')).toBeInTheDocument();
+    expect(within(dialog).getByText('You’re caught up')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Read next chapter' })).toBeNull();
+  });
 });

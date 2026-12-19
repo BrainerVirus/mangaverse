@@ -164,7 +164,7 @@ function ReaderModeIcon({ mode }: { readonly mode: ReaderChromeMode }) {
  * focus ring, and a `scale .96` press only, never a translate, so tap geometry never shifts.
  */
 const STAGE_BUTTON =
-  'size-11 text-stage-foreground transition-transform hover:bg-stage-foreground/10 hover:text-stage-foreground active:scale-96 focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent disabled:opacity-30 motion-reduce:active:scale-100';
+  'size-11 text-stage-foreground transition-transform [&_svg]:size-5 hover:bg-stage-foreground/10 hover:text-stage-foreground active:scale-96 focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent disabled:opacity-30 motion-reduce:active:scale-100';
 
 /**
  * One view toggle item: the same flat stage button, the pressed mode a brighter plate fill plus
@@ -710,7 +710,7 @@ function SplitPlateRail(props: SplitPlateChromeProps) {
  * arrow keys between items, `aria-pressed` on each). Picking one maps to the reader's mode; the
  * gestures and the page layer stay the reader's own.
  */
-export function ReaderViewToggle({
+function ReaderViewToggle({
   mode,
   onModeChange,
   labels,
@@ -813,7 +813,7 @@ function ReaderTitleControl({
   const text = (
     <span className="flex min-w-0 flex-col text-left">
       {heading ? (
-        <span className="truncate text-sm font-semibold text-stage-foreground">{heading}</span>
+        <span className="truncate text-base font-semibold text-stage-foreground">{heading}</span>
       ) : null}
       {meta.length > 0 ? (
         <span className="type-meta flex min-w-0 items-center gap-1.5 text-stage-muted-foreground tabular-nums">

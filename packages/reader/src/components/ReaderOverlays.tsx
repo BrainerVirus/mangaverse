@@ -1,20 +1,34 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
-  Button,
   cn,
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   GlassSurface,
 } from '@app/design-system';
+import {
+  Check,
+  CheckCheck,
+  CircleDashed,
+  Columns2,
+  ListChecks,
+  Maximize2,
+  RectangleVertical,
+  Rows3,
+  SkipBack,
+  SkipForward,
+} from 'lucide-react';
+import {
+  READER_STAGE_BUTTON_CLASS,
+  READER_STAGE_FILLED_BUTTON_CLASS,
+  READER_STAGE_OUTLINE_BUTTON_CLASS,
+} from '../ui/stage-button.js';
 import { ReaderBackPill, type ReaderBackPillLabels } from '../ui/reader-back-pill.js';
 import {
   ReaderChrome,
-  ReaderViewToggle,
   DEFAULT_READER_CHROME_LABELS,
   type ReaderChromeLabels,
 } from '../ui/reader-chrome.js';
@@ -46,7 +60,11 @@ export interface ReaderOverlaysLabels
   readonly markChapterRead: string;
   readonly markChapterUnread: string;
   readonly markPreviousChaptersRead: string;
+  /** Retained for host label maps; the chapter actions no longer show a Cancel. */
   readonly cancel: string;
+  readonly pageGroup: string;
+  readonly progressGroup: string;
+  readonly caughtUp: string;
   readonly chapterComplete: string;
   readonly readyForNextChapter: string;
   readonly lastAvailableChapter: string;
@@ -65,6 +83,9 @@ export const DEFAULT_READER_OVERLAYS_LABELS: ReaderOverlaysLabels = {
   markChapterUnread: 'Mark chapter unread',
   markPreviousChaptersRead: 'Mark previous chapters read',
   cancel: 'Cancel',
+  pageGroup: 'Page',
+  progressGroup: 'Progress',
+  caughtUp: 'You’re caught up',
   chapterComplete: 'Chapter complete',
   readyForNextChapter: 'Ready for the next chapter?',
   lastAvailableChapter: 'You reached the last available chapter.',
@@ -262,13 +283,28 @@ export function ReaderOverlays({
   );
 }
 
-/** A flat stage text button for the stage dialogs: stage ink, plate-tint hover, ring, scale press. */
-const STAGE_TEXT_BUTTON =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-control px-3 type-label text-stage-foreground outline-none transition-transform hover:bg-stage-foreground/10 focus-visible:ring-2 focus-visible:ring-stage-foreground active:scale-96 disabled:pointer-events-none disabled:opacity-30 motion-reduce:active:scale-100';
+/** A stage tile: icon over label, 44px or more, the plate-tint fill the settings sheet uses. */
+const STAGE_TILE =
+  'flex min-h-17 flex-1 flex-col items-center justify-center gap-1.5 rounded-control bg-stage-foreground/10 px-2 type-label text-stage-foreground outline-none transition-transform hover:bg-stage-foreground/20 focus-visible:ring-2 focus-visible:ring-stage-foreground active:scale-96 disabled:pointer-events-none disabled:opacity-30 motion-reduce:active:scale-100 [&_svg]:size-5';
+
+const MODE_TILE_ICONS = {
+  single: RectangleVertical,
+  double: Columns2,
+  scroll: Rows3,
+} as const;
+
+/** A section heading in the sheet's stage style. */
+function StageSectionHeading({ children }: { readonly children: ReactNode }) {
+  return (
+    <h3 className="type-label font-bold tracking-wider text-stage-muted-foreground uppercase">
+      {children}
+    </h3>
+  );
+}
 
 /**
- * Phone extras in the More dialog: the same view toggle as the `md` bar (icons and labels), then
- * the page steps and fullscreen as flat stage buttons.
+ * Phone extras in the More dialog: the view as three tiles, then the page steps and fullscreen as
+ * icon-over-label tiles.
  */
 function CompactReaderActions({
   mode,
@@ -293,39 +329,59 @@ function CompactReaderActions({
   };
   return (
     <div className="flex flex-col gap-4 md:hidden">
-      <div className="flex flex-col gap-2">
-        {/* The toggle group carries the same name; the visible caption is for sighted readers. */}
-        <p aria-hidden="true" className="type-label text-stage-muted-foreground">
-          {copy.view}
-        </p>
-        <ReaderViewToggle
-          mode={mode}
-          onModeChange={(next) => run(() => onModeChange(next))}
-          labels={copy}
-          showLabels="always"
-        />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          className={STAGE_TEXT_BUTTON}
-          disabled={!onPrevious}
-          onClick={() => run(onPrevious)}
-        >
-          {copy.previousPage}
-        </button>
-        <button
-          type="button"
-          className={STAGE_TEXT_BUTTON}
-          disabled={!onNext}
-          onClick={() => run(onNext)}
-        >
-          {copy.nextPage}
-        </button>
-        <button type="button" className={STAGE_TEXT_BUTTON} onClick={() => run(onToggleFullscreen)}>
-          {copy.maximize}
-        </button>
-      </div>
+      <section className="flex flex-col gap-2">
+        {/* The group carries the same name; the visible caption is for sighted readers. */}
+        <StageSectionHeading>{copy.view}</StageSectionHeading>
+        <fieldset aria-label={copy.view} className="flex min-w-0 gap-1.5 border-0 p-0">
+          {(['single', 'double', 'scroll'] as const).map((value) => {
+            const Icon = MODE_TILE_ICONS[value];
+            const selected = mode === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selected}
+                className={cn(
+                  STAGE_TILE,
+                  selected &&
+                    'bg-stage-selected text-stage-selected-foreground hover:bg-stage-selected focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black',
+                )}
+                onClick={() => run(() => onModeChange(value))}
+              >
+                <Icon aria-hidden="true" />
+                {copy.modes[value]}
+              </button>
+            );
+          })}
+        </fieldset>
+      </section>
+      <section className="flex flex-col gap-2">
+        <StageSectionHeading>{copy.pageGroup}</StageSectionHeading>
+        <div className="flex gap-1.5">
+          <button
+            type="button"
+            className={STAGE_TILE}
+            disabled={!onPrevious}
+            onClick={() => run(onPrevious)}
+          >
+            <SkipBack aria-hidden="true" />
+            {copy.previousPage}
+          </button>
+          <button
+            type="button"
+            className={STAGE_TILE}
+            disabled={!onNext}
+            onClick={() => run(onNext)}
+          >
+            <SkipForward aria-hidden="true" />
+            {copy.nextPage}
+          </button>
+          <button type="button" className={STAGE_TILE} onClick={() => run(onToggleFullscreen)}>
+            <Maximize2 aria-hidden="true" />
+            {copy.maximize}
+          </button>
+        </div>
+      </section>
     </div>
   );
 }
@@ -396,6 +452,10 @@ function ReaderStatus({
   );
 }
 
+/** A 48px progress row: 20px icon, 12px gap, left-aligned 14/500 label. */
+const STAGE_ROW =
+  'flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-start text-sm font-medium text-stage-foreground outline-none transition-transform hover:bg-stage-foreground/10 focus-visible:ring-2 focus-visible:ring-stage-foreground active:scale-96 motion-reduce:active:scale-100 [&_svg]:size-5 [&_svg]:shrink-0';
+
 function ChapterActions({
   open,
   trigger,
@@ -417,49 +477,49 @@ function ChapterActions({
   compactControls: ReactNode;
   labels: ReaderOverlaysLabels;
 }) {
+  const done = (action: () => void | Promise<void>) => () => {
+    void action();
+    onOpenChange(false);
+  };
+  const hasProgress = onMarkRead !== undefined || onMarkPreviousRead !== undefined;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent tone="reader" size="md" finalFocus={trigger} closeLabel={copy.close}>
+      <DialogContent tone="reader" size="sm" finalFocus={trigger} closeLabel={copy.close}>
         <DialogHeader>
           <DialogTitle>{copy.chapterActionsTitle}</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4">
           {compactControls}
-          {onMarkRead ? (
-            <>
-              <Button
-                variant="ghost"
-                className={'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'}
-                onClick={() => {
-                  void onMarkRead(true);
-                  onOpenChange(false);
-                }}
-              >
-                {copy.markChapterRead}
-              </Button>
-              <Button
-                variant="ghost"
-                className={'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'}
-                onClick={() => {
-                  void onMarkRead(false);
-                  onOpenChange(false);
-                }}
-              >
-                {copy.markChapterUnread}
-              </Button>
-            </>
-          ) : null}
-          {onMarkPreviousRead ? (
-            <Button
-              variant="ghost"
-              className={'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'}
-              onClick={() => {
-                void onMarkPreviousRead();
-                onOpenChange(false);
-              }}
-            >
-              {copy.markPreviousChaptersRead}
-            </Button>
+          {hasProgress ? (
+            <section className="flex flex-col gap-1">
+              <StageSectionHeading>{copy.progressGroup}</StageSectionHeading>
+              {onMarkRead ? (
+                <>
+                  <button
+                    type="button"
+                    className={STAGE_ROW}
+                    onClick={done(() => onMarkRead(true))}
+                  >
+                    <CheckCheck aria-hidden="true" />
+                    {copy.markChapterRead}
+                  </button>
+                  <button
+                    type="button"
+                    className={STAGE_ROW}
+                    onClick={done(() => onMarkRead(false))}
+                  >
+                    <CircleDashed aria-hidden="true" />
+                    {copy.markChapterUnread}
+                  </button>
+                </>
+              ) : null}
+              {onMarkPreviousRead ? (
+                <button type="button" className={STAGE_ROW} onClick={done(onMarkPreviousRead)}>
+                  <ListChecks aria-hidden="true" />
+                  {copy.markPreviousChaptersRead}
+                </button>
+              ) : null}
+            </section>
           ) : null}
           {diagnostics ? (
             <ReaderDiagnosticsPanel
@@ -468,13 +528,6 @@ function ChapterActions({
               labels={copy}
             />
           ) : null}
-          <Button
-            variant="ghost"
-            className="text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
-            onClick={() => onOpenChange(false)}
-          >
-            {copy.cancel}
-          </Button>
         </div>
       </DialogContent>
     </Dialog>
@@ -496,44 +549,79 @@ function ChapterTransition({
   onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
   labels: ReaderOverlaysLabels;
 }) {
-  const stageButton = 'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground';
   return (
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent tone="reader" size="sm" closeLabel={copy.close}>
-        <DialogHeader>
-          <DialogTitle>{copy.chapterComplete}</DialogTitle>
-          <DialogDescription>
-            {onNextChapter ? copy.readyForNextChapter : copy.lastAvailableChapter}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          {onMarkRead ? (
-            <Button
-              variant="ghost"
-              className={stageButton}
-              onClick={() => {
-                void onMarkRead(true);
-                onOpenChange(false);
-              }}
+        <DialogHeader className="items-center text-center sm:text-center">
+          {onNextChapter ? null : (
+            <span
+              aria-hidden="true"
+              data-testid="reader-caught-up-seal"
+              className="mx-auto flex size-14 -rotate-6 items-center justify-center rounded-full border-2 border-stage-foreground/60 text-stage-foreground"
             >
-              {copy.markReadAndClose}
-            </Button>
+              <Check className="size-7" />
+            </span>
+          )}
+          <DialogTitle>{copy.chapterComplete}</DialogTitle>
+          {onNextChapter ? (
+            <DialogDescription>{copy.readyForNextChapter}</DialogDescription>
+          ) : (
+            <>
+              <p className="text-lg font-semibold text-stage-foreground">{copy.caughtUp}</p>
+              <DialogDescription>{copy.lastAvailableChapter}</DialogDescription>
+            </>
+          )}
+        </DialogHeader>
+        <div className="flex flex-col gap-2">
+          {onNextChapter ? (
+            <button
+              type="button"
+              className={cn(READER_STAGE_FILLED_BUTTON_CLASS, 'w-full')}
+              onClick={onNextChapter}
+            >
+              {copy.readNextChapter}
+            </button>
+          ) : null}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              className={cn(READER_STAGE_OUTLINE_BUTTON_CLASS, 'w-full')}
+              onClick={() => onOpenChange(false)}
+            >
+              {copy.backToChapter}
+            </button>
+            {onMarkRead ? (
+              <button
+                type="button"
+                className={cn(READER_STAGE_OUTLINE_BUTTON_CLASS, 'w-full')}
+                onClick={() => {
+                  void onMarkRead(true);
+                  onOpenChange(false);
+                }}
+              >
+                {copy.markReadAndClose}
+              </button>
+            ) : null}
+          </div>
+          {onPreviousChapter ? (
+            <button
+              type="button"
+              className={cn(READER_STAGE_OUTLINE_BUTTON_CLASS, 'w-full')}
+              onClick={onPreviousChapter}
+            >
+              {copy.previousChapter}
+            </button>
           ) : null}
           {onClose ? (
-            <Button variant="ghost" className={stageButton} onClick={onClose}>
+            <button
+              type="button"
+              className={cn(READER_STAGE_BUTTON_CLASS, 'w-full text-stage-muted-foreground')}
+              onClick={onClose}
+            >
               {copy.closeReader}
-            </Button>
+            </button>
           ) : null}
-          <Button variant="ghost" className={stageButton} onClick={() => onOpenChange(false)}>
-            {copy.backToChapter}
-          </Button>
-          {onPreviousChapter ? (
-            <Button variant="ghost" className={stageButton} onClick={onPreviousChapter}>
-              {copy.previousChapter}
-            </Button>
-          ) : null}
-          {onNextChapter ? <Button onClick={onNextChapter}>{copy.readNextChapter}</Button> : null}
-        </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

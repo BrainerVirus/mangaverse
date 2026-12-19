@@ -32,4 +32,8 @@ export {
   type PageImageFormatFailureCode,
 } from './page-image-labels.js';
 export type { CachedPageImageMetric } from '@app/cache';
-export { READER_STAGE_BUTTON_CLASS, READER_STAGE_OUTLINE_BUTTON_CLASS } from './stage-button.js';
+export {
+  READER_STAGE_BUTTON_CLASS,
+  READER_STAGE_FILLED_BUTTON_CLASS,
+  READER_STAGE_OUTLINE_BUTTON_CLASS,
+} from './stage-button.js';

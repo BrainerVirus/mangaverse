@@ -9822,6 +9822,16 @@ msgstr "将章节标为未读"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "页面"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "进度"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "章节操作"
 
@@ -10250,6 +10260,11 @@ msgstr "无法更新阅读状态。请重试。"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "返回章节"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "你已追上最新"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

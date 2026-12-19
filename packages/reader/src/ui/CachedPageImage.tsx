@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { withLabelDefaults } from './label-defaults.js';
-import { Alert, AlertDescription, AlertTitle, Button, cn, StateFrame } from '@app/design-system';
+import { TriangleAlert } from 'lucide-react';
+import { cn } from '@app/design-system';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
 import {
@@ -15,6 +16,11 @@ import {
   DEFAULT_CACHED_PAGE_IMAGE_LABELS,
   type CachedPageImageLabels,
 } from './page-image-labels.js';
+import {
+  READER_STAGE_BUTTON_CLASS,
+  READER_STAGE_FILLED_BUTTON_CLASS,
+  READER_STAGE_OUTLINE_BUTTON_CLASS,
+} from './stage-button.js';
 
 export interface CachedPageImageProps {
   readonly providerId: ProviderId | string;
@@ -138,6 +144,11 @@ export function CachedPageImage({
   );
 }
 
+/**
+ * A page that did not load (§7.6): the stage's own dark panel in the page's place, never the app
+ * theme. A torn top edge and a warning glyph, the one-line reason, then Retry (white fill), Skip
+ * page (outlined) and Back (text), each a 44px target.
+ */
 function FailedPage({
   pageIndex,
   className,
@@ -156,60 +167,45 @@ function FailedPage({
   readonly labels: Partial<CachedPageImageLabels> | undefined;
 }) {
   const copy = withLabelDefaults(DEFAULT_CACHED_PAGE_IMAGE_LABELS, labels);
-  if (failure !== undefined && isImageFormatFailureCode(failure.code)) {
-    return (
-      <div
-        className={cn(
-          'flex min-h-40 flex-col items-center justify-center gap-3 bg-background p-4 text-foreground',
-          className,
-        )}
-        role="alert"
-        data-page-failure={failure.code}
-        onPointerUp={(event) => event.stopPropagation()}
-      >
-        <StateFrame padding="none" align="center">
-          <Alert variant="destructive" density="compact">
-            <AlertTitle>{copy.cannotDisplay}</AlertTitle>
-            <AlertDescription>{copy.formatFailure(failure.code)}</AlertDescription>
-          </Alert>
-        </StateFrame>
-        <div className="flex flex-wrap gap-2">
-          {onSkip ? (
-            <Button variant="outline" onClick={onSkip}>
-              {copy.skipPage}
-            </Button>
-          ) : null}
-          {onBack ? (
-            <Button variant="outline" onClick={onBack}>
-              {copy.back}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    );
-  }
+  const format = failure !== undefined && isImageFormatFailureCode(failure.code);
+  const title = format ? copy.cannotDisplay : copy.loadFailed(pageIndex + 1);
   return (
     <div
       className={cn(
-        'flex min-h-40 flex-col items-center justify-center gap-3 bg-background p-4 text-foreground',
+        'dark flex min-h-40 items-center justify-center p-4 text-stage-foreground',
         className,
       )}
       role="alert"
+      {...(format ? { 'data-page-failure': failure.code } : {})}
+      data-reader-page-failure=""
       onPointerUp={(event) => event.stopPropagation()}
     >
-      <p>{copy.loadFailed(pageIndex + 1)}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button onClick={retry}>{copy.retry}</Button>
-        {onSkip ? (
-          <Button variant="outline" onClick={onSkip}>
-            {copy.skipPage}
-          </Button>
+      <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-control border border-stage-foreground/10 bg-black px-5 py-6 text-center">
+        <span aria-hidden="true" className="h-0.5 w-12 rounded-badge bg-stage-foreground/30" />
+        <TriangleAlert className="size-6 text-stage-foreground" aria-hidden="true" />
+        <p className="text-base font-semibold">{title}</p>
+        {format ? (
+          <p className="type-meta text-stage-muted-foreground">
+            {copy.formatFailure(failure.code)}
+          </p>
         ) : null}
-        {onBack ? (
-          <Button variant="outline" onClick={onBack}>
-            {copy.back}
-          </Button>
-        ) : null}
+        <div className="flex w-full flex-wrap justify-center gap-2">
+          {format ? null : (
+            <button type="button" className={READER_STAGE_FILLED_BUTTON_CLASS} onClick={retry}>
+              {copy.retry}
+            </button>
+          )}
+          {onSkip ? (
+            <button type="button" className={READER_STAGE_OUTLINE_BUTTON_CLASS} onClick={onSkip}>
+              {copy.skipPage}
+            </button>
+          ) : null}
+          {onBack ? (
+            <button type="button" className={READER_STAGE_BUTTON_CLASS} onClick={onBack}>
+              {copy.back}
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   );

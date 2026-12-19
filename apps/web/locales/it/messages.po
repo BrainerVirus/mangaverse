@@ -9822,6 +9822,16 @@ msgstr "Segna il capitolo come non letto"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Pagina"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Avanzamento"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Azioni del capitolo"
 
@@ -10250,6 +10260,11 @@ msgstr "Impossibile aggiornare lo stato di lettura. Riprova."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "Ritorno al capitolo"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "Sei aggiornato"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

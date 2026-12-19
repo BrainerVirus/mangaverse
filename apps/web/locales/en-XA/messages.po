@@ -9822,6 +9822,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr ""
 
@@ -10249,6 +10259,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
 msgstr ""
 
 #. js-lingui-explicit-id
