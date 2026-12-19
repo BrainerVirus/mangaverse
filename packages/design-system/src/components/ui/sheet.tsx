@@ -291,12 +291,12 @@ const readerGlassRadii = {
   right: 'rounded-glass',
 } as const;
 
-const readerEdges = {
-  top: 'edge border-t-0',
-  bottom: 'edge border-b-0',
-  left: 'edge border-b-0 border-l-0',
-  right: 'edge',
-} as const;
+/**
+ * §7.6 — the reader sheet is stage tier, not app theme: a 1px stage hairline on every side in
+ * every theme, never the theme's `edge` (3px ink, a coloured rim, ...). The phone bottom sheet
+ * and the side sheet share it.
+ */
+const readerEdge = 'border border-stage-foreground/10';
 
 /**
  * §2.6 — the theme's edge on the sides that face the page; the sides flush with the window
@@ -399,7 +399,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
               className={cn(
                 'w-full shrink-0',
                 fixed ? 'flex min-h-0 flex-1 flex-col' : 'min-h-full',
-                surface === 'reader' ? readerEdges[side] : sideEdges[side],
+                surface === 'reader' ? readerEdge : sideEdges[side],
                 surface === 'reader' ? readerGlassRadii[side] : 'rounded-none',
                 surface === 'reader' && 'text-stage-foreground',
               )}

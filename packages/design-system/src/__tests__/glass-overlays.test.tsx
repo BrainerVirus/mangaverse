@@ -73,6 +73,24 @@ describe('glass overlay recipes', () => {
     expect(panel).not.toHaveClass('rounded-none');
   });
 
+  it.each(['right', 'bottom'] as const)(
+    'Given a reader sheet on the %s, Then its boundary is a 1px stage hairline, never the app theme edge',
+    (side) => {
+      render(
+        <Sheet open>
+          <SheetContent surface="reader" side={side}>
+            <SheetTitle>Reader settings</SheetTitle>
+          </SheetContent>
+        </Sheet>,
+      );
+      const panel = screen
+        .getByRole('dialog', { name: 'Reader settings' })
+        .querySelector('[data-glass-tier="stage"]');
+      expect(panel).toHaveClass('border', 'border-stage-foreground/10');
+      expect(panel).not.toHaveClass('edge');
+    },
+  );
+
   it('Given a command panel, When rendered, Then it uses thick glass at elevation four', () => {
     const { container } = render(<Command />);
     const panel = container.firstElementChild;

@@ -41,6 +41,7 @@ import {
   READER_STRIP_GAP_MAX,
   type ReaderSettings,
 } from '@app/shared';
+import { READER_STAGE_BUTTON_CLASS } from '../ui/stage-button.js';
 import type { ReaderMetricsSnapshot } from '../core/reader-metrics.js';
 import type { ReaderSettingsScope } from '../core/types.js';
 
@@ -237,10 +238,6 @@ export function readerBackgroundSwatch(color: string): ReaderBackgroundSwatch | 
   return READER_BACKGROUND_SWATCHES.find(([, hex]) => hex === normalized)?.[0] ?? 'custom';
 }
 
-/** A flat stage text button (sheet footer, keyboard row): stage ink, plate-tint hover, ring. */
-const STAGE_TEXT_BUTTON =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-control px-3 type-label text-stage-foreground outline-none transition-transform hover:bg-stage-foreground/10 focus-visible:ring-2 focus-visible:ring-stage-foreground active:scale-96 motion-reduce:active:scale-100';
-
 /** One titled section of the sheet body, a stage hairline above every one but the first. */
 function SheetSection({
   title,
@@ -296,7 +293,7 @@ function SegmentRow<T extends string>({
         disabled={disabled}
         tone="stage"
         fill
-        {...(grid ? { className: 'grid grid-cols-2' } : {})}
+        {...(grid ? { className: 'grid grid-cols-2 rounded-control' } : {})}
       />
       {hint}
     </div>
@@ -615,7 +612,7 @@ function KeyboardSection({
         {onOpenShortcuts ? (
           <button
             type="button"
-            className={cn(STAGE_TEXT_BUTTON, '-ml-3')}
+            className={cn(READER_STAGE_BUTTON_CLASS, '-ml-3')}
             aria-keyshortcuts="?"
             onClick={onOpenShortcuts}
           >
@@ -642,10 +639,14 @@ function SettingsFooter({
 }) {
   return (
     <SheetFooter>
-      <div className="flex items-center justify-between gap-2 border-t border-glass-edge pt-3">
+      <div className="flex w-full items-center justify-between gap-2 border-t border-stage-foreground/10 pt-3">
         {/* Only the title is reset here; the defaults reset lives in More settings. */}
         {scope === 'title' && onResetTitleSettings ? (
-          <button type="button" className={STAGE_TEXT_BUTTON} onClick={onResetTitleSettings}>
+          <button
+            type="button"
+            className={READER_STAGE_BUTTON_CLASS}
+            onClick={onResetTitleSettings}
+          >
             <RotateCcw className="size-4" aria-hidden="true" />
             {copy.resetTitleSettings}
           </button>
@@ -706,7 +707,7 @@ function QuickSettings({
       {grabHandle ? <GrabHandle /> : null}
       <SheetHeader>
         <SheetTitle>{copy.settingsTitle}</SheetTitle>
-        <div className="mt-2 flex flex-col gap-2">
+        <div className="mt-3 flex flex-col gap-2">
           <SegmentedControl
             label={copy.appliesTo}
             value={scope}
