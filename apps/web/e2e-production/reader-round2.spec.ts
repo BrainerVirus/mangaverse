@@ -60,7 +60,8 @@ async function startSampler(page: Page): Promise<void> {
       if (!w.roundTwoSampling) return;
       const chrome = document.querySelector('[role="toolbar"][aria-label="Reader controls"]');
       const chromeStyle = chrome === null ? null : getComputedStyle(chrome);
-      const pill = chrome?.querySelector('button') ?? null;
+      // The bar's title control (md and up); phones have none, the round exit is the way out.
+      const pill = chrome?.querySelector('[data-reader-title]') ?? null;
       const exit = document.querySelector('[data-testid="reader-exit"] button');
       const sheet = document.querySelector('[role="dialog"][aria-label="Reader settings"]');
       const sheetStyle = sheet === null ? null : getComputedStyle(sheet);
@@ -445,9 +446,15 @@ for (const { name: engineName, test: engineTest } of engines) {
           Escape: () => page.keyboard.press('Escape'),
           'Close button': () => dialog.getByRole('button', { name: 'Close', exact: true }).click(),
           Backdrop: async () => {
-            // The sheet docks right; the strip left of it is the backdrop.
             const box = (await dialog.boundingBox())!;
-            await page.touchscreen.tap(Math.max(4, box.x / 2), box.y + box.height / 2);
+            const viewport = page.viewportSize() ?? { width: 390, height: 844 };
+            if (box.width >= viewport.width - 1) {
+              // The phone bottom sheet spans the width; the scrim above its top is the backdrop.
+              await page.touchscreen.tap(box.x + 16, Math.max(4, box.y / 2));
+            } else {
+              // The side sheet docks right; the strip left of it is the backdrop.
+              await page.touchscreen.tap(Math.max(4, box.x / 2), box.y + box.height / 2);
+            }
           },
         };
 

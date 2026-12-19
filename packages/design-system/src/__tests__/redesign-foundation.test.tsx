@@ -116,6 +116,12 @@ describe('RadioCard stage tone', () => {
       'has-data-checked:bg-stage-selected',
     );
     expect(screen.getByRole('radio', { name: 'Ink' })).toBeVisible();
+    // The check glyph uses stage ink, never the app theme's primary.
+    const indicator = screen
+      .getByRole('radio', { name: 'Ink' })
+      .querySelector('[data-slot="radio-indicator"]')!;
+    expect(indicator).toHaveClass('bg-stage-selected-foreground', 'text-stage-selected');
+    expect(indicator).not.toHaveClass('bg-primary');
   });
 });
 

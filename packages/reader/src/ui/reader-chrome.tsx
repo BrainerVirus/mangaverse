@@ -52,7 +52,7 @@ import {
 
 export type ReaderMode = 'single' | 'double' | 'scroll' | 'webtoon';
 
-export type ReaderChromeMode = Exclude<ReaderMode, 'webtoon'>;
+type ReaderChromeMode = Exclude<ReaderMode, 'webtoon'>;
 
 export interface ReaderChromeModeLabels {
   readonly single: string;
@@ -301,45 +301,58 @@ export function ReaderChrome({
   };
 
   return (
-    <div
-      ref={ref}
-      className={cn(
-        // Phones anchor the two-row chrome to the bottom (§7.6, O5); from `md` up the chrome
-        // sits below the desktop title bar (`--title-bar-height`, 0 on the web and in
-        // fullscreen), where the mouse page-turn buttons live.
-        'dark below-title-bar fixed inset-x-0 bottom-0 z-50 flex flex-col opacity-0 max-md:top-auto md:bottom-auto',
-        visible ? 'pointer-events-auto' : 'pointer-events-none',
-      )}
-      role="toolbar"
-      aria-label={copy.controls}
-      inert={!visible}
-      aria-hidden={!visible}
-    >
-      {/*
-        Stage plates guarantee the contrast (§7.6): no gradient band under them. The safe-area
-        utilities keep every plate clear of the notch, the home indicator and the desktop title
-        bar, with the same inset on both sides.
-      */}
-      <div className="safe-area-x safe-area-bottom md:safe-area-top">
-        {phoneLayout ? (
-          <PhoneChrome {...rail} {...actions} showPageNumber={showPageNumber} />
-        ) : (
-          <SplitPlateChrome
-            {...rail}
-            {...actions}
-            visible={visible}
-            chapterTitle={chapterTitle}
-            seriesTitle={seriesTitle}
-            sourceName={sourceName}
-            showPageNumber={showPageNumber}
-            mode={mode}
-            onModeChange={onModeChange}
-            onOpenShortcuts={onOpenShortcuts}
-            onToggleFullscreen={onToggleFullscreen}
-          />
+    <>
+      <div
+        ref={ref}
+        className={cn(
+          // Phones anchor the two-row chrome to the bottom (§7.6, O5); from `md` up the chrome
+          // sits below the desktop title bar (`--title-bar-height`, 0 on the web and in
+          // fullscreen), where the mouse page-turn buttons live.
+          'dark below-title-bar fixed inset-x-0 bottom-0 z-50 flex flex-col opacity-0 max-md:top-auto md:bottom-auto',
+          visible ? 'pointer-events-auto' : 'pointer-events-none',
         )}
+        role="toolbar"
+        aria-label={copy.controls}
+        inert={!visible}
+        aria-hidden={!visible}
+      >
+        {/*
+          Stage plates guarantee the contrast (§7.6): no gradient band under them. The safe-area
+          utilities keep every plate clear of the notch, the home indicator and the desktop title
+          bar, with the same inset on both sides.
+        */}
+        <div className="safe-area-x safe-area-bottom md:safe-area-top">
+          {phoneLayout ? (
+            <PhoneChrome {...rail} {...actions} visible={visible} showPageNumber={showPageNumber} />
+          ) : (
+            <SplitPlateChrome
+              {...rail}
+              {...actions}
+              visible={visible}
+              chapterTitle={chapterTitle}
+              seriesTitle={seriesTitle}
+              sourceName={sourceName}
+              showPageNumber={showPageNumber}
+              mode={mode}
+              onModeChange={onModeChange}
+              onOpenShortcuts={onOpenShortcuts}
+              onToggleFullscreen={onToggleFullscreen}
+            />
+          )}
+        </div>
       </div>
-    </div>
+      {!visible && showPageNumber ? (
+        // Hidden chrome keeps a quiet page count at the bottom-right (Split Plates); it is
+        // decorative for the eye only, so assistive tech still gets the chrome when reopened.
+        <span
+          aria-hidden="true"
+          data-testid="reader-hidden-page-count"
+          className="dark pointer-events-none fixed right-4 bottom-3.5 z-50 rounded-badge bg-glass-stage px-2.5 py-1 type-meta leading-none text-stage-foreground tabular-nums"
+        >
+          {currentPage} / {totalPages}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -392,9 +405,10 @@ function ProgressRail({
  * floating round exit at the top, not a bar.
  */
 function PhoneChrome({
+  visible,
   showPageNumber,
   ...props
-}: RailProps & ActionProps & { readonly showPageNumber: boolean }) {
+}: RailProps & ActionProps & { readonly visible: boolean; readonly showPageNumber: boolean }) {
   const {
     currentPage,
     totalPages,
@@ -417,7 +431,7 @@ function PhoneChrome({
       >
         <StagePlate />
         <ProgressRail {...props} />
-        {showPageNumber ? (
+        {showPageNumber && visible ? (
           <span
             className="type-meta shrink-0 text-stage-muted-foreground tabular-nums"
             data-testid="reader-phone-page-count"
@@ -522,7 +536,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
             chapterTitle={chapterTitle}
             seriesTitle={seriesTitle}
             sourceName={sourceName}
-            page={showPageNumber ? `${currentPage} / ${totalPages}` : undefined}
+            page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
             onClose={onClose}
             labels={copy}
           />

@@ -45,9 +45,15 @@ const stageRadioClassName =
 const indicatorClassName =
   'block size-2.5 rounded-full border border-edge bg-primary transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
+const stageIndicatorClassName =
+  'block size-2.5 rounded-full border border-stage-selected-foreground bg-stage-selected-foreground transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
+
 // A small token, so it may land with the `stamp` overshoot (DESIGN.md §5, at most 6%).
 const checkIndicatorClassName =
   'flex size-full items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-micro ease-stamp motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
+
+const stageCheckIndicatorClassName =
+  'flex size-full items-center justify-center rounded-full bg-stage-selected-foreground text-stage-selected transition-transform duration-micro ease-stamp motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
 /** A radio drawn as a ring with a dot; wrap it and its text in a `<label>` to name it. */
 function Radio({ className, indicator = 'dot', tone = 'default', ...props }: RadioProps) {
@@ -57,7 +63,9 @@ function Radio({ className, indicator = 'dot', tone = 'default', ...props }: Rad
       className={cn(radioClassName, tone === 'stage' && stageRadioClassName, className)}
     >
       {indicator === 'check' ? (
-        <RadioIndicator className={checkIndicatorClassName}>
+        <RadioIndicator
+          className={tone === 'stage' ? stageCheckIndicatorClassName : checkIndicatorClassName}
+        >
           {/* lucide's `check` path, inline so the registry item keeps no icon dependency. */}
           <svg
             aria-hidden="true"
@@ -73,7 +81,9 @@ function Radio({ className, indicator = 'dot', tone = 'default', ...props }: Rad
           </svg>
         </RadioIndicator>
       ) : (
-        <RadioIndicator className={indicatorClassName} />
+        <RadioIndicator
+          className={tone === 'stage' ? stageIndicatorClassName : indicatorClassName}
+        />
       )}
     </UiSdkRadio>
   );

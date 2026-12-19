@@ -67,23 +67,23 @@ test('Given an open chapter, When changing settings, Then the layout changes and
   await expect(dialog).toBeVisible();
   // O4: the quick-settings sheet paints the stage tier, not app glass.
   await expect(dialog.locator('[data-glass-tier="stage"]')).toBeVisible();
-  // Focus moves into the sheet on open: the first choice is Auto, the default.
-  await expect(dialog.getByRole('button', { name: 'Auto' }).first()).toBeFocused();
+  // Focus moves into the sheet on open: the scope comes first, on This title.
+  await expect(dialog.getByRole('radio', { name: 'This title' })).toBeFocused();
 
   const images = page.getByTestId('reader-surface').locator('img');
-  const doubleButton = dialog.getByRole('button', { name: 'Double page' });
-  const singleButton = dialog.getByRole('button', { name: 'Single page' });
+  const doubleButton = dialog.getByRole('radio', { name: 'Double page' });
+  const singleButton = dialog.getByRole('radio', { name: 'Single page' });
 
   // aria-pressed flips only after the optimistic settings write lands and the
   // reader re-renders, so the count assertions below run against the settled
   // layout instead of a transient mid-transition frame.
   await doubleButton.click();
-  await expect(doubleButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(doubleButton).toHaveAttribute('aria-checked', 'true');
   await expect(images).toHaveCount(2, { timeout: 20_000 });
   await expect(page.getByText('2 / 37')).toBeVisible();
 
   await singleButton.click();
-  await expect(singleButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(singleButton).toHaveAttribute('aria-checked', 'true');
   await expect(images).toHaveCount(1, { timeout: 20_000 });
   // Using the settings controls must never leak into the tap zones and page.
   await expect(page.getByText('2 / 37')).toBeVisible();
@@ -101,9 +101,8 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
 }) => {
   await openReader(page);
   await showReaderControls(page);
-  // Four stage plates float the chrome: the two phone plates (hidden at this width)
-  // plus the desktop top bar and rail plates.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
+  // Split Plates floats one stage plate behind both chrome rows.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(1);
   const rail = page.getByRole('slider', { name: 'Page slider' });
   const box = await settledBox(rail);
 
@@ -111,8 +110,8 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
   const preview = page.getByTestId('reader-rail-preview');
   await expect(preview).toBeVisible();
-  // The four chrome plates plus the preview's own stage surface.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(5);
+  // The chrome plate plus the preview's own stage surface.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(2);
   await expect(preview.locator('img')).toBeVisible({ timeout: 20_000 });
   await expect(preview).toContainText('19');
 
@@ -161,7 +160,7 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
     .toBe(true);
 });
 
-test('Given the mode switcher, When changing modes, Then the highlight morphs to the active option', async ({
+test('Given the view toggle, When it is driven by the keyboard, Then the pressed view moves without a morphing highlight', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -169,36 +168,42 @@ test('Given the mode switcher, When changing modes, Then the highlight morphs to
   await openReader(page);
   await showReaderControls(page);
 
-  const highlight = page.getByTestId('reader-mode-highlight');
-  const single = page.getByRole('button', { name: 'Single' });
-  const double = page.getByRole('button', { name: 'Double' });
-  const scroll = page.getByRole('button', { name: 'Scroll' });
+  const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+  const view = toolbar.getByRole('group', { name: 'View' });
+  const single = view.getByRole('button', { name: 'Single', exact: true });
+  const double = view.getByRole('button', { name: 'Double', exact: true });
+  const strip = view.getByRole('button', { name: 'Strip', exact: true });
 
-  // The switch is a real toggle group for assistive tech: every option exposes
-  // its pressed state, and exactly one is pressed.
+  // A real toggle group for assistive tech: every option exposes its pressed state, and exactly
+  // one is pressed. Auto layout in this landscape viewport resolves to Double.
   await expect(single).toHaveAttribute('aria-pressed', 'false');
   await expect(double).toHaveAttribute('aria-pressed', 'true');
-  await expect(scroll).toHaveAttribute('aria-pressed', 'false');
+  await expect(strip).toHaveAttribute('aria-pressed', 'false');
+  // Flat stage buttons: no trough, no morphing highlight (Split Plates).
+  await expect(page.getByTestId('reader-mode-highlight')).toHaveCount(0);
+  await expect(view.locator('[data-glass-tier]')).toHaveCount(0);
+  // The pressed view is a brighter plate fill than its neighbours.
+  const fill = (locator: typeof single) =>
+    locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await fill(double)).not.toBe(await fill(single));
 
-  // Auto layout in this landscape viewport resolves to Double, so the highlight
-  // starts there; choosing Single must move it.
-  await expect(highlight).toBeVisible();
-  await expect
-    .poll(async () =>
-      Math.abs((await highlight.boundingBox())!.x - (await double.boundingBox())!.x),
-    )
-    .toBeLessThan(4);
-
-  await single.click();
+  // One tab stop: focus lands on the pressed item; arrows move, Enter presses.
+  await double.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(single).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(single).toHaveAttribute('aria-pressed', 'true');
   await expect(double).toHaveAttribute('aria-pressed', 'false');
-  await expect(single).toHaveText('Single');
-  // Wait for the tween to settle, then the highlight sits over Single.
-  await page.waitForTimeout(600);
-  const singleBox = (await single.boundingBox())!;
-  const after = (await highlight.boundingBox())!;
-  expect(Math.abs(after.x - singleBox.x)).toBeLessThan(4);
-  expect(Math.abs(after.width - singleBox.width)).toBeLessThan(4);
+  await expect(page.getByTestId('reader-surface').locator('img')).toHaveCount(1, {
+    timeout: 20_000,
+  });
+
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(strip).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(strip).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('reader-scroll-view')).toBeVisible({ timeout: 20_000 });
 });
 
 test('Given an open chapter, When clicking Maximize, Then the document goes fullscreen', async ({
@@ -266,14 +271,16 @@ test('Given the reader chrome, When each control is clicked, Then the page does 
   await toolbar.getByRole('button', { name: 'Single' }).click();
   await chromeStillOpen();
 
-  // The chrome's own text is not a control and must not be a tap either. The chapter title is
-  // not among it: it lives inside the back pill, which is the close control.
-  await toolbar.getByTestId('reader-source').click();
-  await chromeStillOpen();
-  await toolbar.getByTestId('reader-page-number').click();
-  await chromeStillOpen();
+  // The chrome's own text is not a control and must not be a tap either. The title, chapter,
+  // page and source are not among it: they live inside the title control, which closes.
+  for (const counter of await toolbar
+    .locator('[data-reader-chrome-row="rail"] span.type-meta.tabular-nums')
+    .all()) {
+    await counter.click();
+    await chromeStillOpen();
+  }
 
-  // The back pill, title and all, is the one chrome control whose job is to leave the reader.
+  // The title control, metadata and all, is the one chrome control whose job is to leave the reader.
   await toolbar.getByRole('button', { description: 'Closes the reader' }).click();
   await expect(page).not.toHaveURL(/\/reader\//);
   await expect(toolbar).toHaveCount(0);

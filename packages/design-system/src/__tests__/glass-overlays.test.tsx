@@ -56,6 +56,23 @@ describe('glass overlay recipes', () => {
     expect(panel).toHaveClass('glass-thick', 'rounded-t-glass', 'rounded-b-none');
   });
 
+  it('Given a reader sheet, Then its heading uses the stage sans face and the panel is rounded stage glass', () => {
+    render(
+      <Sheet open>
+        <SheetContent surface="reader" side="right">
+          <SheetTitle>Reader settings</SheetTitle>
+        </SheetContent>
+      </Sheet>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Reader settings' });
+    const title = screen.getByRole('heading', { name: 'Reader settings' });
+    expect(title).toHaveClass('type-stage-title');
+    expect(title).not.toHaveClass('type-title');
+    const panel = dialog.querySelector('[data-glass-tier="stage"]');
+    expect(panel).toHaveClass('rounded-glass', 'text-stage-foreground');
+    expect(panel).not.toHaveClass('rounded-none');
+  });
+
   it('Given a command panel, When rendered, Then it uses thick glass at elevation four', () => {
     const { container } = render(<Command />);
     const panel = container.firstElementChild;

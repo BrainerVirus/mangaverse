@@ -12,7 +12,7 @@ async function openReader(page: Page) {
   await showReaderControls(page);
 }
 
-test('Given the reader chrome, Then it floats as inset 24px stage plates with neutral controls', async ({
+test('Given the reader chrome, Then it is one inset 24px stage plate with flat, neutral controls', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -29,35 +29,47 @@ test('Given the reader chrome, Then it floats as inset 24px stage plates with ne
   // The stage itself stays the reader's own setting: black here, independent of the app theme.
   await expect(stage).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
-  // No ambient wash or cover glow inside the reader.
+  // No ambient wash, cover glow or gradient band inside the reader.
   await expect(page.locator('[data-ambient-backdrop]')).toHaveCount(0);
   await expect(page.locator('[data-cover-glow]')).toHaveCount(0);
+  await expect(page.getByTestId('reader-chrome-gradient')).toHaveCount(0);
 
-  for (const testId of ['reader-chrome-stage', 'reader-chrome-plate-rail']) {
-    const plate = page.getByTestId(testId);
-    const surface = plate.locator('[data-glass-tier="stage"]');
-    await expect(plate).toBeVisible();
-    await expect(surface).toHaveCSS('border-radius', '24px');
-    await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
-    await expect
-      .poll(() => surface.evaluate((element) => getComputedStyle(element).backdropFilter))
-      .not.toBe('none');
-    // Inset: a floating plate, not the old full-bleed band.
-    const box = await plate.boundingBox();
-    if (box === null) throw new Error(`${testId} has no box`);
-    expect(box.x).toBeGreaterThanOrEqual(16);
-    expect(box.x + box.width).toBeLessThanOrEqual(1440 - 16);
-  }
-  // The two desktop plates do not span the whole viewport width.
-  const topBox = await page.getByTestId('reader-chrome-stage').boundingBox();
-  expect(topBox!.width).toBeLessThan(1440);
+  // Split Plates: one stage plate carries the top bar and the rail row; nothing nests in it.
+  const plate = page.getByTestId('reader-chrome-stage');
+  const glass = plate.locator('[data-glass-tier]');
+  await expect(glass).toHaveCount(1);
+  const surface = plate.locator('[data-glass-tier="stage"]');
+  await expect(plate).toBeVisible();
+  await expect(surface).toHaveCSS('border-radius', '24px');
+  await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
+  await expect
+    .poll(() => surface.evaluate((element) => getComputedStyle(element).backdropFilter))
+    .not.toBe('none');
+  const box = await plate.boundingBox();
+  if (box === null) throw new Error('reader-chrome-stage has no box');
+  expect(box.x).toBeGreaterThanOrEqual(16);
+  expect(box.x + box.width).toBeLessThanOrEqual(1440 - 16);
+  // No bordered chips or badges on the bar.
+  await expect(plate.locator('[data-slot="badge"]')).toHaveCount(0);
+  await expect(toolbar.getByRole('button', { name: 'Previous chapter' })).toBeVisible();
+  await expect(toolbar.getByRole('button', { name: 'Next chapter' })).toBeVisible();
 
-  // Neutral control hover: the dark stage plate fill, never a coral tint.
+  // Neutral control hover: a white tint of the stage ink, never a coral tint.
   const next = toolbar.getByRole('button', { name: 'Next page' });
   await next.hover();
   await expect
     .poll(() => next.evaluate((element) => getComputedStyle(element).backgroundColor))
-    .toBe('rgba(20, 18, 16, 0.35)');
+    .toMatch(
+      /^(rgba\(255, 255, 255, 0\.1\)|color\(srgb 1 1 1 \/ 0\.1\)|oklab\(0\.99[0-9]+ [0-9.e-]+ [0-9.e-]+ \/ 0\.1\))$/,
+    );
+
+  // From 1100px the view toggle shows its labels next to the icons.
+  await expect(
+    toolbar
+      .getByRole('group', { name: 'View' })
+      .getByRole('button', { name: 'Strip', exact: true })
+      .getByText('Strip', { exact: true }),
+  ).toBeVisible();
 
   // The progress rail keeps its neutral white fill and thumb.
   await expect(toolbar.getByTestId('reader-rail-fill')).toHaveCSS(
@@ -120,9 +132,14 @@ test('Given a phone, Then the chrome is two bottom rows, each on its own inset s
   // Mouse-only controls stay desktop-only.
   await expect(toolbar.getByRole('button', { name: 'Previous page' })).toBeHidden();
   await expect(toolbar.getByRole('button', { name: 'Next page' })).toBeHidden();
-  // The desktop split plates stay hidden at this width.
-  await expect(page.getByTestId('reader-chrome-stage')).toBeHidden();
-  await expect(page.getByTestId('reader-chrome-plate-rail')).toBeHidden();
+  // The `md` plate is not rendered at this width; the round exit floats top-left instead.
+  await expect(page.getByTestId('reader-chrome-stage')).toHaveCount(0);
+  await expect(page.getByTestId('reader-exit')).toBeVisible();
+  // Symmetric insets: both plates keep the same gap to each screen edge.
+  for (const plate of plates) {
+    const box = (await plate.boundingBox())!;
+    expect(Math.abs(box.x - (390 - box.x - box.width))).toBeLessThanOrEqual(1);
+  }
 });
 
 test('Given reduced motion and solid transparency, Then the chrome still shows without coral', async ({
@@ -162,36 +179,28 @@ test('Given keyboard focus on the chrome, Then each control rings in stage ink a
   await openReader(page);
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
 
-  // Tab from the page so the focus is keyboard focus (`:focus-visible`), as a reader gets it.
-  const tabTo = async (name: string) => {
-    for (let step = 0; step < 12; step += 1) {
-      await page.keyboard.press('Tab');
-      const label = await page.evaluate(
-        () =>
-          document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent,
-      );
-      if (label === name) return;
-    }
-    throw new Error(`Tab never reached ${name}`);
-  };
+  // Keyboard focus (`:focus-visible`), as a reader gets it: the key moves focus onto the control.
   // The theme's `--ring` (and the Button's white offset) never reaches the stage chrome: the
   // ring is the stage foreground, with a transparent gap rather than a white halo.
   const settings = toolbar.getByRole('button', { name: 'Settings', exact: true });
-  await tabTo('Settings');
+  await settings.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
   await expect
     .poll(() => settings.evaluate((element) => getComputedStyle(element).boxShadow))
     .toMatch(/rgba\(0, 0, 0, 0\) 0px 0px 0px 2px, rgb\(255, 255, 255\) 0px 0px 0px 4px/);
 
-  // The mode item draws a stage-ink ring off the pill, not the browser's default blue outline.
-  await tabTo('Maximize');
-  await page.keyboard.press('Tab');
-  // The group's one tab stop is its pressed item.
-  const mode = toolbar.getByRole('button', { name: /^(Single|Double|Scroll)$/, pressed: true });
+  // The view items draw the same stage-ink ring, not the browser's default blue outline. The
+  // group's one tab stop is its pressed item.
+  const mode = toolbar.getByRole('button', { name: /^(Single|Double|Strip)$/, pressed: true });
+  await mode.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
   await expect(mode).toBeFocused();
   await expect(mode).toHaveCSS('outline-style', 'none');
   // Read at once, not polled: focus does not fade in.
   expect(await mode.evaluate((element) => getComputedStyle(element).boxShadow)).toMatch(
-    /rgba\(0, 0, 0, 0\) 0px 0px 0px 2px, rgb\(255, 255, 255\) 0px 0px 0px 4px/,
+    /rgb\(255, 255, 255\) 0px 0px 0px 2px/,
   );
   await expect(mode).toHaveCSS('font-size', '14px');
 
@@ -247,9 +256,30 @@ test('Given the quick settings, When opened, Then the sheet paints the stage tie
   await toolbar.getByRole('button', { name: 'Settings', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(sheet).toBeVisible();
+  // Let the slide-in tween reach its rest position before measuring the plate.
+  await page.waitForTimeout(450);
   const panel = sheet.locator('[data-glass-tier="stage"]').first();
   await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
   await expect(sheet.getByRole('button', { name: /Keyboard shortcuts/ })).toBeVisible();
+  // The right stage sheet is an inset plate (12px from the edge), at most max-w-md (448px),
+  // fully rounded, with the scope first and the stage (Inter) heading.
+  const sheetBox = (await sheet.boundingBox())!;
+  expect(sheetBox.width).toBeLessThanOrEqual(448);
+  expect(Math.abs(1440 - (sheetBox.x + sheetBox.width) - 12)).toBeLessThanOrEqual(1);
+  expect(Math.abs(sheetBox.y - 12)).toBeLessThanOrEqual(1);
+  expect(Math.abs(900 - (sheetBox.y + sheetBox.height) - 12)).toBeLessThanOrEqual(1);
+  await expect(panel).toHaveCSS('border-radius', '24px');
+  await expect(sheet.getByRole('heading', { name: 'Reader settings' })).toHaveCSS(
+    'font-family',
+    /Inter/,
+  );
+  await expect(sheet.getByRole('radiogroup').first()).toHaveAccessibleName('Applies to');
+  // Selection marks come from stage tokens, never the app theme's primary.
+  const fitCheck = sheet
+    .getByRole('radiogroup', { name: 'Page fit' })
+    .getByRole('radio', { name: 'Auto' })
+    .locator('[data-slot="radio-indicator"]');
+  await expect(fitCheck).toHaveCSS('background-color', 'rgb(0, 0, 0)');
   await page.screenshot({ path: testInfo.outputPath('reader-settings-stage-light.png') });
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
@@ -344,9 +374,10 @@ test('Given Spanish, When the reader opens, Then the chrome, shortcuts help and 
   await toolbar.getByRole('button', { name: 'Ajustes', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText('Opciones rápidas para este título');
-  await expect(sheet.getByRole('button', { name: 'Este título', pressed: true })).toBeVisible();
+  await expect(sheet).toContainText('Los cambios se aplican solo a');
+  await expect(sheet.getByRole('radio', { name: 'Este título', checked: true })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Lectura' })).toBeVisible();
   await expect(sheet.getByText('Modo de lectura')).toBeVisible();
-  await expect(sheet.getByRole('button', { name: 'De derecha a izquierda' })).toBeVisible();
+  await expect(sheet.getByRole('radio', { name: 'De derecha a izquierda' })).toBeVisible();
   await expect(sheet.getByRole('button', { name: /Atajos de teclado/ })).toBeVisible();
 });

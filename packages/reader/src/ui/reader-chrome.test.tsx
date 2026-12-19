@@ -39,6 +39,21 @@ describe('ReaderChrome', () => {
     const { container } = render(<ReaderChrome visible={false} currentPage={1} totalPages={3} />);
     expect(container.querySelector('[role="toolbar"]')).toHaveAttribute('inert');
   });
+
+  it('Given hidden chrome, Then a quiet aria-hidden page count stays without a duplicate when shown', () => {
+    const { rerender, container } = render(
+      <ReaderChrome visible={false} currentPage={3} totalPages={20} />,
+    );
+    const count = container.querySelector('[data-testid="reader-hidden-page-count"]');
+    expect(count).toHaveTextContent('3 / 20');
+    expect(count).toHaveAttribute('aria-hidden', 'true');
+    rerender(<ReaderChrome visible={true} currentPage={3} totalPages={20} />);
+    expect(container.querySelector('[data-testid="reader-hidden-page-count"]')).toBeNull();
+    rerender(
+      <ReaderChrome visible={false} currentPage={3} totalPages={20} showPageNumber={false} />,
+    );
+    expect(container.querySelector('[data-testid="reader-hidden-page-count"]')).toBeNull();
+  });
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();

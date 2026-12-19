@@ -90,6 +90,11 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
       'aria-valuetext',
       '12px',
     );
+    // The gap slider paints from stage tokens (no app primary or ring).
+    expect(dialog.querySelector('.slider-track')).toHaveClass('slider-track-stage');
+    expect(dialog.querySelector('[data-slot="slider-indicator"]')).toHaveClass(
+      'bg-stage-foreground',
+    );
     const layout = within(dialog).getByRole('radiogroup', { name: 'Page layout' });
     for (const radio of within(layout).getAllByRole('radio')) {
       expect(radio.hasAttribute('data-disabled') || (radio as HTMLButtonElement).disabled).toBe(
