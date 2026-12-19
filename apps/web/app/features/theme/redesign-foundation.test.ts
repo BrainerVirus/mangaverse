@@ -214,7 +214,8 @@ describe('display font readiness for every built-in theme', () => {
 
   it.each(MANGA_THEME_IDS)('%s preloads a local woff2 and requests its face', async (themeId) => {
     const { DISPLAY_FONT_PRELOADS } = await import('../../lib/display-font-preloads.js');
-    expect(DISPLAY_FONT_PRELOADS[themeId]).toMatch(/^(?!https?:).+\.woff2$/);
+    expect(DISPLAY_FONT_PRELOADS[themeId]?.href).toMatch(/^(?!https?:).+\.woff2$/);
+    expect(DISPLAY_FONT_PRELOADS[themeId]?.family).toEqual(resolveThemeDisplayFont(themeId).family);
 
     vi.resetModules();
     const load = vi.fn<(font: string) => Promise<unknown[]>>().mockResolvedValue([]);

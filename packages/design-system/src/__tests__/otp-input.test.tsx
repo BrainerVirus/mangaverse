@@ -154,7 +154,16 @@ describe('OTPInput', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAttribute('aria-describedby', 'code-error');
-    for (const slot of slots(container)) expect(slot).toHaveClass('border-destructive');
+    for (const slot of slots(container)) {
+      expect(slot).toHaveClass('border-destructive');
+      // A rejected slot carries only destructive state styles, never the normal filled/active/
+      // complete colours (the two same-specificity utilities would otherwise resolve by CSS order).
+      expect(slot).toHaveClass('data-filled:border-destructive');
+      expect(slot).toHaveClass('data-active:border-destructive');
+      expect(slot).toHaveClass('group-data-complete/otp:border-destructive');
+      expect(slot).not.toHaveClass('data-filled:border-muted-foreground');
+      expect(slot).not.toHaveClass('text-foreground');
+    }
   });
 
   it('drops the caret blink when the in-app reduced motion preference is on', () => {

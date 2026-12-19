@@ -227,14 +227,14 @@ describe('browse pages while their rows load', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    // One Spotlight cover skeleton plus three section skeletons of one full preview each.
+    // One Spotlight cover skeleton plus five section skeletons of two-row previews.
     expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(
-      1 + 3 * DISCOVER_PREVIEW_SIZE,
+      1 + 5 * DISCOVER_PREVIEW_SIZE,
     );
     expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(0);
     expect(
       container.querySelectorAll('[data-discover-loading] [data-testid="discover-grid-skeleton"]'),
-    ).toHaveLength(3);
+    ).toHaveLength(5);
   });
 
   it('Discover’s placeholder grids use the template of the section grids that replace them', () => {

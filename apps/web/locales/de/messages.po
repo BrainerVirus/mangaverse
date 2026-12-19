@@ -12084,6 +12084,16 @@ msgid "setup.goDiscover"
 msgstr "Zu Entdecken"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwake"
+msgstr "Bildschirm eingeschaltet lassen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr "Solange ein Kapitel geöffnet ist"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "Sprache"
@@ -12102,6 +12112,16 @@ msgstr "{selectedCount} von {maxLanguages} ausgewählt"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.empty"
 msgstr "Wähle mindestens eine Sprache oder wähle Alle Sprachen."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr "{matchCount} von {totalLanguages}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
+msgstr "Treffer für „{trimmedQuery}“ · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -12129,11 +12149,6 @@ msgstr "Sprachen anzeigen"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.unknown"
 msgstr "„{unknown}“ ist kein gültiger Sprachcode. Wähle eine aus der Liste."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageSection"
-msgstr "Sprache und Inhalt"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12174,6 +12189,16 @@ msgstr "Inhalte für Erwachsene anzeigen"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
 msgstr "Von der Quelle als 18+ markierte Titel. Standardmäßig aus."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.auto"
+msgstr "Automatisch"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.autoHint"
+msgstr "Pro Titel erkennen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12221,9 +12246,15 @@ msgid "setup.pageFit"
 msgstr "Seitenanpassung"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.previewRead"
+msgstr "Lesen"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
 #: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/StepEyebrow.tsx
 msgid "setup.progress"
 msgstr "Schritt {0} von {1}"
 
@@ -12603,10 +12634,25 @@ msgid "signin.sent"
 msgstr "Wenn diese E-Mail ein Konto hat, ist ein Einmalcode auf dem Weg zu {email}."
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr "Prüfe deine Verbindung und versuche es erneut. Es wurde nichts gesendet."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr "Anmeldedienst nicht erreichbar"
+
+#. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.title"
 msgstr "Zur Synchronisierung anmelden"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
+msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx

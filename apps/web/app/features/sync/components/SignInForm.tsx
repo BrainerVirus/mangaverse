@@ -8,6 +8,7 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Alert,
   AlertDescription,
+  AlertTitle,
   Button,
   FieldError,
   Input,
@@ -173,7 +174,15 @@ export function SignInForm(props: SignInFormProps) {
  * A server error as one destructive alert, announced politely via `role="alert"` and
  * focused once on mount so keyboard and screen-reader users land on the reason.
  */
-function SignInErrorAlert({ id, children }: { readonly id: string; readonly children: ReactNode }) {
+function SignInErrorAlert({
+  id,
+  title,
+  children,
+}: {
+  readonly id: string;
+  readonly title?: string | undefined;
+  readonly children: ReactNode;
+}) {
   const focusOnMount = useCallback((node: HTMLDivElement | null) => {
     if (node !== null) node.focus();
   }, []);
@@ -187,14 +196,48 @@ function SignInErrorAlert({ id, children }: { readonly id: string; readonly chil
       role="alert"
     >
       <CircleAlert aria-hidden="true" />
+      {title === undefined ? null : <AlertTitle>{title}</AlertTitle>}
       <AlertDescription className="wrap-anywhere">{children}</AlertDescription>
     </Alert>
   );
 }
 
-function SignInError({ error }: { readonly error: string | null }) {
-  const { i18n: active } = useLingui();
+/**
+ * True when the sign-in service itself failed (unreachable, or the code request answered
+ * with an HTTP error), so nothing was sent. The gate answers that with a titled alert and a
+ * "Try again" primary; validation and rate-limit messages keep their own text.
+ */
+function isServiceUnreachable(error: string | null): boolean {
+  if (error === null) return false;
+  return (
+    error === 'Could not reach the sync service. Check your connection.' ||
+    /^Could not send a code \(HTTP \d{3}\)\.$/.test(error)
+  );
+}
+
+function SignInError({
+  error,
+  titled,
+}: {
+  readonly error: string | null;
+  readonly titled: boolean;
+}) {
+  const { t, i18n: active } = useLingui();
   if (error === null) return null;
+  if (titled && isServiceUnreachable(error)) {
+    return (
+      <SignInErrorAlert
+        key={error}
+        id="sync-signin-error"
+        title={t({ id: 'signin.serviceDownTitle', message: `Couldn't reach the sign-in service` })}
+      >
+        {t({
+          id: 'signin.serviceDownBody',
+          message: `Check your connection, then try again. Nothing was sent.`,
+        })}
+      </SignInErrorAlert>
+    );
+  }
   return (
     <SignInErrorAlert key={error} id="sync-signin-error">
       {signInErrorMessageCopy(active, error)}
@@ -443,6 +486,8 @@ interface EmailStepFormProps {
   readonly busy: boolean;
   readonly canSend: boolean;
   readonly isRequesting: boolean;
+  /** The last request failed at the service: the primary reads "Try again". */
+  readonly serviceFailed: boolean;
   readonly errorAlert: ReactNode;
   readonly emailValue: string;
   readonly emailInvalidShown: boolean;
@@ -459,6 +504,7 @@ function EmailStepForm({
   busy,
   canSend,
   isRequesting,
+  serviceFailed,
   errorAlert,
   emailValue,
   emailInvalidShown,
@@ -510,6 +556,11 @@ function EmailStepForm({
               <>
                 {gate ? <Spinner /> : null}
                 {t({ id: 'signin.sending', message: `Sending…` })}
+              </>
+            ) : serviceFailed ? (
+              <>
+                <RefreshCw aria-hidden="true" />
+                {t({ id: 'signin.tryAgain', message: `Try again` })}
               </>
             ) : gate ? (
               t({ id: 'signin.emailCode', message: `Email me a code` })
@@ -719,7 +770,8 @@ function LocalizedSignInForm({
     codeSent,
     hasError: error !== null,
   });
-  const errorAlert = <SignInError error={error} />;
+  const serviceFailed = gate && !codeSent && isServiceUnreachable(error);
+  const errorAlert = <SignInError error={error} titled={serviceFailed} />;
 
   return (
     <div className={cn('flex flex-col gap-4', gate && 'min-w-0')}>
@@ -747,6 +799,7 @@ function LocalizedSignInForm({
           busy={busy}
           canSend={canSend}
           isRequesting={isRequesting}
+          serviceFailed={serviceFailed}
           errorAlert={errorAlert}
           emailValue={form.email}
           emailInvalidShown={emailInvalidShown}

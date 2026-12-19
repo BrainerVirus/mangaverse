@@ -127,6 +127,12 @@ for (const viewport of VIEWPORTS) {
     ).toBeVisible();
     await expect(page.locator('[data-slot="theme-pet"][data-scene="welcome"]')).toBeVisible();
     await expectPetContained(page, 'welcome');
+    // The fan of three illustrated volumes sits beside the pet, inside the art box.
+    await expect(
+      page.locator('[data-onboarding-pet="welcome"] svg[viewBox="0 0 100 150"]'),
+    ).toHaveCount(3);
+    await expect(page.locator('[data-onboarding-band]')).toHaveCount(1);
+    await expect(page.getByText('Step 1 of 6').first()).toBeVisible();
     await expect(page.locator('[data-onboarding-header]')).toBeVisible();
     await expect(page.getByRole('progressbar', { name: 'Onboarding progress' })).toHaveAttribute(
       'max',
@@ -142,6 +148,14 @@ for (const viewport of VIEWPORTS) {
       'aria-pressed',
       'true',
     );
+    // Compact paper previews (book ~150x165), four per row from the sm breakpoint.
+    const tile = await page.getByRole('button', { name: 'Select Hanko Pop theme' }).boundingBox();
+    expect(tile?.height ?? 0).toBeLessThan(200);
+    await expect(page.locator('[data-selected-check]')).toHaveCount(1);
+    await expect(page.getByRole('radio', { name: 'Light' })).toBeVisible();
+    // The ring never overlaps the "Theme" legend.
+    const legend = await page.locator('fieldset legend').boundingBox();
+    expect(legend === null || tile === null || legend.y + legend.height <= tile.y - 2).toBe(true);
     await chooseTheme(page, viewport.theme, viewport.dark);
     await expectNoOverflow(page, `${viewport.name} appearance`);
     await shot(page, `${viewport.name}-2-appearance`);
@@ -149,15 +163,27 @@ for (const viewport of VIEWPORTS) {
     await clickContinue(page);
     await expect(page.getByRole('heading', { level: 1, name: 'How do you read?' })).toBeVisible();
     await expect(page.getByRole('radio', { name: /Paged · right to left/ })).toBeVisible();
+    // The default is Auto, the same value the Ready summary reports.
+    await expect(page.getByRole('radio', { name: /^Auto/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await expect(page.locator('[data-reading-diagram]')).toHaveCount(3);
+    await expect(page.getByRole('switch', { name: 'Keep screen awake' })).toBeVisible();
+    const modeCards = await page
+      .locator('[role="radiogroup"] label')
+      .evaluateAll((labels) => labels.map((label) => label.getBoundingClientRect().height));
+    // No card wraps its title to a third line at any width.
+    for (const height of modeCards) expect(height).toBeLessThan(130);
     await expect(page.getByRole('combobox', { name: 'Page fit' })).toBeVisible();
     await expectNoOverflow(page, `${viewport.name} reading`);
     await shot(page, `${viewport.name}-3-reading`);
 
     await clickContinue(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Language and content' }),
-    ).toBeVisible();
+    // Flat step: no card and no second "Language and content" heading (book Option A).
+    await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
+    await expect(page.getByText('Step 4 of 6').first()).toBeVisible();
     await expect(page.getByRole('radio', { name: /All languages/ })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -168,6 +194,8 @@ for (const viewport of VIEWPORTS) {
     await languageInput.fill('Jap');
     const japanese = page.getByRole('option', { name: /Japanese/ });
     await expect(japanese).toBeVisible();
+    await expect(japanese).toContainText('日本語 Japanese');
+    await expect(page.getByText(/Matches for “Jap” · \d+ of \d+/)).toBeVisible();
     const popup = await japanese.boundingBox();
     expect(popup).not.toBeNull();
     if (popup !== null) {
@@ -202,8 +230,17 @@ for (const viewport of VIEWPORTS) {
     await expect(page.locator('[data-slot="theme-pet"][data-scene="ready"]')).toBeVisible();
     await expectPetContained(page, 'ready');
     await expect(page.locator('[data-tap-zones]')).toBeVisible();
+    // A phone-shaped, non-interactive diagram: no button-like boxes.
+    await expect(page.locator('[data-tap-zone-diagram]')).toBeVisible();
+    await expect(page.locator('[data-tap-zone-diagram] button')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Edit Theme' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open Library' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Go to Discover' })).toBeVisible();
+    if (viewport.width >= 834) {
+      const zones = await page.locator('[data-tap-zones]').boundingBox();
+      const bar = await page.locator('[data-slot="action-bar"]').boundingBox();
+      expect(zones!.y + zones!.height).toBeLessThan(bar!.y);
+    }
     // Nothing in the step is hidden under the floating action bar at the end of the scroll.
     const bottomCheck = await page.evaluate(() => {
       const scroller = document.querySelector('[data-onboarding-scroller]');

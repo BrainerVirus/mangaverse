@@ -472,11 +472,11 @@ it('localizes the onboarding language step and switches it in place', async () =
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('heading', { name: 'Language and content' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
   const trigger = screen.getByRole('combobox', { name: 'App language' });
   await user.click(trigger);
   await user.click(await screen.findByRole('option', { name: 'Spanish' }));
-  expect(await screen.findByRole('heading', { name: 'Idioma y contenido' })).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Idiomas' })).toBeVisible();
   expect(screen.getByText('Mostrar contenido para adultos')).toBeVisible();
 });
 

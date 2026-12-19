@@ -349,7 +349,7 @@ function DiscoverGridSkeleton() {
     // The grid's columns read the content column, not the viewport (same wrapper as Library/Search).
     <div className="@container">
       <div
-        className={BROWSE_PREVIEW_GRID_CLASSES}
+        className={`${BROWSE_PREVIEW_GRID_CLASSES} grid-rows-2`}
         data-testid="discover-grid-skeleton"
         aria-hidden="true"
       >
@@ -377,7 +377,10 @@ function DiscoverSectionGrid({
 }) {
   return (
     <div className="@container">
-      <div data-testid={`discover-section-${section.id}`} className={BROWSE_PREVIEW_GRID_CLASSES}>
+      <div
+        data-testid={`discover-section-${section.id}`}
+        className={`${BROWSE_PREVIEW_GRID_CLASSES} grid-rows-2`}
+      >
         {section.results.slice(0, DISCOVER_PREVIEW_SIZE).map((manga) => (
           <ResultCard
             key={manga.id}
@@ -417,7 +420,7 @@ function DiscoverSpotlight({
       {/* Proposal §3.5: the hero texture sits in the card's top band only, never under text
           (the cover and copy start below it: pt-4 plus mt-3 clears the 28px band). */}
       <div aria-hidden="true" className="texture-hero absolute inset-x-0 top-0 h-7" />
-      <CardContent className="relative flex items-start gap-3 pt-4">
+      <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
         <div className="mt-3 aspect-3/4 w-30 shrink-0 overflow-hidden rounded-control bg-muted">
           {coverUrl !== undefined ? (
             <CachedCoverImage
@@ -798,7 +801,7 @@ function DiscoverSpotlightSkeleton() {
   return (
     <Card aria-hidden="true" className="relative overflow-hidden">
       <div className="texture-hero absolute inset-x-0 top-0 h-7" />
-      <CardContent className="relative flex items-start gap-3 pt-4">
+      <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
         <Skeleton className="mt-3 aspect-3/4 w-30 shrink-0" />
         <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
           <Skeleton className="h-4 w-32" />
@@ -836,9 +839,9 @@ function DiscoverLoading({
         </output>
       )}
       <Skeleton className="h-11 w-48 max-w-full" />
-      <DiscoverSpotlightSkeleton />
       <div className="flex flex-col gap-6" aria-hidden="true">
-        {Array.from({ length: 3 }, (_, sectionIndex) => (
+        <DiscoverSpotlightSkeleton />
+        {Array.from({ length: 5 }, (_, sectionIndex) => (
           <div key={sectionIndex} className="flex flex-col gap-3">
             <SectionHeaderSkeleton action />
             <DiscoverGridSkeleton />

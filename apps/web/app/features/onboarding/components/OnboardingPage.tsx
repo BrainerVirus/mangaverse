@@ -1,4 +1,5 @@
 import { useCallback, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { Monitor, Moon, Sparkles, Sun } from 'lucide-react';
 import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
@@ -18,12 +19,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Separator,
-  SettingsSection,
   Switch,
   ThemeOption,
   ThemePet,
-  ThemePreview,
   ActionBar,
   cn,
   useStateReducer,
@@ -51,7 +49,6 @@ import {
   getThemePreset,
   isCustomThemeId,
   MANGA_THEME_IDS,
-  resolveEffectiveDark,
   resolveThemeAppearance,
   resolveThemePet,
   toThemePreviewDefinitionForPreset,
@@ -64,6 +61,8 @@ import { WordmarkSeal } from '@/components/shell/ThemeMenu.js';
 import { ONBOARDING_STEP_IDS } from '../constants.js';
 import { getOnboardingProgress } from '../onboarding-state.js';
 import type { OnboardingState, OnboardingStepId } from '../types.js';
+import { AppearanceTile } from './AppearanceTile.js';
+import { StepEyebrow } from './StepEyebrow.js';
 import { WelcomeStep } from './WelcomeStep.js';
 
 interface OnboardingInstalledSource {
@@ -115,17 +114,20 @@ type HeadingRef = (node: HTMLHeadingElement | null) => void;
 
 function StepHeading({
   id,
+  step,
   headingRef,
   title,
   lead,
 }: {
   id: string;
+  step: number;
   headingRef: HeadingRef;
   title: string;
   lead: string;
 }) {
   return (
     <header className="flex flex-col gap-2">
+      <StepEyebrow step={step} />
       <h1
         id={id}
         ref={headingRef}
@@ -194,7 +196,6 @@ function AppearanceStep({
   onChange: (next: ThemeSettings) => void;
 }) {
   const { t } = useLingui();
-  const previewDark = resolveEffectiveDark(settings);
   const appearance: ThemeAppearancePreference =
     settings.appearance ?? resolveThemeAppearance(settings);
   const isMangaTheme = (MANGA_THEME_IDS as readonly string[]).includes(settings.themeId);
@@ -207,6 +208,7 @@ function AppearanceStep({
     <>
       <StepHeading
         id="onboarding-step-appearance"
+        step={2}
         headingRef={headingRef}
         title={t({ id: 'setup.appearanceTitle', message: `Make it yours` })}
         lead={t({
@@ -222,7 +224,6 @@ function AppearanceStep({
         <SegmentedControl<ThemeAppearancePreference>
           label={t({ id: 'settings.appearance', message: `Appearance` })}
           value={appearance}
-          fill
           disabled={disabled === true}
           onChange={(next) =>
             onChange({
@@ -232,15 +233,42 @@ function AppearanceStep({
             })
           }
           options={[
-            { value: 'light', label: t({ id: 'setup.appearance.light', message: `Light` }) },
-            { value: 'dark', label: t({ id: 'setup.appearance.dark', message: `Dark` }) },
-            { value: 'system', label: t({ id: 'setup.appearance.system', message: `System` }) },
+            {
+              value: 'light',
+              label: t({ id: 'setup.appearance.light', message: `Light` }),
+              icon: (
+                <span className="inline-flex items-center gap-2">
+                  <Sun aria-hidden="true" className="size-4" />
+                  {t({ id: 'setup.appearance.light', message: `Light` })}
+                </span>
+              ),
+            },
+            {
+              value: 'dark',
+              label: t({ id: 'setup.appearance.dark', message: `Dark` }),
+              icon: (
+                <span className="inline-flex items-center gap-2">
+                  <Moon aria-hidden="true" className="size-4" />
+                  {t({ id: 'setup.appearance.dark', message: `Dark` })}
+                </span>
+              ),
+            },
+            {
+              value: 'system',
+              label: t({ id: 'setup.appearance.system', message: `System` }),
+              icon: (
+                <span className="inline-flex items-center gap-2">
+                  <Monitor aria-hidden="true" className="size-4" />
+                  {t({ id: 'setup.appearance.system', message: `System` })}
+                </span>
+              ),
+            },
           ]}
         />
       </div>
 
-      <fieldset className="flex min-w-0 flex-col gap-2">
-        <legend className="type-label text-foreground">
+      <fieldset className="flex min-w-0 flex-col gap-3">
+        <legend className="type-label mb-3 text-foreground">
           {t({ id: 'setup.themeLabel', message: `Theme` })}
         </legend>
         {isMangaTheme ? null : (
@@ -263,39 +291,28 @@ function AppearanceStep({
             </ThemeOption>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 p-1 sm:grid-cols-4">
           {MANGA_THEME_IDS.map((presetId) => {
             const preset = getThemePreset(presetId);
             const name = preset.name;
-            const selected = settings.themeId === presetId;
-            const preview = toThemePreviewDefinitionForPreset(presetId, previewDark);
             return (
-              <ThemeOption
+              <AppearanceTile
                 key={presetId}
-                selected={selected}
+                presetId={presetId}
+                name={name}
+                theme={toThemePreviewDefinitionForPreset(presetId, false)}
+                selected={settings.themeId === presetId}
+                isDefault={presetId === DEFAULT_THEME_ID}
                 disabled={disabled}
                 label={t({
                   id: 'setup.selectPreset',
                   comment: 'Accessible name of a theme preset tile; name is the preset name.',
                   message: `Select ${name} theme`,
                 })}
+                readLabel={t({ id: 'setup.previewRead', message: `Read` })}
+                defaultLabel={t({ id: 'setup.defaultTheme', message: `Default` })}
                 onSelect={() => onChange({ ...settings, themeId: presetId })}
-              >
-                <ThemePreview theme={preview} />
-                <span className="flex w-full flex-col gap-1 px-1">
-                  <span className="flex min-h-5 flex-wrap items-center gap-1.5">
-                    <span data-theme-name={presetId} className="text-sm text-foreground">
-                      {preset.name}
-                    </span>
-                    {presetId === DEFAULT_THEME_ID ? (
-                      <Badge as="span" size="meta" variant="outline">
-                        {t({ id: 'setup.defaultTheme', message: `Default` })}
-                      </Badge>
-                    ) : null}
-                  </span>
-                  <span className="type-meta text-muted-foreground">{preset.description}</span>
-                </span>
-              </ThemeOption>
+              />
             );
           })}
         </div>
@@ -324,16 +341,97 @@ function AppearanceStep({
   );
 }
 
-function ReadingDiagram({ vertical, arrow }: { vertical: boolean; arrow: string }) {
+type ReadingChoice = 'auto' | 'rtl' | 'ltr' | 'vertical';
+
+/** A page with three panel frames, drawn on a 22x30 grid at (x, y). */
+function DiagramPage({ x, y, height = 30 }: { x: number; y: number; height?: number }) {
+  const frame = (height - 8) / 3;
   return (
-    <span
+    <>
+      <rect
+        x={x}
+        y={y}
+        width="22"
+        height={height}
+        rx="2"
+        className="fill-surface stroke-foreground"
+        strokeWidth="1.6"
+      />
+      {[0, 1, 2].map((row) => (
+        <rect
+          key={row}
+          x={x + 3}
+          y={y + 3 + row * (frame + 1)}
+          width="16"
+          height={frame - 1}
+          rx="1"
+          className="fill-none stroke-foreground"
+          strokeWidth="1.2"
+        />
+      ))}
+    </>
+  );
+}
+
+/**
+ * The real page diagram for a reading mode (book Option A): two facing pages with the turn
+ * arrow for the paged modes, one tall strip for Vertical, a sparkle for Auto. Decorative.
+ */
+function ReadingDiagram({ mode }: { mode: ReadingChoice }) {
+  if (mode === 'auto') {
+    return (
+      <span
+        aria-hidden="true"
+        className="grid h-11 w-14 shrink-0 place-items-center rounded-control edge bg-surface"
+      >
+        <Sparkles className="size-5 text-foreground" />
+      </span>
+    );
+  }
+  const paged = mode === 'rtl' || mode === 'ltr';
+  return (
+    <svg
       aria-hidden="true"
-      className={cn('flex shrink-0 items-center gap-0.5', vertical && 'flex-col')}
+      focusable="false"
+      viewBox="0 0 56 44"
+      className="h-11 w-14 shrink-0"
+      data-reading-diagram={mode}
     >
-      <span className={cn('rounded-control edge bg-surface', vertical ? 'h-3 w-6' : 'h-7 w-3.5')} />
-      <span className={cn('rounded-control edge bg-surface', vertical ? 'h-3 w-6' : 'h-7 w-3.5')} />
-      <span className="type-label text-foreground">{arrow}</span>
-    </span>
+      {paged ? (
+        <>
+          <DiagramPage x={4} y={4} />
+          <DiagramPage x={30} y={4} />
+          {mode === 'rtl' ? (
+            <path
+              d="M40 40H16m5-4-5 4 5 4"
+              className="fill-none stroke-primary"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          ) : (
+            <path
+              d="M16 40h24m-5-4 5 4-5 4"
+              className="fill-none stroke-primary"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+        </>
+      ) : (
+        <>
+          <DiagramPage x={17} y={1} height={42} />
+          <path
+            d="M47 14v18m-4-5 4 5 4-5"
+            className="fill-none stroke-primary"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -349,37 +447,35 @@ function ReadingStep({
   onChange: (patch: Partial<ReaderSettings>) => void;
 }) {
   const { t } = useLingui();
-  const modes = [
+  const modes: readonly { value: ReadingChoice; title: string; hint: string }[] = [
     {
-      value: 'rtl' as const,
+      value: 'auto',
+      title: t({ id: 'setup.modeCard.auto', message: `Auto` }),
+      hint: t({ id: 'setup.modeCard.autoHint', message: `Detect per title` }),
+    },
+    {
+      value: 'rtl',
       title: t({ id: 'setup.modeCard.rtl', message: `Paged · right to left` }),
       hint: t({ id: 'setup.modeCard.rtlHint', message: `Manga` }),
-      arrow: '←',
-      vertical: false,
     },
     {
-      value: 'ltr' as const,
+      value: 'ltr',
       title: t({ id: 'setup.modeCard.ltr', message: `Paged · left to right` }),
       hint: t({ id: 'setup.modeCard.ltrHint', message: `Comics` }),
-      arrow: '→',
-      vertical: false,
     },
     {
-      value: 'vertical' as const,
+      value: 'vertical',
       title: t({ id: 'setup.modeCard.vertical', message: `Vertical strip` }),
       hint: t({ id: 'setup.modeCard.verticalHint', message: `Webtoons` }),
-      arrow: '↓',
-      vertical: true,
     },
   ];
-  const selected = modes.some((mode) => mode.value === settings.readingMode)
-    ? (settings.readingMode as 'rtl' | 'ltr' | 'vertical')
-    : null;
+  const selected: ReadingChoice = settings.readingMode;
 
   return (
     <>
       <StepHeading
         id="onboarding-step-reading"
+        step={3}
         headingRef={headingRef}
         title={t({ id: 'setup.readingTitle', message: `How do you read?` })}
         lead={t({
@@ -388,19 +484,19 @@ function ReadingStep({
         })}
       />
 
-      <RadioGroup<'rtl' | 'ltr' | 'vertical'>
+      <RadioGroup<ReadingChoice>
         aria-label={t({ id: 'setup.readingMode', message: `Reading mode` })}
         value={selected}
         disabled={disabled === true}
-        className="grid sm:grid-cols-3"
+        className="grid grid-cols-1 sm:grid-cols-3"
         onValueChange={(value) => {
           if (value !== null) onChange({ readingMode: value });
         }}
       >
         {modes.map((mode) => (
           <RadioCard key={mode.value} value={mode.value} disabled={disabled === true}>
-            <span className="flex items-center gap-3">
-              <ReadingDiagram vertical={mode.vertical} arrow={mode.arrow} />
+            <span className="flex min-w-0 items-center gap-3">
+              <ReadingDiagram mode={mode.value} />
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="type-label text-foreground">{mode.title}</span>
                 <span className="type-meta text-muted-foreground">{mode.hint}</span>
@@ -410,7 +506,7 @@ function ReadingStep({
         ))}
       </RadioGroup>
 
-      <div className="max-w-72">
+      <div className="grid gap-4 sm:grid-cols-2">
         <SettingsSelectField
           id="onboarding-page-layout"
           label={t({ id: 'setup.pageFit', message: `Page fit` })}
@@ -431,6 +527,24 @@ function ReadingStep({
           ]}
           onChange={(value) => onChange({ pageLayout: value as ReaderSettings['pageLayout'] })}
         />
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="onboarding-keep-awake">
+            {t({ id: 'setup.keepAwake', message: `Keep screen awake` })}
+          </Label>
+          <div className="flex min-h-11 items-center gap-3">
+            <Switch
+              id="onboarding-keep-awake"
+              checked={settings.keepScreenOn}
+              aria-disabled={disabled}
+              onCheckedChange={(keepScreenOn) => {
+                if (disabled !== true) onChange({ keepScreenOn });
+              }}
+            />
+            <span className="type-meta text-muted-foreground">
+              {t({ id: 'setup.keepAwakeHint', message: `While a chapter is open` })}
+            </span>
+          </div>
+        </div>
       </div>
     </>
   );
@@ -477,6 +591,7 @@ function LanguagesStep({
     <>
       <StepHeading
         id="onboarding-step-languages"
+        step={4}
         headingRef={headingRef}
         title={t({ id: 'setup.languagesTitle', message: `Languages` })}
         lead={t({
@@ -485,64 +600,61 @@ function LanguagesStep({
         })}
       />
 
-      <SettingsSection title={t({ id: 'setup.languageSection', message: `Language and content` })}>
-        <div className="flex flex-col gap-5">
-          <SettingsSelectField
-            id="onboarding-locale"
-            label={t({ id: 'setup.appLanguage', message: `App language` })}
-            value={settings.locale}
-            disabled={disabled === true}
-            options={localeOptions}
-            onChange={onLocaleChange}
+      <div className="flex max-w-xs flex-col gap-2">
+        <SettingsSelectField
+          id="onboarding-locale"
+          label={t({ id: 'setup.appLanguage', message: `App language` })}
+          value={settings.locale}
+          disabled={disabled === true}
+          options={localeOptions}
+          onChange={onLocaleChange}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label id="onboarding-content-languages-label">
+          {t({ id: 'setup.contentLanguages', message: `Content languages` })}
+        </Label>
+        <ContentLanguagesPicker
+          value={draft}
+          disabled={disabled === true}
+          idPrefix="onboarding-content-languages"
+          showNativeNames
+          onValueChange={onDraftChange}
+          onCommit={onDraftCommit}
+        />
+        {noMatchSources.length > 0 ? (
+          <ContentSelectionNoMatchAlert
+            testId="onboarding-content-no-match"
+            context="onboarding"
+            sources={noMatchSources}
           />
+        ) : null}
+      </div>
 
-          <div className="flex flex-col gap-2">
-            <Label id="onboarding-content-languages-label">
-              {t({ id: 'setup.contentLanguages', message: `Content languages` })}
-            </Label>
-            <ContentLanguagesPicker
-              value={draft}
-              disabled={disabled === true}
-              idPrefix="onboarding-content-languages"
-              onValueChange={onDraftChange}
-              onCommit={onDraftCommit}
-            />
-            {noMatchSources.length > 0 ? (
-              <ContentSelectionNoMatchAlert
-                testId="onboarding-content-no-match"
-                context="onboarding"
-                sources={noMatchSources}
-              />
-            ) : null}
-          </div>
-
-          <Separator />
-
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <Label htmlFor="onboarding-explicit-content">
-                {t({ id: 'setup.matureContent', message: `Show mature content` })}
-              </Label>
-              <p className="type-body text-muted-foreground">
-                {t({
-                  id: 'setup.matureContentHelp',
-                  message: `Titles marked 18+ by their source. Off by default.`,
-                })}
-              </p>
-            </div>
-            <Switch
-              id="onboarding-explicit-content"
-              checked={settings.explicitContent}
-              // Ignore repeat activation during a save without dropping keyboard focus.
-              aria-disabled={disabled}
-              aria-label={t({ id: 'setup.matureContent', message: `Show mature content` })}
-              onCheckedChange={(explicitContent) => {
-                if (!disabled) onExplicitChange(explicitContent);
-              }}
-            />
-          </div>
+      <div className="flex min-h-11 items-center gap-3">
+        <Switch
+          id="onboarding-explicit-content"
+          checked={settings.explicitContent}
+          // Ignore repeat activation during a save without dropping keyboard focus.
+          aria-disabled={disabled}
+          aria-label={t({ id: 'setup.matureContent', message: `Show mature content` })}
+          onCheckedChange={(explicitContent) => {
+            if (!disabled) onExplicitChange(explicitContent);
+          }}
+        />
+        <div className="flex flex-col gap-0.5">
+          <Label htmlFor="onboarding-explicit-content">
+            {t({ id: 'setup.matureContent', message: `Show mature content` })}
+          </Label>
+          <p className="type-meta text-muted-foreground">
+            {t({
+              id: 'setup.matureContentHelp',
+              message: `Titles marked 18+ by their source. Off by default.`,
+            })}
+          </p>
         </div>
-      </SettingsSection>
+      </div>
     </>
   );
 }
@@ -574,6 +686,7 @@ function SourcesStep({
     <>
       <StepHeading
         id="onboarding-step-sources"
+        step={5}
         headingRef={headingRef}
         title={t({ id: 'setup.sourcesTitle', message: `Sources` })}
         lead={t({
@@ -673,6 +786,41 @@ function languageSummary(
     .join(', ');
 }
 
+/**
+ * The Ready tap-zone diagram: a phone-shaped page with three vertical zones, the forward
+ * zone tinted, so it reads as a picture of the reader and never as three buttons.
+ * Non-interactive and hidden from assistive tech; the caption beside it carries the meaning.
+ */
+function TapZoneDiagram({
+  zones,
+  rightToLeft,
+}: {
+  zones: readonly string[];
+  rightToLeft: boolean;
+}) {
+  const nextIndex = rightToLeft ? 0 : 2;
+  return (
+    <div
+      aria-hidden="true"
+      data-tap-zone-diagram=""
+      className="grid h-32 w-23 shrink-0 grid-cols-3 overflow-hidden rounded-box edge bg-surface"
+    >
+      {zones.map((zone, index) => (
+        <span
+          key={zone}
+          data-tap-zone={index === nextIndex ? 'next' : undefined}
+          className={cn(
+            'grid min-w-0 place-items-center border-dashed border-border type-micro font-bold text-muted-foreground not-last:border-r-2',
+            index === nextIndex && 'bg-primary-soft text-foreground',
+          )}
+        >
+          <span className="-rotate-90 whitespace-nowrap">{zone}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function ReadyStep({
   headingRef,
   themeSettings,
@@ -734,7 +882,7 @@ function ReadyStep({
     onEditStep === undefined ? null : (
       <Button
         type="button"
-        variant="ghost"
+        variant="link"
         size="sm"
         aria-label={t({ id: 'setup.editLabel', message: `Edit ${label}` })}
         onClick={() => onEditStep(step)}
@@ -745,7 +893,7 @@ function ReadyStep({
 
   return (
     <>
-      <div className="flex justify-center" data-onboarding-pet="ready">
+      <div className="mx-auto flex w-40 justify-center" data-onboarding-pet="ready">
         <ThemePet
           scene="ready"
           decorative
@@ -757,6 +905,7 @@ function ReadyStep({
       </div>
       <StepHeading
         id="onboarding-step-ready"
+        step={6}
         headingRef={headingRef}
         title={t({ id: 'setup.readyTitle', message: `You're all set` })}
         lead={t({
@@ -767,57 +916,40 @@ function ReadyStep({
 
       <DividedList as="dl" aria-label={t({ id: 'setup.summary', message: `Setup summary` })}>
         <DividedRow as="div" layout="inline">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <dt className="type-meta text-muted-foreground">
-              {t({ id: 'setup.themeLabel', message: `Theme` })}
-            </dt>
-            <dd className="type-label text-foreground">
-              {themeName} · {modeLabel}
-            </dd>
-          </div>
+          <dt className="w-24 shrink-0 type-meta text-muted-foreground sm:w-28">
+            {t({ id: 'setup.themeLabel', message: `Theme` })}
+          </dt>
+          <dd className="type-label min-w-0 flex-1 text-foreground">
+            {themeName} · {modeLabel}
+          </dd>
           {edit('appearance', t({ id: 'setup.themeLabel', message: `Theme` }))}
         </DividedRow>
         <DividedRow as="div" layout="inline">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <dt className="type-meta text-muted-foreground">
-              {t({ id: 'setup.step.reading', message: `Reading` })}
-            </dt>
-            <dd className="type-label text-foreground">{readingModeLabel}</dd>
-          </div>
+          <dt className="w-24 shrink-0 type-meta text-muted-foreground sm:w-28">
+            {t({ id: 'setup.step.reading', message: `Reading` })}
+          </dt>
+          <dd className="type-label min-w-0 flex-1 text-foreground">{readingModeLabel}</dd>
           {edit('reading', t({ id: 'setup.step.reading', message: `Reading` }))}
         </DividedRow>
         <DividedRow as="div" layout="inline">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <dt className="type-meta text-muted-foreground">
-              {t({ id: 'setup.step.languages', message: `Languages` })}
-            </dt>
-            <dd className="type-label break-words text-foreground">{languages}</dd>
-          </div>
+          <dt className="w-24 shrink-0 type-meta text-muted-foreground sm:w-28">
+            {t({ id: 'setup.step.languages', message: `Languages` })}
+          </dt>
+          <dd className="type-label min-w-0 flex-1 break-words text-foreground">{languages}</dd>
           {edit('languages', t({ id: 'setup.step.languages', message: `Languages` }))}
         </DividedRow>
         <DividedRow as="div" layout="inline">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <dt className="type-meta text-muted-foreground">
-              {t({ id: 'setup.step.sources', message: `Sources` })}
-            </dt>
-            <dd className="type-label break-words text-foreground">{sourcesLabel}</dd>
-          </div>
+          <dt className="w-24 shrink-0 type-meta text-muted-foreground sm:w-28">
+            {t({ id: 'setup.step.sources', message: `Sources` })}
+          </dt>
+          <dd className="type-label min-w-0 flex-1 break-words text-foreground">{sourcesLabel}</dd>
           {edit('sources', t({ id: 'setup.step.sources', message: `Sources` }))}
         </DividedRow>
       </DividedList>
 
-      <div className="flex flex-col gap-2" data-tap-zones>
-        <div aria-hidden="true" className="grid grid-cols-3 gap-1">
-          {zones.map((zone) => (
-            <span
-              key={zone}
-              className="flex min-h-11 items-center justify-center rounded-control edge bg-surface type-meta text-muted-foreground"
-            >
-              {zone}
-            </span>
-          ))}
-        </div>
-        <p className="type-meta text-muted-foreground">
+      <div className="flex items-center gap-4" data-tap-zones>
+        <TapZoneDiagram zones={zones} rightToLeft={rightToLeft} />
+        <p className="type-meta min-w-0 flex-1 text-muted-foreground">
           <span className="font-medium text-foreground">
             {rightToLeft
               ? t({ id: 'setup.tapZones.titleRtl', message: `Tap zones (right to left).` })
@@ -849,8 +981,15 @@ function OnboardingHeader({
     <>
       <header
         data-onboarding-header
-        className="sticky top-0 z-20 border-b border-border bg-background"
+        className="sticky top-0 z-20 isolate border-b border-border bg-background"
       >
+        {/* The theme's hero texture behind the header (DESIGN.md §2.6): decorative, no text over
+            it beyond the fixed wordmark and progress, fading out toward the step. */}
+        <div
+          aria-hidden="true"
+          data-onboarding-band=""
+          className="texture-hero pointer-events-none absolute inset-0 -z-10 mask-b-from-30%"
+        />
         <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
           <span className="inline-flex min-w-0 shrink-0 items-center gap-2">
             <WordmarkSeal />
@@ -1125,7 +1264,12 @@ function LocalizedOnboardingPage({
       </Button>
     </>
   ) : (
-    <Button type="button" className="min-h-11" disabled={isSaving} onClick={handleContinue}>
+    <Button
+      type="button"
+      className="min-h-11 flex-1 sm:flex-none"
+      disabled={isSaving}
+      onClick={handleContinue}
+    >
       {currentStep === 'welcome'
         ? t({ id: 'setup.getStarted', message: `Get started` })
         : t({ id: 'setup.next', message: `Continue` })}
@@ -1133,14 +1277,19 @@ function LocalizedOnboardingPage({
   );
 
   return (
-    <div data-no-bottom-fade className="flex min-h-full w-full flex-col">
+    <div data-no-bottom-fade className="relative flex min-h-full w-full flex-col">
+      <div
+        aria-hidden="true"
+        data-onboarding-band-body=""
+        className="texture-hero pointer-events-none absolute inset-x-0 top-16 h-44 mask-b-from-30%"
+      />
       <OnboardingHeader currentStep={currentStep} progress={progress} skip={skip} />
       {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Enter continues the wizard from anywhere outside a field, combobox or open popup; focus can sit on the step heading or body. */}
       <section
         ref={sectionRef}
         aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         onKeyDown={handleKeyDown}
-        className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-36 pt-6 sm:px-6 sm:pt-8"
+        className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-44 pt-6 sm:px-6 sm:pt-8"
       >
         <output aria-live="polite" aria-atomic="true" className="sr-only">
           {liveAnnouncement}
@@ -1158,7 +1307,8 @@ function LocalizedOnboardingPage({
             key={isLoadingView ? 'loading' : currentStep}
             data-onboarding-step-content
             className={cn(
-              'flex flex-col gap-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              'flex flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              currentStep === 'ready' ? 'gap-4' : 'gap-6',
               stepEnterClass,
             )}
           >
@@ -1233,7 +1383,11 @@ function LocalizedOnboardingPage({
         reserveNav={false}
         className="max-w-2xl"
       >
-        <div className="flex min-w-0 flex-1 justify-start">{back}</div>
+        <div
+          className={cn('min-w-0 flex-1 justify-start', back === null ? 'hidden sm:flex' : 'flex')}
+        >
+          {back}
+        </div>
         <span aria-hidden="true" className="hidden items-center gap-1.5 sm:flex">
           {ONBOARDING_STEP_IDS.map((dotStep) => (
             <span
@@ -1246,7 +1400,7 @@ function LocalizedOnboardingPage({
             />
           ))}
         </span>
-        <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2">{actions}</div>
+        <div className="flex min-w-0 flex-1 justify-end gap-2">{actions}</div>
       </ActionBar>
     </div>
   );

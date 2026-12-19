@@ -16,12 +16,21 @@ new Promise(function (resolve) {
 
   function isCanvasColor(value) {
     // Reject contextual values: the snapshot has to stand on its own before hydration.
-    if (!value || /^(?:inherit|initial|unset|revert(?:-layer)?|currentcolor|transparent)$|\b(?:var|env|attr)\(/i.test(value.trim())) {
+    if (
+      !value ||
+      /^(?:inherit|initial|unset|revert(?:-layer)?|currentcolor|transparent)$|\b(?:var|env|attr)\(/i.test(
+        value.trim(),
+      )
+    ) {
       return false;
     }
     return typeof CSS === "undefined"
       ? /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(value)
       : CSS.supports("color", value);
+  }
+
+  function isEdgeWidth(value) {
+    return typeof value === "string" && /^(?:0|[0-9]*\.?[0-9]+)(?:px|rem|em)$/.test(value);
   }
 
   function paint() {
@@ -31,11 +40,13 @@ new Promise(function (resolve) {
     var appearance = parts[0];
     var background = parts[1];
     var foreground = parts[2];
+    var edgeWidth = parts[3];
     if (
-      parts.length !== 3 ||
+      (parts.length !== 3 && parts.length !== 4) ||
       (appearance !== "light" && appearance !== "dark") ||
       !isCanvasColor(background) ||
-      !isCanvasColor(foreground)
+      !isCanvasColor(foreground) ||
+      (parts.length === 4 && !isEdgeWidth(edgeWidth))
     ) {
       return;
     }
@@ -43,6 +54,7 @@ new Promise(function (resolve) {
     root.classList.toggle("dark", appearance === "dark");
     root.style.setProperty("--background", background);
     root.style.setProperty("--foreground", foreground);
+    if (parts.length === 4) root.style.setProperty("--edge-width", edgeWidth);
   }
 }).catch(function () {});
 
@@ -54,8 +66,18 @@ new Promise(function (resolve) {
     var data = document.getElementById("display-font-preloads");
     if (!data) return;
     var map = JSON.parse(data.textContent || "{}");
-    var href = map && typeof map === "object" ? map[themeId] : undefined;
+    var face = map && typeof map === "object" ? map[themeId] : undefined;
+    // A cached document may still have the URL-only manifest.
+    var href = typeof face === "string" ? face : face?.href;
     if (typeof href !== "string" || href === "") return;
+    if (typeof face === "object") {
+      var root = document.documentElement;
+      root.dataset.displayFont = face.id;
+      root.style.setProperty("--font-display", face.family);
+      root.style.setProperty("--font-display-scale", String(face.scale));
+      root.style.setProperty("--font-display-weight", String(face.weight));
+      root.style.setProperty("--font-display-tracking", face.tracking);
+    }
     var link = document.createElement("link");
     link.rel = "preload";
     link.as = "font";
