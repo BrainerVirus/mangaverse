@@ -10113,6 +10113,11 @@ msgstr "Perubahan bacaan terbaru tidak dapat disimpan."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Semua pintasan"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "Berlaku untuk"
 
@@ -10179,7 +10184,7 @@ msgstr "Judul ini"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Perubahan memperbarui bawaan untuk setiap judul. Penggantian judul tetap berlaku. Untuk mengatur ulang bawaan, buka Pengaturan lainnya."
+msgstr "Mengubah default Anda untuk semua judul. Penimpaan per judul tetap berlaku."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10193,8 +10198,18 @@ msgstr "Perubahan hanya berlaku untuk {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Keyboard"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Membaca"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Balik halaman"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

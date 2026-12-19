@@ -10113,6 +10113,11 @@ msgstr "No se pudieron guardar tus últimos cambios de lectura."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Todos los atajos"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "Se aplica a"
 
@@ -10179,7 +10184,7 @@ msgstr "Este título"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Los cambios actualizan tus valores predeterminados para todos los títulos. Las anulaciones por título siguen aplicándose. Para restablecer los valores predeterminados, abre Más ajustes."
+msgstr "Cambia tus valores predeterminados para todos los títulos. Las anulaciones por título siguen mandando."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10193,8 +10198,18 @@ msgstr "Los cambios se aplican solo a {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Teclado"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Lectura"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Pasar página"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

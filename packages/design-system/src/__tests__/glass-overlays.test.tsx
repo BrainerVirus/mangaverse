@@ -68,9 +68,10 @@ describe('glass overlay recipes', () => {
     const title = screen.getByRole('heading', { name: 'Reader settings' });
     expect(title).toHaveClass('type-stage-title');
     expect(title).not.toHaveClass('type-title');
-    const panel = dialog.querySelector('[data-glass-tier="stage"]');
-    expect(panel).toHaveClass('rounded-glass', 'text-stage-foreground');
-    expect(panel).not.toHaveClass('rounded-none');
+    const panel = dialog.querySelector('[data-sheet-surface="reader"]');
+    // §7.6: fixed stage radius and the sheet's own fill, never the theme's glass radius or tier.
+    expect(panel).toHaveClass('rounded-stage-sheet', 'stage-sheet-fill', 'text-stage-foreground');
+    expect(panel).not.toHaveClass('rounded-glass', 'glass-stage', 'rounded-none');
   });
 
   it.each(['right', 'bottom'] as const)(
@@ -85,8 +86,11 @@ describe('glass overlay recipes', () => {
       );
       const panel = screen
         .getByRole('dialog', { name: 'Reader settings' })
-        .querySelector('[data-glass-tier="stage"]');
+        .querySelector('[data-sheet-surface="reader"]');
       expect(panel).toHaveClass('border', 'border-stage-foreground/10');
+      expect(panel).toHaveClass(
+        side === 'bottom' ? 'rounded-t-stage-sheet-top' : 'rounded-stage-sheet',
+      );
       expect(panel).not.toHaveClass('edge');
     },
   );

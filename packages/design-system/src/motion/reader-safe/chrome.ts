@@ -10,15 +10,14 @@ export function chromeShow(target: gsap.TweenTarget, vars?: ChromeMotionOptions)
   const { reducedMotion = false, ...tweenVars } = vars ?? {};
 
   if (reducedMotion) {
-    return gsap.set(target, { autoAlpha: 1, y: 0 });
+    return gsap.set(target, { autoAlpha: 1 });
   }
 
   return gsap.fromTo(
     target,
-    { opacity: 0, y: -8 },
+    { opacity: 0 },
     {
       opacity: 1,
-      y: 0,
       duration: DURATION.quick / 1000,
       ease: EASING.softEntrance,
       ...tweenVars,
@@ -30,12 +29,11 @@ export function chromeHide(target: gsap.TweenTarget, vars?: ChromeMotionOptions)
   const { reducedMotion = false, ...tweenVars } = vars ?? {};
 
   if (reducedMotion) {
-    return gsap.set(target, { autoAlpha: 0, y: -8 });
+    return gsap.set(target, { autoAlpha: 0 });
   }
 
   return gsap.to(target, {
     opacity: 0,
-    y: -8,
     duration: DURATION.micro / 1000,
     ease: EASING.standardOut,
     ...tweenVars,

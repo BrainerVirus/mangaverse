@@ -10113,6 +10113,11 @@ msgstr "最新の閲覧変更を保存できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "すべてのショートカット"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "適用対象"
 
@@ -10179,7 +10184,7 @@ msgstr "この作品"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "変更はすべての作品の既定値を更新します。作品ごとの上書きは引き続き適用されます。既定値をリセットするには、その他の設定を開いてください。"
+msgstr "すべてのタイトルに共通する既定値を変更します。タイトルごとの上書きは引き続き優先されます。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10193,8 +10198,18 @@ msgstr "変更は{title}にのみ適用されます。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "キーボード"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "読み方"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "ページをめくる"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

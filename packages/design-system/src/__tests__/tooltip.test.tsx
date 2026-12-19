@@ -37,6 +37,9 @@ describe('Tooltip', () => {
     expect(bubble).toHaveAttribute('data-side', 'top');
     expect(bubble).toHaveClass('glass-stage', 'text-stage-foreground', 'pointer-coarse:hidden');
     expect(bubble).not.toHaveClass('bg-popover');
+    // §7.6: a 1px stage hairline and one fixed shadow, never the theme's edge or elevation.
+    expect(bubble).toHaveClass('stage-popup');
+    expect(bubble).not.toHaveClass('edge', 'shadow-md');
   });
 
   it('keeps the child button as the trigger, with its own name, and never nests a control', () => {

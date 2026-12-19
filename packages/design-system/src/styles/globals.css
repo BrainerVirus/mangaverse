@@ -75,6 +75,7 @@
   --color-stage-selected: var(--stage-selected);
   --color-stage-selected-foreground: var(--stage-selected-foreground);
   --color-stage-ink: var(--stage-ink);
+  --color-stage-tile: var(--stage-tile);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
@@ -101,6 +102,13 @@
   --radius-btn: 0.875rem;
   --radius-badge: 9999px;
   --radius-glass: 1.5rem;
+  /* DESIGN.md §7.6 — the reader stage is theme-independent, so its radii are fixed: the inset side
+     sheet, the phone sheet's rounded top and the chrome plates. */
+  --radius-stage-sheet: 1.25rem;
+  --radius-stage-sheet-top: 1.375rem;
+  --radius-stage-plate: 1.5rem;
+  --radius-stage-tile: 0.75rem;
+  --radius-stage-key: 0.4375rem;
   /* The small control radius: a 20px checkbox on a 14px `--radius-control` reads as a circle
      (a radio). Derived from the theme's control radius and capped at 6px, so square themes keep
      their own corner (Sumi & Tone 4px) and every other theme gets a 6px box. */
@@ -549,6 +557,9 @@
   --glass-depth-shade-stage: rgb(0 0 0 / 0.5);
   --glass-depth-caustic-stage: rgb(126 146 255 / 0.05);
   --stage-foreground: #ffffff;
+  --stage-sheet: rgb(16 16 18 / 0.94);
+  --stage-sheet-opaque: rgb(16 16 18 / 1);
+  --stage-tile: rgb(255 255 255 / 0.07);
   --stage-muted-foreground: rgb(255 255 255 / 0.7);
   --stage-selected: #ffffff;
   --stage-selected-foreground: #000000;
@@ -1030,6 +1041,24 @@
   line-height: 1.2;
 }
 
+/* §7.6 — the stage sheet's control text: tile and row labels (13/600) and section headings
+   (12/700, spaced caps). Inter, whatever the theme. */
+@utility type-stage-label {
+  font-family: var(--font-family-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@utility type-stage-heading {
+  font-family: var(--font-family-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
 /* §7.6 — stage sheets and dialogs keep Inter on the theme-independent stage. */
 @utility type-stage-title {
   font-family: var(--font-family-sans);
@@ -1123,6 +1152,22 @@
 @utility texture-cover {
   background-image: var(--texture-cover);
   background-size: var(--texture-cover-size);
+}
+
+/* §7.6 — a stage popup (tooltip, dialog): a 1px white/10 hairline and one fixed shadow, never the
+   theme's edge or elevation. */
+@utility stage-popup {
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.4);
+}
+
+/* §7.6 — the reader sheet's own stage fill: nearly solid, no sheen, never the plates' .78. */
+@utility stage-sheet-fill {
+  --glass-plate: var(--stage-tile);
+  background-color: var(--stage-sheet);
+  background-image: none;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 
 @utility edge {
@@ -1605,6 +1650,22 @@
   }
 }
 
+/* §7.6 — the reader sheet's fill goes solid with every opaque resolution, and under reduced
+   motion. Unlayered, like the tier rules above. */
+:is([data-glass="cheap"], [data-transparency="solid"]) .stage-sheet-fill {
+  background-color: var(--stage-sheet-opaque);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-reduced-motion: reduce) {
+  .stage-sheet-fill {
+    background-color: var(--stage-sheet-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 /* §2.5 — the tone a glass layer resolves to when it cannot blur. `raised` is the explicit
    "one layer up" surface; `reader` is the stage's black plate. */
 [data-glass-tone="raised"] {
@@ -1613,6 +1674,10 @@
 
 [data-glass-tone="reader"] {
   --glass-opaque: rgb(0 0 0 / 0.88);
+}
+
+[data-glass-tone="reader"][data-glass-tier="stage"].rounded-glass {
+  border-radius: var(--radius-stage-plate);
 }
 @utility reader-stage-background {
   background-color: var(--reader-stage-color, var(--reader-background));

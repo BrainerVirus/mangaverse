@@ -10113,6 +10113,11 @@ msgstr "最新的阅读更改无法保存。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "所有快捷键"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "适用于"
 
@@ -10179,7 +10184,7 @@ msgstr "此作品"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "更改会更新所有作品的默认值。作品覆盖仍然适用。要重置默认值，请打开更多设置。"
+msgstr "更改所有标题的默认设置。按标题的覆盖设置仍然优先。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10193,8 +10198,18 @@ msgstr "更改仅适用于{title}。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "键盘"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "阅读"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "翻页"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

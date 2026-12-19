@@ -172,6 +172,7 @@ describe('Spanish reader package seam', () => {
     expect(quick.getByRole('radio', { name: 'Todos los títulos' })).not.toBeChecked();
     expect(sheet).toHaveTextContent('Los cambios se aplican solo a');
     expect(quick.getByRole('heading', { name: 'Lectura' })).toBeInTheDocument();
+    expect(quick.getByRole('heading', { name: 'Teclado' })).toBeInTheDocument();
     expect(quick.getByText('Modo de lectura')).toBeInTheDocument();
     expect(quick.getByText('Disposición de página')).toBeInTheDocument();
     expect(quick.getByRole('radiogroup', { name: 'Ajuste de página' })).toBeInTheDocument();
@@ -185,7 +186,7 @@ describe('Spanish reader package seam', () => {
     expect(
       quick.getByRole('button', { name: /Restablecer ajustes del título/ }),
     ).toBeInTheDocument();
-    expect(quick.getByRole('button', { name: /Atajos de teclado/ })).toBeInTheDocument();
+    expect(quick.getByRole('button', { name: /Todos los atajos/ })).toBeInTheDocument();
   });
 
   it('resolves the new reader labels deterministically in English and Spanish', async () => {

@@ -24,7 +24,7 @@ export interface SegmentedControlProps<T extends string> {
   readOnly?: boolean;
   /** Which way the options run; arrow keys on both axes move between them either way. */
   orientation?: 'horizontal' | 'vertical';
-  /** `stage` paints the reader-stage tones (glass plate trough, stage-selected indicator). */
+  /** `stage` paints the reader-stage tones (separate tiles on a faint plate, the checked one inverted; no trough or moving pill). */
   tone?: 'default' | 'stage';
   /** Full width with equal columns (the trough spans its container). */
   fill?: boolean;
@@ -41,7 +41,6 @@ const INDICATOR_BASE =
   'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) rounded-btn transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const INDICATOR = cn(INDICATOR_BASE, 'edge bg-surface-raised shadow-sm');
-const STAGE_INDICATOR = cn(INDICATOR_BASE, 'bg-stage-selected text-stage-selected-foreground');
 
 const ITEM = cn(
   buttonVariants.ghost,
@@ -49,8 +48,11 @@ const ITEM = cn(
   'relative z-10 text-muted-foreground hover:text-foreground data-[checked]:text-foreground data-[checked]:hover:bg-transparent data-[disabled]:pointer-events-none data-[disabled]:opacity-50',
 );
 
+// §7.6 — the stage tone is separate tiles, not a trough with a gliding pill: every option rests
+// on a faint plate and the checked one inverts to a white fill. The ring is white with a dark
+// offset, so it still shows on the checked (white) tile.
 const STAGE_ITEM =
-  'text-stage-muted-foreground hover:text-stage-foreground data-[checked]:text-stage-selected-foreground focus-visible:ring-stage-selected focus-visible:ring-offset-0';
+  'type-stage-label h-auto min-h-11 gap-1.5 rounded-stage-tile bg-stage-tile px-2 text-stage-foreground shadow-none hover:bg-stage-tile hover:text-stage-foreground data-[checked]:bg-stage-selected data-[checked]:text-stage-selected-foreground data-[checked]:hover:bg-stage-selected data-[checked]:hover:text-stage-selected-foreground focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black/90 [&_svg]:size-4.5 data-[disabled]:opacity-100 pointer-coarse:min-h-11';
 
 /**
  * A tonal single-select group: one pill trough, one radio per option, and a raised
@@ -83,14 +85,21 @@ export function SegmentedControl<T extends string>({
       readOnly={readOnly}
       orientation={orientation}
       className={cn(
-        'relative isolate gap-0.5 rounded-badge p-0.5 data-[orientation=vertical]:flex-col',
-        fill ? 'flex w-full' : 'inline-flex',
-        size === 'sm' && 'pointer-coarse:p-0',
-        stage ? 'bg-glass-plate' : 'bg-muted',
+        'relative isolate data-[orientation=vertical]:flex-col',
+        stage
+          ? 'grid auto-cols-fr grid-flow-col gap-1'
+          : cn(
+              'gap-0.5 rounded-badge bg-muted p-0.5',
+              fill ? 'flex w-full' : 'inline-flex',
+              size === 'sm' && 'pointer-coarse:p-0',
+            ),
+        stage && (fill ? 'w-full' : 'inline-grid'),
+        // A disabled stage group dims as one, its checked tile included, so it never reads as active.
+        stage && disabled && 'opacity-40',
         className,
       )}
     >
-      <UiSdkSegmentedControlIndicator aria-hidden className={stage ? STAGE_INDICATOR : INDICATOR} />
+      {stage ? null : <UiSdkSegmentedControlIndicator aria-hidden className={INDICATOR} />}
       {options.map((option) => (
         <UiSdkSegmentedControlItem
           key={option.value}
@@ -101,9 +110,17 @@ export function SegmentedControl<T extends string>({
             size === 'sm' && 'h-8 pointer-coarse:min-h-11',
             stage && STAGE_ITEM,
             fill && 'min-w-0 flex-1',
+            stage && option.icon !== undefined && 'min-w-0',
           )}
         >
-          {option.icon ?? option.label}
+          {stage && option.icon !== undefined ? (
+            <>
+              {option.icon}
+              <span className="min-w-0 truncate">{option.label}</span>
+            </>
+          ) : (
+            (option.icon ?? option.label)
+          )}
         </UiSdkSegmentedControlItem>
       ))}
     </UiSdkSegmentedControl>

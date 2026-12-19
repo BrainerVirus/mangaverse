@@ -10113,6 +10113,11 @@ msgstr "Vos dernières modifications de lecture n’ont pas pu être enregistré
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Tous les raccourcis"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "S’applique à"
 
@@ -10179,7 +10184,7 @@ msgstr "Ce titre"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Les modifications mettent à jour vos valeurs par défaut pour chaque titre. Les remplacements de titre s’appliquent toujours. Pour réinitialiser les paramètres par défaut, ouvrez Plus de paramètres."
+msgstr "Modifie vos valeurs par défaut pour tous les titres. Les remplacements par titre restent prioritaires."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10193,8 +10198,18 @@ msgstr "Les modifications s’appliquent uniquement à {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Clavier"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Lecture"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Tourner la page"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

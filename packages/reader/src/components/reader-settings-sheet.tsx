@@ -1,6 +1,9 @@
 import { useId, useRef, type ReactNode, type RefObject } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   Expand,
   Info,
   MoveHorizontal,
@@ -16,9 +19,11 @@ import {
   RadioCard,
   RadioGroup,
   SegmentedControl,
-  Separator,
   Sheet,
   SheetBody,
+  SheetClose,
+  SheetLabel,
+  SheetSection,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -28,17 +33,18 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
+import { fadeIn, fadeOut, useGsapContext, useReducedMotion } from '@app/design-system/motion';
 import {
-  settingsDrawerTransition,
-  useGsapContext,
-  useReducedMotion,
-} from '@app/design-system/motion';
-import {
+  KEYBOARD_SHORTCUT_ACTION_LABELS,
   READER_FIT_LABELS,
   READER_LAYOUT_LABELS,
   READER_MODE_LABELS,
   READER_SETTING_PRESENTATION,
   READER_STRIP_GAP_MAX,
+  defaultKeyboardShortcuts,
+  formatKeyboardShortcut,
+  type KeyboardShortcut,
+  type KeyboardShortcutAction,
   type ReaderSettings,
 } from '@app/shared';
 import { READER_STAGE_BUTTON_CLASS } from '../ui/stage-button.js';
@@ -75,6 +81,16 @@ export interface ReaderSettingsSheetLabels {
   readonly scopeGlobalHelp: string;
   readonly resetTitleSettings: string;
   readonly keyboardShortcuts: string;
+  /** The Keyboard section's heading (short, like the book's "Keyboard"). */
+  readonly keyboardSection?: string;
+  /** The Page layout tiles, in the short form the tiles carry. */
+  readonly layoutTiles?: Readonly<Record<'auto' | 'single' | 'double', string>>;
+  /** The key-hint rows' action names (the same copy the `?` help shows). */
+  readonly shortcutActions: Readonly<Record<KeyboardShortcutAction, string>>;
+  /** The key-hint row for the previous/next page pair. */
+  readonly turnPage?: string;
+  /** The last key-hint row, which opens the `?` help. */
+  readonly allShortcuts?: string;
   /** The Reading section heading (direction and layout). */
   readonly readingSection: string;
   /** Why Layout is off while the strip is showing. */
@@ -100,10 +116,14 @@ export const DEFAULT_READER_SETTINGS_SHEET_LABELS: ReaderSettingsSheetLabels = {
   appliesTo: 'Applies to',
   scopeTitleHelp: 'Changes apply to this title only.',
   scopeTitleHelpFor: (title) => `Changes apply to ${title} only.`,
-  scopeGlobalHelp:
-    'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.',
+  scopeGlobalHelp: 'Changes your defaults for every title. Title overrides still win.',
   resetTitleSettings: 'Reset title settings',
   keyboardShortcuts: READER_SETTING_PRESENTATION.keyboardShortcuts.label,
+  keyboardSection: 'Keyboard',
+  layoutTiles: { auto: 'Auto', single: 'Single', double: 'Double' },
+  shortcutActions: KEYBOARD_SHORTCUT_ACTION_LABELS,
+  turnPage: 'Turn page',
+  allShortcuts: 'All shortcuts',
   readingSection: 'Reading',
   layoutStripHint: 'Layout applies to paged reading. The strip shows one page after another.',
   backgrounds: {
@@ -179,6 +199,8 @@ export interface ReaderSettingsSheetProps {
    * shows only then, and Layout, which only pages use, is disabled with a reason.
    */
   stripMode?: boolean | undefined;
+  /** The configured bindings for the key hints; defaults for the reading mode when omitted. */
+  shortcuts?: readonly KeyboardShortcut[] | undefined;
   /** Phones (< `md`) get a bottom sheet with a grab handle; wider screens the right sheet. */
   phoneLayout?: boolean | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
@@ -238,32 +260,7 @@ export function readerBackgroundSwatch(color: string): ReaderBackgroundSwatch | 
   return READER_BACKGROUND_SWATCHES.find(([, hex]) => hex === normalized)?.[0] ?? 'custom';
 }
 
-/** One titled section of the sheet body, a stage hairline above every one but the first. */
-function SheetSection({
-  title,
-  first = false,
-  children,
-}: {
-  readonly title: string;
-  readonly first?: boolean;
-  readonly children: ReactNode;
-}) {
-  const headingId = useId();
-  return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      {first ? null : <Separator tone="stage" decorative />}
-      <h3
-        id={headingId}
-        className="type-meta font-semibold tracking-wider text-stage-muted-foreground uppercase"
-      >
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-/** A labelled stage segmented row: the label names the radio group it sits over. */
+/** A labelled stage tile row: the label names the radio group it sits over. */
 function SegmentRow<T extends string>({
   label,
   options,
@@ -274,7 +271,7 @@ function SegmentRow<T extends string>({
   hint,
 }: {
   readonly label: string;
-  readonly options: readonly { value: T; label: string }[];
+  readonly options: readonly { value: T; label: string; icon?: ReactNode }[];
   readonly value: T;
   readonly onChange: (value: T) => void;
   readonly disabled?: boolean;
@@ -283,8 +280,9 @@ function SegmentRow<T extends string>({
   readonly hint?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <p className="type-label text-stage-foreground">{label}</p>
+    <div className="flex flex-col gap-1.5">
+      <SheetLabel>{label}</SheetLabel>
+      {/* A disabled group dims as one, its checked tile included (it must not read as active). */}
       <SegmentedControl
         label={label}
         value={value}
@@ -293,7 +291,7 @@ function SegmentRow<T extends string>({
         disabled={disabled}
         tone="stage"
         fill
-        {...(grid ? { className: 'grid grid-cols-2 rounded-control' } : {})}
+        {...(grid ? { className: 'grid-flow-row grid-cols-2' } : {})}
       />
       {hint}
     </div>
@@ -311,8 +309,10 @@ function Hint({ children }: { readonly children: ReactNode }) {
 }
 
 /**
- * The background swatches as one native radio group (one tab stop, arrow keys), plus the custom
- * tile: a visually hidden native colour input behind a swatch, never a themed input on the stage.
+ * The background swatches as one native radio group (one tab stop, arrow keys), the custom tile
+ * included: a visually hidden native colour input behind a swatch, exposed as a radio of the same
+ * group so assistive technology reports which option is checked. Every tile is `relative`, so its
+ * visually hidden input sits in its own tile and a focused swatch scrolls into view.
  */
 function BackgroundSwatches({
   label,
@@ -329,31 +329,37 @@ function BackgroundSwatches({
   const customId = useId();
   const checked = readerBackgroundSwatch(value);
   const tile =
-    'flex min-h-16 cursor-pointer flex-col items-center gap-1.5 rounded-control py-1 type-meta text-stage-muted-foreground has-checked:text-stage-foreground';
+    'relative flex min-h-16 cursor-pointer flex-col items-center gap-1.5 rounded-control py-1 type-micro font-semibold text-stage-muted-foreground has-checked:text-stage-foreground';
   const dot =
-    'size-9 rounded-full ring-1 ring-stage-foreground/30 peer-checked:outline-2 peer-checked:outline-offset-2 peer-checked:outline-stage-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-stage-foreground';
+    'size-8.5 rounded-full ring-1 ring-stage-foreground/30 peer-checked:outline-2 peer-checked:outline-offset-3 peer-checked:outline-stage-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-stage-foreground peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black/90';
   return (
-    <div className="grid grid-cols-6 gap-1" data-testid="reader-background-swatches">
-      <div role="radiogroup" aria-label={label} className="contents">
-        {READER_BACKGROUND_SWATCHES.map(([swatch, hex]) => (
-          <label key={swatch} className={tile}>
-            <input
-              type="radio"
-              name={name}
-              value={hex}
-              checked={checked === swatch}
-              onChange={() => onChange(hex)}
-              className="peer sr-only"
-            />
-            <span aria-hidden="true" data-reader-swatch={swatch} className={dot} />
-            <span>{copy.backgrounds[swatch]}</span>
-          </label>
-        ))}
-      </div>
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="grid grid-cols-6 gap-1.5"
+      data-testid="reader-background-swatches"
+    >
+      {READER_BACKGROUND_SWATCHES.map(([swatch, hex]) => (
+        <label key={swatch} className={tile}>
+          <input
+            type="radio"
+            name={name}
+            value={hex}
+            checked={checked === swatch}
+            onChange={() => onChange(hex)}
+            className="peer sr-only"
+          />
+          <span aria-hidden="true" data-reader-swatch={swatch} className={dot} />
+          <span>{copy.backgrounds[swatch]}</span>
+        </label>
+      ))}
       <label htmlFor={customId} className={tile}>
         <input
           id={customId}
           type="color"
+          role="radio"
+          aria-checked={checked === 'custom'}
+          aria-label={copy.backgrounds.custom}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className="peer sr-only"
@@ -363,7 +369,7 @@ function BackgroundSwatches({
           data-reader-swatch="custom"
           className={cn(
             dot,
-            checked === 'custom' && 'outline-2 outline-offset-2 outline-stage-foreground',
+            checked === 'custom' && 'outline-2 outline-offset-3 outline-stage-foreground',
           )}
         />
         <span>{copy.backgrounds.custom}</span>
@@ -384,6 +390,7 @@ export function ReaderSettingsSheet({
   onOpenShortcuts,
   seriesTitle,
   stripMode = false,
+  shortcuts,
   phoneLayout = false,
   labels,
 }: ReaderSettingsSheetProps) {
@@ -394,7 +401,7 @@ export function ReaderSettingsSheet({
   const side = phoneLayout ? 'bottom' : 'right';
   useGsapContext(sheetRef, () => {
     if (!open || sheetRef.current === null) return;
-    settingsDrawerTransition(sheetRef.current, 'open', { reducedMotion, side });
+    fadeIn(sheetRef.current, { reducedMotion });
   }, [open, reducedMotion, side]);
   // The parent unmounts the sheet when `open` flips, so the exit transition has
   // to finish first. Escape, the backdrop, Close and Done all land here.
@@ -408,7 +415,7 @@ export function ReaderSettingsSheet({
       onClose();
       return;
     }
-    const tween = settingsDrawerTransition(sheetRef.current, 'close', { reducedMotion, side });
+    const tween = fadeOut(sheetRef.current, { reducedMotion, overwrite: 'auto' });
     // The public options type loses GSAP's callback keys in its declaration
     // emit, so attach the completion after the tween is built.
     tween.eventCallback('onComplete', () => {
@@ -428,6 +435,7 @@ export function ReaderSettingsSheet({
         aria-label={copy.settingsTitle}
         closeLabel={copy.close}
         surface="reader"
+        initialFocus='[data-slot="segmented-control-item"][data-checked]'
         data-reader-settings-side={side}
         {...(phoneLayout ? {} : { className: 'max-w-md' })}
         onCloseAutoFocus={(event) => {
@@ -445,6 +453,7 @@ export function ReaderSettingsSheet({
           onDone={() => handleOpenChange(false)}
           seriesTitle={seriesTitle}
           stripMode={stripMode}
+          shortcuts={shortcuts}
           grabHandle={phoneLayout}
           labels={copy}
         />
@@ -469,10 +478,17 @@ function GrabHandle() {
     <div
       aria-hidden="true"
       data-testid="reader-settings-grab"
-      className="mx-auto -mt-1 mb-3 h-1.5 w-10 shrink-0 rounded-badge bg-stage-foreground/35"
+      className="mx-auto mt-2 mb-0.5 h-1.5 w-10 shrink-0 rounded-badge bg-stage-foreground/35"
     />
   );
 }
+
+const READING_MODE_ICONS: Readonly<Record<ReaderSettings['readingMode'], typeof Sparkles>> = {
+  auto: Sparkles,
+  rtl: ArrowLeft,
+  ltr: ArrowRight,
+  vertical: ArrowDown,
+};
 
 function ReadingSection({
   selected,
@@ -491,14 +507,18 @@ function ReadingSection({
     <Hint>{copy.currentChoice(copy.pageLayouts.smartSpread)}</Hint>
   ) : null;
   return (
-    <SheetSection title={copy.readingSection} first>
+    <SheetSection title={copy.readingSection}>
       <SegmentRow
         label={copy.readingMode}
         grid
-        options={READING_MODE_VALUES.map((value) => ({
-          value,
-          label: copy.readingModes[value],
-        }))}
+        options={READING_MODE_VALUES.map((value) => {
+          const Icon = READING_MODE_ICONS[value];
+          return {
+            value,
+            label: copy.readingModes[value],
+            icon: <Icon aria-hidden="true" />,
+          };
+        })}
         value={selected.readingMode}
         onChange={(readingMode) => change({ readingMode })}
       />
@@ -506,7 +526,7 @@ function ReadingSection({
         label={copy.pageLayout}
         options={PAGE_LAYOUT_VALUES.map((value) => ({
           value,
-          label: copy.pageLayouts[value],
+          label: copy.layoutTiles?.[value] ?? copy.pageLayouts[value],
         }))}
         value={selected.pageLayout}
         disabled={stripMode}
@@ -534,14 +554,14 @@ function FitSection({
         onValueChange={(next: ReaderSettings['fitMode'] | null) => {
           if (next !== null) change({ fitMode: next });
         }}
-        className="grid grid-cols-3"
+        layout="tiles"
       >
         {FIT_MODE_VALUES.map((value) => {
           const Icon = FIT_ICONS[value];
           return (
             <RadioCard key={value} value={value} tone="stage">
               <Icon aria-hidden="true" />
-              <span className="type-meta">{copy.fitModes[value]}</span>
+              <span>{copy.fitModes[value]}</span>
             </RadioCard>
           );
         })}
@@ -560,9 +580,11 @@ function StripGapSection({
   readonly copy: ReaderSettingsSheetLabels;
 }) {
   return (
-    <SheetSection title={copy.stripGap}>
+    <SheetSection title={copy.stripGap} aside={<SheetLabel as="span">{value}px</SheetLabel>}>
+      {/* The heading row carries the label and the value; the slider names itself invisibly. */}
       <Slider
         label={copy.stripGap}
+        hideLabel
         value={value}
         min={0}
         max={READER_STRIP_GAP_MAX}
@@ -597,31 +619,75 @@ function BackgroundSection({
   );
 }
 
+/** The configured keycaps of one action (every binding, joined as separate caps). */
+function keycaps(
+  shortcuts: readonly KeyboardShortcut[],
+  actions: readonly KeyboardShortcutAction[],
+): string[] {
+  return actions.flatMap((action) => {
+    const found = shortcuts.find((candidate) => candidate.action === action);
+    return found === undefined ? [] : [formatKeyboardShortcut(found)];
+  });
+}
+
+const KEY_ROW =
+  'flex min-h-9 items-center justify-between gap-3 type-stage-label font-normal text-stage-muted-foreground';
+
+/**
+ * The Keyboard section (§7.6): key-hint rows from the configured bindings, label left and
+ * keycaps right, then the row that opens the `?` help. "More settings" is its own full-width
+ * outlined row at the bottom of the body, not part of this list.
+ */
 function KeyboardSection({
+  shortcuts,
   onOpenShortcuts,
-  moreSettingsLink,
   copy,
 }: {
+  readonly shortcuts: readonly KeyboardShortcut[];
   readonly onOpenShortcuts: (() => void) | undefined;
-  readonly moreSettingsLink: ReactNode;
   readonly copy: ReaderSettingsSheetLabels;
 }) {
+  const rows: readonly (readonly [string, string[]])[] = [
+    [copy.turnPage ?? copy.shortcutActions.nextPage, keycaps(shortcuts, ['prevPage', 'nextPage'])],
+    [copy.shortcutActions.toggleChrome, keycaps(shortcuts, ['toggleChrome'])],
+    [copy.shortcutActions.toggleFullscreen, keycaps(shortcuts, ['toggleFullscreen'])],
+  ];
   return (
-    <SheetSection title={copy.keyboardShortcuts}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <SheetSection title={copy.keyboardSection ?? copy.keyboardShortcuts}>
+      <ul className="flex flex-col gap-0.5" data-testid="reader-settings-keys">
+        {rows
+          .filter(([, keys]) => keys.length > 0)
+          .map(([label, keys]) => (
+            <li key={label} className={KEY_ROW}>
+              <span>{label}</span>
+              <span className="flex gap-1">
+                {keys.map((key) => (
+                  <Kbd key={key} tone="stage" size="lg">
+                    {key}
+                  </Kbd>
+                ))}
+              </span>
+            </li>
+          ))}
         {onOpenShortcuts ? (
-          <button
-            type="button"
-            className={cn(READER_STAGE_BUTTON_CLASS, '-ml-3')}
-            aria-keyshortcuts="?"
-            onClick={onOpenShortcuts}
-          >
-            {copy.keyboardShortcuts}
-            <Kbd tone="stage">?</Kbd>
-          </button>
+          <li>
+            <button
+              type="button"
+              className={cn(
+                KEY_ROW,
+                'w-full rounded-control px-2 outline-none hover:bg-stage-tile focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black/90',
+              )}
+              aria-keyshortcuts="?"
+              onClick={onOpenShortcuts}
+            >
+              <span>{copy.allShortcuts ?? copy.keyboardShortcuts}</span>
+              <Kbd tone="stage" size="lg">
+                ?
+              </Kbd>
+            </button>
+          </li>
         ) : null}
-        {moreSettingsLink}
-      </div>
+      </ul>
     </SheetSection>
   );
 }
@@ -639,28 +705,22 @@ function SettingsFooter({
 }) {
   return (
     <SheetFooter>
-      <div className="flex w-full items-center justify-between gap-2 border-t border-stage-foreground/10 pt-3">
-        {/* Only the title is reset here; the defaults reset lives in More settings. */}
-        {scope === 'title' && onResetTitleSettings ? (
-          <button
-            type="button"
-            className={READER_STAGE_BUTTON_CLASS}
-            onClick={onResetTitleSettings}
-          >
-            <RotateCcw className="size-4" aria-hidden="true" />
-            {copy.resetTitleSettings}
-          </button>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          className="inline-flex h-11 items-center justify-center rounded-control bg-stage-selected px-5 type-label text-stage-selected-foreground outline-none transition-transform hover:opacity-90 focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-transparent active:scale-96 motion-reduce:active:scale-100"
-          onClick={onDone}
-        >
-          {copy.done}
+      {/* Only the title is reset here; the defaults reset lives in More settings. */}
+      {scope === 'title' && onResetTitleSettings ? (
+        <button type="button" className={READER_STAGE_BUTTON_CLASS} onClick={onResetTitleSettings}>
+          <RotateCcw className="size-4" aria-hidden="true" />
+          {copy.resetTitleSettings}
         </button>
-      </div>
+      ) : (
+        <span />
+      )}
+      <button
+        type="button"
+        className="inline-flex h-11 items-center justify-center rounded-control bg-stage-selected px-5 type-label text-stage-selected-foreground outline-none transition-transform hover:opacity-90 focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black/90 active:scale-96 motion-reduce:active:scale-100"
+        onClick={onDone}
+      >
+        {copy.done}
+      </button>
     </SheetFooter>
   );
 }
@@ -680,6 +740,7 @@ function QuickSettings({
   onDone,
   seriesTitle,
   stripMode,
+  shortcuts,
   grabHandle,
   labels: copy,
 }: {
@@ -692,6 +753,7 @@ function QuickSettings({
   readonly onDone: () => void;
   readonly seriesTitle: string | undefined;
   readonly stripMode: boolean;
+  readonly shortcuts: readonly KeyboardShortcut[] | undefined;
   readonly grabHandle: boolean;
   readonly labels: ReaderSettingsSheetLabels;
 }) {
@@ -701,44 +763,49 @@ function QuickSettings({
   );
   const change = (patch: Partial<ReaderSettings>) => onChangeSettings?.(patch, scope);
   const selected = scope === 'title' ? settings : globalSettings;
-  const keyboardRow = Boolean(onOpenShortcuts) || Boolean(moreSettingsLink);
+  const bindings =
+    shortcuts ??
+    (settings.keyboardShortcuts.length > 0
+      ? settings.keyboardShortcuts
+      : defaultKeyboardShortcuts(settings.readingMode === 'rtl' ? 'rtl' : 'ltr'));
   return (
     <>
       {grabHandle ? <GrabHandle /> : null}
       <SheetHeader>
-        <SheetTitle>{copy.settingsTitle}</SheetTitle>
-        <div className="mt-3 flex flex-col gap-2">
-          <SegmentedControl
-            label={copy.appliesTo}
-            value={scope}
-            options={[
-              { value: 'title', label: copy.scopeTitle },
-              { value: 'global', label: copy.scopeGlobal },
-            ]}
-            onChange={setScope}
-            tone="stage"
-            fill
-          />
-          <SheetDescription>{scopeHelpText(scope, seriesTitle, copy)}</SheetDescription>
+        {/* The 44px close sits in the title row, so the title and the button share one centre. */}
+        <div className="flex items-center justify-between gap-2">
+          <SheetTitle>{copy.settingsTitle}</SheetTitle>
+          <SheetClose label={copy.close} className="-me-3" />
         </div>
+        <SegmentedControl
+          label={copy.appliesTo}
+          value={scope}
+          options={[
+            { value: 'title', label: copy.scopeTitle },
+            { value: 'global', label: copy.scopeGlobal },
+          ]}
+          onChange={setScope}
+          tone="stage"
+          fill
+        />
+        {/* Two lines are always reserved, so switching the scope never resizes the header. */}
+        <SheetDescription>{scopeHelpText(scope, seriesTitle, copy)}</SheetDescription>
       </SheetHeader>
-      <div aria-hidden="true" className="mt-4 flex">
-        <Separator tone="stage" decorative />
-      </div>
       <SheetBody>
-        <div className="flex flex-col gap-5 py-4">
+        <div className="flex flex-col pt-3.5 pb-3.5">
           <ReadingSection selected={selected} stripMode={stripMode} change={change} copy={copy} />
           <FitSection fitMode={selected.fitMode} change={change} copy={copy} />
           {stripMode ? (
             <StripGapSection value={selected.verticalGapPx} change={change} copy={copy} />
           ) : null}
           <BackgroundSection value={selected.backgroundColor} change={change} copy={copy} />
-          {keyboardRow ? (
-            <KeyboardSection
-              onOpenShortcuts={onOpenShortcuts}
-              moreSettingsLink={moreSettingsLink}
-              copy={copy}
-            />
+          {onOpenShortcuts || bindings.length > 0 ? (
+            <KeyboardSection shortcuts={bindings} onOpenShortcuts={onOpenShortcuts} copy={copy} />
+          ) : null}
+          {moreSettingsLink ? (
+            <div className="*:w-full *:justify-center border-t border-stage-foreground/10 pt-3.5">
+              {moreSettingsLink}
+            </div>
           ) : null}
         </div>
       </SheetBody>
