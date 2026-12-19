@@ -94,6 +94,8 @@ describe('core-data copy seam web mapping', () => {
 
     await activateLocale('es');
     expect(extensionCapabilityLabel('discovery.search')).toBe('Búsqueda');
+    expect(extensionCapabilityLabel('discovery.latest')).toBe('Últimas actualizaciones');
+    expect(extensionCapabilityLabel('discovery.popular')).toBe('Títulos populares');
     expect(extensionCapabilityLabel('unknown.capability')).toBe('unknown.capability');
     expect(extensionPermissionLabel('network.http')).toBe('Red HTTP');
     expect(extensionPermissionDescription('network.http')).toBe(

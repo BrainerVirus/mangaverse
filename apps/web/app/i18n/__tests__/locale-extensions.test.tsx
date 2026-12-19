@@ -149,6 +149,10 @@ describe('extensions package label seam catalogs', () => {
       'Demo inalcanzable: la fuente agotó el tiempo de espera',
     );
     expect(es.settingsForm.defaultSortLabel('latest')).toBe('Últimas actualizaciones');
+    expect(es.settingsForm.defaultSortLabel('popular')).toBe('Populares');
+    expect(es.detail.capabilityLabel('discovery.latest')).toBe('Últimas actualizaciones');
+    expect(es.detail.capabilityLabel('discovery.popular')).toBe('Títulos populares');
+    expect(es.detail.capabilityLabel('discovery.browse')).toBe('Explorar catálogos');
     expect(es.settingsForm.ratings.safe).toBe('Seguro');
     expect(es.settingsForm.ratings.suggestive).toBe('Sugerente');
     expect(es.settingsForm.selectAnnouncements.loading).toBe('Cargando');

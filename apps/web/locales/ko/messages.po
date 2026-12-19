@@ -2501,7 +2501,6 @@ msgid "discover.backToDiscover"
 msgstr "탐색으로 돌아가기"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.browseProviders"
@@ -2623,6 +2622,26 @@ msgstr "탐색 제공자"
 msgid "discover.rateLimited"
 msgstr "{providerName}의 요청이 제한되고 있습니다. {seconds}초 후에 다시 시도하세요."
 
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.latest"
+msgstr "최신"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.popular"
+msgstr "인기"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.recent"
+msgstr "최근 추가"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.topRated"
+msgstr "최고 평점"
+
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2706,6 +2725,7 @@ msgstr "작품"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
+#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "인기 급상승"
 
@@ -12313,8 +12333,7 @@ msgstr "읽기"
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/onboarding/components/StepEyebrow.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.progress"
 msgstr "단계 {0}/{1}"
 
@@ -12430,32 +12449,35 @@ msgid "setup.sourceTrustNote"
 msgstr "소스는 타사 코드를 실행합니다. 신뢰하는 소스만 추가하세요. 나중에 확장에서 관리할 수 있습니다."
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.step.appearance"
 msgstr "모양"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.languages"
 msgstr "언어"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.reading"
 msgstr "읽기"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.step.ready"
 msgstr "완료"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
 msgstr "소스"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.step.welcome"
 msgstr "환영"
 
@@ -14290,11 +14312,6 @@ msgstr "시스템 프리셋은 기기 환경설정을 자동으로 따릅니다.
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.appearance.toggle"
-msgstr "선택한 프리셋의 어두운 표면을 전환합니다."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.builtInThemes"
 msgstr "기본 제공 테마"
 
@@ -14318,11 +14335,6 @@ msgstr "사용자 지정 테마"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.customBasedOn"
 msgstr "사용자 지정 테마 · {basedOn} 기반"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.darkMode"
-msgstr "다크 모드"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
