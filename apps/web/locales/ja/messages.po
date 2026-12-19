@@ -9769,7 +9769,7 @@ msgstr "見開き"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "スクロール"
+msgstr "ストリップ"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9785,6 +9785,11 @@ msgstr "その他のリーダーコントロール"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "設定"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "表示"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10014,13 +10019,48 @@ msgstr "適用対象"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "ブラック"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "カスタム"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "グラファイト"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "ペーパー"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "ステージ"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "ホワイト"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "現在の選択: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "この作品のクイック選択。閲覧ステージ上に表示されます。"
+msgid "reader.settings.done"
+msgstr "完了"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "レイアウトはページ単位の読書に適用されます。ストリップではページが続けて表示されます。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10046,6 +10086,16 @@ msgstr "変更はすべての作品の既定値を更新します。作品ごと
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "変更はこの作品にのみ適用されます。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "変更は{title}にのみ適用されます。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "読み方"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

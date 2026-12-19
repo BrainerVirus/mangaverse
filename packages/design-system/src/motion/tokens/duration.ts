@@ -13,7 +13,6 @@ export const DURATION = {
   expressive: 360,
   cinematic: 520,
   readerRail: 180,
-  readerModePill: 280,
 } as const;
 
 export type DurationKey = keyof typeof DURATION;

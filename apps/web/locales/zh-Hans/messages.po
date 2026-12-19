@@ -9769,7 +9769,7 @@ msgstr "双页"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "滚动"
+msgstr "条带"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9785,6 +9785,11 @@ msgstr "更多阅读器控件"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "设置"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "视图"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10014,13 +10019,48 @@ msgstr "适用于"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "黑色"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "自定义"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "石墨"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "纸张"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "舞台"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "白色"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "当前选择：{choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "此作品的快捷选择，显示在阅读舞台上。"
+msgid "reader.settings.done"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "布局适用于分页阅读。条带模式会连续显示页面。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10046,6 +10086,16 @@ msgstr "更改会更新所有作品的默认值。作品覆盖仍然适用。要
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "更改仅适用于此作品。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "更改仅适用于{title}。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "阅读"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

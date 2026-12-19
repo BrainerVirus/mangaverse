@@ -9769,7 +9769,7 @@ msgstr "Double"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "Scroll"
+msgstr "Strip"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9785,6 +9785,11 @@ msgstr "More reader controls"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "Settings"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "View"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10014,13 +10019,48 @@ msgstr "Applies to"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "Black"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "Custom"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "Graphite"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "Paper"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "Stage"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "White"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "Current choice: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "Quick choices for this title, on the reading stage."
+msgid "reader.settings.done"
+msgstr "Done"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "Layout applies to paged reading. The strip shows one page after another."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10046,6 +10086,16 @@ msgstr "Changes update your defaults for every title. Title overrides still appl
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "Changes apply to this title only."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "Changes apply to {title} only."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "Reading"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

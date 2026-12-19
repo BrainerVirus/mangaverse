@@ -2181,3 +2181,30 @@
   letter-spacing: 0.09em;
   line-height: 1.2;
 }
+
+/* DESIGN.md §7.6 — reader quick settings. The phone bottom sheet takes its content's height up to
+   85svh (the body scrolls past that); the background swatches paint the reader's fixed stage
+   colours from static CSS, so the tiles need no inline style. The stage is theme-independent, so
+   these literals never follow the app theme. */
+[data-reader-settings-side="bottom"] {
+  max-height: 85svh;
+}
+
+[data-reader-swatch="black"] {
+  background-color: #000000;
+}
+[data-reader-swatch="stage"] {
+  background-color: #0c0b0a;
+}
+[data-reader-swatch="graphite"] {
+  background-color: #2a2a2c;
+}
+[data-reader-swatch="paper"] {
+  background-color: #efe9dd;
+}
+[data-reader-swatch="white"] {
+  background-color: #ffffff;
+}
+[data-reader-swatch="custom"] {
+  background-image: conic-gradient(#ff5a47, #ffd23f, #4ade80, #58a6ff, #c084fc, #ff5a47);
+}

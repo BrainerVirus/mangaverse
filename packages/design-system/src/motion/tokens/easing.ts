@@ -9,7 +9,6 @@ export const EASING = {
   softEntrance: 'power1.out',
   snapFeedback: 'back.out(1.2)',
   scrollLinked: 'none',
-  readerModePill: 'power3.out',
   /** Arrivals; the same curve as `emphasizedOut`. CSS twin `CSS_EASING.settle`. */
   settle: 'expo.out',
   /** Indicators, hover, a route settle. CSS twin `CSS_EASING.inkOut`. */

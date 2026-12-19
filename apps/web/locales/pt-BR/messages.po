@@ -9769,12 +9769,12 @@ msgstr "Duplo"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "Rolar"
+msgstr "Tira"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.single"
-msgstr "Solteiro"
+msgstr "Única"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9785,6 +9785,11 @@ msgstr "Mais controles de leitor"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "Configurações"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "Visualização"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10014,13 +10019,48 @@ msgstr "Aplica-se a"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "Preto"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "Personalizado"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "Grafite"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "Papel"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "Palco"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "Branco"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "Escolha atual: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "Escolhas rápidas para este título, na fase de leitura."
+msgid "reader.settings.done"
+msgstr "Concluir"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "O layout se aplica à leitura por páginas. A tira mostra uma página após a outra."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10046,6 +10086,16 @@ msgstr "As alterações atualizam seus padrões para cada título. As substitui�
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "As alterações se aplicam apenas a este título."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "As alterações se aplicam apenas a {title}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "Leitura"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

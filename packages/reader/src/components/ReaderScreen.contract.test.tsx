@@ -146,14 +146,14 @@ describe('ReaderScreen shell contract', () => {
 
     const toolbar = view.querySelector('[role="toolbar"]');
     expect(toolbar).not.toBeNull();
-    const pressed = ['Single', 'Double', 'Scroll'].map((name) => ({
+    const pressed = ['Single', 'Double', 'Strip'].map((name) => ({
       name,
       value: buttonNamed(toolbar!, name).getAttribute('aria-pressed'),
     }));
     expect(pressed).toEqual([
       { name: 'Single', value: 'true' },
       { name: 'Double', value: 'false' },
-      { name: 'Scroll', value: 'false' },
+      { name: 'Strip', value: 'false' },
     ]);
 
     act(() => buttonNamed(toolbar!, 'Double').click());
