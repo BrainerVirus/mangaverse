@@ -35,9 +35,9 @@ async function openSettings(page: Page) {
 
 async function switchToVertical(page: Page) {
   const dialog = await openSettings(page);
-  const vertical = dialog.getByRole('button', { name: 'Strip', exact: true });
+  const vertical = dialog.getByRole('radio', { name: 'Strip', exact: true });
   await vertical.click();
-  await expect(vertical).toHaveAttribute('aria-pressed', 'true');
+  await expect(vertical).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   // The exit transition keeps the sheet modal until it finishes; keyboard
   // shortcuts stay disabled until then.
@@ -126,11 +126,11 @@ test('Given the paged reader, When each fit mode is selected, Then the rendered 
   };
 
   for (const fit of FIT_MODES) {
-    const button = dialog.getByRole('button', { name: fit.name });
+    const button = dialog.getByRole('radio', { name: fit.name });
     await button.click();
-    // The control matches what renders: aria-pressed flips only after the
+    // The control matches what renders: aria-checked flips only after the
     // optimistic settings write lands and the reader re-renders.
-    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(button).toHaveAttribute('aria-checked', 'true');
     await expect(pageBox).toHaveAttribute('data-fit-mode', fit.value);
     await expect(pageBox).toHaveAttribute('data-object-fit', objectFit[fit.value]!);
     const size = await sizeOf();
@@ -145,7 +145,7 @@ test('Given the paged reader, When each fit mode is selected, Then the rendered 
 
   // Original size never upscales: the computed object-fit is `none`, so the
   // image paints at its intrinsic size inside the box instead of being scaled.
-  const original = dialog.getByRole('button', { name: 'Original size' });
+  const original = dialog.getByRole('radio', { name: 'Original size' });
   await original.click();
   await expect(pageBox).toHaveAttribute('data-object-fit', 'none');
   const image = page.getByTestId('reader-surface').locator('img').first();

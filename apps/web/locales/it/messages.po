@@ -9853,7 +9853,7 @@ msgstr "Doppio"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "Scorri"
+msgstr "Striscia"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9869,6 +9869,11 @@ msgstr "Più controlli del lettore"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "Impostazioni"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "Vista"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10103,13 +10108,48 @@ msgstr "Si applica a"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "Nero"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "Personalizzato"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "Grafite"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "Carta"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "Palco"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "Bianco"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "Scelta attuale: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "Scelte veloci per questo titolo, in fase di lettura."
+msgid "reader.settings.done"
+msgstr "Fatto"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "Il layout si applica alla lettura a pagine. La striscia mostra una pagina dopo l’altra."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10135,6 +10175,16 @@ msgstr "Le modifiche aggiornano le impostazioni predefinite per ogni titolo. Si 
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "Le modifiche si applicano solo a questo titolo."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "Le modifiche si applicano solo a {title}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "Lettura"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

@@ -9853,12 +9853,12 @@ msgstr "양면"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "스크롤"
+msgstr "스트립"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.single"
-msgstr "단면"
+msgstr "한 페이지"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9869,6 +9869,11 @@ msgstr "리더 컨트롤 더 보기"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "설정"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "보기"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10103,13 +10108,48 @@ msgstr "적용 대상"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "검정"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "사용자 지정"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "그래파이트"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "종이"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "스테이지"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "흰색"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "현재 선택: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "이 작품의 빠른 선택이며 읽기 화면에 표시됩니다."
+msgid "reader.settings.done"
+msgstr "완료"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "레이아웃은 페이지 단위 읽기에 적용됩니다. 스트립은 페이지를 이어서 보여 줍니다."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10135,6 +10175,16 @@ msgstr "변경 사항은 모든 작품의 기본값을 업데이트합니다. �
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "변경 사항은 이 작품에만 적용됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "변경 사항은 {title}에만 적용됩니다."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "읽기"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

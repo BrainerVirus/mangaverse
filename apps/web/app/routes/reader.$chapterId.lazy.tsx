@@ -23,7 +23,8 @@ import {
   type ReaderSettingsScope,
 } from '@app/reader/core';
 import { PageLocatorRefreshProvider } from '@app/cache';
-import { buttonSizes, buttonVariants, cn } from '@app/design-system';
+import { cn } from '@app/design-system';
+import { READER_STAGE_OUTLINE_BUTTON_CLASS } from '@app/reader/ui';
 import { toChapterId, type ChapterId } from '@app/shared';
 import {
   useLocalDb,
@@ -307,7 +308,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
                 to="/settings/reader"
                 search={{ title: data.mangaId, chapter: chapterId }}
                 state={(previous) => ({ ...previous, navigationOpener: 'reader-settings' })}
-                className={cn(buttonVariants.outline, buttonSizes.default, 'self-start')}
+                className={cn(READER_STAGE_OUTLINE_BUTTON_CLASS, 'self-start')}
                 onClick={() => {
                   settingsWriter.flush();
                   // The first decode's decision can be ahead of the durable

@@ -143,6 +143,7 @@ describe('Spanish reader package seam', () => {
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
+    expect(screen.getByRole('group', { name: 'Vista' })).toBeInTheDocument();
     for (const name of ['Individual', 'Doble', 'Tira']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
@@ -165,17 +166,24 @@ describe('Spanish reader package seam', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ajustes' }));
     const sheet = await screen.findByRole('dialog', { name: 'Ajustes del lector' });
     const quick = within(sheet);
-    expect(sheet).toHaveTextContent('Opciones rápidas para este título');
+    // The scope comes first; its help names the open series.
+    expect(quick.getAllByRole('radiogroup')[0]).toHaveAccessibleName('Se aplica a');
+    expect(quick.getByRole('radio', { name: 'Este título' })).toBeChecked();
+    expect(quick.getByRole('radio', { name: 'Todos los títulos' })).not.toBeChecked();
+    expect(sheet).toHaveTextContent('Los cambios se aplican solo a');
+    expect(quick.getByRole('heading', { name: 'Lectura' })).toBeInTheDocument();
     expect(quick.getByText('Modo de lectura')).toBeInTheDocument();
     expect(quick.getByText('Disposición de página')).toBeInTheDocument();
-    expect(quick.getByText('Ajuste de página')).toBeInTheDocument();
-    expect(quick.getByText('Se aplica a')).toBeInTheDocument();
-    expect(quick.getByText('Este título')).toBeInTheDocument();
-    expect(quick.getByText('Todos los títulos')).toBeInTheDocument();
-    expect(quick.getAllByRole('button', { name: 'Automático' }).length).toBe(3);
-    expect(quick.getByRole('button', { name: 'De derecha a izquierda' })).toBeInTheDocument();
+    expect(quick.getByRole('radiogroup', { name: 'Ajuste de página' })).toBeInTheDocument();
+    expect(quick.getAllByRole('radio', { name: 'Automático' }).length).toBe(3);
+    expect(quick.getByRole('radio', { name: 'De derecha a izquierda' })).toBeInTheDocument();
+    for (const name of ['Negro', 'Escenario', 'Grafito', 'Papel', 'Blanco']) {
+      expect(quick.getByRole('radio', { name })).toBeInTheDocument();
+    }
+    expect(quick.getByLabelText('Personalizado')).toHaveAttribute('type', 'color');
+    expect(quick.getByRole('button', { name: 'Listo' })).toBeInTheDocument();
     expect(
-      quick.getByRole('button', { name: 'Restablecer ajustes del título' }),
+      quick.getByRole('button', { name: /Restablecer ajustes del título/ }),
     ).toBeInTheDocument();
     expect(quick.getByRole('button', { name: /Atajos de teclado/ })).toBeInTheDocument();
   });

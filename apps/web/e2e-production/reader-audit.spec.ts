@@ -92,9 +92,9 @@ test('RTL maps once, modal keys stay isolated, overrides reset, and hidden chrom
   // Reader shortcuts must not fire through the open sheet (or its controls).
   await page.keyboard.press('End');
   await expect(page.getByText('1 / 37')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Right to left', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Right to left', exact: true })).toHaveAttribute(
-    'aria-pressed',
+  await dialog.getByRole('radio', { name: 'Right to left', exact: true }).click();
+  await expect(dialog.getByRole('radio', { name: 'Right to left', exact: true })).toHaveAttribute(
+    'aria-checked',
     'true',
   );
   await page.keyboard.press('Escape');
@@ -112,9 +112,10 @@ test('RTL maps once, modal keys stay isolated, overrides reset, and hidden chrom
   await page.reload();
   await expect(page.getByText('3 / 37')).toBeVisible({ timeout: 30_000 });
   const reopened = await settings(page);
-  await expect(
-    reopened.getByRole('button', { name: 'Right to left', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(reopened.getByRole('radio', { name: 'Right to left', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
 
   await reopened.getByRole('link', { name: 'More settings' }).click();
   await expect(page).toHaveURL(/\/settings\/reader\?title=/);
@@ -124,8 +125,8 @@ test('RTL maps once, modal keys stay isolated, overrides reset, and hidden chrom
   await expect(page.getByText('3 / 37')).toBeVisible({ timeout: 30_000 });
   const reset = await settings(page);
   // The override is gone and the untouched global default is Auto (spec's new default).
-  await expect(reset.getByRole('button', { name: 'Auto' }).first()).toHaveAttribute(
-    'aria-pressed',
+  await expect(reset.getByRole('radio', { name: 'Auto' }).first()).toHaveAttribute(
+    'aria-checked',
     'true',
   );
   await page.screenshot({ path: testInfo.outputPath('title-settings-reset.png') });
@@ -306,7 +307,7 @@ test('fit width starts at the top, original scrolls, and landscape strips have o
   await expect(page.getByTestId('reader-surface').locator('img')).toBeVisible();
 
   const dialog = await settings(page);
-  await dialog.getByRole('button', { name: 'Original size' }).click();
+  await dialog.getByRole('radio', { name: 'Original size' }).click();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect
@@ -320,12 +321,12 @@ test('fit width starts at the top, original scrolls, and landscape strips have o
   await page.screenshot({ path: testInfo.outputPath('original-fit-scrolls.png') });
 
   const again = await settings(page);
-  await again.getByRole('button', { name: 'Fit width' }).click();
+  await again.getByRole('radio', { name: 'Fit width' }).click();
   await page.keyboard.press('Escape');
   await expect(again).toBeHidden();
   expect((await page.getByTestId('reader-page-box').boundingBox())!.y).toBeGreaterThanOrEqual(0);
 
-  await page.getByRole('button', { name: 'Scroll', exact: true }).click();
+  await page.getByRole('button', { name: 'Strip', exact: true }).click();
   const rows = page.getByTestId('reader-scroll-view').locator('[data-page-index]');
   await expect(rows.nth(1).locator('img')).toBeVisible();
   await expect

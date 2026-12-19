@@ -139,7 +139,7 @@ describe('reader UI label props', () => {
           nextChapter: 'Capítulo siguiente',
           previousPage: 'Página anterior',
           nextPage: 'Página siguiente',
-          pageLayout: 'Disposición de página',
+          view: 'Vista',
           modes: { single: 'Individual', double: 'Doble', scroll: 'Tira' },
           chapterNumber: (number) => `Cap. ${number}`,
           slider: 'Deslizador de página',
@@ -164,7 +164,7 @@ describe('reader UI label props', () => {
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
-    expect(screen.getByRole('group', { name: 'Disposición de página' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Vista' })).toBeInTheDocument();
     for (const name of ['Individual', 'Doble', 'Tira']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
@@ -173,8 +173,10 @@ describe('reader UI label props', () => {
       'Página 2 de 8',
     );
     const back = screen.getByRole('button', { description: 'Cierra el lector' });
-    expect(back).toContainElement(screen.getByText('Kuro no Shoukanshi · Ch. 2'));
-    expect(back).toContainElement(screen.getByText('Cap. 2 · Kuro no Shoukanshi'));
+    // The title control: the series, then the localized chapter number and the page.
+    expect(back).toContainElement(screen.getByText('Kuro no Shoukanshi'));
+    expect(back).toContainElement(screen.getByText('Cap. 2'));
+    expect(back).toHaveAccessibleName('Kuro no Shoukanshi Cap. 2 · 2 / 8');
   });
 
   it('formats the chapter number through the supplied formatter with the default unchanged', () => {

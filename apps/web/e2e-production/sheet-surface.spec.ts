@@ -58,7 +58,8 @@ for (const viewport of [
       );
     }
     for (const fraction of [0, 0.5, 1]) {
-      await sheet.evaluate((el, position) => {
+      // Fixed layout: the header and footer stay put while the body scrolls between them.
+      await sheet.locator('[data-slot="sheet-body"]').evaluate((el, position) => {
         el.scrollTop = (el.scrollHeight - el.clientHeight) * position;
       }, fraction);
       const close = sheet.getByRole('button', { name: 'Close', exact: true });
@@ -76,19 +77,24 @@ for (const viewport of [
       await close.click({ trial: true });
       const geometry = await sheet.evaluate((el) => {
         const surface = el.querySelector<HTMLElement>('[data-glass-tier="stage"]')!;
+        const body = el.querySelector<HTMLElement>('[data-slot="sheet-body"]')!;
         const bounds = surface.getBoundingClientRect();
         const viewport = el.getBoundingClientRect();
+        const bodyBounds = body.getBoundingClientRect();
         const controls = [...el.querySelectorAll<HTMLElement>('fieldset, input, button')]
           .filter((node) => surface.contains(node))
-          .map((node) => node.getBoundingClientRect())
-          .filter((rect) => rect.bottom > viewport.top && rect.top < viewport.bottom);
+          .map((node) => ({ rect: node.getBoundingClientRect(), inBody: body.contains(node) }))
+          .map(({ rect, inBody }) => {
+            const clip = inBody ? bodyBounds : viewport;
+            const top = Math.max(rect.top, clip.top, viewport.top);
+            const bottom = Math.min(rect.bottom, clip.bottom, viewport.bottom);
+            return { top, bottom, visible: bottom > top };
+          })
+          .filter((rect) => rect.visible);
         return {
           surfaceTop: bounds.top,
           surfaceBottom: bounds.bottom,
-          controls: controls.map((rect) => ({
-            top: Math.max(rect.top, viewport.top),
-            bottom: Math.min(rect.bottom, viewport.bottom),
-          })),
+          controls: controls.map((rect) => ({ top: rect.top, bottom: rect.bottom })),
         };
       });
       expect(geometry.controls.length).toBeGreaterThan(0);

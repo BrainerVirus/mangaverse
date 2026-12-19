@@ -282,6 +282,22 @@ const sideGlassRadii = {
   right: 'rounded-l-glass rounded-r-none',
 } as const;
 
+/** §7.6 — the reader side sheet is inset with a full glass radius; the phone bottom sheet is
+ * top-rounded. */
+const readerGlassRadii = {
+  top: 'rounded-b-glass rounded-t-none',
+  bottom: 'rounded-t-glass rounded-b-none',
+  left: 'rounded-r-glass rounded-l-none',
+  right: 'rounded-glass',
+} as const;
+
+/**
+ * §7.6 — the reader sheet is stage tier, not app theme: a 1px stage hairline on every side in
+ * every theme, never the theme's `edge` (3px ink, a coloured rim, ...). The phone bottom sheet
+ * and the side sheet share it.
+ */
+const readerEdge = 'border border-stage-foreground/10';
+
 /**
  * §2.6 — the theme's edge on the sides that face the page; the sides flush with the window
  * edge carry none. It replaces the glass hairline as the panel's boundary.
@@ -381,9 +397,10 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
               padding="md"
               edge={false}
               className={cn(
-                'w-full shrink-0 rounded-none',
+                'w-full shrink-0',
                 fixed ? 'flex min-h-0 flex-1 flex-col' : 'min-h-full',
-                sideEdges[side],
+                surface === 'reader' ? readerEdge : sideEdges[side],
+                surface === 'reader' ? readerGlassRadii[side] : 'rounded-none',
                 surface === 'reader' && 'text-stage-foreground',
               )}
             >
@@ -492,9 +509,16 @@ const SheetFooter = React.forwardRef<HTMLDivElement, SheetFooterProps>(
 SheetFooter.displayName = 'SheetFooter';
 
 const SheetTitle = React.forwardRef<HTMLHeadingElement, Omit<BehaviorSheetTitleProps, 'ref'>>(
-  ({ className, ...props }, ref) => (
-    <BehaviorSheetTitle ref={ref} className={cn('type-title', className)} {...props} />
-  ),
+  ({ className, ...props }, ref) => {
+    const reader = React.use(SheetReaderContext);
+    return (
+      <BehaviorSheetTitle
+        ref={ref}
+        className={cn(reader ? 'type-stage-title' : 'type-title', className)}
+        {...props}
+      />
+    );
+  },
 );
 SheetTitle.displayName = 'SheetTitle';
 

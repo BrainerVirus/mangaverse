@@ -1030,6 +1030,15 @@
   line-height: 1.2;
 }
 
+/* §7.6 — stage sheets and dialogs keep Inter on the theme-independent stage. */
+@utility type-stage-title {
+  font-family: var(--font-family-sans);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
 @utility type-heading {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
   font-size: 18px;
@@ -1171,6 +1180,11 @@
   border-radius: var(--radius-badge);
   background-color: var(--secondary);
   box-shadow: inset 0 0 0 1px var(--ring);
+}
+
+@utility slider-track-stage {
+  background-color: color-mix(in srgb, var(--stage-foreground) 22%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
 }
 
 /* The command palette sits 12vh below the top edge. A position, not padding:
@@ -2485,4 +2499,42 @@
   font-family: var(--font-eyebrow, var(--font-family-sans));
   letter-spacing: 0.09em;
   line-height: 1.2;
+}
+
+/* DESIGN.md §7.6 — reader quick settings. On md+ the side sheet is an inset plate
+   (12px from the top above the desktop title bar, inline-end and bottom) with a full glass
+   radius; the phone bottom sheet takes its content's height up to 85svh (the body scrolls
+   past that) with a rounded top. The background swatches paint the reader's fixed stage
+   colours from static CSS, so the tiles need no inline style. The stage is
+   theme-independent, so these literals never follow the app theme. */
+[data-reader-settings-side="bottom"] {
+  max-height: 85svh;
+}
+
+@media (width >= 48rem) {
+  [data-reader-settings-side="right"] {
+    top: calc(var(--title-bar-height) + 0.75rem);
+    right: 0.75rem;
+    bottom: 0.75rem;
+    height: auto;
+  }
+}
+
+[data-reader-swatch="black"] {
+  background-color: #000000;
+}
+[data-reader-swatch="stage"] {
+  background-color: #0c0b0a;
+}
+[data-reader-swatch="graphite"] {
+  background-color: #2a2a2c;
+}
+[data-reader-swatch="paper"] {
+  background-color: #efe9dd;
+}
+[data-reader-swatch="white"] {
+  background-color: #ffffff;
+}
+[data-reader-swatch="custom"] {
+  background-image: conic-gradient(#ff5a47, #ffd23f, #4ade80, #58a6ff, #c084fc, #ff5a47);
 }
