@@ -158,7 +158,7 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   await page.goto(MANGA_PATH);
   const completeDetailBadge = page
     .locator('[data-detail-header]')
-    .getByText('Offline', { exact: true });
+    .getByLabel('2 of 2 chapters offline');
   await expect(completeDetailBadge).toBeVisible({ timeout: 30_000 });
   await expect(completeDetailBadge).toHaveAttribute('aria-label', '2 of 2 chapters offline');
   await expect(page.getByText('2 of 2 chapters offline')).toBeVisible();

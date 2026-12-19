@@ -21,9 +21,10 @@ and the reading stage remain solid.
 
 The shared foundation ships a coral primary, a soft colour wash behind shell controls, generous
 box and glass corners, and pill buttons. The Library slice applies coral to unread counts and
-reading progress and pills the search and segmented controls; the Manga detail slice adds the
-cover-derived glow behind its header. Reader chrome and settings remain restyle targets. Use the
-shipped tokens for functional repairs and the approved concepts before redesigning a screen.
+reading progress and pills the search and segmented controls; the Manga detail slice keeps the
+cover glow as a small frosted-theme halo behind the cover only. Reader chrome and settings remain
+restyle targets. Use the shipped tokens for functional repairs and the approved concepts before
+redesigning a screen.
 The app ships seven built-in manga themes (§2.6), each with a light and a dark set; Hanko Pop is
 the default. The earlier presets (Minimal and the rest) remain selectable. Do not add
 displacement-filter effects.
@@ -482,6 +483,19 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow
   element when off (the root attribute is distinct so selectors for the glow element never match
   `<html>`).
+- **Manga detail — Canvas Hero + Sticky Cover:** the hero sits directly on the canvas with no
+  title plate, no saturated glow and a page-level Back above it; the cover column is always
+  present (the 2:3 `CoverPlaceholder` when there is no cover) with the theme edge and elevation,
+  and the frosted-only `CoverGlow` halo is masked to the cover column so it never reaches the title.
+  The eyebrow (source · status), display-face title, two-line-clamped alternative titles and badges
+  lead the title block. Actions sit beside the title from the tablet container class and become
+  full-width primary then secondary/overflow rows on phones; at the desktop container class the
+  page is two columns with a sticky left cover/actions/facts column and synopsis/tabs/chapters on
+  the right, and the phone sticky CTA is suppressed. Section tabs use `Tabs variant="line"`
+  (`data-stuck` sentinel); the bar is transparent at rest and fades in one `GlassSurface` only while
+  stuck. The chapters toolbar is one non-wrapping row of matched 36px (44px coarse) controls —
+  filter `SegmentedControl size="sm"`, sort `SelectTrigger size="sm"` and a ghost icon Download
+  menu — with no repeated "Chapters" heading. The loading skeleton reuses the loaded hero grid.
 
 ### 7.6. Reader
 

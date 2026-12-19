@@ -269,4 +269,23 @@ describe('SegmentedControl indicator', () => {
     await waitFor(() => expect(varOf('width')).toBe(36));
     expect(pill).toHaveAttribute('data-activation-direction', 'left');
   });
+  it('Given size sm, Then the trough is the 36px toolbar control and each option stays a 44px coarse pointer target', () => {
+    render(
+      <SegmentedControl
+        label="Filter"
+        value="grid"
+        options={options}
+        onChange={() => {}}
+        size="sm"
+      />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Filter' });
+    expect(group).toHaveClass('pointer-coarse:p-0');
+    expect(radio('Grid')).toHaveClass('h-8', 'pointer-coarse:min-h-11');
+  });
+
+  it('Given the default size, Then options keep the 36px height', () => {
+    render(<Harness />);
+    expect(radio('Grid')).toHaveClass('h-9');
+  });
 });

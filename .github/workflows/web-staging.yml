@@ -58,10 +58,25 @@ jobs:
       - name: Check the in-repo OTP policy
         run: node scripts/check-deploy-config.mjs --otp
 
+      # The static shell imports the workspace packages' built dist/ trees, which a clean
+      # checkout does not have: build them first (the same order `pnpm build:vercel` uses).
+      - name: Build workspace dependencies
+        run: pnpm exec turbo run build --filter='@app/web^...'
+
       # Builds the SPA shell with the config inlined, verifies it, and writes the hosting
       # _headers/_redirects into the output root.
       - name: Build the static served artifact
         run: pnpm --filter @app/web run build:web-static
+
+      # Regression for the Vercel host: it sets VERCEL=1, which once made Nitro pick its
+      # `vercel` preset and skip dist/static-shell/public. Build the Vercel output the way
+      # Vercel does and verify it (no Cloudflare files, no external assets).
+      - name: Build and check the Vercel output
+        env:
+          VERCEL: "1"
+        run: |
+          pnpm run build:vercel
+          node scripts/check-vercel-config.mjs --output apps/web/dist/vercel
 
       - name: Upload the artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
