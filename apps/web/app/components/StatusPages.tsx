@@ -1,24 +1,34 @@
 import { useLingui } from '@lingui/react/macro';
-import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import { buttonSizes, buttonVariants, cn } from '@app/design-system';
-import { ErrorState } from '@/components/LocalizedStates';
+import { Link, useNavigate, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import { BookOpen, Compass, RefreshCw, Search } from 'lucide-react';
+import { Button, Input, buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { failureMessage } from '../lib/app-feedback.js';
+import { ThemedStatusPage } from './StatusPage.js';
+
+const ACTION_SIZE = buttonSizes.lg;
 
 /**
  * `reloadDocument` is for the root's own error page: the shell around the router is gone, so
  * only a fresh document (new providers, new root data) is a real way back.
  */
-function BackToLibrary({ reloadDocument = false }: { readonly reloadDocument?: boolean }) {
+function BackToLibrary({
+  reloadDocument = false,
+  variant = 'outline',
+}: {
+  readonly reloadDocument?: boolean;
+  readonly variant?: 'default' | 'outline';
+}) {
   const { t } = useLingui();
   return (
     <Link
       to="/library"
       replace
       reloadDocument={reloadDocument}
-      className={cn(buttonVariants.outline, buttonSizes.default)}
+      className={cn(buttonVariants[variant], ACTION_SIZE)}
     >
+      <BookOpen aria-hidden />
       {t({ id: 'status.backToLibrary', message: 'Back to library' })}
     </Link>
   );
@@ -36,13 +46,32 @@ export function RouteErrorPage(props: ErrorComponentProps) {
 /**
  * The root route's own failure: the shell, its providers and the root data broke, so the
  * route-level Retry (reset the boundary, reload the loaders) would render the same broken
- * tree again. Both ways out load a fresh document instead.
+ * tree again. Both ways out load a fresh document instead. It is chromeless (no shell) and
+ * announced as an alert, because nothing else on screen can tell the user.
  */
 export function RootErrorPage(props: ErrorComponentProps) {
   return (
     <LocaleScope>
       <LocalizedRouteErrorPage {...props} fatal />
     </LocaleScope>
+  );
+}
+
+/** Only the error's type and the page it happened on: the thrown text stays in the log. */
+function ErrorDetails({ error }: { readonly error: unknown }) {
+  const { t } = useLingui();
+  const kind = error instanceof Error && error.name !== '' ? error.name : 'Error';
+  const where = typeof globalThis.location === 'object' ? globalThis.location.pathname : '';
+  return (
+    <details className="w-full max-w-prose border-t border-border pt-3 text-start">
+      <summary className="type-label flex min-h-11 cursor-pointer items-center text-foreground">
+        {t({ id: 'status.details', message: 'Technical details' })}
+      </summary>
+      <p className="type-meta mt-2 rounded-control bg-muted p-3 font-mono break-words text-foreground">
+        {kind}
+        {where === '' ? '' : ` · ${where}`}
+      </p>
+    </details>
   );
 }
 
@@ -53,30 +82,52 @@ function LocalizedRouteErrorPage({
 }: ErrorComponentProps & { readonly fatal?: boolean }) {
   const { t } = useLingui();
   const router = useRouter();
-  const title = t({ id: 'status.error.title', message: 'Something went wrong' });
+  const page = (
+    <ThemedStatusPage
+      scene={fatal ? 'crash' : 'error'}
+      focusHeading
+      eyebrow={
+        fatal
+          ? t({ id: 'status.crash.eyebrow', message: 'App error' })
+          : t({ id: 'status.error.eyebrow', message: 'Page error' })
+      }
+      title={t({ id: 'status.error.title', message: 'Something went wrong' })}
+      description={failureMessage(
+        error,
+        t({
+          id: 'status.error.fallback',
+          message: 'This page could not be shown. Try again.',
+        }),
+      )}
+      actions={
+        <>
+          <Button
+            size="lg"
+            onClick={() => {
+              if (fatal) {
+                globalThis.location.reload();
+                return;
+              }
+              // Reload the loaders first, then clear the boundary, so the page renders once from
+              // fresh data instead of re-throwing on the data that just failed.
+              void router.invalidate().finally(reset);
+            }}
+          >
+            <RefreshCw aria-hidden />
+            {t({ id: 'state.error.retry', message: 'Retry' })}
+          </Button>
+          <BackToLibrary reloadDocument={fatal} />
+        </>
+      }
+      details={<ErrorDetails error={error} />}
+    />
+  );
+  if (!fatal) return page;
   return (
-    <section aria-label={title} className="flex flex-col items-center pb-12">
-      <ErrorState
-        title={title}
-        message={failureMessage(
-          error,
-          t({
-            id: 'status.error.fallback',
-            message: 'This page could not be shown. Try again.',
-          }),
-        )}
-        onRetry={() => {
-          if (fatal) {
-            globalThis.location.reload();
-            return;
-          }
-          // Reload the loaders first, then clear the boundary, so the page renders once from
-          // fresh data instead of re-throwing on the data that just failed.
-          void router.invalidate().finally(reset);
-        }}
-      />
-      <BackToLibrary reloadDocument={fatal} />
-    </section>
+    <div role="alert" className="min-h-dvh bg-background px-4 pt-6">
+      <p className="type-wordmark text-center text-foreground">MangaVerse</p>
+      {page}
+    </div>
   );
 }
 
@@ -88,19 +139,53 @@ export function NotFoundPage() {
   );
 }
 
+/** Searches the library for what the broken address may have meant. */
+function NotFoundSearch() {
+  const { t } = useLingui();
+  const navigate = useNavigate();
+  const label = t({ id: 'status.notFound.searchLabel', message: 'Search your library' });
+  return (
+    <form
+      role="search"
+      className="flex w-full max-w-md items-center gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const raw = new FormData(event.currentTarget).get('q');
+        const q = typeof raw === 'string' ? raw.trim() : '';
+        void navigate({ to: '/search', search: q === '' ? {} : { q } });
+      }}
+    >
+      <Input type="search" name="q" aria-label={label} placeholder={label} enterKeyHint="search" />
+      <Button type="submit" size="lg" variant="outline">
+        <Search aria-hidden />
+        {t({ id: 'status.notFound.search', message: 'Search' })}
+      </Button>
+    </form>
+  );
+}
+
 function LocalizedNotFoundPage() {
   const { t } = useLingui();
-  const title = t({ id: 'status.notFound.title', message: 'Page not found' });
   return (
-    <section aria-label={title} className="flex flex-col items-center gap-2 p-8 text-center">
-      <h1 className="type-display-lg text-foreground">{title}</h1>
-      <p className="mb-4 max-w-sm text-sm text-muted-foreground">
-        {t({
-          id: 'status.notFound.description',
-          message: "This address doesn't lead anywhere in MangaVerse.",
-        })}
-      </p>
-      <BackToLibrary />
-    </section>
+    <ThemedStatusPage
+      scene="notfound"
+      focusHeading
+      eyebrow={t({ id: 'status.notFound.eyebrow', message: 'Error 404' })}
+      title={t({ id: 'status.notFound.title', message: 'Page not found' })}
+      description={t({
+        id: 'status.notFound.description',
+        message: "This address doesn't lead anywhere in MangaVerse.",
+      })}
+      search={<NotFoundSearch />}
+      actions={
+        <>
+          <BackToLibrary variant="default" />
+          <Link to="/discover" className={cn(buttonVariants.outline, ACTION_SIZE)}>
+            <Compass aria-hidden />
+            {t({ id: 'status.notFound.discover', message: 'Go to Discover' })}
+          </Link>
+        </>
+      }
+    />
   );
 }

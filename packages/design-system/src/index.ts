@@ -153,9 +153,12 @@ export { EmptyNote } from './components/empty-note.js';
 export { ExpandableText } from './components/expandable-text.js';
 export { ListRow } from './components/list-row.js';
 export { StateFrame } from './components/state-frame.js';
+export { StatusPage } from './components/status-page.js';
+export type { StatusPageProps } from './components/status-page.js';
 export { LoadingState } from './components/loading-state.js';
 export {
   BROWSE_GRID_CLASSES,
+  BROWSE_PREVIEW_GRID_CLASSES,
   BROWSE_ROW_GRID_CLASSES,
   BROWSE_SKELETON_GRID_CLASSES,
   RELATED_GRID_CLASSES,

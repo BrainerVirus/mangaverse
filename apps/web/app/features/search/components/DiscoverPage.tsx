@@ -9,6 +9,7 @@ import {
   Card,
   CardContent,
   CardTitle,
+  BROWSE_PREVIEW_GRID_CLASSES,
   Badge,
   ListRow,
   LoadingState,
@@ -18,19 +19,17 @@ import {
   MenuTrigger,
   PageContainer,
   PageHeader,
-  Rail,
-  RailItem,
   SectionHeader,
   SectionHeaderSkeleton,
   Skeleton,
   Tabs,
   TabsContent,
   TabsTrigger,
-  useRailController,
 } from '@app/design-system';
-import { RailControls, TabsList } from '@/components/LocalizedChrome';
+import { TabsList } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
+import { MangaCardSkeleton } from '@/components/manga/manga-card.js';
 import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -244,9 +243,8 @@ function DiscoverSectionPreview({
 }) {
   const { t } = useLingui();
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
-  const railController = useRailController();
   const sectionTitle = section.title;
-  // The cards take the skeleton's slots at full opacity: a reveal from nothing left a frame where
+  // The cards take the skeleton's cells at full opacity: a reveal from nothing left a frame where
   // neither the skeleton nor the cards painted, and the page background flashed through on phones.
 
   return (
@@ -256,37 +254,22 @@ function DiscoverSectionPreview({
         title={section.title}
         action={
           status === 'ok' ? (
-            <>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                data-testid={`discover-section-${section.id}-see-all`}
-                onClick={onSeeAll}
-              >
-                {t({ id: 'discover.seeAll', message: 'See all' })}
-              </Button>
-              <RailControls
-                controller={railController}
-                previousLabel={t({
-                  id: 'discover.previousSection',
-                  comment: 'Previous-card control for one Discover section rail.',
-                  message: `Previous ${sectionTitle}`,
-                })}
-                nextLabel={t({
-                  id: 'discover.nextSection',
-                  comment: 'Next-card control for one Discover section rail.',
-                  message: `Next ${sectionTitle}`,
-                })}
-              />
-            </>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-testid={`discover-section-${section.id}-see-all`}
+              onClick={onSeeAll}
+            >
+              {t({ id: 'discover.seeAll', message: 'See all' })}
+            </Button>
           ) : undefined
         }
       />
 
       {status === 'loading' ? (
         <div aria-busy="true">
-          <DiscoverRailSkeleton />
+          <DiscoverGridSkeleton />
         </div>
       ) : null}
 
@@ -337,9 +320,8 @@ function DiscoverSectionPreview({
       ) : null}
 
       {status === 'ok' ? (
-        <DiscoverSectionRail
+        <DiscoverSectionGrid
           section={section}
-          controller={railController}
           onOpenManga={onOpenManga}
           {...(onResultAction === undefined ? {} : { onResultAction })}
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
@@ -350,55 +332,45 @@ function DiscoverSectionPreview({
 }
 
 /**
- * A section rail while its preview loads: one slot per title the preview asks for, so the rail
- * the previews land in has the same slots at every width. The rail scrolls; a narrow screen shows
- * as many slots as it will show cards, and the rest wait off-screen exactly as the cards will.
+ * A section while its preview loads: the real browse grid (same template, same tracks, same
+ * two-row clamp) filled with cards in a loading state, so the previews land in cells of the
+ * same size at every width and the page does not move.
  */
-function DiscoverRailSkeleton() {
+function DiscoverGridSkeleton() {
   return (
-    <Rail size="cover-md">
+    <div className={BROWSE_PREVIEW_GRID_CLASSES} data-testid="discover-grid-skeleton">
       {Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => (
-        <RailItem key={index}>
-          <div className="flex flex-col gap-2" aria-hidden="true">
-            <Skeleton className="aspect-3/4 w-full" />
-            <Skeleton className="h-4 w-4/5" />
-          </div>
-        </RailItem>
+        <MangaCardSkeleton key={index} />
       ))}
-    </Rail>
+    </div>
   );
 }
 
-function DiscoverSectionRail({
+/** A loaded section: the same grid and clamp as its skeleton, two rows of real cards. */
+function DiscoverSectionGrid({
   section,
-  controller,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
 }: {
   section: DiscoverSection;
-  controller: ReturnType<typeof useRailController>;
   onOpenManga: (mangaId: MangaId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   return (
-    <div data-testid={`discover-section-${section.id}`}>
-      <Rail controller={controller} size="cover-md" labelledBy={`discover-section-${section.id}`}>
-        {section.results.slice(0, 12).map((manga) => (
-          <RailItem key={manga.id}>
-            <ResultCard
-              manga={manga}
-              density="rail"
-              onOpen={() => onOpenManga(manga.id)}
-              inLibrary={libraryMangaIds?.has(manga.id) ?? false}
-              {...(onResultAction === undefined
-                ? {}
-                : { onAction: (action: string) => onResultAction(manga, action) })}
-            />
-          </RailItem>
-        ))}
-      </Rail>
+    <div data-testid={`discover-section-${section.id}`} className={BROWSE_PREVIEW_GRID_CLASSES}>
+      {section.results.slice(0, DISCOVER_PREVIEW_SIZE).map((manga) => (
+        <ResultCard
+          key={manga.id}
+          manga={manga}
+          onOpen={() => onOpenManga(manga.id)}
+          inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+          {...(onResultAction === undefined
+            ? {}
+            : { onAction: (action: string) => onResultAction(manga, action) })}
+        />
+      ))}
     </div>
   );
 }
@@ -801,9 +773,20 @@ function LoadMoreFailure({
  * geometry it will be replaced by (proposal §3.5, M2 settle), so the loaded page does not jump.
  * Three section skeletons stand in for the provider's sections; the rest is below the fold.
  */
-function DiscoverLoading() {
+function DiscoverLoading({ providerName }: { readonly providerName?: string | undefined }) {
+  const { t } = useLingui();
   return (
     <div className="flex flex-col gap-4" aria-busy="true" data-discover-loading>
+      {/* One polite status per page; every placeholder below is aria-hidden. */}
+      <output className="sr-only" data-testid="discover-loading-status">
+        {providerName === undefined
+          ? t({ id: 'discover.loadingStatusGeneric', message: 'Loading Discover' })
+          : t({
+              id: 'discover.loadingStatus',
+              comment: 'Polite status while Discover loads, followed by the provider name.',
+              message: `Loading Discover from ${providerName}`,
+            })}
+      </output>
       <Skeleton className="h-11 w-48 max-w-full" />
       <Card aria-hidden="true" className="relative overflow-hidden">
         <div className="texture-hero absolute inset-x-0 top-0 h-7" />
@@ -822,7 +805,7 @@ function DiscoverLoading() {
         {Array.from({ length: 3 }, (_, sectionIndex) => (
           <div key={sectionIndex} className="flex flex-col gap-3">
             <SectionHeaderSkeleton action />
-            <DiscoverRailSkeleton />
+            <DiscoverGridSkeleton />
           </div>
         ))}
       </div>
@@ -919,13 +902,14 @@ function LocalizedDiscoverPage({
             {sessionGated ? (
               <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
             ) : sessionPending ? (
-              <DiscoverLoading />
+              <DiscoverLoading providerName={activeProvider?.providerName} />
             ) : (
               <>
                 <DiscoverLoadingSurface
                   isLoading={isLoading}
                   isExpandedView={isExpandedView}
                   failure={failure}
+                  providerName={activeProvider?.providerName}
                 />
                 <DiscoverFailureSurface
                   failure={failure}
@@ -984,13 +968,15 @@ function DiscoverLoadingSurface({
   isLoading,
   isExpandedView,
   failure,
+  providerName,
 }: {
   isLoading: boolean;
   isExpandedView: boolean;
   failure: DiscoverPageFailure | undefined;
+  providerName: string | undefined;
 }) {
   if (!isLoading || isExpandedView || failure !== undefined) return null;
-  return <DiscoverLoading />;
+  return <DiscoverLoading providerName={providerName} />;
 }
 
 function DiscoverFailureSurface({

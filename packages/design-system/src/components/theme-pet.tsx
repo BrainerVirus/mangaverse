@@ -359,10 +359,19 @@ const ThemePet = React.forwardRef<SVGSVGElement, ThemePetProps>(
       label ??
       (scene === 'pet' ? `Your theme's pet, ${mood ?? DEFAULT_MOOD.pet}` : SCENE_LABELS[scene]);
 
+    // Offscreen pause: an IntersectionObserver is a browser external system, attached and
+    // released by the ref itself so no effect is needed. It only flips `data-paused`.
     const setRef = React.useCallback(
       (node: SVGSVGElement | null) => {
         if (typeof forwardedRef === 'function') forwardedRef(node);
         else if (forwardedRef !== null) forwardedRef.current = node;
+        if (node === null || typeof IntersectionObserver === 'undefined') return undefined;
+        const observer = new IntersectionObserver((entries) => {
+          const latest = entries.at(-1);
+          if (latest !== undefined) node.dataset.paused = latest.isIntersecting ? 'false' : 'true';
+        });
+        observer.observe(node);
+        return () => observer.disconnect();
       },
       [forwardedRef],
     );

@@ -1,7 +1,12 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import { Link, useRouter } from '@tanstack/react-router';
 import {
+  Button,
+  buttonSizes,
+  buttonVariants,
+  cn,
   EmptyState as BaseEmptyState,
   ErrorState as BaseErrorState,
   type EmptyStateProps,
@@ -9,6 +14,7 @@ import {
   type ErrorStateProps,
 } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { ThemedStatusPage } from './StatusPage.js';
 
 /**
  * The app's ErrorState and EmptyState. The design system keeps English
@@ -122,14 +128,66 @@ export function EmptyState(props: EmptyStateProps) {
   );
 }
 
+/** Empty states that wear the active theme's pet (brand rule: calm, never alarming). */
+const PET_SCENES: Readonly<Partial<Record<EmptyStateType, 'empty' | 'noresults'>>> = {
+  'no-library': 'empty',
+  'no-results': 'noresults',
+};
+
 function LocalizedEmptyState({ title, description, ...props }: EmptyStateProps) {
-  const { i18n } = useLingui();
+  const { t, i18n } = useLingui();
+  // Routed destinations only exist under a router; a bare render keeps just the given action.
+  const routed = Boolean(useRouter({ warn: false }));
   const copy = EMPTY_COPY[props.type];
+  const scene = PET_SCENES[props.type];
+  const heading = title ?? i18n._(copy.title);
+  const body = description ?? i18n._(copy.description);
+  if (scene === undefined) {
+    return <BaseEmptyState {...props} title={heading} description={body} />;
+  }
+  const isLibrary = props.type === 'no-library';
   return (
-    <BaseEmptyState
-      {...props}
-      title={title ?? i18n._(copy.title)}
-      description={description ?? i18n._(copy.description)}
+    <ThemedStatusPage
+      scene={scene}
+      size="compact"
+      headingLevel={2}
+      eyebrow={
+        isLibrary
+          ? t({ id: 'status.empty.eyebrow', message: 'Nothing here yet' })
+          : t({ id: 'status.noResults.eyebrow', message: 'No matches' })
+      }
+      title={heading}
+      description={body}
+      actions={
+        <>
+          {props.action !== undefined ? (
+            <Button size="lg" onClick={props.action.onClick}>
+              {props.action.label}
+            </Button>
+          ) : null}
+          {isLibrary && routed ? (
+            <Link
+              to="/discover"
+              className={cn(
+                props.action === undefined ? buttonVariants.default : buttonVariants.outline,
+                buttonSizes.lg,
+              )}
+            >
+              {t({ id: 'status.notFound.discover', message: 'Go to Discover' })}
+            </Link>
+          ) : null}
+        </>
+      }
+      tertiary={
+        isLibrary && routed ? (
+          <Link
+            to="/backup"
+            className="type-label inline-flex min-h-11 items-center text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {t({ id: 'status.empty.restore', message: 'Restore a backup' })}
+          </Link>
+        ) : undefined
+      }
     />
   );
 }

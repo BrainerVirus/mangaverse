@@ -3,7 +3,15 @@ import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { getMangaCoverUrl, type MangaIdentity } from '@app/shared';
-import { ActionMenu, Badge, Button, cn, Progress, type ActionMenuEntry } from '@app/design-system';
+import {
+  ActionMenu,
+  Badge,
+  Button,
+  cn,
+  Progress,
+  Skeleton,
+  type ActionMenuEntry,
+} from '@app/design-system';
 import { captureCoverFlip } from '@app/design-system/motion';
 import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -637,6 +645,32 @@ function LocalizedMangaCard({
             triggerRef={menuTrigger}
           />
         ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A grid card in its loading state: the real card frame (edge, padding, 3:4 cover) and the same
+ * two text lines (a `type-label` title, a `type-meta` source line) so its box matches a loaded
+ * card's. Decorative: the section announces loading once, so every placeholder is aria-hidden.
+ * The pulse is opacity only (1.6s) and static under reduced motion.
+ */
+export function MangaCardSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      data-manga-card-skeleton
+      className="rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm"
+    >
+      <div className="flex w-full flex-col overflow-hidden rounded-box p-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <Skeleton className="aspect-3/4 w-full" />
+          <div className="flex w-full min-w-0 flex-col gap-1 px-1 pb-1">
+            <Skeleton className="type-label block w-4/5">&#8203;</Skeleton>
+            <Skeleton className="type-meta block w-1/2">&#8203;</Skeleton>
+          </div>
+        </div>
       </div>
     </div>
   );

@@ -140,6 +140,11 @@
   --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
+/* A loading Discover card pulses on opacity only, a little quieter than the 2s default. */
+[data-manga-card-skeleton] .animate-pulse {
+  animation-duration: 1.6s;
+}
+
 /* UX W2.2: cover columns are named roles, measured from their content container. The same
    thresholds control tracks and placeholder cells, so pending and loaded states cannot disagree.
    Phone tracks use 148px covers; tablet/desktop tracks use 168px covers (DESIGN.md §6). The two
@@ -147,6 +152,7 @@
    phone step's shown cells can never leak into a tablet container: each step also re-hides the
    cells past its own count, keeping CSS identical to `getCoverGridColumnCount` at every width. */
 @layer utilities {
+  .cover-grid-browse-clamp > :nth-child(n + 3),
   .cover-grid-browse-skeleton > :nth-child(n + 3),
   .cover-grid-related-skeleton > :nth-child(n + 3),
   .cover-grid-browse-row > :nth-child(n + 2) {
@@ -163,11 +169,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-related-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-row > :nth-child(n + 2):nth-child(-n + 2) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5),
       .cover-grid-browse-skeleton > :nth-child(n + 5),
       .cover-grid-related-skeleton > :nth-child(n + 5),
       .cover-grid-browse-row > :nth-child(n + 3) {
@@ -179,11 +187,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-related-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-row > :nth-child(n + 3):nth-child(-n + 3) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7),
       .cover-grid-browse-skeleton > :nth-child(n + 7),
       .cover-grid-related-skeleton > :nth-child(n + 7),
       .cover-grid-browse-row > :nth-child(n + 4) {
@@ -195,11 +205,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-related-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-row > :nth-child(n + 4):nth-child(-n + 4) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9),
       .cover-grid-browse-skeleton > :nth-child(n + 9),
       .cover-grid-related-skeleton > :nth-child(n + 9),
       .cover-grid-browse-row > :nth-child(n + 5) {
@@ -211,11 +223,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-related-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-row > :nth-child(n + 5):nth-child(-n + 5) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11),
       .cover-grid-browse-skeleton > :nth-child(n + 11),
       .cover-grid-related-skeleton > :nth-child(n + 11),
       .cover-grid-browse-row > :nth-child(n + 6) {
@@ -227,11 +241,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(6, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-related-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-row > :nth-child(n + 6):nth-child(-n + 6) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13),
       .cover-grid-browse-skeleton > :nth-child(n + 13),
       .cover-grid-related-skeleton > :nth-child(n + 13),
       .cover-grid-browse-row > :nth-child(n + 7) {
@@ -242,10 +258,12 @@
       .cover-grid-browse {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15),
       .cover-grid-browse-skeleton > :nth-child(n + 15),
       .cover-grid-browse-row > :nth-child(n + 8) {
         display: none;
@@ -255,6 +273,7 @@
       .cover-grid-browse {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-row > :nth-child(8) {
         display: block;
@@ -270,6 +289,7 @@
     .cover-grid-related {
       grid-template-columns: repeat(1, minmax(0, 1fr));
     }
+    .cover-grid-browse-clamp > :nth-child(n + 3),
     .cover-grid-browse-skeleton > :nth-child(n + 3),
     .cover-grid-related-skeleton > :nth-child(n + 3),
     .cover-grid-browse-row > :nth-child(n + 2) {
@@ -280,11 +300,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-related-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-row > :nth-child(n + 2):nth-child(-n + 2) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5),
       .cover-grid-browse-skeleton > :nth-child(n + 5),
       .cover-grid-related-skeleton > :nth-child(n + 5),
       .cover-grid-browse-row > :nth-child(n + 3) {
@@ -296,11 +318,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-related-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-row > :nth-child(n + 3):nth-child(-n + 3) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7),
       .cover-grid-browse-skeleton > :nth-child(n + 7),
       .cover-grid-related-skeleton > :nth-child(n + 7),
       .cover-grid-browse-row > :nth-child(n + 4) {
@@ -312,11 +336,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-related-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-row > :nth-child(n + 4):nth-child(-n + 4) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9),
       .cover-grid-browse-skeleton > :nth-child(n + 9),
       .cover-grid-related-skeleton > :nth-child(n + 9),
       .cover-grid-browse-row > :nth-child(n + 5) {
@@ -328,11 +354,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-related-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-row > :nth-child(n + 5):nth-child(-n + 5) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11),
       .cover-grid-browse-skeleton > :nth-child(n + 11),
       .cover-grid-related-skeleton > :nth-child(n + 11),
       .cover-grid-browse-row > :nth-child(n + 6) {
@@ -344,11 +372,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(6, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-related-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-row > :nth-child(n + 6):nth-child(-n + 6) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13),
       .cover-grid-browse-skeleton > :nth-child(n + 13),
       .cover-grid-related-skeleton > :nth-child(n + 13),
       .cover-grid-browse-row > :nth-child(n + 7) {
@@ -359,10 +389,12 @@
       .cover-grid-browse {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15),
       .cover-grid-browse-skeleton > :nth-child(n + 15),
       .cover-grid-browse-row > :nth-child(n + 8) {
         display: none;
@@ -372,6 +404,7 @@
       .cover-grid-browse {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-row > :nth-child(8) {
         display: block;
@@ -1981,6 +2014,82 @@
 }
 :root[data-motion="reduce"] [data-slot="theme-pet"] * {
   animation: none !important;
+}
+
+/* Status pages (Sumi & the Theme Pets, owner-approved Option A). One centred column: the
+   theme pet at 280px (phone), 340px (tablet) or 380px (desktop), a code eyebrow, the h1, the
+   reason and the recovery actions. Actions stack full width on phones (44px coarse targets)
+   and sit in a centred row from 600px. A compact page (an empty state inside a page that has
+   its own header) shrinks the art. Theme tokens only; motion lives in the pet, not here. */
+[data-slot="status-page"] {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: 2rem 1rem 2.5rem;
+}
+[data-slot="status-page"][data-size="compact"] {
+  padding-block: 1rem 1.5rem;
+}
+[data-slot="status-page-art"] [data-slot="theme-pet"] {
+  width: min(100%, 280px);
+  margin-inline: auto;
+}
+[data-slot="status-page"][data-size="compact"]
+  [data-slot="status-page-art"]
+  [data-slot="theme-pet"] {
+  width: min(100%, 240px);
+}
+[data-slot="status-page"] [data-slot="status-page-copy"] > p {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+[data-slot="status-page-actions"] {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+[data-slot="status-page-actions"] > * {
+  width: 100%;
+}
+@media (width >= 37.5rem) {
+  [data-slot="status-page"] {
+    padding-top: 3.5rem;
+  }
+  [data-slot="status-page"][data-size="compact"] {
+    padding-top: 1.5rem;
+  }
+  [data-slot="status-page-art"] [data-slot="theme-pet"] {
+    width: min(100%, 340px);
+  }
+  [data-slot="status-page"][data-size="compact"]
+    [data-slot="status-page-art"]
+    [data-slot="theme-pet"] {
+    width: min(100%, 240px);
+  }
+  [data-slot="status-page-actions"] {
+    flex-flow: row wrap;
+    justify-content: center;
+  }
+  [data-slot="status-page-actions"] > * {
+    width: auto;
+  }
+}
+@media (width >= 68.75rem) {
+  [data-slot="status-page"] {
+    padding-top: 4.5rem;
+  }
+  [data-slot="status-page"][data-size="compact"] {
+    padding-top: 1.5rem;
+  }
+  [data-slot="status-page-art"] [data-slot="theme-pet"] {
+    width: min(100%, 380px);
+  }
+  [data-slot="status-page"][data-size="compact"]
+    [data-slot="status-page-art"]
+    [data-slot="theme-pet"] {
+    width: min(100%, 240px);
+  }
 }
 
 /* App navigation — Ink Spine (App navigation Option A, 2026-12-18).
