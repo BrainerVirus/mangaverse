@@ -159,6 +159,11 @@ const READER_COPY = {
     id: 'reader.transition.readNextChapter',
     message: 'Read next chapter',
   }),
+  loadFailedReason: msg({
+    id: 'reader.pageImage.loadFailedReason',
+    message: 'The page image could not be loaded. Try again.',
+  }),
+  nextUp: msg({ id: 'reader.transition.nextUp', message: 'Next up' }),
   errorLoadTitle: msg({ id: 'reader.gate.error.title', message: 'Could not load chapter' }),
   errorLoadLocalMessage: msg({
     id: 'reader.gate.error.localMessage',
@@ -387,6 +392,30 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     markReadAndClose: t(READER_COPY.markReadAndClose),
     backToChapter: t(READER_COPY.backToChapter),
     readNextChapter: t(READER_COPY.readNextChapter),
+    chapterCompleteEyebrow: (chapterNumber) =>
+      i18n._(
+        msg({
+          id: 'reader.transition.chapterCompleteEyebrow',
+          message: `CHAPTER ${chapterNumber} COMPLETE`,
+        }),
+      ),
+    readChapterNumber: (chapterNumber) =>
+      i18n._(
+        msg({
+          id: 'reader.transition.readChapterNumber',
+          message: `Read Ch. ${chapterNumber}`,
+        }),
+      ),
+    pagesRead: (pageCount) =>
+      pageCount === 1
+        ? i18n._(msg({ id: 'reader.transition.pagesRead.one', message: '1 page · read' }))
+        : i18n._(
+            msg({
+              id: 'reader.transition.pagesRead.other',
+              message: `${pageCount} pages · read`,
+            }),
+          ),
+    nextUp: t(READER_COPY.nextUp),
     errorLoadTitle: t(READER_COPY.errorLoadTitle),
     errorLoadLocalMessage: t(READER_COPY.errorLoadLocalMessage),
     errorHydrationMessage: t(READER_COPY.errorHydrationMessage),
@@ -433,9 +462,10 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
       i18n._(
         msg({
           id: 'reader.pageImage.loadFailed',
-          message: `Could not load page ${pageNumber}`,
+          message: `Page ${pageNumber} didn't load`,
         }),
       ),
+    loadFailedReason: t(READER_COPY.loadFailedReason),
     retry: t(RETRY),
     skipPage: t(READER_COPY.skipPage),
     back: t(READER_COPY.pageBack),

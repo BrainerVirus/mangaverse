@@ -10073,6 +10073,11 @@ msgstr "ページ {pageNumber} を読み込めませんでした"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "ページ画像を読み込めませんでした。もう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.skipPage"
 msgstr "ページをスキップ"
 
@@ -10283,6 +10288,11 @@ msgstr "最新まで読みました"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "チャプター {chapterNumber} 完了"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "利用可能な最後のチャプターに到達しました。"
 
@@ -10290,6 +10300,26 @@ msgstr "利用可能な最後のチャプターに到達しました。"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "既読にして閉じる"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "次の作品"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 ページ · 既読"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} ページ · 既読"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "第 {chapterNumber} 話を読む"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

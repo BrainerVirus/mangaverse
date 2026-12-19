@@ -14,6 +14,8 @@ const FORMAT_FAILURE_MESSAGES: Readonly<Record<PageImageFormatFailureCode, strin
 export interface CachedPageImageLabels {
   /** The generic failure line, with the 1-based page number. */
   readonly loadFailed: (pageNumber: number) => string;
+  /** The one-line reason under a page that did not load. */
+  readonly loadFailedReason: string;
   readonly retry: string;
   readonly skipPage: string;
   readonly back: string;
@@ -24,7 +26,8 @@ export interface CachedPageImageLabels {
 }
 
 export const DEFAULT_CACHED_PAGE_IMAGE_LABELS: CachedPageImageLabels = {
-  loadFailed: (pageNumber) => `Could not load page ${pageNumber}`,
+  loadFailed: (pageNumber) => `Page ${pageNumber} didn't load`,
+  loadFailedReason: 'The page image could not be loaded. Try again.',
   retry: 'Retry',
   skipPage: 'Skip page',
   back: 'Back',

@@ -246,13 +246,23 @@ const StageIconButton = forwardRef<HTMLButtonElement, StageIconButtonProps>(
  * `bleed` pulls the plate 4px past its content on every side (the split plates), so a hover or
  * pressed fill never touches the plate's rounded edge while the controls keep their anchors.
  */
-function StagePlate({ bleed = false }: { readonly bleed?: boolean }) {
+function StagePlate({
+  bleed = false,
+  alignTop = false,
+}: {
+  readonly bleed?: boolean;
+  /** The top plate starts at its row's outer top edge, with 4px overhang on the other sides. */
+  readonly alignTop?: boolean;
+}) {
   return (
     <GlassSurface
       level="stage"
       tone="reader"
       aria-hidden="true"
-      className={cn('pointer-events-none absolute -z-10', bleed ? '-inset-1' : 'inset-0')}
+      className={cn(
+        'pointer-events-none absolute -z-10',
+        alignTop ? 'top-0 -inset-x-1 -bottom-1' : bleed ? '-inset-1' : 'inset-0',
+      )}
     />
   );
 }
@@ -542,8 +552,8 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     <>
       <div className="pointer-events-auto absolute inset-x-0 top-0 safe-area-x safe-area-top">
         <div data-testid="reader-chrome-plate-top" className="relative isolate">
-          <StagePlate bleed />
-          <div data-reader-chrome-row="top" className="flex items-center gap-2 pb-1">
+          <StagePlate alignTop />
+          <div data-reader-chrome-row="top" className="flex items-center gap-2 px-1 py-1.5">
             {/*
           The round hidden-chrome exit takes the title's corner in the same commit that hides the
           chrome: the title goes at once instead of fading with the bar, so the two never paint
@@ -569,7 +579,12 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
               />
             ) : null}
             <div aria-hidden="true" className="flex h-7 px-1">
-              <Separator orientation="vertical" tone="stage" decorative />
+              <Separator
+                orientation="vertical"
+                tone="stage"
+                decorative
+                className="bg-stage-foreground/18"
+              />
             </div>
             <div className="flex shrink-0 items-center">
               <StageIconButton
@@ -813,7 +828,7 @@ function ReaderTitleControl({
   const text = (
     <span className="flex min-w-0 flex-col text-left">
       {heading ? (
-        <span className="truncate text-base font-semibold text-stage-foreground">{heading}</span>
+        <span className="truncate type-stage-chrome-title text-stage-foreground">{heading}</span>
       ) : null}
       {meta.length > 0 ? (
         <span className="type-meta flex min-w-0 items-center gap-1.5 text-stage-muted-foreground tabular-nums">

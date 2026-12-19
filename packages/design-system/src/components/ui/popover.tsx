@@ -92,6 +92,8 @@ PopoverTrigger.displayName = 'PopoverTrigger';
  * applies), and keeps the same shape as the solid fill inside other glass.
  */
 const PANEL = 'z-50 w-72 max-w-80 edge p-4 text-popover-foreground shadow-lg outline-none';
+const READER_PANEL =
+  'z-50 w-72 max-w-80 glass-stage stage-popup p-4 text-stage-foreground outline-none';
 
 interface PopoverContentProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly side?: Side | undefined;
@@ -99,10 +101,17 @@ interface PopoverContentProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly sideOffset?: number | undefined;
   readonly alignOffset?: number | undefined;
   readonly collisionPadding?: number | undefined;
+  /** Positions the panel against another element instead of a trigger. */
+  readonly anchor?: React.ComponentProps<typeof UiSdkPopoverContent>['anchor'];
   /** Where focus goes on open: the first focusable inside by default, or `'none'` to stay put. */
   readonly initialFocus?: React.ComponentProps<typeof UiSdkPopoverContent>['initialFocus'];
   /** Where focus goes on close while it is inside: the trigger by default. */
   readonly finalFocus?: React.ComponentProps<typeof UiSdkPopoverContent>['finalFocus'];
+  /**
+   * `reader` paints the dark stage tier (§7.6): stage glass, stage ink and the fixed stage popup
+   * hairline and shadow, never the app theme. Reader popovers only.
+   */
+  readonly tone?: 'default' | 'reader';
 }
 
 /**
@@ -121,8 +130,10 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
       sideOffset = 4,
       alignOffset,
       collisionPadding = 8,
+      anchor,
       initialFocus,
       finalFocus,
+      tone = 'default',
       className,
       children,
       ...props
@@ -130,6 +141,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
     ref,
   ) => {
     const parent = useGlassLevel();
+    const reader = tone === 'reader';
     const glass = parent === null || !GLASS_IMAGERY_TIERS.includes(parent);
     return (
       <UiSdkPopoverContent
@@ -140,11 +152,17 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
         sideOffset={sideOffset}
         collisionPadding={collisionPadding}
         {...(alignOffset !== undefined ? { alignOffset } : {})}
+        {...(anchor !== undefined ? { anchor } : {})}
         {...(initialFocus !== undefined ? { initialFocus } : {})}
         {...(finalFocus !== undefined ? { finalFocus } : {})}
-        data-surface={glass ? 'glass' : 'solid'}
-        className={cn(PANEL, POPUP_PRESENCE, !glass && 'rounded-glass bg-popover', className)}
-        {...(glass
+        data-surface={reader ? 'stage' : glass ? 'glass' : 'solid'}
+        className={cn(
+          reader ? cn(READER_PANEL, 'rounded-stage-sheet') : PANEL,
+          POPUP_PRESENCE,
+          !reader && !glass && 'rounded-glass bg-popover',
+          className,
+        )}
+        {...(glass && !reader
           ? {
               // One element carries the presence and the blur: an animated ancestor would make the
               // blur sample only its own (empty) layer for the length of the entry.
@@ -161,16 +179,20 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
 );
 PopoverContent.displayName = 'PopoverContent';
 
-/** Names the popover: a level 2 heading in `type-heading`. */
-const PopoverTitle = React.forwardRef<HTMLHeadingElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
-    <UiSdkPopoverTitle
-      ref={ref}
-      {...definedProps(props)}
-      className={cn('type-heading text-foreground', className)}
-    />
-  ),
-);
+/** Names the popover: a level 2 heading in `type-heading`, or the stage title in reader tone. */
+const PopoverTitle = React.forwardRef<
+  HTMLHeadingElement,
+  React.HTMLAttributes<HTMLHeadingElement> & { readonly tone?: 'default' | 'reader' }
+>(({ className, tone = 'default', ...props }, ref) => (
+  <UiSdkPopoverTitle
+    ref={ref}
+    {...definedProps(props)}
+    className={cn(
+      tone === 'reader' ? 'type-stage-title text-stage-foreground' : 'type-heading text-foreground',
+      className,
+    )}
+  />
+));
 PopoverTitle.displayName = 'PopoverTitle';
 
 /** Describes the popover; screen readers read it with the name. */

@@ -10069,7 +10069,12 @@ msgstr "Esta imagem usa um formato que este dispositivo não pode exibir."
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.loadFailed"
-msgstr "Não foi possível carregar a página {pageNumber}"
+msgstr "A página {pageNumber} não carregou"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "Não foi possível carregar a imagem da página. Tente novamente."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10283,6 +10288,11 @@ msgstr "Você está em dia"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "CAPÍTULO {chapterNumber} CONCLUÍDO"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "Você chegou ao último capítulo disponível."
 
@@ -10290,6 +10300,26 @@ msgstr "Você chegou ao último capítulo disponível."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "Marcar como lido e fechar"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "A seguir"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 página · lido"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} páginas · lido"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "Ler cap. {chapterNumber}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

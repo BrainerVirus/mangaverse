@@ -34,4 +34,12 @@ export interface ReaderPageData {
   readonly autoStripDecision?: 'strip';
   readonly previousChapterId?: ChapterId | undefined;
   readonly nextChapterId?: ChapterId | undefined;
+  /** The next chapter's display title and page count, for the end-of-chapter card. */
+  readonly nextChapter?:
+    | {
+        readonly id: ChapterId;
+        readonly title: string;
+        readonly pageCount: number;
+      }
+    | undefined;
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { withLabelDefaults } from './label-defaults.js';
 import { TriangleAlert } from 'lucide-react';
-import { cn } from '@app/design-system';
+import { cn, PanelSketch } from '@app/design-system';
 import type { ChapterId, MangaId, ProviderId } from '@app/shared';
 
 import {
@@ -146,8 +146,9 @@ export function CachedPageImage({
 
 /**
  * A page that did not load (§7.6): the stage's own dark panel in the page's place, never the app
- * theme. A torn top edge and a warning glyph, the one-line reason, then Retry (white fill), Skip
- * page (outlined) and Back (text), each a 44px target.
+ * theme. A torn-panel halftone sketch (the same page sketch the loading placeholder draws) with a
+ * warning glyph, the 15/600 title, the one-line reason, then Retry (white fill), Skip page
+ * (outlined) and Back (text), each a 44px target with 8px gaps.
  */
 function FailedPage({
   pageIndex,
@@ -181,14 +182,20 @@ function FailedPage({
       onPointerUp={(event) => event.stopPropagation()}
     >
       <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-control border border-stage-foreground/10 bg-black px-5 py-6 text-center">
-        <span aria-hidden="true" className="h-0.5 w-12 rounded-badge bg-stage-foreground/30" />
-        <TriangleAlert className="size-6 text-stage-foreground" aria-hidden="true" />
-        <p className="text-base font-semibold">{title}</p>
-        {format ? (
-          <p className="type-meta text-stage-muted-foreground">
-            {copy.formatFailure(failure.code)}
-          </p>
-        ) : null}
+        <span
+          aria-hidden="true"
+          data-testid="reader-failed-page-art"
+          className="relative block h-20 w-14 overflow-hidden rounded-control border border-stage-foreground/15 bg-stage-foreground/5"
+        >
+          <PanelSketch seed={`failed-page:${pageIndex}`} width={56} height={80} animate={false} />
+          <span className="absolute inset-0 grid place-items-center bg-black/55">
+            <TriangleAlert className="size-6 text-stage-foreground" aria-hidden="true" />
+          </span>
+        </span>
+        <p className="type-stage-chrome-title text-stage-foreground">{title}</p>
+        <p className="type-meta text-stage-muted-foreground">
+          {format ? copy.formatFailure(failure.code) : copy.loadFailedReason}
+        </p>
         <div className="flex w-full flex-wrap justify-center gap-2">
           {format ? null : (
             <button type="button" className={READER_STAGE_FILLED_BUTTON_CLASS} onClick={retry}>

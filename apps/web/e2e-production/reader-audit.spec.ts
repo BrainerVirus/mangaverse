@@ -163,7 +163,7 @@ test('failed mounted pages have Retry/Skip/Back and recover without a remount', 
   await openReader(page, false);
   const error = page
     .getByRole('alert')
-    .filter({ has: page.getByText('Could not load page 1', { exact: true }) });
+    .filter({ has: page.getByText("Page 1 didn't load", { exact: true }) });
   await expect(error).toBeVisible();
   await expect(error.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
   await expect(error.getByRole('button', { name: 'Skip page' })).toBeVisible();
@@ -182,7 +182,7 @@ test('failed mounted pages have Retry/Skip/Back and recover without a remount', 
   await showReaderControls(page);
   await error.getByRole('button', { name: 'Skip page' }).click();
   await expect(page.getByText('2 / 37')).toBeVisible();
-  await expect(page.getByRole('alert').filter({ hasText: 'Could not load page 2' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: "Page 2 didn't load" })).toBeVisible();
   await page.getByRole('button', { name: 'Previous page', exact: true }).click();
   await expect(page.getByText('1 / 37')).toBeVisible();
 
@@ -216,6 +216,12 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(feed) }),
   );
 
+  // Hydrate the next chapter once so the end-of-chapter card derives its real page count (37).
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 2 - The next chapter/ }).click();
+  await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+  await waitForPingQuiet(page);
+
   await openReader(page);
   const nextPage = async () => {
     await page.getByRole('button', { name: 'More reader controls' }).click();
@@ -230,10 +236,13 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await page.keyboard.press('End');
   await expect(page.getByText('37 / 37')).toBeVisible();
   await nextPage();
-  const transition = page.getByRole('dialog');
-  await expect(transition.getByRole('heading', { name: 'Chapter complete' })).toBeVisible();
+  const endCard = page.getByTestId('reader-chapter-end');
+  await expect(endCard).toBeVisible();
+  await expect(endCard.getByText('CHAPTER 1 COMPLETE')).toBeVisible();
+  await expect(endCard.getByRole('heading', { name: 'Ch. 2 - The next chapter' })).toBeVisible();
+  await expect(endCard.getByText('37 pages · read')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('chapter-transition.png') });
-  await transition.getByRole('button', { name: 'Read next chapter' }).click();
+  await endCard.getByRole('button', { name: 'Read Ch. 2' }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   // On phones the chrome is the two bottom rows (§7.6): no title pill. The phone
   // counter back at page 1 and the now-enabled Previous chapter button prove the
@@ -248,22 +257,20 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await page.keyboard.press('End');
   await expect(page.getByText('37 / 37')).toBeVisible();
   await nextPage();
-  await expect(page.getByRole('dialog')).toContainText('You reached the last available chapter.');
-  await expect(
-    page.getByRole('dialog').getByRole('button', { name: 'Read next chapter' }),
-  ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Back to chapter' }).click();
-  await expect(transition).toBeHidden();
+  await expect(endCard).toContainText('You reached the last available chapter.');
+  await expect(endCard.getByRole('button', { name: /^Read (next chapter|Ch\.)/ })).toHaveCount(0);
+  await endCard.getByRole('button', { name: 'Back to chapter' }).click();
+  await expect(endCard).toBeHidden();
 
-  // The transition is also the previous-chapter path once a chapter is open.
-  await nextPage();
-  await expect(transition.getByRole('heading', { name: 'Chapter complete' })).toBeVisible();
-  await transition.getByRole('button', { name: 'Previous chapter' }).click();
+  // The chrome's Previous chapter still navigates back once a chapter is open.
+  const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+  await showReaderControls(page);
+  await toolbar.getByRole('button', { name: 'Previous chapter' }).click();
   await expect(page.getByText('37 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
   // The phone return path is the Chapters control (the pill is desktop/tablet).
-  await page.getByRole('button', { name: 'Chapters' }).click();
+  await toolbar.getByRole('button', { name: 'Chapters' }).click();
   await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`));
 });
 

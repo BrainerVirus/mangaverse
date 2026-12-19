@@ -122,20 +122,26 @@ describe('ReaderChrome', () => {
       expect(glass).toHaveLength(1);
       expect(glass[0]).toHaveAttribute('data-glass-tier', 'stage');
       expect(glass[0]).toHaveAttribute('aria-hidden', 'true');
-      // The plate bleeds 4px past its row so a hover fill never touches its rounded edge.
-      expect(glass[0]).toHaveClass('rounded-glass', 'absolute', '-inset-1');
       // The plate is a backdrop beside the controls, never their ancestor.
       for (const button of plate.querySelectorAll('button')) {
         expect(button.closest('[data-glass-tier]')).toBeNull();
       }
     }
+    // Both plates bleed 4px past their row so a hover fill never touches their rounded edge; the
+    // top plate starts at its row's outer top edge (the book's 12px top offset).
+    const topGlass = top.querySelector('[data-glass-tier]');
+    const bottomGlass = bottom.querySelector('[data-glass-tier]');
+    expect(topGlass).toHaveClass('rounded-glass', 'absolute', 'top-0', '-inset-x-1', '-bottom-1');
+    expect(bottomGlass).toHaveClass('rounded-glass', 'absolute', '-inset-1');
     // The top row (title, view toggle, settings...) sits on the top plate, the rail row on the
     // bottom plate; no horizontal hairline joins them (only the vertical one inside the top row).
     expect(top.querySelector('[data-reader-chrome-row="top"]')).not.toBeNull();
     expect(top.querySelector('[data-reader-chrome-row="rail"]')).toBeNull();
     expect(bottom.querySelector('[data-reader-chrome-row="rail"]')).not.toBeNull();
     expect(bottom.querySelector('[data-reader-chrome-row="top"]')).toBeNull();
-    expect(container.querySelectorAll('hr.bg-glass-edge')).toHaveLength(1);
+    const divider = container.querySelector('hr');
+    expect(divider).not.toBeNull();
+    expect(divider).toHaveClass('bg-stage-foreground/18');
     // The toolbar passes pointers through the stage; only the plates take them.
     expect(toolbar).toHaveClass('md:pointer-events-none');
     // No gradient band, no trough, no morphing highlight.

@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  ChevronRight,
   Expand,
   Info,
   MoveHorizontal,
@@ -845,52 +846,66 @@ export function ReaderDiagnosticsPanel({
   ];
 
   return (
-    <section
-      aria-label={copy.diagnosticsTitle}
-      data-testid="reader-diagnostics"
-      className="flex flex-col gap-3"
-    >
-      <div>
-        <p className="text-sm font-medium text-stage-foreground">{copy.diagnosticsTitle}</p>
-        <p className="text-sm text-stage-muted-foreground">{copy.diagnosticsDescription}</p>
-      </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-2">
-            <dt className="text-stage-muted-foreground">{label}</dt>
-            <dd className="tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {diagnostics.events.length > 0 ? (
-        <ol
-          className="scroll-fade-y max-h-40 flex flex-col gap-1 overflow-y-auto text-xs"
-          aria-label={copy.recentEvents}
+    <section aria-label={copy.diagnosticsTitle}>
+      <details
+        data-testid="reader-diagnostics"
+        className="group border-t border-stage-foreground/10 pt-1 open:pb-1"
+      >
+        <summary
+          data-testid="reader-diagnostics-toggle"
+          className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-control px-1 text-stage-foreground outline-none hover:bg-stage-tile focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black/90 [&::-webkit-details-marker]:hidden"
         >
-          {diagnostics.events.slice(0, 6).map((event) => (
-            <li key={event.id} className="flex justify-between gap-2">
-              <span>
-                {event.kind === 'page'
-                  ? copy.pageEvent(event.pageIndex === undefined ? undefined : event.pageIndex + 1)
-                  : copy.prefetchEvent(event.pages ?? 0)}
-              </span>
-              <span className="text-stage-muted-foreground tabular-nums">
-                {copy.eventStatuses[event.status]} · {event.durationMs} ms
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {onClear ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="self-start text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
-          onClick={onClear}
-        >
-          {copy.clearDiagnostics}
-        </Button>
-      ) : null}
+          <span className="type-stage-heading text-stage-muted-foreground">
+            {copy.diagnosticsTitle}
+          </span>
+          <ChevronRight
+            aria-hidden="true"
+            className="size-4 shrink-0 text-stage-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none"
+          />
+        </summary>
+        <div className="flex flex-col gap-3 pt-2">
+          <p className="type-meta text-stage-muted-foreground">{copy.diagnosticsDescription}</p>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+            {rows.map(([label, value]) => (
+              <div key={label} className="flex items-baseline justify-between gap-2">
+                <dt className="text-stage-muted-foreground">{label}</dt>
+                <dd className="tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {diagnostics.events.length > 0 ? (
+            <ol
+              className="scroll-fade-y max-h-40 flex flex-col gap-1 overflow-y-auto text-xs"
+              aria-label={copy.recentEvents}
+            >
+              {diagnostics.events.slice(0, 6).map((event) => (
+                <li key={event.id} className="flex justify-between gap-2">
+                  <span>
+                    {event.kind === 'page'
+                      ? copy.pageEvent(
+                          event.pageIndex === undefined ? undefined : event.pageIndex + 1,
+                        )
+                      : copy.prefetchEvent(event.pages ?? 0)}
+                  </span>
+                  <span className="text-stage-muted-foreground tabular-nums">
+                    {copy.eventStatuses[event.status]} · {event.durationMs} ms
+                  </span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          {onClear ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+              onClick={onClear}
+            >
+              {copy.clearDiagnostics}
+            </Button>
+          ) : null}
+        </div>
+      </details>
     </section>
   );
 }

@@ -143,16 +143,29 @@ describe('ReaderOverlays (Split Plates)', () => {
     expect(dialog.className + dialog.innerHTML).not.toMatch(/bg-primary|border-ink|bg-background/);
   });
 
-  it('Given the end of a chapter with a next one, Then a white primary leads two outlined actions', () => {
+  it('Given the end of a chapter with a next one, Then the card shows the eyebrow, next title, meta, a white primary and two outlined actions', () => {
     render(
       overlays({
         chapterEndOpen: true,
         onNextChapter: () => {},
         onMarkRead: () => {},
+        nextChapter: { title: 'Ch. 13 - The Next Door', pageCount: 37 },
       }),
     );
-    const dialog = screen.getByRole('dialog', { name: 'Chapter complete' });
-    expect(within(dialog).getByRole('button', { name: 'Read next chapter' })).toHaveClass(
+    const dialog = screen.getByRole('dialog', { name: 'Ch. 13 - The Next Door' });
+    expect(within(dialog).getByTestId('reader-end-eyebrow')).toHaveTextContent(
+      'CHAPTER 12 COMPLETE',
+    );
+    expect(within(dialog).getByTestId('reader-end-eyebrow')).toHaveClass('type-stage-heading');
+    expect(within(dialog).getByTestId('reader-next-chapter-title')).toHaveTextContent(
+      'Ch. 13 - The Next Door',
+    );
+    expect(within(dialog).getByTestId('reader-next-chapter-title').parentElement).toHaveClass(
+      'type-stage-title',
+    );
+    expect(within(dialog).getByTestId('reader-next-chapter-cover')).toHaveClass('h-17', 'w-12');
+    expect(within(dialog).getByText('37 pages · read')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Read Ch. 13' })).toHaveClass(
       'bg-stage-selected',
       'h-11',
       'w-full',
@@ -160,14 +173,59 @@ describe('ReaderOverlays (Split Plates)', () => {
     for (const name of ['Back to chapter', 'Mark read & close']) {
       expect(within(dialog).getByRole('button', { name })).toHaveClass('border', 'h-11');
     }
+    // No extra Previous chapter button and no Cancel remain.
+    expect(within(dialog).queryByRole('button', { name: 'Previous chapter' })).toBeNull();
+    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
     expect(within(dialog).queryByTestId('reader-caught-up-seal')).toBeNull();
   });
 
   it('Given the end of the last chapter, Then the caught-up state shows a seal and no primary', () => {
     render(overlays({ chapterEndOpen: true }));
-    const dialog = screen.getByRole('dialog', { name: 'Chapter complete' });
+    const dialog = screen.getByRole('dialog', { name: 'You’re caught up' });
     expect(within(dialog).getByTestId('reader-caught-up-seal')).toBeInTheDocument();
     expect(within(dialog).getByText('You’re caught up')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Read next chapter' })).toBeNull();
+    expect(within(dialog).queryByTestId('reader-next-chapter-cover')).toBeNull();
+  });
+
+  it('Given the desktop chapter actions, Then View and Page tiles stay visible, progress rows are 48px, and diagnostics is collapsible', () => {
+    render(
+      overlays({
+        chapterActionsOpen: true,
+        onMarkRead: () => {},
+        onMarkPreviousRead: () => {},
+        diagnostics: {
+          pageLoads: 0,
+          pageFailures: 0,
+          cacheHits: 0,
+          cacheMisses: 0,
+          lastLoadMs: 0,
+          maxLoadMs: 0,
+          totalLoadMs: 0,
+          prefetchRuns: 0,
+          prefetchPages: 0,
+          prefetchFailures: 0,
+          prefetchedBytes: 0,
+          lastPrefetchMs: 0,
+          totalPrefetchMs: 0,
+          events: [],
+        },
+      }),
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Chapter actions' });
+    const view = within(dialog).getByRole('group', { name: 'View' });
+    expect(within(view).getByRole('button', { name: 'Single' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Next page' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Maximize' })).toBeVisible();
+    for (const name of [
+      'Mark chapter read',
+      'Mark chapter unread',
+      'Mark previous chapters read',
+    ]) {
+      expect(within(dialog).getByRole('button', { name })).toHaveClass('min-h-12');
+    }
+    const diagnostics = within(dialog).getByTestId('reader-diagnostics');
+    expect(diagnostics.tagName).toBe('DETAILS');
+    expect(within(diagnostics).getByTestId('reader-diagnostics-toggle').tagName).toBe('SUMMARY');
   });
 });

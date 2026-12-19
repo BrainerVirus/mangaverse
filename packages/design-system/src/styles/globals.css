@@ -1142,6 +1142,14 @@
   line-height: 1.2;
 }
 
+/* §7.6 — the chrome's 15/600 series title and a stage failure's title. */
+@utility type-stage-chrome-title {
+  font-family: var(--font-family-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
 @utility type-heading {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
   font-size: 18px;
@@ -2292,11 +2300,6 @@
   width: min(100%, 280px);
   margin-inline: auto;
 }
-[data-slot="status-page"][data-size="compact"]
-  [data-slot="status-page-art"]
-  [data-slot="theme-pet"] {
-  width: min(100%, 240px);
-}
 [data-slot="status-page"] [data-slot="status-page-copy"] > p {
   font-size: 1rem;
   line-height: 1.5;
@@ -2320,11 +2323,6 @@
   [data-slot="status-page-art"] [data-slot="theme-pet"] {
     width: min(100%, 340px);
   }
-  [data-slot="status-page"][data-size="compact"]
-    [data-slot="status-page-art"]
-    [data-slot="theme-pet"] {
-    width: min(100%, 240px);
-  }
   [data-slot="status-page-actions"] {
     flex-flow: row wrap;
     justify-content: center;
@@ -2342,11 +2340,6 @@
   }
   [data-slot="status-page-art"] [data-slot="theme-pet"] {
     width: min(100%, 380px);
-  }
-  [data-slot="status-page"][data-size="compact"]
-    [data-slot="status-page-art"]
-    [data-slot="theme-pet"] {
-    width: min(100%, 240px);
   }
 }
 
@@ -2646,7 +2639,8 @@
    past that) with a rounded top. The background swatches paint the reader's fixed stage
    colours from static CSS, so the tiles need no inline style. The stage is
    theme-independent, so these literals never follow the app theme. */
-[data-reader-settings-side="bottom"] {
+[data-reader-settings-side="bottom"],
+[data-reader-actions-side="bottom"] {
   max-height: 85svh;
 }
 

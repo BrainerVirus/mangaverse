@@ -8,8 +8,19 @@ import {
   DialogHeader,
   DialogTitle,
   GlassSurface,
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverTitle,
+  Sheet,
+  SheetBody,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
 } from '@app/design-system';
 import {
+  BookOpen,
   Check,
   CheckCheck,
   CircleDashed,
@@ -20,7 +31,9 @@ import {
   Rows3,
   SkipBack,
   SkipForward,
+  X,
 } from 'lucide-react';
+import { chapterNumberValue } from '../ui/reading-label.js';
 import {
   READER_STAGE_BUTTON_CLASS,
   READER_STAGE_FILLED_BUTTON_CLASS,
@@ -71,6 +84,14 @@ export interface ReaderOverlaysLabels
   readonly markReadAndClose: string;
   readonly backToChapter: string;
   readonly readNextChapter: string;
+  /** The end-of-chapter eyebrow, e.g. "CHAPTER 12 COMPLETE". */
+  readonly chapterCompleteEyebrow: (chapterNumber: string) => string;
+  /** The next-chapter primary label, e.g. "Read Ch. 13". */
+  readonly readChapterNumber: (chapterNumber: string) => string;
+  /** The next chapter's page-count meta, e.g. "37 pages · read". */
+  readonly pagesRead: (pageCount: number) => string;
+  /** The next chapter meta when its page count is not stored on this device yet. */
+  readonly nextUp: string;
 }
 
 export const DEFAULT_READER_OVERLAYS_LABELS: ReaderOverlaysLabels = {
@@ -92,6 +113,10 @@ export const DEFAULT_READER_OVERLAYS_LABELS: ReaderOverlaysLabels = {
   markReadAndClose: 'Mark read & close',
   backToChapter: 'Back to chapter',
   readNextChapter: 'Read next chapter',
+  chapterCompleteEyebrow: (chapterNumber) => `CHAPTER ${chapterNumber} COMPLETE`,
+  readChapterNumber: (chapterNumber) => `Read Ch. ${chapterNumber}`,
+  pagesRead: (pageCount) => `${pageCount} ${pageCount === 1 ? 'page' : 'pages'} · read`,
+  nextUp: 'Next up',
 };
 
 export interface ReaderOverlaysProps {
@@ -135,6 +160,14 @@ export interface ReaderOverlaysProps {
   readonly onChapterActionsOpenChange: (open: boolean) => void;
   readonly onNextChapter: (() => void) | undefined;
   readonly onPreviousChapter: (() => void) | undefined;
+  /** The next chapter's title and page count, for the end-of-chapter card. */
+  readonly nextChapter?:
+    | {
+        readonly id?: string | undefined;
+        readonly title: string;
+        readonly pageCount: number;
+      }
+    | undefined;
   readonly onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
   readonly onMarkPreviousRead: (() => void | Promise<void>) | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
@@ -180,6 +213,7 @@ export function ReaderOverlays({
   onChapterActionsOpenChange,
   onNextChapter,
   onPreviousChapter,
+  nextChapter,
   onMarkRead,
   onMarkPreviousRead,
   labels,
@@ -243,6 +277,7 @@ export function ReaderOverlays({
       <ReaderStatus status={status} reservePhoneChrome={visible && phoneLayout} />
       <ChapterActions
         open={chapterActionsOpen}
+        phoneLayout={phoneLayout}
         trigger={chapterActionsButtonRef}
         onOpenChange={onChapterActionsOpenChange}
         onMarkRead={onMarkRead}
@@ -271,9 +306,10 @@ export function ReaderOverlays({
       <HiddenReaderExit visible={visible && !phoneLayout} onClose={onClose} labels={copy} />
       {chapterEndOpen ? (
         <ChapterTransition
+          chapterTitle={chapterTitle}
+          nextChapter={nextChapter}
           onOpenChange={onChapterEndOpenChange}
           onNextChapter={onNextChapter}
-          onPreviousChapter={onPreviousChapter}
           onClose={onClose}
           onMarkRead={onMarkRead}
           labels={copy}
@@ -328,7 +364,7 @@ function CompactReaderActions({
     action?.();
   };
   return (
-    <div className="flex flex-col gap-4 md:hidden">
+    <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-2">
         {/* The group carries the same name; the visible caption is for sighted readers. */}
         <StageSectionHeading>{copy.view}</StageSectionHeading>
@@ -458,6 +494,7 @@ const STAGE_ROW =
 
 function ChapterActions({
   open,
+  phoneLayout,
   trigger,
   onOpenChange,
   onMarkRead,
@@ -468,6 +505,7 @@ function ChapterActions({
   labels: copy,
 }: {
   open: boolean;
+  phoneLayout: boolean;
   trigger: RefObject<HTMLButtonElement | null>;
   onOpenChange: (open: boolean) => void;
   onMarkRead?: ((completed: boolean) => void | Promise<void>) | undefined;
@@ -482,110 +520,206 @@ function ChapterActions({
     onOpenChange(false);
   };
   const hasProgress = onMarkRead !== undefined || onMarkPreviousRead !== undefined;
+  const body = (
+    <>
+      {compactControls}
+      {hasProgress ? (
+        <section className="flex flex-col gap-1">
+          <StageSectionHeading>{copy.progressGroup}</StageSectionHeading>
+          {onMarkRead ? (
+            <>
+              <button type="button" className={STAGE_ROW} onClick={done(() => onMarkRead(true))}>
+                <CheckCheck aria-hidden="true" />
+                {copy.markChapterRead}
+              </button>
+              <button type="button" className={STAGE_ROW} onClick={done(() => onMarkRead(false))}>
+                <CircleDashed aria-hidden="true" />
+                {copy.markChapterUnread}
+              </button>
+            </>
+          ) : null}
+          {onMarkPreviousRead ? (
+            <button type="button" className={STAGE_ROW} onClick={done(onMarkPreviousRead)}>
+              <ListChecks aria-hidden="true" />
+              {copy.markPreviousChaptersRead}
+            </button>
+          ) : null}
+        </section>
+      ) : null}
+      {diagnostics ? (
+        <ReaderDiagnosticsPanel
+          diagnostics={diagnostics}
+          onClear={onClearDiagnostics}
+          labels={copy}
+        />
+      ) : null}
+    </>
+  );
+  if (phoneLayout) {
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="bottom"
+          layout="fixed"
+          surface="reader"
+          aria-label={copy.chapterActionsTitle}
+          closeLabel={copy.close}
+          data-reader-actions-side="bottom"
+          data-testid="reader-chapter-actions"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            trigger.current?.focus();
+          }}
+        >
+          <div
+            aria-hidden="true"
+            className="mx-auto mt-2 mb-0.5 h-1.5 w-10 shrink-0 rounded-badge bg-stage-foreground/35"
+          />
+          <SheetHeader>
+            <div className="flex items-center justify-between gap-2">
+              <SheetTitle>{copy.chapterActionsTitle}</SheetTitle>
+              <SheetClose label={copy.close} className="-me-3" />
+            </div>
+          </SheetHeader>
+          <SheetBody>
+            <div className="flex flex-col gap-4 py-3.5">{body}</div>
+          </SheetBody>
+        </SheetContent>
+      </Sheet>
+    );
+  }
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent tone="reader" size="sm" finalFocus={trigger} closeLabel={copy.close}>
-        <DialogHeader>
-          <DialogTitle>{copy.chapterActionsTitle}</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {compactControls}
-          {hasProgress ? (
-            <section className="flex flex-col gap-1">
-              <StageSectionHeading>{copy.progressGroup}</StageSectionHeading>
-              {onMarkRead ? (
-                <>
-                  <button
-                    type="button"
-                    className={STAGE_ROW}
-                    onClick={done(() => onMarkRead(true))}
-                  >
-                    <CheckCheck aria-hidden="true" />
-                    {copy.markChapterRead}
-                  </button>
-                  <button
-                    type="button"
-                    className={STAGE_ROW}
-                    onClick={done(() => onMarkRead(false))}
-                  >
-                    <CircleDashed aria-hidden="true" />
-                    {copy.markChapterUnread}
-                  </button>
-                </>
-              ) : null}
-              {onMarkPreviousRead ? (
-                <button type="button" className={STAGE_ROW} onClick={done(onMarkPreviousRead)}>
-                  <ListChecks aria-hidden="true" />
-                  {copy.markPreviousChaptersRead}
-                </button>
-              ) : null}
-            </section>
-          ) : null}
-          {diagnostics ? (
-            <ReaderDiagnosticsPanel
-              diagnostics={diagnostics}
-              onClear={onClearDiagnostics}
-              labels={copy}
-            />
-          ) : null}
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverContent
+        tone="reader"
+        side="bottom"
+        align="end"
+        sideOffset={8}
+        {...(trigger.current !== null ? { anchor: trigger.current } : {})}
+        finalFocus={() => trigger.current}
+        aria-label={copy.chapterActionsTitle}
+        className="w-95 max-w-none"
+        data-testid="reader-chapter-actions"
+      >
+        <div className="flex max-h-120 flex-col gap-4 overflow-y-auto overscroll-contain">
+          <div className="flex items-center justify-between gap-2">
+            <PopoverTitle tone="reader">{copy.chapterActionsTitle}</PopoverTitle>
+            <PopoverClose asChild>
+              <button
+                type="button"
+                aria-label={copy.close}
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-control text-stage-foreground outline-none transition-colors hover:bg-stage-tile focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black/90"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </PopoverClose>
+          </div>
+          {body}
         </div>
-      </DialogContent>
-    </Dialog>
+      </PopoverContent>
+    </Popover>
   );
 }
 
 function ChapterTransition({
+  chapterTitle,
+  nextChapter,
   onOpenChange,
   onNextChapter,
-  onPreviousChapter,
   onClose,
   onMarkRead,
   labels: copy,
 }: {
+  chapterTitle: string;
+  nextChapter:
+    | {
+        readonly id?: string | undefined;
+        readonly title: string;
+        readonly pageCount: number;
+      }
+    | undefined;
   onOpenChange: (open: boolean) => void;
   onNextChapter: (() => void) | undefined;
-  onPreviousChapter: (() => void) | undefined;
   onClose: (() => void) | undefined;
   onMarkRead: ((completed: boolean) => void | Promise<void>) | undefined;
   labels: ReaderOverlaysLabels;
 }) {
+  const currentNumber = chapterNumberValue(chapterTitle);
+  const nextNumber = chapterNumberValue(nextChapter?.title);
+  const eyebrow =
+    currentNumber === undefined ? copy.chapterComplete : copy.chapterCompleteEyebrow(currentNumber);
+  const hasNext = onNextChapter !== undefined;
+  const primaryLabel =
+    nextNumber === undefined ? copy.readNextChapter : copy.readChapterNumber(nextNumber);
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent tone="reader" size="sm" closeLabel={copy.close}>
-        <DialogHeader className="items-center text-center sm:text-center">
-          {onNextChapter ? null : (
-            <span
-              aria-hidden="true"
-              data-testid="reader-caught-up-seal"
-              className="mx-auto flex size-14 -rotate-6 items-center justify-center rounded-full border-2 border-stage-foreground/60 text-stage-foreground"
-            >
-              <Check className="size-7" />
-            </span>
-          )}
-          <DialogTitle>{copy.chapterComplete}</DialogTitle>
-          {onNextChapter ? (
-            <DialogDescription>{copy.readyForNextChapter}</DialogDescription>
+      <DialogContent
+        tone="reader"
+        size="sm"
+        closeLabel={copy.close}
+        data-testid="reader-chapter-end"
+      >
+        <DialogHeader className="items-start text-start sm:text-left">
+          <p
+            data-testid="reader-end-eyebrow"
+            className="type-stage-heading text-stage-muted-foreground"
+          >
+            {eyebrow}
+          </p>
+          {hasNext ? (
+            nextChapter === undefined ? (
+              <DialogTitle>{copy.readyForNextChapter}</DialogTitle>
+            ) : (
+              <DialogTitle>
+                <span data-testid="reader-next-chapter-title">{nextChapter.title}</span>
+              </DialogTitle>
+            )
           ) : (
             <>
-              <p className="text-lg font-semibold text-stage-foreground">{copy.caughtUp}</p>
+              <span
+                aria-hidden="true"
+                data-testid="reader-caught-up-seal"
+                className="mt-1 flex size-14 -rotate-6 items-center justify-center rounded-full border-2 border-stage-foreground/60 text-stage-foreground"
+              >
+                <Check className="size-7" />
+              </span>
+              <DialogTitle>{copy.caughtUp}</DialogTitle>
               <DialogDescription>{copy.lastAvailableChapter}</DialogDescription>
             </>
           )}
         </DialogHeader>
+        {hasNext && nextChapter !== undefined ? (
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              data-testid="reader-next-chapter-cover"
+              className="flex h-17 w-12 shrink-0 items-center justify-center rounded-control border border-stage-foreground/15 bg-stage-tile text-stage-muted-foreground"
+            >
+              <BookOpen className="size-5" />
+            </span>
+            <p className="type-meta text-stage-muted-foreground">
+              {nextChapter.pageCount > 0 ? copy.pagesRead(nextChapter.pageCount) : copy.nextUp}
+            </p>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-2">
-          {onNextChapter ? (
+          {hasNext ? (
             <button
               type="button"
               className={cn(READER_STAGE_FILLED_BUTTON_CLASS, 'w-full')}
               onClick={onNextChapter}
             >
-              {copy.readNextChapter}
+              {primaryLabel}
             </button>
           ) : null}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              className={cn(READER_STAGE_OUTLINE_BUTTON_CLASS, 'w-full')}
+              className={cn(
+                READER_STAGE_OUTLINE_BUTTON_CLASS,
+                'w-full',
+                !onMarkRead && 'col-span-2',
+              )}
               onClick={() => onOpenChange(false)}
             >
               {copy.backToChapter}
@@ -603,19 +737,13 @@ function ChapterTransition({
               </button>
             ) : null}
           </div>
-          {onPreviousChapter ? (
-            <button
-              type="button"
-              className={cn(READER_STAGE_OUTLINE_BUTTON_CLASS, 'w-full')}
-              onClick={onPreviousChapter}
-            >
-              {copy.previousChapter}
-            </button>
-          ) : null}
           {onClose ? (
             <button
               type="button"
-              className={cn(READER_STAGE_BUTTON_CLASS, 'w-full text-stage-muted-foreground')}
+              className={cn(
+                READER_STAGE_BUTTON_CLASS,
+                'w-full text-stage-muted-foreground underline underline-offset-4',
+              )}
               onClick={onClose}
             >
               {copy.closeReader}

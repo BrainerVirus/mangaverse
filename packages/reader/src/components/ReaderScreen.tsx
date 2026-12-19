@@ -9,7 +9,9 @@ import {
 } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import { EmptyState, ErrorState, GlassSurface, useStateReducer } from '@app/design-system';
+import { TriangleAlert } from 'lucide-react';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
+import { READER_STAGE_FILLED_BUTTON_CLASS } from '../ui/stage-button.js';
 import { useReducedMotion } from '@app/design-system/motion';
 import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
@@ -261,10 +263,10 @@ function readerGateView({
           onClose={onClose}
           labels={labels}
         >
-          <ErrorState
+          <ReaderChapterErrorAlert
             title={labels.errorLoadTitle}
             message={labels.errorHydrationMessage}
-            labels={{ retry: labels.retry }}
+            retryLabel={labels.retry}
             {...retryProps(onRetry)}
           />
         </ReaderHydrationErrorStage>
@@ -748,6 +750,7 @@ function ReaderReadyView({
         onChapterActionsOpenChange={setChapterActionsOpen}
         onNextChapter={onNextChapter}
         onPreviousChapter={onPreviousChapter}
+        nextChapter={data.nextChapter}
         onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
         onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
         labels={copy}
@@ -970,6 +973,42 @@ function ReaderHydrationErrorStage({
       />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12">
         {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A chapter-level failure on the stage (§7.6): the stage's own dark panel, never the app theme.
+ * The warning glyph aligns with the first title line; Retry is the white stage primary.
+ */
+function ReaderChapterErrorAlert({
+  title,
+  message,
+  retryLabel,
+  onRetry,
+}: {
+  readonly title: string;
+  readonly message: string;
+  readonly retryLabel: string;
+  readonly onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="dark flex w-full max-w-sm items-start gap-3 rounded-control border border-stage-foreground/10 bg-black px-5 py-4 text-start text-stage-foreground"
+    >
+      <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-stage-foreground" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="type-stage-chrome-title text-stage-foreground">{title}</p>
+        <p className="type-meta text-stage-muted-foreground">{message}</p>
+        {onRetry === undefined ? null : (
+          <div className="mt-3">
+            <button type="button" className={READER_STAGE_FILLED_BUTTON_CLASS} onClick={onRetry}>
+              {retryLabel}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

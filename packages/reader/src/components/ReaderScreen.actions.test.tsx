@@ -320,12 +320,12 @@ describe('ReaderScreen chapter end', () => {
     pressKey('End');
     expect(shownPage(container)).toBe('5');
     pressKey('ArrowRight');
-    expect(dialogText()).toContain('Chapter complete');
+    expect(dialogText()).toContain('CHAPTER 1 COMPLETE');
 
     act(() => buttonNamed(document, 'Back to chapter').click());
     expect(hasDialog()).toBe(false);
     act(() => buttonNamed(document, 'Next page').click());
-    expect(dialogText()).toContain('Chapter complete');
+    expect(dialogText()).toContain('CHAPTER 1 COMPLETE');
     cleanup(root, container);
   });
 
@@ -408,7 +408,7 @@ describe('ReaderScreen strip next-chapter threshold', () => {
   }
 
   const chapterCompleteShown = () =>
-    dialogs().some((dialog) => dialog.textContent?.includes('Chapter complete'));
+    dialogs().some((dialog) => dialog.textContent?.includes('CHAPTER 1 COMPLETE'));
 
   it('Given the transition screen on, When the strip scrolls past the threshold, Then the chapter transition opens', async () => {
     const { root, container, strip } = renderStrip();
