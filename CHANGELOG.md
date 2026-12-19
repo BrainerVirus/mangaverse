@@ -3,9 +3,11 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [SemVer](https://semver.org/). The desktop app's version is the `version` in
-`apps/desktop/package.json`, and a release tag must equal it (`v0.0.3`).
+`apps/desktop/package.json`, and a release tag must equal it (`v0.1.0`).
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-19
 
 ### Changed
 
