@@ -40,6 +40,7 @@ export const Route = createLazyFileRoute('/onboarding')({
   component: OnboardingRoute,
 });
 
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-route-controller (ledger mxttceiv-39344620f6bc): the route owns the onboarding row query, settings queries, recipe dialog hook, durable mutations and the render-time Navigate target.
 function OnboardingRoute() {
   const queryClient = useQueryClient();
   const db = useLocalDb();
