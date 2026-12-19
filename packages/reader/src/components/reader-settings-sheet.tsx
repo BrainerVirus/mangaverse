@@ -435,6 +435,7 @@ export function ReaderSettingsSheet({
         aria-label={copy.settingsTitle}
         closeLabel={copy.close}
         surface="reader"
+        initialFocus='[data-slot="segmented-control-item"][data-checked]'
         data-reader-settings-side={side}
         {...(phoneLayout ? {} : { className: 'max-w-md' })}
         onCloseAutoFocus={(event) => {

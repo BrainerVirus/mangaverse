@@ -395,5 +395,6 @@ test('Given Spanish, When the reader opens, Then the chrome, shortcuts help and 
   await expect(sheet.getByRole('heading', { name: 'Lectura' })).toBeVisible();
   await expect(sheet.getByText('Modo de lectura')).toBeVisible();
   await expect(sheet.getByRole('radio', { name: 'De derecha a izquierda' })).toBeVisible();
-  await expect(sheet.getByRole('button', { name: /Atajos de teclado/ })).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: 'Teclado' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /Todos los atajos/ })).toBeVisible();
 });

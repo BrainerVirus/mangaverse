@@ -34,6 +34,13 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
   const chapterUrl = page.url();
 
   const quick = await openQuickSettings(page);
+  // The auto strip disables Layout as one dimmed group with its reason.
+  await expect(quick.getByRole('radiogroup', { name: 'Page layout' })).toHaveCSS('opacity', '0.4');
+  await expect(
+    quick
+      .getByRole('radiogroup', { name: 'Page layout' })
+      .getByRole('radio', { name: 'Single', exact: true }),
+  ).toBeDisabled();
   await quick.getByRole('link', { name: 'More settings' }).click();
   const mode = page.getByRole('group', { name: 'Reading mode values' });
   await expect(mode).toContainText('Stored global: Auto');
@@ -55,7 +62,8 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
   const before = await body.boundingBox();
   await scoped.getByRole('radio', { name: 'All titles', exact: true }).click();
   expect(await body.boundingBox()).toEqual(before);
-  await expect(scoped.getByRole('radiogroup', { name: 'Page layout' })).toHaveCSS('opacity', '0.4');
+  // Left-to-right paged reading enables Layout again.
+  await expect(scoped.getByRole('radiogroup', { name: 'Page layout' })).toHaveCSS('opacity', '1');
   await scoped.getByRole('radio', { name: 'Right to left', exact: true }).click();
   await scoped.getByRole('link', { name: 'More settings' }).click();
   await expect(mode).toContainText('Stored global: Right to left');

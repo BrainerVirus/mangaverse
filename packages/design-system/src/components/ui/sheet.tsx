@@ -85,6 +85,8 @@ interface BehaviorSheetCloseAutoFocusEvent {
 }
 
 interface BehaviorSheetPopupProps extends React.HTMLAttributes<HTMLDivElement> {
+  /** Where focus lands when the sheet opens; the first focusable element by default. */
+  readonly initialFocus?: string | (() => HTMLElement | null | undefined) | undefined;
   /** Radix's close-focus hook. Unhandled, focus returns to the opener. */
   readonly onCloseAutoFocus?: ((event: BehaviorSheetCloseAutoFocusEvent) => void) | undefined;
   /**
@@ -129,6 +131,7 @@ function closeFocusTarget(
 
 /** The sheet panel: the modal dialog, in the top layer above its backdrop. */
 function BehaviorSheetPopup({
+  initialFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
   onKeyDown,
@@ -146,6 +149,7 @@ function BehaviorSheetPopup({
 
   return (
     <UiSdkDialogContent
+      {...(initialFocus !== undefined ? { initialFocus } : {})}
       {...props}
       data-sheet-popup={popupId}
       {...(ref !== undefined ? { ref } : {})}
