@@ -1998,7 +1998,17 @@
 @keyframes pet-drop-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-sweep {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
   }
   to {
     opacity: 1;
@@ -2018,25 +2028,76 @@
     transform: none;
   }
 }
-[data-slot="theme-pet"][data-motion="play"] .il-fig {
+@keyframes pet-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-squash {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.06, 0.9);
+  }
+  60% {
+    transform: scale(0.97, 1.04);
+  }
+}
+/* Animation concepts (Settings → Theme → Status animation) drive the same role hooks on every
+   illustration style. Transform and opacity only. 1 Peek & Blink: the figure bobs, the eyes
+   blink, the balloon pops, the drops drift. 2 Panel Slide: the panels slide in one by one, the
+   burst lines sweep, the balloon and seal pop, the eyes blink once. 3 Stamp Impact: the seal
+   lands, the burst lines flash, the figure squashes, the balloon pops. */
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-fig {
   animation: pet-bob 3.2s ease-in-out infinite;
 }
-[data-slot="theme-pet"][data-motion="play"] .il-eye {
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-eye {
   animation: pet-blink 4.6s ease-in-out infinite;
 }
-[data-slot="theme-pet"][data-motion="play"] .il-balloon {
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-balloon {
   animation: pet-pop 0.36s cubic-bezier(0.34, 1.4, 0.64, 1) 0.35s both;
 }
-[data-slot="theme-pet"][data-motion="play"] .il-drop {
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-drop {
   animation: pet-drift 4.8s ease-in-out infinite;
   animation-delay: calc(var(--i, 0) * 1.3s);
 }
-[data-slot="theme-pet"][data-motion="play"] .il-panel {
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-panel {
   animation: pet-drop-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: var(--d, 0ms);
 }
-[data-slot="theme-pet"][data-motion="play"] .il-stamp {
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-lines {
+  animation: pet-sweep 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-balloon {
+  animation: pet-pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) 0.32s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-stamp {
+  animation: pet-pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) 0.4s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-eye {
+  animation: pet-blink 1.2s ease-in-out 0.6s 1;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-stamp {
   animation: pet-stamp 0.46s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-lines {
+  animation: pet-burst 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-fig {
+  animation: pet-squash 0.42s ease-out 0.5s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-balloon {
+  animation: pet-pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) 0.62s both;
 }
 [data-slot="theme-pet"][data-paused="true"] *,
 [data-slot="theme-pet"][data-motion="still"] * {
@@ -2148,6 +2209,97 @@
     [data-slot="theme-pet"] {
     width: min(100%, 240px);
   }
+}
+
+/* Alternate status styles (error pages only; a compact empty state is always the pet).
+   Broken Koma: text aligns to the start, and from 840px the art takes the left column with the
+   copy and actions in the right. Hanko-kun Seal: a smaller seal, the eyebrow as a primary badge,
+   a larger display heading and the theme's hero texture fading in behind the art. */
+[data-slot="status-page"][data-art-style="broken-koma"] {
+  align-items: flex-start;
+  text-align: start;
+  max-width: 65rem;
+}
+[data-slot="status-page"][data-art-style="broken-koma"] [data-slot="status-page-copy"] {
+  align-items: flex-start;
+}
+[data-slot="status-page"][data-art-style="broken-koma"] [data-slot="status-page-actions"] {
+  justify-content: flex-start;
+}
+[data-slot="status-page"][data-art-style="broken-koma"] [data-slot="status-page-art"] {
+  align-self: center;
+  width: min(100%, 26.25rem);
+}
+[data-slot="status-page"][data-art-style="broken-koma"]
+  [data-slot="status-page-art"]
+  [data-slot="theme-pet"] {
+  width: 100%;
+}
+@media (width >= 52.5rem) {
+  [data-slot="status-page"][data-art-style="broken-koma"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3rem;
+    row-gap: 1.125rem;
+    align-content: center;
+    align-items: start;
+    padding-top: 4rem;
+  }
+  [data-slot="status-page"][data-art-style="broken-koma"] > :not([data-slot="status-page-art"]) {
+    grid-column: 2;
+  }
+  [data-slot="status-page"][data-art-style="broken-koma"] > [data-slot="status-page-art"] {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    width: 100%;
+    max-width: none;
+  }
+}
+[data-slot="status-page"][data-art-style="hanko-kun"] {
+  position: relative;
+  isolation: isolate;
+  gap: 0.875rem;
+}
+[data-slot="status-page"][data-art-style="hanko-kun"]
+  [data-slot="status-page-art"]
+  [data-slot="theme-pet"] {
+  width: min(100%, 240px);
+}
+@media (width >= 37.5rem) {
+  [data-slot="status-page"][data-art-style="hanko-kun"]
+    [data-slot="status-page-art"]
+    [data-slot="theme-pet"] {
+    width: min(100%, 280px);
+  }
+}
+[data-slot="status-page"][data-art-style="hanko-kun"] [data-slot="status-page-eyebrow"] {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-badge);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-slot="status-page"][data-art-style="hanko-kun"] [data-slot="status-page-copy"] > h1,
+[data-slot="status-page"][data-art-style="hanko-kun"] [data-slot="status-page-copy"] > h2 {
+  font-size: clamp(2.125rem, calc(3vw + 1rem), 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.022em;
+}
+[data-slot="status-page-texture"] {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 13.75rem;
+  pointer-events: none;
+  background-image: var(--texture-hero);
+  background-size: var(--texture-hero-size);
+  opacity: 0.9;
+  /* Fade out downwards and into both sides, so the band never shows a hard edge. */
+  mask-image:
+    linear-gradient(#000, transparent),
+    linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
 }
 
 /* App navigation — Ink Spine (App navigation Option A, 2026-12-18).

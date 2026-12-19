@@ -17,6 +17,8 @@ import {
   type ReaderSettingsOverride,
   type ThemeSettings,
   isThemeAppearancePreference,
+  normalizeStatusAnimation,
+  normalizeStatusStyle,
   normalizeThemePetPreference,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
@@ -215,11 +217,15 @@ type ThemePreferenceRow = typeof themePreferences.$inferSelect;
 export function themeSettingsFromRow(row: ThemePreferenceRow): ThemeSettings {
   const appearance = isThemeAppearancePreference(row.appearance) ? row.appearance : undefined;
   const pet = normalizeThemePetPreference(row.pet);
+  const statusStyle = normalizeStatusStyle(row.statusStyle);
+  const statusAnimation = normalizeStatusAnimation(row.statusAnimation);
   return {
     themeId: row.presetId,
     dark: row.dark,
     ...(appearance !== undefined ? { appearance } : {}),
     ...(pet !== undefined ? { pet } : {}),
+    ...(statusStyle !== undefined ? { statusStyle } : {}),
+    ...(statusAnimation !== undefined ? { statusAnimation } : {}),
   };
 }
 
@@ -236,6 +242,8 @@ export async function upsertThemeSettings(
         dark: settings.dark,
         appearance: settings.appearance ?? null,
         pet: settings.pet ?? null,
+        statusStyle: settings.statusStyle ?? null,
+        statusAnimation: settings.statusAnimation ?? null,
         updatedAt: now,
       })
       .onConflictDoUpdate({
@@ -245,6 +253,8 @@ export async function upsertThemeSettings(
           dark: settings.dark,
           appearance: settings.appearance ?? null,
           pet: settings.pet ?? null,
+          statusStyle: settings.statusStyle ?? null,
+          statusAnimation: settings.statusAnimation ?? null,
           updatedAt: now,
         },
       })

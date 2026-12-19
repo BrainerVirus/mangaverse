@@ -12836,6 +12836,26 @@ msgid "status.error.title"
 msgstr "出现错误"
 
 #. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "崩溃后晕头转向的判子君"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "盖着500印章、满脸担忧的判子君"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "盖着“已过期”印章的判子君"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "盖着404印章、四处张望的判子君"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.invite.code"
 msgstr "给我发送验证码"
@@ -12864,6 +12884,26 @@ msgstr "使用其他邮箱"
 #: app/components/StatusPages.tsx
 msgid "status.invite.title"
 msgstr "此邀请链接已过期"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "从页面上震落的漫画分格"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "中间分格裂开的漫画页"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "盖着“已过期”印章的信封分格"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "缺了一格、标着404的漫画页"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12908,32 +12948,32 @@ msgid "status.notFound.title"
 msgstr "未找到页面"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.crash"
 msgstr "主题吉祥物晕头转向，旁边是倒下的分格"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.empty"
 msgstr "主题吉祥物心满意足，旁边是空书架"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.error"
 msgstr "主题吉祥物面带担忧，旁边是裂开的分格"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.invite"
 msgstr "你的主题宠物正担心地待在一封盖有已过期印章的信封旁"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.noresults"
 msgstr "主题吉祥物拿着放大镜，旁边是空白分格"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.notfound"
 msgstr "主题吉祥物好奇地看着撕破的 404 页面"
 
@@ -14755,6 +14795,66 @@ msgstr "警告"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "警示状态。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "动画"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "轻轻摇晃并眨眼"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "分格滑入，然后眼睛眨一下"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "印章压扁着落下"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "404 和崩溃恢复等错误页面上的插画。空状态和初始设置始终使用你的主题宠物。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "404 页面预览。开启减少动态效果时保持静止，离开屏幕时暂停。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "重播动画"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "网点背景上带脸的醒目印章"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "带有眼睛特写分格的破损漫画页"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "插画风格"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "你的主题宠物会演绎每个页面"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "状态页面"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts

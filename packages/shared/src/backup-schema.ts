@@ -41,6 +41,7 @@ import { validateReaderSettingsForBackup } from './reader-settings.js';
 import { isReleaseEventInstant, normalizeReleaseEventInstant } from './release-events.js';
 import { createAppError, ok, type AppError, type AppResult } from './result.js';
 import type { ThemeDefinition } from './theme-definition.js';
+import { normalizeStatusAnimation, normalizeStatusStyle } from './status-style.js';
 import { isThemeAppearancePreference, normalizeThemePetPreference } from './theme-pet.js';
 import { normalizeThemeDefinitionShape, validateThemeDefinitionShape } from './theme-definition.js';
 
@@ -322,6 +323,8 @@ const themeSettingsSchema = z
     // Optional additions (redesign foundation): older backups omit both and still parse.
     appearance: z.unknown().optional(),
     pet: z.unknown().optional(),
+    statusStyle: z.unknown().optional(),
+    statusAnimation: z.unknown().optional(),
   })
   .transform((value, ctx) => {
     const themeId = value.themeId ?? value.presetId;
@@ -331,11 +334,15 @@ const themeSettingsSchema = z
     }
     const appearance = isThemeAppearancePreference(value.appearance) ? value.appearance : undefined;
     const pet = normalizeThemePetPreference(value.pet);
+    const statusStyle = normalizeStatusStyle(value.statusStyle);
+    const statusAnimation = normalizeStatusAnimation(value.statusAnimation);
     return {
       themeId,
       dark: value.dark,
       ...(appearance !== undefined ? { appearance } : {}),
       ...(pet !== undefined ? { pet } : {}),
+      ...(statusStyle !== undefined ? { statusStyle } : {}),
+      ...(statusAnimation !== undefined ? { statusAnimation } : {}),
     };
   });
 

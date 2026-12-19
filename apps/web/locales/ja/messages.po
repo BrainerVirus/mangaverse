@@ -12836,6 +12836,26 @@ msgid "status.error.title"
 msgstr "問題が発生しました"
 
 #. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "クラッシュでふらふらのハンコくん"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "500のスタンプを押された、心配そうなハンコくん"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "「期限切れ」のスタンプを押されたハンコくん"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "404のスタンプを押されて辺りを見回すハンコくん"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.invite.code"
 msgstr "コードをメールで送る"
@@ -12864,6 +12884,26 @@ msgstr "別のメールアドレスを使う"
 #: app/components/StatusPages.tsx
 msgid "status.invite.title"
 msgstr "この招待リンクは期限切れです"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "ページから外れて落ちたマンガのコマ"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "真ん中のコマが割れたマンガのページ"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "「期限切れ」のスタンプが押された封筒のコマ"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "コマが1つ抜けた、404と記されたマンガのページ"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12908,32 +12948,32 @@ msgid "status.notFound.title"
 msgstr "ページが見つかりません"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.crash"
 msgstr "テーマのマスコット。倒れたコマのそばで目を回している"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.empty"
 msgstr "テーマのマスコット。空の本棚のそばで満足そう"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.error"
 msgstr "テーマのマスコット。ひび割れたコマのそばで心配そう"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.invite"
 msgstr "テーマのペットが心配そうに、期限切れのスタンプが押された封筒のそばにいます"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.noresults"
 msgstr "テーマのマスコット。虫眼鏡を持ち、空白のコマのそば"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.notfound"
 msgstr "テーマのマスコット。破れた404ページを不思議そうに見ている"
 
@@ -14755,6 +14795,66 @@ msgstr "警告"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "注意状態。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "アニメーション"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "ゆるやかな上下の揺れとまばたき"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "コマがスライドインし、そのあと目がまばたきします"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "ハンコがつぶれながら着地します"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "404やクラッシュ復旧などのエラーページのイラストです。空の状態とセットアップでは、常にテーマのペットが表示されます。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "404ページのプレビューです。動きを減らす設定では静止し、画面外では一時停止します。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "アニメーションを再生し直す"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "網点の上にいる、顔つきの大胆なハンコ"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "目のアップのコマがある、壊れたマンガのページ"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "イラストのスタイル"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "テーマのペットが各ページを演じます"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "ステータスページ"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts

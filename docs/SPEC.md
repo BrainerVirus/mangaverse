@@ -333,7 +333,7 @@ Settings must affect search, browse, recommendations, updates, library refresh, 
 
 ### Theme appearance and pet
 
-- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces).
+- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces). It also exposes the status-page illustration style and animation concept (below).
 - Both settings are optional, persist locally, sync with the theme preference and are included in backups. Older backups without them stay valid; an unknown stored or imported pet falls back to `auto` and an unknown appearance is ignored.
 
 ### Recipe v2 contract
@@ -560,7 +560,12 @@ with `role="alert"` and hard-reload recovery; 404 offers library search plus Bac
 Go to Discover; empty library and no search results wear the pet decoratively and lead outward
 (no-results names the query, suggests a near recent search and offers wider scope / clear search);
 an expired invite entry at `/?invite=expired` is chromeless sign-in recovery. Motion is Peek &
-Blink (transform and opacity only), static under reduced motion, paused offscreen.
+Blink by default (transform and opacity only), static under reduced motion, paused offscreen.
+Settings → Theme → Status pages lets the user pick the error-page illustration style (Sumi & the
+Theme Pets by default, Broken Koma, or Hanko-kun Seal) and the animation concept (Peek & Blink by
+default, Panel Slide, or Stamp Impact) with a live preview. The style only changes the error pages
+(500, crash, 404, expired invite); empty states and onboarding always keep the active theme pet.
+Both choices persist locally, travel in backups and sync, and old backups restore to the defaults.
 
 Discover loading mirrors the real browse grid: preview sections request two rows at the widest
 column count (16 titles) and render the auto-fill browse grid (148px phone / 168px tablet-desktop

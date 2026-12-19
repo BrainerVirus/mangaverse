@@ -1996,6 +1996,32 @@ describe('apply full-record defaults and validation edges', () => {
       ).toEqual([expected]);
     }
 
+    // The status style and animation travel with the row; unknown values store as null.
+    for (const [payload, expected] of [
+      [{ statusStyle: 'hanko-kun', statusAnimation: 'panel-slide' }, ['hanko-kun', 'panel-slide']],
+      [{ statusStyle: 'retro', statusAnimation: 'wobble' }, [null, null]],
+      [{}, [null, null]],
+    ] as const) {
+      expect(
+        await applyPulledRecord(
+          harness.db,
+          session,
+          record({
+            collection: 'theme_preferences',
+            record_key: 'global',
+            payload: { id: 'global', presetId: 'gekiga', dark: false, ...payload },
+          }),
+          NOW,
+        ),
+      ).toBe(true);
+      expect(
+        rows(
+          harness,
+          "SELECT status_style, status_animation FROM theme_preferences WHERE id = 'global'",
+        ),
+      ).toEqual([expected]);
+    }
+
     // Theme defaults: id-only takes fallback name/definition/timestamps; createdAt feeds updatedAt.
     expect(
       await applyPulledRecord(

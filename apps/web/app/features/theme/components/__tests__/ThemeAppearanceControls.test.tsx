@@ -3,7 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ThemeSettings } from '@app/shared';
 import { THEME_PET_IDS } from '@app/shared';
@@ -89,7 +89,7 @@ describe('Settings → Theme pet picker', () => {
       expect(document.querySelector(`[data-slot="theme-pet"][data-pet="${pet}"]`)).not.toBeNull();
     }
     expect(
-      screen.getAllByRole('radio', { name: /Pon|Sumi|Kiri|Onimaru|Momo|Kon|Kiko|Follow/ }),
+      within(screen.getByRole('radiogroup', { name: 'Theme pet' })).getAllByRole('radio'),
     ).toHaveLength(THEME_PET_IDS.length + 1);
   });
 

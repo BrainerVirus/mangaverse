@@ -27,6 +27,7 @@ import { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from '../
 import { resolveEffectiveDark, resolveThemeAppearance } from '../resolve-theme.js';
 import { ConfirmDeleteThemeDialog } from './ConfirmDeleteThemeDialog.js';
 import { ThemePetPicker } from './ThemePetPicker.js';
+import { ThemeStatusStylePicker } from './ThemeStatusStylePicker.js';
 
 const NO_THEMES: readonly ThemeDefinition[] = [];
 
@@ -543,6 +544,8 @@ function LocalizedThemeCustomizationPage({
         />
 
         <ThemePetPicker settings={settings} disabled={isSaving} onChange={onChange} />
+
+        <ThemeStatusStylePicker settings={settings} disabled={isSaving} onChange={onChange} />
 
         <ThemeSection
           title={t({ id: 'theme.gallery.builtInThemes', message: 'Built-in themes' })}
