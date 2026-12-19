@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": { "types": ["node"], "rootDir": ".." },
+  "include": ["./**/*.ts", "../apps/web/server/vercel-auth.ts"]
+}
