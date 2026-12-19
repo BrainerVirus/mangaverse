@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetHeader,
@@ -52,8 +53,13 @@ function DemoSheet({ label, side, surface, onOpenChange, children }: DemoSheetPr
         {...(surface !== undefined ? { surface } : {})}
       >
         <SheetHeader>
-          <SheetTitle>{label}</SheetTitle>
-          <SheetDescription>Adjust how chapters open and read.</SheetDescription>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-col gap-1">
+              <SheetTitle>{label}</SheetTitle>
+              <SheetDescription>Adjust how chapters open and read.</SheetDescription>
+            </div>
+            {surface === 'reader' ? <SheetClose /> : null}
+          </div>
         </SheetHeader>
         {children ?? (
           <div className="flex flex-col gap-2">
