@@ -1361,6 +1361,39 @@ msgid "command.toggleTheme"
 msgstr "切换主题"
 
 #. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.backOnline"
+msgstr "已恢复在线。"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offline"
+msgstr "离线"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offlineStatus"
+msgstr "你已离线。书库和下载仍可使用。"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.sidebarOffline"
+msgstr "离线 · 书库可用"
+
+#. Chip while queued work runs after the connection returns, with the count.
+#. Chip while queued work runs after the connection returns, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncing"
+msgstr "正在同步 {pending} 项…"
+
+#. Announced when the connection returns and queued work starts, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncingStatus"
+msgstr "已恢复在线。正在同步 {pending} 项更改。"
+
+#. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.clearFilter"
 msgstr "清除语言筛选"
@@ -2525,6 +2558,18 @@ msgstr "无法打开本地书库。请重试。"
 msgid "discover.loadFailed"
 msgstr "无法加载发现内容流"
 
+#. Polite status while Discover loads, followed by the provider name.
+#. Polite status while Discover loads, followed by the provider name.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatus"
+msgstr "正在从 {providerName} 加载发现"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatusGeneric"
+msgstr "正在加载发现"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.loadMoreFailed"
@@ -2536,12 +2581,6 @@ msgstr "无法加载更多"
 msgid "discover.networkCause"
 msgstr "{summary} · 网络：{networkCause}"
 
-#. Next-card control for one Discover section rail.
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.nextSection"
-msgstr "下一个：{sectionTitle}"
-
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.offline"
@@ -2549,14 +2588,23 @@ msgstr "当前处于离线状态"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.open"
-msgstr "打开"
+msgid "discover.offline.body"
+msgstr "正在显示此设备上已保存的内容。恢复在线后会自动刷新。"
 
-#. Previous-card control for one Discover section rail.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.previousSection"
-msgstr "上一个：{sectionTitle}"
+msgid "discover.offline.openLibrary"
+msgstr "打开书库"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.offline.title"
+msgstr "发现需要网络连接"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.open"
+msgstr "打开"
 
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
@@ -9969,6 +10017,11 @@ msgstr "和"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.offline.downloaded"
+msgstr "已下载 · 离线"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.offline.pageMany"
 msgstr "离线：页面 {list} 未保存在本地。"
 
@@ -11290,6 +11343,11 @@ msgstr "移除排序筛选 {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.clear"
+msgstr "清除搜索"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.clearAll"
 msgstr "清除全部"
 
@@ -11313,6 +11371,11 @@ msgstr "删除已保存的搜索 {0}"
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
 msgstr "搜索书库和已启用的提供方。"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.didYouMean"
+msgstr "你是不是想找"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12630,10 +12693,26 @@ msgstr "未安装提供方"
 msgid "state.empty.noResults.description"
 msgstr "请尝试调整搜索或浏览其他内容。"
 
+#. Empty search heading with the typed query.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.queryTitle"
+msgstr "没有与“{queryText}”匹配的内容"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.spelling"
+msgstr "请检查拼写，或尝试其他搜索。"
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"
 msgstr "未找到结果"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.widen"
+msgstr "请检查拼写，或将搜索范围扩大到所有来源。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12674,6 +12753,7 @@ msgstr "无法复制"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
@@ -12691,6 +12771,31 @@ msgstr "返回书库"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.crash.eyebrow"
+msgstr "应用错误"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.details"
+msgstr "技术详情"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.empty.eyebrow"
+msgstr "这里还没有内容"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.empty.restore"
+msgstr "恢复备份"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.error.eyebrow"
+msgstr "页面错误"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.error.fallback"
 msgstr "无法显示此页面。请重试。"
 
@@ -12700,10 +12805,45 @@ msgid "status.error.title"
 msgstr "出现错误"
 
 #. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.code"
+msgstr "给我发送验证码"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.description"
+msgstr "邀请链接有效期为 7 天。请请求新的链接，或使用发送到您邮箱的验证码登录。"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.eyebrow"
+msgstr "登录"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.local"
+msgstr "不登录继续"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.otherEmail"
+msgstr "使用其他邮箱"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.title"
+msgstr "此邀请链接已过期"
+
+#. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "正在加载页面"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.noResults.eyebrow"
+msgstr "没有匹配项"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
@@ -12712,8 +12852,59 @@ msgstr "此地址在 MangaVerse 中没有任何指向。"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.notFound.discover"
+msgstr "前往发现"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.eyebrow"
+msgstr "错误 404"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.search"
+msgstr "搜索"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.searchLabel"
+msgstr "搜索你的书库"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.notFound.title"
 msgstr "未找到页面"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.crash"
+msgstr "主题吉祥物晕头转向，旁边是倒下的分格"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.empty"
+msgstr "主题吉祥物心满意足，旁边是空书架"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.error"
+msgstr "主题吉祥物面带担忧，旁边是裂开的分格"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.invite"
+msgstr "你的主题宠物正担心地待在一封盖有已过期印章的信封旁"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.noresults"
+msgstr "主题吉祥物拿着放大镜，旁边是空白分格"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.notfound"
+msgstr "主题吉祥物好奇地看着撕破的 404 页面"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx

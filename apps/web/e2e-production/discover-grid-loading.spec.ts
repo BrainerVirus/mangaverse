@@ -1,0 +1,233 @@
+import { readFileSync } from 'node:fs';
+import { expect, type Page } from '@playwright/test';
+
+import { fixturesDir, test } from './helpers.js';
+
+test.describe.configure({ timeout: 180_000 });
+
+/**
+ * Discover loading is the real grid (Option A, Exact-geometry Grid): a section skeleton is the
+ * browse grid itself, filled with cards in a loading state and clamped to two rows, so the
+ * previews land in cells of the same template and the page does not move. Measured on the
+ * production build at the three screen classes: 2 columns at 390, 3 at 834 (the 168px minimum
+ * track is kept, cards are never shrunk to force a fourth column) and 6 at 1440.
+ */
+const VIEWPORTS = [
+  { width: 390, height: 844, columns: 2 },
+  { width: 834, height: 1112, columns: 3 },
+  { width: 1440, height: 900, columns: 6 },
+] as const;
+
+interface SearchFixture {
+  data: { id: string }[];
+  [key: string]: unknown;
+}
+
+/** The fixture's one title, repeated under distinct ids, so a preview fills two full rows. */
+function sixteenTitles(): string {
+  const base = JSON.parse(readFileSync(`${fixturesDir}/search.json`, 'utf8')) as SearchFixture;
+  const first = base.data[0];
+  if (first === undefined) throw new Error('search fixture has no title');
+  const data = Array.from({ length: 16 }, (_, index) => ({
+    ...first,
+    id: `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`,
+  }));
+  return JSON.stringify({ ...base, data, limit: 16, total: 16 });
+}
+
+interface GridMeasure {
+  readonly columns: number;
+  readonly visibleCells: number;
+  readonly height: number;
+  readonly top: number;
+  readonly width: number;
+}
+
+async function measureFirstGrid(page: Page, selector: string): Promise<GridMeasure> {
+  return page
+    .locator(selector)
+    .first()
+    .evaluate((grid) => {
+      const visible = Array.from(grid.children).filter(
+        (child) => getComputedStyle(child).display !== 'none',
+      );
+      const box = grid.getBoundingClientRect();
+      return {
+        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+        visibleCells: visible.length,
+        height: box.height,
+        top: box.top + window.scrollY,
+        width: box.width,
+      };
+    });
+}
+
+const SKELETON = '[data-testid="discover-grid-skeleton"]';
+const LOADED = '[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]';
+
+for (const viewport of VIEWPORTS) {
+  test(`Given ${viewport.width}px, When Discover loads, Then the skeleton is the real ${viewport.columns}-column two-row grid and the previews land without a jump`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const consoleErrors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api.mangadex.org/manga?**', async (route) => {
+      await gate;
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+        body: sixteenTitles(),
+      });
+    });
+
+    await page.goto('/discover');
+    const skeleton = page.locator(SKELETON).first();
+    await expect(skeleton).toBeVisible({ timeout: 30_000 });
+    // The page's own title is real immediately; only the cards wait.
+    await expect(page.getByRole('heading', { name: 'Discover', level: 1 })).toBeVisible();
+    await page.waitForTimeout(250);
+    const loading = await measureFirstGrid(page, SKELETON);
+    await page.screenshot({ path: testInfo.outputPath(`discover-loading-${viewport.width}.png`) });
+
+    expect(loading.columns, `skeleton columns at ${viewport.width}px`).toBe(viewport.columns);
+    expect(loading.visibleCells, 'two rows of cells').toBe(viewport.columns * 2);
+    // One polite status for the whole page; the cards are decorative.
+    await expect(page.getByTestId('discover-loading-status')).toHaveCount(1);
+    await expect(page.getByTestId('discover-loading-status')).toContainText('Loading Discover');
+    await expect(
+      page.locator('[data-manga-card-skeleton][aria-hidden="true"]').first(),
+    ).toBeVisible();
+    await expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+
+    release();
+    const loaded = page.locator(LOADED).first();
+    await expect(loaded.locator('[data-manga-card]').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(SKELETON)).toHaveCount(0);
+    await expect(page.getByTestId('discover-loading-status')).toHaveCount(0);
+    const final = await measureFirstGrid(page, LOADED);
+    await page.screenshot({ path: testInfo.outputPath(`discover-loaded-${viewport.width}.png`) });
+
+    expect(final.columns, `loaded columns at ${viewport.width}px`).toBe(viewport.columns);
+    expect(final.visibleCells).toBe(viewport.columns * 2);
+    expect(Math.abs(final.width - loading.width)).toBeLessThanOrEqual(1);
+    // Same template, same cell count; the heights agree to a few px (no scroll jump).
+    expect(
+      Math.abs(final.height - loading.height),
+      `loading ${loading.height}px vs loaded ${final.height}px at ${viewport.width}px`,
+    ).toBeLessThanOrEqual(6);
+    testInfo.annotations.push({
+      type: 'discover-grid',
+      description: `${viewport.width}px: ${loading.columns} cols, loading ${Math.round(loading.height)}px, loaded ${Math.round(final.height)}px`,
+    });
+    expect(consoleErrors.filter((text) => !text.includes('#418'))).toEqual([]);
+  });
+}
+
+test('Given every provider call fails, When Discover settles, Then one page-level error shows and the grids are gone', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.route('**/api.mangadex.org/manga?**', (route) =>
+    route.fulfill({ status: 503, body: 'down' }),
+  );
+  await page.goto('/discover');
+  await expect(page.getByTestId('discover-all-sections-error')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(1);
+  await expect(page.locator(SKELETON)).toHaveCount(0);
+});
+
+test('Given one section still loads while another arrives, Then the real titles stay and only the settling section keeps its skeleton and one polite status', async ({
+  page,
+  quickOnboarding,
+}) => {
+  let releaseSlow: () => void = () => undefined;
+  const slowGate = new Promise<void>((resolve) => {
+    releaseSlow = resolve;
+  });
+  let requests = 0;
+  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    requests += 1;
+    if (requests === 1) {
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+        body: sixteenTitles(),
+      });
+      return;
+    }
+    await slowGate;
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: sixteenTitles(),
+    });
+  });
+  await page.goto('/discover');
+  await expect(page.getByRole('heading', { name: 'Discover', level: 1 })).toBeVisible();
+  // One real section loaded while its siblings still show the clamped Grid skeleton.
+  await expect(page.locator(LOADED).first()).toBeVisible({ timeout: 30_000 });
+  const skeleton = page.locator(SKELETON).first();
+  await expect(skeleton).toBeVisible();
+  // The section headings are real, never skeletons.
+  await expect(page.getByRole('heading', { name: 'Trending this month' })).toBeVisible();
+  await expect(page.getByTestId('discover-loading-status')).toHaveCount(1);
+  await expect(page.getByTestId('discover-loading-status')).toContainText('MangaDex');
+  await expect(page.getByTestId('discover-all-sections-error')).toHaveCount(0);
+  releaseSlow();
+  await expect(page.locator(SKELETON)).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId('discover-loading-status')).toHaveCount(0);
+  await expect(page.locator(LOADED)).toHaveCount(5);
+});
+
+test('Given reduced motion off, Then the skeleton pulses on opacity only at 1.6s and stops under reduced motion', async ({
+  page,
+  quickOnboarding,
+}) => {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    await gate;
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: sixteenTitles(),
+    });
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/discover');
+  const pulse = page.locator(SKELETON).first().locator('.animate-pulse').first();
+  await expect(pulse).toBeVisible({ timeout: 30_000 });
+  const moving = await pulse.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { name: style.animationName, duration: style.animationDuration };
+  });
+  expect(moving.name).toContain('pulse');
+  expect(moving.duration).toBe('1.6s');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await pulse.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { name: style.animationName, duration: style.animationDuration };
+  });
+  expect(still.name === 'none' || Number.parseFloat(still.duration) === 0).toBe(true);
+  release();
+  await expect(page.locator(LOADED).first()).toBeVisible({ timeout: 30_000 });
+});

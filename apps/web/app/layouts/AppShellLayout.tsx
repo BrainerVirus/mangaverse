@@ -6,7 +6,14 @@ import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
 import { AnimatedRouteOutlet } from '../components/shell/AnimatedRouteOutlet.js';
 import { AppNotices } from '../components/AppNotices.js';
-import { AmbientBackdrop } from '@app/design-system';
+import { AmbientBackdrop, PageHeaderAccessoryProvider } from '@app/design-system';
+import {
+  ConnectivityAnnouncer,
+  ConnectivityChip,
+} from '../components/connectivity/ConnectivityChip.js';
+
+// One stable element: the chip subscribes to connectivity itself, so the provider value never changes.
+const CONNECTIVITY_CHIP = <ConnectivityChip />;
 
 export function AppShellLayout({ children }: { children: React.ReactNode }) {
   const setDeviceLayout = useLayoutStore((s) => s.setDeviceLayout);
@@ -47,8 +54,11 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
         className="scroll-fade-overlay-y min-w-0 flex-1 overflow-auto outline-none"
       >
         <AppNotices />
-        <AnimatedRouteOutlet>{children}</AnimatedRouteOutlet>
+        <PageHeaderAccessoryProvider value={CONNECTIVITY_CHIP}>
+          <AnimatedRouteOutlet>{children}</AnimatedRouteOutlet>
+        </PageHeaderAccessoryProvider>
       </main>
+      <ConnectivityAnnouncer />
       <MobileBottomNav />
     </div>
   );

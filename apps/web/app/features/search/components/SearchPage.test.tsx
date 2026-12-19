@@ -114,7 +114,7 @@ describe('SearchPage', () => {
     expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Local Berserk' })).toBeInTheDocument();
     expect(pageStatus()).toHaveTextContent('Searching providers…');
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
   });
 
   it('delays the empty state until providers settle', () => {
@@ -130,7 +130,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
     expect(pageStatus()).toHaveTextContent('Searching providers…');
 
     rerender(
@@ -145,7 +145,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.getByText('No results found')).toBeInTheDocument();
+    expect(screen.getByText('No matches for “berserk”')).toBeInTheDocument();
     expect(pageStatuses()).toEqual([]);
   });
 
@@ -206,7 +206,7 @@ describe('SearchPage', () => {
     );
 
     expect(screen.getByText('Provider search unavailable')).toBeInTheDocument();
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryProvider).toHaveBeenCalledTimes(1);
@@ -312,7 +312,7 @@ describe('SearchPage', () => {
     expect(pageStatus()).toHaveTextContent('Provider search unavailable');
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
     expect(screen.queryByText('Could not load search')).toBeNull();
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
   });
 
   it('does not surface a provider error for a blank query', () => {
@@ -353,7 +353,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
 
     rerender(
       <SearchPage
@@ -368,7 +368,7 @@ describe('SearchPage', () => {
       />,
     );
 
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
     expect(screen.getByText('Provider search unavailable')).toBeInTheDocument();
   });
 
@@ -1009,7 +1009,7 @@ describe('SearchPage searching and session surfaces', () => {
     const alert = screen.getByTestId('search-content-no-match');
     expect(alert).toHaveTextContent('No content matches your language selection');
     expect(alert).toHaveTextContent('Provider A offers: en, ja.');
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
   });
 
   it('Given a temporary language filter with no results, Then Search shows the filter no-match notice and clears only the filter', async () => {
@@ -1040,7 +1040,7 @@ describe('SearchPage searching and session surfaces', () => {
     expect(alert).toHaveTextContent('No results match the language filter');
     expect(alert).toHaveTextContent('The temporary filter haw applies only to this search');
     expect(alert).toHaveTextContent('Provider A offers: en, ja.');
-    expect(screen.queryByText('No results found')).toBeNull();
+    expect(screen.queryByText('No matches for “berserk”')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Clear language filter' }));
     expect(onViewStateChange).toHaveBeenLastCalledWith({
       query: 'berserk',
@@ -1509,5 +1509,55 @@ describe('SearchPage branch coverage', () => {
       />,
     );
     expect(screen.getByText('DNS suggestion')).toBeInTheDocument();
+  });
+
+  it('Given an empty search with a near recent query, Then a Did you mean suggestion, the query heading and Clear search render', async () => {
+    const user = userEvent.setup();
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    render(
+      <SearchPage
+        data={{
+          results: [],
+          recentSearches: [
+            { id: 'recent-1', query: 'glasswing academy', searchedAt: '2026-10-20T00:00:00Z' },
+          ],
+          viewState: { query: 'glasswing acadmey' },
+        }}
+        isLoading={false}
+        isError={false}
+        viewState={{ query: 'glasswing acadmey' }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'No matches for “glasswing acadmey”' }),
+    ).toBeVisible();
+    expect(screen.getByText('Did you mean')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'glasswing academy' }));
+    expect(onViewStateChange).toHaveBeenLastCalledWith({ query: 'glasswing academy' });
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onViewStateChange).toHaveBeenLastCalledWith({ query: '' });
+  });
+
+  it('Given an empty provider-scoped search, Then the copy invites widening and both actions render', async () => {
+    const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+    render(
+      <SearchPage
+        data={makeData('berserk')}
+        isLoading={false}
+        isError={false}
+        providers={[{ providerId: 'prov-a', label: 'Provider A' }]}
+        viewState={{ query: 'berserk', filters: { providerId: 'prov-a' } }}
+        onViewStateChange={onViewStateChange}
+        onOpenManga={() => {}}
+      />,
+    );
+    expect(
+      screen.getByText('Check the spelling, or widen the search to every source.'),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Search all sources' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeVisible();
   });
 });

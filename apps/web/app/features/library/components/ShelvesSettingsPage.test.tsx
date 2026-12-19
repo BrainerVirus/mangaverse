@@ -81,7 +81,8 @@ describe('ShelvesSettingsPage', () => {
     renderPage(input);
 
     expect(screen.getByText('No smart shelves yet')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'New shelf' }));
+    // The header action and the empty state's own action share a name; either opens the dialog.
+    await user.click(screen.getAllByRole('button', { name: 'New shelf' })[0]!);
     const dialog = screen.getByRole('dialog', { name: 'New smart shelf' });
 
     // Saving before naming shows the localized error without calling the service.
@@ -116,7 +117,8 @@ describe('ShelvesSettingsPage', () => {
     const user = userEvent.setup();
     const input = props();
     renderPage(input);
-    await user.click(screen.getByRole('button', { name: 'New shelf' }));
+    // The header action and the empty state's own action share a name; either opens the dialog.
+    await user.click(screen.getAllByRole('button', { name: 'New shelf' })[0]!);
     const dialog = screen.getByRole('dialog', { name: 'New smart shelf' });
     await user.type(within(dialog).getByLabelText('View name'), 'Fantasy shelf');
     await user.click(within(dialog).getByRole('button', { name: 'Add rule' }));
@@ -204,7 +206,8 @@ describe('ShelvesSettingsPage', () => {
     );
     renderPage(props({ onPreview }));
 
-    await user.click(screen.getByRole('button', { name: 'New shelf' }));
+    // The header action and the empty state's own action share a name; either opens the dialog.
+    await user.click(screen.getAllByRole('button', { name: 'New shelf' })[0]!);
     const dialog = screen.getByRole('dialog', { name: 'New smart shelf' });
     await user.type(within(dialog).getByLabelText('View name'), 'Status shelf');
     await user.click(within(dialog).getByRole('button', { name: 'Add rule' }));

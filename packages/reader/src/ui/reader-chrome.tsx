@@ -79,6 +79,8 @@ export interface ReaderChromeLabels extends ReaderBackPillLabels, ReaderProgress
   readonly modes: ReaderChromeModeLabels;
   /** The compact reading label's chapter-number prefix. */
   readonly chapterNumber: ChapterNumberLabel;
+  /** Metadata wording when the open chapter is fully saved and the connection is offline. */
+  readonly offlineDownloaded: string;
 }
 
 export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
@@ -97,6 +99,7 @@ export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
   pageLayout: 'Page layout',
   modes: { single: 'Single', double: 'Double', scroll: 'Scroll' },
   chapterNumber: DEFAULT_CHAPTER_NUMBER_LABEL,
+  offlineDownloaded: 'Downloaded · Offline',
 };
 
 export interface ReaderChromeProps {
@@ -106,6 +109,8 @@ export interface ReaderChromeProps {
   seriesTitle?: string | undefined;
   /** Provider display name shown as quiet attribution beside the chapter title. */
   sourceName?: string;
+  /** The chapter is fully saved and the connection is offline. */
+  offline?: boolean;
   currentPage: number;
   totalPages: number;
   /** The "3 / 20" page badge beside the title; the rail and its numbers stay. */
@@ -245,6 +250,7 @@ export function ReaderChrome({
   chapterTitle,
   seriesTitle,
   sourceName,
+  offline = false,
   currentPage,
   totalPages,
   showPageNumber = true,
@@ -314,6 +320,7 @@ export function ReaderChrome({
             chapterTitle={chapterTitle}
             seriesTitle={seriesTitle}
             sourceName={sourceName}
+            offline={offline}
             showPageNumber={showPageNumber}
             phoneLayout={phoneLayout}
             currentPage={currentPage}
@@ -358,6 +365,7 @@ interface ChromeTopRowProps {
   readonly chapterTitle: string | undefined;
   readonly seriesTitle: string | undefined;
   readonly sourceName: string | undefined;
+  readonly offline: boolean;
   readonly showPageNumber: boolean;
   readonly phoneLayout: boolean;
   readonly currentPage: number;
@@ -380,6 +388,7 @@ function ChromeTopRow({
   chapterTitle,
   seriesTitle,
   sourceName,
+  offline,
   showPageNumber,
   phoneLayout,
   currentPage,
@@ -438,6 +447,14 @@ function ChromeTopRow({
             data-testid="reader-source"
           >
             {sourceName}
+          </span>
+        ) : null}
+        {offline ? (
+          <span
+            className="type-meta hidden shrink-0 truncate text-stage-muted-foreground md:inline"
+            data-testid="reader-offline-metadata"
+          >
+            {copy.offlineDownloaded}
           </span>
         ) : null}
         {showPageNumber && !phoneLayout ? (

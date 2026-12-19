@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react';
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import {
+  Button,
   EmptyState as BaseEmptyState,
   ErrorState as BaseErrorState,
   type EmptyStateProps,
@@ -9,6 +11,7 @@ import {
   type ErrorStateProps,
 } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { ThemedStatusPage } from './StatusPage.js';
 
 /**
  * The app's ErrorState and EmptyState. The design system keeps English
@@ -114,7 +117,18 @@ const EMPTY_COPY: Readonly<
   },
 };
 
-export function EmptyState(props: EmptyStateProps) {
+/**
+ * The app's empty state. The first-run library and no-results pages take two more outward paths
+ * (the book's "actions lead outward"): a second action beside the first, and one quiet text link.
+ */
+export interface AppEmptyStateProps extends EmptyStateProps {
+  readonly secondaryAction?: { readonly label: string; readonly onClick: () => void };
+  readonly tertiaryAction?: { readonly label: string; readonly onClick: () => void };
+  /** A suggestion chip or hint between the copy and the outward actions. */
+  readonly suggestion?: ReactNode;
+}
+
+export function EmptyState(props: AppEmptyStateProps) {
   return (
     <LocaleScope>
       <LocalizedEmptyState {...props} />
@@ -122,14 +136,67 @@ export function EmptyState(props: EmptyStateProps) {
   );
 }
 
-function LocalizedEmptyState({ title, description, ...props }: EmptyStateProps) {
-  const { i18n } = useLingui();
+/** Empty states that wear the active theme's pet (brand rule: calm, never alarming). */
+const PET_SCENES: Readonly<Partial<Record<EmptyStateType, 'empty' | 'noresults'>>> = {
+  'no-library': 'empty',
+  'no-results': 'noresults',
+};
+
+function LocalizedEmptyState({
+  title,
+  description,
+  secondaryAction,
+  tertiaryAction,
+  suggestion,
+  ...props
+}: AppEmptyStateProps) {
+  const { t, i18n } = useLingui();
   const copy = EMPTY_COPY[props.type];
+  const scene = PET_SCENES[props.type];
+  const heading = title ?? i18n._(copy.title);
+  const body = description ?? i18n._(copy.description);
+  if (scene === undefined) {
+    return <BaseEmptyState {...props} title={heading} description={body} />;
+  }
+  const isLibrary = props.type === 'no-library';
   return (
-    <BaseEmptyState
-      {...props}
-      title={title ?? i18n._(copy.title)}
-      description={description ?? i18n._(copy.description)}
+    <ThemedStatusPage
+      scene={scene}
+      size="compact"
+      headingLevel={2}
+      eyebrow={
+        isLibrary
+          ? t({ id: 'status.empty.eyebrow', message: 'Nothing here yet' })
+          : t({ id: 'status.noResults.eyebrow', message: 'No matches' })
+      }
+      title={heading}
+      description={body}
+      search={suggestion}
+      actions={
+        <>
+          {props.action !== undefined ? (
+            <Button size="lg" onClick={props.action.onClick}>
+              {props.action.label}
+            </Button>
+          ) : null}
+          {secondaryAction !== undefined ? (
+            <Button
+              size="lg"
+              variant={props.action === undefined ? 'default' : 'outline'}
+              onClick={secondaryAction.onClick}
+            >
+              {secondaryAction.label}
+            </Button>
+          ) : null}
+        </>
+      }
+      tertiary={
+        tertiaryAction !== undefined ? (
+          <Button variant="ghost" onClick={tertiaryAction.onClick}>
+            {tertiaryAction.label}
+          </Button>
+        ) : undefined
+      }
     />
   );
 }
