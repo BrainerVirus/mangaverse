@@ -56,13 +56,17 @@ describe('Settings → Theme appearance', () => {
     });
   });
 
-  it('Given an explicit appearance, When the Dark mode switch flips, Then the choice follows it', async () => {
-    const user = userEvent.setup();
-    const onChange = renderPage({ themeId: 'hanko-pop', dark: false, appearance: 'light' });
+  it('Given the Appearance section, Then the Color mode control is the single choice and no duplicate Dark mode switch renders', () => {
+    renderPage({ themeId: 'hanko-pop', dark: false, appearance: 'light' });
 
-    await user.click(screen.getByRole('switch', { name: 'Dark mode' }));
-
-    expect(onChange).toHaveBeenCalledWith({ themeId: 'hanko-pop', dark: true, appearance: 'dark' });
+    expect(screen.getByRole('radiogroup', { name: 'Color mode' })).toBeVisible();
+    expect(screen.queryByRole('switch', { name: 'Dark mode' })).toBeNull();
+    // Labels stay visible on the segments, not icon-only, and the targets are 44px tall.
+    for (const name of ['Light', 'Dark', 'System']) {
+      const radio = screen.getByRole('radio', { name });
+      expect(radio).toHaveTextContent(name);
+      expect(radio.className).toContain('h-11');
+    }
   });
 
   it('Given a legacy fixed-appearance preset, Then the mode control is disabled', () => {

@@ -11,7 +11,9 @@ import delaGothicOne from '@fontsource/dela-gothic-one/files/dela-gothic-one-lat
 import shipporiMincho from '@fontsource/shippori-mincho/files/shippori-mincho-latin-600-normal.woff2?url';
 import zenMaruGothic from '@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-700-normal.woff2?url';
 
-export const DISPLAY_FONT_PRELOADS: Readonly<Record<string, string>> = {
+import { resolveThemeDisplayFont } from '../features/theme/presets.js';
+
+const files = {
   'hanko-pop': delaGothicOne,
   'sumi-tone': shipporiMincho,
   'sumi-glass': cormorantGaramond,
@@ -20,6 +22,14 @@ export const DISPLAY_FONT_PRELOADS: Readonly<Record<string, string>> = {
   'neon-yatai': chakraPetch,
   'mecha-draft': jetbrainsMono,
 };
+
+// Keep the first paint's metrics in lockstep with applyThemeToRoot, including optical scale.
+export const DISPLAY_FONT_PRELOADS = Object.fromEntries(
+  Object.entries(files).map(([theme, href]) => {
+    const { id, family, weight, tracking, scale = 1 } = resolveThemeDisplayFont(theme);
+    return [theme, { href, id, family, weight, tracking, scale }];
+  }),
+);
 
 /** The element id `theme-boot.js` reads the map from. */
 export const DISPLAY_FONT_PRELOADS_ID = 'display-font-preloads';

@@ -360,7 +360,9 @@ for (const engine of ENGINES) {
           body: JSON.stringify(fit, null, 2),
           contentType: 'application/json',
         });
-        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(680);
+        // Two rows of 2:3 covers on a phone measure ~690px with the section chrome; the bound
+        // guards against rows collapsing or leaking into a third row.
+        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(720);
 
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
@@ -633,7 +635,10 @@ test('Given a signed-in session at 390px, Then Discover and Search are captured 
     await page.screenshot({ path: testInfo.outputPath('search-390-light.png') });
 
     await page.goto('/theme');
-    await page.getByRole('switch', { name: 'Dark mode' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true })
+      .click();
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
     await page.goto('/discover');

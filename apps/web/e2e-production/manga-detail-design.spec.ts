@@ -47,7 +47,10 @@ function contrast(a: string, b: string): number {
 
 async function setDarkMode(page: Page): Promise<void> {
   await page.goto('/theme');
-  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true })
+    .click();
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   await waitForPingQuiet(page);
 }

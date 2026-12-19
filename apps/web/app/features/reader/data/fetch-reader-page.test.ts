@@ -99,6 +99,7 @@ describe('fetchReaderPage', () => {
     expect(page?.initialPageIndex).toBe(1);
     expect(page?.engineSettings.readingMode).toBe('ltr');
     expect(page?.nextChapterId).toBe(nextChapterId);
+    expect(page?.nextChapter).toEqual({ id: nextChapterId, title: 'Chapter 2', pageCount: 0 });
     expect(page?.previousChapterId).toBeUndefined();
     const nextPage = await fetchReaderPage(db, nextChapterId);
     expect(nextPage?.previousChapterId).toBe(chapterId);

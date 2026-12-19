@@ -9822,6 +9822,16 @@ msgstr "Tandai bab belum dibaca"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Halaman"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Progres"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Tindakan bab"
 
@@ -10059,7 +10069,12 @@ msgstr "Gambar ini menggunakan format yang tidak dapat ditampilkan perangkat ini
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.loadFailed"
-msgstr "Tidak dapat memuat halaman {pageNumber}"
+msgstr "Halaman {pageNumber} gagal dimuat"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "Gambar halaman tidak dapat dimuat. Coba lagi."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10100,6 +10115,11 @@ msgstr "Pengaturan lainnya"
 #: app/routes/reader.$chapterId.lazy.tsx
 msgid "reader.route.writeFailed"
 msgstr "Perubahan bacaan terbaru tidak dapat disimpan."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Semua pintasan"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10169,7 +10189,7 @@ msgstr "Judul ini"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Perubahan memperbarui bawaan untuk setiap judul. Penggantian judul tetap berlaku. Untuk mengatur ulang bawaan, buka Pengaturan lainnya."
+msgstr "Mengubah default Anda untuk semua judul. Penimpaan per judul tetap berlaku."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10203,18 @@ msgstr "Perubahan hanya berlaku untuk {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Keyboard"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Membaca"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Balik halaman"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10253,6 +10283,16 @@ msgstr "Kembali ke bab"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "Kamu sudah terbaru"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "BAB {chapterNumber} SELESAI"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "Bab terakhir yang tersedia telah dicapai."
 
@@ -10260,6 +10300,26 @@ msgstr "Bab terakhir yang tersedia telah dicapai."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "Tandai dibaca & tutup"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "Berikutnya"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 halaman · selesai dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} halaman · selesai dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "Baca Bab {chapterNumber}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11859,7 +11919,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, gelap"
+msgstr "{theme} · Gelap"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11936,12 @@ msgstr "Buat tema kustom"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, terang"
+msgstr "Hanko Pop · Terang"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, terang"
+msgstr "{theme} · Terang"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12084,6 +12144,16 @@ msgid "setup.goDiscover"
 msgstr "Buka Jelajahi"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwake"
+msgstr "Biarkan layar menyala"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr "Saat bab terbuka"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "Bahasa"
@@ -12102,6 +12172,16 @@ msgstr "{selectedCount} dari {maxLanguages} dipilih"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.empty"
 msgstr "Pilih setidaknya satu bahasa, atau pilih Semua bahasa."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr "{matchCount} dari {totalLanguages}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
+msgstr "Cocok dengan “{trimmedQuery}” · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -12129,11 +12209,6 @@ msgstr "Tampilkan bahasa"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.unknown"
 msgstr "“{unknown}” bukan kode bahasa yang valid. Pilih dari daftar."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageSection"
-msgstr "Bahasa dan konten"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12174,6 +12249,16 @@ msgstr "Tampilkan konten dewasa"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
 msgstr "Judul yang ditandai 18+ oleh sumbernya. Nonaktif secara bawaan."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.auto"
+msgstr "Otomatis"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.autoHint"
+msgstr "Deteksi per judul"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12221,9 +12306,15 @@ msgid "setup.pageFit"
 msgstr "Paskan halaman"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.previewRead"
+msgstr "Baca"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
 #: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/StepEyebrow.tsx
 msgid "setup.progress"
 msgstr "Langkah {0} dari {1}"
 
@@ -12603,10 +12694,25 @@ msgid "signin.sent"
 msgstr "Jika email itu memiliki akun, kode sekali pakai sedang dikirim ke {email}."
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr "Periksa koneksi, lalu coba lagi. Tidak ada yang dikirim."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr "Tidak dapat terhubung ke layanan masuk"
+
+#. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.title"
 msgstr "Masuk untuk menyinkronkan"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
+msgstr "Coba lagi"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12700,12 +12806,12 @@ msgstr "Tidak ada bab tersedia"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "Mulai dengan menambahkan manga ke perpustakaan dari penyedia."
+msgstr "Tambahkan judul dari Jelajahi atau Cari dan judul itu akan tinggal di sini, bisa dibaca offline."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "Perpustakaan kosong"
+msgstr "Rak Anda kosong"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12908,11 @@ msgstr "Kembali ke perpustakaan"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "Salin detail kesalahan"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "Kesalahan aplikasi"
 
@@ -12828,7 +12939,7 @@ msgstr "Kesalahan halaman"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "Halaman ini tidak dapat ditampilkan. Coba lagi."
+msgstr "Halaman ini tidak dapat ditampilkan. Pustaka Anda aman di perangkat ini; coba lagi."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

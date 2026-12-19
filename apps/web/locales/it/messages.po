@@ -9822,6 +9822,16 @@ msgstr "Segna il capitolo come non letto"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Pagina"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Avanzamento"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Azioni del capitolo"
 
@@ -10059,7 +10069,12 @@ msgstr "Questa immagine utilizza un formato che questo dispositivo non può visu
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.loadFailed"
-msgstr "Impossibile caricare la pagina {pageNumber}"
+msgstr "La pagina {pageNumber} non si è caricata"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "Impossibile caricare l'immagine della pagina. Riprova."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10100,6 +10115,11 @@ msgstr "Più impostazioni"
 #: app/routes/reader.$chapterId.lazy.tsx
 msgid "reader.route.writeFailed"
 msgstr "Impossibile salvare le ultime modifiche alla lettura."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Tutte le scorciatoie"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10169,7 +10189,7 @@ msgstr "Questo titolo"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Le modifiche aggiornano le impostazioni predefinite per ogni titolo. Si applicano ancora le sostituzioni del titolo. Per ripristinare le impostazioni predefinite, apri Altre impostazioni."
+msgstr "Cambia le tue impostazioni predefinite per tutti i titoli. Le sostituzioni per titolo restano prioritarie."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10203,18 @@ msgstr "Le modifiche si applicano solo a {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Tastiera"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Lettura"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Cambia pagina"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10253,6 +10283,16 @@ msgstr "Ritorno al capitolo"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "Sei aggiornato"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "CAPITOLO {chapterNumber} COMPLETATO"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "Hai raggiunto l’ultimo capitolo disponibile."
 
@@ -10260,6 +10300,26 @@ msgstr "Hai raggiunto l’ultimo capitolo disponibile."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "Segna come letto & chiudi"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "Prossimo"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 pagina · letto"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} pagine · letto"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "Leggi cap. {chapterNumber}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11859,7 +11919,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, scuro"
+msgstr "{theme} · Scuro"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11936,12 @@ msgstr "Crea temi personalizzati"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, luce"
+msgstr "Hanko Pop · Chiaro"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, luce"
+msgstr "{theme} · Chiaro"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12084,6 +12144,16 @@ msgid "setup.goDiscover"
 msgstr "Vai a Scopri"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwake"
+msgstr "Mantieni lo schermo acceso"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr "Mentre un capitolo è aperto"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "Lingua"
@@ -12102,6 +12172,16 @@ msgstr "{selectedCount} di {maxLanguages} selezionati"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.empty"
 msgstr "Scegli almeno una lingua o seleziona Tutte le lingue."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr "{matchCount} di {totalLanguages}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
+msgstr "Corrispondenze per “{trimmedQuery}” · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -12129,11 +12209,6 @@ msgstr "Mostra lingue"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.unknown"
 msgstr "“{unknown}” non è un codice linguistico valido. Scegline uno dall’elenco."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageSection"
-msgstr "Lingua e contenuti"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12174,6 +12249,16 @@ msgstr "Mostra contenuti per adulti"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
 msgstr "Titoli contrassegnati 18+ dalla fonte. Disattivato per impostazione predefinita."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.auto"
+msgstr "Auto"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.autoHint"
+msgstr "Rileva per titolo"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12221,9 +12306,15 @@ msgid "setup.pageFit"
 msgstr "Adatta pagina"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.previewRead"
+msgstr "Leggi"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
 #: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/StepEyebrow.tsx
 msgid "setup.progress"
 msgstr "Passaggio {0} di {1}"
 
@@ -12603,10 +12694,25 @@ msgid "signin.sent"
 msgstr "Se quell’e-mail ha un account, un codice monouso è in arrivo a {email}."
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr "Controlla la connessione e riprova. Non è stato inviato nulla."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr "Impossibile raggiungere il servizio di accesso"
+
+#. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.title"
 msgstr "Accedi per sincronizzare"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
+msgstr "Riprova"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12700,12 +12806,12 @@ msgstr "Nessun capitolo disponibile"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "Inizia aggiungendo manga alla tua libreria da un fornitore."
+msgstr "Aggiungi titoli da Scopri o Cerca e vivranno qui, leggibili offline."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "La tua libreria è vuota"
+msgstr "Il tuo scaffale è vuoto"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12908,11 @@ msgstr "Ritorno in biblioteca"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "Copia i dettagli dell'errore"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "Errore dell’app"
 
@@ -12828,7 +12939,7 @@ msgstr "Errore della pagina"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "Impossibile visualizzare questa pagina. Riprova."
+msgstr "Impossibile mostrare questa pagina. La tua libreria è al sicuro su questo dispositivo; riprova."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

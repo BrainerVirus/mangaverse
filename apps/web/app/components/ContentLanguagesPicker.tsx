@@ -22,6 +22,10 @@ export interface ContentLanguagesPickerProps {
   readonly disabled?: boolean;
   /** Id prefix for the combobox input, hint and error (`${idPrefix}-input` etc.). */
   readonly idPrefix?: string;
+  /** Show each language's native name beside its localized name (onboarding). */
+  readonly showNativeNames?: boolean;
+  /** Render the All / Only cards flat inside an existing settings card. */
+  readonly flat?: boolean;
   /** Called with every draft change (chip added/removed, mode switched). */
   readonly onValueChange: (next: ContentLanguagesDraft) => void;
   /**
@@ -49,6 +53,8 @@ export function ContentLanguagesPicker({
   value,
   disabled = false,
   idPrefix = 'content-languages',
+  showNativeNames = false,
+  flat = false,
   onValueChange,
   onCommit,
 }: ContentLanguagesPickerProps) {
@@ -57,12 +63,34 @@ export function ContentLanguagesPicker({
     (_previous: string | null, next: string | null) => next,
     null as string | null,
   );
+  const [query, setQuery] = useStateReducer((_previous: string, next: string) => next, '');
   const tags = value.kind === 'only' ? value.tags : [];
   const maxLanguages = MAX_CONTENT_LANGUAGES;
   const selectedCount = tags.length;
-  const baseOptions = languageOptionsFor(i18n.locale);
+  const baseOptions = languageOptionsFor(
+    i18n.locale,
+    showNativeNames ? { native: true } : undefined,
+  );
   const options = languageOptionsWithExtras(baseOptions, tags);
+  const totalLanguages = options.length;
+  const localizedByLabel = new Map(options.map((option) => [option.label, option.localized]));
   const latest = useRef<ContentLanguagesDraft>(value);
+  const trimmedQuery = query.trim();
+  const needle = trimmedQuery.toLocaleLowerCase(i18n.locale);
+  const matchCount =
+    needle === ''
+      ? totalLanguages
+      : options.filter(
+          (option) =>
+            option.label.toLocaleLowerCase(i18n.locale).includes(needle) ||
+            (option.keywords ?? []).some((keyword) =>
+              keyword.toLocaleLowerCase(i18n.locale).includes(needle),
+            ),
+        ).length;
+  const matchesCount = t({
+    id: 'setup.languages.matchesCount',
+    message: `${matchCount} of ${totalLanguages}`,
+  });
 
   const empty = value.kind === 'only' && tags.length === 0;
   const inputId = `${idPrefix}-input`;
@@ -106,7 +134,7 @@ export function ContentLanguagesPicker({
           if (valid(next)) onCommit(next);
         }}
       >
-        <RadioCard value="all">
+        <RadioCard value="all" flat={flat}>
           <span className="type-label text-foreground">
             {t({ id: 'setup.contentLanguages.all', message: `All languages` })}
           </span>
@@ -117,7 +145,7 @@ export function ContentLanguagesPicker({
             })}
           </span>
         </RadioCard>
-        <RadioCard value="only">
+        <RadioCard value="only" flat={flat}>
           <span className="type-label text-foreground">
             {t({ id: 'setup.contentLanguages.only', message: `Only these languages` })}
           </span>
@@ -140,11 +168,15 @@ export function ContentLanguagesPicker({
             disabled={disabled === true}
             invalid={errorMessage !== null}
             onUnknownValue={(text) => setUnknown(text)}
-            onQueryChange={(query) => {
-              if (unknown !== null && query !== '' && query !== unknown) setUnknown(null);
+            onQueryChange={(next) => {
+              setQuery(next);
+              if (unknown !== null && next !== '' && next !== unknown) setUnknown(null);
             }}
             onOpenChange={(open) => {
-              if (!open) commitCurrent();
+              if (!open) {
+                setQuery('');
+                commitCurrent();
+              }
             }}
             onValueChange={(next) => {
               setUnknown(null);
@@ -153,9 +185,10 @@ export function ContentLanguagesPicker({
             }}
           >
             <ComboboxChips
-              removeLabel={(label) =>
-                t({ id: 'setup.languages.remove', message: `Remove ${label}` })
-              }
+              removeLabel={(visibleLabel) => {
+                const label = localizedByLabel.get(visibleLabel) ?? visibleLabel;
+                return t({ id: 'setup.languages.remove', message: `Remove ${label}` });
+              }}
               triggerLabel={t({ id: 'setup.languages.showOptions', message: `Show languages` })}
               onBlur={commitCurrent}
             >
@@ -171,6 +204,14 @@ export function ContentLanguagesPicker({
             </ComboboxChips>
             <ComboboxContent
               emptyMessage={t({ id: 'setup.languages.noMatches', message: `No languages match` })}
+              header={
+                trimmedQuery === ''
+                  ? undefined
+                  : t({
+                      id: 'setup.languages.matchesFor',
+                      message: `Matches for “${trimmedQuery}” · ${matchesCount}`,
+                    })
+              }
             />
           </Combobox>
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">

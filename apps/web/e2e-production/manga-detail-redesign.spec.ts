@@ -53,7 +53,10 @@ async function applyTheme(page: Page, variant: Variant): Promise<void> {
     await waitForPingQuiet(page);
   }
   if (variant.mode === 'dark') {
-    await page.getByRole('switch', { name: 'Dark mode' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true })
+      .click();
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     await waitForPingQuiet(page);
   }
@@ -299,7 +302,10 @@ test('Given all seven themes in light and dark, Then the detail hero stays on th
       const root = page.locator('html');
       const isDark = await root.evaluate((element) => element.classList.contains('dark'));
       if (isDark !== (mode === 'dark')) {
-        await page.getByRole('switch', { name: 'Dark mode' }).click();
+        await page
+          .getByRole('radiogroup', { name: 'Color mode' })
+          .getByRole('radio', { name: mode === 'dark' ? 'Dark' : 'Light', exact: true })
+          .click();
       }
       if (mode === 'dark') await expect(root).toHaveClass(/\bdark\b/);
       else await expect(root).not.toHaveClass(/\bdark\b/);

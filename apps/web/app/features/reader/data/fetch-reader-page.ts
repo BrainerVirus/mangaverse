@@ -95,6 +95,15 @@ export async function fetchReaderPage(
     titleTags,
     engineSettings,
     ...(previousChapter !== undefined ? { previousChapterId: previousChapter.id } : {}),
-    ...(nextChapter !== undefined ? { nextChapterId: nextChapter.id } : {}),
+    ...(nextChapter !== undefined
+      ? {
+          nextChapterId: nextChapter.id,
+          nextChapter: {
+            id: nextChapter.id,
+            title: nextChapter.title,
+            pageCount: nextChapter.pages.length,
+          },
+        }
+      : {}),
   };
 }

@@ -683,10 +683,17 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
         {/* §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline. */}
         <GlassSurface
           level={reader ? 'stage' : 'thick'}
-          {...(reader ? { tone: 'reader' as const, elevation: 4 as const } : {})}
+          {...(reader ? { tone: 'reader' as const, elevation: 0 as const } : {})}
           edge={false}
           {...resolved.surfaceProps}
-          className={cn(resolved.layout.surface, className, reader && 'text-stage-foreground')}
+          className={cn(
+            // §7.6: a reader dialog wears the stage hairline and shadow, never the theme's edge.
+            reader
+              ? resolved.layout.surface.replace(/(^| )edge( |$)/, '$1stage-popup$2')
+              : resolved.layout.surface,
+            className,
+            reader && 'text-stage-foreground',
+          )}
         >
           {/* §2.6: textures never paint the reader stage. */}
           {reader ? null : <OverlayTexture />}

@@ -72,6 +72,13 @@ describe('status pages follow the Appearance status style and animation', () => 
     }
   });
 
+  it('Given no theme pet on the root yet (a startup crash), Then the page wears the default Hanko Pop pet Pon', () => {
+    renderPage('crash', 'Something went wrong');
+
+    expect(art()).toHaveAttribute('data-pet', 'pon');
+    expect(art()).toHaveAttribute('data-scene', 'crash');
+  });
+
   it('Given an unknown value on the root, Then the default style and animation apply', () => {
     root.dataset.statusStyle = 'retro';
     root.dataset.statusAnimation = 'wobble';
@@ -99,7 +106,7 @@ describe('status pages follow the Appearance status style and animation', () => 
     root.dataset.statusAnimation = 'stamp-impact';
     render(<EmptyState type="no-library" />);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Your library is empty' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Your shelf is empty' })).toBeVisible();
     expect(art()).toHaveAttribute('data-art', 'theme-pets');
     expect(art()).toHaveAttribute('data-pet', 'momo');
     expect(art()).toHaveAttribute('data-scene', 'empty');

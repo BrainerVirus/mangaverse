@@ -47,7 +47,10 @@ const VIEWPORTS = [
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   if (theme === 'light') return;
   await page.goto('/theme');
-  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true })
+    .click();
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 }
 

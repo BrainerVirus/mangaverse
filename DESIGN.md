@@ -206,8 +206,14 @@ Only the active theme's fontsource CSS is lazily imported (`loadDisplayFont`, mo
 (`document.fonts.load`, 2.5s cap) so the fetch starts with the CSS rather than at first use. The
 saved theme's loader starts when the theme provider module evaluates, not after hydration, and
 `public/theme-boot.js` preloads that theme's latin file from the head (a JSON map the root head
-embeds: local hashed assets, the same in the web and Electron shells, no external URL), so the
-face is ready before the shell paints its first heading. A face that swaps in under painted text
+embeds: local hashed assets, the same in the web and Electron shells, no external URL). The base
+stylesheet also declares each display face's latin `@font-face`, so the preloaded file can back the
+first paint instead of waiting for the lazy CSS chunk; the browser still fetches a family only when
+the active theme uses it. The same manifest supplies the family, weight, tracking and scale
+synchronously, before hydration, and `theme-boot.js` applies the saved theme's edge width from the
+paint snapshot alongside the canvas, so bordered controls, cards and badges keep their first-frame
+size through hydration. The stacked landing also reserves headline space so a late face does not
+push the action card down. A face that swaps in under painted text
 re-wraps and moves it, and loading-shell asserts zero layout shift across the tour; the shell's
 rule is therefore "ready before paint", not a metric-matched fallback (a `size-adjust` face cannot
 match per-glyph widths, and measured zero shift under 4x CPU throttle made it unnecessary). The
@@ -438,8 +444,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
     providers are gone, so only a fresh document recovers). Details show the error type and path,
     never the thrown text.
   - 404: inside the shell; library search field, Back to library, Go to Discover.
-  - Empty library and no results: the calm pet (decorative, no live region), actions that lead
-    outward; the first-run library offers Browse providers, Go to Discover and Restore a backup.
+  - Empty library and no results: the calm pet (decorative, no live region) at the same
+    280/340/380px art sizes as whole status pages, actions that lead outward; the first-run library
+    offers Go to Discover (primary, compass glyph) and Restore a backup.
   - No search results: heading names the typed query ("No matches for “…”"), the reason checks
     spelling or widens to every source when filtered, a "Did you mean" chip offers a near recent
     search when one exists, Search all sources / Reset filters widens scope and Clear search is
@@ -484,36 +491,59 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Discover loading is the real grid.** A section skeleton is the browse grid itself
   (`BROWSE_PREVIEW_GRID_CLASSES`, the same tracks as loaded cards: 148px phone / 168px tablet and
   desktop minimum, so 2 columns at 390, 3 at 834 and 6 at 1440; never shrink cards to force a
-  fourth column) filled with `MangaCardSkeleton` cards (the real card frame, 3:4 cover and the
+  fourth column) filled with `MangaCardSkeleton` cards (the real card frame, 2:3 cover and the
   title and source line boxes), clamped to exactly two rows so loading and loaded heights match.
   Provider and section titles are real immediately (a still-loading section keeps its real
   heading while its grid shows the loading cards); skeletons are `aria-hidden`; one polite
   "Loading Discover from …" status per page, suppressed while the in-context offline note is the
   page's live region; the pulse is opacity only (1.6s), static under reduced motion. Previews ask
-  for two rows at the widest column count (16 titles).
+  for two rows at the widest column count (16 titles). Reserve both equal-height rows even
+  for a single result, and the same minimum Spotlight height while loading and loaded. Before
+  provider metadata arrives reserve the five default rails, then use the provider's section list.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 
 - **Tabs** add `variant="line"`: a trackless `h-11` list (`gap-6`, bottom rule), `px-0 py-3`
   triggers with a translate-only `h-0.75` foreground indicator at the bottom (reduced motion
   instant). Keep the default pill variant for grouped panels.
-- **SegmentedControl** adds `tone="stage"` (glass-plate trough, stage-selected indicator with no
-  edge, stage text/focus ring) and `fill` (full-width equal columns). **RadioCard** adds
-  `tone="stage"` (`rounded-control bg-glass-plate`, `min-h-16`, stage-selected checked fill) for
-  icon + label tiles. **Separator** adds `tone="stage"` (`bg-glass-edge`).
+- **SegmentedControl** adds `tone="stage"`: separate 44px tiles on `bg-stage-tile` (white 7%),
+  4px gap, `rounded-stage-tile` (12px), `type-stage-label` (13/600), no trough and no moving
+  indicator; the checked tile inverts to `bg-stage-selected` with black text, and a disabled group
+  dims as one (`opacity-40`), checked tile included. Keyboard focus is a white 2px ring with a
+  dark 2px offset (`ring-offset-black/90`) so it stays visible on the checked white tile. `fill`
+  spans equal columns; an option with an `icon` renders an 18px icon beside the label. **RadioCard**
+  drops the resting radio circle: a default card shows the checked state as a soft primary tint,
+  a 2px primary ring and shadow, with a bare corner badge carrying the check glyph (the card owns
+  the focus ring); `tone="stage"` is the Fit tile (`type-meta font-semibold`, `min-h-17`,
+  `rounded-stage-tile`, `bg-stage-tile`, 24px icon over the label, inverted checked fill, white
+  focus ring with dark offset). Below 240px card width a container query stacks a horizontal
+  icon+text child vertically. **NavRow** starts its text column with `text-start` so button rows
+  are not centred. **Separator** adds `tone="stage"` (`bg-glass-edge`).
+- **Stage tokens** are fixed, never the theme's: `--radius-stage-sheet` (20px inset side sheet),
+  `--radius-stage-sheet-top` (22px phone sheet top), `--radius-stage-plate` (24px plates),
+  `--radius-stage-tile` (12px sheet tiles) and `--radius-stage-key` (7px keycaps);
+  `--stage-tile` is white 7% and `stage-sheet-fill` is the reader sheet's own
+  `rgb(16 16 18 / .94)` fill, solid with no blur or sheen under solid transparency or reduced
+  motion. `stage-popup` gives reader tooltips and dialogs a 1px white/10 hairline and the single
+  `0 8px 30px rgb(0 0 0 / .4)` shadow instead of the theme's edge and elevation.
 - **SelectTrigger** adds `size="sm"` (36px fine pointer, 44px coarse); default stays 40/44px.
-  **CoverPlaceholder** is the decorative 2:3 cover stand-in: `aspect-3/4 rounded-box edge bg-muted
-  texture-cover` with a centred BookOpen (`size-8 text-muted-foreground`, `aria-hidden`).
+  **CoverPlaceholder** is the decorative 2:3 cover stand-in, matching the approved book's ratio
+  shared by every cover frame: `aspect-2/3 rounded-box edge bg-muted texture-cover` with a centred
+  BookOpen (`size-8 text-muted-foreground`, `aria-hidden`). Manga cards, detail covers and their
+  skeleton/halo, Discover cards and skeletons, Quick Look and Library/Discover loading skeletons
+  all use `aspect-2/3`.
 - **DialogFooter** uses `flex shrink-0 flex-col-reverse gap-2 contain-inline-size *:min-w-0
   sm:flex-row sm:flex-wrap sm:justify-end`; buttons shrink (`min-w-0 max-w-full`) and wrap their
   labels on phones (primary on top), keeping long labels inset and never overflowing.
 - **OTPInput** uses a container query: the root is a `@container` and `w-full`, each group is an
   equal-column grid (`auto-cols-fr`) with `gap-1 @xs:gap-1.5 @sm:gap-2`, and every slot is fluid
   (`aspect-5/6 max-h-16 min-w-0`, type `text-lg @xs:text-xl @sm:text-2xl`); six slots share one row
-  and never wrap even inside a narrow (~280px) card. Rejected codes mark every slot
-  `border-destructive` with `aria-invalid`.
+  and never wrap even inside a narrow (~280px) card. Rejected codes mark every slot destructive
+  with `aria-invalid`, overriding the filled, active and complete slot borders so a typed code
+  stays visibly wrong.
 - **Badge** adds `soft` (`bg-primary-soft`, transparent edge, foreground text) for quiet preview
-  labels such as the landing's "Invite-only preview".
+  labels and statuses such as the landing's "Invite-only preview", the page-header count badge
+  (including Library's "0 titles") and the Offline badge, instead of a heavy ink border.
 - **ActionBar** adds `reserveNav` (default true); chromeless layouts pass `false` to drop the phone
   bottom-nav spacer while keeping the safe-inset spacer.
 - **Sheet** header keeps end padding (`pr-14`) for the close button; `layout="fixed"` with
@@ -522,23 +552,34 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Popup presence** (Select, Combobox, Menu, Popover): ~120ms open / ~80ms exit, opacity + small
   side-aware translate from the trigger edge, no zoom/blur/filter/shadow animation, anchored
   positions, reduced motion instant; popup state stays local (opening never re-renders the parent).
+- **Onboarding (Option A, Focused Flow):** a textured header band, step eyebrow and persistent
+  actions frame the six steps. Welcome pairs a static volume fan with the active pet. Appearance
+  uses compact light-paper samples with a primary Read chip, a display-face label and a separate
+  selection check. Reading shows Auto and three page diagrams; Ready shows a non-interactive phone
+  diagram and label/value summary. Languages is a flat step: content-language options and chips
+  show each language's native name beside its localized name, and the searchable list has a
+  "Matches for …" count header (a removal button keeps the localized name). Leave scroll space
+  for the action bar and safe area.
 - **Landing & sign-in (Option A, Hero + Action Card):** top-aligned and never vertically centred,
   so the hero stays put through email/code/error/resize/keyboard changes. The theme's hero texture
   is a decorative top band (max 300px, faded before text), the wordmark seal and `type-display-xl`
   promise lead, the decorative cover strip is five illustrated inline-SVG covers (blade, moon, burst,
   wave and sun, each with its title; fixed `--art-*` palette, the blade stripe and burst taking the
   theme primary, the theme's `texture-cover` halftone over all five, `aria-hidden`), and the three
-  highlight lines show from the desktop class. One action `Card` (~440px beside the hero at desktop, stacked and centred at
+  highlight lines show from the desktop class. The head boot applies the saved display face and
+  edge width before the first frame, and the phone/tablet headline reserves two lines, so the
+  hero, cover strip and action card hold still through hydration and the font swap. One action `Card` (~440px beside the hero at desktop, stacked and centred at
   tablet/phone) holds every state: the hosted web gate opens straight into `SignInGate` (no dead
   local-reading button); local-first builds show local reading + invited sign-in and a Continue
   without an account escape hatch with Back to welcome; a sync-unconfigured build explains itself
   without a dead sign-in. Email step: Email `Input` (`type=email`, `inputMode=email`,
   `enterKeyHint=send`, focused only when the visitor opens the panel), inline format `FieldError`,
-  compact destructive `Alert` for server failures, full-width `lg` primary ("Email me a code" /
+  titled destructive `Alert` and a retry icon with “Try again” on service failure, full-width `lg` primary ("Email me a code" /
   "Sending…", `aria-busy`; it stays full-colour at rest and an empty or malformed submit shows
   the inline error rather than a disabled button). The gate's email field is 44px (`h-11`) with a
   leading Mail icon and the `you@example.com` placeholder; Settings keeps "Send code". Code step: step heading + neutral `<output>`, labelled six-slot OTP
-  (`autoFocus` moved by step entry via ref) with invalid state and linked error, helper "It expires
+  (`autoFocus` moved by step entry via ref) with destructive borders overriding filled, active and
+  complete states and a linked error, helper "It expires
   in 10 minutes.", full-width `lg` Verify first, then a `@container` recovery row (secondary Use a
   different email + ghost Resend code, two-up from `@sm` and stacked on phones); paste/full commit
   submits once through the single-flight guard, Enter submits, and focusing returns to a selected
@@ -566,9 +607,10 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   theme; unknown falls back to `auto`/Sumi). Optional in backups so old files stay valid. Both
   persist in `theme_preferences` (nullable `appearance` and `pet` columns, migration 0017), so they
   survive reload, export/restore and sync; an unknown stored value reads as unset / `auto`.
-- **Settings → Theme appearance controls:** the Appearance section holds a Light / Dark / System
-  `SegmentedControl` (Color mode; disabled for the fixed-mode legacy presets) beside the Dark mode
-  switch, which keeps working and follows an explicit choice. Below it the Theme pet section is a
+- **Settings → Theme appearance controls:** the Appearance section holds one Light / Dark / System
+  `SegmentedControl` (Color mode; disabled for the fixed-mode legacy presets) with its labels and
+  icons visible at every width (including 390px) and 44px segments; there is no duplicate Dark mode
+  switch. Below it the Theme pet section is a
   `RadioGroup` of `RadioCard`s: Follow theme (previews the pet the theme resolves to) and the seven
   pets, each a decorative still `ThemePet` (`scene="pet"`, 64px wrapper) named in its theme's name.
   Choosing a pet pins `pet`; Follow theme writes `auto`. Pet and theme names are proper nouns and
@@ -578,7 +620,12 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   choices persist as nullable `status_style` and `status_animation` columns (migration 0018), travel
   in backups and sync, and an unknown stored value reads as the default. Style and concept names are
   proper nouns and stay untranslated. Content languages in Settings → App use the shared `ContentLanguagesPicker`
-  (the same All / Only cards and chip combobox as setup), never a free-text field.
+  (the same All / Only choices and chip combobox as setup), never a free-text field; its All / Only
+  choices sit flat inside the Content settings card (no nested card edge or elevation). A
+  `SettingRow` keeps its switch or other control inline at inline-end beside the label from phones
+  up, wrapping under only when a wider control cannot fit, and its rows keep 44px targets. The
+  phone More sheet is a single divided list with aligned 8px icon boxes and a single-line
+  right-hand theme value.
 - **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
   Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the
   root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow
@@ -616,24 +663,39 @@ looping animation or ScrollTrigger to the reading surface.
   chapters, more, shortcuts and fullscreen. A separate bottom plate sits at the bottom edge (safe
   inset kept) with previous and next chapter/page steps around the page slider and its end counters.
   Each plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge; the
-  stage between them stays clear and the toolbar passes pointers through it. No gradient band sits
-  under the plates.
+  top plate starts 12px from the stage top with 6/8px padding, its title is 15/600, and the divider
+  between the view toggle and actions is white at 18%. The stage between them stays clear and the
+  toolbar passes pointers through it. No gradient band sits under the plates.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.
 - The reader quick-settings sheet uses the stage tier (`data-glass-tone="reader"`,
-  `--stage-foreground` ink, plates, stage title and form controls), not app glass, display fonts or
-  the app primary, so it does not change with the app theme. Its boundary is a 1px stage hairline
-  (`border-stage-foreground/10`) on every side, never the theme's edge, and its "More settings"
-  link is a stage button. It has a fixed header with the scope
-  segmented control first (This title / All titles and its help), a scrolling body, and a fixed
-  footer (Reset title settings in title scope only, Done). Sections: Reading (reading mode and page
-  layout; in the strip Layout is disabled with its reason), Page fit as three-column icon tiles,
-  Strip gap only while the strip shows, Background as a single radio swatch group (static stage
-  plates and a hidden native custom colour input), and Keyboard shortcuts with `Kbd` hints. On
-  phones it is a bottom sheet with a drag handle, rounded top and at most `85svh`; from `md` up it
-  is an inset right-hand sheet at most `max-w-md`, rounded on all corners. The full Reader Settings
-  page stays app-themed.
+  `--stage-foreground` ink, stage title and form controls), not app glass, display fonts or the
+  app primary, so it does not change with the app theme. Its own `stage-sheet-fill` is near-solid
+  `rgb(16 16 18 / .94)` with no sheen (solid and unblurred in reduced motion or solid
+  transparency), and its boundary is a 1px stage hairline (`border-stage-foreground/10`) on every
+  side, never the theme's edge. Corner radii are fixed stage tokens: 20px on the inset side sheet
+  (inset 12px, at most `max-w-md`), 22px on the phone bottom sheet (at most `85svh`, drag handle),
+  never the theme's `--radius-glass`; the top/bottom stage plates are 24px. Open and close fade
+  opacity only (no slide), and chrome show/hide moves opacity only, never y or translate. The
+  header is one flex row with the title and a 44px close button, followed by the full-width scope
+  segmented control (This title / All titles) with two lines of help reserved so switching scope
+  never resizes the sheet; header, body and footer share a 20px inset with full-bleed hairlines.
+  The body scrolls between fixed header and footer (Reset title settings in title scope only,
+  Done). Section headings use the spaced caps heading (700, .08em) over a full-bleed hairline with
+  14px rhythm, no separate Separator. Reading mode and Layout are separate stage tiles (short
+  Auto / Single / Double labels; 18px icons on the four reading modes), and in the strip Layout
+  dims as one disabled group with its reason. Page fit is a three-column grid of 68px icon tiles
+  with 24px icons and 6px gaps. Strip gap shows only while the strip shows, as a slider with the
+  value on its heading row. Background is one radio swatch group: 34px dots in a 6-column grid,
+  the checked dot outlined 2px with a 3px offset, labels 11/600, and the hidden native custom colour
+  input is a radio of that same group. Keyboard lists the configured bindings as >=36px hint rows
+  with the label left and 24px `Kbd` keycaps right, ending in an "All shortcuts" row that opens the
+  `?` help; "More settings" is its own full-width outlined stage row at the bottom. Focus rings on
+  selected tiles, segments and swatches are white with a dark offset so they stay visible on white
+  fills; swatch tiles are positioned so keyboard focus scrolls them into view. On phones it is a
+  bottom sheet; from `md` up it is an inset right-hand sheet. The full Reader Settings page stays
+  app-themed.
 - On phones the bottom chrome is two symmetric inset rows, each on a 24px-radius stage plate:
   a full-width progress rail with the page counter, then five 44px controls (previous chapter,
   settings, chapter list, actions, next chapter), 112px plus the safe inset. The top row hides and
@@ -644,11 +706,28 @@ looping animation or ScrollTrigger to the reading surface.
   transition in continuous scroll. No animation may delay navigation, zoom, scroll or preloading.
 - The stage, page art, tap zones, zoom layer and insets never move except through that page-layer
   turn. No Flip, morph or stagger on pages. Chrome buttons press with a colour change or
-  `scale .96` only, never a translate, so tap geometry never shifts; reader dialogs use opacity only.
+  `scale .96` only, never a translate, so tap geometry never shifts. Chrome show/hide and the
+  settings sheet fade opacity only; reader dialogs use opacity only, and reader tooltips and
+  dialogs wear the stage hairline and fixed shadow, never the theme's edge.
 - Transient reader feedback is an always-mounted polite live region above the phone band when the
   chrome is open; it clears on a timeout, a chapter change or unmount.
-- Give reader errors Retry, Skip or Back as appropriate; chapter completion offers available
-  chapter actions and an explicit final state, not a dead end.
+- Chapter errors, page failures, loading placeholders and chapter completion are stage-tier
+  surfaces, never app-themed. The chapter error is a dark stage panel whose warning glyph aligns
+  with its 15/600 title line and whose Retry is the white stage primary. A failed page is a stage
+  panel in the page's place with the loading sketch's torn-panel/halftone art, a warning glyph,
+  "Page N didn't load" (15/600) and a one-line reason, then Retry (white), Skip page (outlined)
+  and Back (text) as 44px targets with 8px gaps. Loading and hydrating placeholders share the same
+  halftone panel sketch; pending, hydrating and error headers use the same two-line
+  series-over-chapter back pill as the chrome title. Chapter actions is a phone bottom sheet on
+  the stage surface (grab handle, 44px close) and, from `md` up, a 380px stage popover anchored
+  under the More button, showing the View and Page tiles at every width, 48px progress rows (20px
+  icon, 12px gap, left 14/500 label), collapsible Diagnostics and no Cancel. The end-of-chapter
+  card is a 400px stage card with eyebrow "CHAPTER N COMPLETE" (`type-stage-heading`), the next
+  chapter's title in `type-stage-title`, a 48×68 cover thumbnail with "N pages · read", a
+  full-width white `Read Ch. N` 44px primary, a two-column outlined Back to chapter / Mark read &
+  close row and a Close reader text button, with no extra Previous chapter button; the caught-up
+  state keeps its stamp-style seal and "You're caught up" with no primary. Errors keep Retry, Skip
+  or Back as appropriate and chapter completion offers an explicit final state, not a dead end.
 
 ## 8. Source registry and proof
 

@@ -3,12 +3,51 @@ import { CloudOff, Lock, Shapes } from 'lucide-react';
 import { ThemePet } from '@app/design-system';
 import { resolveThemePet } from '@/features/theme';
 import type { ThemeSettings } from '@app/shared';
+import { LandingCover } from '@/features/landing/LandingCovers.js';
+
+import { StepEyebrow } from './StepEyebrow.js';
 
 export interface WelcomeStepProps {
   /** Active theme settings, so the pet matches the chosen theme and override. */
   readonly themeSettings?: ThemeSettings | undefined;
   /** Focus target for the step heading after a step change. */
   readonly headingRef?: ((node: HTMLHeadingElement | null) => void) | undefined;
+}
+
+/**
+ * The approved Welcome art (book Option A): a fan of three illustrated volumes, the theme's
+ * pet peeking out at the lower right with its "Hi!" balloon. Fixed box, so the heading below
+ * never moves while the art settles; decorative and static (no motion to reduce).
+ */
+function WelcomeArt({ themeSettings }: { readonly themeSettings: ThemeSettings | undefined }) {
+  return (
+    <div
+      aria-hidden="true"
+      data-onboarding-pet="welcome"
+      className="relative mx-auto h-48 w-72 shrink-0"
+    >
+      <LandingCover
+        cover="blade"
+        volume={1}
+        className="absolute top-1.5 left-1/2 z-10 -ml-14 w-28 -translate-x-16 -rotate-12"
+      />
+      <LandingCover
+        cover="burst"
+        className="absolute top-1.5 left-1/2 z-10 -ml-14 w-28 translate-x-16 rotate-11"
+      />
+      <LandingCover cover="moon" volume={4} className="absolute top-0 left-1/2 z-20 -ml-14 w-28" />
+      <span className="absolute -bottom-3 left-1/2 z-30 ml-5 block w-32">
+        <ThemePet
+          scene="welcome"
+          decorative
+          animated={false}
+          size={280}
+          {...(themeSettings !== undefined ? { themeId: themeSettings.themeId } : {})}
+          {...(themeSettings !== undefined ? { pet: resolveThemePet(themeSettings) } : {})}
+        />
+      </span>
+    </div>
+  );
 }
 
 /**
@@ -49,17 +88,9 @@ export function WelcomeStep({ themeSettings, headingRef }: WelcomeStepProps) {
   ];
   return (
     <>
-      <div className="flex justify-center" data-onboarding-pet="welcome">
-        <ThemePet
-          scene="welcome"
-          decorative
-          animated={false}
-          size={280}
-          {...(themeSettings !== undefined ? { themeId: themeSettings.themeId } : {})}
-          {...(themeSettings !== undefined ? { pet: resolveThemePet(themeSettings) } : {})}
-        />
-      </div>
+      <WelcomeArt themeSettings={themeSettings} />
       <header className="flex flex-col gap-2">
+        <StepEyebrow step={1} />
         <h1 ref={headingRef} tabIndex={-1} className="type-display-lg text-foreground outline-none">
           {t({ id: 'welcome.title', message: `Welcome to MangaVerse` })}
         </h1>

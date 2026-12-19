@@ -32,6 +32,9 @@ export {
 export type { DialogPresentation, DialogSize } from './components/ui/dialog.js';
 export {
   Sheet,
+  SheetClose,
+  SheetSection,
+  SheetLabel,
   SheetContent,
   SheetHeader,
   SheetBody,

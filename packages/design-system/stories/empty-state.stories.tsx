@@ -49,7 +49,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     await faded(canvasElement);
     await expect(
-      within(canvasElement).getByRole('heading', { level: 2, name: 'Your library is empty' }),
+      within(canvasElement).getByRole('heading', { level: 2, name: 'Your shelf is empty' }),
     ).toBeVisible();
   },
 };

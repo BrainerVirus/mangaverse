@@ -15,12 +15,14 @@ import {
 test.describe.configure({ timeout: 240_000 });
 
 const THEMES = [
-  { name: 'Hanko Pop', dark: false },
-  { name: 'Hanko Pop', dark: true },
-  { name: 'Gekiga', dark: false },
-  { name: 'Neon Yatai', dark: true },
-  { name: 'Mecha Draft', dark: false },
-] as const;
+  'Hanko Pop',
+  'Sumi & Tone',
+  'Sumi Glass',
+  'Gekiga',
+  'Shōjo Bloom',
+  'Neon Yatai',
+  'Mecha Draft',
+].flatMap((name) => [false, true].map((dark) => ({ name, dark })));
 
 const WIDTHS = [
   { width: 390, height: 844 },
@@ -31,7 +33,9 @@ const WIDTHS = [
 async function applyTheme(page: Page, name: string, dark: boolean): Promise<void> {
   await page.goto('/theme');
   await page.getByRole('button', { name: `Select ${name} theme` }).click();
-  const toggle = page.getByRole('switch', { name: 'Dark mode' });
+  const toggle = page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true });
   if (((await toggle.getAttribute('aria-checked')) === 'true') !== dark) await toggle.click();
   if (dark) await expect(page.locator('html')).toHaveClass(/\bdark\b/);
   else await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
@@ -61,6 +65,10 @@ for (const theme of THEMES) {
       });
       await showReaderControls(page);
       const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
+      const plates = toolbar.locator('[data-glass-tier="stage"]');
+      await expect(plates).toHaveCount(2);
+      for (const plate of await plates.all())
+        await expect(plate).toHaveCSS('border-radius', '24px');
       if (width >= 768) {
         const top = await settledBox(page.getByTestId('reader-chrome-plate-top'));
         const bottom = await settledBox(page.getByTestId('reader-chrome-plate-bottom'));
@@ -73,8 +81,11 @@ for (const theme of THEMES) {
       await toolbar.getByRole('button', { name: 'Settings', exact: true }).click();
       const sheet = page.getByRole('dialog', { name: 'Reader settings' });
       await expect(sheet).toBeVisible();
-      await page.waitForTimeout(500);
       const panel = sheet.locator('[data-glass-tier="stage"]').first();
+      await expect(panel).toHaveCSS('border-top-left-radius', width < 768 ? '22px' : '20px');
+      await expect(panel).toHaveCSS('background-color', 'rgb(16, 16, 18)');
+      await expect(panel).toHaveCSS('background-image', 'none');
+      await expect(panel).toHaveCSS('backdrop-filter', 'none');
       // A 1px hairline on all four sides, the same in every theme: never the theme's edge.
       for (const side of ['top', 'right', 'bottom', 'left']) {
         await expect(panel).toHaveCSS(`border-${side}-width`, '1px');

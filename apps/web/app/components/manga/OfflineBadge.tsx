@@ -51,7 +51,7 @@ function LocalizedOfflineBadge({ summary, as = 'span', size = 'default' }: Offli
   return (
     <Badge
       as={as}
-      variant="success"
+      variant="soft"
       size={size}
       icon={<Download aria-hidden="true" />}
       title={accessibleLabel}

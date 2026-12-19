@@ -17,6 +17,15 @@ export function readingLabel(
 const CHAPTER_NUMBER = /\bch(?:ap(?:ter)?)?\.?\s*(\d+(?:\.\d+)?)/i;
 
 /**
+ * The bare chapter number from a chapter title (`"12"` from `"Ch. 12 - ..."`), or undefined when
+ * the title names none. Used by copy that builds its own sentence around the number.
+ */
+export function chapterNumberValue(chapterTitle: string | undefined): string | undefined {
+  const match = chapterTitle === undefined ? null : CHAPTER_NUMBER.exec(chapterTitle);
+  return match?.[1];
+}
+
+/**
  * "Ch. 12" from a chapter title that names its number, or undefined when it
  * does not. `formatNumber` lets the host translate the prefix without
  * changing the chapter-title parsing or the default label.
@@ -25,8 +34,8 @@ export function chapterNumberLabel(
   chapterTitle: string | undefined,
   formatNumber: ChapterNumberLabel = DEFAULT_CHAPTER_NUMBER_LABEL,
 ): string | undefined {
-  const match = chapterTitle === undefined ? null : CHAPTER_NUMBER.exec(chapterTitle);
-  return match?.[1] === undefined ? undefined : formatNumber(match[1]);
+  const number = chapterNumberValue(chapterTitle);
+  return number === undefined ? undefined : formatNumber(number);
 }
 
 /**

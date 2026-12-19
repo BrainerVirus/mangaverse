@@ -9822,6 +9822,16 @@ msgstr "チャプターを未読にする"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "ページ"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "進捗"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "チャプターの操作"
 
@@ -10063,6 +10073,11 @@ msgstr "ページ {pageNumber} を読み込めませんでした"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "ページ画像を読み込めませんでした。もう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.skipPage"
 msgstr "ページをスキップ"
 
@@ -10100,6 +10115,11 @@ msgstr "その他の設定"
 #: app/routes/reader.$chapterId.lazy.tsx
 msgid "reader.route.writeFailed"
 msgstr "最新の閲覧変更を保存できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "すべてのショートカット"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10169,7 +10189,7 @@ msgstr "この作品"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "変更はすべての作品の既定値を更新します。作品ごとの上書きは引き続き適用されます。既定値をリセットするには、その他の設定を開いてください。"
+msgstr "すべてのタイトルに共通する既定値を変更します。タイトルごとの上書きは引き続き優先されます。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10203,18 @@ msgstr "変更は{title}にのみ適用されます。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "キーボード"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "読み方"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "ページをめくる"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10253,6 +10283,16 @@ msgstr "チャプターに戻る"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "最新まで読みました"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "チャプター {chapterNumber} 完了"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "利用可能な最後のチャプターに到達しました。"
 
@@ -10260,6 +10300,26 @@ msgstr "利用可能な最後のチャプターに到達しました。"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "既読にして閉じる"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "次の作品"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 ページ · 既読"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} ページ · 既読"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "第 {chapterNumber} 話を読む"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11859,7 +11919,7 @@ msgstr "テーマ"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}、ダーク"
+msgstr "{theme} · ダーク"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11936,12 @@ msgstr "カスタムテーマを作成"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop、ライト"
+msgstr "Hanko Pop · ライト"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}、ライト"
+msgstr "{theme} · ライト"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12084,6 +12144,16 @@ msgid "setup.goDiscover"
 msgstr "発見へ"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwake"
+msgstr "画面をオンのままにする"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr "チャプターを開いている間"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "言語"
@@ -12102,6 +12172,16 @@ msgstr "{selectedCount}/{maxLanguages} 選択中"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.empty"
 msgstr "言語を1つ以上選ぶか、すべての言語を選択してください。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr "{totalLanguages} 件中 {matchCount} 件"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
+msgstr "「{trimmedQuery}」の一致 · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -12129,11 +12209,6 @@ msgstr "言語を表示"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.unknown"
 msgstr "「{unknown}」は有効な言語コードではありません。リストから選択してください。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageSection"
-msgstr "言語とコンテンツ"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12174,6 +12249,16 @@ msgstr "成人向けコンテンツを表示"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
 msgstr "ソースが18+とマークした作品。初期設定ではオフです。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.auto"
+msgstr "自動"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.autoHint"
+msgstr "作品ごとに判定"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12221,9 +12306,15 @@ msgid "setup.pageFit"
 msgstr "ページの合わせ方"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.previewRead"
+msgstr "読む"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
 #: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/StepEyebrow.tsx
 msgid "setup.progress"
 msgstr "ステップ {0}/{1}"
 
@@ -12603,10 +12694,25 @@ msgid "signin.sent"
 msgstr "そのメールにアカウントがある場合、ワンタイムコードが {email} に送信中です。"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr "接続を確認して、もう一度お試しください。何も送信されていません。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr "ログインサービスに接続できませんでした"
+
+#. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.title"
 msgstr "同期するにはサインイン"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
+msgstr "もう一度試す"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12700,12 +12806,12 @@ msgstr "利用可能なチャプターがありません"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "プロバイダーから漫画をライブラリに追加して開始してください。"
+msgstr "「見つける」や検索からタイトルを追加すると、ここに並び、オフラインでも読めます。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "ライブラリは空です"
+msgstr "本棚は空です"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12908,11 @@ msgstr "ライブラリに戻る"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "エラーの詳細をコピー"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "アプリのエラー"
 
@@ -12828,7 +12939,7 @@ msgstr "ページのエラー"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "このページを表示できませんでした。もう一度お試しください。"
+msgstr "このページを表示できませんでした。ライブラリはこの端末で安全です。もう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

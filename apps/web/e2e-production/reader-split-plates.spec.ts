@@ -57,6 +57,25 @@ for (const { width, height } of WIDTHS) {
 
     const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
     const hidden = await stageFrame(page);
+    const plateIds =
+      width >= 768
+        ? ['reader-chrome-plate-top', 'reader-chrome-plate-bottom']
+        : ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions'];
+    const chromePlates = async () =>
+      Promise.all(
+        plateIds.map(async (id) => {
+          const box = await page.getByTestId(id).boundingBox();
+          return box === null
+            ? null
+            : {
+                x: Math.round(box.x),
+                y: Math.round(box.y),
+                width: Math.round(box.width),
+                height: Math.round(box.height),
+              };
+        }),
+      );
+    const platesHidden = await chromePlates();
     await page.screenshot({ path: testInfo.outputPath(`chrome-hidden-${width}.png`) });
 
     await showReaderControls(page);
@@ -64,6 +83,8 @@ for (const { width, height } of WIDTHS) {
     await page.waitForTimeout(400);
     // The chrome repaints over the stage; the page art, tap zones and zoom layer stay put.
     expect(await stageFrame(page)).toEqual(hidden);
+    // Chrome shows and hides with opacity only: the plates never slide.
+    expect(await chromePlates()).toEqual(platesHidden);
     await page.screenshot({ path: testInfo.outputPath(`chrome-visible-${width}.png`) });
 
     // Every chrome control fits the viewport and keeps a 44px target.
@@ -103,7 +124,7 @@ test('Given the strip, When the settings sheet opens, Then the strip gap shows a
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('slider', { name: 'Strip gap' })).toHaveCount(0);
   const layout = sheet.getByRole('radiogroup', { name: 'Page layout' });
-  await expect(layout.getByRole('radio', { name: 'Single page' })).toBeEnabled();
+  await expect(layout.getByRole('radio', { name: 'Single', exact: true })).toBeEnabled();
   // Sticky header and footer around a scrolling body.
   await expect(sheet.locator('[data-slot="sheet-body"]')).toHaveCSS('overflow-y', 'auto');
   await expect(sheet.getByRole('button', { name: 'Done' })).toBeVisible();
@@ -114,9 +135,9 @@ test('Given the strip, When the settings sheet opens, Then the strip gap shows a
   );
   const sideBox = await settledBox(sheet);
   expect(Math.abs(sideBox.x + sideBox.width - (1440 - 12))).toBeLessThanOrEqual(1);
-  await expect(sheet.locator('[data-glass-tier="stage"]').first()).toHaveCSS(
+  await expect(sheet.locator('[data-sheet-surface="reader"]').first()).toHaveCSS(
     'border-radius',
-    '24px',
+    '20px',
   );
   await page.screenshot({ path: testInfo.outputPath('settings-paged-1440.png') });
 
@@ -144,7 +165,7 @@ test('Given the strip, When the settings sheet opens, Then the strip gap shows a
     'aria-valuetext',
     /^\d+px$/,
   );
-  await expect(layout.getByRole('radio', { name: 'Single page' })).toBeDisabled();
+  await expect(layout.getByRole('radio', { name: 'Single', exact: true })).toBeDisabled();
   await expect(sheet).toContainText('Layout applies to paged reading.');
   await page.screenshot({ path: testInfo.outputPath('settings-strip-1440.png') });
   await page.keyboard.press('Escape');
@@ -175,7 +196,7 @@ test('Given a phone, When the settings sheet opens, Then it is a bottom sheet wi
   expect(box.height).toBeLessThanOrEqual(Math.ceil(844 * 0.85));
   // The bottom sheet has the stage top radius and no bottom corners.
   const surface = sheet.locator('[data-glass-tier="stage"]').first();
-  await expect(surface).toHaveCSS('border-top-left-radius', '24px');
+  await expect(surface).toHaveCSS('border-top-left-radius', '22px');
   await expect(surface).toHaveCSS('border-bottom-left-radius', '0px');
   // The scope comes first and the footer stays in view while the body scrolls.
   await expect(sheet.getByRole('radiogroup').first()).toHaveAccessibleName('Applies to');

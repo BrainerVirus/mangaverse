@@ -9822,6 +9822,16 @@ msgstr "Kapitel als ungelesen markieren"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Seite"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Fortschritt"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Kapitelaktionen"
 
@@ -10059,7 +10069,12 @@ msgstr "Dieses Bild verwendet ein Format, das dieses Gerät nicht anzeigen kann.
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.loadFailed"
-msgstr "Seite {pageNumber} konnte nicht geladen werden"
+msgstr "Seite {pageNumber} wurde nicht geladen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "Das Seitenbild konnte nicht geladen werden. Versuchen Sie es erneut."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10100,6 +10115,11 @@ msgstr "Weitere Einstellungen"
 #: app/routes/reader.$chapterId.lazy.tsx
 msgid "reader.route.writeFailed"
 msgstr "Ihre letzten Leseänderungen konnten nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Alle Tastenkürzel"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10169,7 +10189,7 @@ msgstr "Dieser Titel"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Durch Änderungen werden Ihre Standardeinstellungen für jeden Titel aktualisiert. Titelüberschreibungen gelten weiterhin. Um die Standardeinstellungen zurückzusetzen, öffnen Sie Weitere Einstellungen."
+msgstr "Ändert deine Standardwerte für alle Titel. Titel-Überschreibungen gelten weiterhin."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10203,18 @@ msgstr "Änderungen gelten nur für {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Tastatur"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Lesen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Seite umblättern"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10253,6 +10283,16 @@ msgstr "Zurück zum Kapitel"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "Du bist auf dem neuesten Stand"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "KAPITEL {chapterNumber} ABGESCHLOSSEN"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "Sie haben das letzte verfügbare Kapitel erreicht."
 
@@ -10260,6 +10300,26 @@ msgstr "Sie haben das letzte verfügbare Kapitel erreicht."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "Als gelesen markieren & schließen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "Als Nächstes"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 Seite · gelesen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} Seiten · gelesen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "Kap. {chapterNumber} lesen"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11859,7 +11919,7 @@ msgstr "Thema"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, dunkel"
+msgstr "{theme} · Dunkel"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11936,12 @@ msgstr "Erstellen Sie benutzerdefinierte Themen"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, hell"
+msgstr "Hanko Pop · Hell"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, Licht"
+msgstr "{theme} · Hell"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12084,6 +12144,16 @@ msgid "setup.goDiscover"
 msgstr "Zu Entdecken"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwake"
+msgstr "Bildschirm eingeschaltet lassen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr "Solange ein Kapitel geöffnet ist"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "Sprache"
@@ -12102,6 +12172,16 @@ msgstr "{selectedCount} von {maxLanguages} ausgewählt"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.empty"
 msgstr "Wähle mindestens eine Sprache oder wähle Alle Sprachen."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr "{matchCount} von {totalLanguages}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
+msgstr "Treffer für „{trimmedQuery}“ · {matchesCount}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
@@ -12129,11 +12209,6 @@ msgstr "Sprachen anzeigen"
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.unknown"
 msgstr "„{unknown}“ ist kein gültiger Sprachcode. Wähle eine aus der Liste."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageSection"
-msgstr "Sprache und Inhalt"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12174,6 +12249,16 @@ msgstr "Inhalte für Erwachsene anzeigen"
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
 msgstr "Von der Quelle als 18+ markierte Titel. Standardmäßig aus."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.auto"
+msgstr "Automatisch"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.autoHint"
+msgstr "Pro Titel erkennen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12221,9 +12306,15 @@ msgid "setup.pageFit"
 msgstr "Seitenanpassung"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.previewRead"
+msgstr "Lesen"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
 #: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/StepEyebrow.tsx
 msgid "setup.progress"
 msgstr "Schritt {0} von {1}"
 
@@ -12603,10 +12694,25 @@ msgid "signin.sent"
 msgstr "Wenn diese E-Mail ein Konto hat, ist ein Einmalcode auf dem Weg zu {email}."
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr "Prüfe deine Verbindung und versuche es erneut. Es wurde nichts gesendet."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr "Anmeldedienst nicht erreichbar"
+
+#. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.title"
 msgstr "Zur Synchronisierung anmelden"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
+msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12700,12 +12806,12 @@ msgstr "Keine Kapitel verfügbar"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "Beginnen Sie damit, Mangas von einem Anbieter zu Ihrer Bibliothek hinzuzufügen."
+msgstr "Fügen Sie Titel über Entdecken oder Suche hinzu – sie erscheinen hier und sind offline lesbar."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "Ihre Bibliothek ist leer"
+msgstr "Ihr Regal ist leer"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12908,11 @@ msgstr "Zurück zur Bibliothek"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "Fehlerdetails kopieren"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "App-Fehler"
 
@@ -12828,7 +12939,7 @@ msgstr "Seitenfehler"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "Diese Seite konnte nicht angezeigt werden. Versuchen Sie es erneut."
+msgstr "Diese Seite konnte nicht angezeigt werden. Ihre Bibliothek ist auf diesem Gerät sicher; versuchen Sie es erneut."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

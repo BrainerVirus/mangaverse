@@ -41,10 +41,11 @@ describe('ReaderShortcutsDialog', () => {
       />,
     );
 
-    // The footer Close (the DS top-end X carries the same name).
-    const footerClose = document.querySelector('[data-slot="dialog-footer"] button');
-    if (footerClose === null) throw new Error('footer Close not found');
-    await user.click(footerClose);
+    // One Close only: the DS top-end X (no duplicate footer button).
+    expect(document.querySelector('[data-slot="dialog-footer"]')).toBeNull();
+    const close = document.querySelector('[data-dialog-close]');
+    if (close === null) throw new Error('close not found');
+    await user.click(close);
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

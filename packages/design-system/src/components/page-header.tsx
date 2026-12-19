@@ -69,7 +69,7 @@ export function PageHeader({
               {title}
             </h1>
             {count !== undefined ? (
-              <Badge size="meta" variant="secondary">
+              <Badge size="meta" variant="soft">
                 {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
               </Badge>
             ) : null}

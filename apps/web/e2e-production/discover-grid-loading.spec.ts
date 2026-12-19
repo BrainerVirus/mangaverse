@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, test } from './helpers.js';
+import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
+import { observeLayoutShift, readShifts, sumShifts } from './loading-shift.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -98,6 +99,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('heading', { name: 'Discover', level: 1 })).toBeVisible();
     await page.waitForTimeout(250);
     const loading = await measureFirstGrid(page, SKELETON);
+    await expect(page.locator(SKELETON)).toHaveCount(5);
     await page.screenshot({ path: testInfo.outputPath(`discover-loading-${viewport.width}.png`) });
 
     expect(loading.columns, `skeleton columns at ${viewport.width}px`).toBe(viewport.columns);
@@ -125,6 +127,7 @@ for (const viewport of VIEWPORTS) {
     expect(final.columns, `loaded columns at ${viewport.width}px`).toBe(viewport.columns);
     expect(final.visibleCells).toBe(viewport.columns * 2);
     expect(Math.abs(final.width - loading.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(final.top - loading.top)).toBeLessThanOrEqual(1);
     // Same template, same cell count; the heights agree to a few px (no scroll jump).
     expect(
       Math.abs(final.height - loading.height),
@@ -137,6 +140,95 @@ for (const viewport of VIEWPORTS) {
     expect(consoleErrors.filter((text) => !text.includes('#418'))).toEqual([]);
   });
 }
+
+for (const viewport of VIEWPORTS) {
+  test(`Given short sections at ${viewport.width}px, When a single title arrives, Then the next heading stays in place`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api.mangadex.org/manga?**', async (route) => {
+      await gate;
+      await route.fallback();
+    });
+    await page.goto('/discover');
+    const headings = page.locator('h2[id^="discover-section-"]');
+    await expect(headings).toHaveCount(5);
+    await page.evaluate(() => document.fonts.ready);
+    const tops = () =>
+      headings.evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top));
+    const before = await tops();
+    release();
+    await expect(page.locator(LOADED)).toHaveCount(5);
+    await expect(page.locator(LOADED).first().locator('[data-manga-card]')).toHaveCount(1);
+    const after = await tops();
+    for (const [index, top] of before.entries())
+      expect(Math.abs(top - after[index]!)).toBeLessThanOrEqual(1);
+  });
+}
+
+test('Given each theme and width, When Discover loads from its skeletons, Then the measured layout shift stays near zero', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await observeLayoutShift(page);
+  const themes = [
+    { name: 'Hanko Pop', font: 'dela-gothic-one' },
+    { name: 'Sumi & Tone', font: 'shippori-mincho' },
+    { name: 'Sumi Glass', font: 'cormorant-garamond' },
+    { name: 'Gekiga', font: 'anton' },
+    { name: 'Shōjo Bloom', font: 'zen-maru-gothic' },
+    { name: 'Neon Yatai', font: 'chakra-petch' },
+    { name: 'Mecha Draft', font: 'jetbrains-mono' },
+  ] as const;
+  const measured: { theme: string; width: number; shift: number }[] = [];
+  for (const theme of themes) {
+    await page.goto('/theme');
+    await page.getByRole('button', { name: `Select ${theme.name} theme` }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-display-font', theme.font);
+    await waitForPingQuiet(page);
+    for (const viewport of VIEWPORTS) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route('**/api.mangadex.org/manga?**', async (route) => {
+        await gate;
+        await route.fulfill({
+          status: 200,
+          headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+          body: sixteenTitles(),
+        });
+      });
+      await page.goto('/discover');
+      await expect(page.locator(SKELETON).first()).toBeVisible({ timeout: 30_000 });
+      await page.waitForTimeout(150);
+      release();
+      await expect(page.locator(LOADED).first().locator('[data-manga-card]').first()).toBeVisible({
+        timeout: 30_000,
+      });
+      await page.waitForTimeout(400);
+      const shifts = await readShifts(page);
+      const shift = sumShifts(shifts);
+      measured.push({ theme: theme.name, width: viewport.width, shift });
+      expect(
+        shift,
+        `${theme.name} at ${viewport.width}px: ${JSON.stringify(shifts)}`,
+      ).toBeLessThanOrEqual(0.02);
+      await page.unroute('**/api.mangadex.org/manga?**');
+    }
+  }
+  testInfo.annotations.push({ type: 'discover-cls-themes', description: JSON.stringify(measured) });
+});
 
 test('Given every provider call fails, When Discover settles, Then one page-level error shows and the grids are gone', async ({
   page,

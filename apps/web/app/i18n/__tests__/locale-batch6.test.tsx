@@ -211,7 +211,9 @@ describe('Spanish batch 6 render probes', () => {
     expect(screen.getByRole('heading', { name: 'Tema' })).toBeVisible();
     expect(screen.getByText('Temas integrados')).toBeVisible();
     expect(screen.getByText('Tus temas')).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Modo oscuro' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Modo de color' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Oscuro' })).toHaveTextContent('Oscuro');
+    expect(screen.queryByRole('switch', { name: 'Modo oscuro' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Seleccionar el tema My Sakura' })).toBeVisible();
     expect(screen.getByText('Tema personalizado · basado en sakura')).toBeVisible();
     expect(screen.getByText('Actual')).toBeVisible();

@@ -227,14 +227,14 @@ describe('browse pages while their rows load', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    // One Spotlight cover skeleton plus three section skeletons of one full preview each.
-    expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(
-      1 + 3 * DISCOVER_PREVIEW_SIZE,
+    // One Spotlight cover skeleton plus five section skeletons of two-row previews.
+    expect(container.querySelectorAll('[data-discover-loading] .aspect-2\\/3')).toHaveLength(
+      1 + 5 * DISCOVER_PREVIEW_SIZE,
     );
     expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(0);
     expect(
       container.querySelectorAll('[data-discover-loading] [data-testid="discover-grid-skeleton"]'),
-    ).toHaveLength(3);
+    ).toHaveLength(5);
   });
 
   it('Discover’s placeholder grids use the template of the section grids that replace them', () => {
@@ -312,12 +312,12 @@ describe('browse pages while their rows load', () => {
     );
 
     expect(screen.getByRole('searchbox', { name: 'Search manga' })).toHaveValue('berserk');
-    expect(container.querySelectorAll('.aspect-3\\/4').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.aspect-2\\/3').length).toBeGreaterThan(0);
   });
 });
 
 describe('manga detail while the title loads', () => {
-  it('keeps Back and the header’s boxes: a 3:4 cover, the summary lines and the chapter list', () => {
+  it('keeps Back and the header’s boxes: a 2:3 cover, the summary lines and the chapter list', () => {
     const onBack = vi.fn<() => void>();
     const { container } = render(
       <MangaDetailPage
@@ -332,7 +332,7 @@ describe('manga detail while the title loads', () => {
 
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
     const header = container.querySelector('[data-detail-header]');
-    expect(header?.querySelector('.aspect-3\\/4')).not.toBeNull();
+    expect(header?.querySelector('.aspect-2\\/3')).not.toBeNull();
     // The skeleton is the loaded hero's own grid: a 112px cover column beside the title on a
     // phone (the cover box fills its cell), reflowing with the container as the page does.
     expect(header?.className).toContain('grid-cols-[7rem_minmax(0,1fr)]');

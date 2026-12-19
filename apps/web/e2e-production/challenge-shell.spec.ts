@@ -105,7 +105,9 @@ test('Given the theme gallery, When dark mode is enabled, Then it is applied, du
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/theme');
-  const dark = page.getByRole('switch', { name: 'Dark mode' });
+  const dark = page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true });
   await expect(dark).toBeVisible({ timeout: 30_000 });
   const wasDark = (await dark.getAttribute('aria-checked')) === 'true';
   if (!wasDark) await dark.click();
@@ -115,10 +117,11 @@ test('Given the theme gallery, When dark mode is enabled, Then it is applied, du
 
   await reloadDurable(page);
   await expect(page.locator('html')).toHaveClass(/\bdark\b/, { timeout: 30_000 });
-  await expect(page.getByRole('switch', { name: 'Dark mode' })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
+  await expect(
+    page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true }),
+  ).toHaveAttribute('aria-checked', 'true');
 
   const overflow = await horizontalOverflow(page);
   expect(overflow.documentOverflow).toBeLessThanOrEqual(0);

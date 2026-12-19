@@ -9822,6 +9822,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr ""
 
@@ -10063,6 +10073,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.skipPage"
 msgstr ""
 
@@ -10099,6 +10114,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/routes/reader.$chapterId.lazy.tsx
 msgid "reader.route.writeFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10183,7 +10203,17 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10253,12 +10283,42 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12084,6 +12144,16 @@ msgid "setup.goDiscover"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwake"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr ""
@@ -12101,6 +12171,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12128,11 +12208,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
 msgid "setup.languages.unknown"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageSection"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12173,6 +12248,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.matureContentHelp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.auto"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.autoHint"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12221,9 +12306,15 @@ msgid "setup.pageFit"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.previewRead"
+msgstr ""
+
+#. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
 #: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/StepEyebrow.tsx
 msgid "setup.progress"
 msgstr ""
 
@@ -12603,9 +12694,24 @@ msgid "signin.sent"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12798,6 +12904,11 @@ msgstr ""
 #: app/components/StatusPages.tsx
 #: app/features/reader/reader-labels.ts
 msgid "status.backToLibrary"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.copyDetails"
 msgstr ""
 
 #. js-lingui-explicit-id

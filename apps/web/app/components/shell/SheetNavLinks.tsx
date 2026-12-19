@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { cn } from '@app/design-system';
@@ -24,17 +24,24 @@ export function SheetNavLinks({
   currentPath,
   onNavigate,
   releaseCount = 0,
+  divided = false,
+  leading,
 }: {
   items: readonly NavItem[];
   currentPath: string;
   onNavigate: (item: NavItem) => void;
   releaseCount?: number;
+  /** Separate each direct row with a hairline, as the phone More sheet does. */
+  divided?: boolean;
+  /** An extra row rendered above the links in the same inset and divider rhythm. */
+  leading?: ReactNode;
 }) {
   const { i18n } = useLingui();
   return (
     // `-mx-3` pulls the rows' own 12px inset back out, so each icon lines up with the
     // sheet title while the hover and active fills still reach past the text.
-    <div className="-mx-3 flex flex-col gap-0.5">
+    <div className={cn('-mx-3 flex flex-col', divided ? 'divide-y divide-border' : 'gap-0.5')}>
+      {leading}
       {items.map((item) => {
         const { to, icon: Icon } = item;
         const label = i18n._(item.label);

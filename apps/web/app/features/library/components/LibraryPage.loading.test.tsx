@@ -98,12 +98,12 @@ describe('LibraryPage while the library loads', () => {
     expect(screen.queryByText('Clear filters')).not.toBeInTheDocument();
   });
 
-  it('marks only the rows as a placeholder region, with two full rows of 3:4 covers and captions', () => {
+  it('marks only the rows as a placeholder region, with two full rows of 2:3 covers and captions', () => {
     const { container } = renderLibrary();
 
     const region = container.querySelector('[data-library-loading]');
     expect(region).toHaveAttribute('aria-busy', 'true');
-    const covers = region?.querySelectorAll('.aspect-3\\/4') ?? [];
+    const covers = region?.querySelectorAll('.aspect-2\\/3') ?? [];
     expect(covers).toHaveLength(16);
     // Each cell carries the caption line the loaded card has under its cover.
     for (const cover of covers) {
@@ -117,7 +117,7 @@ describe('LibraryPage while the library loads', () => {
       const { container } = renderLibrary();
 
       // The cover cell's parent is the grid itself (the shelves above carry grids of their own).
-      const cover = container.querySelector('[data-library-loading] .aspect-3\\/4');
+      const cover = container.querySelector('[data-library-loading] .aspect-2\\/3');
       const grid = cover?.parentElement?.parentElement;
       expect(grid).toBeTruthy();
       expect(grid).toHaveClass('cover-grid-browse', 'cover-grid-browse-skeleton');
@@ -131,7 +131,7 @@ describe('LibraryPage while the library loads', () => {
     });
 
     const region = container.querySelector('[data-library-loading]');
-    expect(region?.querySelector('.aspect-3\\/4')).toBeNull();
+    expect(region?.querySelector('.aspect-2\\/3')).toBeNull();
     // A list row is the card's own box (gap-4, p-3) with its status line beneath.
     expect(region?.querySelectorAll('.gap-4.p-3')).toHaveLength(4);
   });

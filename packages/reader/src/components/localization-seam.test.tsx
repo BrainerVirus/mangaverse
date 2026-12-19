@@ -160,6 +160,10 @@ function overlaysLabels() {
     markReadAndClose: 'Marcar como leído y cerrar',
     backToChapter: 'Volver al capítulo',
     readNextChapter: 'Leer capítulo siguiente',
+    chapterCompleteEyebrow: (chapterNumber: string) => `CAPÍTULO ${chapterNumber} COMPLETADO`,
+    readChapterNumber: (chapterNumber: string) => `Leer cap. ${chapterNumber}`,
+    pagesRead: (pageCount: number) => `${pageCount} páginas · leído`,
+    nextUp: 'A continuación',
   };
 }
 
@@ -381,7 +385,9 @@ describe('reader component label props', () => {
     expect(
       screen.getByRole('button', { name: 'Marcar capítulos anteriores como leídos' }),
     ).toBeInTheDocument();
-    const transitionDialog = screen.getByRole('dialog', { name: 'Capítulo completado' });
+    const transitionDialog = screen.getByRole('dialog', {
+      name: '¿Listo para el capítulo siguiente?',
+    });
     expect(transitionDialog).toBeInTheDocument();
     expect(within(transitionDialog).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('¿Listo para el capítulo siguiente?')).toBeInTheDocument();

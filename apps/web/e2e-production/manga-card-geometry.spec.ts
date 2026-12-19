@@ -260,6 +260,9 @@ async function expectCalmCard(
   // The frame carries the resting/hover shadow; the focusable card button lives inside it.
   const focusable = card.locator('button').first();
   await card.scrollIntoViewIfNeeded();
+  // The phone nav is fixed over the bottom edge: centre the card so its hover point is not
+  // underneath the bar after a minimal scrollIntoViewIfNeeded.
+  await card.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
   await page.mouse.move(1, 1);
   await page.waitForTimeout(300);
   const rest = await measure(cards, extra);

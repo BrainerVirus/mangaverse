@@ -304,6 +304,9 @@ describe('Dialog behavior', () => {
     expect(surface!.className).not.toContain('zoom-in-97');
     expect(surface!.className).not.toContain('slide-in-from-bottom-2');
     expect(panel.querySelector('[data-overlay-texture]')).toBeNull();
+    // §7.6: the stage hairline and fixed shadow, never the theme's edge or elevation.
+    expect(surface).toHaveClass('stage-popup');
+    expect(surface).not.toHaveClass('edge', 'shadow-xl');
     expect(screen.getByText('Press ? again to close.')).toHaveClass('text-stage-muted-foreground');
   });
 

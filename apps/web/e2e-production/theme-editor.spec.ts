@@ -191,7 +191,10 @@ test('Given Cyberpunk and Warm Paper, When applied in both appearances, Then mut
   await applyAndVerifyPreset(page, 'Warm Paper', '#6f5f49');
 
   await page.goto('/theme');
-  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true })
+    .click();
   await waitForPingQuiet(page);
 
   // Dark keeps the shared neutral; it already clears body-text contrast on both canvases.

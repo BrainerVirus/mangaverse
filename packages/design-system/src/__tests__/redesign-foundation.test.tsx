@@ -67,7 +67,7 @@ describe('Tabs variant="line"', () => {
 });
 
 describe('SegmentedControl stage tone and fill', () => {
-  it('paints the stage trough/indicator and fills equal columns when fill is set', () => {
+  it('paints separate stage tiles, with no trough or moving pill, in equal columns when fill is set', () => {
     render(
       <SegmentedControl
         label="Scope"
@@ -82,22 +82,39 @@ describe('SegmentedControl stage tone and fill', () => {
       />,
     );
     const group = screen.getByRole('radiogroup', { name: 'Scope' });
-    expect(group).toHaveClass('bg-glass-plate', 'flex', 'w-full');
-    expect(group).not.toHaveClass('bg-muted');
+    expect(group).toHaveClass('grid', 'w-full', 'gap-1');
+    expect(group).not.toHaveClass('bg-muted', 'bg-glass-plate');
+    // No sliding indicator is rendered.
+    expect(group.querySelector('[class*="translate-x"]')).toBeNull();
     const title = screen.getByRole('radio', { name: 'This title' });
     expect(title).toHaveClass(
-      'flex-1',
-      'text-stage-muted-foreground',
+      'min-h-11',
+      'rounded-stage-tile',
+      'bg-stage-tile',
+      'data-[checked]:bg-stage-selected',
       'data-[checked]:text-stage-selected-foreground',
+      'focus-visible:ring-stage-foreground',
     );
-    const indicator = group.querySelector('[aria-hidden="true"]');
-    expect(indicator).toHaveClass('bg-stage-selected', 'text-stage-selected-foreground');
-    expect(indicator).not.toHaveClass('edge');
+  });
+
+  it('shows the icon and the label on a stage tile', () => {
+    render(
+      <SegmentedControl
+        label="Direction"
+        value="a"
+        tone="stage"
+        options={[{ value: 'a', label: 'Left', icon: <svg data-testid="icon" /> }]}
+        onChange={vi.fn<(value: string) => void>()}
+      />,
+    );
+    const radio = screen.getByRole('radio', { name: 'Left' });
+    expect(radio).toHaveTextContent('Left');
+    expect(radio.querySelector('[data-testid="icon"]')).not.toBeNull();
   });
 });
 
 describe('RadioCard stage tone', () => {
-  it('renders a centred stage plate tile with an invisible native radio and min-h-16', () => {
+  it('renders a centred stage tile with an invisible native radio and min-h-17', () => {
     render(
       <RadioGroup aria-label="Background" value="ink">
         <RadioCard value="ink" tone="stage">
@@ -110,10 +127,14 @@ describe('RadioCard stage tone', () => {
     );
     const label = screen.getByText('Ink').closest('label')!;
     expect(label).toHaveClass(
-      'rounded-control',
-      'bg-glass-plate',
-      'min-h-16',
+      'rounded-stage-tile',
+      'bg-stage-tile',
+      'min-h-17',
+      'type-meta',
+      'font-semibold',
       'has-data-checked:bg-stage-selected',
+      'has-focus-visible:ring-stage-foreground',
+      'has-focus-visible:ring-offset-black/90',
       'flex-col',
       'justify-center',
     );
@@ -165,7 +186,7 @@ describe('CoverPlaceholder', () => {
     const { container } = render(<CoverPlaceholder data-testid="cover" />);
     const cover = screen.getByTestId('cover');
     expect(cover).toHaveAttribute('aria-hidden', 'true');
-    expect(cover).toHaveClass('aspect-3/4', 'rounded-box', 'edge', 'bg-muted', 'texture-cover');
+    expect(cover).toHaveClass('aspect-2/3', 'rounded-box', 'edge', 'bg-muted', 'texture-cover');
     expect(container.querySelector('svg')).toHaveClass('size-8', 'text-muted-foreground');
   });
 });
@@ -410,5 +431,43 @@ describe('Popup presence side direction', () => {
     expect(POPUP_PRESENCE).not.toContain('zoom-in');
     expect(POPUP_PRESENCE).not.toContain('zoom-out');
     expect(POPUP_PRESENCE).toContain('motion-reduce:data-open:animate-none');
+  });
+});
+
+describe('RadioCard default tone', () => {
+  it('has no resting radio circle: a bare corner slot carries the check cue, aligned to the first line', () => {
+    render(
+      <RadioGroup aria-label="Languages" value="all">
+        <RadioCard value="all">
+          <span>All</span>
+        </RadioCard>
+        <RadioCard value="only">
+          <span>Only</span>
+        </RadioCard>
+      </RadioGroup>,
+    );
+    const label = screen.getByText('All').closest('label')!;
+    expect(label).toHaveClass(
+      'relative',
+      'has-data-checked:bg-primary-soft',
+      'has-data-checked:ring-2',
+      'has-data-checked:ring-primary',
+      'pe-11',
+    );
+    const radio = screen.getByRole('radio', { name: 'All' });
+    expect(radio).toHaveClass(
+      'absolute',
+      'top-3',
+      'end-3',
+      'border-0',
+      'bg-transparent',
+      'focus-visible:ring-0',
+    );
+    expect(radio).not.toHaveClass('edge', 'bg-surface');
+    // Below ~240px the card stacks a horizontal icon+text child above the text.
+    expect(screen.getByText('All').parentElement).toHaveClass(
+      '@max-[240px]/radio-card:[&>span]:flex-col',
+      '@max-[240px]/radio-card:[&>span]:items-start',
+    );
   });
 });

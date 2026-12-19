@@ -142,7 +142,7 @@ function ThemeMenuItems({
                   aria-pressed={selected}
                   onClick={() => setThemeSettings({ ...settings, themeId })}
                   className={cn(
-                    'flex min-h-10 w-full items-center gap-1.5 rounded-control-sm px-2 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                    'flex min-h-11 w-full items-center gap-1.5 rounded-control-sm px-2 py-1.5 text-start text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                     selected && 'bg-muted',
                   )}
                 >
@@ -151,7 +151,7 @@ function ThemeMenuItems({
                     {preset.name}
                   </span>
                   {themeId === 'hanko-pop' ? (
-                    <Badge as="span" size="meta" variant="outline">
+                    <Badge as="span" size="meta" variant="soft">
                       {t({ id: 'nav.theme.default', message: 'Default' })}
                     </Badge>
                   ) : null}

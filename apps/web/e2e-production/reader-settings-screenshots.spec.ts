@@ -9,7 +9,7 @@ import {
 
 for (const { width, height } of [
   { width: 390, height: 844 },
-  { width: 768, height: 1024 },
+  { width: 834, height: 1112 },
   { width: 1440, height: 900 },
 ]) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -50,6 +50,11 @@ for (const { width, height } of [
         const quick = page.getByRole('dialog', { name: 'Reader settings' });
         await expect(quick.getByRole('radio', { name: 'This title', checked: true })).toBeVisible();
         await settledBox(quick);
+        await expect(quick).toHaveCSS('opacity', '1');
+        await expect(quick.locator('[data-sheet-surface="reader"]')).toHaveCSS(
+          'background-color',
+          motion === 'reduce' ? 'rgb(16, 16, 18)' : /rgba?\(16, 16, 18(, 0\.94)?\)/,
+        );
         await page.screenshot({ path: testInfo.outputPath('quick-settings.png') });
         // Paged reading: the strip gap is offered only while the strip shows (Split Plates).
         await expect(quick.getByRole('slider', { name: 'Strip gap', exact: true })).toHaveCount(0);

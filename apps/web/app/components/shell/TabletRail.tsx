@@ -67,40 +67,12 @@ function LocalizedTabletRail() {
         ref={dropPickOnUnmount}
         data-tablet-rail=""
         data-ink-spine="rail"
-        className="relative z-40 hidden h-full w-21 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground tablet:flex desktop:hidden"
+        className="relative z-40 hidden h-full w-21 shrink-0 flex-col border-r-(length:--edge-width) border-edge bg-sidebar text-sidebar-foreground tablet:flex desktop:hidden"
       >
         <div className="flex flex-col items-center gap-1 px-2 pt-3.5">
           <div className="grid size-9 place-items-center pb-1">
             <WordmarkSeal />
           </div>
-          <Tooltip
-            content={t({ id: 'nav.expandNavigation', message: 'Expand navigation' })}
-            side="right"
-          >
-            <button
-              type="button"
-              aria-label={t({ id: 'nav.expandNavigation', message: 'Expand navigation' })}
-              aria-haspopup="dialog"
-              aria-expanded={navSheetOpen}
-              onClick={() => changeOpen(true)}
-              className={RAIL_UTILITY_CLASS}
-            >
-              <PanelLeftOpen aria-hidden="true" className="size-5" />
-            </button>
-          </Tooltip>
-          <Tooltip
-            content={t({ id: 'nav.commandPaletteHint', message: 'Command palette (⌘K)' })}
-            side="right"
-          >
-            <button
-              type="button"
-              aria-label={t({ id: 'nav.openCommandPalette', message: 'Open command palette' })}
-              onClick={openCommandPalette}
-              className={RAIL_UTILITY_CLASS}
-            >
-              <Keyboard aria-hidden="true" className="size-5" />
-            </button>
-          </Tooltip>
         </div>
         <nav
           aria-label={t({ id: 'nav.main', message: 'Main' })}
@@ -160,7 +132,35 @@ function LocalizedTabletRail() {
             })}
           </ul>
         </nav>
-        <div className="flex flex-col items-center px-2 pb-3">
+        <div className="flex flex-col items-center gap-1 px-2 pb-3">
+          <Tooltip
+            content={t({ id: 'nav.expandNavigation', message: 'Expand navigation' })}
+            side="right"
+          >
+            <button
+              type="button"
+              aria-label={t({ id: 'nav.expandNavigation', message: 'Expand navigation' })}
+              aria-haspopup="dialog"
+              aria-expanded={navSheetOpen}
+              onClick={() => changeOpen(true)}
+              className={RAIL_UTILITY_CLASS}
+            >
+              <PanelLeftOpen aria-hidden="true" className="size-5" />
+            </button>
+          </Tooltip>
+          <Tooltip
+            content={t({ id: 'nav.commandPaletteHint', message: 'Command palette (⌘K)' })}
+            side="right"
+          >
+            <button
+              type="button"
+              aria-label={t({ id: 'nav.openCommandPalette', message: 'Open command palette' })}
+              onClick={openCommandPalette}
+              className={RAIL_UTILITY_CLASS}
+            >
+              <Keyboard aria-hidden="true" className="size-5" />
+            </button>
+          </Tooltip>
           <ThemeMenu
             side="right"
             align="start"

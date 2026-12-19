@@ -105,7 +105,7 @@ function CoverArt({
   const coverClass = cn(
     'relative overflow-hidden rounded-control bg-muted',
     isCoverDensity(density)
-      ? 'aspect-3/4 w-full'
+      ? 'aspect-2/3 w-full'
       : density === 'list'
         ? 'h-20 w-14 shrink-0'
         : 'h-16 w-12 shrink-0',
@@ -665,7 +665,7 @@ export function MangaCardSkeleton() {
     >
       <div className="flex w-full flex-col overflow-hidden rounded-box p-1.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Skeleton className="aspect-3/4 w-full" />
+          <Skeleton className="aspect-2/3 w-full" />
           <div className="flex w-full min-w-0 flex-col gap-1 px-1 pb-1">
             <Skeleton className="type-label block w-4/5">&#8203;</Skeleton>
             <Skeleton className="type-meta block w-1/2">&#8203;</Skeleton>

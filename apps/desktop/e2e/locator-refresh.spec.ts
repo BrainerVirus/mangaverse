@@ -240,7 +240,7 @@ test('Given fresh locators whose image bytes answer 403, When the reader opens t
   const { page } = await launch(userDataDir, server.origin);
 
   await openChapter(page, mangaId);
-  await expect(page.getByText('Could not load page 1')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Page 1 didn't load")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
   expect(server.imageStatus()).toBe(403);
   // A generic 403 is not an expiry signal: only hydration called at-home once.

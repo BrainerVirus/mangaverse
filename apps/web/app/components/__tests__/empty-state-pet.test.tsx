@@ -23,7 +23,7 @@ describe('empty states wear the active theme pet', () => {
         tertiaryAction={{ label: 'Restore a backup', onClick: restore }}
       />,
     );
-    expect(screen.getByRole('heading', { level: 2, name: 'Your library is empty' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Your shelf is empty' })).toBeVisible();
     const pet = document.querySelector('svg[data-slot="theme-pet"]');
     expect(pet).toHaveAttribute('data-pet', 'momo');
     expect(pet).toHaveAttribute('data-scene', 'empty');

@@ -18,7 +18,7 @@ const CoverPlaceholder = React.forwardRef<HTMLDivElement, CoverPlaceholderProps>
       data-slot="cover-placeholder"
       aria-hidden="true"
       className={cn(
-        'aspect-3/4 flex items-center justify-center overflow-hidden rounded-box edge bg-muted texture-cover',
+        'aspect-2/3 flex items-center justify-center overflow-hidden rounded-box edge bg-muted texture-cover',
         className,
       )}
       {...props}

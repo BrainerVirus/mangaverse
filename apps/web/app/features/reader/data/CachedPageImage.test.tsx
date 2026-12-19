@@ -78,7 +78,12 @@ describe('CachedPageImage recovery', () => {
         remoteUrl="https://example.com/1.png"
       />,
     );
-    expect(container.textContent).toContain('Could not load page 1');
+    expect(container.textContent).toContain("Page 1 didn't load");
+    expect(container.textContent).toContain('The page image could not be loaded. Try again.');
+    expect(container.querySelector('[data-testid="reader-failed-page-art"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="reader-failed-page-art"] [data-panel-sketch]'),
+    ).not.toBeNull();
     const retry = [...container.querySelectorAll('button')].find(
       (button) => button.textContent === 'Retry',
     );
@@ -129,7 +134,7 @@ describe('CachedPageImage recovery', () => {
         renderPlaceholder={(ready) => <span data-overlay={String(ready)} />}
       />,
     );
-    expect(container.textContent).toContain('Could not load page 6');
+    expect(container.textContent).toContain("Page 6 didn't load");
     expect(container.querySelector('[data-overlay]')).toBeNull();
     act(() => root.unmount());
   });

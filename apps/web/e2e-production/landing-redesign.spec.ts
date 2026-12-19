@@ -185,7 +185,11 @@ async function driveLandingStates(
   expect((await heading.boundingBox())!.y).toBeCloseTo(heroBox!.y, 0);
   await shot(page, testInfo, `${themeName}-${width}-3-request-failed`);
 
-  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
+  await expect(requestAlert).toContainText("Couldn't reach the sign-in service");
+  await expect(requestAlert).toContainText(
+    'Check your connection, then try again. Nothing was sent.',
+  );
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
   const code = page.getByLabel('One-time code');
   await expect(code).toBeVisible({ timeout: 20_000 });
   await expect(code).toBeFocused();
@@ -239,7 +243,20 @@ async function driveLandingStates(
   await expect(code).toHaveAttribute('aria-invalid', 'true');
   await expect(code).toBeVisible();
   const invalidSlot = page.locator('[data-slot="otp-input-slot"]').first();
-  await expect(invalidSlot).toHaveClass(/border-destructive/);
+  await expect(invalidSlot).toHaveAttribute('data-filled', /.*/);
+  await expect
+    .poll(() =>
+      invalidSlot.evaluate((slot) => {
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--destructive)';
+        document.body.append(probe);
+        const destructive = getComputedStyle(probe).color;
+        probe.remove();
+        const style = getComputedStyle(slot);
+        return style.borderColor === destructive && style.color === destructive;
+      }),
+    )
+    .toBe(true);
   await expect(code).toHaveAccessibleDescription(/It expires in 10 minutes/);
   expect((await heading.boundingBox())!.y).toBeCloseTo(heroBox!.y, 0);
   await shot(page, testInfo, `${themeName}-${width}-5-code-invalid`);
@@ -370,7 +387,11 @@ for (const mode of THEME_MODES) {
     // and sign out to reach the landing under that theme.
     await page.goto('/theme');
     await page.getByRole('button', { name: `Select ${mode.themeName} theme` }).click();
-    if (mode.dark) await page.getByRole('switch', { name: 'Dark mode' }).click();
+    if (mode.dark)
+      await page
+        .getByRole('radiogroup', { name: 'Color mode' })
+        .getByRole('radio', { name: 'Dark', exact: true })
+        .click();
     await expect(page.locator('html')).toHaveAttribute('data-display-font', THEMES[mode.themeId]);
     if (mode.dark) await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     await waitForPingQuiet(page);

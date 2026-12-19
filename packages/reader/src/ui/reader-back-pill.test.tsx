@@ -76,30 +76,24 @@ describe('ReaderBackPill', () => {
     expect(onClick).toHaveBeenCalledTimes(2);
   });
 
-  it('Given a compact label, Then phones show it chapter first and sm up shows the full label, one at a time', () => {
-    render(
-      <ReaderBackPill
-        label="Kuro no Shoukanshi · Ch. 1 - The Summoner"
-        compactLabel="Ch. 1 · Kuro no Shoukanshi"
-      />,
-    );
+  it('Given a series and chapter meta, Then the pill is the two-line series-over-chapter control at every width', () => {
+    render(<ReaderBackPill label="Kuro no Shoukanshi" meta="Ch. 1" />);
     const button = screen.getByRole('button', { description: 'Closes the reader' });
-    const compact = screen.getByText('Ch. 1 · Kuro no Shoukanshi');
-    const full = screen.getByText('Kuro no Shoukanshi · Ch. 1 - The Summoner');
-    // jsdom has no stylesheet, so the breakpoint shows in the classes: exactly one is displayed.
-    expect(compact.className.split(' ')).toEqual(expect.arrayContaining(['sm:hidden', 'truncate']));
-    expect(compact.className.split(' ')).not.toContain('hidden');
-    expect(full.className.split(' ')).toEqual(
-      expect.arrayContaining(['hidden', 'sm:inline', 'truncate']),
-    );
-    expect(button).toContainElement(compact);
-    expect(button).toContainElement(full);
+    const series = screen.getByText('Kuro no Shoukanshi');
+    const meta = screen.getByText('Ch. 1');
+    expect(series.className).toContain('truncate');
+    expect(series.className).toContain('min-w-0');
+    expect(meta.className).toContain('truncate');
+    expect(meta.className).toContain('min-w-0');
+    expect(button).toContainElement(series);
+    expect(button).toContainElement(meta);
     expect(button).not.toHaveAttribute('aria-label');
     expect(button.className).toContain('h-11');
+    expect(button.querySelector('.sm\\:hidden')).toBeNull();
   });
 
-  it('Given a compact label equal to the label, Then one label is rendered', () => {
-    render(<ReaderBackPill label="Ch. 1" compactLabel="Ch. 1" />);
+  it('Given a title with no separate meta, Then one line is rendered', () => {
+    render(<ReaderBackPill label="Ch. 1" />);
     expect(screen.getAllByText('Ch. 1')).toHaveLength(1);
   });
 

@@ -219,7 +219,7 @@ describe('MangaCard', () => {
       'data-flip-id',
       'test-id',
     );
-    expect(container.querySelector('[data-manga-cover]')).toHaveClass('aspect-3/4');
+    expect(container.querySelector('[data-manga-cover]')).toHaveClass('aspect-2/3');
     expect(
       container.querySelector('[data-manga-card] > div > button')?.firstElementChild,
     ).toHaveClass('relative');

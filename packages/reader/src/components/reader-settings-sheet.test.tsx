@@ -56,7 +56,7 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
     expect(dialog).not.toHaveTextContent('Quick choices for this title');
 
     await user.click(within(dialog).getByRole('radio', { name: 'All titles' }));
-    expect(dialog).toHaveTextContent('Changes update your defaults for every title.');
+    expect(dialog).toHaveTextContent('Changes your defaults for every title.');
     // The title reset belongs to the title scope only.
     expect(within(dialog).queryByRole('button', { name: /Reset title settings/ })).toBeNull();
   });
@@ -68,7 +68,7 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
       within(dialog)
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(['Reading', 'Page fit', 'Background color', 'Keyboard shortcuts']);
+    ).toEqual(['Reading', 'Page fit', 'Background color', 'Keyboard']);
     expect(within(dialog).queryByRole('slider')).toBeNull();
     const layout = within(dialog).getByRole('radiogroup', { name: 'Page layout' });
     for (const radio of within(layout).getAllByRole('radio')) expect(radio).toBeEnabled();
@@ -85,7 +85,7 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
       within(dialog)
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(['Reading', 'Page fit', 'Strip gap', 'Background color', 'Keyboard shortcuts']);
+    ).toEqual(['Reading', 'Page fit', 'Strip gap', 'Background color', 'Keyboard']);
     expect(within(dialog).getByRole('slider', { name: 'Strip gap' })).toHaveAttribute(
       'aria-valuetext',
       '12px',
@@ -141,6 +141,7 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
       'Graphite',
       'Paper',
       'White',
+      'Custom',
     ]);
     expect(within(swatches).getByRole('radio', { name: 'Black' })).toBeChecked();
     // Static CSS fills, never an inline style; no themed Input border on the stage.
@@ -159,11 +160,15 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
   it('Given a colour outside the swatches, Then Custom is the marked tile and no swatch is checked', () => {
     const { dialog } = renderSheet({ backgroundColor: '#223344' });
 
-    for (const radio of within(dialog)
-      .getByRole('radiogroup', { name: 'Background color' })
-      .querySelectorAll('input')) {
+    const group = within(dialog).getByRole('radiogroup', { name: 'Background color' });
+    for (const radio of group.querySelectorAll('input[type="radio"]:not([role])')) {
       expect(radio).not.toBeChecked();
     }
+    // The custom tile is a radio of the same group, so assistive technology reports it checked.
+    expect(within(group).getByRole('radio', { name: 'Custom' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     expect(dialog.querySelector('[data-reader-swatch="custom"]')).toHaveClass('outline-2');
     expect(readerBackgroundSwatch('#FFFFFF')).toBe('white');
     expect(readerBackgroundSwatch('#223344')).toBe('custom');
@@ -175,8 +180,10 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
     expect(dialog).toHaveAttribute('data-reader-settings-side', 'right');
     expect(dialog).toHaveClass('max-w-md');
     expect(dialog.querySelector('[data-testid="reader-settings-grab"]')).toBeNull();
-    const surface = dialog.querySelector('[data-glass-tier]');
-    expect(surface).toHaveAttribute('data-glass-tier', 'stage');
+    const surface = dialog.querySelector('[data-sheet-surface="reader"]');
+    // A fixed 20px stage radius and its own near-solid fill, never the theme's glass radius.
+    expect(surface).toHaveClass('rounded-stage-sheet', 'stage-sheet-fill');
+    expect(surface).not.toHaveClass('rounded-glass', 'glass-stage');
   });
 
   it('Given a phone, Then the sheet is a bottom sheet with a grab handle', () => {
@@ -196,5 +203,73 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given the sheet, Then the header is one row with a 44px close and a full-width scope', () => {
+    const { dialog } = renderSheet();
+
+    const header = dialog.querySelector('[data-slot="sheet-header"]')!;
+    expect(header).not.toHaveClass('pr-14');
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveClass('size-11');
+    // Title and close share one flex row.
+    expect(close.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'Reader settings' }),
+    );
+    expect(close.parentElement).toHaveClass('flex', 'items-center');
+    const scope = within(dialog).getByRole('radiogroup', { name: 'Applies to' });
+    expect(scope.parentElement).toBe(header);
+    expect(scope).toHaveClass('w-full');
+    // Full-bleed hairlines: the header and the footer carry their own border.
+    expect(header).toHaveClass('border-b');
+    expect(dialog.querySelector('[data-slot="sheet-footer"]')).toHaveClass('border-t');
+  });
+
+  it('Given the choice controls, Then they are separate tiles, not a trough with a pill', () => {
+    const { dialog } = renderSheet();
+
+    const layout = within(dialog).getByRole('radiogroup', { name: 'Page layout' });
+    expect(
+      within(layout)
+        .getAllByRole('radio')
+        .map((radio) => radio.textContent),
+    ).toEqual(['Auto', 'Single', 'Double']);
+    expect(layout.querySelector('[data-checked]')).toHaveClass('data-[checked]:bg-stage-selected');
+    expect(layout.querySelector('[aria-hidden="true"].absolute')).toBeNull();
+    // The four reading modes carry an icon each.
+    const modes = within(dialog).getByRole('radiogroup', { name: 'Reading mode' });
+    for (const radio of within(modes).getAllByRole('radio')) {
+      expect(radio.querySelector('svg')).not.toBeNull();
+    }
+  });
+
+  it('Given the strip, Then Layout dims as one group and the gap value sits on its heading row', () => {
+    const { dialog } = renderSheet({ verticalGapPx: 12 }, { stripMode: true });
+
+    const layout = within(dialog).getByRole('radiogroup', { name: 'Page layout' });
+    expect(layout).toHaveClass('opacity-40');
+    // One visible "Strip gap": the heading; the slider names itself invisibly.
+    expect(
+      within(dialog)
+        .getAllByText('Strip gap')
+        .filter((el) => !el.closest('.sr-only')),
+    ).toHaveLength(1);
+    expect(within(dialog).getByText('12px', { selector: 'span.tabular-nums' })).toBeInTheDocument();
+  });
+
+  it('Given the configured keys, Then the Keyboard section lists them and More settings is its own row', async () => {
+    const user = userEvent.setup();
+    const onOpenShortcuts = vi.fn<() => void>();
+    const { dialog } = renderSheet(
+      {},
+      { onOpenShortcuts, moreSettingsLink: <a href="/settings/reader">More settings</a> },
+    );
+
+    const keys = within(dialog).getByTestId('reader-settings-keys');
+    expect(within(keys).getByText('Turn page')).toBeInTheDocument();
+    expect(keys.querySelectorAll('kbd').length).toBeGreaterThanOrEqual(4);
+    await user.click(within(keys).getByRole('button', { name: /All shortcuts/ }));
+    expect(onOpenShortcuts).toHaveBeenCalledOnce();
+    expect(keys).not.toContainElement(within(dialog).getByText('More settings'));
   });
 });

@@ -59,7 +59,7 @@ function DetailSkeleton() {
 function GridCell({ caption, className }: { caption: boolean; className?: string }) {
   return (
     <div className={className}>
-      <Skeleton className="aspect-3/4 w-full rounded-box texture-cover" />
+      <Skeleton className="aspect-2/3 w-full rounded-box texture-cover" />
       {caption ? (
         <div className="mt-1 px-1">
           <Skeleton className="h-4 w-16 rounded-control" />

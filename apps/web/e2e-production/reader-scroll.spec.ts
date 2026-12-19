@@ -55,7 +55,7 @@ test('Given an open chapter, When switching to Scroll, Then the strip renders an
   const layout = page
     .getByRole('dialog', { name: 'Reader settings' })
     .getByRole('radiogroup', { name: 'Page layout' });
-  await expect(layout.getByRole('radio', { name: 'Single page' })).toBeDisabled();
+  await expect(layout.getByRole('radio', { name: 'Single', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Reader settings' })).toBeHidden();
   await showReaderControls(page);

@@ -37,7 +37,7 @@ const emptyStateConfig: Record<
 > = {
   'no-library': {
     icon: <BookX className="size-12 text-muted-foreground" />,
-    title: 'Your library is empty',
+    title: 'Your shelf is empty',
     description: 'Start by adding manga to your library from a provider.',
   },
   'no-provider': {

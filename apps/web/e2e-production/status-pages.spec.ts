@@ -26,8 +26,8 @@ const VIEWPORTS = [
   { width: 1440, height: 900 },
 ] as const;
 
-function expectedPetWidth(viewportWidth: number, size: 'page' | 'compact'): number {
-  if (size === 'compact') return 240;
+function expectedPetWidth(viewportWidth: number, _size: 'page' | 'compact'): number {
+  // Empty states and status pages share the 280/340/380 art sizes from the approved book.
   if (viewportWidth >= 1100) return 380;
   if (viewportWidth >= 600) return 340;
   return 280;
@@ -165,9 +165,9 @@ async function expectNoOverflow(page: Page, where: string): Promise<void> {
 }
 
 /** The status page's primary and secondary actions are 44px targets at every width. */
-async function expectActions44(page: Page, where: string): Promise<void> {
+async function expectActions44(page: Page, where: string, expectedCount = 2): Promise<void> {
   const actions = page.locator('[data-slot="status-page-actions"] > *');
-  await expect(actions).toHaveCount(2);
+  await expect(actions).toHaveCount(expectedCount);
   const sizes = await actions.evaluateAll((nodes) =>
     nodes.map((node) => {
       const rect = node.getBoundingClientRect();
@@ -249,7 +249,11 @@ async function applyTheme(
   // choice persists across full document navigations.
   await page.goto('/theme');
   await page.getByRole('button', { name: `Select ${theme.name} theme` }).click();
-  if (dark) await page.getByRole('switch', { name: 'Dark mode' }).click();
+  if (dark)
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true })
+      .click();
   await expect(page.locator('html')).toHaveAttribute('data-pet', theme.pet, {
     timeout: 30_000,
   });
@@ -326,7 +330,7 @@ for (const theme of THEMES) {
         await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
         await expect(page.getByRole('link', { name: 'Back to library' })).toBeVisible();
         await expect(page.locator('body')).not.toContainText('INTERNAL_SECRET');
-        await expectActions44(page, `500 ${where}`);
+        await expectActions44(page, `500 ${where}`, 3);
         await expectNoOverflow(page, `500 ${where}`);
         await expectTextContrast(page, `500 ${where}`);
         await capture(
@@ -337,7 +341,7 @@ for (const theme of THEMES) {
 
         // First-run empty library inside the shell (compact, decorative pet).
         await page.goto('/library');
-        await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+        await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
           timeout: 30_000,
         });
         await expectPetInside(
@@ -427,9 +431,9 @@ for (const theme of THEMES) {
           'href',
           '/?signIn=true',
         );
-        await expect(
-          page.getByRole('link', { name: 'Continue without an account' }),
-        ).toHaveAttribute('href', '/onboarding');
+        await expect(page.getByRole('link', { name: 'Continue without an account' })).toHaveCount(
+          0,
+        );
         await expectNoOverflow(page, where);
         await expectTextContrast(page, where);
         await capture(
@@ -466,17 +470,14 @@ test('Given the root throws, Then the chromeless crash alert is an alert with a 
   ).toBeVisible();
   await expect(alert.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(alert.locator('svg[data-slot="theme-pet"]')).toHaveAttribute('data-scene', 'crash');
-  await expectPetInside(
-    page,
-    'sumi',
-    'crash',
-    expectedPetWidth(page.viewportSize()!.width, 'page'),
-  );
+  // The theme applies before the crash (Hanko Pop default); a startup crash before any saved
+  // non-default theme applies wears the default theme's pet, Pon, not Sumi.
+  await expectPetInside(page, 'pon', 'crash', expectedPetWidth(page.viewportSize()!.width, 'page'));
   await expectArtContained(page, 'root crash');
   await expect(page.locator('[data-app-shell]')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('INTERNAL_SECRET');
   await expect(alert).toContainText('Technical details');
-  await expectActions44(page, 'crash');
+  await expectActions44(page, 'crash', 3);
   await expectNoOverflow(page, 'crash');
 
   await page.evaluate(() => sessionStorage.setItem('__root-crash', '0'));

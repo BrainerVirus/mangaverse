@@ -6,6 +6,7 @@ import { Kbd, Tooltip, cn } from '@app/design-system';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useCommandPaletteStore } from '@/stores/useCommandPaletteStore.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
+import { useConnectivity } from '@/lib/use-connectivity.js';
 import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
 import { isNavActive, sidebarNavGroups, type NavItem } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
@@ -136,6 +137,7 @@ function LocalizedDesktopSidebar() {
   const openCommandPalette = useCommandPaletteStore((s) => s.open);
   const { themeName, modeLabel, themeLabel } = useThemeSummary();
   const releaseCount = useUnseenReleaseCount();
+  const connectivity = useConnectivity();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
 
   if (!sidebarOpen) return null;
@@ -152,7 +154,7 @@ function LocalizedDesktopSidebar() {
       data-ink-spine-expanded={expanded ? 'true' : 'false'}
       className={cn(
         // oxlint-disable-next-line shadcn/no-arbitrary-values -- The sidebar deliberately animates width, not all changing properties.
-        'relative z-40 flex h-full shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none max-desktop:hidden',
+        'relative z-40 flex h-full shrink-0 flex-col border-r-(length:--edge-width) border-edge bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-out motion-reduce:transition-none max-desktop:hidden',
         expanded ? 'w-64' : 'w-19',
       )}
     >
@@ -359,7 +361,7 @@ function LocalizedDesktopSidebar() {
           )}
         </div>
 
-        {expanded ? (
+        {expanded && connectivity.status === 'online' ? (
           <p className="mt-2 flex items-center gap-2 px-2.5 type-meta text-muted-foreground">
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
             <span className="min-w-0 truncate">

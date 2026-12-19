@@ -29,9 +29,9 @@ export interface SettingRowProps {
  * One setting: the label and description at inline-start, the status and control at inline-end. It
  * is a `Field`, so the label names the control and the description and error describe it.
  *
- * It reads its own container width (not the viewport): below the `@md` container size (28rem) the
- * control stacks under the label, so a row in a narrow pane or a split view still fits. It brings
- * no fill and no border, so it composes inside a `SettingsSection` or a `Card` with a
+ * The control sits inline at inline-end beside the label and description (a switch stays on the
+ * label's row from phones up); only a control too wide for the remaining line wraps beneath it.
+ * It brings no fill and no border, so it composes inside a `SettingsSection` or a `Card` with a
  * `DividedList` as the one outline (DESIGN.md §7.3); like `DividedRow`, the first row sits flush
  * with the surface's top padding and the last with its bottom.
  */
@@ -56,15 +56,15 @@ export function SettingRow({
       data-setting-row=""
       className={cn('@container gap-0 py-3 text-sm first:pt-0 last:pb-0', className)}
     >
-      <div className="flex min-h-14 flex-col justify-center gap-3 @md:flex-row @md:items-center @md:justify-between @md:gap-6">
-        <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <FieldLabel className="break-words">{label}</FieldLabel>
           {description !== undefined ? (
             <FieldDescription className="break-words">{description}</FieldDescription>
           ) : null}
           {error !== undefined ? <FieldError>{error}</FieldError> : null}
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-3 @md:justify-end">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
           {status}
           {children}
         </div>

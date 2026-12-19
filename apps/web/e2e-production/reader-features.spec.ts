@@ -168,6 +168,7 @@ test('source attribution, page transitions and diagnostics are visible in the re
     .getByRole('dialog', { name: 'Chapter actions' })
     .getByTestId('reader-diagnostics');
   await expect(diagnostics).toBeVisible();
+  await diagnostics.getByTestId('reader-diagnostics-toggle').click();
   await expect(diagnostics).toContainText('Reader diagnostics');
   await expect(diagnostics).toContainText('Cache hits');
   await diagnostics.getByRole('button', { name: 'Clear diagnostics' }).click();

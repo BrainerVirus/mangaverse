@@ -230,7 +230,7 @@ export function ReaderProgressRail({
           <GlassSurface
             level="stage"
             tone="reader"
-            elevation={3}
+            elevation={0}
             className="overflow-hidden"
             data-testid="reader-rail-preview-surface"
           >

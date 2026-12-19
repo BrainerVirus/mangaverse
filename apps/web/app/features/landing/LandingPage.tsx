@@ -196,7 +196,7 @@ function LocalizedLandingPage() {
               </Badge>
             ) : null}
             {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
-            <h1 className="type-display-xl text-balance text-foreground">
+            <h1 className="type-display-xl flex min-h-27 items-center text-balance text-foreground tablet:min-h-33 desktop:min-h-0">
               {t({
                 id: 'landing.headline',
                 message: `Your manga shelf, everywhere you read.`,
