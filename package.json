@@ -2,6 +2,7 @@
   "name": "mangaverse",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "test": "turbo run test && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs lint/css-conventions.test.mjs lint/ui-sdk-boundary.test.mjs scripts/install/install.test.mjs scripts/sync/provision-email.test.mjs scripts/sync/supabase-config.test.mjs scripts/email/template.test.mjs scripts/build-vercel-output.test.mjs scripts/check-vercel-config.test.mjs gateway/test/*.test.mjs",
     "test:e2e:production": "turbo run test:e2e:production",

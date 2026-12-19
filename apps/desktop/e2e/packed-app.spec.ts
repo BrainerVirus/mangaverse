@@ -568,6 +568,16 @@ test('the packaged app installs a fixture recipe and runs the shipped worker to 
   );
 });
 
+/**
+ * The reader's page counter, whichever surface renders it: the title metadata when chrome is
+ * shown, the phone rail count, or the quiet hidden-chrome count on desktop (DESIGN.md §7.6).
+ */
+function readerPageCounter(page: Page) {
+  return page.locator(
+    '[data-testid="reader-page-number"], [data-testid="reader-phone-page-count"], [data-testid="reader-hidden-page-count"]',
+  );
+}
+
 test('the packaged app opens a cached chapter, turns a page, and resumes it offline', async () => {
   const { userDataDir, mangaId } = await seedReadingProfile();
   const mangaUrl = `app://app/manga/${mangaId}`;
@@ -585,7 +595,7 @@ test('the packaged app opens a cached chapter, turns a page, and resumes it offl
   const image = online.page.getByTestId('reader-surface').locator('img').first();
   await expect(image).toBeVisible({ timeout: 30_000 });
   await expect(image).toHaveAttribute('src', /^page:\/\/store\//);
-  const badge = online.page.getByTestId('reader-page-number');
+  const badge = readerPageCounter(online.page);
   await expect(badge).toHaveText(new RegExp(`^1 / ${READER_PAGES}$`), { timeout: 30_000 });
 
   // A keyboard turn moves the badge to another valid page.
@@ -604,7 +614,7 @@ test('the packaged app opens a cached chapter, turns a page, and resumes it offl
   await expect(offlineChapter).toBeVisible({ timeout: 30_000 });
   await offlineChapter.click();
   await expect(offline.page).toHaveURL(/\/reader\//, { timeout: 30_000 });
-  await expect(offline.page.getByTestId('reader-page-number')).toHaveText(resumedAt!, {
+  await expect(readerPageCounter(offline.page)).toHaveText(resumedAt!, {
     timeout: 30_000,
   });
   const offlineImage = offline.page.getByTestId('reader-surface').locator('img').first();
@@ -775,7 +785,7 @@ test('S20: a pre-S8 profile upgrades offline, restores a v4 backup through the U
     foreignKeys: db.prepare('PRAGMA foreign_key_check').all(),
   }));
   expect(upgraded).toEqual({
-    migrations: 17,
+    migrations: 19,
     chapters: [
       ['s20-ch-1', 'rel-s20-1', 'und'],
       ['s20-ch-2', 'rel-s20-2', 'und'],

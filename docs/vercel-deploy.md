@@ -1,9 +1,11 @@
 # Deploying the served web app on Vercel
 
-Status: prepared, not deployed. The owner adopted Vercel Hobby for the served web app
-(overhaul/spec.md D6, overhaul/10-web.md W2). Nothing here creates a project, deploys or
-changes DNS: each of those is an owner-approved step listed under
-[Owner approval checklist](#owner-approval-checklist). Cloudflare Pages
+Status: **live in production** at <https://mangaverse-web.vercel.app> (project `mangaverse-web`,
+Vercel Hobby, created 2026-12-19 under the owner's team). The project is linked to
+`BrainerVirus/mangaverse` through Vercel's Git integration: pushes to `main` build Production and
+pull requests build Preview deployments. The owner approved the web deployment on 2026-12-19.
+Custom domain, a Resend sender change and the Cloudflare gateway (`GATEWAY_URL`, currently unset)
+remain later owner-gated steps. Cloudflare Pages
 (`apps/web/wrangler.jsonc`, `pnpm --filter @app/web run build:web-static`) remains a working alternative.
 
 ## What is hosted
@@ -31,13 +33,14 @@ on-device libraries working.
 - Hobby has **no Skew Protection**, so a client holding an old shell can meet a newer function for a short
   time after a deploy. The broker contract is stable and versionless; keep changes to it backward compatible.
 
-## Project setup (owner, once)
+## Project setup (configured 2026-12-19)
 
-Create the project from the dashboard or `vercel` CLI after approval.
+Created from the Vercel team with the GitHub repository linked (`deploy` initially off while the
+environment was configured, then the first Production deployment from `main`).
 
 | Setting                  | Value                                                                                                                                             |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Project name             | `mangaverse-web` (`mangaverse-web.vercel.app`). If taken: `mangaverse-reader`, `mangaverse-web-app`, `mangaverse-comics`.                         |
+| Project name             | `mangaverse-web` (`mangaverse-web.vercel.app`, project id `prj_nMuCx5J9fhZ15hD4uKCNI5Xbk1Tz`)                                                     |
 | Root Directory           | repository root                                                                                                                                   |
 | Framework Preset         | Other (`vercel.json` sets `framework: null`)                                                                                                      |
 | Install / Build / Output | from `vercel.json`: `pnpm install --frozen-lockfile` / `pnpm run build:vercel` / `apps/web/dist/vercel`                                           |
@@ -47,8 +50,10 @@ Create the project from the dashboard or `vercel` CLI after approval.
 
 ### Environment variables (names only)
 
-Set for **Preview** and **Production**. They are public, build-time values: Vite inlines them into the
-shell and the broker reads the first two at runtime. They are **not** `VITE_`-prefixed.
+Set for **Preview**, **Production** and **Development** (configured 2026-12-19 for the three values
+below). They are public, build-time values: Vite inlines them into the shell and the broker reads
+the first two at runtime. They are **not** `VITE_`-prefixed. `GATEWAY_URL` is not set yet, so web
+provider calls stay off until the gateway Worker is deployed and the variable is added.
 
 | Name                 | Required | Meaning                                                                     |
 | -------------------- | -------- | --------------------------------------------------------------------------- |
@@ -63,6 +68,12 @@ Vercel.** The broker only needs the public URL and anon key, and `scripts/check-
 local machine with their own credentials.
 
 ## Build and output
+
+The root `package.json` must keep `"type": "module"`. Vercel transpiles `api/**/*.ts` and the
+server files it imports as ES modules; without the declaration Node loads the emitted `.js`
+function files as CommonJS and every `/api/auth/*` and `/_serverFn/*` call fails with
+`SyntaxError: Cannot use import statement outside a module`. `scripts/check-vercel-config.mjs`
+(run by `pnpm lint` and CI) enforces this.
 
 `pnpm run build:vercel` does, in order:
 
@@ -107,12 +118,14 @@ know about:
 ## Previews and approval
 
 - Every pull request and branch push to the connected repository builds a Preview deployment. Preview URLs
-  are protected by **Vercel Authentication** (Standard Protection), free on Hobby: only signed-in members of the owner's
-  Vercel account can open them. Leave it on.
+  are protected by **Vercel Authentication** (`ssoProtection.deploymentType = "preview"`): only signed-in members of the owner's
+  Vercel account can open them. Leave it on. Production addresses, including
+  `mangaverse-web.vercel.app`, are public so invited readers can open the app.
 - To show a preview to someone else, use **Share** on the deployment to create a shareable link
   (it carries a `_vercel_share` token and expires), or sign them into the account. Do not turn protection off for a preview.
 - Manual previews: `vercel deploy` (no `--prod`) builds a Preview from the working tree with the Preview environment variables.
-  `vercel deploy --prod` or promoting a deployment is Production and needs the owner's explicit approval each time.
+  `vercel deploy --prod` or promoting a deployment is Production; the first Production deploy was approved on
+  2026-12-19, and subsequent pushes to `main` deploy Production automatically through the Git integration.
 
 ## Rollback
 
@@ -132,14 +145,17 @@ email currently sends from `noreply@cristhoferpincetti.dev` through Resend. For 
    `node scripts/sync/configure-hosted-smtp.mjs --from noreply@<new-domain>` and then `--check`.
 3. Add the new origin to Supabase's allowed URLs if the project restricts them.
 
-## Owner approval checklist
+## Deployment record and remaining approvals
 
-Each step below needs an explicit owner go-ahead; none has been run.
-
-1. Create the Vercel project and connect the repository (name, region, Node 24, Root Directory, settings above).
-2. Add the Preview and Production environment variables (names above, values from the Supabase dashboard).
-3. Confirm Vercel Authentication is on for Preview deployments.
-4. Open a Preview and check: sign-in code flow, deep link reload (`/library`), `/_serverFn/x` is a 404,
-   response headers include the CSP, the reader works offline after one load.
-5. Approve the first Production deployment or promotion.
-6. Later: custom domain and Resend sender.
+1. **Done 2026-12-19:** created `mangaverse-web`, linked `BrainerVirus/mangaverse`, Node 24.x, region
+   `cle1`, framework `Other` (`vercel.json` build/install/output settings).
+2. **Done 2026-12-19:** `MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL` and `SUPABASE_ANON_KEY` set for
+   Production, Preview and Development. No service-role, Resend or SMTP credentials are on Vercel.
+3. **Done 2026-12-19:** Vercel Authentication is on for Preview deployments; production addresses are public.
+4. **Verified on Production 2026-12-19:** `/` and `/library` return the shell with the CSP/HSTS headers,
+   `/assets/missing.js` is a real 404, `/_serverFn/x` returns the no-store 404, and `/api/auth/*` executes
+   (403 without the same-origin CSRF request, 400 on a malformed body, `session-expired` on refresh without
+   a cookie). `GATEWAY_URL` is unset, so web provider fetches wait for the gateway Worker.
+5. **Done 2026-12-19:** first Production deployment approved and live at `https://mangaverse-web.vercel.app`.
+6. **Later, still owner-gated:** custom domain, Resend sender for a new domain, and deploying/configuring the
+   gateway Worker plus `GATEWAY_URL`.

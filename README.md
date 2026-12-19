@@ -14,7 +14,7 @@ Current preview: **v0.1.0**. The Electron desktop app and the web app work end-t
 - optional invite-only sync; quiet offline states; exact-geometry Discover loading; backup/restore and migration tools
 - multi-tab: concurrent tabs converge without a lockout screen
 
-The hosted web build is prepared for Vercel (deployment and custom domain are owner-gated). Work follows [the overhaul roadmap](docs/overhaul/roadmap.md); the current state is in [docs/overhaul/handoff.md](docs/overhaul/handoff.md).
+The hosted web build is live at [mangaverse-web.vercel.app](https://mangaverse-web.vercel.app) (Vercel, automatic deploys from `main`; web provider fetching waits on the Cloudflare gateway, and a custom domain is owner-gated). Work follows [the overhaul roadmap](docs/overhaul/roadmap.md); the current state is in [docs/overhaul/handoff.md](docs/overhaul/handoff.md).
 
 ## Stack
 
