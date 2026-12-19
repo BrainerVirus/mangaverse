@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- the web landing and sign-in are rebuilt as Hero + Action Card — a top-aligned themed hero beside one action card, a focused invite-only email-code gate (paste/Enter submit, invalid OTP and server error alerts, container-query OTP and recovery row), a cleaner upload preview with wrapping long-address copy, and container-based entry actions
 - the first-run setup is rebuilt as the Focused Flow wizard — chromeless layout with a floating action bar, the seven real themed appearance tiles with Light/Dark/System, reading defaults, a real multi-select content-language picker, inline desktop source setup, theme pets on Welcome and Ready, and no onboarding replay (finished setups go straight to the library)
 - the app navigation now follows the theme-driven Ink Spine design — textured theme rails, a raised active tab with the theme edge, primary seal and 5px spine, a Jump to… command field, a 7-theme menu with appearance control, Ctrl/⌘\ collapse, and a restyled phone bar and More sheet with overflow-safe theme labels
 - each of the seven themes now brings its own self-hosted display typeface and its own pet mascot (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko), with shared redesign primitives and smoother popups; the theme model supports following the system appearance and choosing a pet (controls arrive with the redesigned screens)

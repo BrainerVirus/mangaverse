@@ -26,12 +26,20 @@ describe('OTPInput', () => {
     expect(input).toHaveAttribute('inputmode', 'numeric');
     expect(input).toHaveAttribute('maxlength', '6');
     expect(slots(container)).toHaveLength(6);
-    // Container-query sized: 40px compact slots, 44px from the @xs container step.
-    for (const slot of slots(container)) expect(slot).toHaveClass('size-10', '@xs:size-11');
-    expect(container.querySelector('[data-slot="otp-input"]')).toHaveClass(
-      '@container',
-      'gap-1.5',
-      '@xs:gap-2',
+    // Container-query sized: the six slots share the field width equally in one row,
+    // capped in height, so they never wrap on a narrow card.
+    for (const slot of slots(container)) {
+      expect(slot).toHaveClass('aspect-5/6', 'max-h-16', 'min-w-0', '@xs:text-xl', '@sm:text-2xl');
+      expect(slot).not.toHaveClass('size-10', 'shrink-0');
+    }
+    const root = container.querySelector('[data-slot="otp-input"]');
+    expect(root).toHaveClass('@container', 'w-full', 'gap-1', '@xs:gap-1.5', '@sm:gap-2');
+    expect(root).not.toHaveClass('flex-wrap');
+    expect(container.querySelector('[data-slot="otp-input-group"]')).toHaveClass(
+      'grid',
+      'flex-1',
+      'grid-flow-col',
+      'auto-cols-fr',
     );
   });
 

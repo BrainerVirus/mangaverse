@@ -269,7 +269,6 @@ async function signIn(page: Page): Promise<void> {
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Send code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await preview.getByRole('button', { name: 'Keep local only' }).click();
@@ -475,7 +474,9 @@ test('Given a signed-out session, When a provider search deep link opens, Then t
     .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
     .toBe('/search');
   await expect(page).toHaveURL(/\/\?signIn=true/);
-  await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+  ).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
@@ -805,7 +806,9 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
         .toBe('/discover');
-      await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+      ).toBeVisible({
         timeout: 20_000,
       });
       await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);

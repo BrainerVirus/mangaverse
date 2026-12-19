@@ -160,9 +160,9 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
   await page.getByRole('button', { name: 'Send code', exact: true }).click();
   await expect(page.getByLabel('One-time code')).toBeVisible({ timeout: 20_000 });
 
-  // Wrong code: a visible, local error; the form stays on screen with the code field.
+  // Wrong code: filling the last slot submits it; a visible, local error stays with
+  // the form on screen.
   await page.getByLabel('One-time code').fill('000000');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: /code|expired|invalid/i })).toBeVisible({
     timeout: 20_000,
   });
@@ -171,11 +171,10 @@ test('Given a signed-out device, When a wrong OTP is entered and then the right 
 
   // Correct code: the upload preview, then the synced account.
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(preview.getByText('Titles')).toBeVisible();
-  await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
+  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 
   const section = page.getByRole('region', { name: 'App settings' });

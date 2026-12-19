@@ -6436,46 +6436,85 @@ msgstr "Zurück zur Begrüßung"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "Ohne Konto fortfahren"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "Dein Manga-Regal, wo immer du liest."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "Dein Regal bleibt auf deinem Gerät und funktioniert offline."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "Zuerst lokal"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "Keine Werbung, kein Tracking, Quellen nach deiner Wahl."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "Privat"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "MangaVerse-Highlights"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "Local-first – Ihre Bibliothek bleibt auf diesem Gerät"
+msgid "landing.highlightSyncBody"
+msgstr "Fortschritt und Bibliothek auf allen Geräten."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "Funktioniert offline"
+msgid "landing.highlightSyncTitle"
+msgstr "Optionale Synchronisierung"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "Vorschau nur mit Einladung"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "Ihre Bibliothek konnte nicht geöffnet werden, um sich anzumelden."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "Anmeldung wird eröffnet…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "Privat – zum Lesen ist kein Account erforderlich"
+msgid "landing.or"
+msgstr "oder"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "Lesen Sie Mangas, Comics und Webtoons. Ihre Bibliothek bleibt auf diesem Gerät, es sei denn, Sie entscheiden sich für die Synchronisierung."
+msgstr "Ein ruhiger Local-First-Reader für Mangas, Comics und Webtoons. Melde dich zum Synchronisieren an oder lies einfach los."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Versuchen Sie es erneut"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "Angemeldet. MangaVerse wird geöffnet…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "Melden Sie sich an"
@@ -12362,6 +12401,11 @@ msgstr "Verwenden Sie eine andere E-Mail"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "Prüfe deine E-Mails"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "Einmaliger Code"
 
@@ -12369,6 +12413,11 @@ msgstr "Einmaliger Code"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.email"
 msgstr "E-Mail"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailHint"
+msgstr "Nur mit Einladung: Verwende die Adresse, an die deine Einladung ging."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12392,13 +12441,19 @@ msgstr "Dieser Code ist ungültig oder abgelaufen. Fordern Sie einen neuen Code 
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "Der Code läuft in 10 Minuten ab."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "Anmeldung fehlgeschlagen (HTTP {status})."
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "Geben Sie den 6-stelligen Code aus der E-Mail ein. Es läuft in 10 Minuten ab. Ihre Bibliothek bleibt lokal, bis Sie auswählen, was Sie hochladen möchten."
+msgid "signin.gateIntro"
+msgstr "Gib die E-Mail-Adresse deiner Einladung ein und wir senden dir einen 6-stelligen Code. Die Synchronisierung ist nur mit Einladung möglich, eine öffentliche Anmeldung gibt es nicht."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12441,6 +12496,12 @@ msgstr "Senden…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "Wenn diese E-Mail ein Konto hat, ist ein Einmalcode auf dem Weg zu {email}."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.title"
+msgstr "Zur Synchronisierung anmelden"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -13192,6 +13253,7 @@ msgid "sync.last"
 msgstr "Zuletzt synchronisiert"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "Der Synchronisierungsstatus konnte nicht geladen werden. Versuchen Sie es erneut."
@@ -13214,6 +13276,8 @@ msgid "sync.never"
 msgstr "Niemals"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "Die Synchronisierung ist in diesem Build nicht konfiguriert. MangaVerse funktioniert vollständig offline und ohne Konto."
@@ -13291,8 +13355,8 @@ msgstr "Die Bibliothek dieses Geräts hochladen?"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "Hochladen auf {email}"
+msgid "sync.preview.uploadLibrary"
+msgstr "Bibliothek hochladen"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13327,6 +13391,7 @@ msgstr "Lokale Daten entfernen?"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "Versuchen Sie es noch einmal"

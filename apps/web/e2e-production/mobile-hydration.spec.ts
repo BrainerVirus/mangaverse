@@ -65,7 +65,9 @@ test.describe('iPhone Safari hydration', () => {
         url.searchParams.get('redirect') === '/library',
       { timeout: 30_000 },
     );
-    await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     // Signed out means no app surface at all: no shell, and no install notice

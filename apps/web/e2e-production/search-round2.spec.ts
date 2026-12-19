@@ -363,7 +363,9 @@ for (const engine of ENGINES) {
         await expect
           .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
           .toBe('/discover');
-        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+        ).toBeVisible({
           timeout: 20_000,
         });
         await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });

@@ -19,11 +19,17 @@ function LocalizedAppEntryPage() {
       <PageHeader
         title="MangaVerse"
         actions={
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Link to="/library" className={cn(buttonVariants.default, buttonSizes.lg)}>
+          <div className="flex flex-col gap-3 @sm:flex-row @sm:flex-wrap">
+            <Link
+              to="/library"
+              className={cn(buttonVariants.default, buttonSizes.lg, 'w-full @sm:w-auto')}
+            >
               {t({ id: 'entry.library', message: `Open your library` })}
             </Link>
-            <Link to="/discover" className={cn(buttonVariants.outline, buttonSizes.lg)}>
+            <Link
+              to="/discover"
+              className={cn(buttonVariants.outline, buttonSizes.lg, 'w-full @sm:w-auto')}
+            >
               {t({ id: 'entry.discover', message: `Browse Discover` })}
             </Link>
           </div>

@@ -6436,32 +6436,67 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
+msgid "landing.highlightSyncBody"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
+msgid "landing.highlightSyncTitle"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
+msgid "landing.or"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6470,12 +6505,16 @@ msgid "landing.promise"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr ""
@@ -12362,12 +12401,22 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.email"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailHint"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12392,12 +12441,18 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.failed"
+msgid "signin.expires"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
+msgid "signin.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.gateIntro"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12440,6 +12495,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.title"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -13192,6 +13253,7 @@ msgid "sync.last"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr ""
@@ -13214,6 +13276,8 @@ msgid "sync.never"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr ""
@@ -13291,7 +13355,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
+msgid "sync.preview.uploadLibrary"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -13327,6 +13391,7 @@ msgstr ""
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr ""

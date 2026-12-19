@@ -6436,46 +6436,85 @@ msgstr "返回欢迎页"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "不使用账户继续"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "你的漫画书架，随时随地阅读。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "书架保存在你的设备上，离线也能使用。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "本地优先"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "无广告、无跟踪，来源由你选择。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "私密"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "MangaVerse 亮点"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "本地优先 — 书库保留在此设备上"
+msgid "landing.highlightSyncBody"
+msgstr "跨设备同步阅读进度和书库。"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "可离线使用"
+msgid "landing.highlightSyncTitle"
+msgstr "可选同步"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "仅限邀请预览"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "无法打开书库以登录。"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "正在打开登录…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "私密 — 阅读无需账户"
+msgid "landing.or"
+msgstr "或"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "阅读漫画、美漫和条漫。除非你选择同步，书库会保留在此设备上。"
+msgstr "一款安静、本地优先的漫画、美漫和条漫阅读器。登录即可同步，或者直接开始阅读。"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "重试"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "已登录。正在打开 MangaVerse…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "登录"
@@ -12362,6 +12401,11 @@ msgstr "使用其他邮箱"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "查看你的邮箱"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "一次性验证码"
 
@@ -12369,6 +12413,11 @@ msgstr "一次性验证码"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.email"
 msgstr "邮箱"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailHint"
+msgstr "仅限邀请：请使用收到邀请的邮箱地址。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12392,13 +12441,19 @@ msgstr "该验证码无效或已过期。请请求新的验证码。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "验证码 10 分钟内有效。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "登录失败（HTTP {status}）。"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "输入邮件中的 6 位验证码。验证码在 10 分钟后过期。在你选择上传内容之前，书库会保持在本地。"
+msgid "signin.gateIntro"
+msgstr "输入你的邀请邮箱，我们会发送 6 位验证码。同步仅限邀请，没有公开注册。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12441,6 +12496,12 @@ msgstr "正在发送…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "如果该邮箱有账户，一次性验证码正在发送到 {email}。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.title"
+msgstr "登录以同步"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -13192,6 +13253,7 @@ msgid "sync.last"
 msgstr "上次同步"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "无法加载同步状态。请重试。"
@@ -13214,6 +13276,8 @@ msgid "sync.never"
 msgstr "从不"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "此版本未配置同步。MangaVerse 在没有账户的情况下完全离线运行。"
@@ -13291,8 +13355,8 @@ msgstr "上传此设备的书库？"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "上传到 {email}"
+msgid "sync.preview.uploadLibrary"
+msgstr "上传书库"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13327,6 +13391,7 @@ msgstr "移除本地数据？"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "重试"
