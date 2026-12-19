@@ -95,13 +95,14 @@ test('a fresh deep route boots offline from the protocol', async () => {
   await expect(page).toHaveURL('app://app/onboarding');
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
 
-  // Finish onboarding offline; the data it writes lives on the app:// origin.
-  for (let step = 0; step < 4; step += 1) {
-    const next = page.getByRole('button', { name: 'Continue', exact: true });
+  // Finish onboarding offline (Focused Flow: Get started, four Continues, Open Library);
+  // the data it writes lives on the app:// origin.
+  for (let step = 0; step < 5; step += 1) {
+    const next = page.getByRole('button', { name: /^(Get started|Continue)$/ });
     await expect(next).toBeEnabled({ timeout: 20_000 });
     await next.click();
   }
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL('app://app/library', { timeout: 20_000 });
 
   // Fresh document loads of deep routes stay put and render the shell.
