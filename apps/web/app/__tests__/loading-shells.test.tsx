@@ -317,7 +317,7 @@ describe('browse pages while their rows load', () => {
 });
 
 describe('manga detail while the title loads', () => {
-  it('keeps Back and the header’s boxes: a 3:4 cover, the summary lines and the chapter list', () => {
+  it('keeps Back and the header’s boxes: a 2:3 cover, the summary lines and the chapter list', () => {
     const onBack = vi.fn<() => void>();
     const { container } = render(
       <MangaDetailPage
@@ -332,7 +332,7 @@ describe('manga detail while the title loads', () => {
 
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
     const header = container.querySelector('[data-detail-header]');
-    expect(header?.querySelector('.aspect-3\\/4')).not.toBeNull();
+    expect(header?.querySelector('.aspect-2\\/3')).not.toBeNull();
     // The skeleton is the loaded hero's own grid: a 112px cover column beside the title on a
     // phone (the cover box fills its cell), reflowing with the container as the page does.
     expect(header?.className).toContain('grid-cols-[7rem_minmax(0,1fr)]');
