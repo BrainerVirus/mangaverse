@@ -156,7 +156,7 @@ function ThemeMenuItems({
                     </Badge>
                   ) : null}
                   {selected ? (
-                    <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                    <Check aria-hidden="true" className="size-4 shrink-0 text-foreground" />
                   ) : null}
                 </button>
               </li>
