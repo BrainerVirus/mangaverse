@@ -1,7 +1,9 @@
 # Builds the served, client-rendered web artifact for staging (S0, overhaul/10-web.md
-# W2/W9). Nothing is deployed: this produces and validates the artifact, and the owner
-# deploys it with `npx wrangler@4 pages deploy apps/web/dist/static-shell/public
-# --project-name mangaverse-web` (apps/web/wrangler.jsonc).
+# W2/W9). Nothing is deployed by this workflow: Vercel Production/Preview builds run
+# from the Vercel Git integration, while this validates the Cloudflare artifact and the
+# Vercel-output build. The owner deploys the Cloudflare artifact with
+# `npx wrangler@4 pages deploy apps/web/dist/static-shell/public --project-name
+# mangaverse-web` (apps/web/wrangler.jsonc).
 #
 # The public Supabase config is build-time and mandatory for a served build: Vite inlines
 # it, so a build made without it would compile the account gate and sync out silently.

@@ -11,7 +11,7 @@ tracked on [GitHub](https://github.com/BrainerVirus/mangaverse/milestones) under
 | 4   | Local data, downloads | 6       | Fast library and dependable offline reading                  | Milestone 2                   |
 | 5   | Reader                | 7       | Page turns under 50ms and three-level settings               | Milestones 2 and 4            |
 | 6   | Sync                  | 8       | Library and settings across devices                          | Milestone 2; Supabase project |
-| 7   | Design                | 9       | Full redesign landed across the app; design QA pass complete | Owner-gated: Vercel / 1.0.0   |
+| 7   | Design                | 9       | Full redesign landed across the app; design QA pass complete | Owner-gated: 1.0.0            |
 | 8   | Web                   | 10      | Invite-only website with gateway and offline PWA             | Gateway test; legal advice    |
 
 Milestones 3 and 4 can run in parallel. Milestone 7's redesign landed on 2026-12-19; further polish continues toward 1.0.0.

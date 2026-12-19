@@ -38,7 +38,7 @@ day. Workers Paid starts at $5 a month. Verify limits again when this starts.
 
 ## Vercel hosting (W2)
 
-The served web app is a client-rendered static shell plus a small `/api/auth/*` broker. On Vercel the shell is
+The served web app is live on Vercel at <https://mangaverse-web.vercel.app> (project `mangaverse-web`, deployed 2026-12-19; the gateway Worker and `GATEWAY_URL` are still not deployed). It is a client-rendered static shell plus a small `/api/auth/*` broker. On Vercel the shell is
 `apps/web/dist/vercel`, the broker is the Node function `api/auth/[action].ts`, and `vercel.json` carries the
 security headers (kept equal to `apps/web/server/security-headers.ts` by `scripts/check-vercel-config.mjs`),
 the SPA rewrite and the `/_serverFn/*` 404. The local-first, static-shell and security requirements above are
