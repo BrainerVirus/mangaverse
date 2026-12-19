@@ -214,12 +214,11 @@ test('Given a signed-out device, When Settings → Sync signs in and uploads, Th
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByRole('button', { name: 'Send code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
 
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await expect(preview.getByText('Titles')).toBeVisible();
-  await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
+  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 
   const section = page.getByRole('region', { name: 'App settings' });

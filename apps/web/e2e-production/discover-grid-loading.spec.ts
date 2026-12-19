@@ -215,19 +215,30 @@ test('Given reduced motion off, Then the skeleton pulses on opacity only at 1.6s
   await page.goto('/discover');
   const pulse = page.locator(SKELETON).first().locator('.animate-pulse').first();
   await expect(pulse).toBeVisible({ timeout: 30_000 });
-  const moving = await pulse.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return { name: style.animationName, duration: style.animationDuration };
-  });
-  expect(moving.name).toContain('pulse');
-  expect(moving.duration).toBe('1.6s');
+  // A skeleton can be replaced while providers settle; poll so a detached node's empty
+  // computed style is not mistaken for a missing animation.
+  await expect
+    .poll(
+      async () =>
+        pulse.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return style.animationName.includes('pulse') && style.animationDuration === '1.6s';
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const still = await pulse.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return { name: style.animationName, duration: style.animationDuration };
-  });
-  expect(still.name === 'none' || Number.parseFloat(still.duration) === 0).toBe(true);
+  await expect
+    .poll(
+      async () =>
+        pulse.evaluate((node) => {
+          const style = getComputedStyle(node);
+          return style.animationName === 'none' || Number.parseFloat(style.animationDuration) === 0;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   release();
   await expect(page.locator(LOADED).first()).toBeVisible({ timeout: 30_000 });
 });

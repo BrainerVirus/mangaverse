@@ -6485,46 +6485,85 @@ msgstr "ウェルカムに戻る"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "アカウントなしで続ける"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "読む場所を問わない、あなたのマンガ棚。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "本棚はこのデバイスに保存され、オフラインでも使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "ローカル優先"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "広告なし、追跡なし。ソースは自分で選べます。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "プライベート"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "MangaVerse のハイライト"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "ローカルファースト — ライブラリはこのデバイスに残ります"
+msgid "landing.highlightSyncBody"
+msgstr "読書進捗とライブラリをデバイス間で共有。"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "オフラインで動作"
+msgid "landing.highlightSyncTitle"
+msgstr "任意の同期"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "招待限定プレビュー"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "サインイン用のライブラリを開けませんでした。"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "サインインを開いています…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "プライベート — 閲覧にアカウントは不要"
+msgid "landing.or"
+msgstr "または"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "漫画、コミック、ウェブトゥーンを読めます。同期を選択しない限り、ライブラリはこのデバイスに残ります。"
+msgstr "マンガ、コミック、ウェブトゥーンを楽しむための、落ち着いたローカルファーストのリーダー。同期するにはサインインし、そのまま読むこともできます。"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "再試行"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "サインインしました。MangaVerse を開いています…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "サインイン"
@@ -12407,6 +12446,11 @@ msgstr "別のメールを使用"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "メールをご確認ください"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "ワンタイムコード"
 
@@ -12414,6 +12458,16 @@ msgstr "ワンタイムコード"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.email"
 msgstr "メール"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "コードをメールで送る"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailHint"
+msgstr "招待制です。招待メールが届いたアドレスを使用してください。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12427,6 +12481,11 @@ msgstr "サインインメールのリクエストが多すぎます。最大 1 
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "you@example.com"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailRequired"
 msgstr "メールアドレスを入力してください。"
 
@@ -12437,13 +12496,19 @@ msgstr "そのコードは無効か期限切れです。新しいコードをリ
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "有効期限は 10 分です。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "サインインに失敗しました (HTTP {status})。"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "メールの 6 桁のコードを入力してください。有効期限は 10 分です。何をアップロードするか選択するまでライブラリはローカルに残ります。"
+msgid "signin.gateIntro"
+msgstr "招待先のメールアドレスを入力すると、6桁のコードをお送りします。同期は招待制で、公開サインアップはありません。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12486,6 +12551,12 @@ msgstr "送信中…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "そのメールにアカウントがある場合、ワンタイムコードが {email} に送信中です。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.title"
+msgstr "同期するにはサインイン"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -13405,6 +13476,7 @@ msgid "sync.last"
 msgstr "最後の同期"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "同期状態を読み込めませんでした。もう一度お試しください。"
@@ -13427,6 +13499,8 @@ msgid "sync.never"
 msgstr "なし"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "このビルドでは同期が設定されていません。MangaVerse は完全にオフラインでアカウントなしで動作します。"
@@ -13504,8 +13578,8 @@ msgstr "このデバイスのライブラリをアップロードしますか？
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "{email} にアップロード"
+msgid "sync.preview.uploadLibrary"
+msgstr "ライブラリをアップロード"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13540,6 +13614,7 @@ msgstr "ローカルデータを削除しますか？"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "再試行"

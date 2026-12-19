@@ -98,6 +98,13 @@ must meet the web policy. See the [feature audit and production test coverage](b
 - User chooses theme, reading defaults, language/content preferences, and initial source setup.
 - Onboarding is skippable; every choice stays editable later in Settings (there is no replay).
 
+### Landing & Sign-In
+
+- A web visitor lands on a top-aligned hero with one action card; the hero never moves when the sign-in step, error, keyboard or viewport changes.
+- On the invite-only hosted web build the card opens directly into focused sign-in: email → neutral 6-digit email code (paste/autofill, Enter, invalid state, resend, use a different email), with no public sign-up and no dead local-reading button.
+- Local-first builds keep "Start reading locally" available and offer invited sign-in only as an option; a build without sync explains itself instead of showing a dead sign-in form.
+- The first sign-in preview shows what will upload to the account and offers explicit choices (keep local only, upload library, or for another account keep unsynced / remove local data), with a wrapping footer at every width.
+
 ### Install Provider
 
 - User opens a provider install link or registry page.

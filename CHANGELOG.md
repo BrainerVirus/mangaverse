@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- the web landing and sign-in are rebuilt as Hero + Action Card — a top-aligned themed hero beside one action card, five illustrated covers in the hero, a focused invite-only email-code gate ("Email me a code" stays full-colour, a 44px email field with a mail icon, paste/Enter submit, invalid OTP and server error alerts, container-query OTP and recovery row), a cleaner upload preview with wrapping long-address copy, and container-based entry actions
 - Settings → Theme → Status pages: choose how error pages (404, 500, crash recovery, expired invite) are drawn — Sumi & the Theme Pets (default), the new Broken Koma manga-page art or the new Hanko-kun Seal — and how they move (Peek & Blink by default, Panel Slide or Stamp Impact), with a live preview; empty states and setup keep your theme pet, motion stays still with reduced motion, and both choices persist, back up and sync
 - Settings → Theme now has a Light / Dark / System color mode and a theme pet picker (Follow theme, or pin Pon, Sumi, Kiri, Onimaru, Momo, Kon or Kiko) with live previews; both persist across reloads and are included in backups and sync, and Settings → App content languages use the same All / Only language picker as setup
 - status and empty pages now use full theme-pet illustrations with gentle Peek & Blink motion; offline is a quiet indicator with in-context messages instead of a blocking page; Discover loading skeletons follow the real responsive grid (2/3/6 columns) with no layout jump

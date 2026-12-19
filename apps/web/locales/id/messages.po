@@ -6485,46 +6485,85 @@ msgstr "Kembali ke sambutan"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "Lanjutkan tanpa akun"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "Rak manga Anda, di mana pun Anda membaca."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "Rak Anda tersimpan di perangkat dan tetap berfungsi tanpa jaringan."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "Utamakan lokal"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "Tanpa iklan, tanpa pelacakan, sumber pilihan Anda."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "Privat"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "Sorotan MangaVerse"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "Lokal-first — perpustakaan tetap di perangkat ini"
+msgid "landing.highlightSyncBody"
+msgstr "Progres dan perpustakaan lintas perangkat."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "Bekerja secara offline"
+msgid "landing.highlightSyncTitle"
+msgstr "Sinkronisasi opsional"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "Pratinjau khusus undangan"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "Tidak dapat membuka perpustakaan untuk masuk."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "Membuka halaman masuk…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "Privat — membaca tidak memerlukan akun"
+msgid "landing.or"
+msgstr "atau"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "Baca manga, komik, dan webtoon. Perpustakaan tetap di perangkat ini kecuali dipilih untuk disinkronkan."
+msgstr "Pembaca yang tenang dan mengutamakan lokal untuk manga, komik, dan webtoon. Masuk untuk menyinkronkan, atau langsung mulai membaca."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Coba lagi"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "Sudah masuk. Membuka MangaVerse…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "Masuk"
@@ -12407,6 +12446,11 @@ msgstr "Gunakan email berbeda"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "Cek email Anda"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "Kode sekali pakai"
 
@@ -12414,6 +12458,16 @@ msgstr "Kode sekali pakai"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.email"
 msgstr "Email"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Kirim kode ke email saya"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailHint"
+msgstr "Khusus undangan: gunakan alamat yang menerima undangan Anda."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12427,6 +12481,11 @@ msgstr "Terlalu banyak email masuk yang diminta. Tunggu hingga satu jam lalu cob
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "kamu@contoh.com"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailRequired"
 msgstr "Masukkan alamat email."
 
@@ -12437,13 +12496,19 @@ msgstr "Kode itu tidak valid atau sudah kedaluwarsa. Minta kode baru."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "Kode berlaku 10 menit."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "Gagal masuk (HTTP {status})."
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "Masukkan kode 6 digit dari email. Kode kedaluwarsa dalam 10 menit. Perpustakaan tetap lokal sampai dipilih apa yang diunggah."
+msgid "signin.gateIntro"
+msgstr "Masukkan email undangan Anda dan kami akan mengirim kode 6 digit. Sinkronisasi hanya dengan undangan, dan tidak ada pendaftaran publik."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12486,6 +12551,12 @@ msgstr "Mengirim…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "Jika email itu memiliki akun, kode sekali pakai sedang dikirim ke {email}."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.title"
+msgstr "Masuk untuk menyinkronkan"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -13405,6 +13476,7 @@ msgid "sync.last"
 msgstr "Terakhir disinkronkan"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "Tidak dapat memuat status sinkronisasi. Coba lagi."
@@ -13427,6 +13499,8 @@ msgid "sync.never"
 msgstr "Tidak pernah"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "Sinkronisasi tidak dikonfigurasi di build ini. MangaVerse berfungsi sepenuhnya offline dan tanpa akun."
@@ -13504,8 +13578,8 @@ msgstr "Unggah perpustakaan perangkat ini?"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "Unggah ke {email}"
+msgid "sync.preview.uploadLibrary"
+msgstr "Unggah perpustakaan"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13540,6 +13614,7 @@ msgstr "Hapus data lokal?"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "Coba lagi"

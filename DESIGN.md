@@ -496,8 +496,13 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **DialogFooter** uses `flex shrink-0 flex-col-reverse gap-2 contain-inline-size *:min-w-0
   sm:flex-row sm:flex-wrap sm:justify-end`; buttons shrink (`min-w-0 max-w-full`) and wrap their
   labels on phones (primary on top), keeping long labels inset and never overflowing.
-- **OTPInput** uses a container query: root `@container`, slots `size-10 @xs:size-11`,
-  gaps `gap-1.5 @xs:gap-2`; six slots never wrap at 320–360px and stay ≥40px on coarse pointers.
+- **OTPInput** uses a container query: the root is a `@container` and `w-full`, each group is an
+  equal-column grid (`auto-cols-fr`) with `gap-1 @xs:gap-1.5 @sm:gap-2`, and every slot is fluid
+  (`aspect-5/6 max-h-16 min-w-0`, type `text-lg @xs:text-xl @sm:text-2xl`); six slots share one row
+  and never wrap even inside a narrow (~280px) card. Rejected codes mark every slot
+  `border-destructive` with `aria-invalid`.
+- **Badge** adds `soft` (`bg-primary-soft`, transparent edge, foreground text) for quiet preview
+  labels such as the landing's "Invite-only preview".
 - **ActionBar** adds `reserveNav` (default true); chromeless layouts pass `false` to drop the phone
   bottom-nav spacer while keeping the safe-inset spacer.
 - **Sheet** header keeps end padding (`pr-14`) for the close button; `layout="fixed"` with
@@ -506,6 +511,35 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Popup presence** (Select, Combobox, Menu, Popover): ~120ms open / ~80ms exit, opacity + small
   side-aware translate from the trigger edge, no zoom/blur/filter/shadow animation, anchored
   positions, reduced motion instant; popup state stays local (opening never re-renders the parent).
+- **Landing & sign-in (Option A, Hero + Action Card):** top-aligned and never vertically centred,
+  so the hero stays put through email/code/error/resize/keyboard changes. The theme's hero texture
+  is a decorative top band (max 300px, faded before text), the wordmark seal and `type-display-xl`
+  promise lead, the decorative cover strip is five illustrated inline-SVG covers (blade, moon, burst,
+  wave and sun, each with its title; fixed `--art-*` palette, the blade stripe and burst taking the
+  theme primary, the theme's `texture-cover` halftone over all five, `aria-hidden`), and the three
+  highlight lines show from the desktop class. One action `Card` (~440px beside the hero at desktop, stacked and centred at
+  tablet/phone) holds every state: the hosted web gate opens straight into `SignInGate` (no dead
+  local-reading button); local-first builds show local reading + invited sign-in and a Continue
+  without an account escape hatch with Back to welcome; a sync-unconfigured build explains itself
+  without a dead sign-in. Email step: Email `Input` (`type=email`, `inputMode=email`,
+  `enterKeyHint=send`, focused only when the visitor opens the panel), inline format `FieldError`,
+  compact destructive `Alert` for server failures, full-width `lg` primary ("Email me a code" /
+  "Sending…", `aria-busy`; it stays full-colour at rest and an empty or malformed submit shows
+  the inline error rather than a disabled button). The gate's email field is 44px (`h-11`) with a
+  leading Mail icon and the `you@example.com` placeholder; Settings keeps "Send code". Code step: step heading + neutral `<output>`, labelled six-slot OTP
+  (`autoFocus` moved by step entry via ref) with invalid state and linked error, helper "It expires
+  in 10 minutes.", full-width `lg` Verify first, then a `@container` recovery row (secondary Use a
+  different email + ghost Resend code, two-up from `@sm` and stacked on phones); paste/full commit
+  submits once through the single-flight guard, Enter submits, and focusing returns to a selected
+  email when editing. Settings keeps its compact shared `SignInForm` intro and the shared
+  `useSignInFlow` hook drives both surfaces. Loading paints a form-shaped `Skeleton` with a
+  screen-reader `<output>`; a load error or failed local database shows a destructive `Alert` +
+  Retry; a signed-in session only says "Signed in. Opening MangaVerse…". The upload preview keeps
+  `DialogFooter`'s wrap/shrink contract, puts Cancel at inline-start with the action group at
+  inline-end, reverses to primary-on-top on phones, uses secondary Keep local only / Keep unsynced,
+  destructive Remove local data for a second account, and the short "Upload library" action while
+  the long account address wraps in the description (`wrap-anywhere`); errors are a destructive
+  `Alert`.
 - **Pets:** `ThemePet` (`mood`: worried | dizzy | curious | content; `scene`: `pet`, `error`,
   `crash`, `notfound`, `empty`, `noresults`, `invite`, `welcome`, `ready`) picks the active theme's
   pet (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko; Sumi fallback for classic/custom and pinned with
