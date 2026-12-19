@@ -78,6 +78,8 @@ export interface ReaderChromeLabels extends ReaderBackPillLabels, ReaderProgress
   readonly modes: ReaderChromeModeLabels;
   /** The title control's chapter-number prefix. */
   readonly chapterNumber: ChapterNumberLabel;
+  /** Metadata wording when the open chapter is fully saved and the connection is offline. */
+  readonly offlineDownloaded: string;
 }
 
 export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
@@ -96,6 +98,7 @@ export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
   view: 'View',
   modes: { single: 'Single', double: 'Double', scroll: 'Strip' },
   chapterNumber: DEFAULT_CHAPTER_NUMBER_LABEL,
+  offlineDownloaded: 'Downloaded · Offline',
 };
 
 export interface ReaderChromeProps {
@@ -105,6 +108,8 @@ export interface ReaderChromeProps {
   seriesTitle?: string | undefined;
   /** Provider display name, quiet attribution in the title control's metadata line. */
   sourceName?: string;
+  /** The chapter is fully saved and the connection is offline. */
+  offline?: boolean;
   currentPage: number;
   totalPages: number;
   /** The "3 / 20" counter in the title metadata (the phone rail counter below `md`). */
@@ -257,6 +262,7 @@ export function ReaderChrome({
   chapterTitle,
   seriesTitle,
   sourceName,
+  offline,
   currentPage,
   totalPages,
   showPageNumber = true,
@@ -338,6 +344,7 @@ export function ReaderChrome({
             chapterTitle={chapterTitle}
             seriesTitle={seriesTitle}
             sourceName={sourceName}
+            offline={offline}
             showPageNumber={showPageNumber}
             mode={mode}
             onModeChange={onModeChange}
@@ -494,6 +501,7 @@ interface SplitPlateChromeProps extends RailProps, ActionProps {
   readonly chapterTitle: string | undefined;
   readonly seriesTitle: string | undefined;
   readonly sourceName: string | undefined;
+  readonly offline: boolean | undefined;
   readonly showPageNumber: boolean;
   readonly mode: ReaderMode;
   readonly onModeChange: ((mode: ReaderMode) => void) | undefined;
@@ -514,6 +522,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     chapterTitle,
     seriesTitle,
     sourceName,
+    offline,
     showPageNumber,
     currentPage,
     totalPages,
@@ -545,6 +554,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
                 chapterTitle={chapterTitle}
                 seriesTitle={seriesTitle}
                 sourceName={sourceName}
+                offline={offline}
                 page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
                 onClose={onClose}
                 labels={copy}
@@ -754,6 +764,7 @@ function ReaderTitleControl({
   chapterTitle,
   seriesTitle,
   sourceName,
+  offline,
   page,
   onClose,
   labels: copy,
@@ -761,6 +772,7 @@ function ReaderTitleControl({
   readonly chapterTitle: string | undefined;
   readonly seriesTitle: string | undefined;
   readonly sourceName: string | undefined;
+  readonly offline: boolean | undefined;
   readonly page: string | undefined;
   readonly onClose: (() => void) | undefined;
   readonly labels: ReaderChromeLabels;
@@ -784,6 +796,17 @@ function ReaderTitleControl({
     meta.push(
       <span key="source" data-testid="reader-source" title={sourceName} className="truncate">
         {sourceName}
+      </span>,
+    );
+  }
+  if (offline) {
+    meta.push(
+      <span
+        key="offline"
+        data-testid="reader-offline-metadata"
+        className="shrink-0 whitespace-nowrap"
+      >
+        {copy.offlineDownloaded}
       </span>,
     );
   }
@@ -814,7 +837,9 @@ function ReaderTitleControl({
   // The name is the visible text, read as the two lines show it (WCAG 2.5.3).
   const name = [
     heading,
-    [chapter, page, sourceName].filter((part) => part !== undefined && part !== '').join(' · '),
+    [chapter, page, sourceName, offline ? copy.offlineDownloaded : undefined]
+      .filter((part) => part !== undefined && part !== '')
+      .join(' · '),
   ]
     .filter((part) => part !== undefined && part !== '')
     .join(' ');

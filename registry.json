@@ -1489,6 +1489,26 @@
         "provenance": "local"
       },
       "dependencies": []
+    },
+    {
+      "name": "status-page",
+      "title": "Status Page",
+      "description": "Status page pattern: art slot, code eyebrow, one heading, reason, recovery actions and details.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/status-page.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "de569e98",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/de569e98/packages/design-system/src/components/status-page.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": []
     }
   ]
 }

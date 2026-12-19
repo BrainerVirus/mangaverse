@@ -322,6 +322,12 @@ Settings must affect search, browse, recommendations, updates, library refresh, 
 - A provider's declared languages narrow an explicit list; a list with no overlap shows a typed no-match with the available choices instead of broadening the request.
 - Chapter lists filter by the effective choice, matching a base tag to its script/region variants (`pt` covers `pt-BR`, `pt-BR` covers only itself). A bookmarked chapter or download stays addressable after the choice changes.
 - Existing saved language lists are read as the `only` choice they meant, canonicalized and in order; the new field is the only one written afterwards.
+- Settings → App edits the app choice with the same picker as first-run setup (All / Only cards and a searchable multi-select with chips, a 32-language cap and inline validation); a mode switch saves at once, chip edits save when the combobox closes or the field is left, and an empty `only` list is never saved. Search shares the same language list.
+
+### Theme appearance and pet
+
+- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces).
+- Both settings are optional, persist locally, sync with the theme preference and are included in backups. Older backups without them stay valid; an unknown stored or imported pet falls back to `auto` and an unknown appearance is ignored.
 
 ### Recipe v2 contract
 
@@ -532,6 +538,29 @@ The app should support:
 - Cache corruption handling.
 - Documented PWA limitations.
 - Documented desktop file system advantages.
+
+Offline is a state, not a page: local surfaces (Library, downloaded chapters in the Reader, Settings,
+Backup) never block or change layout without a connection. A quiet "Offline" chip beside the page
+title and in the sidebar footer is the only global cue; network actions (Discover, source search,
+sync, downloads) explain themselves in place, keep cached content visible and run queued work
+automatically on return, with a debounced (about 3s) polite announcement and no takeover. A fully
+saved chapter read offline names "Downloaded · Offline" in the reader chrome metadata.
+
+Status pages share one `StatusPage` pattern wearing the active theme's pet (Sumi fallback) and a
+single `h1` that receives focus: route errors inside the shell are polite status regions with
+Retry reloading data then clearing the boundary and Back to library; the root crash is chromeless
+with `role="alert"` and hard-reload recovery; 404 offers library search plus Back to library and
+Go to Discover; empty library and no search results wear the pet decoratively and lead outward
+(no-results names the query, suggests a near recent search and offers wider scope / clear search);
+an expired invite entry at `/?invite=expired` is chromeless sign-in recovery. Motion is Peek &
+Blink (transform and opacity only), static under reduced motion, paused offscreen.
+
+Discover loading mirrors the real browse grid: preview sections request two rows at the widest
+column count (16 titles) and render the auto-fill browse grid (148px phone / 168px tablet-desktop
+minimum tracks: 2 columns at 390, 3 at 834, 6 at 1440), clamped to exactly two rows of real
+`MangaCardSkeleton` cards so loading and loaded geometry match; provider and section titles are
+real, skeletons are decorative, one polite loading status names the provider, and all-sections
+failure is one page-level ErrorState.
 
 ### Desktop
 

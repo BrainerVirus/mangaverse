@@ -1361,6 +1361,39 @@ msgid "command.toggleTheme"
 msgstr "Toggle Theme"
 
 #. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.backOnline"
+msgstr "Back online."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offline"
+msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offlineStatus"
+msgstr "You are offline. Your library and downloads still work."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.sidebarOffline"
+msgstr "Offline · library works"
+
+#. Chip while queued work runs after the connection returns, with the count.
+#. Chip while queued work runs after the connection returns, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncing"
+msgstr "Syncing {pending}…"
+
+#. Announced when the connection returns and queued work starts, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncingStatus"
+msgstr "Back online. Syncing {pending} changes."
+
+#. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.clearFilter"
 msgstr "Clear language filter"
@@ -2525,6 +2558,18 @@ msgstr "The local library could not be opened. Try again."
 msgid "discover.loadFailed"
 msgstr "Could not load discover feed"
 
+#. Polite status while Discover loads, followed by the provider name.
+#. Polite status while Discover loads, followed by the provider name.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatus"
+msgstr "Loading Discover from {providerName}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatusGeneric"
+msgstr "Loading Discover"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.loadMoreFailed"
@@ -2536,12 +2581,6 @@ msgstr "Couldn’t load more"
 msgid "discover.networkCause"
 msgstr "{summary} · Network: {networkCause}"
 
-#. Next-card control for one Discover section rail.
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.nextSection"
-msgstr "Next {sectionTitle}"
-
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.offline"
@@ -2549,14 +2588,23 @@ msgstr "You're offline"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.open"
-msgstr "Open"
+msgid "discover.offline.body"
+msgstr "Showing what is saved on this device. Refreshing runs by itself when you are back online."
 
-#. Previous-card control for one Discover section rail.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.previousSection"
-msgstr "Previous {sectionTitle}"
+msgid "discover.offline.openLibrary"
+msgstr "Open library"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.offline.title"
+msgstr "Discover needs a connection"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.open"
+msgstr "Open"
 
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
@@ -7851,11 +7899,6 @@ msgstr "Portuguese (Brazil)"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "Not language codes, not added: {codes}. Use codes like en or pt-BR."
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
 msgid "locale.system"
 msgstr "System default"
 
@@ -9389,6 +9432,7 @@ msgstr "Light mode"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "nav.theme.system"
 msgstr "System"
 
@@ -9932,6 +9976,11 @@ msgstr "You are offline"
 #: app/features/reader/reader-labels.ts
 msgid "reader.offline.and"
 msgstr "and"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.offline.downloaded"
+msgstr "Downloaded · Offline"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11301,6 +11350,11 @@ msgstr "Remove sort filter {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.clear"
+msgstr "Clear search"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.clearAll"
 msgstr "Clear all"
 
@@ -11324,6 +11378,11 @@ msgstr "Delete saved search {0}"
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
 msgstr "Search your library and your enabled providers."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.didYouMean"
+msgstr "Did you mean"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -11544,21 +11603,6 @@ msgstr "Content languages"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
 msgstr "Which chapter translations to show. A provider can override this, and a search filter applies only to that search."
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "Content language scope"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "All languages"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "Selected languages"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -12609,10 +12653,26 @@ msgstr "No provider installed"
 msgid "state.empty.noResults.description"
 msgstr "Try adjusting your search or browse for different content."
 
+#. Empty search heading with the typed query.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.queryTitle"
+msgstr "No matches for “{queryText}”"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.spelling"
+msgstr "Check the spelling, or try a different search."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"
 msgstr "No results found"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.widen"
+msgstr "Check the spelling, or widen the search to every source."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12653,6 +12713,7 @@ msgstr "Couldn’t copy"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
@@ -12670,6 +12731,31 @@ msgstr "Back to library"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.crash.eyebrow"
+msgstr "App error"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.details"
+msgstr "Technical details"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.empty.eyebrow"
+msgstr "Nothing here yet"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.empty.restore"
+msgstr "Restore a backup"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.error.eyebrow"
+msgstr "Page error"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.error.fallback"
 msgstr "This page could not be shown. Try again."
 
@@ -12679,10 +12765,45 @@ msgid "status.error.title"
 msgstr "Something went wrong"
 
 #. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.code"
+msgstr "Email me a code"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.description"
+msgstr "Invite links work for 7 days. Ask for a new one, or sign in with a code sent to your email."
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.eyebrow"
+msgstr "Sign-in"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.local"
+msgstr "Continue without an account"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.otherEmail"
+msgstr "Use a different email"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.title"
+msgstr "This invite link has expired"
+
+#. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Loading page"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.noResults.eyebrow"
+msgstr "No matches"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
@@ -12691,8 +12812,59 @@ msgstr "This address doesn't lead anywhere in MangaVerse."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.notFound.discover"
+msgstr "Go to Discover"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.eyebrow"
+msgstr "Error 404"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.search"
+msgstr "Search"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.searchLabel"
+msgstr "Search your library"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.notFound.title"
 msgstr "Page not found"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.crash"
+msgstr "Your theme's pet, dizzy, beside toppled panels"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.empty"
+msgstr "Your theme's pet, content, beside an empty bookshelf"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.error"
+msgstr "Your theme's pet, worried, beside a cracked panel"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.invite"
+msgstr "Your theme's pet, worried, beside an envelope stamped expired"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.noresults"
+msgstr "Your theme's pet with a magnifier beside a blank panel"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.notfound"
+msgstr "Your theme's pet, curious, looking at a torn 404 page"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -13496,6 +13668,7 @@ msgstr "Theme appearance"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "Dark"
 
@@ -13592,6 +13765,7 @@ msgstr "JSON"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "Light"
 
@@ -13634,6 +13808,16 @@ msgstr "Reset {token} to the derived color"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "Tokens"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "Color mode"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "Light, dark, or follow your device."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -14376,6 +14560,26 @@ msgstr "Warning glass status"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.pair.warningGlass.fix"
 msgstr "Moves the warning seed until the glass status clears 4.5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "Follow theme"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "Now {followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "The pet that keeps you company on status pages, empty states and in setup. It follows your theme unless you pick one."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "Theme pet"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts

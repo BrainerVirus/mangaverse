@@ -135,7 +135,15 @@ export function readerPreferencePayload(row: ReaderPreferenceRow): Record<string
 }
 
 export function themePreferencePayload(row: ThemePreferenceRow): Record<string, unknown> {
-  return { id: row.id, presetId: row.presetId, dark: row.dark, updatedAt: row.updatedAt };
+  return {
+    id: row.id,
+    presetId: row.presetId,
+    dark: row.dark,
+    // Optional additions: only sent when set, so older devices and payloads are unchanged.
+    ...(row.appearance !== null ? { appearance: row.appearance } : {}),
+    ...(row.pet !== null ? { pet: row.pet } : {}),
+    updatedAt: row.updatedAt,
+  };
 }
 
 export function themePayload(row: ThemeRow): Record<string, unknown> {

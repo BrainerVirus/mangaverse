@@ -16,6 +16,8 @@ import {
   type ReaderSettings,
   type ReaderSettingsOverride,
   type ThemeSettings,
+  isThemeAppearancePreference,
+  normalizeThemePetPreference,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import { appSettings, providerSettings, readerPreferences, themePreferences } from '../schema.js';
@@ -204,7 +206,21 @@ export async function getThemeSettings(db: AppDrizzleDb): Promise<ThemeSettings>
   // No row is a fresh install: boot into the default theme, Hanko Pop (DESIGN.md §2.6).
   if (row === undefined) return { themeId: 'hanko-pop', dark: false };
   // Rows written before the themeId migration hold a built-in preset id; both are ids.
-  return { themeId: row.presetId, dark: row.dark };
+  return themeSettingsFromRow(row);
+}
+
+type ThemePreferenceRow = typeof themePreferences.$inferSelect;
+
+/** Tolerant read: an unknown stored appearance or pet reads as unset / `auto`. */
+export function themeSettingsFromRow(row: ThemePreferenceRow): ThemeSettings {
+  const appearance = isThemeAppearancePreference(row.appearance) ? row.appearance : undefined;
+  const pet = normalizeThemePetPreference(row.pet);
+  return {
+    themeId: row.presetId,
+    dark: row.dark,
+    ...(appearance !== undefined ? { appearance } : {}),
+    ...(pet !== undefined ? { pet } : {}),
+  };
 }
 
 export async function upsertThemeSettings(
@@ -218,11 +234,19 @@ export async function upsertThemeSettings(
         id: GLOBAL_THEME_ID,
         presetId: settings.themeId,
         dark: settings.dark,
+        appearance: settings.appearance ?? null,
+        pet: settings.pet ?? null,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: themePreferences.id,
-        set: { presetId: settings.themeId, dark: settings.dark, updatedAt: now },
+        set: {
+          presetId: settings.themeId,
+          dark: settings.dark,
+          appearance: settings.appearance ?? null,
+          pet: settings.pet ?? null,
+          updatedAt: now,
+        },
       })
       .run();
     enqueueThemePreference(tx, GLOBAL_THEME_ID);

@@ -165,6 +165,43 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
   });
 }
 
+/**
+ * Settings → App: makes the app content languages exactly `names` (display names such as
+ * `Spanish`) through the shared picker. Switches to Only, adds each name, drops English if it
+ * was only the seed, and commits by leaving the field.
+ */
+export async function setAppContentLanguages(page: Page, names: readonly string[]): Promise<void> {
+  await page.goto('/settings/app');
+  const only = page.getByRole('radio', { name: /Only these languages/ });
+  await expect(only).toBeVisible({ timeout: 30_000 });
+  if (!(await only.isChecked())) await only.click();
+  const input = page.getByRole('combobox', { name: 'Add a language' });
+  await expect(input).toBeVisible();
+  for (const name of names) {
+    await input.click();
+    await page.keyboard.type(name);
+    await page
+      .getByRole('option', { name: new RegExp(name) })
+      .first()
+      .click();
+  }
+  // An open popup makes the page inert; Escape closes it (and commits the draft).
+  await page.keyboard.press('Escape');
+  // Drop every other chip (the English seed, or a previous choice).
+  // (The Sync section has its own "Remove local data" button; chips are "Remove <language>".)
+  const removers = page.getByRole('button', { name: /^Remove (?!local data)/ });
+  for (const label of await removers.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent ?? ''),
+  )) {
+    if (!names.some((name) => label === `Remove ${name}`)) {
+      await page.getByRole('button', { name: label, exact: true }).click();
+    }
+  }
+  await page.getByRole('heading', { level: 1, name: 'App settings' }).click();
+  await expect(page.getByRole('button', { name: `Remove ${names[0]}` })).toBeVisible();
+  await waitForPingQuiet(page);
+}
+
 export async function clickContinue(page: Page) {
   const button = page.getByRole('button', { name: /^(Get started|Continue)$/ });
   await expect(button).toBeEnabled({ timeout: 20_000 });
