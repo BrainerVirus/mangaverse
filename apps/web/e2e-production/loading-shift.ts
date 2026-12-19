@@ -91,6 +91,29 @@ export async function holdLocalDatabase(page: Page): Promise<DataGate> {
 
 export async function observeLayoutShift(page: Page): Promise<void> {
   await page.addInitScript(OBSERVER);
+  await throttleFromEnv(page);
+}
+
+/**
+ * Opt-in CI-like load (Chromium only). `E2E_THROTTLE=4` slows the CPU 4x, which is what makes a
+ * late data or font arrival land after first paint; add `E2E_THROTTLE_NETWORK=1` for a slow-4G
+ * network (150 ms latency, 1.6 Mbit/s) on top. Unset, nothing is throttled. The reader's page box
+ * is sized from the decoded image, so under the network throttle it still moves once a page
+ * arrives; that is a reader limit, not a typography shift.
+ */
+async function throttleFromEnv(page: Page): Promise<void> {
+  const rate = Number(process.env.E2E_THROTTLE ?? '0');
+  if (!Number.isFinite(rate) || rate <= 1) return;
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setCPUThrottlingRate', { rate });
+  if (process.env.E2E_THROTTLE_NETWORK !== '1') return;
+  await client.send('Network.enable');
+  await client.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 150,
+    downloadThroughput: (1.6 * 1024 * 1024) / 8,
+    uploadThroughput: (750 * 1024) / 8,
+  });
 }
 
 export async function readShifts(page: Page): Promise<ShiftEntry[]> {

@@ -31,6 +31,42 @@ export const DISPLAY_FONT_SOURCES: Readonly<Record<DisplayFontId, readonly strin
   'jetbrains-mono': [],
 };
 
+/**
+ * The CSS family and weight each id paints with (the theme preset's `font.weight`). Loading the
+ * CSS only declares the faces; the browser fetches a face when text first uses it, which is
+ * after the page has painted in the fallback stack. Requesting the face here starts the fetch
+ * with the CSS, so the swap lands before the shell's first heading rather than under it.
+ */
+const DISPLAY_FONT_FACES: Readonly<
+  Record<DisplayFontId, readonly { readonly family: string; readonly weight: number }[]>
+> = {
+  inter: [],
+  'dela-gothic-one': [{ family: 'Dela Gothic One', weight: 400 }],
+  'shippori-mincho': [{ family: 'Shippori Mincho', weight: 600 }],
+  'cormorant-garamond': [{ family: 'Cormorant Garamond Variable', weight: 500 }],
+  anton: [{ family: 'Anton', weight: 400 }],
+  'zen-maru-gothic': [{ family: 'Zen Maru Gothic', weight: 700 }],
+  'chakra-petch': [{ family: 'Chakra Petch', weight: 700 }],
+  'jetbrains-mono': [],
+};
+
+/** Upper bound on waiting for a face: a slow or failed fetch must never hold the app. */
+const FACE_WAIT_MS = 2500;
+
+async function requestFaces(id: DisplayFontId): Promise<void> {
+  // jsdom and old engines have no FontFaceSet.
+  if (typeof document === 'undefined' || !('fonts' in document)) return;
+  const requests = DISPLAY_FONT_FACES[id].map((face) =>
+    // `load` resolves with the matching faces (an empty list when none match) and rejects on
+    // a failed fetch; a failure keeps the fallback stack, so it is swallowed.
+    document.fonts.load(`${face.weight} 1em "${face.family}"`).catch(() => []),
+  );
+  await Promise.race([
+    Promise.all(requests),
+    new Promise<void>((resolve) => setTimeout(resolve, FACE_WAIT_MS)),
+  ]);
+}
+
 // Only the active face is imported, once per session; the module cache lives outside React.
 const loads = new Map<DisplayFontId, Promise<void>>();
 
@@ -70,13 +106,16 @@ async function importDisplayFont(id: DisplayFontId): Promise<void> {
 }
 
 /**
- * Loads the active theme's display face CSS. Safe to call on every theme change: the
+ * Loads the active theme's display face CSS and requests its face, resolving once the face is
+ * ready (or after a short cap). Safe to call on every theme change: the
  * import is cached and a failed load resolves quietly so the fallback stack stays usable.
  */
 export function loadDisplayFont(id: DisplayFontId): Promise<void> {
   let pending = loads.get(id);
   if (pending === undefined) {
-    pending = importDisplayFont(id).catch(() => undefined);
+    pending = importDisplayFont(id)
+      .then(() => requestFaces(id))
+      .catch(() => undefined);
     loads.set(id, pending);
   }
   return pending;

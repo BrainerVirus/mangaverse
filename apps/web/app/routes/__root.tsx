@@ -6,6 +6,7 @@ import type { PlatformCapabilities } from '@app/platform';
 // face fetch beside the stylesheet instead of after the CSS parses; font-src
 // 'self' covers it under the desktop CSP.
 import interFontUrl from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
+import { DISPLAY_FONT_PRELOADS, DISPLAY_FONT_PRELOADS_ID } from '../lib/display-font-preloads.js';
 import { ShellProviders } from '../components/ShellProviders.js';
 import { RootErrorPage } from '../components/StatusPages.js';
 import { loadRootHints } from '../lib/root-hints-loader.js';
@@ -38,8 +39,17 @@ export const Route = createRootRoute({
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
     ],
     // Blocking same-origin classic script (not inline: the desktop CSP refuses inline script)
-    // that paints the saved theme's canvas before the first frame.
-    scripts: [{ src: '/theme-boot.js' }],
+    // that paints the saved theme's canvas before the first frame and preloads its display face.
+    scripts: [
+      // Data, not code (the desktop CSP allows it): the boot script reads it to preload the saved
+      // theme's display face.
+      {
+        type: 'application/json',
+        id: DISPLAY_FONT_PRELOADS_ID,
+        children: JSON.stringify(DISPLAY_FONT_PRELOADS),
+      },
+      { src: '/theme-boot.js' },
+    ],
   }),
   component: RootDocument,
   // The root's own failure takes the shell with it, so its page recovers with a full reload.

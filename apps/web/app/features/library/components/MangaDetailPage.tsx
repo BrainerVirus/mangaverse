@@ -468,6 +468,10 @@ function ratingIcon(explicit: boolean): ReactNode {
   return explicit ? <ShieldAlert aria-hidden="true" /> : <EyeOff aria-hidden="true" />;
 }
 
+/** The title block: first in the DOM (so the heading leads the reading order), placed by the grid. */
+const HERO_TITLE =
+  'col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-start-2 @4xl:row-start-1';
+
 /**
  * The title block beside the cover: eyebrow (source · status), the title in the theme's display
  * face (it wraps, never truncates), the alternative titles clamped to two lines with the full
@@ -477,11 +481,14 @@ function MangaTitleBlock({
   manga,
   inLibrary,
   sourceName,
+  sourceExpected,
   offline,
 }: {
   manga: MangaIdentity;
   inLibrary: boolean;
   sourceName: string | undefined;
+  /** A source is attached, so its name is coming even if the provider list has not answered. */
+  sourceExpected: boolean;
   offline?: OfflineSummary | undefined;
 }) {
   const { t, i18n } = useLingui();
@@ -492,14 +499,11 @@ function MangaTitleBlock({
   const alternativeTitles = manga.alternativeTitles.map((title) => title.value).join(' · ');
 
   return (
-    <div
-      data-page-header
-      data-detail-summary=""
-      data-cover-morph-follow=""
-      className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-auto @4xl:row-auto"
-    >
-      {sourceLine !== '' ? (
-        <p className="type-eyebrow text-muted-foreground">{sourceLine}</p>
+    <div data-page-header data-detail-summary="" data-cover-morph-follow="" className={HERO_TITLE}>
+      {sourceLine !== '' || sourceExpected ? (
+        // The source name resolves from the provider list a moment after the title: its line
+        // keeps its height meanwhile, so the title and everything under it never drop.
+        <p className="type-eyebrow min-h-lh text-muted-foreground">{sourceLine}</p>
       ) : null}
       <h1 className="type-title @2xl:type-display-lg break-words text-balance">
         {manga.canonicalTitle}
@@ -1629,8 +1633,10 @@ function StickyContinueCta({
 const HERO_GRID =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- Fixed hero columns (112px, 168px, 300px) have no spacing token; no utility expresses a two-column template.
   'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10';
-const HERO_SIDE = 'contents @4xl:sticky @4xl:top-0 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-5';
-const HERO_MAIN = 'contents @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-4';
+const HERO_SIDE =
+  'contents @4xl:sticky @4xl:top-0 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-5';
+const HERO_MAIN =
+  'contents @4xl:col-start-2 @4xl:row-start-2 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-4';
 
 function MangaDetailContent(props: MangaDetailPageProps & { readonly data: MangaDetailData }) {
   const { t, i18n } = useLingui();
@@ -1743,6 +1749,19 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
       {props.onBack !== undefined ? <DetailBackButton onBack={props.onBack} /> : null}
 
       <div data-detail-header className={HERO_GRID}>
+        {/* First in the DOM so the heading leads the reading order; the grid places it. */}
+        <MangaTitleBlock
+          manga={manga}
+          inLibrary={libraryEntry !== undefined}
+          sourceName={
+            view.activeMapping === undefined
+              ? undefined
+              : providerDisplayName(view.activeMapping.providerId, props.providerLabels)
+          }
+          sourceExpected={view.activeMapping !== undefined}
+          offline={offlineSummary}
+        />
+
         <div data-detail-side className={HERO_SIDE}>
           <MangaDetailCover view={view} />
 
@@ -1765,17 +1784,6 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
         </div>
 
         <div data-detail-main className={HERO_MAIN}>
-          <MangaTitleBlock
-            manga={manga}
-            inLibrary={libraryEntry !== undefined}
-            sourceName={
-              view.activeMapping === undefined
-                ? undefined
-                : providerDisplayName(view.activeMapping.providerId, props.providerLabels)
-            }
-            offline={offlineSummary}
-          />
-
           {description.length > 0 ? (
             <div data-detail-synopsis="" className="col-span-full min-w-0">
               <ExpandableText collapsedRem={4.5}>
@@ -1836,6 +1844,18 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
     >
       {onBack !== undefined ? <DetailBackButton onBack={onBack} /> : null}
       <div data-detail-header className={HERO_GRID}>
+        <div data-page-header className={HERO_TITLE}>
+          <div className="type-eyebrow">
+            <Skeleton className="h-lh w-32" />
+          </div>
+          <div className="type-title @2xl:type-display-lg">
+            <Skeleton className="h-lh w-56 max-w-full" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-6 w-24" />
+            <Skeleton className="h-6 w-20" />
+          </div>
+        </div>
         <div className={HERO_SIDE}>
           <div className="col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto">
             <div data-detail-cover="" className="overflow-hidden rounded-box bg-muted">
@@ -1854,19 +1874,6 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
           </div>
         </div>
         <div className={HERO_MAIN}>
-          <div
-            data-page-header
-            className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-auto @4xl:row-auto"
-          >
-            <Skeleton className="h-4 w-32" />
-            <div className="type-title @2xl:type-display-lg">
-              <Skeleton className="h-lh w-56 max-w-full" />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Skeleton className="h-6 w-24" />
-              <Skeleton className="h-6 w-20" />
-            </div>
-          </div>
           <div className="col-span-full flex flex-col gap-2">
             <Skeleton className="h-4 w-full max-w-prose" />
             <Skeleton className="h-4 w-4/5 max-w-prose" />

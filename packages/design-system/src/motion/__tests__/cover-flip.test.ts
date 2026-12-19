@@ -89,7 +89,7 @@ describe('cover morph (m7)', () => {
     expect(tween).not.toBeNull();
     expect(flipFrom).toHaveBeenCalledWith(
       { fake: 'flip-state' },
-      expect.objectContaining({ duration: 0.36, ease: 'expo.out', absolute: true }),
+      expect.objectContaining({ duration: 0.36, ease: 'expo.out', scale: true }),
     );
     expect(gsapFromTo).toHaveBeenCalledWith(
       follow,

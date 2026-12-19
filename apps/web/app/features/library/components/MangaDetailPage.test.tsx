@@ -126,6 +126,63 @@ describe('MangaDetailPage', () => {
     expect(frame.style.visibility).not.toBe('hidden');
   });
 
+  it('Given a hero, Then the heading leads the DOM and reading order, before the cover and actions', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ chapters: [chapter('c-1', 1, 'map-1')] })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const heading = screen.getByRole('heading', { level: 1, name: 'Kuro no Shoukanshi' });
+    const header = container.querySelector<HTMLElement>('[data-detail-header]')!;
+    // The grid places the title beside the cover, so the DOM can lead with it at every width.
+    expect(header.firstElementChild).toContainElement(heading);
+    for (const later of [
+      container.querySelector('[data-detail-cover]'),
+      container.querySelector('[data-detail-actions]'),
+    ]) {
+      expect(later).not.toBeNull();
+      expect(heading.compareDocumentPosition(later!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+  });
+
+  it('Given a source whose name has not resolved yet, Then its line keeps its height so the title does not drop later', () => {
+    const base = makeDetail();
+    const data = makeDetail({
+      manga: {
+        ...base.manga,
+        status: 'unknown',
+        providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+      },
+      chapters: [chapter('c-1', 1, 'map-1')],
+    });
+    const props = { mangaId: MANGA_ID, data, isLoading: false, isError: false } as const;
+    const { container, rerender } = render(
+      <MangaDetailPage {...props} providerLabels={{}} onOpenChapter={() => {}} />,
+    );
+
+    const reserved = container.querySelector<HTMLElement>('[data-detail-summary] > p');
+    expect(reserved).not.toBeNull();
+    expect(reserved?.textContent).toBe('');
+    expect(reserved?.className).toContain('min-h-lh');
+
+    rerender(
+      <MangaDetailPage
+        {...props}
+        providerLabels={{ mangadex: 'MangaDex' }}
+        onOpenChapter={() => {}}
+      />,
+    );
+    // The same line, now filled in: nothing was inserted above the title.
+    expect(container.querySelector('[data-detail-summary] > p')).toBe(reserved);
+    expect(reserved?.textContent).toBe('MangaDex');
+  });
+
   it('Given a provider id and no status, Then the source name shows and no raw token does', () => {
     const base = makeDetail();
     const data = makeDetail({

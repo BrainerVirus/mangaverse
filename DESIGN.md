@@ -201,9 +201,17 @@ wrapping its toggle (`<h2><button aria-expanded>…</button></h2>`), so heading 
 Each theme gets its own self-hosted display face for the wordmark (`type-wordmark`), page/section
 and dialog headings (`type-display-xl`, `type-display-lg`, `type-title`, `type-heading`) and theme
 names. No external/CDN font URL is ever used (desktop CSP is `font-src 'self'`; offline-first).
-Only the active theme's fontsource CSS is lazily imported when the theme applies
-(`loadDisplayFont`, module-cached, `font-display: swap`, CJK `unicode-range` chunks); the fallback
-stack renders before it loads. The theme layer paints `--font-display`, `--font-display-weight`,
+Only the active theme's fontsource CSS is lazily imported (`loadDisplayFont`, module-cached,
+`font-display: swap`, CJK `unicode-range` chunks), and the loader also requests the face
+(`document.fonts.load`, 2.5s cap) so the fetch starts with the CSS rather than at first use. The
+saved theme's loader starts when the theme provider module evaluates, not after hydration, and
+`public/theme-boot.js` preloads that theme's latin file from the head (a JSON map the root head
+embeds: local hashed assets, the same in the web and Electron shells, no external URL), so the
+face is ready before the shell paints its first heading. A face that swaps in under painted text
+re-wraps and moves it, and loading-shell asserts zero layout shift across the tour; the shell's
+rule is therefore "ready before paint", not a metric-matched fallback (a `size-adjust` face cannot
+match per-glyph widths, and measured zero shift under 4x CPU throttle made it unnecessary). The
+fallback stack renders only while a face is genuinely missing. The theme layer paints `--font-display`, `--font-display-weight`,
 `--font-display-tracking`, `--font-wordmark-tracking`, `--font-wordmark-case`,
 `--font-display-scale` and `--font-eyebrow` on the root; classic/custom themes use Inter. 11px
 eyebrows (`type-eyebrow`) use Inter in Gekiga and Neon Yatai and JetBrains Mono in Mecha Draft.
@@ -337,7 +345,10 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   menu plus appearance control, a Collapse control with the Ctrl/⌘\\ hint, and the local-library
   line. Collapsed and tablet rails keep the seal and icon treatment with tooltips; the phone More
   sheet repeats the theme row. Library counts show only the existing local unseen count above 0;
-  source-attention dots appear only from a cheap existing local signal.
+  source-attention dots appear only from a cheap existing local signal. Today none exists in the
+  shell: a source's health lives in the installed-extensions table, and reading it would add a
+  query to every mounted nav, so the Extensions item carries no dot. Add one only when an
+  already-mounted selector exposes unhealthy sources, never with a new query or subscription.
 - **Desktop:** use a persistent or collapsible rail, visible shortcut hints and a native-feeling
   command palette. Prefer hover under `(hover: hover) and (pointer: fine)` and pair it with visible
   focus and pressed feedback. Keep the rail toggle and shortcuts usable without hover. Shortcut
