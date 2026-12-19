@@ -478,19 +478,23 @@ looping animation or ScrollTrigger to the reading surface.
   give an always-reachable way to reopen or exit. Keep a readable page counter and progress when
   chrome is open, and a quiet aria-hidden page count at the bottom-right while hidden. Label the
   toolbar and controls; the progress slider announces page values.
-- Split Plates, from `md` (768px) up: one inset stage plate carries both rows, split by a stage
-  hairline. The top row is a plain title control (series over `Ch. N · p / total · Source`), a
-  flat view toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a
-  brighter stage plate fill with `aria-pressed`, never a trough or morphing highlight), the
-  hairline, then settings, chapters, more, shortcuts and fullscreen. The rail row holds previous
-  and next chapter/page steps around the page slider and its end counters. No gradient band sits
+- Split Plates, from `md` (768px) up: one stage plate per bar, never fused. The top plate sits under
+  the title bar with a plain title control (series over `Ch. N · p / total · Source`), a flat view
+  toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a brighter stage
+  plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
+  chapters, more, shortcuts and fullscreen. A separate bottom plate sits at the bottom edge (safe
+  inset kept) with previous and next chapter/page steps around the page slider and its end counters.
+  Each plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge; the
+  stage between them stays clear and the toolbar passes pointers through it. No gradient band sits
   under the plates.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.
 - The reader quick-settings sheet uses the stage tier (`data-glass-tone="reader"`,
   `--stage-foreground` ink, plates, stage title and form controls), not app glass, display fonts or
-  the app primary, so it does not change with the app theme. It has a fixed header with the scope
+  the app primary, so it does not change with the app theme. Its boundary is a 1px stage hairline
+  (`border-stage-foreground/10`) on every side, never the theme's edge, and its "More settings"
+  link is a stage button. It has a fixed header with the scope
   segmented control first (This title / All titles and its help), a scrolling body, and a fixed
   footer (Reset title settings in title scope only, Done). Sections: Reading (reading mode and page
   layout; in the strip Layout is disabled with its reason), Page fit as three-column icon tiles,

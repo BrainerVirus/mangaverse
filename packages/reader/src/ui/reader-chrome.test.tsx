@@ -93,7 +93,7 @@ describe('ReaderChrome', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('Given the md+ bar, Then exactly one stage glass plate sits behind both rows and none nests inside it', () => {
+  it('Given the md+ chrome, Then one stage plate per bar sits behind its own row, the two never fuse, and none nests', () => {
     const { container } = render(
       <ReaderChrome
         visible={true}
@@ -109,20 +109,35 @@ describe('ReaderChrome', () => {
         onClose={vi.fn<() => void>()}
       />,
     );
-    const stage = container.querySelector('[data-testid="reader-chrome-stage"]')!;
-    const glass = stage.querySelectorAll('[data-glass-tier]');
-    expect(glass).toHaveLength(1);
-    expect(glass[0]).toHaveAttribute('data-glass-tier', 'stage');
-    expect(glass[0]).toHaveAttribute('aria-hidden', 'true');
-    expect(glass[0]).toHaveClass('rounded-glass', 'absolute', 'inset-0');
-    // The plate is a backdrop beside the controls, never their ancestor.
-    for (const button of stage.querySelectorAll('button')) {
-      expect(button.closest('[data-glass-tier]')).toBeNull();
+    const top = container.querySelector('[data-testid="reader-chrome-plate-top"]')!;
+    const bottom = container.querySelector('[data-testid="reader-chrome-plate-bottom"]')!;
+    expect(container.querySelector('[data-testid="reader-chrome-stage"]')).toBeNull();
+    // Two separate plates, neither inside the other, both inside the one toolbar.
+    expect(top.contains(bottom)).toBe(false);
+    expect(bottom.contains(top)).toBe(false);
+    const toolbar = screen.getByRole('toolbar', { name: 'Reader controls', hidden: true });
+    expect(toolbar.contains(top) && toolbar.contains(bottom)).toBe(true);
+    for (const plate of [top, bottom]) {
+      const glass = plate.querySelectorAll('[data-glass-tier]');
+      expect(glass).toHaveLength(1);
+      expect(glass[0]).toHaveAttribute('data-glass-tier', 'stage');
+      expect(glass[0]).toHaveAttribute('aria-hidden', 'true');
+      // The plate bleeds 4px past its row so a hover fill never touches its rounded edge.
+      expect(glass[0]).toHaveClass('rounded-glass', 'absolute', '-inset-1');
+      // The plate is a backdrop beside the controls, never their ancestor.
+      for (const button of plate.querySelectorAll('button')) {
+        expect(button.closest('[data-glass-tier]')).toBeNull();
+      }
     }
-    // Both rows live on the one plate, split by a stage hairline.
-    expect(stage.querySelector('[data-reader-chrome-row="top"]')).not.toBeNull();
-    expect(stage.querySelector('[data-reader-chrome-row="rail"]')).not.toBeNull();
-    expect(stage.querySelectorAll('hr.bg-glass-edge')).toHaveLength(2);
+    // The top row (title, view toggle, settings...) sits on the top plate, the rail row on the
+    // bottom plate; no horizontal hairline joins them (only the vertical one inside the top row).
+    expect(top.querySelector('[data-reader-chrome-row="top"]')).not.toBeNull();
+    expect(top.querySelector('[data-reader-chrome-row="rail"]')).toBeNull();
+    expect(bottom.querySelector('[data-reader-chrome-row="rail"]')).not.toBeNull();
+    expect(bottom.querySelector('[data-reader-chrome-row="top"]')).toBeNull();
+    expect(container.querySelectorAll('hr.bg-glass-edge')).toHaveLength(1);
+    // The toolbar passes pointers through the stage; only the plates take them.
+    expect(toolbar).toHaveClass('md:pointer-events-none');
     // No gradient band, no trough, no morphing highlight.
     expect(container.querySelector('[data-testid="reader-chrome-gradient"]')).toBeNull();
     expect(container.querySelector('[data-testid="reader-mode-highlight"]')).toBeNull();
@@ -357,7 +372,7 @@ describe('ReaderChrome', () => {
     // Symmetric insets: the old trailing `pr-3` offset is gone.
     expect(container.innerHTML).not.toMatch(/(^|\s)pr-3(\s|")/);
     // The `md` bar, its view toggle and the mouse page-turn buttons are not rendered here.
-    expect(container.querySelector('[data-testid="reader-chrome-stage"]')).toBeNull();
+    expect(container.querySelector('[data-testid="reader-chrome-plate-top"]')).toBeNull();
     expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
     expect(container.querySelector('[data-reader-title]')).toBeNull();

@@ -12,7 +12,7 @@ async function openReader(page: Page) {
   await showReaderControls(page);
 }
 
-test('Given the reader chrome, Then it is one inset 24px stage plate with flat, neutral controls', async ({
+test('Given the reader chrome, Then it is one 24px stage plate per bar with flat, neutral controls', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -34,23 +34,36 @@ test('Given the reader chrome, Then it is one inset 24px stage plate with flat, 
   await expect(page.locator('[data-cover-glow]')).toHaveCount(0);
   await expect(page.getByTestId('reader-chrome-gradient')).toHaveCount(0);
 
-  // Split Plates: one stage plate carries the top bar and the rail row; nothing nests in it.
-  const plate = page.getByTestId('reader-chrome-stage');
-  const glass = plate.locator('[data-glass-tier]');
-  await expect(glass).toHaveCount(1);
-  const surface = plate.locator('[data-glass-tier="stage"]');
-  await expect(plate).toBeVisible();
-  await expect(surface).toHaveCSS('border-radius', '24px');
-  await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
-  await expect
-    .poll(() => surface.evaluate((element) => getComputedStyle(element).backdropFilter))
-    .not.toBe('none');
-  const box = await plate.boundingBox();
-  if (box === null) throw new Error('reader-chrome-stage has no box');
-  expect(box.x).toBeGreaterThanOrEqual(16);
-  expect(box.x + box.width).toBeLessThanOrEqual(1440 - 16);
+  // Split Plates: one stage plate per bar. The top plate sits at the top with the title and the
+  // view toggle, a separate bottom plate sits at the bottom with the rail; nothing nests.
+  const top = page.getByTestId('reader-chrome-plate-top');
+  const bottom = page.getByTestId('reader-chrome-plate-bottom');
+  await expect(page.getByTestId('reader-chrome-stage')).toHaveCount(0);
+  for (const plate of [top, bottom]) {
+    await expect(plate.locator('[data-glass-tier]')).toHaveCount(1);
+    const surface = plate.locator('[data-glass-tier="stage"]');
+    await expect(plate).toBeVisible();
+    await expect(surface).toHaveCSS('border-radius', '24px');
+    await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
+    await expect
+      .poll(() => surface.evaluate((element) => getComputedStyle(element).backdropFilter))
+      .not.toBe('none');
+  }
+  const topBox = await top.boundingBox();
+  const bottomBox = await bottom.boundingBox();
+  if (topBox === null || bottomBox === null) throw new Error('a chrome plate has no box');
+  // The top plate hugs the top, the bottom plate the bottom, with the stage clear between.
+  expect(topBox.y).toBeLessThan(24);
+  expect(900 - (bottomBox.y + bottomBox.height)).toBeLessThan(24);
+  expect(bottomBox.y).toBeGreaterThan(topBox.y + topBox.height + 200);
+  expect(topBox.x).toBeGreaterThanOrEqual(8);
+  expect(topBox.x + topBox.width).toBeLessThanOrEqual(1440 - 8);
+  expect(bottomBox.x).toBeGreaterThanOrEqual(8);
+  expect(bottomBox.x + bottomBox.width).toBeLessThanOrEqual(1440 - 8);
+  await expect(top.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(bottom.getByRole('slider', { name: 'Page slider' })).toBeVisible();
   // No bordered chips or badges on the bar.
-  await expect(plate.locator('[data-slot="badge"]')).toHaveCount(0);
+  await expect(toolbar.locator('[data-slot="badge"]')).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Previous chapter' })).toBeVisible();
   await expect(toolbar.getByRole('button', { name: 'Next chapter' })).toBeVisible();
 
@@ -155,7 +168,9 @@ test('Given reduced motion and solid transparency, Then the chrome still shows w
 
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
   await expect(toolbar).toHaveCSS('opacity', '1');
-  const surface = page.getByTestId('reader-chrome-stage').locator('[data-glass-tier="stage"]');
+  const surface = page
+    .getByTestId('reader-chrome-plate-bottom')
+    .locator('[data-glass-tier="stage"]');
   await expect(surface).toHaveCSS('border-radius', '24px');
   await expect
     .poll(() => surface.evaluate((element) => getComputedStyle(element).backdropFilter))

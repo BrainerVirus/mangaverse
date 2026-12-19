@@ -101,8 +101,8 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
 }) => {
   await openReader(page);
   await showReaderControls(page);
-  // Split Plates floats one stage plate behind both chrome rows.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(1);
+  // Split Plates floats one stage plate behind each chrome bar.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(2);
   const rail = page.getByRole('slider', { name: 'Page slider' });
   const box = await settledBox(rail);
 
@@ -110,8 +110,8 @@ test('Given an open chapter, When hovering and dragging the rail, Then a page pr
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
   const preview = page.getByTestId('reader-rail-preview');
   await expect(preview).toBeVisible();
-  // The chrome plate plus the preview's own stage surface.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(2);
+  // The two chrome plates plus the preview's own stage surface.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(3);
   await expect(preview.locator('img')).toBeVisible({ timeout: 20_000 });
   await expect(preview).toContainText('19');
 
@@ -248,7 +248,7 @@ test('Given the reader chrome, When each control is clicked, Then the page does 
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
   const chromeStillOpen = async () => {
     // A leaked tap would also toggle the chrome away (pointer-events: none).
-    await expect(toolbar).toHaveCSS('pointer-events', 'auto');
+    await expect(page.getByTestId('reader-chrome-plate-top')).toHaveCSS('pointer-events', 'auto');
     await expect(indicator).toHaveText('3 / 37');
   };
 
@@ -294,7 +294,7 @@ test('Given reader glass, When transparency is reduced, Then glass layers resolv
   await stubCapableHardware(page);
   await openReader(page);
   const stage = page
-    .locator('[data-testid="reader-chrome-stage"]')
+    .locator('[data-testid="reader-chrome-plate-bottom"]')
     .locator('[data-glass-tier="stage"]');
 
   await expect(stage).toBeVisible();

@@ -236,14 +236,18 @@ const StageIconButton = forwardRef<HTMLButtonElement, StageIconButtonProps>(
   },
 );
 
-/** The stage plate behind a chrome block; content sits beside it, never inside a second glass. */
-function StagePlate() {
+/**
+ * The stage plate behind a chrome block; content sits beside it, never inside a second glass.
+ * `bleed` pulls the plate 4px past its content on every side (the split plates), so a hover or
+ * pressed fill never touches the plate's rounded edge while the controls keep their anchors.
+ */
+function StagePlate({ bleed = false }: { readonly bleed?: boolean }) {
   return (
     <GlassSurface
       level="stage"
       tone="reader"
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 -z-10"
+      className={cn('pointer-events-none absolute -z-10', bleed ? '-inset-1' : 'inset-0')}
     />
   );
 }
@@ -305,11 +309,12 @@ export function ReaderChrome({
       <div
         ref={ref}
         className={cn(
-          // Phones anchor the two-row chrome to the bottom (§7.6, O5); from `md` up the chrome
-          // sits below the desktop title bar (`--title-bar-height`, 0 on the web and in
-          // fullscreen), where the mouse page-turn buttons live.
-          'dark below-title-bar fixed inset-x-0 bottom-0 z-50 flex flex-col opacity-0 max-md:top-auto md:bottom-auto',
-          visible ? 'pointer-events-auto' : 'pointer-events-none',
+          // Phones anchor the two-row chrome to the bottom (§7.6, O5). From `md` up the toolbar
+          // spans the stage below the desktop title bar (`--title-bar-height`, 0 on the web and
+          // in fullscreen) and passes pointers through: only its two plates (top plate, bottom
+          // plate) take them, so the page tap zones between stay live.
+          'dark below-title-bar fixed inset-x-0 bottom-0 z-50 flex flex-col opacity-0 max-md:top-auto',
+          visible ? 'max-md:pointer-events-auto md:pointer-events-none' : 'pointer-events-none',
         )}
         role="toolbar"
         aria-label={copy.controls}
@@ -321,25 +326,25 @@ export function ReaderChrome({
           utilities keep every plate clear of the notch, the home indicator and the desktop title
           bar, with the same inset on both sides.
         */}
-        <div className="safe-area-x safe-area-bottom md:safe-area-top">
-          {phoneLayout ? (
+        {phoneLayout ? (
+          <div className="safe-area-x safe-area-bottom">
             <PhoneChrome {...rail} {...actions} visible={visible} showPageNumber={showPageNumber} />
-          ) : (
-            <SplitPlateChrome
-              {...rail}
-              {...actions}
-              visible={visible}
-              chapterTitle={chapterTitle}
-              seriesTitle={seriesTitle}
-              sourceName={sourceName}
-              showPageNumber={showPageNumber}
-              mode={mode}
-              onModeChange={onModeChange}
-              onOpenShortcuts={onOpenShortcuts}
-              onToggleFullscreen={onToggleFullscreen}
-            />
-          )}
-        </div>
+          </div>
+        ) : (
+          <SplitPlateChrome
+            {...rail}
+            {...actions}
+            visible={visible}
+            chapterTitle={chapterTitle}
+            seriesTitle={seriesTitle}
+            sourceName={sourceName}
+            showPageNumber={showPageNumber}
+            mode={mode}
+            onModeChange={onModeChange}
+            onOpenShortcuts={onOpenShortcuts}
+            onToggleFullscreen={onToggleFullscreen}
+          />
+        )}
       </div>
       {!visible && showPageNumber ? (
         // Hidden chrome keeps a quiet page count at the bottom-right (Split Plates); it is
@@ -497,9 +502,11 @@ interface SplitPlateChromeProps extends RailProps, ActionProps {
 }
 
 /**
- * `md` and up (§7.6, Split Plates): one stage plate, two rows split by a stage hairline. The top
- * row is the title control, the view toggle, a hairline, then settings, chapters, more,
- * shortcuts and fullscreen; the rail row carries chapter and page steps around the slider.
+ * `md` and up (§7.6, Split Plates): one stage plate per bar. The top plate sits under the title
+ * bar with the title control, the view toggle, a hairline, then settings, chapters, more,
+ * shortcuts and fullscreen. A separate bottom plate sits at the bottom edge with the chapter
+ * and page steps around the slider and its end counters. Nothing joins them: the stage between
+ * stays clear for the tap zones.
  */
 function SplitPlateChrome(props: SplitPlateChromeProps) {
   const {
@@ -523,91 +530,99 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     labels: copy,
   } = props;
   return (
-    <div data-testid="reader-chrome-stage" className="relative isolate flex flex-col">
-      <StagePlate />
-      <div data-reader-chrome-row="top" className="flex items-center gap-2 pb-1">
-        {/*
+    <>
+      <div className="pointer-events-auto absolute inset-x-0 top-0 safe-area-x safe-area-top">
+        <div data-testid="reader-chrome-plate-top" className="relative isolate">
+          <StagePlate bleed />
+          <div data-reader-chrome-row="top" className="flex items-center gap-2 pb-1">
+            {/*
           The round hidden-chrome exit takes the title's corner in the same commit that hides the
           chrome: the title goes at once instead of fading with the bar, so the two never paint
           together.
         */}
-        <div className={cn('flex min-w-0 flex-1', !visible && 'invisible')}>
-          <ReaderTitleControl
-            chapterTitle={chapterTitle}
-            seriesTitle={seriesTitle}
-            sourceName={sourceName}
-            page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
-            onClose={onClose}
-            labels={copy}
-          />
-        </div>
-        {onModeChange ? (
-          <ReaderViewToggle
-            mode={mode}
-            onModeChange={onModeChange}
-            labels={copy}
-            data-testid="reader-mode-switcher"
-          />
-        ) : null}
-        <div aria-hidden="true" className="flex h-7 px-1">
-          <Separator orientation="vertical" tone="stage" decorative />
-        </div>
-        <div className="flex shrink-0 items-center">
-          <StageIconButton
-            label={copy.settings}
-            side="bottom"
-            onClick={onOpenSettings}
-            ref={settingsButtonRef}
-          >
-            <Settings className="size-5" />
-          </StageIconButton>
-          <StageIconButton
-            label={copy.chapters}
-            side="bottom"
-            disabled={!onClose}
-            onClick={onClose}
-          >
-            <List className="size-5" />
-          </StageIconButton>
-          {onOpenChapterActions ? (
-            <StageIconButton
-              label={copy.moreControls}
-              side="bottom"
-              hasPopup
-              onClick={onOpenChapterActions}
-              ref={chapterActionsButtonRef}
-            >
-              <MoreHorizontal className="size-5" />
-            </StageIconButton>
-          ) : null}
-          {onOpenShortcuts ? (
-            <StageIconButton
-              label={copy.keyboardShortcuts}
-              hint="?"
-              side="bottom"
-              onClick={onOpenShortcuts}
-            >
-              <Keyboard className="size-5" />
-            </StageIconButton>
-          ) : null}
-          {onToggleFullscreen ? (
-            <StageIconButton
-              label={copy.maximize}
-              action="toggleFullscreen"
-              shortcuts={shortcuts}
-              side="bottom"
-              onClick={onToggleFullscreen}
-            >
-              <Maximize2 className="size-5" />
-            </StageIconButton>
-          ) : null}
+            <div className={cn('flex min-w-0 flex-1', !visible && 'invisible')}>
+              <ReaderTitleControl
+                chapterTitle={chapterTitle}
+                seriesTitle={seriesTitle}
+                sourceName={sourceName}
+                page={showPageNumber && visible ? `${currentPage} / ${totalPages}` : undefined}
+                onClose={onClose}
+                labels={copy}
+              />
+            </div>
+            {onModeChange ? (
+              <ReaderViewToggle
+                mode={mode}
+                onModeChange={onModeChange}
+                labels={copy}
+                data-testid="reader-mode-switcher"
+              />
+            ) : null}
+            <div aria-hidden="true" className="flex h-7 px-1">
+              <Separator orientation="vertical" tone="stage" decorative />
+            </div>
+            <div className="flex shrink-0 items-center">
+              <StageIconButton
+                label={copy.settings}
+                side="bottom"
+                onClick={onOpenSettings}
+                ref={settingsButtonRef}
+              >
+                <Settings className="size-5" />
+              </StageIconButton>
+              <StageIconButton
+                label={copy.chapters}
+                side="bottom"
+                disabled={!onClose}
+                onClick={onClose}
+              >
+                <List className="size-5" />
+              </StageIconButton>
+              {onOpenChapterActions ? (
+                <StageIconButton
+                  label={copy.moreControls}
+                  side="bottom"
+                  hasPopup
+                  onClick={onOpenChapterActions}
+                  ref={chapterActionsButtonRef}
+                >
+                  <MoreHorizontal className="size-5" />
+                </StageIconButton>
+              ) : null}
+              {onOpenShortcuts ? (
+                <StageIconButton
+                  label={copy.keyboardShortcuts}
+                  hint="?"
+                  side="bottom"
+                  onClick={onOpenShortcuts}
+                >
+                  <Keyboard className="size-5" />
+                </StageIconButton>
+              ) : null}
+              {onToggleFullscreen ? (
+                <StageIconButton
+                  label={copy.maximize}
+                  action="toggleFullscreen"
+                  shortcuts={shortcuts}
+                  side="bottom"
+                  onClick={onToggleFullscreen}
+                >
+                  <Maximize2 className="size-5" />
+                </StageIconButton>
+              ) : null}
+            </div>
+          </div>
         </div>
       </div>
-      <div aria-hidden="true" className="flex px-3">
-        <Separator tone="stage" decorative />
+      <div className="pointer-events-auto absolute inset-x-0 bottom-0 safe-area-x safe-area-bottom">
+        <div className="mx-auto max-w-3xl pb-3">
+          <div data-testid="reader-chrome-plate-bottom" className="relative isolate">
+            <StagePlate bleed />
+            <SplitPlateRail {...props} />
+          </div>
+        </div>
       </div>
-      <SplitPlateRail {...props} />
-    </div>
+    </>
   );
 }
 
@@ -633,7 +648,7 @@ function SplitPlateRail(props: SplitPlateChromeProps) {
     }
   }, [currentPage, totalPages, onPageChange, onChapterEnd]);
   return (
-    <div data-reader-chrome-row="rail" className="flex items-center gap-1 p-1">
+    <div data-reader-chrome-row="rail" className="flex items-center gap-1">
       <StageIconButton
         label={copy.previousChapter}
         action="prevChapter"
