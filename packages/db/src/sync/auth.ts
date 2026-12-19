@@ -315,6 +315,13 @@ export async function requestSignInCode(
 
   if (response.ok) return { ok: true, value: { sent: true } };
   if (response.status === 429) {
+    const body = await readJson(response);
+    const detail = isRecord(body) && typeof body.msg === 'string' ? body.msg : '';
+    // GoTrue's per-address cooldown is 60 seconds ("... after 55 seconds"); the project-wide
+    // hourly cap is the rarer limit. Keep their messages distinct.
+    if (/after \d+ seconds?/i.test(detail)) {
+      return failure('rate-limited', 'Too many attempts. Wait a moment and try again.');
+    }
     return failure(
       'rate-limited',
       'Too many sign-in emails were requested. Wait up to an hour and try again.',

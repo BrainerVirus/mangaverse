@@ -83,7 +83,7 @@ six-digit, ten-minute code the sign-in form shows (`node scripts/check-deploy-co
 --otp` checks the three together). The hosted project's own values are aligned by the
 owner-side `scripts/sync/configure-hosted-smtp.mjs`, which now also writes
 `mailer_otp_length`/`mailer_otp_exp` and reads the config back. No hosted read-back was run
-from CI or from this change: run `node scripts/sync/configure-hosted-smtp.mjs --check` with
+from CI or from this change: run `node scripts/sync/configure-hosted-smtp.mjs --check --rate-limit 30` with
 the owner credentials to prove the hosted project matches (its output is the evidence).
 
 ## Cutting a release (owner steps)

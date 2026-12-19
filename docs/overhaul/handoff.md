@@ -7,9 +7,9 @@ Current state updated 2026-12-19 for the redesign and v0.1.0 preview; milestone 
 The redesign and design-QA pass have landed on `main` and the desktop version is **0.1.0** (first public preview; unsigned installers are published by the Release workflow from tag `v0.1.0`, see [`docs/release.md`](../release.md)). The 1.0.0 maturity target stays future work.
 
 - **Shipped redesign:** theme display fonts and seven theme pets; Ink Spine navigation; Focused Flow onboarding (required setup, no skip); Hero + Action Card landing and focused sign-in gate; Canvas Hero + Sticky Cover manga detail; Split Plates reader with stage settings sheet; status pages with Sumi & the Theme Pets, Broken Koma and Hanko-kun Seal plus three animation concepts; settings appearance/color-mode, pet override, status-style/animation and shared content-language pickers; quiet offline UX; exact-geometry Discover loading with reserved section skeletons; typography/CLS durability and font preload; owner-requested design QA pass covering reader sheet/controls, onboarding, landing/sign-in, Discover, shell/settings/status/detail.
-- **Hosted web:** live at <https://mangaverse-web.vercel.app> on Vercel (project `mangaverse-web`, linked to GitHub: pushes to `main` deploy Production, PRs get protected Previews). The shell, security headers, SPA rewrites, 404 for `/_serverFn/*` and `/api/auth/*` broker were verified live on 2026-12-19; see [`docs/vercel-deploy.md`](../vercel-deploy.md). `GATEWAY_URL` is unset (gateway Worker not deployed), so web provider fetches wait on the gateway; custom domain and Resend sender changes remain owner-gated.
+- **Hosted web:** live at <https://mangaverse-web.vercel.app> on Vercel (project `mangaverse-web`, linked to GitHub: pushes to `main` deploy Production, PRs get protected Previews). The shell, security headers, SPA rewrites, 404 for `/_serverFn/*` and `/api/auth/*` broker were verified live on 2026-12-19; see [`docs/vercel-deploy.md`](../vercel-deploy.md). The Cloudflare gateway Worker (`mangaverse-gateway.cpincetti.workers.dev`) was redeployed with the current MangaDex policy and `GATEWAY_ORIGIN=https://mangaverse-web.vercel.app`, and Vercel has `GATEWAY_URL` set (verified with a signed-in MangaDex fetch). Custom domain and Resend sender changes remain owner-gated; the web shell opts out of browser auto-translation (`notranslate`).
 - **Verification:** every redesign slice, the QA pass and the release bump have non-author verdicts and green CI; main CI runs E2E shards, Electron smoke, Storybook and cross-platform checks.
-- **Still owner-gated:** real recipe sources (#217/#218), Vercel custom domain/Resend sender + gateway deployment (`GATEWAY_URL`), code signing/packaged Windows/Linux install proof, legal advice for the gateway, and the road to 1.0.0.
+- **Still owner-gated:** real recipe sources (#217/#218), Vercel custom domain/Resend sender, gateway legal/public review, code signing/packaged Windows/Linux install proof, and the road to 1.0.0.
 
 ## Where things are
 
@@ -783,16 +783,16 @@ claimed.
 
 ## Waiting on the owner
 
-| Needed                                                                    | Blocks                                   |
-| ------------------------------------------------------------------------- | ---------------------------------------- |
-| Redesign concept screens approved; redesign + QA landed (2026-12-19)      | —                                        |
-| Two or three real recipe sources to test                                  | #217/#218                                |
-| Supabase project                                                          | #225                                     |
-| Code-signing decision                                                     | #215 (signed builds only)                |
-| Vercel custom domain/Resend sender and gateway deployment (`GATEWAY_URL`) | hosted web provider access / milestone 8 |
-| Cloudflare access and go-ahead for the gateway test                       | #231                                     |
-| Legal advice before any public or gateway use                             | #232                                     |
-| Confirm reference laptop and provisional budgets                          | #215 (final numbers only)                |
+| Needed                                                                    | Blocks                                 |
+| ------------------------------------------------------------------------- | -------------------------------------- |
+| Redesign concept screens approved; redesign + QA landed (2026-12-19)      | —                                      |
+| Two or three real recipe sources to test                                  | #217/#218                              |
+| Supabase project                                                          | #225                                   |
+| Code-signing decision                                                     | #215 (signed builds only)              |
+| Vercel custom domain and Resend sender                                    | hosted web public launch / milestone 8 |
+| Gateway policy/legal review (Worker deployed for the invite-only preview) | #231/#232                              |
+| Legal advice before any public or gateway use                             | #232                                   |
+| Confirm reference laptop and provisional budgets                          | #215 (final numbers only)              |
 
 ## Evidence to reuse
 
