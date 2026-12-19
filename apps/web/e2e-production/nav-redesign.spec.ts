@@ -165,6 +165,7 @@ for (const theme of THEMES) {
         path: testInfo.outputPath(`nav-${theme.id}-${theme.dark ? 'dark' : 'light'}-${width}.png`),
       });
     }
+    expect(consoleErrors, `${theme.name} console errors`).toEqual([]);
   });
 }
 
