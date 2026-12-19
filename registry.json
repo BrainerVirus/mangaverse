@@ -885,7 +885,28 @@
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
-      }
+      },
+      "dependencies": ["lucide-react"]
+    },
+    {
+      "name": "appearance-option",
+      "title": "Appearance Option",
+      "description": "Light, Dark and System radio rows with live theme swatches and roving selection.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/appearance-option.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "2636cf94",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/2636cf94/packages/design-system/src/components/appearance-option.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": ["lucide-react"]
     },
     {
       "name": "theme-preview",

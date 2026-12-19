@@ -27,7 +27,10 @@ const THEMES = [
 ] as const;
 
 async function shot(page: Page, name: string) {
-  if (SHOT_DIR) await page.screenshot({ path: join(SHOT_DIR, `${name}.png`), fullPage: false });
+  if (!SHOT_DIR) return;
+  // Let a 140ms theme/selection colour transition settle before capturing.
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: join(SHOT_DIR, `${name}.png`), fullPage: false });
 }
 
 async function expectNoOverflow(page: Page, label: string) {
@@ -101,6 +104,12 @@ async function chooseTheme(page: Page, theme: (typeof THEMES)[number], dark: boo
   await page.getByRole('radio', { name: dark ? 'Dark' : 'Light' }).click();
   await page.getByRole('button', { name: `Select ${theme.name} theme` }).click();
   await expect(page.locator('html')).toHaveAttribute('data-pet', theme.pet);
+  // Wait for the background preference save to settle before the next interaction or shot.
+  await expect(page.locator('[data-appearance-selector]')).not.toHaveAttribute(
+    'aria-disabled',
+    'true',
+    { timeout: 10_000 },
+  );
 }
 
 const VIEWPORTS = [
@@ -131,18 +140,38 @@ for (const viewport of VIEWPORTS) {
     await expect(
       page.locator('[data-onboarding-pet="welcome"] svg[viewBox="0 0 100 150"]'),
     ).toHaveCount(3);
-    await expect(page.locator('[data-onboarding-band]')).toHaveCount(1);
-    await expect(page.getByText('Step 1 of 6').first()).toBeVisible();
-    await expect(page.locator('[data-onboarding-header]')).toBeVisible();
-    await expect(page.getByRole('progressbar', { name: 'Onboarding progress' })).toHaveAttribute(
-      'max',
-      '6',
-    );
+    // Option B Step-local masthead: no top bar, no texture band, one step label in the body
+    // and the six-segment progress rule on the sticky footer's top edge.
+    await expect(page.locator('[data-onboarding-header]')).toHaveCount(0);
+    await expect(page.locator('[data-onboarding-band]')).toHaveCount(0);
+    await expect(page.locator('[data-onboarding-band-body]')).toHaveCount(0);
+    await expect(page.locator('[data-onboarding-eyebrow]')).toHaveCount(0);
+    await expect(page.locator('[data-onboarding-masthead]')).toBeVisible();
+    await expect(page.locator('[data-onboarding-masthead]')).toContainText('MangaVerse');
+    await expect(page.locator('[data-onboarding-step-label]')).toHaveCount(1);
+    await expect(page.locator('[data-onboarding-step-label]')).toHaveText('Step 1 of 6 · Welcome');
+    const progressbar = page.getByRole('progressbar', { name: 'Onboarding progress' });
+    await expect(progressbar).toHaveAttribute('aria-valuemin', '1');
+    await expect(progressbar).toHaveAttribute('aria-valuenow', '1');
+    await expect(progressbar).toHaveAttribute('aria-valuemax', '6');
+    await expect(page.locator('[data-onboarding-progress-segment]')).toHaveCount(6);
+    const footer = page.locator('[data-onboarding-footer]');
+    await expect(footer).toBeVisible();
+    await expect(page.getByRole('button', { name: /skip/i })).toHaveCount(0);
+    const footerBox = await footer.boundingBox();
+    expect(footerBox).not.toBeNull();
+    expect(footerBox!.x).toBeGreaterThanOrEqual(-1);
+    expect(footerBox!.x + footerBox!.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(footerBox!.y + footerBox!.height).toBeLessThanOrEqual(viewport.height + 1);
     await expectNoOverflow(page, `${viewport.name} welcome`);
     await shot(page, `${viewport.name}-1-welcome`);
 
     await clickContinue(page);
     await expect(page.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeVisible();
+    await expect(page.locator('[data-onboarding-step-label]')).toHaveText(
+      'Step 2 of 6 · Appearance',
+    );
+    await expect(page.locator('[data-onboarding-step-label]')).toHaveCount(1);
     await expect(page.getByRole('button', { name: /^Select .+ theme$/ })).toHaveCount(7);
     await expect(page.getByRole('button', { name: 'Select Hanko Pop theme' })).toHaveAttribute(
       'aria-pressed',
@@ -152,11 +181,129 @@ for (const viewport of VIEWPORTS) {
     const tile = await page.getByRole('button', { name: 'Select Hanko Pop theme' }).boundingBox();
     expect(tile?.height ?? 0).toBeLessThan(200);
     await expect(page.locator('[data-selected-check]')).toHaveCount(1);
-    await expect(page.getByRole('radio', { name: 'Light' })).toBeVisible();
+
+    // Option C radio rows: one Appearance panel of three rows with swatches, one-line
+    // explanations, a radio seal and 62px+ targets, with arrow-key roving selection.
+    const appearanceGroup = page.getByRole('radiogroup', { name: 'Appearance' });
+    await expect(appearanceGroup).toBeVisible();
+    for (const [name, description] of [
+      ['Light', 'Bright pages, dark ink'],
+      ['Dark', 'Low-glare surfaces for night reading'],
+      ['System', "Follows your device's light or dark setting"],
+    ] as const) {
+      const radio = appearanceGroup.getByRole('radio', { name, exact: true });
+      await expect(radio).toBeVisible();
+      await expect(radio).toContainText(description);
+      await expect(radio.locator('[data-appearance-swatch]')).toBeVisible();
+      const rowBox = await radio.boundingBox();
+      expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(60);
+      expect((rowBox?.x ?? 0) + (rowBox?.width ?? 9999)).toBeLessThanOrEqual(viewport.width + 1);
+    }
+    if (viewport.width >= 600) {
+      const lightRow = appearanceGroup.getByRole('radio', { name: 'Light', exact: true });
+      await lightRow.focus();
+      await page.keyboard.press('ArrowDown');
+      await expect(
+        appearanceGroup.getByRole('radio', { name: 'Dark', exact: true }),
+      ).toHaveAttribute('aria-checked', 'true');
+      await expect(appearanceGroup.getByRole('radio', { name: 'Dark', exact: true })).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(lightRow).toHaveAttribute('aria-checked', 'true');
+    }
+
     // The ring never overlaps the "Theme" legend.
     const legend = await page.locator('fieldset legend').boundingBox();
     expect(legend === null || tile === null || legend.y + legend.height <= tile.y - 2).toBe(true);
+
+    // Let the step-enter animation settle before measuring tile boxes.
+    await page.waitForTimeout(500);
+    // Selecting a theme uses the Inner Seal: the box geometry of all 7 tiles is unchanged
+    // (max delta 0px) and the 22px check seal sits inside the preview's top-right corner.
+    const measureTiles = () =>
+      page.getByRole('button', { name: /^Select .+ theme$/ }).evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const box = node.getBoundingClientRect();
+          const grid = node.parentElement?.parentElement?.getBoundingClientRect();
+          return {
+            name: node.getAttribute('aria-label'),
+            x: box.x - (grid?.x ?? 0),
+            y: box.y - (grid?.y ?? 0),
+            width: box.width,
+            height: box.height,
+          };
+        }),
+      );
+    const tileBoxesBefore = await measureTiles();
     await chooseTheme(page, viewport.theme, viewport.dark);
+    const tileBoxesAfter = await measureTiles();
+    for (let index = 0; index < tileBoxesBefore.length; index += 1) {
+      const before = tileBoxesBefore[index]!;
+      const after = tileBoxesAfter[index]!;
+      expect(Math.abs(after.x - before.x), `${before.name} x delta`).toBeLessThanOrEqual(0.01);
+      expect(Math.abs(after.y - before.y), `${before.name} y delta`).toBeLessThanOrEqual(0.01);
+      expect(
+        Math.abs(after.width - before.width),
+        `${before.name} width delta`,
+      ).toBeLessThanOrEqual(0.01);
+      expect(
+        Math.abs(after.height - before.height),
+        `${before.name} height delta (${before.height} -> ${after.height})`,
+      ).toBeLessThanOrEqual(0.01);
+    }
+    const seal = await page.evaluate(() => {
+      const check = document.querySelector('[data-selected-check]');
+      const tileNode = check?.closest('button');
+      const preview = tileNode?.querySelector('[data-theme-preview]');
+      if (!check || !tileNode || !preview) return null;
+      const checkBox = check.getBoundingClientRect();
+      const tileBox = tileNode.getBoundingClientRect();
+      const previewBox = preview.getBoundingClientRect();
+      const style = getComputedStyle(tileNode);
+      return {
+        width: checkBox.width,
+        height: checkBox.height,
+        insidePreview:
+          checkBox.left >= previewBox.left &&
+          checkBox.right <= previewBox.right &&
+          checkBox.top >= previewBox.top &&
+          checkBox.bottom <= previewBox.bottom,
+        insideTile:
+          checkBox.left >= tileBox.left &&
+          checkBox.right <= tileBox.right &&
+          checkBox.top >= tileBox.top &&
+          checkBox.bottom <= tileBox.bottom,
+        boxShadow: style.boxShadow,
+        outlineStyle: style.outlineStyle,
+      };
+    });
+    expect(seal).not.toBeNull();
+    expect(seal!.width).toBeGreaterThanOrEqual(20);
+    expect(seal!.width).toBeLessThanOrEqual(24);
+    expect(seal!.height).toBeGreaterThanOrEqual(20);
+    expect(seal!.height).toBeLessThanOrEqual(24);
+    expect(seal!.insidePreview).toBe(true);
+    expect(seal!.insideTile).toBe(true);
+    expect(seal!.boxShadow).toContain('inset');
+    expect(seal!.outlineStyle).not.toBe('solid');
+    // Owner fix: the preview artwork and the theme title share the exact inline-start edge
+    // (no title padding and no letterboxed SVG) on every tile, selected and unselected.
+    const alignment = await page.evaluate(() =>
+      [...document.querySelectorAll('button[aria-label^="Select "]')].map((button) => {
+        const preview = button.querySelector('[data-theme-preview]');
+        const title = button.querySelector('[data-theme-name]');
+        if (!preview || !title) return { name: button.getAttribute('aria-label'), delta: 99 };
+        const previewBox = preview.getBoundingClientRect();
+        const titleBox = title.getBoundingClientRect();
+        return {
+          name: button.getAttribute('aria-label'),
+          delta: Math.abs(previewBox.left - titleBox.left),
+        };
+      }),
+    );
+    expect(alignment).toHaveLength(7);
+    for (const item of alignment) {
+      expect(item.delta, `${item.name} preview/title left alignment`).toBeLessThanOrEqual(0.5);
+    }
     await expectNoOverflow(page, `${viewport.name} appearance`);
     await shot(page, `${viewport.name}-2-appearance`);
 
@@ -183,7 +330,9 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
     // Flat step: no card and no second "Language and content" heading (book Option A).
     await expect(page.getByRole('heading', { level: 2 })).toHaveCount(0);
-    await expect(page.getByText('Step 4 of 6').first()).toBeVisible();
+    await expect(page.locator('[data-onboarding-step-label]')).toHaveText(
+      'Step 4 of 6 · Languages',
+    );
     await expect(page.getByRole('radio', { name: /All languages/ })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -238,23 +387,35 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('button', { name: 'Go to Discover' })).toBeVisible();
     if (viewport.width >= 834) {
       const zones = await page.locator('[data-tap-zones]').boundingBox();
-      const bar = await page.locator('[data-slot="action-bar"]').boundingBox();
-      expect(zones!.y + zones!.height).toBeLessThan(bar!.y);
+      const footerBar = await page.locator('[data-onboarding-footer]').boundingBox();
+      expect(zones!.y + zones!.height).toBeLessThan(footerBar!.y);
     }
     // Nothing in the step is hidden under the floating action bar at the end of the scroll.
     const bottomCheck = await page.evaluate(() => {
       const scroller = document.querySelector('[data-onboarding-scroller]');
       if (scroller instanceof HTMLElement) scroller.scrollTop = scroller.scrollHeight;
       const content = document.querySelector('[data-onboarding-step-content]');
-      const bar = document.querySelector('[data-slot="action-bar"]');
+      const bar = document.querySelector('[data-onboarding-footer]');
       const contentBox = content?.getBoundingClientRect();
       const barBox = bar?.getBoundingClientRect();
       return {
         contentBottom: contentBox?.bottom ?? 0,
         barTop: barBox?.top ?? 0,
+        footerBottom: barBox?.bottom ?? 0,
+        viewportHeight: window.innerHeight,
       };
     });
     expect(bottomCheck.contentBottom).toBeLessThanOrEqual(bottomCheck.barTop + 1);
+    expect(bottomCheck.footerBottom).toBeLessThanOrEqual(bottomCheck.viewportHeight + 1);
+    await expect(
+      page.locator('[data-onboarding-footer]').getByRole('button', { name: 'Back' }),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-onboarding-footer]').getByRole('button', { name: 'Open Library' }),
+    ).toBeVisible();
+    await expect(
+      page.locator('[data-onboarding-footer]').getByRole('button', { name: /skip/i }),
+    ).toHaveCount(0);
     await expectNoOverflow(page, `${viewport.name} ready`);
     await shot(page, `${viewport.name}-6-ready`);
 
@@ -285,6 +446,46 @@ test('Given every manga theme in light and dark on desktop, When Appearance re-t
         (theme.id === 'neon-yatai' && dark)
       ) {
         await shot(page, `matrix-1440-appearance-${theme.id}-${dark ? 'dark' : 'light'}`);
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
+// Opt-in screenshot matrix (scratch evidence only): 390 / 834 / 1440 × 7 themes × light/dark
+// of the Appearance step with the Step-local masthead, radio rows and Inner Seal tiles.
+test('Given ONBOARDING_SHOT_DIR, When every theme is applied at 390, 834 and 1440, Then capture the full evidence matrix', async ({
+  page,
+}) => {
+  test.skip(SHOT_DIR === undefined, 'screenshot evidence runs only with ONBOARDING_SHOT_DIR set');
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await signInOnLanding(page);
+  await openOnboarding(page);
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeVisible();
+  for (const width of [390, 834, 1440] as const) {
+    await page.setViewportSize({
+      width,
+      height: width === 390 ? 844 : width === 834 ? 1112 : 900,
+    });
+    await page.waitForTimeout(200);
+    for (const theme of THEMES) {
+      for (const dark of [false, true]) {
+        await chooseTheme(page, theme, dark);
+        await expectNoOverflow(page, `${width} ${theme.id} ${dark ? 'dark' : 'light'}`);
+        await page.evaluate(() => {
+          const scroller = document.querySelector('[data-onboarding-scroller]');
+          if (scroller instanceof HTMLElement) scroller.scrollTop = 0;
+        });
+        await page.waitForTimeout(250);
+        await page.screenshot({
+          path: join(
+            SHOT_DIR!,
+            `matrix-${width}-appearance-${theme.id}-${dark ? 'dark' : 'light'}.png`,
+          ),
+          fullPage: false,
+        });
       }
     }
   }

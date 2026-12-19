@@ -98,7 +98,7 @@ must meet the web policy. See the [feature audit and production test coverage](b
 - User chooses theme, reading defaults, language/content preferences, and initial source setup.
 - Reading starts with automatic per-title mode detection and includes the keep-screen-awake
   preference. Ready summarizes the choices and illustrates the selected tap direction.
-- Onboarding is skippable; every choice stays editable later in Settings (there is no replay).
+- Onboarding is required (setup has no skip action); every choice stays editable later in Settings (there is no replay).
 
 ### Landing & Sign-In
 
@@ -341,7 +341,7 @@ Settings must affect search, browse, recommendations, updates, library refresh, 
 
 ### Theme appearance and pet
 
-- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) as one control with labels and icons visible at every width (44px targets) and no duplicate Dark mode switch (fixed-mode legacy presets disable it), and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces). It also exposes the status-page illustration style and animation concept (below). Shared cover frames, placeholders and skeletons use the approved 2:3 cover ratio.
+- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) as one shared radio-row control (panel of three rows with live theme swatch, one-line explanation and radio seal, 62–66px targets, arrow-key roving selection, labels visible at every width, shared with onboarding) and no duplicate Dark mode switch (fixed-mode legacy presets disable it), and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. Selecting a theme tile uses the Inner Seal (tile tint + inset primary hairline + check seal inside the preview) without changing the tile box, and app scroll edges are neutral black cast shadows in light and dark. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces). It also exposes the status-page illustration style and animation concept (below). Shared cover frames, placeholders and skeletons use the approved 2:3 cover ratio.
 - Both settings are optional, persist locally, sync with the theme preference and are included in backups. Older backups without them stay valid; an unknown stored or imported pet falls back to `auto` and an unknown appearance is ignored.
 
 ### Recipe v2 contract

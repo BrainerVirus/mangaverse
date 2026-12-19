@@ -12371,11 +12371,6 @@ msgstr "Selecione o tema {name}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skipAction"
-msgstr "Pular"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourceBuiltIn"
 msgstr "Integrada"
 
@@ -14036,6 +14031,18 @@ msgid "theme.advanced.tokens"
 msgstr "Fichas"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.darkDescription"
+msgstr "Superfícies de baixo brilho para ler à noite"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.lightDescription"
+msgstr "Páginas claras, tinta escura"
+
+#. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.mode"
 msgstr "Modo de cor"
@@ -14044,6 +14051,12 @@ msgstr "Modo de cor"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.modeHelp"
 msgstr "Claro, escuro ou o do dispositivo."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.systemDescription"
+msgstr "Segue o ajuste claro ou escuro do seu dispositivo"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -15149,6 +15162,11 @@ msgstr "As atualizações são gerenciadas pelo aplicativo de desktop. Em um nav
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.editNote"
+msgstr "Cada escolha continua editável em Configurações."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.highlights"
 msgstr "Destaques de integração"
 
@@ -15176,11 +15194,6 @@ msgstr "Sem conta, sem rastreamento. A sincronização é opcional."
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "Privado por padrão"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipNote"
-msgstr "Pule quando quiser — cada escolha continua editável em Configurações."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

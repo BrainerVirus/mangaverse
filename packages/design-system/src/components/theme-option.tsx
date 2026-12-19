@@ -1,8 +1,9 @@
 import * as React from 'react';
+import { Check } from 'lucide-react';
 import { cn } from '../lib/cn.js';
 
 export interface ThemeOptionProps {
-  /** `aria-pressed` and the selection ring both follow this. */
+  /** `aria-pressed` and the Inner Seal selection treatment follow this. */
   selected: boolean;
   disabled?: boolean | undefined;
   /** The accessible name, e.g. "Select Warm Paper theme". */
@@ -16,9 +17,10 @@ export interface ThemeOptionProps {
 }
 
 /**
- * One theme tile: the preview, its name and description, and the selection ring on the button
- * itself. The old copies wrapped only the preview in a ring div and carried a transparent border;
- * this owns the geometry once (DESIGN.md §7.4).
+ * One theme tile: the preview, its name and description, and the Inner Seal selection treatment
+ * (DESIGN.md §7.4) — an 8% primary tint, an inset 1.5px primary hairline drawn inside the tile
+ * and a 22px check seal in the preview's top-right corner. Selecting never changes the tile's
+ * box (no outer ring or offset); only keyboard focus draws the outer focus ring.
  */
 export function ThemeOption({
   selected,
@@ -38,9 +40,21 @@ export function ThemeOption({
         aria-label={label}
         data-selected={selected ? 'true' : 'false'}
         onClick={onSelect}
-        className="flex w-full flex-col items-stretch gap-2 rounded-box p-1 text-left transition-colors hover:ring-1 hover:ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-2 aria-pressed:ring-offset-background aria-pressed:focus-visible:ring-4"
+        className={cn(
+          'relative flex w-full flex-col items-stretch gap-2 rounded-box p-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-60',
+          selected ? 'theme-option-selected' : 'hover:bg-muted/50',
+        )}
       >
         {children}
+        {selected ? (
+          <span
+            aria-hidden="true"
+            data-selected-check=""
+            className="option-seal pointer-events-none absolute top-2.5 end-2.5 z-10 grid size-5.5 place-items-center rounded-full bg-primary text-primary-foreground"
+          >
+            <Check className="size-3.5" strokeWidth={3} />
+          </span>
+        ) : null}
       </button>
       {actions === undefined ? null : <div className="mt-auto">{actions}</div>}
     </div>

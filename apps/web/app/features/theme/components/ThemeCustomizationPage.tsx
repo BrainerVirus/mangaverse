@@ -7,16 +7,14 @@ import {
   Badge,
   Button,
   LoadingState,
-  DividedList,
   SettingsSection,
-  SettingRow,
+  AppearanceSelector,
   ThemeOption,
   ThemePreview,
   PageContainer,
   PageHeader,
-  SegmentedControl,
+  type ThemeDefinition as PreviewThemeDefinition,
 } from '@app/design-system';
-import { Monitor, Moon, Sun } from 'lucide-react';
 import { ErrorState } from '@/components/LocalizedStates';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { ThemeAppearancePreference, ThemeDefinition, ThemeSettings } from '@app/shared';
@@ -52,19 +50,19 @@ export interface ThemeCustomizationPageProps {
 }
 
 /**
- * The selected theme says so in words, not only with the option's ring. A span badge: the tile
- * is a `<button>`, which only takes phrasing content.
+ * The selected theme says so in words as well as with the Inner Seal check. A span badge:
+ * the tile is a `<button>`, which only takes phrasing content.
  */
 function CurrentMark() {
   const { t } = useLingui();
   return (
-    <Badge as="span" size="meta" variant="outline">
+    <Badge as="span" size="meta" variant="outline" className="h-7 self-start">
       {t({ id: 'theme.gallery.current', message: 'Current' })}
     </Badge>
   );
 }
 
-/** The tile's name and description lines, as spans: the tile is a `<button>`. */
+/** The tile's name, reserved Current slot and description lines, as spans: the tile is a `<button>`. */
 function ThemeTileText({
   name,
   selected,
@@ -75,14 +73,16 @@ function ThemeTileText({
   description: string;
 }) {
   return (
-    <span className="block px-1">
+    <span className="flex flex-col gap-1">
       <span
         data-theme-tile-name=""
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-foreground"
+        className="flex items-center text-sm font-medium text-foreground"
       >
         {name}
-        {selected ? <CurrentMark /> : null}
       </span>
+      {/* Fixed-height slot: the badge border follows the theme edge width, so both the badge
+          and the empty placeholder keep the same 28px row and every tile's box identical. */}
+      {selected ? <CurrentMark /> : <span aria-hidden="true" className="block h-7" />}
       <span className="block text-sm text-muted-foreground">{description}</span>
     </span>
   );
@@ -121,7 +121,7 @@ function ThemePresetCard({
       onSelect={onSelect}
       actions={
         onDuplicate === undefined ? undefined : (
-          <div className="px-1">
+          <div>
             <Button
               variant="outline"
               size="sm"
@@ -176,7 +176,7 @@ function CustomThemeCard({
       label={t({ id: 'theme.gallery.select', message: `Select ${name} theme` })}
       onSelect={onSelect}
       actions={
-        <div className="flex gap-2 px-1">
+        <div className="flex gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -308,12 +308,16 @@ function AppearanceSection({
   usesSystemAppearance,
   appearanceLocked,
   isSaving,
+  lightTheme,
+  darkTheme,
   onChange,
 }: {
   settings: ThemeSettings;
   usesSystemAppearance: boolean;
   appearanceLocked: boolean;
   isSaving: boolean;
+  lightTheme: PreviewThemeDefinition;
+  darkTheme: PreviewThemeDefinition;
   onChange: (next: ThemeSettings) => void;
 }) {
   const { t } = useLingui();
@@ -334,50 +338,60 @@ function AppearanceSection({
   const appearance: ThemeAppearancePreference =
     settings.appearance ?? resolveThemeAppearance(settings);
   const appearanceDisabled = isSaving || usesSystemAppearance || appearanceLocked;
+  const colorModeLabel = t({ id: 'theme.appearance.mode', message: 'Color mode' });
   // Instant controls: they apply on tap and persist in the background, so they carry no
   // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles). The
-  // Color mode control is the single dark/light choice; there is no duplicate Dark mode switch.
+  // Color mode control is the single Light / Dark / System choice; there is no duplicate
+  // Dark mode switch.
   return (
     <SettingsSection title={t({ id: 'settings.appearance', message: 'Appearance' })}>
-      <DividedList>
-        <SettingRow
-          as="li"
-          label={t({ id: 'theme.appearance.mode', message: 'Color mode' })}
-          description={description}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="type-label text-foreground">{colorModeLabel}</span>
+          <p className="type-meta text-muted-foreground">{description}</p>
+        </div>
+        <AppearanceSelector
+          label={colorModeLabel}
+          value={appearance}
           disabled={appearanceDisabled}
-        >
-          <SegmentedControl<ThemeAppearancePreference>
-            label={t({ id: 'theme.appearance.mode', message: 'Color mode' })}
-            value={appearance}
-            disabled={appearanceDisabled}
-            size="lg"
-            onChange={(next) =>
-              onChange({
-                ...settings,
-                appearance: next,
-                ...(next === 'system' ? {} : { dark: next === 'dark' }),
-              })
-            }
-            options={[
-              {
-                value: 'light',
-                label: t({ id: 'theme.advanced.light', message: 'Light' }),
-                icon: <Sun aria-hidden="true" className="size-4" />,
-              },
-              {
-                value: 'dark',
-                label: t({ id: 'theme.advanced.dark', message: 'Dark' }),
-                icon: <Moon aria-hidden="true" className="size-4" />,
-              },
-              {
-                value: 'system',
-                label: t({ id: 'nav.theme.system', message: 'System' }),
-                icon: <Monitor aria-hidden="true" className="size-4" />,
-              },
-            ]}
-          />
-        </SettingRow>
-      </DividedList>
+          framed={false}
+          lightTheme={lightTheme}
+          darkTheme={darkTheme}
+          options={[
+            {
+              value: 'light',
+              label: t({ id: 'theme.advanced.light', message: 'Light' }),
+              description: t({
+                id: 'theme.appearance.lightDescription',
+                message: 'Bright pages, dark ink',
+              }),
+            },
+            {
+              value: 'dark',
+              label: t({ id: 'theme.advanced.dark', message: 'Dark' }),
+              description: t({
+                id: 'theme.appearance.darkDescription',
+                message: 'Low-glare surfaces for night reading',
+              }),
+            },
+            {
+              value: 'system',
+              label: t({ id: 'nav.theme.system', message: 'System' }),
+              description: t({
+                id: 'theme.appearance.systemDescription',
+                message: "Follows your device's light or dark setting",
+              }),
+            },
+          ]}
+          onChange={(next) =>
+            onChange({
+              ...settings,
+              appearance: next,
+              ...(next === 'system' ? {} : { dark: next === 'dark' }),
+            })
+          }
+        />
+      </div>
     </SettingsSection>
   );
 }
@@ -485,6 +499,17 @@ function LocalizedThemeCustomizationPage({
     settings.themeId === 'minimal-light' ||
     settings.themeId === 'minimal-dark' ||
     settings.themeId === 'amoled-black';
+  const selectedCustomTheme = customThemes.find((theme) => theme.id === settings.themeId);
+  const appearanceLightTheme = toThemePreviewDefinitionForPreset(
+    settings.themeId,
+    false,
+    selectedCustomTheme,
+  );
+  const appearanceDarkTheme = toThemePreviewDefinitionForPreset(
+    settings.themeId,
+    true,
+    selectedCustomTheme,
+  );
 
   return (
     <PageContainer variant="read" className="max-w-5xl">
@@ -514,6 +539,8 @@ function LocalizedThemeCustomizationPage({
           usesSystemAppearance={usesSystemAppearance}
           appearanceLocked={appearanceLocked}
           isSaving={isSaving}
+          lightTheme={appearanceLightTheme}
+          darkTheme={appearanceDarkTheme}
           onChange={onChange}
         />
 

@@ -174,6 +174,7 @@ export { ErrorState } from './components/error-state.js';
 export { Toaster, notify } from './components/toast.js';
 export { SettingsSection } from './components/settings-section.js';
 export { ThemeOption } from './components/theme-option.js';
+export { AppearanceOption, AppearanceSelector } from './components/appearance-option.js';
 export { SegmentedControl } from './components/segmented-control.js';
 export { ThemePreview } from './components/theme-preview.js';
 
@@ -194,6 +195,12 @@ export type {
 export type { NotifyFailureInput } from './components/toast.js';
 export type { SettingsSectionProps } from './components/settings-section.js';
 export type { ThemeOptionProps } from './components/theme-option.js';
+export type {
+  AppearanceMode,
+  AppearanceOptionDefinition,
+  AppearanceOptionProps,
+  AppearanceSelectorProps,
+} from './components/appearance-option.js';
 export type {
   SegmentedControlOption,
   SegmentedControlProps,

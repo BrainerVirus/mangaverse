@@ -12371,11 +12371,6 @@ msgstr "{name} 테마 선택"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skipAction"
-msgstr "건너뛰기"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourceBuiltIn"
 msgstr "기본 제공"
 
@@ -14036,6 +14031,18 @@ msgid "theme.advanced.tokens"
 msgstr "토큰"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.darkDescription"
+msgstr "야간 독서를 위한 저반사 화면"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.lightDescription"
+msgstr "밝은 페이지, 어두운 잉크"
+
+#. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.mode"
 msgstr "색상 모드"
@@ -14044,6 +14051,12 @@ msgstr "색상 모드"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.modeHelp"
 msgstr "라이트, 다크 또는 기기 설정을 따릅니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.systemDescription"
+msgstr "기기의 라이트/다크 설정을 따릅니다"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -15149,6 +15162,11 @@ msgstr "업데이트는 데스크톱 앱이 처리합니다. 브라우저에서�
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.editNote"
+msgstr "모든 선택은 설정에서 수정할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.highlights"
 msgstr "온보딩 하이라이트"
 
@@ -15176,11 +15194,6 @@ msgstr "계정 없이, 추적 없이. 동기화는 선택 사항입니다."
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "기본적으로 비공개"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipNote"
-msgstr "언제든 건너뛸 수 있으며 모든 선택은 설정에서 수정할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

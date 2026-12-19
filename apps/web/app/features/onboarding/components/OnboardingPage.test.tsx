@@ -24,7 +24,6 @@ const baseProps: OnboardingPageProps = {
   onThemeChange: vi.fn<(next: ThemeSettings) => void>(),
   onAppSettingsChange: vi.fn<(next: AppSettings) => void>(),
   onReaderSettingsChange: vi.fn<(patch: Partial<ReaderSettings>) => void>(),
-  onSkip: vi.fn<() => void>(),
   onBack: vi.fn<() => void>(),
   onNext: vi.fn<() => void>(),
   onFinish: vi.fn<(target: '/library' | '/discover') => void>(),
@@ -55,15 +54,25 @@ describe('OnboardingPage', () => {
     vi.clearAllMocks();
   });
 
-  it('renders the chromeless welcome step with wordmark, progress, pet and skip note', () => {
+  it('renders the step-local masthead, single step label, footer progress and edit note without a skip action', () => {
     render(<OnboardingPage {...baseProps} />);
 
     expect(screen.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeInTheDocument();
     expect(screen.getByText('MangaVerse')).toBeInTheDocument();
+    expect(document.querySelector('[data-onboarding-masthead]')).not.toBeNull();
+    expect(document.querySelector('[data-onboarding-header]')).toBeNull();
+    expect(document.querySelector('[data-onboarding-band]')).toBeNull();
+    expect(document.querySelector('[data-onboarding-band-body]')).toBeNull();
     const progressbar = screen.getByRole('progressbar', { name: 'Onboarding progress' });
-    expect(progressbar).toHaveAttribute('value', '1');
-    expect(progressbar).toHaveAttribute('max', '6');
-    expect(screen.getAllByText('Step 1 of 6').length).toBeGreaterThan(0);
+    expect(progressbar).toHaveAttribute('aria-valuemin', '1');
+    expect(progressbar).toHaveAttribute('aria-valuenow', '1');
+    expect(progressbar).toHaveAttribute('aria-valuemax', '6');
+    expect(progressbar.querySelectorAll('[data-onboarding-progress-segment]')).toHaveLength(6);
+    const stepLabel = document.querySelector('[data-onboarding-step-label]');
+    expect(stepLabel).not.toBeNull();
+    expect(stepLabel?.textContent).toBe('Step 1 of 6 · Welcome');
+    expect(document.body.textContent?.match(/Step 1 of 6 ·/g)).toHaveLength(1);
+    expect(document.querySelector('[data-onboarding-footer]')).not.toBeNull();
 
     const steps = within(screen.getByRole('navigation', { name: 'Onboarding steps' })).getAllByRole(
       'listitem',
@@ -79,7 +88,7 @@ describe('OnboardingPage', () => {
     expect(steps[0]).toHaveAttribute('aria-current', 'step');
 
     expect(screen.getByRole('button', { name: 'Get started' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /skip/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(document.querySelector('main')).toBeNull();
     expect(screen.getByRole('region', { name: 'Onboarding' })).toBeInTheDocument();
@@ -93,9 +102,7 @@ describe('OnboardingPage', () => {
       document.querySelectorAll('[data-onboarding-pet="welcome"] svg[viewBox="0 0 100 150"]'),
     ).toHaveLength(3);
 
-    expect(
-      screen.getByText('Skip anytime — every choice stays editable in Settings.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Every choice stays editable in Settings.')).toBeInTheDocument();
     expect(screen.queryByText(/replay/i)).toBeNull();
     expect(screen.getByText('Works offline')).toBeInTheDocument();
     expect(screen.getByText('Private by default')).toBeInTheDocument();
@@ -106,7 +113,7 @@ describe('OnboardingPage', () => {
     render(<OnboardingPage {...baseProps} isLoading />);
 
     expect(screen.getByRole('navigation', { name: 'Onboarding steps' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /skip/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
   });
 
@@ -134,14 +141,12 @@ describe('OnboardingPage', () => {
   it('triggers Continue on Enter outside fields and leaves Escape alone', async () => {
     const user = userEvent.setup();
     const onNext = vi.fn<() => void>();
-    const onSkip = vi.fn<() => void>();
     const onBack = vi.fn<() => void>();
     render(
       <OnboardingPage
         {...baseProps}
         state={stateAt('appearance')}
         onNext={onNext}
-        onSkip={onSkip}
         onBack={onBack}
       />,
     );
@@ -151,7 +156,6 @@ describe('OnboardingPage', () => {
     expect(onNext).toHaveBeenCalledOnce();
 
     await user.keyboard('{Escape}');
-    expect(onSkip).not.toHaveBeenCalled();
     expect(onBack).not.toHaveBeenCalled();
   });
 
@@ -188,6 +192,14 @@ describe('OnboardingPage', () => {
       }
       expect(screen.queryByRole('button', { name: /Select Sakura theme/ })).toBeNull();
       expect(screen.queryByRole('button', { name: /Select Minimal Dark theme/ })).toBeNull();
+      const hankoTile = screen.getByRole('button', { name: 'Select Hanko Pop theme' });
+      expect(hankoTile.querySelector('[data-theme-preview]')).toHaveAttribute(
+        'preserveAspectRatio',
+        'none',
+      );
+      expect(hankoTile.querySelector('[data-theme-name]')?.parentElement?.className).not.toContain(
+        'px-1',
+      );
 
       const selected = screen.getByRole('button', { name: 'Select Hanko Pop theme' });
       expect(selected).toHaveAttribute('aria-pressed', 'true');
@@ -215,6 +227,21 @@ describe('OnboardingPage', () => {
       expect(onThemeChange).toHaveBeenCalledWith(
         expect.objectContaining({ themeId: 'mecha-draft' }),
       );
+    });
+
+    it('shows the Appearance radio rows with swatches and descriptions', () => {
+      render(<OnboardingPage {...baseProps} state={stateAt('appearance')} />);
+
+      const group = screen.getByRole('radiogroup', { name: 'Appearance' });
+      expect(group).toBeVisible();
+      expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual(
+        ['Light', 'Dark', 'System'],
+      );
+      expect(screen.getByText('Bright pages, dark ink')).toBeInTheDocument();
+      expect(screen.getByText('Low-glare surfaces for night reading')).toBeInTheDocument();
+      expect(screen.getByText("Follows your device's light or dark setting")).toBeInTheDocument();
+      expect(document.querySelectorAll('[data-appearance-swatch]')).toHaveLength(3);
+      expect(screen.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true');
     });
 
     it('maps Light / Dark / System onto the foundation appearance model', async () => {

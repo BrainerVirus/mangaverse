@@ -56,17 +56,27 @@ describe('Settings → Theme appearance', () => {
     });
   });
 
-  it('Given the Appearance section, Then the Color mode control is the single choice and no duplicate Dark mode switch renders', () => {
+  it('Given the Appearance section, Then the Color mode control is the single radio-row choice with swatches and no duplicate Dark mode switch', () => {
     renderPage({ themeId: 'hanko-pop', dark: false, appearance: 'light' });
 
     expect(screen.getByRole('radiogroup', { name: 'Color mode' })).toBeVisible();
     expect(screen.queryByRole('switch', { name: 'Dark mode' })).toBeNull();
-    // Labels stay visible on the segments, not icon-only, and the targets are 44px tall.
+    // One panel of three rows: visible names, one-line explanations and live swatches.
     for (const name of ['Light', 'Dark', 'System']) {
       const radio = screen.getByRole('radio', { name });
       expect(radio).toHaveTextContent(name);
-      expect(radio.className).toContain('h-11');
+      expect(radio.className).toContain('min-h-16');
+      expect(radio.querySelector('[data-appearance-swatch]')).not.toBeNull();
+      expect(radio.querySelector('[data-appearance-radio]')).not.toBeNull();
     }
+    expect(screen.getByText('Bright pages, dark ink')).toBeInTheDocument();
+    expect(screen.getByText('Low-glare surfaces for night reading')).toBeInTheDocument();
+    expect(screen.getByText("Follows your device's light or dark setting")).toBeInTheDocument();
+    // Theme tile title and preview share one inline-start edge (no title px-1 inset).
+    const hankoTile = screen.getByRole('button', { name: 'Select Hanko Pop theme' });
+    expect(
+      hankoTile.querySelector('[data-theme-tile-name]')?.parentElement?.className,
+    ).not.toContain('px-1');
   });
 
   it('Given a legacy fixed-appearance preset, Then the mode control is disabled', () => {

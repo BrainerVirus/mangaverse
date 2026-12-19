@@ -569,6 +569,10 @@
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #121010;
   --edge-width: 3px;
+  /* DESIGN.md "Scroll edges" — the scroll-edge cast shadow (Option A): neutral black in both
+     modes so no page background is ever painted over content. */
+  --scroll-fade-top-color: rgb(0 0 0 / 0.34);
+  --scroll-fade-bottom-color: rgb(0 0 0 / 0.34);
 
   /* DESIGN.md §2.1 — the app glass tiers (the stage tier is below and never themed). Hanko Pop
      is a flat theme, so its glass is an opaque surface; a frosted theme paints its own tint. */
@@ -830,6 +834,8 @@
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #a39886;
   --edge-width: 3px;
+  --scroll-fade-top-color: rgb(0 0 0 / 0.62);
+  --scroll-fade-bottom-color: rgb(0 0 0 / 0.62);
 
   --glass-thin: rgb(33 26 22 / 1);
   --glass-regular: rgb(33 26 22 / 1);
@@ -1198,6 +1204,13 @@
   line-height: 1;
 }
 
+/* `type-stage-label` is declared before `type-label`, while SegmentedControl stage items
+   carry both classes; keep the stage tile label's 13/600 (DESIGN.md §7.5). */
+.type-stage-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 @utility type-meta {
   font-size: 12px;
   font-weight: 400;
@@ -1272,6 +1285,60 @@
 
 @utility theme-preview-border {
   border-color: var(--theme-preview-border);
+}
+
+/* Selection patterns (DESIGN.md §7.4): the Inner Seal tile and the Appearance radio rows.
+   Both draw inside their own box so selecting never changes a control's width or height. */
+@utility theme-option-selected {
+  background-color: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+
+@utility selection-tint {
+  background-color: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+
+@utility option-seal {
+  border: 1.5px solid var(--edge);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.22);
+}
+
+@utility appearance-radio {
+  border: 1.5px solid var(--muted-foreground);
+}
+
+@utility appearance-radio-selected {
+  border-color: var(--edge);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+@utility swatch-fill-light {
+  background-color: var(--swatch-light-bg);
+}
+
+@utility swatch-fill-dark {
+  background-color: var(--swatch-dark-bg);
+}
+
+@utility swatch-bar-light {
+  background-color: var(--swatch-light-fg);
+}
+
+@utility swatch-bar-dark {
+  background-color: var(--swatch-dark-fg);
+}
+
+@utility swatch-pill-light {
+  background-color: var(--swatch-light-primary);
+}
+
+@utility swatch-pill-dark {
+  background-color: var(--swatch-dark-primary);
+}
+
+@utility swatch-split-dark {
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%);
 }
 
 @utility select-popup-max {
@@ -1830,10 +1897,12 @@
 
 /* The page-column form of the same fade. A mask fades everything under it, including sticky
    chrome (the notices pinned to the top of the column, the onboarding footer), so the page
-   column draws the fade as two sticky overlays in the page colour instead: they sit above the
-   content (z-index 1) and below any sticky chrome (z-index 10 and up), and their opacity follows
-   the same scroll position. The overlays are transparent when the column does not overflow.
-   `--scroll-fade-color` is the surface behind the scroller (the page background by default). */
+   column draws the fade as two sticky overlays: they sit above the content (z-index 1) and
+   below any sticky chrome (z-index 10 and up), and their opacity follows the same scroll
+   position. The overlays are transparent when the column does not overflow. Both edges are
+   neutral black cast shadows in both modes (Option A): the bottom edge reserves the phone
+   bottom-bar height (`--bar`) so its full stop lands on the bar's top edge and the visible
+   gradient rises the 40px above it; the top edge is the symmetric 40px shadow. */
 @keyframes scroll-fade-overlay-in {
   from {
     opacity: 0;
@@ -1860,7 +1929,7 @@
       display: block;
       position: sticky;
       z-index: 1;
-      height: var(--scroll-fade-size, 2rem);
+      --fade: 2.5rem;
       pointer-events: none;
       opacity: 0;
       animation-timing-function: linear;
@@ -1869,14 +1938,16 @@
     }
     &::before {
       top: 0;
-      margin-bottom: calc(var(--scroll-fade-size, 2rem) * -1);
+      height: var(--fade);
+      margin-bottom: calc(var(--fade) * -1);
       background: linear-gradient(
         to bottom,
-        var(--scroll-fade-color, var(--background)),
-        transparent
+        var(--scroll-fade-top-color) 0,
+        color-mix(in srgb, var(--scroll-fade-top-color) 42%, transparent) 18px,
+        transparent 100%
       );
       animation-name: scroll-fade-overlay-in;
-      animation-range: 0 var(--scroll-fade-size, 2rem);
+      animation-range: 0 var(--fade);
     }
     /* A page whose own bottom chrome is sticky (a footer bar) marks it `data-no-bottom-fade`:
        the route outlet is a stacking context of its own, so chrome inside it cannot be raised
@@ -1886,10 +1957,22 @@
     }
     &::after {
       bottom: 0;
-      margin-top: calc(var(--scroll-fade-size, 2rem) * -1);
-      background: linear-gradient(to top, var(--scroll-fade-color, var(--background)), transparent);
+      --bar: 0px;
+      height: calc(var(--fade) + var(--bar));
+      margin-top: calc(-1 * (var(--fade) + var(--bar)));
+      background: linear-gradient(
+        to top,
+        var(--scroll-fade-bottom-color) 0 var(--bar),
+        color-mix(in srgb, var(--scroll-fade-bottom-color) 42%, transparent) calc(var(--bar) + 18px),
+        transparent 100%
+      );
       animation-name: scroll-fade-overlay-out;
-      animation-range: calc(100% - var(--scroll-fade-size, 2rem)) 100%;
+      animation-range: calc(100% - var(--fade)) 100%;
+    }
+    @media (width < 37.5rem) {
+      &::after {
+        --bar: calc(3.5rem + env(safe-area-inset-bottom));
+      }
     }
   }
 }

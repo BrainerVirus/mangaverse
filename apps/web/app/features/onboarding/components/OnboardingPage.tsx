@@ -1,10 +1,11 @@
-import { useCallback, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { Monitor, Moon, Sparkles, Sun } from 'lucide-react';
+import { useCallback, useRef, type KeyboardEvent } from 'react';
+import { Sparkles } from 'lucide-react';
 import { useLingui } from '@lingui/react/macro';
 import {
   Alert,
   AlertDescription,
   AlertTitle,
+  AppearanceSelector,
   Badge,
   Button,
   DividedList,
@@ -13,7 +14,6 @@ import {
   ListRow,
   RadioCard,
   RadioGroup,
-  SegmentedControl,
   SelectContent,
   SelectGroup,
   SelectItem,
@@ -22,7 +22,6 @@ import {
   Switch,
   ThemeOption,
   ThemePet,
-  ActionBar,
   cn,
   useStateReducer,
 } from '@app/design-system';
@@ -56,14 +55,13 @@ import {
 import { useLocaleOptions } from '@/i18n/options';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { languageOptionsFor } from '@/lib/language-options.js';
-import { WordmarkSeal } from '@/components/shell/ThemeMenu.js';
 
 import { ONBOARDING_STEP_IDS } from '../constants.js';
 import { getOnboardingProgress } from '../onboarding-state.js';
 import type { OnboardingState, OnboardingStepId } from '../types.js';
 import { AppearanceTile } from './AppearanceTile.js';
-import { StepEyebrow } from './StepEyebrow.js';
 import { WelcomeStep } from './WelcomeStep.js';
+import { OnboardingMasthead, OnboardingStepLabel, useStepLabels } from './OnboardingChrome.js';
 
 interface OnboardingInstalledSource {
   readonly id: string;
@@ -87,7 +85,6 @@ export interface OnboardingPageProps {
   onThemeChange: (next: ThemeSettings) => void;
   onAppSettingsChange: (next: AppSettings) => void;
   onReaderSettingsChange: (patch: Partial<ReaderSettings>) => void;
-  onSkip: () => void;
   onBack: () => void;
   onNext: () => void;
   /** Desktop: opens the recipe install dialog without leaving the wizard. */
@@ -96,18 +93,6 @@ export interface OnboardingPageProps {
   onEditStep?: ((step: OnboardingStepId) => void) | undefined;
   /** Ready: persist completion (flushed) then navigate to the target with replace. */
   onFinish: (target: '/library' | '/discover') => void;
-}
-
-function useStepLabels(): Record<OnboardingStepId, string> {
-  const { t } = useLingui();
-  return {
-    welcome: t({ id: 'setup.step.welcome', message: `Welcome` }),
-    appearance: t({ id: 'setup.step.appearance', message: `Appearance` }),
-    reading: t({ id: 'setup.step.reading', message: `Reading` }),
-    languages: t({ id: 'setup.step.languages', message: `Languages` }),
-    sources: t({ id: 'setup.step.sources', message: `Sources` }),
-    ready: t({ id: 'setup.step.ready', message: `Ready` }),
-  };
 }
 
 type HeadingRef = (node: HTMLHeadingElement | null) => void;
@@ -127,7 +112,7 @@ function StepHeading({
 }) {
   return (
     <header className="flex flex-col gap-2">
-      <StepEyebrow step={step} />
+      <OnboardingStepLabel step={step} />
       <h1
         id={id}
         ref={headingRef}
@@ -221,10 +206,38 @@ function AppearanceStep({
         <span className="type-label text-foreground" id="onboarding-appearance-label">
           {t({ id: 'settings.appearance', message: `Appearance` })}
         </span>
-        <SegmentedControl<ThemeAppearancePreference>
+        <AppearanceSelector
           label={t({ id: 'settings.appearance', message: `Appearance` })}
           value={appearance}
           disabled={disabled === true}
+          lightTheme={toThemePreviewDefinitionForPreset(settings.themeId, false)}
+          darkTheme={toThemePreviewDefinitionForPreset(settings.themeId, true)}
+          options={[
+            {
+              value: 'light',
+              label: t({ id: 'setup.appearance.light', message: `Light` }),
+              description: t({
+                id: 'theme.appearance.lightDescription',
+                message: `Bright pages, dark ink`,
+              }),
+            },
+            {
+              value: 'dark',
+              label: t({ id: 'setup.appearance.dark', message: `Dark` }),
+              description: t({
+                id: 'theme.appearance.darkDescription',
+                message: `Low-glare surfaces for night reading`,
+              }),
+            },
+            {
+              value: 'system',
+              label: t({ id: 'setup.appearance.system', message: `System` }),
+              description: t({
+                id: 'theme.appearance.systemDescription',
+                message: `Follows your device's light or dark setting`,
+              }),
+            },
+          ]}
           onChange={(next) =>
             onChange({
               ...settings,
@@ -232,38 +245,6 @@ function AppearanceStep({
               ...(next === 'system' ? {} : { dark: next === 'dark' }),
             })
           }
-          options={[
-            {
-              value: 'light',
-              label: t({ id: 'setup.appearance.light', message: `Light` }),
-              icon: (
-                <span className="inline-flex items-center gap-2">
-                  <Sun aria-hidden="true" className="size-4" />
-                  {t({ id: 'setup.appearance.light', message: `Light` })}
-                </span>
-              ),
-            },
-            {
-              value: 'dark',
-              label: t({ id: 'setup.appearance.dark', message: `Dark` }),
-              icon: (
-                <span className="inline-flex items-center gap-2">
-                  <Moon aria-hidden="true" className="size-4" />
-                  {t({ id: 'setup.appearance.dark', message: `Dark` })}
-                </span>
-              ),
-            },
-            {
-              value: 'system',
-              label: t({ id: 'setup.appearance.system', message: `System` }),
-              icon: (
-                <span className="inline-flex items-center gap-2">
-                  <Monitor aria-hidden="true" className="size-4" />
-                  {t({ id: 'setup.appearance.system', message: `System` })}
-                </span>
-              ),
-            },
-          ]}
         />
       </div>
 
@@ -965,88 +946,6 @@ function ReadyStep({
   );
 }
 
-function OnboardingHeader({
-  currentStep,
-  progress,
-  skip,
-}: {
-  currentStep: OnboardingStepId | undefined;
-  progress: ReturnType<typeof getOnboardingProgress> | undefined;
-  skip: ReactNode;
-}) {
-  const { t } = useLingui();
-  const labels = useStepLabels();
-  const stepLabel = currentStep === undefined ? undefined : labels[currentStep];
-  return (
-    <>
-      <header
-        data-onboarding-header
-        className="sticky top-0 z-20 isolate border-b border-border bg-background"
-      >
-        {/* The theme's hero texture behind the header (DESIGN.md §2.6): decorative, no text over
-            it beyond the fixed wordmark and progress, fading out toward the step. */}
-        <div
-          aria-hidden="true"
-          data-onboarding-band=""
-          className="texture-hero pointer-events-none absolute inset-0 -z-10 mask-b-from-30%"
-        />
-        <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
-          <span className="inline-flex min-w-0 shrink-0 items-center gap-2">
-            <WordmarkSeal />
-            <span data-wordmark className="text-sm text-foreground">
-              MangaVerse
-            </span>
-          </span>
-          <div className="min-w-0 flex-1">
-            {progress === undefined ? null : (
-              <div className="flex flex-col gap-1">
-                <progress
-                  className="sr-only"
-                  value={progress.current}
-                  max={progress.total}
-                  aria-label={t({ id: 'setup.progressbar', message: `Onboarding progress` })}
-                />
-                <span aria-hidden="true" className="flex gap-1">
-                  {ONBOARDING_STEP_IDS.map((step, index) => (
-                    <span
-                      key={step}
-                      className={cn(
-                        'h-1 min-w-0 flex-1 rounded-badge',
-                        index < progress.current ? 'bg-primary' : 'bg-border',
-                      )}
-                    />
-                  ))}
-                </span>
-                <span aria-hidden="true" className="type-meta truncate text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {t({
-                      id: 'setup.progress',
-                      message: `Step ${progress.current} of ${progress.total}`,
-                    })}
-                  </span>
-                  {stepLabel === undefined ? null : (
-                    <span className="hidden sm:inline"> · {stepLabel}</span>
-                  )}
-                </span>
-              </div>
-            )}
-          </div>
-          {skip}
-        </div>
-      </header>
-      <nav aria-label={t({ id: 'setup.steps', message: `Onboarding steps` })} className="sr-only">
-        <ol>
-          {ONBOARDING_STEP_IDS.map((step) => (
-            <li key={step} aria-current={step === currentStep ? 'step' : undefined}>
-              {labels[step]}
-            </li>
-          ))}
-        </ol>
-      </nav>
-    </>
-  );
-}
-
 type StepEnterDirection = 'forward' | 'back' | 'none';
 
 interface ContentDraftState {
@@ -1082,7 +981,6 @@ function LocalizedOnboardingPage({
   onThemeChange,
   onAppSettingsChange,
   onReaderSettingsChange,
-  onSkip,
   onBack,
   onNext,
   onAddSource,
@@ -1198,16 +1096,6 @@ function LocalizedOnboardingPage({
     handleContinue();
   };
 
-  const skip = isLoadingView ? (
-    <Button type="button" variant="ghost" disabled>
-      {t({ id: 'setup.skipAction', message: `Skip` })}
-    </Button>
-  ) : (
-    <Button type="button" variant="ghost" disabled={isSaving} onClick={onSkip}>
-      {t({ id: 'setup.skipAction', message: `Skip` })}
-    </Button>
-  );
-
   const stepEnterClass =
     enterDirection === 'forward'
       ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
@@ -1266,7 +1154,7 @@ function LocalizedOnboardingPage({
   ) : (
     <Button
       type="button"
-      className="min-h-11 flex-1 sm:flex-none"
+      className={cn('min-h-11', back === null && 'w-full sm:w-auto')}
       disabled={isSaving}
       onClick={handleContinue}
     >
@@ -1278,19 +1166,23 @@ function LocalizedOnboardingPage({
 
   return (
     <div data-no-bottom-fade className="relative flex min-h-full w-full flex-col">
-      <div
-        aria-hidden="true"
-        data-onboarding-band-body=""
-        className="texture-hero pointer-events-none absolute inset-x-0 top-16 h-44 mask-b-from-30%"
-      />
-      <OnboardingHeader currentStep={currentStep} progress={progress} skip={skip} />
-      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Enter continues the wizard from anywhere outside a field, combobox or open popup; focus can sit on the step heading or body. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Enter continues the wizard from anywhere outside a field, combobox or popup; focus can sit on the step heading or body. */}
       <section
         ref={sectionRef}
         aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         onKeyDown={handleKeyDown}
-        className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-44 pt-6 sm:px-6 sm:pt-8"
+        className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-8 sm:px-6 sm:pb-10"
       >
+        <OnboardingMasthead />
+        <nav aria-label={t({ id: 'setup.steps', message: `Onboarding steps` })} className="sr-only">
+          <ol>
+            {ONBOARDING_STEP_IDS.map((step) => (
+              <li key={step} aria-current={step === currentStep ? 'step' : undefined}>
+                {labels[step]}
+              </li>
+            ))}
+          </ol>
+        </nav>
         <output aria-live="polite" aria-atomic="true" className="sr-only">
           {liveAnnouncement}
         </output>
@@ -1374,34 +1266,53 @@ function LocalizedOnboardingPage({
             ) : null}
           </div>
         )}
-        <div aria-hidden="true" className="safe-area-bottom mt-auto" />
       </section>
 
-      <ActionBar
-        label={t({ id: 'setup.wizardNav', message: `Wizard navigation` })}
-        placement="bottom-floating"
-        reserveNav={false}
-        className="max-w-2xl"
+      <footer
+        data-onboarding-footer=""
+        aria-label={t({ id: 'setup.wizardNav', message: `Wizard navigation` })}
+        className="safe-area-bottom sticky bottom-0 z-20 bg-background"
       >
         <div
-          className={cn('min-w-0 flex-1 justify-start', back === null ? 'hidden sm:flex' : 'flex')}
+          role={progress === undefined ? undefined : 'progressbar'}
+          aria-valuemin={progress === undefined ? undefined : 1}
+          aria-valuemax={progress?.total}
+          aria-valuenow={progress?.current}
+          aria-label={
+            progress === undefined
+              ? undefined
+              : t({ id: 'setup.progressbar', message: `Onboarding progress` })
+          }
+          data-onboarding-progress=""
+          className="absolute inset-x-0 top-0 grid h-1 grid-cols-6 gap-0.5"
         >
-          {back}
-        </div>
-        <span aria-hidden="true" className="hidden items-center gap-1.5 sm:flex">
-          {ONBOARDING_STEP_IDS.map((dotStep) => (
+          {ONBOARDING_STEP_IDS.map((step, index) => (
             <span
-              key={dotStep}
-              className={
-                dotStep === currentStep
-                  ? 'size-2 rounded-full bg-primary'
-                  : 'size-2 rounded-full bg-border'
-              }
+              key={step}
+              data-onboarding-progress-segment=""
+              className={cn(
+                'block',
+                progress !== undefined && index + 1 < progress.current
+                  ? 'bg-primary/55'
+                  : progress !== undefined && index + 1 === progress.current
+                    ? 'bg-primary'
+                    : 'bg-border',
+              )}
             />
           ))}
-        </span>
-        <div className="flex min-w-0 flex-1 justify-end gap-2">{actions}</div>
-      </ActionBar>
+        </div>
+        <div className="mx-auto flex min-h-16.5 w-full max-w-2xl items-center justify-between gap-2.5 px-4 py-2.5 sm:min-h-17 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 flex-1 justify-start">{back}</div>
+          <div
+            className={cn(
+              'flex min-w-0 items-center justify-end gap-2',
+              back === null ? 'flex-1 sm:flex-none' : 'shrink-0 flex-wrap',
+            )}
+          >
+            {actions}
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

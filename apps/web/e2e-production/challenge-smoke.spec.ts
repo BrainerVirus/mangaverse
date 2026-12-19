@@ -12,6 +12,7 @@ import {
 } from './challenge-helpers.js';
 import {
   clickContinue,
+  finishOnboarding,
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
   showReaderControls,
@@ -242,7 +243,7 @@ test.describe('iOS install guidance', () => {
       timeout: 30_000,
     });
     // The seed library is empty here; finish setup with the first-step skip.
-    await page.getByRole('button', { name: 'Skip' }).click();
+    await finishOnboarding(page);
     await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
 
     const guidance = page.getByText('Add MangaVerse to your Home Screen');

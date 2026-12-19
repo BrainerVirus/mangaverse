@@ -1,0 +1,50 @@
+// @vitest-environment node
+// Node (not jsdom) so `import.meta.url` is a file URL: the check pins the scroll-edge
+// cast-shadow recipe in the stylesheet itself, next to the tokens it consumes.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync(new URL('../styles/globals.css', import.meta.url), 'utf8');
+
+function token(selector: string, name: string): string | undefined {
+  const block = css.slice(css.indexOf(selector));
+  return new RegExp(`${name}:\\s*([^;]+);`).exec(block)?.[1]?.trim();
+}
+
+describe('scroll fade overlay (Option A Cast Shadow)', () => {
+  it('paints both edges as neutral black shadows in light and dark, never the page background', () => {
+    expect(token(':root,\n.light {', '--scroll-fade-top-color')).toBe('rgb(0 0 0 / 0.34)');
+    expect(token(':root,\n.light {', '--scroll-fade-bottom-color')).toBe('rgb(0 0 0 / 0.34)');
+    expect(token('.dark {', '--scroll-fade-top-color')).toBe('rgb(0 0 0 / 0.62)');
+    expect(token('.dark {', '--scroll-fade-bottom-color')).toBe('rgb(0 0 0 / 0.62)');
+    // No background-coloured fade survives in the overlay utility.
+    const overlay = css.slice(css.indexOf('@utility scroll-fade-overlay-y'));
+    const block = overlay.slice(0, overlay.indexOf('@utility expandable-box'));
+    expect(block).not.toContain('--scroll-fade-color');
+    expect(block).not.toContain('var(--background)');
+    expect(block).toContain('var(--scroll-fade-top-color)');
+    expect(block).toContain('var(--scroll-fade-bottom-color)');
+  });
+
+  it('keeps the bottom 40px fade scroll-linked, reserves the phone bar and hides on sticky-footer pages', () => {
+    const overlay = css.slice(css.indexOf('@utility scroll-fade-overlay-y'));
+    const block = overlay.slice(0, overlay.indexOf('@utility expandable-box'));
+    expect(block).toContain('--fade: 2.5rem;');
+    expect(block).toContain('--bar: calc(3.5rem + env(safe-area-inset-bottom));');
+    expect(block).toContain('height: calc(var(--fade) + var(--bar));');
+    expect(block).toContain('animation-range: calc(100% - var(--fade)) 100%;');
+    expect(block).toContain('animation-range: 0 var(--fade);');
+    expect(block).toContain('&:has([data-no-bottom-fade])::after');
+    expect(block).toContain('display: none;');
+    // The 3-stop soft falloff: full stop, 42% mid stop 18px in, transparent at 100%.
+    expect(block).toContain('color-mix(in srgb, var(--scroll-fade-bottom-color) 42%, transparent)');
+    expect(block).toContain('color-mix(in srgb, var(--scroll-fade-top-color) 42%, transparent)');
+  });
+
+  it('draws token colour via custom utilities rather than raw colours in the components', () => {
+    expect(css).toContain('@utility theme-option-selected');
+    expect(css).toContain('@utility selection-tint');
+    expect(css).toContain('@utility option-seal');
+    expect(css).toContain('@utility appearance-radio');
+  });
+});

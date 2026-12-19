@@ -465,7 +465,6 @@ it('localizes the onboarding language step and switches it in place', async () =
           client.setQueryData(settingsQueryKeys.app(), { settings: next })
         }
         onReaderSettingsChange={noop}
-        onSkip={noop}
         onBack={noop}
         onNext={noop}
         onFinish={noop}

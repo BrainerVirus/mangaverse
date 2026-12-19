@@ -303,7 +303,7 @@ describe('/onboarding route', () => {
     await waitFor(() => expect(mocks.writeReaderSettings).toHaveBeenCalled());
   });
 
-  it('persists advance, back, skip, edit, finish targets with replace and never navigates to extensions', async () => {
+  it('persists advance, back, edit and finish targets with replace and never navigates to extensions', async () => {
     renderRoute();
     await waitFor(() => expect(mocks.captured?.state).toBeDefined());
     await act(async () => {
@@ -327,14 +327,6 @@ describe('/onboarding route', () => {
     });
     await waitFor(() =>
       expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/discover'),
-    );
-    expect(screen.getByTestId('navigate')).toHaveAttribute('data-replace', 'true');
-
-    await act(async () => {
-      (mocks.captured!.onSkip as () => void)();
-    });
-    await waitFor(() =>
-      expect(screen.getByTestId('navigate')).toHaveAttribute('data-to', '/library'),
     );
     expect(screen.getByTestId('navigate')).toHaveAttribute('data-replace', 'true');
   });
@@ -410,7 +402,6 @@ describe('/onboarding route', () => {
     await act(async () => {
       (mocks.captured!.onNext as () => void)();
       (mocks.captured!.onBack as () => void)();
-      (mocks.captured!.onSkip as () => void)();
       (mocks.captured!.onFinish as (target: string) => void)('/library');
     });
     expect(mocks.saveOnboardingState).not.toHaveBeenCalled();

@@ -184,7 +184,7 @@ describe('settings-style pages while their data loads', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('Onboarding keeps its step list, skip control and footer around the loading step', () => {
+  it('Onboarding keeps its step list and footer around the loading step without a skip action', () => {
     setInAppReducedMotionPreference(true);
     render(
       <OnboardingPage
@@ -197,7 +197,6 @@ describe('settings-style pages while their data loads', () => {
         onThemeChange={noop}
         onAppSettingsChange={noop}
         onReaderSettingsChange={noop}
-        onSkip={noop}
         onBack={noop}
         onNext={noop}
         onFinish={noop}
@@ -205,7 +204,7 @@ describe('settings-style pages while their data loads', () => {
     );
 
     expect(screen.getByRole('navigation', { name: 'Onboarding steps' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Skip' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /skip/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     setInAppReducedMotionPreference(false);
   });

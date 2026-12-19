@@ -1,6 +1,15 @@
 # App overhaul - handoff
 
-Current state, rewritten after milestone 4 (#222). Delete this file when its contents stop being current.
+Current state updated 2026-12-19 for the redesign and v0.1.0 preview; milestone history below. Delete this file when its contents stop being current.
+
+## Current state (2026-12-19, v0.1.0 preview)
+
+The redesign and design-QA pass have landed on `main` and the desktop version is **0.1.0** (first public preview; unsigned installers are published by the Release workflow from tag `v0.1.0`, see [`docs/release.md`](../release.md)). The 1.0.0 maturity target stays future work.
+
+- **Shipped redesign:** theme display fonts and seven theme pets; Ink Spine navigation; Focused Flow onboarding (required setup, no skip); Hero + Action Card landing and focused sign-in gate; Canvas Hero + Sticky Cover manga detail; Split Plates reader with stage settings sheet; status pages with Sumi & the Theme Pets, Broken Koma and Hanko-kun Seal plus three animation concepts; settings appearance/color-mode, pet override, status-style/animation and shared content-language pickers; quiet offline UX; exact-geometry Discover loading with reserved section skeletons; typography/CLS durability and font preload; owner-requested design QA pass covering reader sheet/controls, onboarding, landing/sign-in, Discover, shell/settings/status/detail.
+- **Hosted web:** Vercel build pipeline, auth/not-found functions, headers/rewrites and [`docs/vercel-deploy.md`](../vercel-deploy.md) are ready; no production project/deployment, custom domain or Resend sender change has been made (owner-gated).
+- **Verification:** every redesign slice, the QA pass and the release bump have non-author verdicts and green CI; main CI runs E2E shards, Electron smoke, Storybook and cross-platform checks.
+- **Still owner-gated:** real recipe sources (#217/#218), Vercel project/deploy + custom domain/Resend sender, code signing/packaged Windows/Linux install proof, legal advice for the gateway, and the road to 1.0.0.
 
 ## Where things are
 
@@ -774,15 +783,16 @@ claimed.
 
 ## Waiting on the owner
 
-| Needed                                              | Blocks                    |
-| --------------------------------------------------- | ------------------------- |
-| Concept screens approved 2026-11-09 (#228)          | done; #229 is next        |
-| Two or three real recipe sources to test            | #217/#218                 |
-| Supabase project                                    | #225                      |
-| Code-signing decision                               | #215 (signed builds only) |
-| Cloudflare access and go-ahead for the gateway test | #231                      |
-| Legal advice before any public or gateway use       | #232                      |
-| Confirm reference laptop and provisional budgets    | #215 (final numbers only) |
+| Needed                                                               | Blocks                          |
+| -------------------------------------------------------------------- | ------------------------------- |
+| Redesign concept screens approved; redesign + QA landed (2026-12-19) | —                               |
+| Two or three real recipe sources to test                             | #217/#218                       |
+| Supabase project                                                     | #225                            |
+| Code-signing decision                                                | #215 (signed builds only)       |
+| Vercel production project/deploy, custom domain and Resend sender    | hosted web launch / milestone 8 |
+| Cloudflare access and go-ahead for the gateway test                  | #231                            |
+| Legal advice before any public or gateway use                        | #232                            |
+| Confirm reference laptop and provisional budgets                     | #215 (final numbers only)       |
 
 ## Evidence to reuse
 

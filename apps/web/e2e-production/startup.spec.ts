@@ -1,6 +1,8 @@
 import { devices, expect, type Page, type TestInfo } from '@playwright/test';
 
-import { E2E_ACCOUNT_EMAIL, mockSupabaseSignIn, test } from './helpers.js';
+import { E2E_ACCOUNT_EMAIL, finishOnboarding, mockSupabaseSignIn, test } from './helpers.js';
+
+test.describe.configure({ timeout: 90_000 });
 
 test.use({
   viewport: async ({ viewport }, use, info) => {
@@ -234,7 +236,7 @@ test('Given completed setup with a saved dark theme, when the root opens, then t
   await page.getByRole('button', { name: 'Get started', exact: true }).click();
   await page.getByRole('radio', { name: 'Dark' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 17, 14)');
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await sampleStartup(page);
   await expectReturningStartup(page, testInfo, true, 'rgb(22, 17, 14)');
@@ -285,7 +287,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   });
   await page.getByRole('button', { name: 'Keep local only' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   const settings = page
     .getByRole('link', { name: 'Settings', exact: true })
@@ -314,7 +316,7 @@ test('Given completed local setup with a missing routing cookie, when the root o
   await page.goto('/?signIn=true');
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Skip' }).click();
+  await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await expect
     .poll(async () => (await context.cookies()).map((cookie) => cookie.name))

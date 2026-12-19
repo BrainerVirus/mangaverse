@@ -8,7 +8,6 @@ export {
   isOnboardingFinished,
   resolveOnboardingEntryState,
   retreatOnboardingStep,
-  skipOnboarding,
 } from './onboarding-state.js';
 export { onboardingQueryKeys } from './query-keys.js';
 export { saveOnboardingState } from './save-onboarding-state.js';
