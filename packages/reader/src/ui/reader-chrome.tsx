@@ -525,7 +525,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
   return (
     <div data-testid="reader-chrome-stage" className="relative isolate flex flex-col">
       <StagePlate />
-      <div data-reader-chrome-row="top" className="flex items-center gap-2 px-1 pb-1">
+      <div data-reader-chrome-row="top" className="flex items-center gap-2 pb-1">
         {/*
           The round hidden-chrome exit takes the title's corner in the same commit that hides the
           chrome: the title goes at once instead of fading with the bar, so the two never paint
