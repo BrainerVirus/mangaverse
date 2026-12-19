@@ -145,7 +145,7 @@ export { resolveGlassProfile } from './lib/glass-profile.js';
 export type { GlassProfileInput } from './lib/glass-profile.js';
 
 export { PageContainer } from './components/page-container.js';
-export { PageHeader } from './components/page-header.js';
+export { PageHeader, PageHeaderAccessoryProvider } from './components/page-header.js';
 
 export { EmptyState } from './components/empty-state.js';
 export { DividedList, DividedRow } from './components/divided-list.js';
@@ -153,9 +153,12 @@ export { EmptyNote } from './components/empty-note.js';
 export { ExpandableText } from './components/expandable-text.js';
 export { ListRow } from './components/list-row.js';
 export { StateFrame } from './components/state-frame.js';
+export { StatusPage } from './components/status-page.js';
+export type { StatusPageProps } from './components/status-page.js';
 export { LoadingState } from './components/loading-state.js';
 export {
   BROWSE_GRID_CLASSES,
+  BROWSE_PREVIEW_GRID_CLASSES,
   BROWSE_ROW_GRID_CLASSES,
   BROWSE_SKELETON_GRID_CLASSES,
   RELATED_GRID_CLASSES,

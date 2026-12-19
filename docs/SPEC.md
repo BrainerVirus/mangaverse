@@ -539,6 +539,29 @@ The app should support:
 - Documented PWA limitations.
 - Documented desktop file system advantages.
 
+Offline is a state, not a page: local surfaces (Library, downloaded chapters in the Reader, Settings,
+Backup) never block or change layout without a connection. A quiet "Offline" chip beside the page
+title and in the sidebar footer is the only global cue; network actions (Discover, source search,
+sync, downloads) explain themselves in place, keep cached content visible and run queued work
+automatically on return, with a debounced (about 3s) polite announcement and no takeover. A fully
+saved chapter read offline names "Downloaded · Offline" in the reader chrome metadata.
+
+Status pages share one `StatusPage` pattern wearing the active theme's pet (Sumi fallback) and a
+single `h1` that receives focus: route errors inside the shell are polite status regions with
+Retry reloading data then clearing the boundary and Back to library; the root crash is chromeless
+with `role="alert"` and hard-reload recovery; 404 offers library search plus Back to library and
+Go to Discover; empty library and no search results wear the pet decoratively and lead outward
+(no-results names the query, suggests a near recent search and offers wider scope / clear search);
+an expired invite entry at `/?invite=expired` is chromeless sign-in recovery. Motion is Peek &
+Blink (transform and opacity only), static under reduced motion, paused offscreen.
+
+Discover loading mirrors the real browse grid: preview sections request two rows at the widest
+column count (16 titles) and render the auto-fill browse grid (148px phone / 168px tablet-desktop
+minimum tracks: 2 columns at 390, 3 at 834, 6 at 1440), clamped to exactly two rows of real
+`MangaCardSkeleton` cards so loading and loaded geometry match; provider and section titles are
+real, skeletons are decorative, one polite loading status names the provider, and all-sections
+failure is one page-level ErrorState.
+
 ### Desktop
 
 Electron desktop must support:

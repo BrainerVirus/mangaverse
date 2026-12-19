@@ -4,6 +4,22 @@ import { Badge } from './ui/badge.js';
 import { Button } from './ui/button.js';
 import { cn } from '../lib/cn.js';
 
+const PageHeaderAccessoryContext = React.createContext<React.ReactNode>(null);
+
+/**
+ * A node every page header shows beside its title, supplied once by the shell (the quiet
+ * "Offline" chip). It sits in the title row's own flex line, so it adds no height of its own.
+ */
+export function PageHeaderAccessoryProvider({
+  value,
+  children,
+}: {
+  readonly value: React.ReactNode;
+  readonly children: React.ReactNode;
+}) {
+  return <PageHeaderAccessoryContext value={value}>{children}</PageHeaderAccessoryContext>;
+}
+
 export interface PageHeaderProps {
   title: string;
   description?: string;
@@ -27,6 +43,7 @@ export function PageHeader({
   actions,
   className,
 }: PageHeaderProps) {
+  const accessory = React.use(PageHeaderAccessoryContext);
   return (
     // The header is its own container: the actions row reacts to the width of the content
     // column, not the viewport, so a narrow main column in a wide window still wraps.
@@ -56,6 +73,7 @@ export function PageHeader({
                 {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
               </Badge>
             ) : null}
+            {accessory}
           </div>
           {description ? <p className="type-body text-muted-foreground">{description}</p> : null}
           {meta ? <div className="flex flex-wrap gap-2">{meta}</div> : null}

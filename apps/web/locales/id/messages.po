@@ -1361,6 +1361,39 @@ msgid "command.toggleTheme"
 msgstr "Alihkan tema"
 
 #. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.backOnline"
+msgstr "Kembali online."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offline"
+msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offlineStatus"
+msgstr "Anda sedang offline. Perpustakaan dan unduhan Anda tetap berfungsi."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.sidebarOffline"
+msgstr "Offline · perpustakaan berfungsi"
+
+#. Chip while queued work runs after the connection returns, with the count.
+#. Chip while queued work runs after the connection returns, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncing"
+msgstr "Menyinkronkan {pending}…"
+
+#. Announced when the connection returns and queued work starts, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncingStatus"
+msgstr "Kembali online. Menyinkronkan {pending} perubahan."
+
+#. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.clearFilter"
 msgstr "Hapus filter bahasa"
@@ -2525,6 +2558,18 @@ msgstr "Perpustakaan lokal tidak dapat dibuka. Coba lagi."
 msgid "discover.loadFailed"
 msgstr "Tidak dapat memuat feed Jelajahi"
 
+#. Polite status while Discover loads, followed by the provider name.
+#. Polite status while Discover loads, followed by the provider name.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatus"
+msgstr "Memuat Jelajahi dari {providerName}"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatusGeneric"
+msgstr "Memuat Jelajahi"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.loadMoreFailed"
@@ -2536,12 +2581,6 @@ msgstr "Tidak dapat memuat lebih banyak"
 msgid "discover.networkCause"
 msgstr "{summary} · Jaringan: {networkCause}"
 
-#. Next-card control for one Discover section rail.
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.nextSection"
-msgstr "Berikutnya {sectionTitle}"
-
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.offline"
@@ -2549,14 +2588,23 @@ msgstr "Offline"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.open"
-msgstr "Buka"
+msgid "discover.offline.body"
+msgstr "Menampilkan yang tersimpan di perangkat ini. Pembaruan berjalan sendiri saat Anda kembali online."
 
-#. Previous-card control for one Discover section rail.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.previousSection"
-msgstr "Sebelumnya {sectionTitle}"
+msgid "discover.offline.openLibrary"
+msgstr "Buka perpustakaan"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.offline.title"
+msgstr "Jelajahi memerlukan koneksi"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.open"
+msgstr "Buka"
 
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
@@ -9926,6 +9974,11 @@ msgstr "dan"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.offline.downloaded"
+msgstr "Diunduh · Offline"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.offline.pageMany"
 msgstr "Offline: halaman {list} tidak tersimpan secara lokal."
 
@@ -11247,6 +11300,11 @@ msgstr "Hapus filter urutan {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.clear"
+msgstr "Hapus pencarian"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.clearAll"
 msgstr "Hapus semua"
 
@@ -11270,6 +11328,11 @@ msgstr "Hapus pencarian tersimpan {0}"
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
 msgstr "Cari di perpustakaan dan penyedia yang diaktifkan."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.didYouMean"
+msgstr "Maksud Anda"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12540,10 +12603,26 @@ msgstr "Belum ada penyedia terpasang"
 msgid "state.empty.noResults.description"
 msgstr "Coba sesuaikan pencarian atau jelajahi konten lain."
 
+#. Empty search heading with the typed query.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.queryTitle"
+msgstr "Tidak ada yang cocok untuk “{queryText}”"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.spelling"
+msgstr "Periksa ejaan atau coba pencarian lain."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"
 msgstr "Tidak ada hasil ditemukan"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.widen"
+msgstr "Periksa ejaan atau perluas pencarian ke semua sumber."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12584,6 +12663,7 @@ msgstr "Gagal menyalin"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
@@ -12601,6 +12681,31 @@ msgstr "Kembali ke perpustakaan"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.crash.eyebrow"
+msgstr "Kesalahan aplikasi"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.details"
+msgstr "Detail teknis"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.empty.eyebrow"
+msgstr "Belum ada apa pun di sini"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.empty.restore"
+msgstr "Pulihkan cadangan"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.error.eyebrow"
+msgstr "Kesalahan halaman"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.error.fallback"
 msgstr "Halaman ini tidak dapat ditampilkan. Coba lagi."
 
@@ -12610,10 +12715,45 @@ msgid "status.error.title"
 msgstr "Terjadi kesalahan"
 
 #. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.code"
+msgstr "Kirimi saya kode"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.description"
+msgstr "Tautan undangan berlaku 7 hari. Minta tautan baru, atau masuk dengan kode yang dikirim ke email Anda."
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.eyebrow"
+msgstr "Masuk"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.local"
+msgstr "Lanjutkan tanpa akun"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.otherEmail"
+msgstr "Gunakan email lain"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.title"
+msgstr "Tautan undangan ini telah kedaluwarsa"
+
+#. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Memuat halaman"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.noResults.eyebrow"
+msgstr "Tidak ada yang cocok"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
@@ -12622,8 +12762,59 @@ msgstr "Alamat ini tidak mengarah ke mana pun di MangaVerse."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.notFound.discover"
+msgstr "Buka Jelajahi"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.eyebrow"
+msgstr "Kesalahan 404"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.search"
+msgstr "Cari"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.searchLabel"
+msgstr "Cari di perpustakaan Anda"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.notFound.title"
 msgstr "Halaman tidak ditemukan"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.crash"
+msgstr "Maskot tema Anda, pusing, di samping panel yang roboh"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.empty"
+msgstr "Maskot tema Anda, senang, di samping rak buku kosong"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.error"
+msgstr "Maskot tema Anda, cemas, di samping panel yang retak"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.invite"
+msgstr "Hewan peliharaan tema Anda, khawatir, di samping amplop bertanda kedaluwarsa"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.noresults"
+msgstr "Maskot tema Anda dengan kaca pembesar di samping panel kosong"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.notfound"
+msgstr "Maskot tema Anda, penasaran, menatap halaman 404 yang sobek"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx

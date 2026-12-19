@@ -10,6 +10,7 @@ import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
 import { isNavActive, sidebarNavGroups, type NavItem } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
 import { navItemLabel } from './release-badge.js';
+import { SidebarConnectivity } from '../connectivity/ConnectivityChip.js';
 import { ThemeMenu, ThemeSwatch, WordmarkSeal, useThemeSummary } from './ThemeMenu.js';
 
 function ShortcutKeys({ shortcut }: { readonly shortcut: readonly string[] }) {
@@ -241,6 +242,7 @@ function LocalizedDesktopSidebar() {
             expanded ? 'w-full gap-0.5 pt-1' : 'items-center gap-1.5 pt-2',
           )}
         >
+          <SidebarConnectivity compact={!expanded} />
           {expanded ? (
             <>
               <ThemeMenu

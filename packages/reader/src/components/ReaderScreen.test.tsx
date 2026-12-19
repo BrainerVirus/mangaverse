@@ -344,6 +344,9 @@ describe('ReaderScreen offline state', () => {
     await act(async () => {});
 
     expect(container.querySelector('[data-testid="reader-offline-note"]')).toBeNull();
+    expect(container.querySelector('[data-testid="reader-offline-metadata"]')?.textContent).toBe(
+      'Downloaded · Offline',
+    );
 
     act(() => {
       root.unmount();

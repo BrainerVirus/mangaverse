@@ -1361,6 +1361,39 @@ msgid "command.toggleTheme"
 msgstr "Thema umschalten"
 
 #. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.backOnline"
+msgstr "Wieder online."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offline"
+msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offlineStatus"
+msgstr "Du bist offline. Deine Bibliothek und deine Downloads funktionieren weiterhin."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.sidebarOffline"
+msgstr "Offline · Bibliothek funktioniert"
+
+#. Chip while queued work runs after the connection returns, with the count.
+#. Chip while queued work runs after the connection returns, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncing"
+msgstr "{pending} werden synchronisiert…"
+
+#. Announced when the connection returns and queued work starts, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncingStatus"
+msgstr "Wieder online. {pending} Änderungen werden synchronisiert."
+
+#. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.clearFilter"
 msgstr "Sprachfilter löschen"
@@ -2525,6 +2558,18 @@ msgstr "Die lokale Bibliothek konnte nicht geöffnet werden. Versuchen Sie es er
 msgid "discover.loadFailed"
 msgstr "Der Feed in Entdecken konnte nicht geladen werden."
 
+#. Polite status while Discover loads, followed by the provider name.
+#. Polite status while Discover loads, followed by the provider name.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatus"
+msgstr "Entdecken wird von {providerName} geladen"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatusGeneric"
+msgstr "Entdecken wird geladen"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.loadMoreFailed"
@@ -2536,12 +2581,6 @@ msgstr "Konnte nicht mehr laden"
 msgid "discover.networkCause"
 msgstr "{summary} · Netzwerk: {networkCause}"
 
-#. Next-card control for one Discover section rail.
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.nextSection"
-msgstr "Weiter {sectionTitle}"
-
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.offline"
@@ -2549,14 +2588,23 @@ msgstr "Du bist offline"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.open"
-msgstr "Offen"
+msgid "discover.offline.body"
+msgstr "Gezeigt wird, was auf diesem Gerät gespeichert ist. Die Aktualisierung startet von selbst, sobald du wieder online bist."
 
-#. Previous-card control for one Discover section rail.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.previousSection"
-msgstr "Vorherige {sectionTitle}"
+msgid "discover.offline.openLibrary"
+msgstr "Bibliothek öffnen"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.offline.title"
+msgstr "Entdecken braucht eine Verbindung"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.open"
+msgstr "Offen"
 
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
@@ -9926,6 +9974,11 @@ msgstr "und"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.offline.downloaded"
+msgstr "Heruntergeladen · Offline"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.offline.pageMany"
 msgstr "Offline: Seiten {list} werden nicht lokal gespeichert."
 
@@ -11247,6 +11300,11 @@ msgstr "Sortierfilter entfernen {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.clear"
+msgstr "Suche löschen"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.clearAll"
 msgstr "Alles löschen"
 
@@ -11270,6 +11328,11 @@ msgstr "Gespeicherte Suche löschen {0}"
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
 msgstr "Durchsuchen Sie Ihre Bibliothek und Ihre aktivierten Anbieter."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.didYouMean"
+msgstr "Meintest du"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -12540,10 +12603,26 @@ msgstr "Kein Anbieter installiert"
 msgid "state.empty.noResults.description"
 msgstr "Versuchen Sie, Ihre Suche anzupassen oder nach anderen Inhalten zu suchen."
 
+#. Empty search heading with the typed query.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.queryTitle"
+msgstr "Keine Treffer für „{queryText}“"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.spelling"
+msgstr "Prüfe die Schreibweise oder versuche eine andere Suche."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"
 msgstr "Keine Ergebnisse gefunden"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.widen"
+msgstr "Prüfe die Schreibweise oder erweitere die Suche auf alle Quellen."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12584,6 +12663,7 @@ msgstr "Konnte nicht kopiert werden"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
@@ -12601,6 +12681,31 @@ msgstr "Zurück zur Bibliothek"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.crash.eyebrow"
+msgstr "App-Fehler"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.details"
+msgstr "Technische Details"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.empty.eyebrow"
+msgstr "Noch nichts hier"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.empty.restore"
+msgstr "Backup wiederherstellen"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.error.eyebrow"
+msgstr "Seitenfehler"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.error.fallback"
 msgstr "Diese Seite konnte nicht angezeigt werden. Versuchen Sie es erneut."
 
@@ -12610,10 +12715,45 @@ msgid "status.error.title"
 msgstr "Etwas ist schief gelaufen"
 
 #. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.code"
+msgstr "Code per E-Mail senden"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.description"
+msgstr "Einladungslinks sind 7 Tage gültig. Fordere einen neuen an oder melde dich mit einem Code per E-Mail an."
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.eyebrow"
+msgstr "Anmeldung"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.local"
+msgstr "Ohne Konto fortfahren"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.otherEmail"
+msgstr "Andere E-Mail verwenden"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.title"
+msgstr "Dieser Einladungslink ist abgelaufen"
+
+#. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
 #: app/router.tsx
 msgid "status.loadingPage"
 msgstr "Seite wird geladen"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.noResults.eyebrow"
+msgstr "Keine Treffer"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
@@ -12622,8 +12762,59 @@ msgstr "Diese Adresse führt nirgendwo in MangaVerse hin."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.notFound.discover"
+msgstr "Zu Entdecken"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.eyebrow"
+msgstr "Fehler 404"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.search"
+msgstr "Suchen"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.searchLabel"
+msgstr "In deiner Bibliothek suchen"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.notFound.title"
 msgstr "Seite nicht gefunden"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.crash"
+msgstr "Das Maskottchen deines Themas, benommen, neben umgestürzten Panels"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.empty"
+msgstr "Das Maskottchen deines Themas, zufrieden, neben einem leeren Bücherregal"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.error"
+msgstr "Das Maskottchen deines Themas, besorgt, neben einem gesprungenen Panel"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.invite"
+msgstr "Das Haustier deines Themes, besorgt, neben einem als abgelaufen gestempelten Umschlag"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.noresults"
+msgstr "Das Maskottchen deines Themas mit einer Lupe neben einem leeren Panel"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPage.tsx
+msgid "status.pet.notfound"
+msgstr "Das Maskottchen deines Themas, neugierig, vor einer zerrissenen 404-Seite"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx

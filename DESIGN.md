@@ -410,6 +410,59 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   errors. Use progressive disclosure in settings, identify inherited versus per-title
   settings and separate dangerous resets from ordinary controls.
 
+### 7.4.1. Status pages, offline and Discover loading
+
+- **Status pages (Sumi & the Theme Pets):** a status page is `StatusPage` (`@app/design-system`),
+  never a hand-built centered column: art slot (the active theme's `ThemePet` at 280/340/380px),
+  code eyebrow, one heading (h1; `headingLevel={2}` + `size="compact"` for an empty state inside a
+  page that has its own header), the plain-words reason, recovery actions (primary, secondary; full
+  width with 44px targets under 600px, a centred row above), an optional quiet tertiary link and
+  optional technical details. The app wraps it as `ThemedStatusPage` (`scene`: `error`, `crash`,
+  `notfound`, `empty`, `noresults`, `invite`) so the pet follows the root `data-pet` attribute
+  (theme or the Appearance override) and also renders on the root crash page, which has no
+  providers.
+  - Route error (500): inside the shell, polite live region, no `role="alert"`; the h1 takes focus
+    once. Retry reloads the loaders first and then clears the boundary; Back to library.
+  - Root crash: chromeless, `role="alert"`, hard reload for Retry and Back to library (the shell and
+    providers are gone, so only a fresh document recovers). Details show the error type and path,
+    never the thrown text.
+  - 404: inside the shell; library search field, Back to library, Go to Discover.
+  - Empty library and no results: the calm pet (decorative, no live region), actions that lead
+    outward; the first-run library offers Browse providers, Go to Discover and Restore a backup.
+  - No search results: heading names the typed query ("No matches for “…”"), the reason checks
+    spelling or widens to every source when filtered, a "Did you mean" chip offers a near recent
+    search when one exists, Search all sources / Reset filters widens scope and Clear search is
+    the quiet second path (provider-scoped and filtered library emptiness keep their reset action).
+  - Expired invite: the public web entry at `/?invite=expired` is chromeless (wordmark only, no
+    app shell or navigation), wears the worried `invite` pet at full status-page size, and offers
+    Email me a code (primary), Use a different email (secondary) and Continue without an account
+    (quiet tertiary to `/onboarding`).
+  - The pet is never required to understand or act, motion is Peek & Blink (transform and opacity
+    only), static under reduced motion, paused offscreen (`data-paused`, set by an
+    `IntersectionObserver` attached through the ref, no effect).
+- **Offline is never a page.** Local surfaces (Library, Reader with downloaded chapters, Settings,
+  Backup) never block or change layout offline. The only global cue is a quiet "Offline" chip
+  beside the page title (`PageHeaderAccessoryProvider`, so it shares the title's own flex line) and
+  a line in the sidebar footer; a single polite `role="status"` region announces what still works.
+  Connectivity is debounced (~3s, so a flapping network shows nothing); a return with queued work
+  (queries paused behind the connection) shows "Syncing N…" briefly, then the cue disappears and the
+  queued work runs by itself; a return with nothing queued is confirmed once, quietly. Messages
+  appear only where a network action fails (Discover: cached content stays, one in-place note,
+  Open library), at most one connectivity message on screen. Motion is 140ms opacity + 8px
+  translate (`--transition-duration-quick`), instant under reduced motion. A fully saved chapter
+  read offline names its state in the reader chrome metadata ("Downloaded · Offline"); a partial
+  chapter keeps the missing-pages note. Never add an offline page, takeover or redirect.
+- **Discover loading is the real grid.** A section skeleton is the browse grid itself
+  (`BROWSE_PREVIEW_GRID_CLASSES`, the same tracks as loaded cards: 148px phone / 168px tablet and
+  desktop minimum, so 2 columns at 390, 3 at 834 and 6 at 1440; never shrink cards to force a
+  fourth column) filled with `MangaCardSkeleton` cards (the real card frame, 3:4 cover and the
+  title and source line boxes), clamped to exactly two rows so loading and loaded heights match.
+  Provider and section titles are real immediately (a still-loading section keeps its real
+  heading while its grid shows the loading cards); skeletons are `aria-hidden`; one polite
+  "Loading Discover from …" status per page, suppressed while the in-context offline note is the
+  page's live region; the pulse is opacity only (1.6s), static under reduced motion. Previews ask
+  for two rows at the widest column count (16 titles).
+
 ### 7.5. Redesign primitives, theme pets and cover glow
 
 - **Tabs** add `variant="line"`: a trackless `h-11` list (`gap-6`, bottom rule), `px-0 py-3`

@@ -225,15 +225,15 @@ describe('fetchProviderSectionPreview', () => {
     });
   });
 
-  it('fetches a six-cover preview on page one and reports ok', async () => {
+  it('fetches a two-row preview (16 covers) on page one and reports ok', async () => {
     const preview = await fetchProviderSectionPreview(db, 'fake', 'latest');
 
     expect(provider.browseLatest).toHaveBeenCalledWith(
       expect.objectContaining({ providerId: 'fake' }),
-      { page: 1, limit: 6 },
+      { page: 1, limit: 16 },
     );
     expect(preview).toMatchObject({ id: 'latest', title: 'Latest', status: 'ok' });
-    expect(preview.results).toHaveLength(6);
+    expect(preview.results).toHaveLength(16);
   });
 
   it('an empty browse result reports the empty status', async () => {

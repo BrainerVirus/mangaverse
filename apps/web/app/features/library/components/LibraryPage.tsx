@@ -76,6 +76,9 @@ export interface LibraryPageProps {
   /** Card overflow actions; omitted leaves them inert. */
   onCardAction?: (manga: MangaIdentity, action: string, entry?: LibraryEntry) => void;
   onBrowse?: () => void;
+  /** First-run empty library: the outward paths beside Browse providers. */
+  onGoDiscover?: () => void;
+  onRestoreBackup?: () => void;
   onRetry?: () => void;
   onOrganize?: (action: LibraryOrganizationAction) => Promise<void>;
   /** Hands the selection to the migration flow; grouped by reading provider. */
@@ -245,6 +248,8 @@ interface LibraryStatusProps {
   manualFiltersActive: boolean;
   activeShelfName: string | undefined;
   onBrowse?: (() => void) | undefined;
+  onGoDiscover?: (() => void) | undefined;
+  onRestoreBackup?: (() => void) | undefined;
   onRetry?: (() => void) | undefined;
   onClearFilters: () => void;
   onClearShelf?: (() => void) | undefined;
@@ -260,6 +265,8 @@ function LibraryStatus({
   manualFiltersActive,
   activeShelfName,
   onBrowse,
+  onGoDiscover,
+  onRestoreBackup,
   onRetry,
   onClearFilters,
   onClearShelf,
@@ -324,6 +331,22 @@ function LibraryStatus({
             action: {
               label: t({ id: 'discover.browseProviders', message: 'Browse providers' }),
               onClick: onBrowse,
+            },
+          })}
+      {...(onGoDiscover === undefined
+        ? {}
+        : {
+            secondaryAction: {
+              label: t({ id: 'status.notFound.discover', message: 'Go to Discover' }),
+              onClick: onGoDiscover,
+            },
+          })}
+      {...(onRestoreBackup === undefined
+        ? {}
+        : {
+            tertiaryAction: {
+              label: t({ id: 'status.empty.restore', message: 'Restore a backup' }),
+              onClick: onRestoreBackup,
             },
           })}
     />
@@ -717,6 +740,8 @@ function LocalizedLibraryPage({
   onOpenActivity,
   onCardAction,
   onBrowse,
+  onGoDiscover,
+  onRestoreBackup,
   onRetry,
   onOrganize,
   onMigrate = NOOP_MIGRATE,
@@ -826,6 +851,8 @@ function LocalizedLibraryPage({
             manualFiltersActive={manualFiltersActive}
             activeShelfName={activeShelf?.name}
             onBrowse={onBrowse}
+            onGoDiscover={onGoDiscover}
+            onRestoreBackup={onRestoreBackup}
             onRetry={onRetry}
             onClearFilters={() => handleFilterChange({})}
             onClearShelf={onClearShelf}

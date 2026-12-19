@@ -77,6 +77,8 @@ export interface ReaderOverlaysProps {
   readonly chapterTitle: string;
   readonly seriesTitle: string | undefined;
   readonly sourceName: string | undefined;
+  /** The open chapter is fully saved and the connection is offline. */
+  readonly offline?: boolean;
   readonly currentPage: number;
   readonly totalPages: number;
   readonly visible: boolean;
@@ -123,6 +125,7 @@ export function ReaderOverlays({
   chapterTitle,
   seriesTitle,
   sourceName,
+  offline = false,
   currentPage,
   totalPages,
   visible,
@@ -176,6 +179,7 @@ export function ReaderOverlays({
         chapterTitle={chapterTitle}
         seriesTitle={seriesTitle}
         {...(sourceName !== undefined ? { sourceName } : {})}
+        offline={offline}
         currentPage={currentPage}
         totalPages={totalPages}
         showPageNumber={settings.showPageNumber}
