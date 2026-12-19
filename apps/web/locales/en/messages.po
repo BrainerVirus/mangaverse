@@ -12715,6 +12715,26 @@ msgid "status.error.title"
 msgstr "Something went wrong"
 
 #. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "Hanko-kun, dizzy after a crash"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "Hanko-kun, a worried seal stamped 500"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "Hanko-kun stamped expired"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "Hanko-kun stamped 404, looking around"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.invite.code"
 msgstr "Email me a code"
@@ -12743,6 +12763,26 @@ msgstr "Use a different email"
 #: app/components/StatusPages.tsx
 msgid "status.invite.title"
 msgstr "This invite link has expired"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "Manga panels knocked loose from the page"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "A manga page whose middle panel has cracked"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "An envelope panel stamped expired"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "A manga page with one panel missing, marked 404"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12787,32 +12827,32 @@ msgid "status.notFound.title"
 msgstr "Page not found"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.crash"
 msgstr "Your theme's pet, dizzy, beside toppled panels"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.empty"
 msgstr "Your theme's pet, content, beside an empty bookshelf"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.error"
 msgstr "Your theme's pet, worried, beside a cracked panel"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.invite"
 msgstr "Your theme's pet, worried, beside an envelope stamped expired"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.noresults"
 msgstr "Your theme's pet with a magnifier beside a blank panel"
 
 #. js-lingui-explicit-id
-#: app/components/StatusPage.tsx
+#: app/lib/status-art-labels.ts
 msgid "status.pet.notfound"
 msgstr "Your theme's pet, curious, looking at a torn 404 page"
 
@@ -14630,6 +14670,66 @@ msgstr "Warning"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "Caution states."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "Animation"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "Gentle bobbing and blinking"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "Panels slide in, then the eyes blink"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "The seal lands with a squash"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "The artwork on error pages such as 404 and crash recovery. Empty states and setup always keep your theme pet."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "Preview of a 404 page. Motion stays still with reduced motion and pauses off screen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "Replay animation"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "A bold seal with a face over halftone"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "A broken manga page with a close-up eye panel"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "Illustration style"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "Your theme's pet acts out each page"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "Status pages"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts

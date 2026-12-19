@@ -1473,11 +1473,23 @@
     {
       "name": "theme-pet",
       "title": "Theme Pet",
-      "description": "Theme-aware inline-SVG pet family with moods and status/empty/onboarding scenes.",
+      "description": "Theme-aware inline-SVG pet family with moods and status/empty/onboarding scenes, plus the Broken Koma and Hanko-kun Seal error-page art and the three animation concepts.",
       "type": "registry:component",
       "files": [
         {
           "path": "packages/design-system/src/components/theme-pet.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/status-art-kit.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/status-art-koma.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/status-art-hanko.ts",
           "type": "registry:component"
         }
       ],

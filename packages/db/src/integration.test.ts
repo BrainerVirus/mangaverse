@@ -1067,6 +1067,70 @@ describe('theme settings and custom theme storage', () => {
     });
   });
 
+  it('persists the status style and animation, reads unknown values as unset and clears them with the row', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    await db.insert(themePreferences).values({ id: 'global', presetId: 'gekiga', dark: false });
+    expect(await getThemeSettings(db)).toEqual({ themeId: 'gekiga', dark: false });
+
+    await upsertThemeSettings(db, {
+      themeId: 'gekiga',
+      dark: false,
+      statusStyle: 'broken-koma',
+      statusAnimation: 'stamp-impact',
+    });
+    expect(await getThemeSettings(db)).toEqual({
+      themeId: 'gekiga',
+      dark: false,
+      statusStyle: 'broken-koma',
+      statusAnimation: 'stamp-impact',
+    });
+
+    raw.run("UPDATE theme_preferences SET status_style = 'neon', status_animation = 'wobble'");
+    expect(await getThemeSettings(db)).toEqual({ themeId: 'gekiga', dark: false });
+
+    await upsertThemeSettings(db, { themeId: 'gekiga', dark: false });
+    expect(await getThemeSettings(db)).toEqual({ themeId: 'gekiga', dark: false });
+  });
+
+  it('round-trips the status style and animation through export and restore, and an old backup restores to the defaults', async () => {
+    const { db: sourceDb } = await createSqlJsHarness();
+    await upsertThemeSettings(sourceDb, {
+      themeId: 'mecha-draft',
+      dark: true,
+      statusStyle: 'hanko-kun',
+      statusAnimation: 'panel-slide',
+    });
+    const doc = await exportBackupDocumentV1(sourceDb, {
+      createdAt: new Date().toISOString(),
+      appVersion: '0.0.0-test',
+    });
+    expect(doc.themeSettings).toEqual({
+      themeId: 'mecha-draft',
+      dark: true,
+      statusStyle: 'hanko-kun',
+      statusAnimation: 'panel-slide',
+    });
+    expect(validateBackupDocument(doc).ok).toBe(true);
+
+    const { db: targetDb } = await createSqlJsHarness();
+    expect((await applyBackupRestore(targetDb, doc)).ok).toBe(true);
+    expect(await getThemeSettings(targetDb)).toEqual(doc.themeSettings);
+
+    // A backup written before the status options (or with unknown values) restores clean.
+    const oldDoc = {
+      ...doc,
+      themeSettings: {
+        themeId: 'mecha-draft',
+        dark: true,
+        statusStyle: 'retro',
+        statusAnimation: 3,
+      },
+    };
+    expect(validateBackupDocument(oldDoc).ok).toBe(true);
+    expect((await applyBackupRestore(targetDb, oldDoc)).ok).toBe(true);
+    expect(await getThemeSettings(targetDb)).toEqual({ themeId: 'mecha-draft', dark: true });
+  });
+
   it('reports that a backup without themes removes local custom themes', async () => {
     const { db } = await createSqlJsHarness();
     expect((await upsertThemeDefinition(db, CUSTOM_THEME)).ok).toBe(true);

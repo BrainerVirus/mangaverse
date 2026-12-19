@@ -107,6 +107,36 @@ describe('status pages', () => {
     consoleError.mockRestore();
   });
 
+  it('Given a chosen status style and animation, When the root fails outside every provider, Then the crash page wears them', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    document.documentElement.dataset.statusStyle = 'hanko-kun';
+    document.documentElement.dataset.statusAnimation = 'stamp-impact';
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRootRoute({
+      component: () => {
+        throw new Error(SECRET);
+      },
+      errorComponent: RootErrorPage,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([]),
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    await act(async () => {
+      createRoot(host).render(<RouterProvider router={router as never} />);
+      await router.load();
+    });
+
+    const art = document.querySelector('svg[data-slot="theme-pet"]');
+    expect(art?.getAttribute('data-scene')).toBe('crash');
+    expect(art?.getAttribute('data-art')).toBe('hanko-kun');
+    expect(art?.getAttribute('data-anim')).toBe('stamp-impact');
+    expect(art?.getAttribute('aria-label')).toBe('Hanko-kun, dizzy after a crash');
+    delete document.documentElement.dataset.statusStyle;
+    delete document.documentElement.dataset.statusAnimation;
+    consoleError.mockRestore();
+  });
+
   it('Given the root itself failed, When Retry or Back to library is used, Then a fresh document loads', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const reload = vi.fn<() => void>();

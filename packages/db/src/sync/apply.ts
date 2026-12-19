@@ -10,6 +10,8 @@ import {
   providerMappingKey,
   getDefaultAppSettings,
   isThemeAppearancePreference,
+  normalizeStatusAnimation,
+  normalizeStatusStyle,
   normalizeThemePetPreference,
   toMangaId,
   validateAppSettings,
@@ -706,11 +708,13 @@ function upsertThemePreference(db: AppDrizzleDb, payload: Payload): void {
   const rawAppearance = str(payload, 'appearance');
   const appearance = isThemeAppearancePreference(rawAppearance) ? rawAppearance : null;
   const pet = normalizeThemePetPreference(str(payload, 'pet')) ?? null;
+  const statusStyle = normalizeStatusStyle(str(payload, 'statusStyle')) ?? null;
+  const statusAnimation = normalizeStatusAnimation(str(payload, 'statusAnimation')) ?? null;
   db.insert(themePreferences)
-    .values({ id, presetId, dark, appearance, pet, updatedAt })
+    .values({ id, presetId, dark, appearance, pet, statusStyle, statusAnimation, updatedAt })
     .onConflictDoUpdate({
       target: themePreferences.id,
-      set: { presetId, dark, appearance, pet, updatedAt },
+      set: { presetId, dark, appearance, pet, statusStyle, statusAnimation, updatedAt },
     })
     .run();
 }

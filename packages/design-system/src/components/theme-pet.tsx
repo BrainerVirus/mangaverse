@@ -1,6 +1,14 @@
 import * as React from 'react';
 import { cn } from '../lib/cn.js';
-import { resolveThemePet, type ThemePetId } from '@app/shared';
+import {
+  resolveThemePet,
+  type StatusAnimation,
+  type StatusStyle,
+  type ThemePetId,
+} from '@app/shared';
+import { balloon, defs, drops, lines, sealS, stars } from './status-art-kit.js';
+import { HANKO_BODIES } from './status-art-hanko.js';
+import { KOMA_BODIES } from './status-art-koma.js';
 
 /**
  * Sumi & the Theme Pets (owner-approved redesign). One original inline-SVG pet per theme,
@@ -37,8 +45,31 @@ export interface ThemePetProps extends Omit<React.SVGAttributes<SVGSVGElement>, 
   label?: string;
   /** Decorative (onboarding): aria-hidden with no role. */
   decorative?: boolean;
-  /** Animation concept 1 (Peek & Blink); pass false for a static illustration. */
+  /** Animation switch; pass false for a static illustration. */
   animated?: boolean;
+  /**
+   * Illustration style. `theme-pets` (default) is the pet scenes; `broken-koma` and
+   * `hanko-kun` redraw only the error pages (error, crash, notfound, invite). Empty states,
+   * no results, onboarding and the standalone pet always keep the theme pet (brand rule).
+   */
+  artStyle?: StatusStyle;
+  /** Animation concept driving the role hooks: Peek & Blink (default), Panel Slide, Stamp Impact. */
+  animation?: StatusAnimation;
+}
+
+/** The scenes the alternate styles redraw: the error pages. Everything else is the pet. */
+const ALT_STYLE_SCENES = ['error', 'crash', 'notfound', 'invite'] as const;
+type AltStyleScene = (typeof ALT_STYLE_SCENES)[number];
+
+function isAltStyleScene(scene: ThemePetScene): scene is AltStyleScene {
+  return (ALT_STYLE_SCENES as readonly string[]).includes(scene);
+}
+
+/** The style the art really draws: alternates only apply to error scenes. */
+function resolveArtStyle(scene: ThemePetScene, artStyle: StatusStyle | undefined): StatusStyle {
+  return artStyle !== undefined && artStyle !== 'theme-pets' && isAltStyleScene(scene)
+    ? artStyle
+    : 'theme-pets';
 }
 
 type InternalMood = 'ok' | 'worried' | 'dizzy' | 'curious';
@@ -58,6 +89,23 @@ function toInternalMood(mood: ThemePetMood | undefined, scene: ThemePetScene): I
       return 'ok';
   }
 }
+
+const ALT_STYLE_LABELS: Readonly<
+  Record<Exclude<StatusStyle, 'theme-pets'>, Readonly<Record<AltStyleScene, string>>>
+> = {
+  'broken-koma': {
+    error: 'A manga page whose middle panel has cracked',
+    crash: 'Manga panels knocked loose from the page',
+    notfound: 'A manga page with one panel missing, marked 404',
+    invite: 'An envelope panel stamped expired',
+  },
+  'hanko-kun': {
+    error: 'Hanko-kun, a worried seal stamped 500',
+    crash: 'Hanko-kun, dizzy after a crash',
+    notfound: 'Hanko-kun stamped 404, looking around',
+    invite: 'Hanko-kun stamped expired',
+  },
+};
 
 const DEFAULT_MOOD: Readonly<Record<ThemePetScene, ThemePetMood>> = {
   pet: 'content',
@@ -81,98 +129,6 @@ const SCENE_LABELS: Readonly<Record<Exclude<ThemePetScene, 'pet'>, string>> = {
   welcome: "Your theme's pet saying hi",
   ready: "Your theme's pet stamping a finished seal",
 };
-
-function defs(u: string): string {
-  return `<defs><pattern id="tone${u}" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" class="f-ink" opacity=".28"/></pattern><pattern id="toneA${u}" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.6" class="f-acc" opacity=".55"/></pattern></defs>`;
-}
-
-/**
- * Clip a ray segment from an interior start to the scene viewBox edge. Burst lines keep the
- * book's clipped look without geometry escaping the art box into the page text around it.
- */
-function clipRayEnd(
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  width: number,
-  height: number,
-): readonly [number, number] {
-  const margin = 3;
-  const maxX = Math.max(margin, width - margin);
-  const maxY = Math.max(margin, height - margin);
-  let t = 1;
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  if (dx > 0 && x2 > maxX) t = Math.min(t, (maxX - x1) / dx);
-  if (dx < 0 && x2 < margin) t = Math.min(t, (margin - x1) / dx);
-  if (dy > 0 && y2 > maxY) t = Math.min(t, (maxY - y1) / dy);
-  if (dy < 0 && y2 < margin) t = Math.min(t, (margin - y1) / dy);
-  const clamped = Math.max(0, Math.min(1, t));
-  return [x1 + dx * clamped, y1 + dy * clamped];
-}
-
-function lines(
-  cx: number,
-  cy: number,
-  r1: number,
-  r2: number,
-  n = 18,
-  width = 320,
-  height = 240,
-): string {
-  const rays = Array.from({ length: n }, (_, i) => {
-    const a = (i / n) * Math.PI * 2 + 0.1;
-    const rr = r1 + ((i * 37) % 11);
-    const x1 = cx + Math.cos(a) * rr;
-    const y1 = cy + Math.sin(a) * rr;
-    const [x2, y2] = clipRayEnd(
-      x1,
-      y1,
-      cx + Math.cos(a) * r2,
-      cy + Math.sin(a) * r2,
-      width,
-      height,
-    );
-    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="s-ink" stroke-width="${i % 3 ? 1.5 : 2.5}" stroke-linecap="round" opacity=".5"/>`;
-  }).join('');
-  return `<g class="il-lines">${rays}</g>`;
-}
-
-function balloon(
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  text: string,
-  tx = 0,
-  ty = 1,
-  size = 22,
-): string {
-  return `<g class="il-balloon"><ellipse cx="${x}" cy="${y}" rx="${w / 2}" ry="${h / 2}" class="f-paper s-ink" stroke-width="3"/><path d="M${x + tx * 6 - 8} ${y + h / 2 - 4} L${x + tx * 18} ${y + h / 2 + 16 * ty} L${x + tx * 6 + 6} ${y + h / 2 - 3}" class="f-paper s-ink" stroke-width="3" stroke-linejoin="round"/><rect x="${x + tx * 6 - 10}" y="${y + h / 2 - 7}" width="18" height="6" class="f-paper"/><text x="${x}" y="${y + size * 0.36}" text-anchor="middle" class="f-ink sfx" font-size="${size}">${text}</text></g>`;
-}
-
-function sealS(x: number, y: number, s: number, text: string, rot = -8, fs = 0.42): string {
-  return `<g class="il-stamp"><g transform="translate(${x} ${y}) rotate(${rot})"><rect x="${-s / 2}" y="${-s / 2}" width="${s}" height="${s}" rx="${s * 0.2}" class="f-acc s-edge" stroke-width="3"/><rect x="${-s / 2 + 5}" y="${-s / 2 + 5}" width="${s - 10}" height="${s - 10}" rx="${s * 0.14}" fill="none" class="s-onacc" stroke-width="1.6" opacity=".8"/><text y="${s * fs * 0.36}" text-anchor="middle" class="f-onacc sfx" font-size="${s * fs}">${text}</text></g></g>`;
-}
-
-function drops(pts: readonly (readonly [number, number, number])[]): string {
-  return pts
-    .map(
-      ([x, y, r], i) =>
-        `<circle class="il-drop ${i % 2 ? 'f-acc' : 'f-ink'}" style="--i:${i}" cx="${x}" cy="${y}" r="${r}"/>`,
-    )
-    .join('');
-}
-
-function stars(pts: readonly (readonly [number, number, number])[]): string {
-  return pts
-    .map(
-      ([x, y, r]) =>
-        `<path class="il-drop f-acc" style="--i:${r}" d="M${x} ${y - 7} l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 l5 -2z"/>`,
-    )
-    .join('');
-}
 
 function face(mood: InternalMood, scheme: 'ink' | 'paper', blush = true): string {
   const lightBody = scheme === 'paper';
@@ -277,7 +233,7 @@ function buildScene(scene: ThemePetScene, petId: ThemePetId, mood: InternalMood)
         viewBox: '0 0 320 240',
         body: `${lines(104, 140, 76, 150, 16)}
     <g class="il-panel" style="--d:0ms"><rect x="182" y="42" width="118" height="150" rx="4" class="f-paper s-ink" stroke-width="4"/><rect x="190" y="50" width="102" height="50" fill="TONE"/><path d="M244 42 l-10 32 l14 12 l-16 30 l12 14 l-8 28 l6 34" class="s-ink" stroke-width="3.5" fill="none" stroke-linejoin="round"/></g>
-    <g class="il-panel" style="--d:60ms"><text x="274" y="180" text-anchor="middle" class="f-ink sfx" font-size="17">PAKI!</text></g>
+    <g class="il-panel" style="--d:60ms"><text x="244" y="182" text-anchor="middle" class="f-ink sfx" font-size="17">PAKI!</text></g>
     ${pet()}${balloon(58, 40, 54, 38, '!?', 1, 1, 20)}${drops([
       [30, 206, 3.5],
       [162, 214, 3],
@@ -386,6 +342,8 @@ const ThemePet = React.forwardRef<SVGSVGElement, ThemePetProps>(
       label,
       decorative = false,
       animated = true,
+      artStyle,
+      animation = 'peek-blink',
       className,
       ...props
     },
@@ -395,13 +353,24 @@ const ThemePet = React.forwardRef<SVGSVGElement, ThemePetProps>(
     const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
     const petId = resolveThemePet(themeId, pet);
     const internalMood = toInternalMood(mood, scene);
-    const art = buildScene(scene, petId, internalMood);
+    const style = resolveArtStyle(scene, artStyle);
+    const art: SceneArt =
+      style === 'theme-pets' || !isAltStyleScene(scene)
+        ? buildScene(scene, petId, internalMood)
+        : {
+            viewBox: '0 0 320 240',
+            body: (style === 'broken-koma' ? KOMA_BODIES : HANKO_BODIES)[scene](),
+          };
     const content = `${defs(uid)}${art.body
       .replaceAll('TONE', `url(#tone${uid})`)
       .replaceAll('TACC', `url(#toneA${uid})`)}`;
     const sceneLabel =
       label ??
-      (scene === 'pet' ? `Your theme's pet, ${mood ?? DEFAULT_MOOD.pet}` : SCENE_LABELS[scene]);
+      (style !== 'theme-pets' && isAltStyleScene(scene)
+        ? ALT_STYLE_LABELS[style][scene]
+        : scene === 'pet'
+          ? `Your theme's pet, ${mood ?? DEFAULT_MOOD.pet}`
+          : SCENE_LABELS[scene]);
 
     // Offscreen pause: an IntersectionObserver is a browser external system, attached and
     // released by the ref itself so no effect is needed. It only flips `data-paused`.
@@ -424,11 +393,13 @@ const ThemePet = React.forwardRef<SVGSVGElement, ThemePetProps>(
       <svg
         ref={setRef}
         data-slot="theme-pet"
-        data-pet={petId}
+        data-art={style}
+        {...(style === 'theme-pets' ? { 'data-pet': petId } : {})}
         data-scene={scene}
         data-mood={mood ?? DEFAULT_MOOD[scene]}
         data-size={size}
         data-motion={animated ? 'play' : 'still'}
+        data-anim={animation}
         viewBox={art.viewBox}
         {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': sceneLabel })}
         className={cn('block h-auto max-w-full', className)}

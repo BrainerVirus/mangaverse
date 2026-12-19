@@ -17,6 +17,7 @@ import type { ReaderSettings } from './reader-settings.js';
 import type { ReleaseBaselineRecord, ReleaseEventRecord } from './release-events.js';
 import { createAppError, type AppError } from './result.js';
 import type { ThemeDefinition } from './theme-definition.js';
+import type { StatusAnimation, StatusStyle } from './status-style.js';
 import type { ThemeAppearancePreference, ThemePetPreference } from './theme-pet.js';
 
 export const BACKUP_SCHEMA_VERSION = 5 as const;
@@ -67,6 +68,10 @@ export interface ThemeSettings {
   readonly appearance?: ThemeAppearancePreference;
   /** Optional theme pet override; `auto` (the default) follows the active theme. */
   readonly pet?: ThemePetPreference;
+  /** Optional status-page illustration style (error pages only); omitted means Sumi & the Theme Pets. */
+  readonly statusStyle?: StatusStyle;
+  /** Optional status animation concept; omitted means Peek & Blink. */
+  readonly statusAnimation?: StatusAnimation;
 }
 
 export interface BackupReadingHistoryEntry {

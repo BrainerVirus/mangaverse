@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { validateBackupDocument } from './backup.js';
+import {
+  DEFAULT_STATUS_ANIMATION,
+  DEFAULT_STATUS_STYLE,
+  STATUS_ANIMATIONS,
+  STATUS_STYLES,
+  normalizeStatusAnimation,
+  normalizeStatusStyle,
+  resolveStatusAnimation,
+  resolveStatusStyle,
+} from './status-style.js';
 import { getDefaultReaderSettings } from './reader-settings.js';
 import {
   isThemePetId,
@@ -69,5 +79,70 @@ describe('ThemeSettings model extensions', () => {
     expect(normalizeThemePetPreference('auto')).toBe('auto');
     expect(normalizeThemePetPreference(undefined)).toBeUndefined();
     expect(normalizeThemePetPreference('nope')).toBe('auto');
+  });
+});
+
+describe('Status page style and animation settings', () => {
+  it('lists the three styles and three concepts, defaulting to the theme pets and Peek & Blink', () => {
+    expect(STATUS_STYLES).toEqual(['theme-pets', 'broken-koma', 'hanko-kun']);
+    expect(STATUS_ANIMATIONS).toEqual(['peek-blink', 'panel-slide', 'stamp-impact']);
+    expect(DEFAULT_STATUS_STYLE).toBe('theme-pets');
+    expect(DEFAULT_STATUS_ANIMATION).toBe('peek-blink');
+    expect(resolveStatusStyle(undefined)).toBe('theme-pets');
+    expect(resolveStatusAnimation(undefined)).toBe('peek-blink');
+    expect(resolveStatusStyle('hanko-kun')).toBe('hanko-kun');
+    expect(resolveStatusAnimation('stamp-impact')).toBe('stamp-impact');
+  });
+
+  it('reads absent, null and unknown values as unset', () => {
+    for (const value of [undefined, null, '', 'retro', 3, {}]) {
+      expect(normalizeStatusStyle(value)).toBeUndefined();
+      expect(normalizeStatusAnimation(value)).toBeUndefined();
+    }
+    expect(normalizeStatusStyle('broken-koma')).toBe('broken-koma');
+    expect(normalizeStatusAnimation('panel-slide')).toBe('panel-slide');
+  });
+
+  it('round-trips both choices through a backup and keeps old backups valid', () => {
+    const result = validateBackupDocument({
+      ...BASE,
+      themeSettings: {
+        themeId: 'gekiga',
+        dark: false,
+        statusStyle: 'broken-koma',
+        statusAnimation: 'stamp-impact',
+      },
+    });
+    if (!result.ok) throw new Error('expected a valid backup');
+    expect(result.value.themeSettings).toEqual({
+      themeId: 'gekiga',
+      dark: false,
+      statusStyle: 'broken-koma',
+      statusAnimation: 'stamp-impact',
+    });
+
+    const old = validateBackupDocument(BASE);
+    if (!old.ok) throw new Error('expected a valid backup');
+    expect(old.value.themeSettings).toEqual({ themeId: 'hanko-pop', dark: false });
+  });
+
+  it('drops unknown values independently without discarding a valid sibling', () => {
+    const result = validateBackupDocument({
+      ...BASE,
+      themeSettings: {
+        themeId: 'gekiga',
+        dark: false,
+        statusStyle: 'neon',
+        statusAnimation: 'panel-slide',
+        pet: 'momo',
+      },
+    });
+    if (!result.ok) throw new Error('expected a valid backup');
+    expect(result.value.themeSettings).toEqual({
+      themeId: 'gekiga',
+      dark: false,
+      pet: 'momo',
+      statusAnimation: 'panel-slide',
+    });
   });
 });

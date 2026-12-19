@@ -26,6 +26,10 @@ export const themePreferences = sqliteTable('theme_preferences', {
   appearance: text('appearance'),
   /** `auto` or a theme pet id; null (or an unknown value) follows the active theme. */
   pet: text('pet'),
+  /** `theme-pets` | `broken-koma` | `hanko-kun`; null (or unknown) is Sumi & the Theme Pets. */
+  statusStyle: text('status_style'),
+  /** `peek-blink` | `panel-slide` | `stamp-impact`; null (or unknown) is Peek & Blink. */
+  statusAnimation: text('status_animation'),
   updatedAt: text('updated_at'),
 });
 
