@@ -4,8 +4,10 @@ Status: **live in production** at <https://mangaverse-web.vercel.app> (project `
 Vercel Hobby, created 2026-12-19 under the owner's team). The project is linked to
 `BrainerVirus/mangaverse` through Vercel's Git integration: pushes to `main` build Production and
 pull requests build Preview deployments. The owner approved the web deployment on 2026-12-19.
-Custom domain, a Resend sender change and the Cloudflare gateway (`GATEWAY_URL`, currently unset)
-remain later owner-gated steps. Cloudflare Pages
+The Cloudflare gateway Worker is deployed at <https://mangaverse-gateway.cpincetti.workers.dev> and
+`GATEWAY_URL` is set on the project; its `GATEWAY_ORIGIN` allowlist is the production origin, so
+previews or a future custom domain need that secret updated too. Custom domain and a Resend sender
+change remain later owner-gated steps. Cloudflare Pages
 (`apps/web/wrangler.jsonc`, `pnpm --filter @app/web run build:web-static`) remains a working alternative.
 
 ## What is hosted
@@ -52,8 +54,8 @@ environment was configured, then the first Production deployment from `main`).
 
 Set for **Preview**, **Production** and **Development** (configured 2026-12-19 for the three values
 below). They are public, build-time values: Vite inlines them into the shell and the broker reads
-the first two at runtime. They are **not** `VITE_`-prefixed. `GATEWAY_URL` is not set yet, so web
-provider calls stay off until the gateway Worker is deployed and the variable is added.
+the first two at runtime. They are **not** `VITE_`-prefixed. `GATEWAY_URL` is set to `https://mangaverse-gateway.cpincetti.workers.dev` for all three
+targets; the Worker's `GATEWAY_ORIGIN` is `https://mangaverse-web.vercel.app`.
 
 | Name                 | Required | Meaning                                                                     |
 | -------------------- | -------- | --------------------------------------------------------------------------- |
@@ -155,7 +157,9 @@ email currently sends from `noreply@cristhoferpincetti.dev` through Resend. For 
 4. **Verified on Production 2026-12-19:** `/` and `/library` return the shell with the CSP/HSTS headers,
    `/assets/missing.js` is a real 404, `/_serverFn/x` returns the no-store 404, and `/api/auth/*` executes
    (403 without the same-origin CSRF request, 400 on a malformed body, `session-expired` on refresh without
-   a cookie). `GATEWAY_URL` is unset, so web provider fetches wait for the gateway Worker.
+   a cookie). `GATEWAY_URL` points at the deployed gateway Worker; `/registry/mangadex/1` returns the
+   MangaDex policy and a signed-in `/fetch` returns MangaDex results.
 5. **Done 2026-12-19:** first Production deployment approved and live at `https://mangaverse-web.vercel.app`.
-6. **Later, still owner-gated:** custom domain, Resend sender for a new domain, and deploying/configuring the
-   gateway Worker plus `GATEWAY_URL`.
+6. **Done 2026-12-19:** gateway Worker redeployed with the current policy and `GATEWAY_ORIGIN` set to the
+   production origin; `GATEWAY_URL` set on Vercel. Verified live with a signed-in fetch.
+7. **Later, still owner-gated:** custom domain and a Resend sender for a new domain.

@@ -12,9 +12,9 @@ tracked on [GitHub](https://github.com/BrainerVirus/mangaverse/milestones) under
 | 5   | Reader                | 7       | Page turns under 50ms and three-level settings               | Milestones 2 and 4            |
 | 6   | Sync                  | 8       | Library and settings across devices                          | Milestone 2; Supabase project |
 | 7   | Design                | 9       | Full redesign landed across the app; design QA pass complete | Owner-gated: 1.0.0            |
-| 8   | Web                   | 10      | Invite-only website with gateway and offline PWA             | Gateway test; legal advice    |
+| 8   | Web                   | 10      | Invite-only website with gateway and offline PWA             | Legal advice; public launch   |
 
-Milestones 3 and 4 can run in parallel. Milestone 7's redesign landed on 2026-12-19; further polish continues toward 1.0.0.
+Milestones 3 and 4 can run in parallel. Milestone 7's redesign landed on 2026-12-19; further polish continues toward 1.0.0. The served web app and invite-only gateway are live (2026-12-19); offline PWA polish, public launch and legal review remain.
 Milestone 5's current delivery order and exit proofs are in
 [reader-first-plan.md](reader-first-plan.md); it defers to this table for every other milestone.
 

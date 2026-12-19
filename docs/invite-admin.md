@@ -8,6 +8,14 @@ browser-side service-role call.
 
 ## Surfaces
 
+### Hosted Vercel deployment
+
+On the hosted Vercel site only the CLI path is available: the static Vercel project does not mount
+the Nitro `/api/invite-admin` endpoint and never holds the Supabase service-role key. Run the CLI
+from the owner's machine with `--hosted` (credentials from the gitignored `.env.local`). The owner
+account's auth user id can be set as `INVITE_ADMIN_OWNER_USER_ID` for local/Nitro runs and the
+self-protection check.
+
 ### CLI: `scripts/sync/manage-invites.mjs`
 
 ```sh
