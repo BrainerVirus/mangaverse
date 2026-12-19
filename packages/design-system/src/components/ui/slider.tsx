@@ -43,6 +43,8 @@ interface SliderProps {
   readonly valueText?: string | undefined;
   /** `stage` reads the value in the reader stage ink, for the stage sheet (§7.6). */
   readonly valueTone?: 'default' | 'glass' | 'stage';
+  /** Hides the label and value row visually (the caller shows them elsewhere); both still name the slider. */
+  readonly hideLabel?: boolean;
   /** `stage` paints the track, fill and thumb from the reader stage tokens (§7.6). */
   readonly tone?: 'default' | 'stage';
   readonly onValueChange?: (value: number) => void;
@@ -56,7 +58,9 @@ function SliderLabelRow({
   valueText,
   format,
   valueTone,
+  hidden,
 }: {
+  readonly hidden: boolean;
   readonly label: string;
   readonly accessibleLabel: string;
   readonly valueText: string | undefined;
@@ -64,7 +68,7 @@ function SliderLabelRow({
   readonly valueTone: 'default' | 'glass' | 'stage';
 }) {
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className={cn('flex items-center justify-between gap-4', hidden && 'sr-only')}>
       <FieldLabel className="type-label data-[disabled]:cursor-not-allowed data-[disabled]:opacity-70">
         {accessibleLabel === label ? (
           label
@@ -160,6 +164,7 @@ export function Slider({
   format,
   valueText,
   valueTone = 'default',
+  hideLabel = false,
   tone = 'default',
   onValueChange,
   onValueCommit,
@@ -201,6 +206,7 @@ export function Slider({
           valueText={valueText}
           format={format}
           valueTone={valueTone}
+          hidden={hideLabel}
         />
         <SliderControl className="flex min-h-6 cursor-pointer items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50">
           <SliderTrack className={cn('slider-track', tone === 'stage' && 'slider-track-stage')}>

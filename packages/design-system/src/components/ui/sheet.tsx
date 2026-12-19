@@ -282,13 +282,13 @@ const sideGlassRadii = {
   right: 'rounded-l-glass rounded-r-none',
 } as const;
 
-/** §7.6 — the reader side sheet is inset with a full glass radius; the phone bottom sheet is
- * top-rounded. */
+/** §7.6 — the reader side sheet is inset with a fixed 20px radius; the phone bottom sheet is
+ * rounded 22px at the top. Fixed stage tokens, never the theme's `--radius-glass`. */
 const readerGlassRadii = {
-  top: 'rounded-b-glass rounded-t-none',
-  bottom: 'rounded-t-glass rounded-b-none',
-  left: 'rounded-r-glass rounded-l-none',
-  right: 'rounded-glass',
+  top: 'rounded-b-stage-sheet rounded-t-none',
+  bottom: 'rounded-t-stage-sheet-top rounded-b-none',
+  left: 'rounded-r-stage-sheet rounded-l-none',
+  right: 'rounded-stage-sheet',
 } as const;
 
 /**
@@ -344,6 +344,26 @@ interface SheetContentProps extends Omit<
 /** Whether the sheet panel paints the reader stage tier (§7.6). */
 const SheetReaderContext = React.createContext(false);
 
+/**
+ * The reader sheet's close button, 44px, placed by the caller inside the header's title row (a
+ * flex row, so it never floats over the title or the grab handle). Closes the sheet.
+ */
+function SheetClose({ label = 'Close', className }: { label?: string; className?: string }) {
+  return (
+    <BehaviorSheetClose
+      aria-label={label}
+      className={cn(
+        buttonVariants.ghost,
+        buttonSizes.icon,
+        'size-11 shrink-0 text-stage-foreground hover:bg-stage-tile hover:text-stage-foreground focus-visible:ring-stage-foreground focus-visible:ring-offset-black/90',
+        className,
+      )}
+    >
+      <X />
+    </BehaviorSheetClose>
+  );
+}
+
 const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
   // react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- one sheet panel supports scroll/fixed layout, stage/glass/default surfaces and the close button; the branch count is presentational, not logic to split.
   (
@@ -390,21 +410,34 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
           {...(onCloseAutoFocus !== undefined ? { onCloseAutoFocus } : {})}
           {...(onEscapeKeyDown !== undefined ? { onEscapeKeyDown } : {})}
         >
-          {surface !== 'default' ? (
+          {surface === 'reader' ? (
+            <div
+              data-sheet-surface="reader"
+              data-glass-tier="stage"
+              data-glass-tone="reader"
+              className={cn(
+                'stage-sheet-fill flex w-full shrink-0 flex-col text-stage-foreground',
+                fixed ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-full',
+                readerEdge,
+                readerGlassRadii[side],
+              )}
+            >
+              <SheetReaderContext value>{children}</SheetReaderContext>
+              <div aria-hidden="true" className="safe-area-bottom" />
+            </div>
+          ) : surface === 'glass' ? (
             <GlassPanel
-              level={surface === 'reader' ? 'stage' : 'thick'}
-              {...(surface === 'reader' ? { tone: 'reader' as const } : {})}
+              level="thick"
               padding="md"
               edge={false}
               className={cn(
                 'w-full shrink-0',
                 fixed ? 'flex min-h-0 flex-1 flex-col' : 'min-h-full',
-                surface === 'reader' ? readerEdge : sideEdges[side],
-                surface === 'reader' ? readerGlassRadii[side] : 'rounded-none',
-                surface === 'reader' && 'text-stage-foreground',
+                sideEdges[side],
+                'rounded-none',
               )}
             >
-              <SheetReaderContext value={surface === 'reader'}>{children}</SheetReaderContext>
+              <SheetReaderContext value={false}>{children}</SheetReaderContext>
               <div aria-hidden="true" className="safe-area-bottom" />
             </GlassPanel>
           ) : (
@@ -424,21 +457,21 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
               <div aria-hidden="true" className="safe-area-bottom -mt-4" />
             </GlassPanel>
           )}
-          <div className="sticky top-0 z-10 order-first h-0 w-full shrink-0">
-            <BehaviorSheetClose
-              className={cn(
-                buttonVariants.ghost,
-                buttonSizes.icon,
-                'absolute top-4 right-4 text-muted-foreground',
-                surface === 'glass' && 'text-foreground',
-                surface === 'reader' &&
-                  'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground',
-              )}
-              aria-label={closeLabel}
-            >
-              <X />
-            </BehaviorSheetClose>
-          </div>
+          {surface === 'reader' ? null : (
+            <div className="sticky top-0 z-10 order-first h-0 w-full shrink-0">
+              <BehaviorSheetClose
+                className={cn(
+                  buttonVariants.ghost,
+                  buttonSizes.icon,
+                  'absolute top-4 right-4 text-muted-foreground',
+                  surface === 'glass' && 'text-foreground',
+                )}
+                aria-label={closeLabel}
+              >
+                <X />
+              </BehaviorSheetClose>
+            </div>
+          )}
         </BehaviorSheetPopup>
       </>
     );
@@ -452,18 +485,24 @@ interface SheetHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const SheetHeader = React.forwardRef<HTMLDivElement, SheetHeaderProps>(
-  ({ className, sticky = false, ...props }, ref) => (
-    <div
-      ref={ref}
-      data-slot="sheet-header"
-      className={cn(
-        'flex shrink-0 flex-col gap-1.5 pr-14',
-        sticky && 'sticky top-0 z-10 bg-glass-thick',
-        className,
-      )}
-      {...props}
-    />
-  ),
+  ({ className, sticky = false, ...props }, ref) => {
+    const reader = React.use(SheetReaderContext);
+    return (
+      <div
+        ref={ref}
+        data-slot="sheet-header"
+        className={cn(
+          'flex shrink-0 flex-col gap-1.5',
+          // The reader's close button sits in the title row, so the header reserves no gutter; its
+          // 20px inset and full-bleed hairline are the stage sheet's own (§7.6).
+          reader ? 'gap-2 border-b border-stage-foreground/10 px-5 pt-2 pb-3' : 'pr-14',
+          sticky && 'sticky top-0 z-10 bg-glass-thick',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 SheetHeader.displayName = 'SheetHeader';
 
@@ -472,17 +511,21 @@ SheetHeader.displayName = 'SheetHeader';
  * and scrolls on its own inside a `SheetContent layout="fixed"`.
  */
 const SheetBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      data-slot="sheet-body"
-      className={cn(
-        'min-h-0 flex-1 overflow-y-auto overscroll-contain px-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        className,
-      )}
-      {...props}
-    />
-  ),
+  ({ className, ...props }, ref) => {
+    const reader = React.use(SheetReaderContext);
+    return (
+      <div
+        ref={ref}
+        data-slot="sheet-body"
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          reader ? 'px-5' : 'px-0.5',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 SheetBody.displayName = 'SheetBody';
 
@@ -493,18 +536,25 @@ interface SheetFooterProps extends React.HTMLAttributes<HTMLDivElement> {
 
 /** The sheet actions: stacks with the primary action on top on phones, inline from `sm`. */
 const SheetFooter = React.forwardRef<HTMLDivElement, SheetFooterProps>(
-  ({ className, sticky = false, ...props }, ref) => (
-    <div
-      ref={ref}
-      data-slot="sheet-footer"
-      className={cn(
-        'flex shrink-0 flex-col-reverse gap-2 *:min-w-0 sm:flex-row sm:flex-wrap sm:justify-end',
-        sticky && 'sticky bottom-0 z-10 bg-glass-thick pt-2',
-        className,
-      )}
-      {...props}
-    />
-  ),
+  ({ className, sticky = false, ...props }, ref) => {
+    const reader = React.use(SheetReaderContext);
+    return (
+      <div
+        ref={ref}
+        data-slot="sheet-footer"
+        className={cn(
+          'flex shrink-0 gap-2 *:min-w-0',
+          // The reader footer is one row, reset left and Done right, between full-bleed hairlines.
+          reader
+            ? 'items-center justify-between border-t border-stage-foreground/10 px-5 py-3'
+            : 'flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end',
+          sticky && 'sticky bottom-0 z-10 bg-glass-thick pt-2',
+          className,
+        )}
+        {...props}
+      />
+    );
+  },
 );
 SheetFooter.displayName = 'SheetFooter';
 
@@ -531,8 +581,10 @@ const SheetDescription = React.forwardRef<
     <BehaviorSheetDescription
       ref={ref}
       className={cn(
-        'type-body',
-        reader ? 'text-stage-muted-foreground' : 'text-glass-muted-foreground',
+        // Two lines are always reserved, so a scope switch never resizes the header.
+        reader
+          ? 'type-meta line-clamp-2 min-h-9 text-stage-muted-foreground'
+          : 'type-body text-glass-muted-foreground',
         className,
       )}
       {...props}
@@ -541,4 +593,65 @@ const SheetDescription = React.forwardRef<
 });
 SheetDescription.displayName = 'SheetDescription';
 
-export { Sheet, SheetContent, SheetHeader, SheetBody, SheetFooter, SheetTitle, SheetDescription };
+/**
+ * One titled section of the reader sheet's body (§7.6): a stage hairline above every one but the
+ * first, 14px of air on both sides, a spaced-caps heading with an optional value (`aside`) on the
+ * same row. The heading names the section.
+ */
+function SheetSection({
+  title,
+  aside,
+  children,
+  className,
+}: {
+  title: string;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  const headingId = React.useId();
+  return (
+    <section
+      aria-labelledby={headingId}
+      className={cn(
+        'flex flex-col gap-2.5 border-t border-stage-foreground/10 py-3.5 first:border-t-0 first:pt-0',
+        className,
+      )}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 id={headingId} className="type-stage-heading text-stage-muted-foreground">
+          {title}
+        </h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A row or value label on the stage sheet (13/600, stage ink). */
+function SheetLabel({
+  as: Tag = 'p',
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLElement> & { as?: 'p' | 'span' }) {
+  return (
+    <Tag
+      className={cn('type-stage-label text-stage-foreground tabular-nums', className)}
+      {...props}
+    />
+  );
+}
+
+export {
+  Sheet,
+  SheetClose,
+  SheetSection,
+  SheetLabel,
+  SheetContent,
+  SheetHeader,
+  SheetBody,
+  SheetFooter,
+  SheetTitle,
+  SheetDescription,
+};

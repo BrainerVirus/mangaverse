@@ -26,10 +26,9 @@ describe('chromeShow', () => {
 
     expect(gsap.fromTo).toHaveBeenCalledWith(
       target,
-      { opacity: 0, y: -8 },
+      { opacity: 0 },
       expect.objectContaining({
         opacity: 1,
-        y: 0,
         duration: 0.14,
         ease: 'power1.out',
       }),
@@ -38,7 +37,7 @@ describe('chromeShow', () => {
 
   it('should snap to visible state when reduced motion is enabled', () => {
     chromeShow('.element', { reducedMotion: true });
-    expect(gsap.set).toHaveBeenCalledWith('.element', { autoAlpha: 1, y: 0 });
+    expect(gsap.set).toHaveBeenCalledWith('.element', { autoAlpha: 1 });
     expect(gsap.fromTo).not.toHaveBeenCalled();
   });
 });
@@ -56,7 +55,6 @@ describe('chromeHide', () => {
       target,
       expect.objectContaining({
         opacity: 0,
-        y: -8,
         duration: 0.09,
         ease: 'power2.out',
       }),
@@ -65,7 +63,7 @@ describe('chromeHide', () => {
 
   it('should snap to hidden state when reduced motion is enabled', () => {
     chromeHide('.element', { reducedMotion: true });
-    expect(gsap.set).toHaveBeenCalledWith('.element', { autoAlpha: 0, y: -8 });
+    expect(gsap.set).toHaveBeenCalledWith('.element', { autoAlpha: 0 });
     expect(gsap.to).not.toHaveBeenCalled();
   });
 });

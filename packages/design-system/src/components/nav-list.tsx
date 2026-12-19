@@ -75,7 +75,7 @@ export function NavRow({
           {icon}
         </span>
       ) : null}
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
+      <span className="flex min-w-0 flex-1 flex-col gap-1 text-start">
         <span className="type-label truncate group-data-current/nav-row:font-semibold">
           {title}
         </span>

@@ -17,6 +17,8 @@ interface KbdProps extends Omit<React.HTMLAttributes<HTMLElement>, 'children'> {
    * on stage glass (§7.6). The app shell never uses it.
    */
   tone?: 'default' | 'stage';
+  /** `lg` is the 24px keycap of a key-hint row on the stage sheet (§7.6). */
+  size?: 'default' | 'lg';
 }
 
 /**
@@ -25,14 +27,15 @@ interface KbdProps extends Omit<React.HTMLAttributes<HTMLElement>, 'children'> {
  * shortcuts lines up.
  */
 const Kbd = React.forwardRef<HTMLElement, KbdProps>(
-  ({ keys, className, children, tone = 'default', ...props }, ref) => {
+  ({ keys, className, children, tone = 'default', size = 'default', ...props }, ref) => {
     const apple = useApplePlatform();
     return (
       <kbd
         ref={ref}
         data-slot="kbd"
         className={cn(
-          'inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-0.5 rounded-control-sm border px-1.5 font-sans type-micro tabular-nums select-none',
+          'inline-flex shrink-0 items-center justify-center gap-0.5 border px-1.5 font-sans type-micro tabular-nums select-none',
+          size === 'lg' ? 'h-6 min-w-6.5 rounded-stage-key' : 'h-5 min-w-5 rounded-control-sm',
           tone === 'stage'
             ? 'border-glass-edge bg-glass-plate text-stage-foreground'
             : 'border-edge bg-surface text-foreground',
