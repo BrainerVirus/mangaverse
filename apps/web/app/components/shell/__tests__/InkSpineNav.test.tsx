@@ -244,6 +244,9 @@ describe('Ink Spine navigation', () => {
     );
     const collapse = screen.getByRole('button', { name: 'Collapse sidebar' });
     expect(collapse).toHaveAttribute('aria-expanded', 'true');
+    const keycap = collapse.querySelector('[data-slot="kbd"] [aria-hidden="true"]');
+    expect(keycap?.textContent).toMatch(/\\$/);
+    expect(keycap?.textContent).not.toMatch(/\\\\/);
     fireEvent.click(collapse);
     expect(useLayoutStore.getState().sidebarExpanded).toBe(false);
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute(

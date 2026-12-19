@@ -297,7 +297,7 @@ function LocalizedDesktopSidebar() {
                   {t({ id: 'nav.collapse', message: 'Collapse' })}
                 </span>
                 <span className="ms-auto flex shrink-0 items-center gap-1">
-                  <Kbd keys="mod+\\" />
+                  <Kbd keys={'mod+\\'} />
                 </span>
               </button>
             </>
@@ -337,7 +337,7 @@ function LocalizedDesktopSidebar() {
                 }
               />
               <Tooltip
-                content={tooltipContent(collapseLabel, undefined, <Kbd keys="mod+\\" />)}
+                content={tooltipContent(collapseLabel, undefined, <Kbd keys={'mod+\\'} />)}
                 side="right"
               >
                 <button
