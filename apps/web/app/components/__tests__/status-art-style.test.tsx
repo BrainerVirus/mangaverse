@@ -99,7 +99,7 @@ describe('status pages follow the Appearance status style and animation', () => 
     root.dataset.statusAnimation = 'stamp-impact';
     render(<EmptyState type="no-library" />);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Your library is empty' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2, name: 'Your shelf is empty' })).toBeVisible();
     expect(art()).toHaveAttribute('data-art', 'theme-pets');
     expect(art()).toHaveAttribute('data-pet', 'momo');
     expect(art()).toHaveAttribute('data-scene', 'empty');

@@ -126,7 +126,7 @@ test('Given a persisted profile, When the whole browser restarts, Then onboardin
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);

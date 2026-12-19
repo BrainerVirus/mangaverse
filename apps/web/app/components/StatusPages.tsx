@@ -1,10 +1,22 @@
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
-import { BookOpen, Compass, Mail, RefreshCw, Search, UserRound } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronRight,
+  Compass,
+  Copy,
+  Mail,
+  RefreshCw,
+  Search,
+  UserRound,
+} from 'lucide-react';
+import { useMemo } from 'react';
 import { Button, Input, buttonSizes, buttonVariants, cn } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
+import { accountGateRequired } from '../lib/account-gate.js';
 import { failureMessage } from '../lib/app-feedback.js';
+import { WordmarkSeal } from './shell/ThemeMenu.js';
 import { ThemedStatusPage } from './StatusPage.js';
 
 const ACTION_SIZE = buttonSizes.lg;
@@ -57,19 +69,45 @@ export function RootErrorPage(props: ErrorComponentProps) {
   );
 }
 
-/** Only the error's type and the page it happened on: the thrown text stays in the log. */
-function ErrorDetails({ error }: { readonly error: unknown }) {
-  const { t } = useLingui();
-  const kind = error instanceof Error && error.name !== '' ? error.name : 'Error';
-  const where = typeof globalThis.location === 'object' ? globalThis.location.pathname : '';
+/** The chromeless pages' wordmark: the seal and the name, as the shell and landing draw it. */
+function ChromelessWordmark({ className }: { readonly className?: string }) {
   return (
-    <details className="w-full max-w-prose border-t border-border pt-3 text-start">
-      <summary className="type-label flex min-h-11 cursor-pointer items-center text-foreground">
+    <p className={cn('flex items-center gap-2.5 text-foreground', className)}>
+      <WordmarkSeal />
+      {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
+      <span className="type-wordmark text-xl">MangaVerse</span>
+    </p>
+  );
+}
+
+/** A short reference for one failure, so a report and the log can be matched. */
+function useErrorReport(error: unknown) {
+  return useMemo(() => {
+    const kind = error instanceof Error && error.name !== '' ? error.name : 'Error';
+    const where = typeof globalThis.location === 'object' ? globalThis.location.pathname : '';
+    // A stable short reference from the error and page, so the same failure keeps one ID.
+    const seed = `${kind}|${where}|${error instanceof Error ? error.message : String(error)}`;
+    let hash = 0;
+    for (const char of seed) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+    const id = hash.toString(36).toUpperCase().padStart(6, '0').slice(0, 6);
+    return { kind, where, id, text: `${kind}${where === '' ? '' : ` · ${where}`} · ${id}` };
+  }, [error]);
+}
+
+/** Only the error's type and the page it happened on: the thrown text stays in the log. */
+function ErrorDetails({ report }: { readonly report: ReturnType<typeof useErrorReport> }) {
+  const { t } = useLingui();
+  return (
+    <details className="group mx-auto w-full max-w-prose border-t border-border pt-3 text-center">
+      <summary className="type-label mx-auto flex min-h-11 w-fit cursor-pointer list-none items-center justify-center gap-1.5 text-foreground [&::-webkit-details-marker]:hidden">
+        <ChevronRight
+          aria-hidden
+          className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none"
+        />
         {t({ id: 'status.details', message: 'Technical details' })}
       </summary>
-      <pre className="type-meta mt-2 rounded-control bg-muted p-3 font-mono break-words whitespace-pre-wrap text-foreground">
-        {kind}
-        {where === '' ? '' : ` · ${where}`}
+      <pre className="type-meta mt-2 rounded-control bg-muted p-3 text-start font-mono break-words whitespace-pre-wrap text-foreground">
+        {report.text}
       </pre>
     </details>
   );
@@ -82,6 +120,7 @@ function LocalizedRouteErrorPage({
 }: ErrorComponentProps & { readonly fatal?: boolean }) {
   const { t } = useLingui();
   const router = useRouter();
+  const report = useErrorReport(error);
   const page = (
     <ThemedStatusPage
       scene={fatal ? 'crash' : 'error'}
@@ -98,7 +137,7 @@ function LocalizedRouteErrorPage({
         error,
         t({
           id: 'status.error.fallback',
-          message: 'This page could not be shown. Try again.',
+          message: 'This page could not be shown. Your library is safe on this device; try again.',
         }),
       )}
       actions={
@@ -119,15 +158,25 @@ function LocalizedRouteErrorPage({
             {t({ id: 'state.error.retry', message: 'Retry' })}
           </Button>
           <BackToLibrary reloadDocument={fatal} />
+          <Button
+            size="lg"
+            variant="ghost"
+            onClick={() => {
+              void globalThis.navigator?.clipboard?.writeText(report.text);
+            }}
+          >
+            <Copy aria-hidden />
+            {t({ id: 'status.copyDetails', message: 'Copy error details' })} · {report.id}
+          </Button>
         </>
       }
-      details={<ErrorDetails error={error} />}
+      details={<ErrorDetails report={report} />}
     />
   );
   if (!fatal) return page;
   return (
     <div role="alert" className="min-h-dvh bg-background px-4 pt-6">
-      <p className="type-heading text-center text-foreground">MangaVerse</p>
+      <ChromelessWordmark className="justify-center" />
       {page}
     </div>
   );
@@ -217,8 +266,7 @@ function LocalizedInviteExpiredPage() {
   return (
     <main className="relative isolate flex min-h-dvh flex-col bg-background">
       <header className="flex items-center gap-3 px-4 py-4 sm:px-8">
-        {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
-        <span className="type-wordmark text-xl text-foreground">MangaVerse</span>
+        <ChromelessWordmark />
       </header>
       <div className="flex flex-1 flex-col items-center">
         <ThemedStatusPage
@@ -251,11 +299,15 @@ function LocalizedInviteExpiredPage() {
               </Link>
             </>
           }
-          tertiary={
-            <Link to="/onboarding" className={cn(buttonVariants.link, buttonSizes.default)}>
-              {t({ id: 'status.invite.local', message: 'Continue without an account' })}
-            </Link>
-          }
+          {...(accountGateRequired()
+            ? {}
+            : {
+                tertiary: (
+                  <Link to="/onboarding" className={cn(buttonVariants.link, buttonSizes.default)}>
+                    {t({ id: 'status.invite.local', message: 'Continue without an account' })}
+                  </Link>
+                ),
+              })}
         />
       </div>
     </main>

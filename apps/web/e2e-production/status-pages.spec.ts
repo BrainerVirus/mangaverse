@@ -337,7 +337,7 @@ for (const theme of THEMES) {
 
         // First-run empty library inside the shell (compact, decorative pet).
         await page.goto('/library');
-        await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+        await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
           timeout: 30_000,
         });
         await expectPetInside(

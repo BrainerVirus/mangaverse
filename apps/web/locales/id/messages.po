@@ -11859,7 +11859,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, gelap"
+msgstr "{theme} · Gelap"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11876,12 @@ msgstr "Buat tema kustom"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, terang"
+msgstr "Hanko Pop · Terang"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, terang"
+msgstr "{theme} · Terang"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12700,12 +12700,12 @@ msgstr "Tidak ada bab tersedia"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "Mulai dengan menambahkan manga ke perpustakaan dari penyedia."
+msgstr "Tambahkan judul dari Jelajahi atau Cari dan judul itu akan tinggal di sini, bisa dibaca offline."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "Perpustakaan kosong"
+msgstr "Rak Anda kosong"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12802,11 @@ msgstr "Kembali ke perpustakaan"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "Salin detail kesalahan"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "Kesalahan aplikasi"
 
@@ -12828,7 +12833,7 @@ msgstr "Kesalahan halaman"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "Halaman ini tidak dapat ditampilkan. Coba lagi."
+msgstr "Halaman ini tidak dapat ditampilkan. Pustaka Anda aman di perangkat ini; coba lagi."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

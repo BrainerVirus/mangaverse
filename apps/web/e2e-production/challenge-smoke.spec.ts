@@ -169,7 +169,7 @@ test('Given a fresh production profile, When onboarding finishes, Then the shell
 }, testInfo) => {
   await walkOnboarding(page);
   const host = await waitForSettledShell(page);
-  await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
     timeout: 30_000,
   });
   if (!/mobile/.test(testInfo.project.name)) {
@@ -219,7 +219,7 @@ test('Given a fresh production profile, When onboarding finishes, Then the shell
   // A second load must not replay setup or navigate on its own.
   await reloadDurable(page);
   await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
     timeout: 30_000,
   });
 });

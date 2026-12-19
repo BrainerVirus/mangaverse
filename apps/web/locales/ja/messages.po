@@ -11859,7 +11859,7 @@ msgstr "テーマ"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}、ダーク"
+msgstr "{theme} · ダーク"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11876,12 @@ msgstr "カスタムテーマを作成"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop、ライト"
+msgstr "Hanko Pop · ライト"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}、ライト"
+msgstr "{theme} · ライト"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12700,12 +12700,12 @@ msgstr "利用可能なチャプターがありません"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "プロバイダーから漫画をライブラリに追加して開始してください。"
+msgstr "「見つける」や検索からタイトルを追加すると、ここに並び、オフラインでも読めます。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "ライブラリは空です"
+msgstr "本棚は空です"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12802,11 @@ msgstr "ライブラリに戻る"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "エラーの詳細をコピー"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "アプリのエラー"
 
@@ -12828,7 +12833,7 @@ msgstr "ページのエラー"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "このページを表示できませんでした。もう一度お試しください。"
+msgstr "このページを表示できませんでした。ライブラリはこの端末で安全です。もう一度お試しください。"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

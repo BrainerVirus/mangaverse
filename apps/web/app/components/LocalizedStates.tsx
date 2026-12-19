@@ -50,10 +50,10 @@ const EMPTY_COPY: Readonly<
   >
 > = {
   'no-library': {
-    title: msg({ id: 'state.empty.noLibrary.title', message: 'Your library is empty' }),
+    title: msg({ id: 'state.empty.noLibrary.title', message: 'Your shelf is empty' }),
     description: msg({
       id: 'state.empty.noLibrary.description',
-      message: 'Start by adding manga to your library from a provider.',
+      message: "Add titles from Discover or Search and they'll live here, readable offline.",
     }),
   },
   'no-provider': {

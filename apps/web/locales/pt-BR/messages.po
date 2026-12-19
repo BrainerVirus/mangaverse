@@ -11859,7 +11859,7 @@ msgstr "Tema"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, escuro"
+msgstr "{theme} · Escuro"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11876,12 @@ msgstr "Crie temas personalizados"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, leve"
+msgstr "Hanko Pop · Claro"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, leve"
+msgstr "{theme} · Claro"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12700,12 +12700,12 @@ msgstr "Nenhum capítulo disponível"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "Comece adicionando mangá de um fornecedor à sua biblioteca."
+msgstr "Adicione títulos em Descobrir ou Buscar e eles ficarão aqui, legíveis offline."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "Sua biblioteca está vazia"
+msgstr "Sua estante está vazia"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12802,11 @@ msgstr "De volta à biblioteca"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "Copiar detalhes do erro"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "Erro do app"
 
@@ -12828,7 +12833,7 @@ msgstr "Erro na página"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "Esta página não pôde ser exibida. Tente novamente."
+msgstr "Não foi possível mostrar esta página. Sua biblioteca está segura neste dispositivo; tente novamente."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

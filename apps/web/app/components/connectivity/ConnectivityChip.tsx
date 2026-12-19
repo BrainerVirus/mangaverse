@@ -27,7 +27,7 @@ function LocalizedConnectivityChip() {
     <Badge
       as="span"
       size="meta"
-      variant="secondary"
+      variant="soft"
       aria-hidden="true"
       data-slot="connectivity-chip"
       data-status={status}

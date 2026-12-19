@@ -23,6 +23,7 @@ import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js'
 import { usePlatform } from '../providers/platform-provider.js';
 import { readerSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { SettingsIndexPage, formatReaderSetting, localizeSettingsNav } from '@/features/settings';
+import { getThemePreset, isThemePresetId } from '@/features/theme/presets.js';
 
 export const Route = createLazyFileRoute('/settings')({
   component: SettingsRoute,
@@ -77,12 +78,14 @@ function LocalizedSettingsRoute() {
     ...section,
     items: section.items.map((item) => {
       if (item.to === '/theme') {
-        const theme = themeSettings.themeId;
+        const theme = isThemePresetId(themeSettings.themeId)
+          ? getThemePreset(themeSettings.themeId).name
+          : themeSettings.themeId;
         return {
           ...item,
           value: themeSettings.dark
-            ? t({ id: 'settings.nav.themeDark', message: `${theme}, dark` })
-            : t({ id: 'settings.nav.themeLight', message: `${theme}, light` }),
+            ? t({ id: 'settings.nav.themeDark', message: `${theme} · Dark` })
+            : t({ id: 'settings.nav.themeLight', message: `${theme} · Light` }),
         };
       }
       if (item.to === '/settings/app') {
@@ -124,7 +127,7 @@ function LocalizedSettingsRoute() {
           <div className="flex min-w-0 flex-col gap-3">
             <Link
               to="/settings"
-              className="w-fit text-sm text-foreground underline underline-offset-4 @settings-split/settings:hidden"
+              className="inline-flex min-h-11 w-fit items-center text-sm text-foreground underline underline-offset-4 @settings-split/settings:hidden"
             >
               {t({ id: 'settings.all', message: `All settings` })}
             </Link>

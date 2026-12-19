@@ -11859,7 +11859,7 @@ msgstr "테마"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, 어둡게"
+msgstr "{theme} · 다크"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11876,12 @@ msgstr "사용자 지정 테마 만들기"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, 밝게"
+msgstr "Hanko Pop · 라이트"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, 밝게"
+msgstr "{theme} · 라이트"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12700,12 +12700,12 @@ msgstr "사용 가능한 챕터 없음"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "제공자에서 만화를 라이브러리에 추가하여 시작하세요."
+msgstr "탐색이나 검색에서 작품을 추가하면 여기에 보관되며 오프라인에서도 읽을 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "라이브러리가 비어 있습니다"
+msgstr "책장이 비어 있습니다"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12802,11 @@ msgstr "라이브러리로 돌아가기"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "오류 세부정보 복사"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "앱 오류"
 
@@ -12828,7 +12833,7 @@ msgstr "페이지 오류"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "이 페이지를 표시할 수 없습니다. 다시 시도하세요."
+msgstr "이 페이지를 표시할 수 없습니다. 라이브러리는 이 기기에서 안전합니다. 다시 시도해 주세요."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

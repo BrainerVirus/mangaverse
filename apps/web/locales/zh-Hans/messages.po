@@ -11859,7 +11859,7 @@ msgstr "主题"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}，深色"
+msgstr "{theme} · 深色"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11876,12 +11876,12 @@ msgstr "创建自定义主题"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop，浅色"
+msgstr "Hanko Pop · 浅色"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}，浅色"
+msgstr "{theme} · 浅色"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -12700,12 +12700,12 @@ msgstr "没有可用章节"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "从提供方向书库添加漫画开始。"
+msgstr "从发现或搜索中添加作品，它们会保存在这里，可离线阅读。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "书库为空"
+msgstr "你的书架是空的"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12802,6 +12802,11 @@ msgstr "返回书库"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "复制错误详情"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.crash.eyebrow"
 msgstr "应用错误"
 
@@ -12828,7 +12833,7 @@ msgstr "页面错误"
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "无法显示此页面。请重试。"
+msgstr "无法显示此页面。你的书库在此设备上是安全的，请重试。"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx

@@ -523,7 +523,7 @@ function ChapterRowContent({
             {chapter.language !== undefined && chapter.language !== 'und' ? (
               <Badge
                 as="span"
-                variant="outline"
+                variant="soft"
                 title={t({ id: 'chapters.contentLanguage', message: 'Content language' })}
               >
                 {chapter.language}
@@ -534,7 +534,7 @@ function ChapterRowContent({
               <time dateTime={chapter.publishedAt}>{chapterDateLabel(chapter.publishedAt)}</time>
             ) : null}
             {/* Read state is a word (and a check when read), never only a fill change. */}
-            <Badge as="span" variant={isRead ? 'secondary' : 'outline'}>
+            <Badge as="span" variant={isRead ? 'secondary' : 'soft'}>
               {isRead ? <Check aria-hidden className="me-1 size-3" /> : null}
               {isRead
                 ? t({ id: 'chapters.read', message: 'Read' })
@@ -1284,7 +1284,7 @@ function ChapterListControls({
             trigger={
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="icon"
                 className="size-9 shrink-0"
                 aria-label={downloadLabel}
