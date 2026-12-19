@@ -85,7 +85,7 @@ test('Given a saved content language with no match, When Search runs, Then it sh
   await expect(notice).toContainText('No content matches your language selection');
   await expect(notice).toContainText('MangaDex offers:');
   await expect(notice).toContainText('en, ja');
-  await expect(page.getByText('No results found')).toHaveCount(0);
+  await expect(page.getByText('No matches for')).toHaveCount(0);
   expect(searchRequests).toEqual([]);
 });
 

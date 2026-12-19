@@ -95,6 +95,28 @@ describe('ReaderChrome', () => {
     expect(screen.getByTestId('reader-source')).toHaveAttribute('title', 'MangaDex');
   });
 
+  it('Given a fully downloaded chapter offline, When the chrome is visible, Then the metadata says Downloaded · Offline', () => {
+    render(
+      <ReaderChrome
+        visible={true}
+        chapterTitle="Chapter 1"
+        sourceName="MangaDex"
+        offline
+        currentPage={1}
+        totalPages={10}
+      />,
+    );
+
+    expect(screen.getByTestId('reader-offline-metadata')).toHaveTextContent('Downloaded · Offline');
+  });
+
+  it('Given a partial or online chapter, Then no offline metadata renders', () => {
+    render(
+      <ReaderChrome visible={true} chapterTitle="Chapter 1" currentPage={1} totalPages={10} />,
+    );
+    expect(screen.queryByTestId('reader-offline-metadata')).toBeNull();
+  });
+
   it('Given chapter actions, When the menu button is clicked, Then the handler runs', async () => {
     const user = userEvent.setup();
     const onOpenChapterActions = vi.fn<() => void>();

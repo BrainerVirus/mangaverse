@@ -3,6 +3,12 @@ export type CoverGridRole = 'browse' | 'related';
 export const BROWSE_GRID_CLASSES = 'grid gap-4 cover-grid-browse';
 export const RELATED_GRID_CLASSES = 'grid gap-4 cover-grid-related';
 export const BROWSE_ROW_GRID_CLASSES = 'grid gap-4 cover-grid-browse cover-grid-browse-row';
+/**
+ * A Discover section preview: the browse grid clamped to exactly two rows at every width, so a
+ * loading section (cards in a loading state) and a loaded one share one template and one height.
+ * Render at least two rows of cells for the widest column count; the clamp hides the rest.
+ */
+export const BROWSE_PREVIEW_GRID_CLASSES = 'grid gap-4 cover-grid-browse cover-grid-browse-clamp';
 export const BROWSE_SKELETON_GRID_CLASSES =
   'grid gap-4 cover-grid-browse cover-grid-browse-skeleton';
 export const RELATED_SKELETON_GRID_CLASSES =

@@ -200,6 +200,10 @@ const READER_COPY = {
     message: "This image doesn't match the type its source declared.",
   }),
   offlineAnd: msg({ id: 'reader.offline.and', message: 'and' }),
+  offlineDownloaded: msg({
+    id: 'reader.offline.downloaded',
+    message: 'Downloaded · Offline',
+  }),
 } as const satisfies Record<string, MessageDescriptor>;
 
 const FORMAT_FAILURE_DESCRIPTORS: Readonly<Record<PageImageFormatFailureCode, MessageDescriptor>> =
@@ -364,6 +368,7 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
         }),
       ),
     resetTitleSettingsStatus: t(READER_COPY.resetTitleSettingsStatus),
+    offlineDownloaded: t(READER_COPY.offlineDownloaded),
     offlinePages: (missingPages) => {
       if (missingPages.length === 0) return '';
       const list = formatList(missingPages);

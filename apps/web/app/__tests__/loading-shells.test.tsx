@@ -222,26 +222,28 @@ describe('browse pages while their rows load', () => {
     onBackFromSection: noop,
   };
 
-  it('Discover keeps its header and puts a tab strip, a Spotlight skeleton and rail placeholders under it', () => {
+  it('Discover keeps its header and puts a tab strip, a Spotlight skeleton and grid skeletons under it', () => {
     const { container } = render(<DiscoverPage {...discoverProps} data={undefined} isLoading />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    // One Spotlight cover skeleton plus three rail skeletons of one full preview each.
+    // One Spotlight cover skeleton plus three section skeletons of one full preview each.
     expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(
       1 + 3 * DISCOVER_PREVIEW_SIZE,
     );
-    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(3);
+    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(0);
+    expect(
+      container.querySelectorAll('[data-discover-loading] [data-testid="discover-grid-skeleton"]'),
+    ).toHaveLength(3);
   });
 
-  it('Discover’s placeholder rails use the item width of the section rails that replace them', () => {
+  it('Discover’s placeholder grids use the template of the section grids that replace them', () => {
     const { container: loading } = render(
       <DiscoverPage {...discoverProps} data={undefined} isLoading />,
     );
-    const placeholderItem = loading.querySelector(
-      '[data-discover-loading] [data-slot="rail-item"]',
-    );
-    const placeholderClass = placeholderItem?.className;
+    const placeholderClass = loading.querySelector(
+      '[data-discover-loading] [data-testid="discover-grid-skeleton"]',
+    )?.className;
     cleanup();
 
     const manga = {
@@ -274,13 +276,10 @@ describe('browse pages while their rows load', () => {
         }}
       />,
     );
-    const railItem = loaded.querySelector(
-      '[data-testid="discover-section-popular"] [data-slot="rail-item"]',
-    );
+    const sectionGrid = loaded.querySelector('[data-testid="discover-section-popular"]');
 
     expect(placeholderClass).toBeDefined();
-    expect(railItem?.className).toContain('w-37');
-    expect(placeholderClass).toContain('w-37');
+    expect(sectionGrid?.className).toBe(placeholderClass);
   });
 
   it('Search with no query keeps its header and input and shows no placeholder to wait on', () => {

@@ -240,7 +240,7 @@ describe('library saved views', () => {
       'aria-checked',
       'true',
     );
-    await user.click(screen.getByRole('button', { name: 'Clear shelf' }));
+    await user.click(screen.getAllByRole('button', { name: 'Clear shelf' })[0]!);
     expect(props.onClearShelf).toHaveBeenCalledTimes(1);
 
     // Selecting a different shelf routes through the shelf handler, not filter copying.
@@ -271,7 +271,7 @@ describe('library saved views', () => {
       />,
     );
     expect(screen.getByText('No titles match “Nothing here”')).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Clear shelf' }));
+    await userEvent.setup().click(screen.getAllByRole('button', { name: 'Clear shelf' })[0]!);
     expect(onClearShelf).toHaveBeenCalledTimes(1);
   });
 
