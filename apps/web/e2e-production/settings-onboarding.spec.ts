@@ -29,7 +29,7 @@ async function openLanguagesStep(page: Page): Promise<void> {
   await signInOnLanding(page);
   await openOnboarding(page);
   await continueSteps(page, 3);
-  await expect(page.getByRole('heading', { name: 'Languages' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
 }
 
 test('Given the phone languages step, When Only these languages is chosen and a language added with the combobox, Then the chips survive Continue and Back', async ({
@@ -54,9 +54,9 @@ test('Given the phone languages step, When Only these languages is chosen and a 
   await expect(field).toBeFocused();
 
   await page.getByRole('button', { name: 'Continue', exact: true }).tap();
-  await expect(page.getByRole('heading', { name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
   await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByRole('heading', { name: 'Languages' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
   await expect(page.locator('[data-slot="combobox-chip"]')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 });
@@ -71,7 +71,7 @@ test('Given the phone languages step, When the last language is removed, Then an
     page.getByText('Choose at least one language, or pick All languages.'),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Continue', exact: true }).tap();
-  await expect(page.getByRole('heading', { name: 'Languages' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Add a language' })).toBeFocused();
 });
 
@@ -127,7 +127,7 @@ test('Given the phone sources step, When MangaDex is the only installed source, 
   await signInOnLanding(page);
   await openOnboarding(page);
   await continueSteps(page, 4);
-  await expect(page.getByRole('heading', { name: 'Sources' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
   await expect(page.getByText('MangaDex').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add a community source…' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
@@ -219,7 +219,7 @@ test('Given the phone wizard, When Continue or Back is pressed, Then exactly one
   await expect(wizard.getByRole('heading', { name: 'Make it yours' })).toBeVisible();
   await expect(wizard.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(wizard.getByRole('heading', { level: 1 })).toBeFocused();
-  await expect(page.locator('section[aria-label="Onboarding"] [role="status"]')).toContainText(
+  await expect(page.locator('section[aria-label="Onboarding"] output')).toContainText(
     'Step 2 of 6: Appearance',
   );
   await page.getByRole('button', { name: 'Back', exact: true }).click();

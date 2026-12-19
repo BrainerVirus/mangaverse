@@ -66,6 +66,7 @@ export function validateOnboardingState(input: unknown): AppResult<OnboardingSta
   }
 
   const completedSteps: OnboardingStepId[] = [];
+  const seenCompleted = new Set<OnboardingStepId>();
   for (const step of rawCompleted) {
     const resolved = resolveStep(step);
     if (resolved === undefined) {
@@ -73,7 +74,10 @@ export function validateOnboardingState(input: unknown): AppResult<OnboardingSta
         createAppError({ code: 'onboarding.invalid', message: 'Invalid completed step.' }),
       );
     }
-    if (!completedSteps.includes(resolved)) completedSteps.push(resolved);
+    if (!seenCompleted.has(resolved)) {
+      seenCompleted.add(resolved);
+      completedSteps.push(resolved);
+    }
   }
 
   const startedAt = record['startedAt'];

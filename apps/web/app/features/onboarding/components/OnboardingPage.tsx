@@ -30,12 +30,12 @@ import {
 } from '@app/design-system';
 import { Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
+import { ContentLanguagesPicker } from '@/components/ContentLanguagesPicker.js';
 import {
-  ContentLanguagesPicker,
   contentSelectionToDraft,
   isValidContentLanguagesDraft,
   type ContentLanguagesDraft,
-} from '@/components/ContentLanguagesPicker.js';
+} from '@/lib/content-languages.js';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import {
   contentSelectionKey,
@@ -66,7 +66,7 @@ import { getOnboardingProgress } from '../onboarding-state.js';
 import type { OnboardingState, OnboardingStepId } from '../types.js';
 import { WelcomeStep } from './WelcomeStep.js';
 
-export interface OnboardingInstalledSource {
+interface OnboardingInstalledSource {
   readonly id: string;
   readonly name: string;
   readonly languages: readonly string[];
@@ -858,15 +858,13 @@ function OnboardingHeader({
           </span>
           <div className="min-w-0 flex-1">
             {progress === undefined ? null : (
-              // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- The stepper draws six step segments; a native <progress> cannot contain them.
-              <div
-                role="progressbar"
-                aria-valuemin={1}
-                aria-valuemax={progress.total}
-                aria-valuenow={progress.current}
-                aria-label={t({ id: 'setup.progressbar', message: `Onboarding progress` })}
-                className="flex flex-col gap-1"
-              >
+              <div className="flex flex-col gap-1">
+                <progress
+                  className="sr-only"
+                  value={progress.current}
+                  max={progress.total}
+                  aria-label={t({ id: 'setup.progressbar', message: `Onboarding progress` })}
+                />
                 <span aria-hidden="true" className="flex gap-1">
                   {ONBOARDING_STEP_IDS.map((step, index) => (
                     <span
@@ -878,14 +876,16 @@ function OnboardingHeader({
                     />
                   ))}
                 </span>
-                <span className="type-meta truncate text-muted-foreground">
+                <span aria-hidden="true" className="type-meta truncate text-muted-foreground">
                   <span className="font-medium text-foreground">
                     {t({
                       id: 'setup.progress',
                       message: `Step ${progress.current} of ${progress.total}`,
                     })}
                   </span>
-                  {stepLabel === undefined ? null : ` · ${stepLabel}`}
+                  {stepLabel === undefined ? null : (
+                    <span className="hidden sm:inline"> · {stepLabel}</span>
+                  )}
                 </span>
               </div>
             )}
@@ -926,6 +926,8 @@ export function OnboardingPage(props: OnboardingPageProps) {
   );
 }
 
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- the wizard controller coordinates six step branches, the language draft validation gate and the keyboard/resume rules in one place; the step bodies are already extracted components.
+// react-doctor-disable-next-line react-doctor/no-giant-component -- same wizard controller: extracting further would split one state machine across prop-drilling boundaries.
 function LocalizedOnboardingPage({
   state,
   themeSettings,
@@ -1136,7 +1138,7 @@ function LocalizedOnboardingPage({
         ref={sectionRef}
         aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         onKeyDown={handleKeyDown}
-        className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-28 pt-6 sm:px-6 sm:pt-8"
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-36 pt-6 sm:px-6 sm:pt-8"
       >
         <output aria-live="polite" aria-atomic="true" className="sr-only">
           {liveAnnouncement}

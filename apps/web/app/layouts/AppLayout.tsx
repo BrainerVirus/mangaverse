@@ -25,11 +25,10 @@ export function AppLayout({
   const isReader = useMatches({
     select: (matches) => matches.some((match) => match.routeId === READER_ROUTE_ID),
   });
-  const isOnboarding =
-    onboarding ||
-    useMatches({
-      select: (matches) => matches.some((match) => match.routeId === ONBOARDING_ROUTE_ID),
-    });
+  const isOnboardingMatch = useMatches({
+    select: (matches) => matches.some((match) => match.routeId === ONBOARDING_ROUTE_ID),
+  });
+  const isOnboarding = onboarding || isOnboardingMatch;
 
   return (
     <>

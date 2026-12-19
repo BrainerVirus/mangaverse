@@ -60,12 +60,10 @@ describe('OnboardingPage', () => {
 
     expect(screen.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeInTheDocument();
     expect(screen.getByText('MangaVerse')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Onboarding progress' })).toHaveAttribute(
-      'aria-valuenow',
-      '1',
-    );
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '6');
-    expect(screen.getByText('Step 1 of 6')).toBeInTheDocument();
+    const progressbar = screen.getByRole('progressbar', { name: 'Onboarding progress' });
+    expect(progressbar).toHaveAttribute('value', '1');
+    expect(progressbar).toHaveAttribute('max', '6');
+    expect(screen.getAllByText('Step 1 of 6').length).toBeGreaterThan(0);
 
     const steps = within(screen.getByRole('navigation', { name: 'Onboarding steps' })).getAllByRole(
       'listitem',

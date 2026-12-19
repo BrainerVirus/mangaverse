@@ -38,7 +38,7 @@ function LocalizedWelcomeSurface() {
       <section
         aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         data-onboarding-fallback=""
-        className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-28 pt-6 sm:px-6 sm:pt-8"
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-36 pt-6 sm:px-6 sm:pt-8"
       >
         <WelcomeStep />
       </section>

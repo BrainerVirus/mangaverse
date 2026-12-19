@@ -1,0 +1,207 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, type Page } from '@playwright/test';
+
+import { clickContinue, openOnboarding, signInOnLanding, test } from './helpers.js';
+
+/**
+ * Onboarding Option A (Focused Flow) real-surface probe: the chromeless layout,
+ * all six steps, live theme re-theming, the content-language combobox and its
+ * validation, the Ready summary, at phone, tablet and desktop widths across the
+ * manga themes. Screenshots land in ONBOARDING_SHOT_DIR when set (scratch in
+ * worker runs) and always attach to the report.
+ */
+test.describe.configure({ timeout: 180_000 });
+
+const SHOT_DIR = process.env.ONBOARDING_SHOT_DIR;
+if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
+
+const THEMES = [
+  { id: 'hanko-pop', name: 'Hanko Pop', pet: 'pon' },
+  { id: 'sumi-tone', name: 'Sumi & Tone', pet: 'sumi' },
+  { id: 'sumi-glass', name: 'Sumi Glass', pet: 'kiri' },
+  { id: 'gekiga', name: 'Gekiga', pet: 'onimaru' },
+  { id: 'shojo-bloom', name: 'Shōjo Bloom', pet: 'momo' },
+  { id: 'neon-yatai', name: 'Neon Yatai', pet: 'kon' },
+  { id: 'mecha-draft', name: 'Mecha Draft', pet: 'kiko' },
+] as const;
+
+async function shot(page: Page, name: string) {
+  if (SHOT_DIR) await page.screenshot({ path: join(SHOT_DIR, `${name}.png`), fullPage: false });
+}
+
+async function expectNoOverflow(page: Page, label: string) {
+  const overflow = await page.evaluate(() => {
+    const main = document.querySelector('[data-onboarding-scroller]');
+    return {
+      doc: document.documentElement.scrollWidth - window.innerWidth,
+      main: main === null ? 0 : main.scrollWidth - main.clientWidth,
+    };
+  });
+  expect(overflow.doc, `${label}: document horizontal overflow`).toBeLessThanOrEqual(1);
+  expect(overflow.main, `${label}: scroller horizontal overflow`).toBeLessThanOrEqual(1);
+}
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  return errors;
+}
+
+async function chooseTheme(page: Page, theme: (typeof THEMES)[number], dark: boolean) {
+  await page.getByRole('radio', { name: dark ? 'Dark' : 'Light' }).click();
+  await page.getByRole('button', { name: `Select ${theme.name} theme` }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-pet', theme.pet);
+}
+
+const VIEWPORTS = [
+  { name: 'phone-390', width: 390, height: 844, theme: THEMES[0], dark: false },
+  { name: 'tablet-834', width: 834, height: 1112, theme: THEMES[6], dark: true },
+  { name: 'desktop-1440', width: 1440, height: 900, theme: THEMES[5], dark: true },
+] as const;
+
+for (const viewport of VIEWPORTS) {
+  test(`Given onboarding at ${viewport.width}px in ${viewport.theme.name}, Then the chromeless wizard holds every state without overflow, clipping or console errors`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const errors = collectErrors(page);
+    await signInOnLanding(page);
+    await openOnboarding(page);
+
+    await expect(page.locator('[data-onboarding-shell]')).toBeVisible();
+    await expect(page.locator('[data-app-shell]')).toHaveCount(0);
+    await expect(page.locator('aside')).toHaveCount(0);
+    await expect(page.locator('[data-mobile-bottom-nav]')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Welcome to MangaVerse' }),
+    ).toBeVisible();
+    await expect(page.locator('[data-slot="theme-pet"][data-scene="welcome"]')).toBeVisible();
+    await expect(page.locator('[data-onboarding-header]')).toBeVisible();
+    await expect(page.getByRole('progressbar', { name: 'Onboarding progress' })).toHaveAttribute(
+      'max',
+      '6',
+    );
+    await expectNoOverflow(page, `${viewport.name} welcome`);
+    await shot(page, `${viewport.name}-1-welcome`);
+
+    await clickContinue(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Select .+ theme$/ })).toHaveCount(7);
+    await expect(page.getByRole('button', { name: 'Select Hanko Pop theme' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await chooseTheme(page, viewport.theme, viewport.dark);
+    await expectNoOverflow(page, `${viewport.name} appearance`);
+    await shot(page, `${viewport.name}-2-appearance`);
+
+    await clickContinue(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'How do you read?' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /Paged · right to left/ })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Page fit' })).toBeVisible();
+    await expectNoOverflow(page, `${viewport.name} reading`);
+    await shot(page, `${viewport.name}-3-reading`);
+
+    await clickContinue(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Language and content' }),
+    ).toBeVisible();
+    await expect(page.getByRole('radio', { name: /All languages/ })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await page.getByRole('radio', { name: /Only these languages/ }).click();
+    const languageInput = page.getByRole('combobox', { name: 'Add a language' });
+    await languageInput.click();
+    await languageInput.fill('Jap');
+    const japanese = page.getByRole('option', { name: /Japanese/ });
+    await expect(japanese).toBeVisible();
+    const popup = await japanese.boundingBox();
+    expect(popup).not.toBeNull();
+    if (popup !== null) {
+      expect(popup.x).toBeGreaterThanOrEqual(0);
+      expect(popup.x + popup.width).toBeLessThanOrEqual(viewport.width + 1);
+      expect(popup.y).toBeGreaterThanOrEqual(0);
+      expect(popup.y + popup.height).toBeLessThanOrEqual(viewport.height + 1);
+    }
+    await expectNoOverflow(page, `${viewport.name} languages combobox`);
+    await shot(page, `${viewport.name}-4-languages-combobox`);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Remove English' }).click();
+    await expect(page.getByRole('alert')).toContainText(
+      'Choose at least one language, or pick All languages.',
+    );
+    await expect(languageInput).toHaveAttribute('aria-invalid', 'true');
+    await expectNoOverflow(page, `${viewport.name} languages validation`);
+    await shot(page, `${viewport.name}-4b-languages-validation`);
+    await page.getByRole('radio', { name: /All languages/ }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    await clickContinue(page);
+    await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+    await expect(page.getByText('MangaDex').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a community source…' })).toHaveCount(0);
+    await expectNoOverflow(page, `${viewport.name} sources`);
+    await shot(page, `${viewport.name}-5-sources-web`);
+
+    await clickContinue(page);
+    await expect(page.getByRole('heading', { level: 1, name: "You're all set" })).toBeVisible();
+    await expect(page.locator('[data-slot="theme-pet"][data-scene="ready"]')).toBeVisible();
+    await expect(page.locator('[data-tap-zones]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open Library' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to Discover' })).toBeVisible();
+    // Nothing in the step is hidden under the floating action bar at the end of the scroll.
+    const bottomCheck = await page.evaluate(() => {
+      const scroller = document.querySelector('[data-onboarding-scroller]');
+      if (scroller instanceof HTMLElement) scroller.scrollTop = scroller.scrollHeight;
+      const content = document.querySelector('[data-onboarding-step-content]');
+      const bar = document.querySelector('[data-slot="action-bar"]');
+      const contentBox = content?.getBoundingClientRect();
+      const barBox = bar?.getBoundingClientRect();
+      return {
+        contentBottom: contentBox?.bottom ?? 0,
+        barTop: barBox?.top ?? 0,
+      };
+    });
+    expect(bottomCheck.contentBottom).toBeLessThanOrEqual(bottomCheck.barTop + 1);
+    await expectNoOverflow(page, `${viewport.name} ready`);
+    await shot(page, `${viewport.name}-6-ready`);
+
+    await page.getByRole('button', { name: 'Open Library' }).click();
+    await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
+    await expect(page.locator('[data-onboarding-fallback]')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('Given every manga theme in light and dark on desktop, When Appearance re-themes live, Then the pet, tokens and tiles fit without overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const errors = collectErrors(page);
+  await signInOnLanding(page);
+  await openOnboarding(page);
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Make it yours' })).toBeVisible();
+
+  for (const theme of THEMES) {
+    for (const dark of [false, true]) {
+      await chooseTheme(page, theme, dark);
+      await expectNoOverflow(page, `${theme.name} ${dark ? 'dark' : 'light'}`);
+      if (
+        (theme.id === 'hanko-pop' && !dark) ||
+        (theme.id === 'mecha-draft' && dark) ||
+        (theme.id === 'neon-yatai' && dark)
+      ) {
+        await shot(page, `matrix-1440-appearance-${theme.id}-${dark ? 'dark' : 'light'}`);
+      }
+    }
+  }
+  expect(errors).toEqual([]);
+});

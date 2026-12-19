@@ -454,7 +454,9 @@ export async function mockSupabaseSignIn(page: Page): Promise<void> {
  * runner has.
  */
 async function waitForGateHandOff(page: Page): Promise<void> {
-  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-app-shell], [data-onboarding-shell]')).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /**

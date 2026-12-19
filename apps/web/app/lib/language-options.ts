@@ -8,7 +8,7 @@ import type { ComboboxOption } from '@app/design-system';
  * (Enumerating the platform's languages with `Intl.supportedValuesOf` is not safe: some
  * runtimes throw a RangeError for the 'language' key at module load.)
  */
-export const LANGUAGE_CODES = [
+const LANGUAGE_CODES = [
   'en',
   'es',
   'es-419',
@@ -80,7 +80,7 @@ export const LANGUAGE_CODES = [
 ] as const;
 
 /** Locale used for display names; the pseudo-locale keeps English language names. */
-export function displayLocale(locale: string): string {
+function displayLocale(locale: string): string {
   return locale === 'en-XA' ? 'en' : locale;
 }
 
