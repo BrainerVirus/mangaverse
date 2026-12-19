@@ -21,6 +21,9 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
+      // The UI ships its own locales; browser auto-translation (Google Translate) rewrites
+      // React-managed text nodes and makes the next update throw NotFoundError removeChild.
+      { name: 'google', content: 'notranslate' },
       { title: 'MangaVerse' },
       {
         name: 'description',
@@ -64,7 +67,7 @@ function RootDocument() {
   const lang = cookieLocale(initialLocale);
 
   return (
-    <html lang={lang} dir={direction(lang)} suppressHydrationWarning>
+    <html lang={lang} dir={direction(lang)} translate="no" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
