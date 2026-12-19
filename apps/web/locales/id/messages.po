@@ -7851,11 +7851,6 @@ msgstr "Bahasa Portugis (Brasil)"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "Bukan kode bahasa, tidak ditambahkan: {codes}. Gunakan kode seperti en atau pt-BR."
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
 msgid "locale.system"
 msgstr "Bawaan sistem"
 
@@ -9389,6 +9384,7 @@ msgstr "Mode terang"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "nav.theme.system"
 msgstr "Sistem"
 
@@ -11497,21 +11493,6 @@ msgstr "Terjemahan bab mana yang ditampilkan. Penyedia dapat mengganti ini, dan 
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "Cakupan bahasa konten"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "Semua bahasa"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "Bahasa yang dipilih"
-
-#. js-lingui-explicit-id
-#: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.description"
 msgstr "Preferensi global untuk konten, performa, dan lokalisasi."
 
@@ -13446,6 +13427,7 @@ msgstr "Tampilan tema"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "Gelap"
 
@@ -13542,6 +13524,7 @@ msgstr "JSON"
 #. js-lingui-explicit-id
 #: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "Terang"
 
@@ -13584,6 +13567,16 @@ msgstr "Atur ulang {token} ke warna turunan"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "Token"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "Mode warna"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "Terang, gelap, atau ikuti perangkat."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -14326,6 +14319,26 @@ msgstr "Status kaca peringatan"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.pair.warningGlass.fix"
 msgstr "Menggeser seed peringatan hingga status kaca mencapai 4,5:1."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "Ikuti tema"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "Saat ini {followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "Maskot menemani Anda di halaman status, tampilan kosong, dan penyiapan. Maskot mengikuti tema Anda kecuali Anda memilih satu."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "Maskot tema"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
