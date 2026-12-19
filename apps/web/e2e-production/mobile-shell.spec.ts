@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { signInOnLanding, test } from './helpers.js';
+import { finishOnboarding, signInOnLanding, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -114,7 +114,7 @@ test('Given a fresh iPhone, When a signed-out visitor opens /library, Then the g
   await page.screenshot({ path: testInfo.outputPath('iphone-onboarding-scrolled.png') });
 
   // H5: Focused Flow onboarding is chromeless: no bottom navigation, and the primary
-  // action lives in the floating glass ActionBar, which stays inside the viewport and
+  // action lives in the sticky full-bleed footer, which stays inside the viewport and
   // never covers the step content at the end of the scroll.
   await page.evaluate(() => {
     const main = document.querySelector('main');
@@ -122,12 +122,12 @@ test('Given a fresh iPhone, When a signed-out visitor opens /library, Then the g
     window.scrollTo(0, document.documentElement.scrollHeight);
   });
   await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
-  const actionBar = page.locator('[data-slot="action-bar"]');
-  await expect(actionBar).toBeVisible();
+  const footer = page.locator('[data-onboarding-footer]');
+  await expect(footer).toBeVisible();
   const primary = page.getByRole('button', { name: /^(Get started|Continue)$/ });
   await expect(primary).toBeVisible();
   const onboardingGeometry = await page.evaluate(() => {
-    const bar = document.querySelector('[data-slot="action-bar"]');
+    const bar = document.querySelector('[data-onboarding-footer]');
     const barRect = bar?.getBoundingClientRect();
     const barStyle = bar === null ? null : getComputedStyle(bar);
     const buttons = [...(bar?.querySelectorAll('button') ?? [])];
@@ -161,18 +161,18 @@ test('Given a fresh iPhone, When a signed-out visitor opens /library, Then the g
   // The stack scrolls with the page instead of pinning to the phone viewport.
   expect(noticesRect.top).toBeLessThan(0);
 
-  expect(onboardingGeometry.barLeft).toBeGreaterThanOrEqual(0);
-  expect(onboardingGeometry.barRight).toBeLessThanOrEqual(onboardingGeometry.viewportWidth);
+  expect(onboardingGeometry.barLeft).toBe(0);
+  expect(onboardingGeometry.barRight).toBe(onboardingGeometry.viewportWidth);
   expect(onboardingGeometry.barBottom).toBeLessThanOrEqual(onboardingGeometry.viewportHeight);
-  expect(onboardingGeometry.barRadius).not.toBe('0px');
+  expect(onboardingGeometry.barRadius).toBe('0px');
   expect(onboardingGeometry.buttonBottom).toBeLessThanOrEqual(
     onboardingGeometry.viewportHeight + 1,
   );
   expect(onboardingGeometry.contentBottom).toBeLessThanOrEqual(onboardingGeometry.barTop + 1);
+  await expect(footer.getByRole('button', { name: /skip/i })).toHaveCount(0);
 
   // Leaving setup reaches the app shell; its bottom bar keeps the H5 square, full-width geometry.
-  await page.getByRole('button', { name: 'Skip', exact: true }).tap();
-  await expect(page).toHaveURL(/\/library$/, { timeout: 20_000 });
+  await finishOnboarding(page);
   await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({
     timeout: 30_000,
   });

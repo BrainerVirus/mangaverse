@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Check } from 'lucide-react';
 import { Badge, ThemeOption } from '@app/design-system';
 import type { ThemeDefinition } from '@app/design-system';
 
@@ -8,7 +7,13 @@ import { readableOn } from './readable-on.js';
 /** Light paper, even while the rest of the wizard is in dark mode. */
 function PaperPreview({ theme, readLabel }: { theme: ThemeDefinition; readLabel: string }) {
   return (
-    <svg data-theme-preview="" aria-hidden="true" viewBox="0 0 132 92" className="h-23 w-full">
+    <svg
+      data-theme-preview=""
+      aria-hidden="true"
+      viewBox="0 0 132 92"
+      preserveAspectRatio="none"
+      className="h-23 w-full"
+    >
       <rect
         x="1"
         y="1"
@@ -76,25 +81,20 @@ export function AppearanceTile({
     <ThemeOption selected={selected} disabled={disabled} label={label} onSelect={onSelect}>
       <span className="relative flex w-full flex-col gap-2">
         <PaperPreview theme={theme} readLabel={readLabel} />
-        <span className="flex w-full flex-col items-start gap-1.5 px-1 pb-1">
+        <span className="flex w-full flex-col items-start gap-1.5 pb-1">
           <span data-theme-name={presetId} className="text-base leading-tight text-foreground">
             {name}
           </span>
           {isDefault ? (
-            <Badge as="span" size="meta" variant="soft">
-              {defaultLabel}
-            </Badge>
+            // Reserve a fixed-height row: the badge follows the theme's edge width, which
+            // must not change the tile's box when another theme is selected.
+            <span className="flex h-7 items-center">
+              <Badge as="span" size="meta" variant="soft">
+                {defaultLabel}
+              </Badge>
+            </span>
           ) : null}
         </span>
-        {selected ? (
-          <span
-            aria-hidden="true"
-            data-selected-check=""
-            className="absolute -top-2 -right-2 grid size-6 place-items-center rounded-full edge bg-primary text-primary-foreground"
-          >
-            <Check className="size-3.5" />
-          </span>
-        ) : null}
       </span>
     </ThemeOption>
   );

@@ -7,9 +7,9 @@ import {
   getDefaultOnboardingState,
   getOnboardingProgress,
   goToOnboardingStep,
+  isOnboardingFinished,
   resolveOnboardingEntryState,
   retreatOnboardingStep,
-  skipOnboarding,
   startOnboarding,
   validateOnboardingState,
 } from './onboarding-state.js';
@@ -68,12 +68,6 @@ describe('onboarding state machine', () => {
     ]);
   });
 
-  it('supports skipping setup', () => {
-    const skipped = skipOnboarding(getDefaultOnboardingState(), '2026-05-23T00:00:00.000Z');
-    expect(skipped.status).toBe('skipped');
-    expect(skipped.skippedAt).toBe('2026-05-23T00:00:00.000Z');
-  });
-
   it('retreats to the previous step', () => {
     const state = retreatOnboardingStep({
       ...getDefaultOnboardingState(),
@@ -108,8 +102,14 @@ describe('onboarding state machine', () => {
     });
     expect(resolveOnboardingEntryState(completed)).toBe(completed);
 
-    const skipped = skipOnboarding(getDefaultOnboardingState());
+    // Legacy profiles skipped before setup became required still resolve as finished.
+    const skipped: OnboardingState = {
+      ...getDefaultOnboardingState(),
+      status: 'skipped',
+      skippedAt: '2026-05-23T00:00:00.000Z',
+    };
     expect(resolveOnboardingEntryState(skipped)).toBe(skipped);
+    expect(isOnboardingFinished(skipped)).toBe(true);
   });
 
   it('starts an unfinished not_started flow on entry', () => {

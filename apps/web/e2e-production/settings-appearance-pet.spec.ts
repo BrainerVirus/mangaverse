@@ -42,6 +42,28 @@ async function expectNoOverflow(page: Page, label: string) {
   expect(escapes, `${label}: card content escapes its box`).toEqual([]);
 }
 
+async function expectTileAlignment(page: Page, where: string) {
+  const alignment = await page.evaluate(() =>
+    [...document.querySelectorAll('button[aria-label^="Select "]')].map((button) => {
+      const preview = button.querySelector('[data-theme-preview]');
+      const title = button.querySelector('[data-theme-tile-name]');
+      if (!preview || !title) return { name: button.getAttribute('aria-label'), delta: 99 };
+      const previewBox = preview.getBoundingClientRect();
+      const titleBox = title.getBoundingClientRect();
+      return {
+        name: button.getAttribute('aria-label'),
+        delta: Math.abs(previewBox.left - titleBox.left),
+      };
+    }),
+  );
+  expect(alignment.length, `${where}: theme tiles present`).toBeGreaterThanOrEqual(17);
+  for (const item of alignment) {
+    expect(item.delta, `${where}: ${item.name} preview/title left alignment`).toBeLessThanOrEqual(
+      0.5,
+    );
+  }
+}
+
 const VIEWPORTS = [
   { name: 'phone-390', width: 390, height: 844, mode: 'Light' },
   { name: 'tablet-834', width: 834, height: 1112, mode: 'Dark' },
@@ -61,8 +83,22 @@ for (const viewport of VIEWPORTS) {
     });
 
     const html = page.locator('html');
+    await expectTileAlignment(page, `${viewport.name} default`);
     const mode = page.getByRole('radiogroup', { name: 'Color mode' });
     await expect(mode).toBeVisible();
+    for (const [name, description] of [
+      ['Light', 'Bright pages, dark ink'],
+      ['Dark', 'Low-glare surfaces for night reading'],
+      ['System', "Follows your device's light or dark setting"],
+    ] as const) {
+      const radio = mode.getByRole('radio', { name, exact: true });
+      await expect(radio).toBeVisible();
+      await expect(radio).toContainText(description);
+      await expect(radio.locator('[data-appearance-swatch]')).toBeVisible();
+      const rowBox = await radio.boundingBox();
+      expect(rowBox?.height ?? 0).toBeGreaterThanOrEqual(60);
+    }
+    await expect(mode.getByRole('radio', { name: viewport.mode })).toBeVisible();
     await mode.getByRole('radio', { name: viewport.mode }).click();
     await expect(html).toHaveClass(viewport.mode === 'Dark' ? /\bdark\b/ : /\blight\b/);
 
@@ -102,6 +138,92 @@ for (const viewport of VIEWPORTS) {
     expect(errors, 'console and page errors').toEqual([]);
   });
 }
+
+test('Given Settings → Theme, When the Color mode radio rows and another theme are chosen, Then keyboard selection works and theme tiles keep their geometry with the Inner Seal inside the preview', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/theme');
+  await expect(page.getByRole('heading', { level: 1, name: 'Theme' })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  const mode = page.getByRole('radiogroup', { name: 'Color mode' });
+  await expect(mode).toBeVisible();
+  const lightRow = mode.getByRole('radio', { name: 'Light', exact: true });
+  const darkRow = mode.getByRole('radio', { name: 'Dark', exact: true });
+  await lightRow.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(darkRow).toBeFocused();
+  await expect(darkRow).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expect(mode).not.toHaveAttribute('aria-disabled', 'true', { timeout: 10_000 });
+  await page.keyboard.press('ArrowLeft');
+  await expect(lightRow).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('html')).toHaveClass(/\blight\b/);
+
+  const tiles = page.getByRole('button', { name: /^Select .+ theme$/ });
+  await expect(tiles.first()).toBeVisible();
+  const boxes = () =>
+    tiles.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const box = node.getBoundingClientRect();
+        const grid = node.parentElement?.parentElement?.getBoundingClientRect();
+        return {
+          name: node.getAttribute('aria-label'),
+          x: box.x - (grid?.x ?? 0),
+          y: box.y - (grid?.y ?? 0),
+          width: box.width,
+          height: box.height,
+        };
+      }),
+    );
+  const before = await boxes();
+  await page.getByRole('button', { name: 'Select Neon Yatai theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-pet', 'kon');
+  await expectTileAlignment(page, '390 selected');
+  const after = await boxes();
+  for (let index = 0; index < before.length; index += 1) {
+    const a = before[index]!;
+    const b = after[index]!;
+    expect(Math.abs(b.x - a.x), `${a.name} x delta`).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(b.y - a.y), `${a.name} y delta`).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(b.width - a.width), `${a.name} width delta`).toBeLessThanOrEqual(0.01);
+    expect(Math.abs(b.height - a.height), `${a.name} height delta`).toBeLessThanOrEqual(0.01);
+  }
+  const tile = page.getByRole('button', { name: 'Select Neon Yatai theme' });
+  await expect(tile).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile.locator('[data-selected-check]')).toHaveCount(1);
+  const geometry = await page.evaluate(() => {
+    const check = document.querySelector('[data-selected-check]');
+    const button = check?.closest('button');
+    const preview = button?.querySelector('[data-theme-preview]');
+    if (!check || !button || !preview) return null;
+    const checkBox = check.getBoundingClientRect();
+    const previewBox = preview.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    return {
+      width: checkBox.width,
+      height: checkBox.height,
+      insidePreview:
+        checkBox.left >= previewBox.left &&
+        checkBox.right <= previewBox.right &&
+        checkBox.top >= previewBox.top &&
+        checkBox.bottom <= previewBox.bottom,
+      boxShadow: style.boxShadow,
+      outlineStyle: style.outlineStyle,
+    };
+  });
+  expect(geometry).not.toBeNull();
+  expect(geometry!.width).toBeGreaterThanOrEqual(20);
+  expect(geometry!.width).toBeLessThanOrEqual(24);
+  expect(geometry!.height).toBeGreaterThanOrEqual(20);
+  expect(geometry!.height).toBeLessThanOrEqual(24);
+  expect(geometry!.insidePreview).toBe(true);
+  expect(geometry!.boxShadow).toContain('inset');
+  expect(geometry!.outlineStyle).not.toBe('solid');
+});
 
 test('Given the System color mode, When chosen, Then it follows the device preference', async ({
   page,

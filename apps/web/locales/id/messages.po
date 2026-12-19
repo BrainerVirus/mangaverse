@@ -12371,11 +12371,6 @@ msgstr "Pilih tema {name}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skipAction"
-msgstr "Lewati"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourceBuiltIn"
 msgstr "Bawaan"
 
@@ -14036,6 +14031,18 @@ msgid "theme.advanced.tokens"
 msgstr "Token"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.darkDescription"
+msgstr "Permukaan minim silau untuk membaca malam"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.lightDescription"
+msgstr "Halaman terang, tinta gelap"
+
+#. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.mode"
 msgstr "Mode warna"
@@ -14044,6 +14051,12 @@ msgstr "Mode warna"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.modeHelp"
 msgstr "Terang, gelap, atau ikuti perangkat."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.systemDescription"
+msgstr "Mengikuti pengaturan terang atau gelap perangkat Anda"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -15149,6 +15162,11 @@ msgstr "Pembaruan ditangani oleh aplikasi desktop. Di browser selalu menjalankan
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.editNote"
+msgstr "Setiap pilihan tetap dapat diubah di Pengaturan."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.highlights"
 msgstr "Sorotan penyiapan awal"
 
@@ -15176,11 +15194,6 @@ msgstr "Tanpa akun, tanpa pelacakan. Sinkronisasi bersifat opsional."
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "Privat secara bawaan"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipNote"
-msgstr "Lewati kapan saja — setiap pilihan tetap dapat diubah di Pengaturan."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

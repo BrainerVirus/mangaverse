@@ -5,7 +5,7 @@ import { resolveThemePet } from '@/features/theme';
 import type { ThemeSettings } from '@app/shared';
 import { LandingCover } from '@/features/landing/LandingCovers.js';
 
-import { StepEyebrow } from './StepEyebrow.js';
+import { OnboardingStepLabel } from './OnboardingChrome.js';
 
 export interface WelcomeStepProps {
   /** Active theme settings, so the pet matches the chosen theme and override. */
@@ -90,7 +90,7 @@ export function WelcomeStep({ themeSettings, headingRef }: WelcomeStepProps) {
     <>
       <WelcomeArt themeSettings={themeSettings} />
       <header className="flex flex-col gap-2">
-        <StepEyebrow step={1} />
+        <OnboardingStepLabel step={1} />
         <h1 ref={headingRef} tabIndex={-1} className="type-display-lg text-foreground outline-none">
           {t({ id: 'welcome.title', message: `Welcome to MangaVerse` })}
         </h1>
@@ -119,8 +119,8 @@ export function WelcomeStep({ themeSettings, headingRef }: WelcomeStepProps) {
 
       <p className="type-body text-muted-foreground">
         {t({
-          id: 'welcome.skipNote',
-          message: `Skip anytime — every choice stays editable in Settings.`,
+          id: 'welcome.editNote',
+          message: `Every choice stays editable in Settings.`,
         })}
       </p>
     </>

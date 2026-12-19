@@ -12371,11 +12371,6 @@ msgstr "{name} テーマを選択"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skipAction"
-msgstr "スキップ"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.sourceBuiltIn"
 msgstr "組み込み"
 
@@ -14036,6 +14031,18 @@ msgid "theme.advanced.tokens"
 msgstr "トークン"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.darkDescription"
+msgstr "夜の読書向けの低グレア表示"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.lightDescription"
+msgstr "明るいページ、濃いインク"
+
+#. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.mode"
 msgstr "カラーモード"
@@ -14044,6 +14051,12 @@ msgstr "カラーモード"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.appearance.modeHelp"
 msgstr "ライト、ダーク、またはデバイスの設定に合わせます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.systemDescription"
+msgstr "デバイスのライト/ダーク設定に従います"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -15149,6 +15162,11 @@ msgstr "更新はデスクトップアプリが処理します。ブラウザー
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.editNote"
+msgstr "選んだ内容は設定でいつでも変更できます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.highlights"
 msgstr "セットアップのハイライト"
 
@@ -15176,11 +15194,6 @@ msgstr "アカウント不要、追跡なし。同期は任意です。"
 #: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.privateTitle"
 msgstr "既定でプライベート"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipNote"
-msgstr "いつでもスキップ可能。選んだ内容は設定でいつでも変更できます。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

@@ -12,7 +12,6 @@ import {
   resolveOnboardingEntryState,
   retreatOnboardingStep,
   saveOnboardingState,
-  skipOnboarding,
   type OnboardingState,
   type OnboardingStepId,
 } from '@/features/onboarding/index.js';
@@ -246,17 +245,6 @@ function OnboardingRoute() {
         }}
         onAppSettingsChange={(next) => persistAppSettings.mutate(next)}
         onReaderSettingsChange={(next) => persistReaderSettings.mutate(next)}
-        onSkip={() => {
-          const current = onboardingQuery.data;
-          if (current === undefined) {
-            return;
-          }
-          setFinishTarget('/library');
-          setLeaving(true);
-          updateOnboarding(skipOnboarding(current), () => {
-            setLeaving(false);
-          });
-        }}
         onBack={() => {
           const current = onboardingQuery.data;
           if (current === undefined) {

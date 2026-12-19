@@ -519,6 +519,23 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   focus ring with dark offset). Below 240px card width a container query stacks a horizontal
   icon+text child vertically. **NavRow** starts its text column with `text-start` so button rows
   are not centred. **Separator** adds `tone="stage"` (`bg-glass-edge`).
+- **ThemeOption (Inner Seal) & AppearanceSelector (Option C radio rows):** `ThemeOption` shows
+  selection inside the tile — `theme-option-selected` (8% primary tint on `--surface` plus an
+  inset 1.5px primary hairline) and a 22px `option-seal` primary check seal at 6px inside the
+  preview's top-right corner — so the tile box never changes (no outer ring or offset; only
+  keyboard focus draws the focus-visible ring, and unselected hover is a soft tint). `AppearanceSelector`
+  renders one panel of three radio rows (`role="radiogroup"` / `role="radio"`, `aria-checked`,
+  `aria-describedby`) with a 42/44px theme swatch (light, dark, or diagonal split with a monitor
+  seal), name, one-line description and a right radio seal; arrow keys/Home/End move and choose
+  with a roving tabindex. Swatch utilities (`swatch-*`) read the active theme's light/dark preview
+  definitions and never raw colours.
+- **Scroll fades:** `scroll-fade-overlay-y` paints both edges as 40px neutral black cast shadows in
+  light and dark (`--scroll-fade-top-color` / `--scroll-fade-bottom-color`, 34% / 62%, with a 42%
+  intermediate stop 18px in), never the page background. The bottom overlay reserves the phone
+  bottom-bar height (`--bar: 3.5rem + safe inset` below 600px; 0 on tablet/desktop) so the full
+  stop lands on the bar's top edge, and both opacity ramps stay scroll-linked and vanish at their
+  edges; `scroll-fade-y` remains a mask, and `data-no-bottom-fade` hides the bottom overlay on
+  sticky-footer pages such as onboarding.
 - **Stage tokens** are fixed, never the theme's: `--radius-stage-sheet` (20px inset side sheet),
   `--radius-stage-sheet-top` (22px phone sheet top), `--radius-stage-plate` (24px plates),
   `--radius-stage-tile` (12px sheet tiles) and `--radius-stage-key` (7px keycaps);
@@ -552,14 +569,24 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Popup presence** (Select, Combobox, Menu, Popover): ~120ms open / ~80ms exit, opacity + small
   side-aware translate from the trigger edge, no zoom/blur/filter/shadow animation, anchored
   positions, reduced motion instant; popup state stays local (opening never re-renders the parent).
-- **Onboarding (Option A, Focused Flow):** a textured header band, step eyebrow and persistent
-  actions frame the six steps. Welcome pairs a static volume fan with the active pet. Appearance
-  uses compact light-paper samples with a primary Read chip, a display-face label and a separate
-  selection check. Reading shows Auto and three page diagrams; Ready shows a non-interactive phone
-  diagram and label/value summary. Languages is a flat step: content-language options and chips
-  show each language's native name beside its localized name, and the searchable list has a
-  "Matches for …" count header (a removal button keeps the localized name). Leave scroll space
-  for the action bar and safe area.
+- **Onboarding (Option B, Step-local masthead):** there is no sticky header bar, texture band or
+  duplicate step text. Each step opens in the scroll content with an in-flow ruled masthead
+  (`WordmarkSeal` + wordmark; compact 24px seal) and a single step label once in the body
+  ("Step 2 of 6 · Appearance") above the h1. Setup is required (no Skip button or skip action).
+  A sticky full-bleed footer (`data-onboarding-footer`, safe-area bottom, `data-no-bottom-fade`)
+  carries the six-segment progress rule across its top edge (completed 55% primary, current
+  primary, upcoming `--border`; `role="progressbar"` with `aria-valuemin/max/now` and the
+  "Onboarding progress" name when a step is loaded), Back on the left and Continue primary on
+  the right; Ready puts Go to Discover + Open Library on the right. The step list stays a
+  screen-reader nav with `aria-current="step"`, Enter continues outside fields, focus moves to
+  the new h1 and the footer never covers content at the scroll end. Welcome pairs a static volume
+  fan with the active pet. Appearance uses the shared `AppearanceSelector` radio rows (Light /
+  Dark / System swatches from the active theme, one-line explanations, radio seal; see §7.5)
+  and the seven compact light-paper theme tiles with the Inner Seal. Reading shows Auto and
+  three page diagrams; Ready shows a non-interactive phone diagram and label/value summary.
+  Languages is a flat step: content-language options and chips show each language's native name
+  beside its localized name, and the searchable list has a "Matches for …" count header (a
+  removal button keeps the localized name).
 - **Landing & sign-in (Option A, Hero + Action Card):** top-aligned and never vertically centred,
   so the hero stays put through email/code/error/resize/keyboard changes. The theme's hero texture
   is a decorative top band (max 300px, faded before text), the wordmark seal and `type-display-xl`
@@ -607,10 +634,12 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   theme; unknown falls back to `auto`/Sumi). Optional in backups so old files stay valid. Both
   persist in `theme_preferences` (nullable `appearance` and `pet` columns, migration 0017), so they
   survive reload, export/restore and sync; an unknown stored value reads as unset / `auto`.
-- **Settings → Theme appearance controls:** the Appearance section holds one Light / Dark / System
-  `SegmentedControl` (Color mode; disabled for the fixed-mode legacy presets) with its labels and
-  icons visible at every width (including 390px) and 44px segments; there is no duplicate Dark mode
-  switch. Below it the Theme pet section is a
+- **Settings → Theme appearance controls:** the Appearance section holds the shared
+  `AppearanceSelector` Color mode panel (Option C radio rows, `framed={false}` flat inside the
+  Settings card): Light / Dark / System rows with the theme's live light/dark palette swatch,
+  one-line explanation and radio seal, 62–66px targets, roving focus with arrow keys, Home/End,
+  `aria-describedby` help and disabled for the fixed-mode legacy presets; there is no duplicate
+  Dark mode switch. The same control is used in onboarding Appearance. Below it the Theme pet section is a
   `RadioGroup` of `RadioCard`s: Follow theme (previews the pet the theme resolves to) and the seven
   pets, each a decorative still `ThemePet` (`scene="pet"`, 64px wrapper) named in its theme's name.
   Choosing a pet pins `pet`; Follow theme writes `auto`. Pet and theme names are proper nouns and

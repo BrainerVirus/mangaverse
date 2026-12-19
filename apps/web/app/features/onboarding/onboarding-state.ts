@@ -205,17 +205,6 @@ export function goToOnboardingStep(
   return { ...active, currentStep: step };
 }
 
-export function skipOnboarding(
-  state: OnboardingState,
-  now = new Date().toISOString(),
-): OnboardingState {
-  return {
-    ...startOnboarding(state, now),
-    status: 'skipped',
-    skippedAt: now,
-  };
-}
-
 export function completeOnboarding(
   state: OnboardingState,
   now = new Date().toISOString(),

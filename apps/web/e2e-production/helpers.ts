@@ -209,6 +209,24 @@ export async function clickContinue(page: Page) {
 }
 
 /**
+ * Completes the required setup flow from the current step (no skip action) and lands on
+ * /library through Ready's Open Library. Works from Welcome through Sources.
+ */
+export async function finishOnboarding(page: Page) {
+  const progress = page.getByRole('progressbar', { name: 'Onboarding progress' });
+  await expect(progress).toBeVisible({ timeout: 20_000 });
+  const current = Number(await progress.getAttribute('aria-valuenow'));
+  for (let step = current; step < 6; step += 1) {
+    await clickContinue(page);
+    await expect(progress).toHaveAttribute('aria-valuenow', String(step + 1));
+  }
+  const openLibrary = page.getByRole('button', { name: 'Open Library' });
+  await expect(openLibrary).toBeEnabled({ timeout: 20_000 });
+  await openLibrary.click();
+  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+}
+
+/**
  * Opens the setup route on an already-signed-in session and waits until the
  * account gate has resolved to it. A direct load of a gated route paints the
  * loading surface (or, when signed out, the landing) until the session query

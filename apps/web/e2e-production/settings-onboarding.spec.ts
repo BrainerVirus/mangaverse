@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   clickContinue,
   currentPing,
+  finishOnboarding,
   openOnboarding,
   signInOnLanding,
   test,
@@ -150,27 +151,27 @@ test('Given a fresh phone, When setup is finished, Then the library paints with 
   expect(await onboardingCookie(page)).toBe('done');
 });
 
-test('Given a fresh phone, When Skip is pressed, Then the library paints once with no bounce back into setup', async ({
+test('Given a fresh phone, When setup is completed (with no skip action), Then the library paints once with no bounce back into setup', async ({
   page,
 }) => {
   await signInOnLanding(page);
   await openOnboarding(page);
-  await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
+  await expect(page.getByRole('button', { name: /skip/i })).toHaveCount(0);
+  await finishOnboarding(page);
   await expect(page.locator('main#main-content')).toBeVisible();
   await page.waitForTimeout(600);
   await expect(page).toHaveURL(/\/library$/);
   expect(await onboardingCookie(page)).toBe('done');
 });
 
-test('Given the phone wizard on a short viewport, When scrolling, Then step content never hides under the floating action bar and the bar buttons stay hittable', async ({
+test('Given the phone wizard on a short viewport, When scrolling, Then step content never hides under the sticky footer and the footer buttons stay hittable', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 393, height: 520 });
   await signInOnLanding(page);
   await openOnboarding(page);
   const wizard = page.getByRole('region', { name: 'Onboarding', exact: true });
-  const bar = page.getByRole('region', { name: 'Wizard navigation', exact: true });
+  const bar = page.locator('[data-onboarding-footer]');
   await expect(bar).toBeVisible();
 
   for (const step of ['Welcome to MangaVerse', 'Make it yours'] as const) {
@@ -191,7 +192,7 @@ test('Given the phone wizard on a short viewport, When scrolling, Then step cont
           return document.querySelector('[data-onboarding-step-content]');
         }
         const contentBox = content?.getBoundingClientRect();
-        const barBox = document.querySelector('[data-slot="action-bar"]')?.getBoundingClientRect();
+        const barBox = document.querySelector('[data-onboarding-footer]')?.getBoundingClientRect();
         return {
           scrolled: scrollport.scrollTop,
           contentBottom: contentBox?.bottom ?? Number.NaN,
@@ -206,6 +207,8 @@ test('Given the phone wizard on a short viewport, When scrolling, Then step cont
   await expect(primary).toBeInViewport();
   await expect(primary).toBeEnabled();
   await expect(bar.locator('button', { hasText: 'Continue' })).toBeVisible();
+  // Required setup: there is no skip button anywhere in the wizard footer.
+  await expect(bar.getByRole('button', { name: /skip/i })).toHaveCount(0);
 });
 
 test('Given the phone wizard, When Continue or Back is pressed, Then exactly one heading paints and focus moves to the new heading', async ({

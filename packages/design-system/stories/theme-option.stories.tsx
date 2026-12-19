@@ -52,11 +52,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** One selected tile: the ring sits on the button itself and `aria-pressed` says so. */
+/** One selected tile: the Inner Seal (tint, inset hairline, 22px check) and `aria-pressed` say so. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const tile = within(canvasElement).getByRole('button', { name: DEFAULT_LABEL });
     await expect(tile).toHaveAttribute('aria-pressed', 'true');
+    await expect(tile.querySelector('[data-selected-check]')).not.toBeNull();
+    await expect(tile).toHaveClass('theme-option-selected');
     await userEvent.click(tile);
     await expect(onSelect).toHaveBeenCalledOnce();
   },
@@ -118,7 +120,7 @@ export const States: Story = {
 
 /**
  * A two-tile picker: Tab moves between tiles, Enter or Space presses one, and the other releases.
- * Each tile is its own toggle button rather than a radio, so arrow keys do not move between them.
+ * Each tile is its own toggle button rather than a radio, so arrow keys do not move between them. Selection draws the Inner Seal without changing the tile box.
  */
 export const KeyboardSelect: Story = {
   render: () => <ThemePicker />,

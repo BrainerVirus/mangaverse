@@ -22,9 +22,15 @@ import {
 import { useTheme } from '@/providers/theme-provider.js';
 
 /** The brand seal: a stamp-red square with the Mv monogram, drawn from theme tokens. */
-export function WordmarkSeal() {
+export function WordmarkSeal({ className }: { readonly className?: string | undefined }) {
   return (
-    <svg className="size-8 shrink-0" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+    <svg
+      className={cn('size-8 shrink-0', className)}
+      viewBox="0 0 32 32"
+      width="32"
+      height="32"
+      aria-hidden="true"
+    >
       <rect
         x="2"
         y="2"
