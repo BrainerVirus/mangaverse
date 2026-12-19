@@ -9853,12 +9853,12 @@ msgstr "Doppelt"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "Scrollen"
+msgstr "Streifen"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.single"
-msgstr "Single"
+msgstr "Einzeln"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9869,6 +9869,11 @@ msgstr "Mehr Leserkontrollen"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "Einstellungen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "Ansicht"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10103,13 +10108,48 @@ msgstr "Gilt für"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "Schwarz"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "Eigene"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "Graphit"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "Papier"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "Bühne"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "Weiß"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "Aktuelle Auswahl: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "Schnelle Auswahl für diesen Titel im Reader."
+msgid "reader.settings.done"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "Das Layout gilt für das seitenweise Lesen. Der Streifen zeigt eine Seite nach der anderen."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10135,6 +10175,16 @@ msgstr "Durch Änderungen werden Ihre Standardeinstellungen für jeden Titel akt
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "Änderungen gelten nur für diesen Titel."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "Änderungen gelten nur für {title}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "Lesen"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

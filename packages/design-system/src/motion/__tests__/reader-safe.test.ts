@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { gsap } from 'gsap';
 import { chromeShow, chromeHide } from '../reader-safe/chrome.js';
 import { pageTurn } from '../reader-safe/page-turn.js';
-import { readerModePill } from '../reader-safe/mode-pill.js';
 import { settingsDrawerTransition } from '../reader-safe/settings-drawer.js';
 import { readerPageEnter } from '../reader-safe/page-enter.js';
 
@@ -158,34 +157,6 @@ describe('readerPageEnter', () => {
   });
 });
 
-describe('readerModePill', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('morphs with the documented duration and easing', () => {
-    readerModePill('.pill', { x: 24, width: 80, reducedMotion: false });
-
-    expect(gsap.to).toHaveBeenCalledWith(
-      '.pill',
-      expect.objectContaining({
-        x: 24,
-        width: 80,
-        autoAlpha: 1,
-        duration: 0.28,
-        ease: 'power3.out',
-      }),
-    );
-  });
-
-  it('snaps to the active option for reduced motion', () => {
-    readerModePill('.pill', { x: 24, width: 80, reducedMotion: true });
-
-    expect(gsap.set).toHaveBeenCalledWith('.pill', { x: 24, width: 80, autoAlpha: 1 });
-    expect(gsap.to).not.toHaveBeenCalled();
-  });
-});
-
 describe('settingsDrawerTransition', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -205,6 +176,18 @@ describe('settingsDrawerTransition', () => {
         ease: 'expo.out',
       }),
     );
+  });
+
+  it('slides a bottom sheet on y, by transform and opacity only', () => {
+    settingsDrawerTransition('.sheet', 'open', { reducedMotion: false, side: 'bottom' });
+
+    expect(gsap.fromTo).toHaveBeenCalledWith(
+      '.sheet',
+      { y: '100%', opacity: 0 },
+      expect.objectContaining({ y: '0%', opacity: 1 }),
+    );
+    settingsDrawerTransition('.sheet', 'close', { reducedMotion: true, side: 'bottom' });
+    expect(gsap.set).toHaveBeenCalledWith('.sheet', { y: '100%', autoAlpha: 0 });
   });
 
   it('should call gsap.to with close action', () => {

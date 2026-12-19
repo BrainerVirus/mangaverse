@@ -9853,7 +9853,7 @@ msgstr "Ganda"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "Gulir"
+msgstr "Strip"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9869,6 +9869,11 @@ msgstr "Kontrol pembaca lainnya"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "Pengaturan"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "Tampilan"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10103,13 +10108,48 @@ msgstr "Berlaku untuk"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "Hitam"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "Kustom"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "Grafit"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "Kertas"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "Panggung"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "Putih"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.currentChoice"
 msgstr "Pilihan saat ini: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "Pilihan cepat untuk judul ini, di panggung baca."
+msgid "reader.settings.done"
+msgstr "Selesai"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "Tata letak berlaku untuk membaca per halaman. Strip menampilkan halaman satu demi satu."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10135,6 +10175,16 @@ msgstr "Perubahan memperbarui bawaan untuk setiap judul. Penggantian judul tetap
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "Perubahan hanya berlaku untuk judul ini."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "Perubahan hanya berlaku untuk {title}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "Membaca"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

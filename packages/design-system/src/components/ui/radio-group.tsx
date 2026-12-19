@@ -42,12 +42,22 @@ const radioClassName =
 const stageRadioClassName =
   'border-stage-muted-foreground bg-glass-plate focus-visible:ring-stage-selected focus-visible:ring-offset-0';
 
+// A stage tile is the whole target and shows its choice by the inverted fill, as the approved
+// frames do: the native radio stays in the tab order and the accessibility tree but paints nothing.
+const stageTileRadioClassName = 'absolute inset-0 size-full rounded-control opacity-0 after:hidden';
+
 const indicatorClassName =
   'block size-2.5 rounded-full border border-edge bg-primary transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
+
+const stageIndicatorClassName =
+  'block size-2.5 rounded-full border border-stage-selected-foreground bg-stage-selected-foreground transition-transform duration-150 ease-out motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
 // A small token, so it may land with the `stamp` overshoot (DESIGN.md §5, at most 6%).
 const checkIndicatorClassName =
   'flex size-full items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform duration-micro ease-stamp motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
+
+const stageCheckIndicatorClassName =
+  'flex size-full items-center justify-center rounded-full bg-stage-selected-foreground text-stage-selected transition-transform duration-micro ease-stamp motion-reduce:transition-none data-starting-style:scale-0 data-ending-style:scale-0';
 
 /** A radio drawn as a ring with a dot; wrap it and its text in a `<label>` to name it. */
 function Radio({ className, indicator = 'dot', tone = 'default', ...props }: RadioProps) {
@@ -57,7 +67,9 @@ function Radio({ className, indicator = 'dot', tone = 'default', ...props }: Rad
       className={cn(radioClassName, tone === 'stage' && stageRadioClassName, className)}
     >
       {indicator === 'check' ? (
-        <RadioIndicator className={checkIndicatorClassName}>
+        <RadioIndicator
+          className={tone === 'stage' ? stageCheckIndicatorClassName : checkIndicatorClassName}
+        >
           {/* lucide's `check` path, inline so the registry item keeps no icon dependency. */}
           <svg
             aria-hidden="true"
@@ -73,7 +85,9 @@ function Radio({ className, indicator = 'dot', tone = 'default', ...props }: Rad
           </svg>
         </RadioIndicator>
       ) : (
-        <RadioIndicator className={indicatorClassName} />
+        <RadioIndicator
+          className={tone === 'stage' ? stageIndicatorClassName : indicatorClassName}
+        />
       )}
     </UiSdkRadio>
   );
@@ -83,7 +97,8 @@ interface RadioCardProps {
   value: string;
   disabled?: boolean;
   className?: string;
-  /** `stage` paints the reader-stage glass plate tiles (min-h-16, icon + label). */
+  /** `stage` paints the reader-stage glass plate tiles (min-h-16, icon over label, centred, the
+   * checked tile an inverted fill, no visible radio circle). */
   tone?: 'default' | 'stage';
   /** The card's title and description; they name the radio. */
   children: React.ReactNode;
@@ -103,15 +118,17 @@ function RadioCard({ value, disabled, className, tone = 'default', children }: R
       className={cn(
         'flex cursor-pointer items-center gap-3 rounded-box edge bg-card p-4 text-card-foreground shadow-sm transition-colors duration-quick ease-ink-out motion-reduce:transition-none pointer-coarse:min-h-11 not-has-data-disabled:pointer-fine:hover:shadow-md has-data-checked:bg-primary-soft has-data-checked:text-foreground has-data-checked:shadow-md has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background has-data-disabled:cursor-not-allowed has-data-disabled:opacity-50',
         stage &&
-          'min-h-16 rounded-control border-0 bg-glass-plate text-stage-foreground shadow-none hover:bg-glass-plate has-data-checked:bg-stage-selected has-data-checked:text-stage-selected-foreground has-data-checked:shadow-none has-focus-visible:ring-stage-selected has-focus-visible:ring-offset-0 pointer-coarse:min-h-16 [&_svg]:size-5',
+          'relative min-h-16 flex-col justify-center gap-1.5 rounded-control border-0 bg-glass-plate text-stage-foreground shadow-none hover:bg-glass-plate has-data-checked:bg-stage-selected has-data-checked:text-stage-selected-foreground has-data-checked:shadow-none has-focus-visible:ring-stage-selected has-focus-visible:ring-offset-0 p-2 text-center pointer-coarse:min-h-16 [&_svg]:size-5',
         className,
       )}
     >
-      <span className="flex min-w-0 flex-1 flex-col gap-1">{children}</span>
+      <span className={cn('flex min-w-0 flex-col gap-1', stage ? 'items-center' : 'flex-1')}>
+        {children}
+      </span>
       <Radio
         value={value}
         indicator="check"
-        {...(stage ? { tone: 'stage' } : {})}
+        {...(stage ? { tone: 'stage', className: stageTileRadioClassName } : {})}
         {...(disabled !== undefined ? { disabled } : {})}
       />
     </label>

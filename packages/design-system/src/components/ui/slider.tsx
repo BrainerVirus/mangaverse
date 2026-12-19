@@ -43,6 +43,8 @@ interface SliderProps {
   readonly valueText?: string | undefined;
   /** `stage` reads the value in the reader stage ink, for the stage sheet (§7.6). */
   readonly valueTone?: 'default' | 'glass' | 'stage';
+  /** `stage` paints the track, fill and thumb from the reader stage tokens (§7.6). */
+  readonly tone?: 'default' | 'stage';
   readonly onValueChange?: (value: number) => void;
   /** A pointer or assistive-technology edit ended; keyboard steps save through the caller's debounce. */
   readonly onValueCommit?: ((value: number) => void) | undefined;
@@ -158,6 +160,7 @@ export function Slider({
   format,
   valueText,
   valueTone = 'default',
+  tone = 'default',
   onValueChange,
   onValueCommit,
 }: SliderProps) {
@@ -200,15 +203,25 @@ export function Slider({
           valueTone={valueTone}
         />
         <SliderControl className="flex min-h-6 cursor-pointer items-center data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50">
-          <SliderTrack className="slider-track">
+          <SliderTrack className={cn('slider-track', tone === 'stage' && 'slider-track-stage')}>
             {/* Ink, not the ring colour: on themes whose ring is a mid-tone edge the ring fill
                 sat at 1.9:1 on the trough, ink clears 7.3:1 in all seven themes. */}
-            <SliderIndicator className="pointer-events-none rounded-badge bg-foreground" />
+            <SliderIndicator
+              className={cn(
+                'pointer-events-none rounded-badge',
+                tone === 'stage' ? 'bg-stage-foreground' : 'bg-foreground',
+              )}
+            />
             {/* The thumb wears the theme's control edge and first elevation step (DESIGN.md
                 §2.6). Rotated a quarter turn, a pill badge radius stays a disc while a square
                 one (Sumi & Tone) becomes the board's seal diamond. */}
             <SliderThumb
-              className="size-5 rotate-45 rounded-badge edge bg-primary shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+              className={cn(
+                'size-5 rotate-45 rounded-badge shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2',
+                tone === 'stage'
+                  ? 'bg-stage-selected has-focus-visible:outline-stage-foreground'
+                  : 'edge bg-primary has-focus-visible:outline-ring',
+              )}
               {...(describedBy === undefined ? {} : { 'aria-describedby': describedBy })}
             />
           </SliderTrack>

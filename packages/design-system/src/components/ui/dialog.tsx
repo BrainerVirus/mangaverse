@@ -780,9 +780,16 @@ const DialogFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
 DialogFooter.displayName = 'DialogFooter';
 
 const DialogTitle = React.forwardRef<HTMLHeadingElement, BehaviorDialogTitleProps>(
-  ({ className, ...props }, ref) => (
-    <BehaviorDialogTitle ref={ref} className={cn('type-title', className)} {...props} />
-  ),
+  ({ className, ...props }, ref) => {
+    const { reader } = React.use(DialogSurfaceContext);
+    return (
+      <BehaviorDialogTitle
+        ref={ref}
+        className={cn(reader ? 'type-stage-title' : 'type-title', className)}
+        {...props}
+      />
+    );
+  },
 );
 DialogTitle.displayName = 'DialogTitle';
 
