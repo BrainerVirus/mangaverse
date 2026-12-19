@@ -25,7 +25,7 @@ async function openReader(page: Page) {
 /** Leaves the strip for a paged layout, which raises the transition status. */
 async function announceLayoutChange(page: Page) {
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
-  const scroll = toolbar.getByRole('button', { name: 'Scroll', exact: true });
+  const scroll = toolbar.getByRole('button', { name: 'Strip', exact: true });
   const single = toolbar.getByRole('button', { name: 'Single', exact: true });
   await scroll.click();
   await expect(scroll).toHaveAttribute('aria-pressed', 'true');

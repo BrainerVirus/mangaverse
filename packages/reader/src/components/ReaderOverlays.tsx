@@ -14,7 +14,7 @@ import {
 import { ReaderBackPill, type ReaderBackPillLabels } from '../ui/reader-back-pill.js';
 import {
   ReaderChrome,
-  readerModes,
+  ReaderViewToggle,
   DEFAULT_READER_CHROME_LABELS,
   type ReaderChromeLabels,
 } from '../ui/reader-chrome.js';
@@ -201,6 +201,9 @@ export function ReaderOverlays({
       <ReaderSettingsSheet
         labels={copy}
         open={settingsOpen}
+        seriesTitle={seriesTitle}
+        stripMode={mode === 'scroll'}
+        phoneLayout={phoneLayout}
         settings={settings}
         globalSettings={globalSettings}
         onChangeSettings={onChangeSettings}
@@ -244,7 +247,7 @@ export function ReaderOverlays({
           />
         }
       />
-      <HiddenReaderExit visible={visible} onClose={onClose} labels={copy} />
+      <HiddenReaderExit visible={visible && !phoneLayout} onClose={onClose} labels={copy} />
       {chapterEndOpen ? (
         <ChapterTransition
           onOpenChange={onChapterEndOpenChange}
@@ -259,6 +262,14 @@ export function ReaderOverlays({
   );
 }
 
+/** A flat stage text button for the stage dialogs: stage ink, plate-tint hover, ring, scale press. */
+const STAGE_TEXT_BUTTON =
+  'inline-flex h-11 items-center justify-center gap-2 rounded-control px-3 type-label text-stage-foreground outline-none transition-transform hover:bg-stage-foreground/10 focus-visible:ring-2 focus-visible:ring-stage-foreground active:scale-96 disabled:pointer-events-none disabled:opacity-30 motion-reduce:active:scale-100';
+
+/**
+ * Phone extras in the More dialog: the same view toggle as the `md` bar (icons and labels), then
+ * the page steps and fullscreen as flat stage buttons.
+ */
 function CompactReaderActions({
   mode,
   onModeChange,
@@ -282,60 +293,53 @@ function CompactReaderActions({
   };
   return (
     <div className="flex flex-col gap-4 md:hidden">
-      <fieldset>
-        <legend className="mb-2 type-label">{copy.pageLayout}</legend>
-        <div className="flex flex-wrap gap-2">
-          {readerModes.map(({ value }) => (
-            <Button
-              key={value}
-              variant={mode === value ? 'default' : 'ghost'}
-              className={
-                mode === value
-                  ? 'min-h-11'
-                  : 'min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground'
-              }
-              aria-pressed={mode === value}
-              onClick={() => run(() => onModeChange(value))}
-            >
-              {copy.modes[value]}
-            </Button>
-          ))}
-        </div>
-      </fieldset>
+      <div className="flex flex-col gap-2">
+        {/* The toggle group carries the same name; the visible caption is for sighted readers. */}
+        <p aria-hidden="true" className="type-label text-stage-muted-foreground">
+          {copy.view}
+        </p>
+        <ReaderViewToggle
+          mode={mode}
+          onModeChange={(next) => run(() => onModeChange(next))}
+          labels={copy}
+          showLabels="always"
+        />
+      </div>
       <div className="flex flex-wrap gap-2">
-        <Button
-          variant="ghost"
-          className="min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+        <button
+          type="button"
+          className={STAGE_TEXT_BUTTON}
           disabled={!onPrevious}
           onClick={() => run(onPrevious)}
         >
           {copy.previousPage}
-        </Button>
-        <Button
-          variant="ghost"
-          className="min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
+        </button>
+        <button
+          type="button"
+          className={STAGE_TEXT_BUTTON}
           disabled={!onNext}
           onClick={() => run(onNext)}
         >
           {copy.nextPage}
-        </Button>
-        <Button
-          variant="ghost"
-          className="min-h-11 text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground"
-          onClick={() => run(onToggleFullscreen)}
-        >
+        </button>
+        <button type="button" className={STAGE_TEXT_BUTTON} onClick={() => run(onToggleFullscreen)}>
           {copy.maximize}
-        </Button>
+        </button>
       </div>
     </div>
   );
 }
 
+/**
+ * The floating round exit (§7.6): while the chrome is hidden at every width, and always on
+ * phones, where the bottom band carries no title bar (the top inset reserves its corner).
+ */
 function HiddenReaderExit({
   visible,
   onClose,
   labels,
 }: {
+  /** Whether a title control already offers the way out. */
   visible: boolean;
   onClose: (() => void) | undefined;
   labels: ReaderBackPillLabels;

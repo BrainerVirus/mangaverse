@@ -109,8 +109,12 @@ describe('ReaderChrome Accessibility', () => {
       />,
     );
 
-    const doubleButton = screen.getByText('Double');
-    doubleButton.focus();
+    // One tab stop for the group (the pressed item), arrow keys between the items.
+    const single = screen.getByRole('button', { name: 'Single' });
+    single.focus();
+    await user.keyboard('{ArrowRight}');
+    const doubleButton = screen.getByRole('button', { name: 'Double' });
+    expect(doubleButton).toHaveFocus();
 
     await user.keyboard('{Enter}');
 
@@ -144,15 +148,15 @@ describe('ReaderChrome Accessibility', () => {
       // The Button's white ring offset would read as a second, louder ring on the dark plate.
       expect(button.className).toContain('focus-visible:ring-offset-transparent');
     }
-    expect(screen.getByRole('button', { name: 'Ch. 1' }).className).toContain(
+    expect(screen.getByRole('button', { description: 'Closes the reader' }).className).toContain(
       'focus-visible:ring-stage-foreground',
     );
-    // The mode items have no Button variant: without their own ring they fell back to the
-    // browser's dark-blue default, which is under 3:1 on the dark trough.
-    for (const name of ['Single', 'Double', 'Scroll']) {
+    // The view items have no Button variant: without their own ring they would fall back to
+    // the browser's dark-blue default, which is under 3:1 on the dark plate.
+    for (const name of ['Single', 'Double', 'Strip']) {
       const item = screen.getByRole('button', { name });
+      expect(item.className).toContain('focus-visible:ring-2');
       expect(item.className).toContain('focus-visible:ring-stage-foreground');
-      expect(item.className).toContain('focus-visible:ring-offset-2');
       // A control name over artwork, not a compact hint (DESIGN §4).
       expect(item.className).toContain('type-label');
       expect(item.className).not.toContain('type-micro');

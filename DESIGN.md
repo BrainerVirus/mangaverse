@@ -573,22 +573,46 @@ looping animation or ScrollTrigger to the reading surface.
 
 - Chrome appears on demand (tap, keyboard or appropriate pointer action). Hidden chrome is inert;
   give an always-reachable way to reopen or exit. Keep a readable page counter and progress when
-  chrome is open. Label the toolbar and controls; the progress slider announces page values.
+  chrome is open, and a quiet aria-hidden page count at the bottom-right while hidden. Label the
+  toolbar and controls; the progress slider announces page values.
+- Split Plates, from `md` (768px) up: one stage plate per bar, never fused. The top plate sits under
+  the title bar with a plain title control (series over `Ch. N · p / total · Source`), a flat view
+  toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a brighter stage
+  plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
+  chapters, more, shortcuts and fullscreen. A separate bottom plate sits at the bottom edge (safe
+  inset kept) with previous and next chapter/page steps around the page slider and its end counters.
+  Each plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge; the
+  stage between them stays clear and the toolbar passes pointers through it. No gradient band sits
+  under the plates.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.
 - The reader quick-settings sheet uses the stage tier (`data-glass-tone="reader"`,
-  `--stage-foreground` ink, plates), not app glass, so it does not change with the app theme. The
-  full Reader Settings page stays app-themed.
-- On phones the bottom chrome is two rows, each on a plate: a full-width progress rail with the
-  page counter, then five 44px controls (previous chapter, settings, chapter list, actions, next
-  chapter), 112px plus the safe inset. Mouse page-turn buttons stay at `md` and up.
+  `--stage-foreground` ink, plates, stage title and form controls), not app glass, display fonts or
+  the app primary, so it does not change with the app theme. Its boundary is a 1px stage hairline
+  (`border-stage-foreground/10`) on every side, never the theme's edge, and its "More settings"
+  link is a stage button. It has a fixed header with the scope
+  segmented control first (This title / All titles and its help), a scrolling body, and a fixed
+  footer (Reset title settings in title scope only, Done). Sections: Reading (reading mode and page
+  layout; in the strip Layout is disabled with its reason), Page fit as three-column icon tiles,
+  Strip gap only while the strip shows, Background as a single radio swatch group (static stage
+  plates and a hidden native custom colour input), and Keyboard shortcuts with `Kbd` hints. On
+  phones it is a bottom sheet with a drag handle, rounded top and at most `85svh`; from `md` up it
+  is an inset right-hand sheet at most `max-w-md`, rounded on all corners. The full Reader Settings
+  page stays app-themed.
+- On phones the bottom chrome is two symmetric inset rows, each on a 24px-radius stage plate:
+  a full-width progress rail with the page counter, then five 44px controls (previous chapter,
+  settings, chapter list, actions, next chapter), 112px plus the safe inset. The top row hides and
+  the floating round exit stays top-left, while chrome is hidden or shown. Mouse page-turn buttons
+  stay at `md` and up.
 - Limit motion to cheap chrome show/hide, explicit feedback, settings and safe paged transitions.
   Animate only the page layer on a page turn; a second navigation cancels the tween. No page
   transition in continuous scroll. No animation may delay navigation, zoom, scroll or preloading.
 - The stage, page art, tap zones, zoom layer and insets never move except through that page-layer
   turn. No Flip, morph or stagger on pages. Chrome buttons press with a colour change or
   `scale .96` only, never a translate, so tap geometry never shifts; reader dialogs use opacity only.
+- Transient reader feedback is an always-mounted polite live region above the phone band when the
+  chrome is open; it clears on a timeout, a chapter change or unmount.
 - Give reader errors Retry, Skip or Back as appropriate; chapter completion offers available
   chapter actions and an explicit final state, not a dead end.
 

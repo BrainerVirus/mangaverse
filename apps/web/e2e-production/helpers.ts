@@ -79,12 +79,16 @@ export async function showReaderControls(page: Page): Promise<void> {
 }
 
 /**
- * The reader's page counter, whichever breakpoint renders it: the badge in the
- * `md` top bar, or the text beside the phone rail (DESIGN.md §7.6). Exactly one
- * exists at any width, so a locator may assert on the union.
+ * The reader's page counter, whichever surface renders it: the title metadata on
+ * `md` up, the text beside the phone rail, or the quiet hidden-chrome count
+ * (DESIGN.md §7.6). Exactly one exists at any width and chrome state, so a
+ * locator may assert on the union.
  */
 export function readerPageCounter(page: Page): Locator {
-  return page.getByTestId('reader-page-number').or(page.getByTestId('reader-phone-page-count'));
+  return page
+    .getByTestId('reader-page-number')
+    .or(page.getByTestId('reader-phone-page-count'))
+    .or(page.getByTestId('reader-hidden-page-count'));
 }
 
 /**

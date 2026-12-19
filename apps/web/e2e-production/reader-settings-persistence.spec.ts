@@ -51,8 +51,8 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
   await expect(page).toHaveURL(chapterUrl);
   await expect(page.getByTestId('reader-zoom-layer')).toBeVisible();
   const scoped = await openQuickSettings(page);
-  await scoped.getByRole('button', { name: 'All titles', exact: true }).click();
-  await scoped.getByRole('button', { name: 'Right to left', exact: true }).click();
+  await scoped.getByRole('radio', { name: 'All titles', exact: true }).click();
+  await scoped.getByRole('radio', { name: 'Right to left', exact: true }).click();
   await scoped.getByRole('link', { name: 'More settings' }).click();
   await expect(mode).toContainText('Stored global: Right to left');
   await expect(mode).toContainText('Title override: Left to right');
@@ -91,17 +91,17 @@ test('Given title and global choices, When the quick panel resets the title, The
   });
 
   const quick = await openQuickSettings(page);
-  await quick.getByRole('button', { name: 'All titles', exact: true }).click();
+  await quick.getByRole('radio', { name: 'All titles', exact: true }).click();
   await expect(quick).toContainText('To reset the defaults, open More settings.');
   await expect(quick.getByRole('button', { name: /reset/i })).toHaveCount(0);
-  await quick.getByRole('button', { name: 'Fit height', exact: true }).click();
+  await quick.getByRole('radio', { name: 'Fit height', exact: true }).click();
   await waitForPingQuiet(page);
 
-  await quick.getByRole('button', { name: 'This title', exact: true }).click();
-  await quick.getByRole('button', { name: 'Original size', exact: true }).click();
+  await quick.getByRole('radio', { name: 'This title', exact: true }).click();
+  await quick.getByRole('radio', { name: 'Original size', exact: true }).click();
   // Pressed before the coalesced title write fires: the reset must drop it.
   await quick.getByRole('button', { name: 'Reset title settings' }).click();
-  await expect(quick.getByRole('button', { name: 'Fit height', pressed: true })).toBeVisible();
+  await expect(quick.getByRole('radio', { name: 'Fit height', checked: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('quick-title-reset.png') });
   await waitForPingQuiet(page);
 
@@ -128,24 +128,24 @@ test('Given a queued global choice, When the quick panel resets the title, Then 
 
   const quick = await openQuickSettings(page);
   // Durable values first: global Fit height, title Original size.
-  await quick.getByRole('button', { name: 'All titles', exact: true }).click();
-  await quick.getByRole('button', { name: 'Fit height', exact: true }).click();
+  await quick.getByRole('radio', { name: 'All titles', exact: true }).click();
+  await quick.getByRole('radio', { name: 'Fit height', exact: true }).click();
   await waitForPingQuiet(page);
-  await quick.getByRole('button', { name: 'This title', exact: true }).click();
-  await quick.getByRole('button', { name: 'Original size', exact: true }).click();
+  await quick.getByRole('radio', { name: 'This title', exact: true }).click();
+  await quick.getByRole('radio', { name: 'Original size', exact: true }).click();
   await waitForPingQuiet(page);
 
   // Queue a global change, then reset the title before the global write fires.
-  await quick.getByRole('button', { name: 'All titles', exact: true }).click();
-  await quick.getByRole('button', { name: 'Fit screen', exact: true }).click();
-  await quick.getByRole('button', { name: 'This title', exact: true }).click();
+  await quick.getByRole('radio', { name: 'All titles', exact: true }).click();
+  await quick.getByRole('radio', { name: 'Fit screen', exact: true }).click();
+  await quick.getByRole('radio', { name: 'This title', exact: true }).click();
   await quick.getByRole('button', { name: 'Reset title settings' }).click();
   await waitForPingQuiet(page);
 
   // The reset flushes the global edit first: the screen must show Fit screen,
   // not the previous global Fit height that a racing refetch would paint.
-  await expect(quick.getByRole('button', { name: 'Fit screen', pressed: true })).toBeVisible();
-  await expect(quick.getByRole('button', { name: 'Fit height', pressed: true })).toHaveCount(0);
+  await expect(quick.getByRole('radio', { name: 'Fit screen', checked: true })).toBeVisible();
+  await expect(quick.getByRole('radio', { name: 'Fit height', checked: true })).toHaveCount(0);
 
   await quick.getByRole('link', { name: 'More settings' }).click();
   const fit = page.getByRole('group', { name: 'Page fit values' });

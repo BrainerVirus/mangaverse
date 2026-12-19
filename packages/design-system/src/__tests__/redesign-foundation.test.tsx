@@ -97,7 +97,7 @@ describe('SegmentedControl stage tone and fill', () => {
 });
 
 describe('RadioCard stage tone', () => {
-  it('renders a stage plate tile with the check radio and min-h-16', () => {
+  it('renders a centred stage plate tile with an invisible native radio and min-h-16', () => {
     render(
       <RadioGroup aria-label="Background" value="ink">
         <RadioCard value="ink" tone="stage">
@@ -114,8 +114,21 @@ describe('RadioCard stage tone', () => {
       'bg-glass-plate',
       'min-h-16',
       'has-data-checked:bg-stage-selected',
+      'flex-col',
+      'justify-center',
     );
-    expect(screen.getByRole('radio', { name: 'Ink' })).toBeVisible();
+    // The radio covers the tile (the whole tile is the target) and paints no circle.
+    expect(screen.getByRole('radio', { name: 'Ink' })).toHaveClass(
+      'absolute',
+      'inset-0',
+      'opacity-0',
+    );
+    // The check glyph uses stage ink, never the app theme's primary.
+    const indicator = screen
+      .getByRole('radio', { name: 'Ink' })
+      .querySelector('[data-slot="radio-indicator"]')!;
+    expect(indicator).toHaveClass('bg-stage-selected-foreground', 'text-stage-selected');
+    expect(indicator).not.toHaveClass('bg-primary');
   });
 });
 

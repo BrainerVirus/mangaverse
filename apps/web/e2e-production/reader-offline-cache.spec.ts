@@ -79,19 +79,20 @@ test('Given a partially cached chapter, When reopened offline, Then the missing 
     })
     .toBe(true);
 
-  // The two pages that never cached are named instead of being silently blank.
+  // The two cached pages that never saved are named instead of silently blank.
   const note = page.getByTestId('reader-offline-note');
   await expect(note).toBeVisible({ timeout: 20_000 });
   await expect(note).toHaveText('Offline: pages 3 and 5 are not saved locally.');
-  // Two phone plates + two desktop plates (one pair CSS-hidden) + the note's surface.
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(5);
+  // Split Plates: the two chrome plates and the note's own stage surface.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(3);
 
   await showReaderControls(page);
   const rail = page.getByRole('slider', { name: 'Page slider' });
   const railBox = await settledBox(rail);
   await page.mouse.move(railBox.x + railBox.width / 2, railBox.y + railBox.height / 2);
   await expect(page.getByTestId('reader-rail-preview')).toBeVisible();
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(6);
+  // The two chrome plates, the note and the preview's stage surface.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
 
   await showReaderControls(page);
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -99,10 +100,11 @@ test('Given a partially cached chapter, When reopened offline, Then the missing 
   await expect(dialog).toBeVisible();
   // O4: the settings sheet is stage glass now, not thick app glass.
   await expect(dialog.locator('[data-glass-tier="stage"]')).toBeVisible();
-  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(6);
+  // The preview leaves as the pointer moves; the sheet replaces it on the stage tier.
+  await expect(page.locator('[data-glass-tier="stage"]')).toHaveCount(4);
   expect(
     await page.locator('[data-glass-tier]:not([data-glass-tier="thin"]), .glass-scrim').count(),
-  ).toBe(7);
+  ).toBe(5);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 

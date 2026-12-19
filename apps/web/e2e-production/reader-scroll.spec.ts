@@ -30,9 +30,9 @@ test('Given an open chapter, When switching to Scroll, Then the strip renders an
   // Switch to the continuous strip from the settings sheet.
   await page.getByRole('button', { name: 'Settings' }).click();
   const dialog = page.getByRole('dialog', { name: 'Reader settings' });
-  const vertical = dialog.getByRole('button', { name: 'Strip', exact: true });
+  const vertical = dialog.getByRole('radio', { name: 'Strip', exact: true });
   await vertical.click();
-  await expect(vertical).toHaveAttribute('aria-pressed', 'true');
+  await expect(vertical).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 
@@ -49,15 +49,21 @@ test('Given an open chapter, When switching to Scroll, Then the strip renders an
   await page.keyboard.press('ArrowRight');
   await expectPageSettled(page, `12 / ${READER_PAGE_COUNT}`, 10_000);
 
-  // Switching back to Single keeps the current page in the page layout.
+  // Switching back to Single keeps the current page in the page layout. In the strip the sheet's
+  // Layout is disabled with its reason; the chrome's View toggle leaves the strip.
   await page.getByRole('button', { name: 'Settings' }).click();
-  const single = page
+  const layout = page
     .getByRole('dialog', { name: 'Reader settings' })
-    .getByRole('button', { name: 'Single page' });
-  await single.click();
-  await expect(single).toHaveAttribute('aria-pressed', 'true');
+    .getByRole('radiogroup', { name: 'Page layout' });
+  await expect(layout.getByRole('radio', { name: 'Single page' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Reader settings' })).toBeHidden();
+  await showReaderControls(page);
+  const single = page
+    .getByRole('toolbar', { name: 'Reader controls' })
+    .getByRole('button', { name: 'Single', exact: true });
+  await single.click();
+  await expect(single).toHaveAttribute('aria-pressed', 'true');
   await expectPageSettled(page, `12 / ${READER_PAGE_COUNT}`, 20_000);
   await expect(page.getByTestId('reader-surface').locator('img')).toHaveCount(1, {
     timeout: 20_000,

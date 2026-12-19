@@ -110,6 +110,28 @@ describe('Slider', () => {
     expect(slider).toHaveValue('4');
   });
 
+  it('Given tone="stage", Then the track, fill and thumb use stage tokens only', () => {
+    const { container } = render(
+      <Slider
+        label="Strip gap"
+        defaultValue={8}
+        tone="stage"
+        valueTone="stage"
+        format={(value) => `${value}px`}
+      />,
+    );
+    const track = container.querySelector('.slider-track')!;
+    expect(track).toHaveClass('slider-track-stage');
+    expect(track.querySelector('[data-slot="slider-indicator"]')).toHaveClass(
+      'bg-stage-foreground',
+    );
+    expect(track.querySelector('[data-slot="slider-thumb"]')).toHaveClass(
+      'bg-stage-selected',
+      'has-focus-visible:outline-stage-foreground',
+    );
+    expect(track.innerHTML).not.toMatch(/bg-primary|outline-ring|bg-foreground/);
+  });
+
   it('Given reduced motion, When the track is pressed, Then the value and readout change immediately', () => {
     vi.stubGlobal(
       'matchMedia',
