@@ -555,6 +555,24 @@
   /* Ink drawn on the reading stage itself (the page-placeholder sketch). The stage colour is the
      reader's own setting, so the stage marks itself light or dark and the ink follows. */
   --stage-ink: var(--stage-foreground);
+  /* The landing cover strip's illustrated covers (DESIGN.md §7.5). Cover art is its own world,
+     like the reading stage, so each cover keeps a fixed ink, accent and title colour that stay
+     legible in every theme; the blade stripe and the burst take the theme's own accent, and
+     the theme's cover texture lays its halftone over all five. */
+  --art-blade-ink: #1f1b2e;
+  --art-blade-paper: #f6efe2;
+  --art-moon-ink: #2c3d5a;
+  --art-moon-glow: #f4d78a;
+  --art-moon-paper: #fff6df;
+  --art-burst-ink: #3a1530;
+  --art-burst-paper: #ffd3e2;
+  --art-burst-ray: #ff6fa0;
+  --art-wave-ink: #0f3b4c;
+  --art-wave-glow: #7fd3d8;
+  --art-wave-paper: #effcfb;
+  --art-sun-ink: #3b2a1e;
+  --art-sun-glow: #ff9b3d;
+  --art-sun-paper: #fff1df;
 }
 
 [data-stage-tone="light"] {
