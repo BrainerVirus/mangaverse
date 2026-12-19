@@ -90,7 +90,8 @@ export function playCoverMorph(
     targets: target,
     duration: DURATION.expressive / 1000,
     ease: EASING.settle,
-    absolute: true,
+    // In flow, not `absolute`: lifting the cover out of the grid collapses its row for the whole
+    // morph and drops the page below back down when it lands (a layout shift on a slow device).
     scale: true,
   }) as { kill: () => void };
   activeTween = tween;

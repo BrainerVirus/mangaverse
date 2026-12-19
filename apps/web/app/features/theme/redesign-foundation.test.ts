@@ -204,3 +204,33 @@ describe('theme tokens per theme', () => {
     await expect(loadDisplayFont('shippori-mincho')).resolves.toBeUndefined();
   });
 });
+
+describe('display font readiness for every built-in theme', () => {
+  it('has a local preload asset for exactly the 7 themes', async () => {
+    const { DISPLAY_FONT_PRELOADS } = await import('../../lib/display-font-preloads.js');
+
+    expect(Object.keys(DISPLAY_FONT_PRELOADS).sort()).toEqual([...MANGA_THEME_IDS].sort());
+  });
+
+  it.each(MANGA_THEME_IDS)('%s preloads a local woff2 and requests its face', async (themeId) => {
+    const { DISPLAY_FONT_PRELOADS } = await import('../../lib/display-font-preloads.js');
+    expect(DISPLAY_FONT_PRELOADS[themeId]).toMatch(/^(?!https?:).+\.woff2$/);
+
+    vi.resetModules();
+    const load = vi.fn<(font: string) => Promise<unknown[]>>().mockResolvedValue([]);
+    vi.stubGlobal('document', Object.assign(Object.create(document), { fonts: { load } }));
+    try {
+      const font = resolveThemeDisplayFont(themeId);
+      const fonts = await import('@app/design-system/fonts');
+      await fonts.loadDisplayFont(font.id as Parameters<typeof fonts.loadDisplayFont>[0]);
+      // One request, at the weight the preset paints with, for a family in the theme's own stack.
+      expect(load).toHaveBeenCalledTimes(1);
+      const request = load.mock.calls[0]?.[0] ?? '';
+      const family = request.slice(request.indexOf('"') + 1, -1);
+      expect(request.startsWith(`${font.weight} 1em "`)).toBe(true);
+      expect(font.family.replaceAll('"', '')).toContain(family);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

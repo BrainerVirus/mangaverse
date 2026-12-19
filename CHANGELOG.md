@@ -144,6 +144,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- display-font swaps, the manga detail's late source line and its cover morph no longer move the page: the saved theme's display face now starts loading when the app boots and is preloaded from the head (local files only, also in the desktop app), the source line keeps its height until its name arrives, and the cover morph stays in flow, so slow devices see no layout shift
+- on a phone the manga detail heading now comes first in reading order, ahead of the cover and actions, with the same visual layout
 - the reader's transient status message now clears itself after a few seconds and on chapter change, staying above the phone chrome instead of covering the page forever
 - clicking the current page in the navigation (for example Discover again) no longer crashes to the error page on the static served-web or desktop build; root recovery pages reload cleanly and stale root routing hints fall back to first-visit defaults
 - Discover loading rows show as many placeholder cards as the loaded preview and expanded page will hold (6 per section rail, 24 per full grid), avoiding a layout jump when titles appear

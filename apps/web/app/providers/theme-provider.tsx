@@ -151,6 +151,15 @@ function persistThemeLocally(settings: ThemeSettings): void {
   }
 }
 
+// The saved theme's display face starts loading when this module evaluates, not after the
+// hydration effect below: a face that arrives after the first heading paints swaps in under it
+// and moves the text. No React state is read, so the server markup cannot mismatch.
+if (typeof window !== 'undefined') {
+  void loadDisplayFont(
+    resolveThemeDisplayFont((readStoredThemeSettings() ?? getDefaultThemeSettings()).themeId).id,
+  );
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<ThemeSettings>(getDefaultThemeSettings);
   const [isSaving, setThemeSaving] = useState(false);

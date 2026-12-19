@@ -6,6 +6,11 @@
 // apply follows and owns the rest. The key and format mirror
 // `app/features/theme/paint-snapshot.ts`; `paint-snapshot.test.ts` pins the two together.
 // The executor runs synchronously; only handling a storage exception is deferred.
+//
+// It also preloads the saved theme's display face, from the id -> file map the root head embeds
+// as `<script type="application/json" id="display-font-preloads">`: the file then downloads
+// beside the app bundle instead of after the lazy face CSS parses (a late face swaps in under
+// the first heading and moves it). Same-origin only, so `font-src 'self'` covers it.
 new Promise(function (resolve) {
   resolve(paint());
 
@@ -38,5 +43,25 @@ new Promise(function (resolve) {
     root.classList.toggle("dark", appearance === "dark");
     root.style.setProperty("--background", background);
     root.style.setProperty("--foreground", foreground);
+  }
+}).catch(function () {});
+
+new Promise(function (resolve) {
+  resolve(preloadDisplayFont());
+
+  function preloadDisplayFont() {
+    var themeId = localStorage.getItem("themeId") || "hanko-pop";
+    var data = document.getElementById("display-font-preloads");
+    if (!data) return;
+    var map = JSON.parse(data.textContent || "{}");
+    var href = map && typeof map === "object" ? map[themeId] : undefined;
+    if (typeof href !== "string" || href === "") return;
+    var link = document.createElement("link");
+    link.rel = "preload";
+    link.as = "font";
+    link.type = "font/woff2";
+    link.crossOrigin = "anonymous";
+    link.href = href;
+    document.head.appendChild(link);
   }
 }).catch(function () {});

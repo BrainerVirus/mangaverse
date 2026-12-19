@@ -100,6 +100,19 @@ test('a fresh deep route boots offline from the protocol', async () => {
   for (let step = 0; step < 5; step += 1) {
     const next = page.getByRole('button', { name: /^(Get started|Continue)$/ });
     await expect(next).toBeEnabled({ timeout: 20_000 });
+    // The Sources step is the one desktop-only step: its community-source button opens the
+    // recipe install dialog over the wizard, which stays on the route and on the step.
+    const addSource = page.getByRole('button', { name: 'Add a community source…' });
+    if (await addSource.isVisible()) {
+      await addSource.click();
+      const dialog = page.getByTestId('recipe-install-dialog');
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL('app://app/onboarding');
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(addSource).toBeVisible();
+      await expect(page).toHaveURL('app://app/onboarding');
+    }
     await next.click();
   }
   await page.getByRole('button', { name: 'Open Library' }).click();
@@ -115,6 +128,16 @@ test('a fresh deep route boots offline from the protocol', async () => {
   }
   await page.reload();
   await expect(page).toHaveURL('app://app/search');
+
+  // The boot path preloads Inter and the saved theme's display face, both local assets (the CSP
+  // allows `font-src 'self'` only), and the offline check below proves nothing left the app.
+  const fontPreloads = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="font"]')].map(
+      (link) => link.href,
+    ),
+  );
+  expect(fontPreloads.length).toBeGreaterThanOrEqual(2);
+  for (const href of fontPreloads) expect(href).toMatch(/^app:\/\/app\//);
 
   // Client navigation works with no server: JS hydrated and the router runs from app://.
   await page.getByRole('link', { name: 'Library' }).first().click();

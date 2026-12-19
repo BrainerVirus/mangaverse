@@ -266,6 +266,31 @@ describe('Display fonts', () => {
     ]);
     return expect(loadDisplayFont('inter')).resolves.toBeUndefined();
   });
+
+  it('requests the face with its CSS, so the swap lands before the first heading', async () => {
+    const load = vi.fn<(font: string) => Promise<unknown[]>>().mockResolvedValue([]);
+    vi.stubGlobal('document', Object.assign(Object.create(document), { fonts: { load } }));
+    try {
+      await loadDisplayFont('anton');
+      await loadDisplayFont('shippori-mincho');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    // The family and weight the theme preset paints with (`font.weight` in presets.ts).
+    expect(load).toHaveBeenCalledWith('400 1em "Anton"');
+    expect(load).toHaveBeenCalledWith('600 1em "Shippori Mincho"');
+  });
+
+  it('keeps going when the face fetch fails', async () => {
+    const load = vi.fn<(font: string) => Promise<unknown[]>>().mockRejectedValue(new Error('x'));
+    vi.stubGlobal('document', Object.assign(Object.create(document), { fonts: { load } }));
+    try {
+      await expect(loadDisplayFont('chakra-petch')).resolves.toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('ThemePet', () => {

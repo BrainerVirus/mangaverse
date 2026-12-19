@@ -114,7 +114,8 @@ describe('public/theme-boot.js', () => {
     async (snapshot) => {
       const { root, keysRead } = await runAgainstFakes(serializeThemePaintSnapshot(snapshot));
 
-      expect(keysRead).toEqual([THEME_PAINT_SNAPSHOT_KEY]);
+      // The canvas paint reads its own key; the font preload reads the saved theme id.
+      expect(keysRead).toEqual([THEME_PAINT_SNAPSHOT_KEY, 'themeId']);
       expect(root.dark).toEqual([snapshot.appearance === 'dark']);
       expect(root.properties).toEqual({
         '--background': snapshot.background,
@@ -173,6 +174,57 @@ describe('public/theme-boot.js', () => {
 
     expect(unhandled).not.toHaveBeenCalled();
     expect(document.documentElement.className).toBe('');
+  });
+});
+
+describe('public/theme-boot.js display font preload', () => {
+  const MAP = JSON.stringify({ 'hanko-pop': '/assets/dela.woff2', gekiga: '/assets/anton.woff2' });
+
+  function runPreload(themeId: string | null, manifest: string | null): HTMLLinkElement[] {
+    const links: HTMLLinkElement[] = [];
+    const fakeDocument = {
+      documentElement: { classList: { toggle: () => 0 }, style: { setProperty: () => undefined } },
+      getElementById: (id: string) =>
+        id === 'display-font-preloads' && manifest !== null ? { textContent: manifest } : null,
+      createElement: () => ({}) as HTMLLinkElement,
+      head: { appendChild: (link: HTMLLinkElement) => links.push(link) },
+    };
+    const fakeStorage = { getItem: (key: string) => (key === 'themeId' ? themeId : null) };
+    // oxlint-disable-next-line typescript/no-implied-eval -- the test runs the shipped classic boot script with a fake global document and localStorage
+    new Function('document', 'localStorage', BOOT_SCRIPT)(fakeDocument, fakeStorage);
+    return links;
+  }
+
+  it('preloads the saved theme face as a same-origin font', async () => {
+    const links = runPreload('gekiga', MAP);
+    await Promise.resolve();
+
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({
+      rel: 'preload',
+      as: 'font',
+      type: 'font/woff2',
+      crossOrigin: 'anonymous',
+      href: '/assets/anton.woff2',
+    });
+  });
+
+  it('preloads the default theme face when no theme is saved', async () => {
+    const links = runPreload(null, MAP);
+    await Promise.resolve();
+
+    expect(links.map((link) => link.href)).toEqual(['/assets/dela.woff2']);
+  });
+
+  it.each([
+    ['a theme with no listed face', 'inter-classic', MAP],
+    ['no manifest', 'gekiga', null],
+    ['a malformed manifest', 'gekiga', '{nope'],
+  ])('adds nothing for %s', async (_label, themeId, manifest) => {
+    const links = runPreload(themeId, manifest);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(links).toEqual([]);
   });
 });
 
