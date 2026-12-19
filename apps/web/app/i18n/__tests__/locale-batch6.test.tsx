@@ -68,8 +68,8 @@ describe('Spanish batch 6 render probes', () => {
     expect(within(nav).getByRole('list', { name: 'Explorar' })).toBeVisible();
     expect(within(nav).getByRole('list', { name: 'Gestionar' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Contraer barra lateral' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Abrir paleta de comandos' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Cambiar tema' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Saltar a…/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tema: Hanko Pop, Claro' })).toBeVisible();
   });
 
   it('renders the search surface, filters and active chips from the Spanish catalog', async () => {

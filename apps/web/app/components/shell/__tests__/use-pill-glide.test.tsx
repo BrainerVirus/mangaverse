@@ -45,11 +45,14 @@ vi.mock('@app/design-system', () => ({
 }));
 
 const { MobileBottomNav } = await import('../MobileBottomNav.js');
+const { ThemeProvider } = await import('@/providers/theme-provider.js');
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const renderNav = () =>
   render(
     <QueryClientProvider client={queryClient}>
-      <MobileBottomNav />
+      <ThemeProvider>
+        <MobileBottomNav />
+      </ThemeProvider>
     </QueryClientProvider>,
   );
 
@@ -75,7 +78,9 @@ describe('usePillGlide resize subscription', () => {
       router.state.location.pathname = pathname;
       rerender(
         <QueryClientProvider client={queryClient}>
-          <MobileBottomNav />
+          <ThemeProvider>
+            <MobileBottomNav />
+          </ThemeProvider>
         </QueryClientProvider>,
       );
     }

@@ -9253,6 +9253,11 @@ msgid "migration.verifying.live"
 msgstr "正在检查提供方映射、章节、阅读进度和下载。"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.allThemes"
+msgstr "所有主题…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 msgid "nav.backup"
@@ -9276,7 +9281,6 @@ msgstr "命令面板 (⌘K)"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.commands"
 msgstr "命令"
 
@@ -9284,6 +9288,11 @@ msgstr "命令"
 #: app/components/shell/TabletRail.tsx
 msgid "nav.expandNavigation"
 msgstr "展开导航"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.expandSidebar"
+msgstr "展开侧边栏"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
@@ -9296,9 +9305,19 @@ msgid "nav.group.manage"
 msgstr "管理"
 
 #. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.jumpTo"
+msgstr "跳转到…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {书库，# 个新更新} other {书库，# 个新更新}}"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.localLibrary"
+msgstr "本地书库 · 离线可用"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9348,14 +9367,19 @@ msgid "nav.sheet.description"
 msgstr "应用中的每个目的地。"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.current"
+msgstr "主题：{themeName}，{modeLabel}"
+
+#. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
 msgid "nav.theme.dark"
 msgstr "深色模式"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.darkTooltip"
-msgstr "深色模式"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.default"
+msgstr "默认"
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -9363,20 +9387,14 @@ msgid "nav.theme.light"
 msgstr "浅色模式"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.lightTooltip"
-msgstr "浅色模式"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.system"
+msgstr "系统"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.toggleSidebar"
 msgstr "切换侧边栏"
-
-#. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.toggleTheme"
-msgstr "切换主题"
 
 #. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
@@ -11449,6 +11467,7 @@ msgstr "所有设置"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -11715,7 +11734,8 @@ msgid "settings.nav.support"
 msgstr "支持"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
+#: app/components/shell/MobileBottomNav.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/settings/nav-sections.ts
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "settings.nav.theme"
@@ -13217,6 +13237,7 @@ msgid "theme.advanced.appearance"
 msgstr "主题外观"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.dark"
 msgstr "深色"
@@ -13312,6 +13333,7 @@ msgid "theme.advanced.json"
 msgstr "JSON"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.light"
 msgstr "浅色"
@@ -13607,6 +13629,7 @@ msgid "theme.gallery.current"
 msgstr "当前"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.custom"
 msgstr "自定义主题"

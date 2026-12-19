@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
@@ -359,9 +359,32 @@ describe('ReaderScreen strip next-chapter threshold', () => {
   // Five 800x1200 pages end at 6000; the default 25% threshold is 25px past the end.
   const PAST_THRESHOLD = 6000 - STRIP_VIEWPORT + 25;
 
+  // The strip's scroll handler defers to requestAnimationFrame. Queue frames ourselves
+  // and drain them inside act so the test never depends on jsdom's frame timer firing
+  // under CI load.
+  let pendingFrames: FrameRequestCallback[] = [];
+  let rafSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     document.body.innerHTML = '';
+    pendingFrames = [];
+    rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
   });
+
+  afterEach(() => {
+    rafSpy.mockRestore();
+  });
+
+  function flushAnimationFrames() {
+    for (let round = 0; round < 4 && pendingFrames.length > 0; round += 1) {
+      const queued = pendingFrames;
+      pendingFrames = [];
+      for (const callback of queued) callback(performance.now());
+    }
+  }
 
   function renderStrip(overrides: Partial<ReaderSettings> = {}) {
     const mounted = renderScreen({ data: buildData({ readingMode: 'vertical', ...overrides }) });
@@ -377,13 +400,10 @@ describe('ReaderScreen strip next-chapter threshold', () => {
     act(() => {
       strip.scrollTop = scrollTop;
       strip.dispatchEvent(new Event('scroll', { bubbles: true }));
+      flushAnimationFrames();
     });
-    // The scroll handler runs in a requestAnimationFrame; wait for two frames so the
-    // frame callback and the React commit it triggers both finish under CI load.
     await act(async () => {
-      await new Promise<void>((resolve) => {
-        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
-      });
+      await Promise.resolve();
     });
   }
 

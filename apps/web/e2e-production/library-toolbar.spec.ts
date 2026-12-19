@@ -205,11 +205,11 @@ test('Given a populated library, When the content column is narrow, Then the too
   await page.setViewportSize({ width: 1100, height: 900 });
   await page.getByRole('button', { name: 'Collapse sidebar' }).click();
   await page.mouse.move(900, 500);
-  await expect(desktopRail).toHaveCSS('width', '52px');
+  await expect(desktopRail).toHaveCSS('width', '76px');
   expectNoClipping(await measureToolbar(page));
-  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
   await page.mouse.move(900, 500);
-  await expect(desktopRail).toHaveCSS('width', '220px');
+  await expect(desktopRail).toHaveCSS('width', '256px');
   expectNoClipping(await measureToolbar(page));
 
   // RTL keeps the same container contract and leaves Compact clickable.

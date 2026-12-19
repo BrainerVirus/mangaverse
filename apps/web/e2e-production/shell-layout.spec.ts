@@ -523,7 +523,7 @@ for (const { width, shell } of SCREEN_CLASSES) {
 
     const geometry = await readShell(page);
     expect(geometry.bottomBar).toBe(shell === 'phone');
-    expect(geometry.tabletRail).toBe(shell === 'tablet' ? 72 : null);
+    expect(geometry.tabletRail).toBe(shell === 'tablet' ? 84 : null);
     expect(geometry.desktopRail).toBe(shell === 'desktop');
     // Only the phone's bottom bar needs `main` to reserve its 56px (plus the safe inset).
     if (shell === 'phone') expect(geometry.mainPaddingBottom).toBeGreaterThanOrEqual(56);

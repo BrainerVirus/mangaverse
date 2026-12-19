@@ -380,11 +380,18 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     });
     await tabB.setViewportSize({ width: 1280, height: 800 });
     await tabB.goto('/settings/app');
-    const theme = tabB.getByRole('button', { name: 'Toggle theme' });
+    const theme = tabB.getByRole('button', { name: /^Theme: / });
     await expect(theme).toBeVisible({ timeout: 20_000 });
+    let nextMode: 'Dark' | 'Light' = 'Dark';
     const writeFromTabB = async () => {
       const before = await currentPing(page);
       await theme.click();
+      const menu = tabB.getByRole('dialog', { name: 'Theme' });
+      await expect(menu).toBeVisible();
+      await menu.getByRole('radio', { name: nextMode }).click();
+      nextMode = nextMode === 'Dark' ? 'Light' : 'Dark';
+      await tabB.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
       // Tab A hears the commit and swaps its handle; the second swap closes the first one.
       await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(before);
       await page.waitForTimeout(500);

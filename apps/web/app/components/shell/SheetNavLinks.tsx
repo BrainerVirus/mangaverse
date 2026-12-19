@@ -55,11 +55,19 @@ export function SheetNavLinks({
             className={cn(
               'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
               isActive
-                ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground'
-                : 'text-foreground hover:bg-sidebar-accent/60',
+                ? 'bg-surface font-semibold text-foreground shadow-sm'
+                : 'text-foreground hover:bg-surface/70',
             )}
           >
-            <Icon className="size-5" />
+            <span
+              aria-hidden="true"
+              className={cn(
+                'grid size-8 shrink-0 place-items-center rounded-control',
+                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
+              )}
+            >
+              <Icon className="size-5" />
+            </span>
             {label}
             {itemCount > 0 ? (
               <span className="ms-auto">

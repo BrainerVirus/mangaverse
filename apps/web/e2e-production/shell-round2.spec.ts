@@ -482,7 +482,7 @@ test.describe('the command palette on a phone', () => {
     await page.waitForTimeout(600);
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0);
     // The desktop trigger still works once it is shown, so the check above is live.
-    await page.getByRole('button', { name: 'Open command palette' }).click();
+    await page.getByRole('button', { name: /Jump to/ }).click();
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
   });
 
@@ -490,7 +490,7 @@ test.describe('the command palette on a phone', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.getByRole('button', { name: 'Open command palette' }).click();
+    await page.getByRole('button', { name: /Jump to/ }).click();
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible();
     await page.setViewportSize({ width: 393, height: 659 });
     await expect(page.getByRole('dialog', { name: 'Command palette' })).toHaveCount(0, {
