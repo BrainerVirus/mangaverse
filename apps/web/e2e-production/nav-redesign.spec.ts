@@ -22,6 +22,15 @@ const THEMES = [
   { id: 'shojo-bloom', name: 'Shōjo Bloom', dark: false },
 ] as const;
 
+function watchConsoleErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  return errors;
+}
+
 const WIDTHS = [
   { width: 390, height: 844, shell: 'phone' },
   { width: 834, height: 1112, shell: 'tablet' },
@@ -65,6 +74,7 @@ for (const theme of THEMES) {
     quickOnboarding,
   }, testInfo) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    const consoleErrors = watchConsoleErrors(page);
     await stubCapableHardware(page);
     await applyTheme(page, theme.name, theme.dark);
 
@@ -163,6 +173,7 @@ test('Given Mecha Draft, When the theme row opens the menu, Then the 7 themes, a
   quickOnboarding,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const consoleErrors = watchConsoleErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await applyTheme(page, 'Mecha Draft', false);
   await page.goto('/library');
@@ -207,6 +218,7 @@ test('Given Mecha Draft, When the theme row opens the menu, Then the 7 themes, a
   await reopened.getByRole('button', { name: 'All themes…' }).click();
   await expect(page).toHaveURL(/\/theme$/, { timeout: 20_000 });
   await expect(reopened).toBeHidden();
+  expect(consoleErrors, 'theme menu console errors').toEqual([]);
 });
 
 test('Given the desktop sidebar, When Ctrl+\\ is pressed, Then the 76px collapsed rail toggles and its tooltip still shows the label and shortcut', async ({
@@ -214,6 +226,7 @@ test('Given the desktop sidebar, When Ctrl+\\ is pressed, Then the 76px collapse
   quickOnboarding,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const consoleErrors = watchConsoleErrors(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await applyTheme(page, 'Mecha Draft', true);
   await page.goto('/library');
@@ -242,6 +255,7 @@ test('Given the desktop sidebar, When Ctrl+\\ is pressed, Then the 76px collapse
   await page.keyboard.press('ControlOrMeta+\\');
   await expect(aside).toHaveCSS('width', '256px');
   await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible();
+  expect(consoleErrors, 'collapsed rail console errors').toEqual([]);
 });
 
 test('Given a phone, When More opens, Then the themed sheet carries the stacked theme value and the theme menu', async ({
@@ -249,6 +263,7 @@ test('Given a phone, When More opens, Then the themed sheet carries the stacked 
   quickOnboarding,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const consoleErrors = watchConsoleErrors(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await applyTheme(page, 'Mecha Draft', false);
   await page.goto('/library');
@@ -277,4 +292,5 @@ test('Given a phone, When More opens, Then the themed sheet carries the stacked 
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath('more-sheet-theme-menu-mecha-draft.png') });
+  expect(consoleErrors, 'More sheet console errors').toEqual([]);
 });
