@@ -189,13 +189,19 @@ describe('DialogFooter long labels', () => {
 });
 
 describe('OTPInput container query', () => {
-  it('sizes slots with the @xs container step and never wraps', () => {
+  it('sizes slots fluidly inside the @container and never wraps', () => {
     const { container } = render(<OTPInput aria-label="Code" />);
     const root = container.querySelector('[data-slot="otp-input"]')!;
-    expect(root).toHaveClass('@container', 'gap-1.5', '@xs:gap-2');
+    expect(root).toHaveClass('@container', 'w-full', 'gap-1', '@xs:gap-1.5', '@sm:gap-2');
     expect(root).not.toHaveClass('flex-wrap');
+    expect(container.querySelector('[data-slot="otp-input-group"]')).toHaveClass(
+      'grid',
+      'flex-1',
+      'grid-flow-col',
+      'auto-cols-fr',
+    );
     for (const slot of container.querySelectorAll('[data-slot="otp-input-slot"]')) {
-      expect(slot).toHaveClass('size-10', '@xs:size-11');
+      expect(slot).toHaveClass('aspect-5/6', 'max-h-16', 'min-w-0');
     }
   });
 });

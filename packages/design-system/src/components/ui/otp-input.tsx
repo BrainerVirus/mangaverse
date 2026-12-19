@@ -39,7 +39,9 @@ interface OTPInputProps {
 }
 
 const slotClassName = cn(
-  'relative flex size-10 shrink-0 items-center justify-center rounded-control edge bg-surface font-mono text-lg text-foreground transition-colors @xs:size-11 motion-reduce:transition-none',
+  // Container-query sized: the six slots share the field's inline size equally and keep
+  // a 5:6 portrait shape, capped at 64px, so they never wrap at a narrow card (~280px).
+  'relative flex aspect-5/6 max-h-16 min-w-0 items-center justify-center rounded-control edge bg-surface font-mono text-lg text-foreground transition-colors @xs:text-xl @sm:text-2xl motion-reduce:transition-none',
   'data-filled:border-muted-foreground',
   'data-active:border-ring data-active:ring-2 data-active:ring-ring',
   'group-data-complete/otp:border-primary',
@@ -93,7 +95,7 @@ function OTPInput({
       onValueChange={(next) => onValueChange?.(next)}
       onValueCommit={(next) => onValueCommit?.(next)}
       className={cn(
-        'group/otp @container flex max-w-full items-center gap-1.5 @xs:gap-2',
+        'group/otp @container flex w-full max-w-full items-center gap-1 @xs:gap-1.5 @sm:gap-2',
         className,
       )}
     >
@@ -104,7 +106,7 @@ function OTPInput({
               <span aria-hidden="true">-</span>
             </OTPInputSeparator>
           ) : null}
-          <OTPInputGroup className="flex items-center gap-1.5 @xs:gap-2">
+          <OTPInputGroup className="grid min-w-0 flex-1 grid-flow-col auto-cols-fr gap-1 @xs:gap-1.5 @sm:gap-2">
             {group.map((index) => (
               <OTPInputSlot
                 key={index}
