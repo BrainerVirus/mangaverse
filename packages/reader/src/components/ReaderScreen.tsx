@@ -706,6 +706,7 @@ function ReaderReadyView({
         chapterTitle={data.chapter.title}
         seriesTitle={data.seriesTitle}
         sourceName={data.sourceName}
+        offline={isOffline && offlineNote === null}
         currentPage={readerState.activePageIndex + 1}
         totalPages={data.chapter.pageCount}
         visible={resolveChromeVisible(settings, chromeVisible)}

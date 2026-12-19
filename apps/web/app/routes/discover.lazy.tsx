@@ -1,3 +1,4 @@
+import { useConnectivity } from '../lib/use-connectivity.js';
 import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
@@ -651,6 +652,7 @@ function isDiscoverFetching(
 function LocalizedDiscoverRoute() {
   const { i18n } = useLingui();
   const navigate = useNavigate({ from: '/discover' });
+  const connectivity = useConnectivity();
   const router = useRouter();
   const search = Route.useSearch();
   const db = useLocalDb();
@@ -769,6 +771,8 @@ function LocalizedDiscoverRoute() {
         onRetrySection={retrySection}
         onRetrySettings={() => void feed.appSettingsQuery.refetch()}
         onBrowseProviders={() => void navigate({ to: '/extensions' })}
+        offline={connectivity.status === 'offline'}
+        onOpenLibrary={() => void navigate({ to: '/library' })}
         onCopyDetails={copyText}
         renderCheckConnection={(providerId, providerName) => (
           <CheckConnection

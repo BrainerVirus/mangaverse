@@ -152,7 +152,7 @@ test('Given a disabled provider, When searching, Then no provider request is mad
   // Settle on the empty state the search query reaches only after its work is
   // done. With a wrongly enabled provider the query yields results instead, so
   // this wait itself fails — '0 results' during loading was a false settle.
-  await expect(page.getByRole('heading', { name: 'No results found' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'No matches for “berserk”' })).toBeVisible({
     timeout: 20_000,
   });
   // The provider request (when wrongly enabled) fires right after the local

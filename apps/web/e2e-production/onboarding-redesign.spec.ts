@@ -51,6 +51,52 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
+/**
+ * The onboarding pet art stays clipped to its SVG and above the step heading, so no burst line or
+ * prop escapes into the copy on any frame.
+ */
+async function expectPetContained(page: Page, scene: 'welcome' | 'ready'): Promise<void> {
+  const geometry = await page.evaluate((sceneName) => {
+    const svg = document.querySelector(`[data-slot="theme-pet"][data-scene="${sceneName}"]`);
+    const step = document.querySelector('[data-onboarding-step-content]');
+    if (!(svg instanceof SVGSVGElement) || !(step instanceof HTMLElement)) return null;
+    const svgBox = svg.getBoundingClientRect();
+    const heading = step.querySelector('h1, h2');
+    const headingBox = heading?.getBoundingClientRect() ?? null;
+    const outside = Array.from(
+      svg.querySelectorAll('.il-lines line, .il-fig, .il-balloon, .il-panel, .il-stamp, .il-drop'),
+    ).flatMap((element) => {
+      const rect = element.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return [];
+      const escaped =
+        rect.left < svgBox.left - 1.5 ||
+        rect.right > svgBox.right + 1.5 ||
+        rect.top < svgBox.top - 1.5 ||
+        rect.bottom > svgBox.bottom + 1.5;
+      return escaped
+        ? [
+            `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}@${Math.round(rect.left)},${Math.round(rect.top)},${Math.round(rect.right)},${Math.round(rect.bottom)} vs ${Math.round(svgBox.left)},${Math.round(svgBox.top)},${Math.round(svgBox.right)},${Math.round(svgBox.bottom)}`,
+          ]
+        : [];
+    });
+    return {
+      overflow: getComputedStyle(svg).overflow,
+      svgBottom: svgBox.bottom,
+      headingTop: headingBox?.top ?? null,
+      outside,
+    };
+  }, scene);
+  expect(geometry, `${scene}: onboarding pet is present`).not.toBeNull();
+  if (geometry === null) return;
+  expect(geometry.overflow, `${scene} art clipping`).toBe('hidden');
+  if (geometry.headingTop !== null) {
+    expect(geometry.svgBottom, `${scene} art above heading`).toBeLessThanOrEqual(
+      geometry.headingTop - 1,
+    );
+  }
+  expect(geometry.outside, `${scene} artwork escaped its art box`).toEqual([]);
+}
+
 async function chooseTheme(page: Page, theme: (typeof THEMES)[number], dark: boolean) {
   await page.getByRole('radio', { name: dark ? 'Dark' : 'Light' }).click();
   await page.getByRole('button', { name: `Select ${theme.name} theme` }).click();
@@ -80,6 +126,7 @@ for (const viewport of VIEWPORTS) {
       page.getByRole('heading', { level: 1, name: 'Welcome to MangaVerse' }),
     ).toBeVisible();
     await expect(page.locator('[data-slot="theme-pet"][data-scene="welcome"]')).toBeVisible();
+    await expectPetContained(page, 'welcome');
     await expect(page.locator('[data-onboarding-header]')).toBeVisible();
     await expect(page.getByRole('progressbar', { name: 'Onboarding progress' })).toHaveAttribute(
       'max',
@@ -153,6 +200,7 @@ for (const viewport of VIEWPORTS) {
     await clickContinue(page);
     await expect(page.getByRole('heading', { level: 1, name: "You're all set" })).toBeVisible();
     await expect(page.locator('[data-slot="theme-pet"][data-scene="ready"]')).toBeVisible();
+    await expectPetContained(page, 'ready');
     await expect(page.locator('[data-tap-zones]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open Library' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Go to Discover' })).toBeVisible();
