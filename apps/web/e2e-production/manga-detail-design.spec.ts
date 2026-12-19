@@ -94,12 +94,17 @@ for (const themeName of ['light', 'dark'] as const) {
     await expect(glow).toHaveCSS('overflow', 'hidden');
     await expect(glow.locator('img.cover-glow')).toHaveCount(1);
 
-    // §2.2/§2.4 — the cover reads as a lifted object with the specular inset ring.
+    // §2.2/§2.4 — the cover is a lifted object with the theme's edge and elevation on the canvas,
+    // never a glass inset ring.
     const cover = page.locator('[data-detail-cover]');
     await expect(cover).toHaveCSS('border-radius', '20px');
-    const coverShadow = await cover.evaluate((element) => getComputedStyle(element).boxShadow);
-    expect(coverShadow).not.toBe('none');
-    expect(coverShadow).toContain('inset');
+    const coverStyle = await cover.evaluate((element) => {
+      const styles = getComputedStyle(element);
+      return { shadow: styles.boxShadow, border: styles.borderTopWidth };
+    });
+    expect(coverStyle.shadow).not.toBe('none');
+    expect(coverStyle.shadow).not.toContain('inset');
+    expect(Number.parseFloat(coverStyle.border)).toBeGreaterThan(0);
 
     // The primary reading action carries the theme's stamp ink and button radius.
     // (Proposal §3.5 renames it "Continue Ch. N" / "Start reading" — superseded assertion.)
@@ -128,21 +133,23 @@ for (const themeName of ['light', 'dark'] as const) {
     await expect(chapters).toHaveCSS('background-color', theme.card);
     await expect(chapters).toHaveCSS('backdrop-filter', 'none');
 
-    // §3.5 — text sits on a solid plate, so the glow cannot drop it below AA.
-    const plate = page.locator('[data-detail-summary-plate]');
-    await expect(plate).toHaveCSS('background-color', theme.background);
+    // §3.5 — the hero sits on the canvas: no summary plate behind the title or synopsis, so
+    // contrast is measured against the page background.
+    await expect(page.locator('[data-detail-summary-plate]')).toHaveCount(0);
+    const summary = page.locator('[data-detail-summary]');
+    expect(await summary.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+      'rgba(0, 0, 0, 0)',
+    );
     const title = page.getByRole('heading', { name: TITLE });
-    const description = page
-      .locator('[data-detail-summary]')
-      .locator('p.text-muted-foreground')
-      .first();
-    const plateColor = await plate.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const description = page.locator('[data-detail-synopsis] p').first();
+    const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+    expect(background).toBe(theme.background);
     const titleColor = await title.evaluate((element) => getComputedStyle(element).color);
     const descriptionColor = await description.evaluate(
       (element) => getComputedStyle(element).color,
     );
-    expect(contrast(titleColor, plateColor)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(descriptionColor, plateColor)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(titleColor, background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(descriptionColor, background)).toBeGreaterThanOrEqual(4.5);
     await page.getByRole('tab', { name: 'Sources' }).click();
     const providerName = providers.getByText('MangaDex', { exact: true }).first();
     const panelTextColor = await providerName.evaluate(
@@ -172,6 +179,17 @@ for (const themeName of ['light', 'dark'] as const) {
     expect(glowStyle.filter).toContain('saturate');
     expect(glowStyle.opacity).toBe('0.55');
     expect(glowStyle.objectFit).toBe('cover');
+
+    // Behind the cover column only: the halo never reaches the title block.
+    const halo = page.locator('[data-detail-cover-halo]');
+    await expect(halo).toBeVisible();
+    const haloBox = await halo.boundingBox();
+    const summaryBox = await summary.boundingBox();
+    expect(haloBox).not.toBeNull();
+    expect(summaryBox).not.toBeNull();
+    expect(haloBox!.x + haloBox!.width).toBeLessThanOrEqual(summaryBox!.x + 1);
+    // The cover column carries the 300px desktop width.
+    expect(Math.abs((await cover.boundingBox())!.width - 300)).toBeLessThanOrEqual(1.5);
 
     // §2.5 — the glow resolves away with the wash under the low-end and reduced profiles.
     await page.evaluate(() => {

@@ -893,11 +893,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.downloadMenu.button"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.downloadMenu.description"
 msgstr ""
 
@@ -1628,6 +1623,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.label"
+msgstr ""
+
+#. Page progress in the last read fact: current page of total pages.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.lastReadPage"
 msgstr ""
 
 #. js-lingui-explicit-id

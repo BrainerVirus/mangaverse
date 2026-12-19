@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- the manga detail page now follows the Canvas Hero + Sticky Cover design — hero on the canvas with page-level Back, a theme-edged cover (placeholder when missing) and frosted-only halo, actions beside the title on tablet and under the cover in a sticky desktop column, line section tabs whose glass surface appears only while stuck, a one-row chapter toolbar without the duplicate heading, and a matching loading skeleton
 - the first-run setup is rebuilt as the Focused Flow wizard — chromeless layout with a floating action bar, the seven real themed appearance tiles with Light/Dark/System, reading defaults, a real multi-select content-language picker, inline desktop source setup, theme pets on Welcome and Ready, and no onboarding replay (finished setups go straight to the library)
 - the app navigation now follows the theme-driven Ink Spine design — textured theme rails, a raised active tab with the theme edge, primary seal and 5px spine, a Jump to… command field, a 7-theme menu with appearance control, Ctrl/⌘\ collapse, and a restyled phone bar and More sheet with overflow-safe theme labels
 - each of the seven themes now brings its own self-hosted display typeface and its own pet mascot (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko), with shared redesign primitives and smoother popups; the theme model supports following the system appearance and choosing a pet (controls arrive with the redesigned screens)

@@ -893,11 +893,6 @@ msgstr "未読をすべて"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.downloadMenu.button"
-msgstr "ダウンロード…"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.downloadMenu.description"
 msgstr "未読のチャプターをダウンロードしてオフラインで閲覧します。"
 
@@ -1629,6 +1624,12 @@ msgstr "戻る"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.label"
 msgstr "漫画の詳細"
+
+#. Page progress in the last read fact: current page of total pages.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.lastReadPage"
+msgstr "{lastReadPage} / {pageCount} ページ"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx

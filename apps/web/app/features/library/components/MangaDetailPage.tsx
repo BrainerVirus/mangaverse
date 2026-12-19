@@ -14,7 +14,9 @@ import {
   Badge,
   Button,
   CoverGlow,
+  CoverPlaceholder,
   FactList,
+  GlassSurface,
   Fact as DesignFact,
   LoadingState,
   Skeleton,
@@ -63,6 +65,7 @@ import {
   type CategoryId,
   type Chapter,
   type ChapterId,
+  type ChapterReadState,
   type LibraryCategory,
   type LibraryEntry,
   type LibraryStatus,
@@ -96,6 +99,7 @@ import {
 import { MangaProviderSwitcher } from './MangaProviderSwitcher.js';
 import { MangaRelatedTitles } from './MangaRelatedTitles.js';
 import { useUnmergeRequest } from './use-unmerge-request.js';
+import { useMinWidth } from '../hooks/use-min-width.js';
 
 export interface MangaDetailRelatedState {
   readonly items?: readonly MangaIdentity[];
@@ -326,6 +330,7 @@ function LibraryStatusPicker({ status, disabled, onChange }: LibraryStatusPicker
 interface ReadingFactsProps {
   readonly entry: LibraryEntry;
   readonly chapters: readonly Chapter[];
+  readonly readStates?: readonly ChapterReadState[] | undefined;
   readonly offline?: OfflineSummary | undefined;
 }
 
@@ -341,9 +346,16 @@ function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
  * stamp prefers the provider's release date and falls back to the row's `createdAt`: a
  * provider re-check bumps `updatedAt` on unchanged chapters too.
  */
-function ReadingFacts({ entry, chapters, offline }: ReadingFactsProps) {
+function ReadingFacts({ entry, chapters, readStates, offline }: ReadingFactsProps) {
   const { t, i18n } = useLingui();
   const lastRead = chapters.find((chapter) => chapter.id === entry.lastReadChapterId);
+  const lastReadState = readStates?.find((state) => state.chapterId === entry.lastReadChapterId);
+  // Page progress only where it is known: a started, unfinished chapter with a page count.
+  const pageCount = lastRead?.pages.length ?? 0;
+  const lastReadPage =
+    lastReadState !== undefined && !lastReadState.progress.completed && pageCount > 0
+      ? Math.min(lastReadState.progress.lastPageIndex + 1, pageCount)
+      : undefined;
   const newest = latestChapter(chapters);
   const updatedAt = newest?.publishedAt ?? newest?.createdAt;
   const showOffline = offline?.state === 'complete' || offline?.state === 'partial';
@@ -351,7 +363,11 @@ function ReadingFacts({ entry, chapters, offline }: ReadingFactsProps) {
   const totalChapters = offline?.totalChapters ?? 0;
 
   return (
-    <FactList aria-label={t({ id: 'detail.readingProgress', message: 'Reading progress' })}>
+    <FactList
+      aria-label={t({ id: 'detail.readingProgress', message: 'Reading progress' })}
+      data-detail-facts=""
+      className="order-1 col-span-full"
+    >
       <DesignFact term={t({ id: 'detail.fact.unread', message: 'Unread' })}>
         {t({
           id: 'detail.chapterCount',
@@ -361,6 +377,13 @@ function ReadingFacts({ entry, chapters, offline }: ReadingFactsProps) {
       </DesignFact>
       <DesignFact term={t({ id: 'detail.fact.lastRead', message: 'Last read' })}>
         {lastRead?.title ?? t({ id: 'detail.notStarted', message: 'Not started' })}
+        {lastReadPage === undefined
+          ? null
+          : ` · ${t({
+              id: 'detail.lastReadPage',
+              comment: 'Page progress in the last read fact: current page of total pages.',
+              message: `p. ${lastReadPage} / ${pageCount}`,
+            })}`}
       </DesignFact>
       {updatedAt !== undefined ? (
         <DesignFact term={t({ id: 'detail.fact.lastUpdated', message: 'Last updated' })}>
@@ -445,43 +468,52 @@ function ratingIcon(explicit: boolean): ReactNode {
   return explicit ? <ShieldAlert aria-hidden="true" /> : <EyeOff aria-hidden="true" />;
 }
 
-function MangaSummaryHeader({
+/**
+ * The title block beside the cover: eyebrow (source · status), the title in the theme's display
+ * face (it wraps, never truncates), the alternative titles clamped to two lines with the full
+ * text on hover, then the badges. The hero sits on the canvas: no plate behind it.
+ */
+function MangaTitleBlock({
   manga,
   inLibrary,
   sourceName,
   offline,
-  onBack,
 }: {
   manga: MangaIdentity;
   inLibrary: boolean;
   sourceName: string | undefined;
   offline?: OfflineSummary | undefined;
-  onBack: (() => void) | undefined;
 }) {
   const { t, i18n } = useLingui();
   // `unknown` is the absence of a provider status, so it gets no text.
   const statusLabel = mangaStatusDisplay(manga.status, i18n);
   const sourceLine = [sourceName, statusLabel].filter(Boolean).join(' · ');
   const rating = detailRating(manga.contentRating, i18n);
+  const alternativeTitles = manga.alternativeTitles.map((title) => title.value).join(' · ');
 
   return (
-    <div data-page-header className="flex min-w-0 flex-col gap-2">
-      {onBack !== undefined ? (
-        <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}>
-          <ArrowLeft aria-hidden className="size-4" />
-          {t({ id: 'setup.back', message: 'Back' })}
-        </Button>
+    <div
+      data-page-header
+      data-detail-summary=""
+      data-cover-morph-follow=""
+      className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-auto @4xl:row-auto"
+    >
+      {sourceLine !== '' ? (
+        <p className="type-eyebrow text-muted-foreground">{sourceLine}</p>
       ) : null}
-      <h1 className="type-title break-words">{manga.canonicalTitle}</h1>
-      {manga.alternativeTitles.length > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {manga.alternativeTitles.map((title) => title.value).join(' · ')}
+      <h1 className="type-title @2xl:type-display-lg break-words text-balance">
+        {manga.canonicalTitle}
+      </h1>
+      {alternativeTitles !== '' ? (
+        <p className="line-clamp-2 text-sm text-muted-foreground" title={alternativeTitles}>
+          {alternativeTitles}
         </p>
       ) : null}
-      {sourceLine !== '' ? <p className="text-sm text-muted-foreground">{sourceLine}</p> : null}
       <div className="flex flex-wrap items-center gap-2">
         {inLibrary ? (
-          <Badge variant="outline">{t({ id: 'discover.inLibrary', message: 'In library' })}</Badge>
+          <Badge variant="default" icon={<Check aria-hidden="true" />}>
+            {t({ id: 'discover.inLibrary', message: 'In library' })}
+          </Badge>
         ) : null}
         {rating !== undefined ? (
           <Badge variant="caution" icon={ratingIcon(rating.explicit)}>
@@ -491,6 +523,17 @@ function MangaSummaryHeader({
         <OfflineBadge summary={offline} />
       </div>
     </div>
+  );
+}
+
+/** The page-level Back, above the hero rather than inside the title block. */
+function DetailBackButton({ onBack }: { readonly onBack: () => void }) {
+  const { t } = useLingui();
+  return (
+    <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}>
+      <ArrowLeft aria-hidden className="size-4" />
+      {t({ id: 'setup.back', message: 'Back' })}
+    </Button>
   );
 }
 
@@ -567,7 +610,7 @@ function MangaFacts({
 
       {description.length > 0 ? (
         <ExpandableText>
-          <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+          <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
             {description}
           </p>
         </ExpandableText>
@@ -648,10 +691,12 @@ function buildMangaDetailView(
 }
 
 /**
- * Resolves the same cached cover the header paints and hands it to the shared `CoverGlow`.
- * It is a separate component so the cache hook only runs when a cover URL exists.
+ * Resolves the same cached cover the cover column paints and hands it to the shared `CoverGlow`
+ * as a small halo: frosted themes only (the shared stylesheet hides it for flat themes, a
+ * cheap profile and reduced transparency). The radial mask fades it out inside the gutter
+ * beside the cover, so it never reaches the title.
  */
-function MangaCoverGlow({
+function MangaCoverHalo({
   manga,
   remoteUrl,
   userProvided,
@@ -667,80 +712,56 @@ function MangaCoverGlow({
     ...(userProvided === true ? { userProvided: true } : {}),
   });
 
-  return <CoverGlow src={src} className="-inset-16 -z-10" />;
+  return (
+    <div
+      aria-hidden="true"
+      data-detail-cover-halo=""
+      className="pointer-events-none absolute -inset-4 -z-10 mask-radial-closest-side mask-radial-from-60% mask-radial-to-100%"
+    >
+      <CoverGlow src={src} className="inset-0" />
+    </div>
+  );
 }
 
 /**
- * The hero (proposal §3.5): cover and title side by side at every width — the cover is
- * 112px on a phone, growing with the container — instead of a centered cover pushing the
- * title a screen down. The cover carries the card's `data-flip-id` for the morph (m7).
+ * The cover column's cover: the theme's edge and elevation on the canvas (no glass ring), and
+ * the shared 2:3 placeholder when the title has no cover so the grid never jumps. It carries
+ * the card's `data-flip-id` for the morph (m7).
  */
-function MangaDetailHeader({
-  view,
-  providerLabels,
-  downloads,
-  onBack,
-}: {
-  readonly view: MangaDetailView;
-  readonly providerLabels: Readonly<Record<string, string>> | undefined;
-  readonly downloads: readonly ChapterDownloadState[] | undefined;
-  onBack: (() => void) | undefined;
-}) {
-  const { data, activeMapping, customCoverUrl, coverUrl } = view;
+function MangaDetailCover({ view }: { readonly view: MangaDetailView }) {
+  const { data, customCoverUrl, coverUrl } = view;
   const { manga } = data;
   const coverIsCustom = customCoverUrl !== undefined && customCoverUrl === coverUrl;
-  const sourceName =
-    activeMapping === undefined
-      ? undefined
-      : providerDisplayName(activeMapping.providerId, providerLabels);
-  const offline = summarizeOffline(data.chapters, downloads);
 
   return (
-    <div data-detail-header className="relative isolate flex flex-row items-start gap-3 @2xl:gap-6">
+    <div className="relative isolate col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto">
       {coverUrl !== undefined ? (
-        <div className="relative w-28 shrink-0 self-start isolate @2xl:w-48">
-          <MangaCoverGlow
-            manga={manga}
+        <MangaCoverHalo
+          manga={manga}
+          remoteUrl={coverUrl}
+          {...(coverIsCustom ? { userProvided: true } : {})}
+        />
+      ) : null}
+      <div
+        data-detail-cover=""
+        data-flip-id={manga.id}
+        className={cn(
+          'relative rounded-box shadow-lg',
+          coverUrl !== undefined && 'edge overflow-hidden bg-muted',
+        )}
+      >
+        {coverUrl !== undefined ? (
+          <CachedCoverImage
+            providerId={getDefaultProviderId(manga)}
+            mangaId={manga.id}
             remoteUrl={coverUrl}
+            alt={manga.canonicalTitle}
+            className="aspect-3/4 w-full object-cover"
             {...(coverIsCustom ? { userProvided: true } : {})}
           />
-          <div
-            data-detail-cover=""
-            data-flip-id={manga.id}
-            className="relative overflow-hidden rounded-box bg-muted shadow-md ring-1 ring-glass-specular ring-inset"
-          >
-            <CachedCoverImage
-              providerId={getDefaultProviderId(manga)}
-              mangaId={manga.id}
-              remoteUrl={coverUrl}
-              alt={manga.canonicalTitle}
-              className="aspect-3/4 w-full object-cover"
-              {...(coverIsCustom ? { userProvided: true } : {})}
-            />
-          </div>
-        </div>
-      ) : null}
-
-      <div
-        data-detail-summary=""
-        data-cover-morph-follow=""
-        className="relative isolate flex min-w-0 flex-1 flex-col gap-3"
-      >
-        {/* The glow is atmosphere, not a reading surface: this solid plate keeps the title,
-          metadata and badges on the token background so their contrast cannot drift with a
-          bright or dark cover. */}
-        <span
-          aria-hidden="true"
-          data-detail-summary-plate=""
-          className="pointer-events-none absolute -inset-3 -z-10 rounded-box bg-background"
-        />
-        <MangaSummaryHeader
-          manga={manga}
-          inLibrary={data.libraryEntry !== undefined}
-          sourceName={sourceName}
-          offline={offline}
-          onBack={onBack}
-        />
+        ) : (
+          <CoverPlaceholder />
+        )}
       </div>
     </div>
   );
@@ -802,8 +823,10 @@ function MangaChaptersSection({
   downloadProgress,
   isDownloadPending,
   onDownloadCommand,
+  controlsSlot,
 }: {
   readonly view: MangaDetailView;
+  readonly controlsSlot: HTMLElement | null | undefined;
   readonly isPending: boolean;
   readonly isLoading: boolean;
   readonly loadError: string | undefined;
@@ -860,6 +883,7 @@ function MangaChaptersSection({
         ? {}
         : { onMarkPreviousRead: onMarkPreviousChaptersRead })}
       {...(onDownloadCommand === undefined ? {} : { onDownloadCommand })}
+      {...(controlsSlot === undefined ? {} : { controlsSlot })}
     />
   );
 }
@@ -892,9 +916,23 @@ interface DetailHostProps {
 }
 
 /**
- * Chapters / About / Sources / Related (proposal §3.5 order), the tab bar sticky when stuck.
- * The chapters panel is the chapter list's own solid card; Sources also holds the duplicate
- * review, which belongs with the provider mappings it merges.
+ * The stuck bar's one glass surface: fades in only while `data-stuck` is set on the bar, bleeds
+ * to the page gutters (16 / 24 / 32px, as PageContainer pads) and runs 24px above the bar so
+ * the tier's rounded top corners sit off-screen.
+ */
+const STUCK_SURFACE_FRAME =
+  'pointer-events-none absolute -top-6 bottom-0 -z-10 opacity-0 -inset-x-4 tablet:-inset-x-6 desktop:-inset-x-8 transition-opacity group-data-stuck:opacity-100 motion-reduce:transition-none';
+
+/** The tablet class starts at 600px (DESIGN.md §6): from there the chapter controls stick with the tabs. */
+const TABLET_QUERY = '(min-width: 37.5rem)';
+
+/**
+ * Chapters / About / Sources / Related (proposal §3.5 order) as trackless line tabs. The bar is
+ * transparent at rest — no band, no track — and sticky; a zero-height sentinel above it tells
+ * when it is stuck, and only then does the one glass surface fade in behind it, bleeding to the
+ * page gutters. From the tablet class the chapter controls render into the same bar, so one
+ * surface holds both. The chapters panel is the chapter list's own solid card; Sources also
+ * holds the duplicate review, which belongs with the provider mappings it merges.
  */
 function DetailTabs({
   props,
@@ -908,13 +946,53 @@ function DetailTabs({
   onRequestUnmerge: (mappingId: ProviderMappingId) => void;
 }) {
   const { t } = useLingui();
+  const [stuck, setStuck] = useStateReducer<boolean, boolean>((_, next) => next, false);
+  const [sentinel, setSentinel] = useStateReducer<HTMLDivElement | null, HTMLDivElement | null>(
+    (_, next) => next,
+    null,
+  );
+  const [controlsSlot, setControlsSlot] = useStateReducer<
+    HTMLDivElement | null,
+    HTMLDivElement | null
+  >((_, next) => next, null);
+  const stickyControls = useMinWidth(TABLET_QUERY);
+
+  // `useGSAP` owns the observer's lifecycle, as it does the sticky CTA's: no `useEffect`.
+  // The first callback reports the sentinel's current position, so a reload mid-page is right.
+  useGSAP(
+    () => {
+      if (sentinel === null || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry === undefined || !sentinel.isConnected) return;
+        setStuck(!entry.isIntersecting);
+      });
+      observer.observe(sentinel);
+      return () => observer.disconnect();
+    },
+    { dependencies: [sentinel] },
+  );
+
   return (
-    <Tabs defaultValue="chapters" className="flex min-w-0 flex-col">
-      <div className="sticky top-0 z-20 bg-background py-2">
-        <TabsList
-          aria-label={t({ id: 'detail.label', message: 'Manga details' })}
-          overflow="scroll"
-        >
+    <Tabs
+      variant="line"
+      defaultValue="chapters"
+      className="order-2 col-span-full flex min-w-0 flex-col"
+    >
+      <div
+        ref={setSentinel}
+        aria-hidden="true"
+        data-detail-tabs-sentinel=""
+        className="-mb-px h-px"
+      />
+      <div
+        data-detail-tabs-bar=""
+        data-stuck={stuck ? '' : undefined}
+        className="group sticky top-0 z-20 isolate"
+      >
+        <div aria-hidden="true" data-detail-stuck-surface="" className={STUCK_SURFACE_FRAME}>
+          <GlassSurface level="regular" className="size-full" />
+        </div>
+        <TabsList aria-label={t({ id: 'detail.label', message: 'Manga details' })}>
           <TabsTrigger value="chapters">
             {t({ id: 'chapters.title', message: 'Chapters' })}
           </TabsTrigger>
@@ -926,9 +1004,14 @@ function DetailTabs({
             {t({ id: 'detail.tab.related', message: 'Related' })}
           </TabsTrigger>
         </TabsList>
+        <div ref={setControlsSlot} data-detail-controls-slot="" />
       </div>
       <TabsContent value="chapters" className="min-w-0">
-        <MangaChaptersHost props={props} view={view} />
+        <MangaChaptersHost
+          props={props}
+          view={view}
+          controlsSlot={stickyControls ? controlsSlot : undefined}
+        />
       </TabsContent>
       <TabsContent value="about" className="min-w-0">
         <AboutPanel props={props} view={view} />
@@ -1047,12 +1130,17 @@ function MangaProvidersHost({
   );
 }
 
-function MangaChaptersHost({ props, view }: DetailHostProps) {
+function MangaChaptersHost({
+  props,
+  view,
+  controlsSlot,
+}: DetailHostProps & { readonly controlsSlot: HTMLElement | null | undefined }) {
   const windowState = props.chapterWindow;
   const loadError = windowState?.error ?? props.chaptersError;
   return (
     <MangaChaptersSection
       view={view}
+      controlsSlot={controlsSlot}
       isPending={props.isChapterActionPending ?? false}
       isLoading={(props.isChaptersLoading ?? false) || windowState?.isLoading === true}
       loadError={loadError}
@@ -1296,10 +1384,15 @@ function ContinueAction({
   const { t } = useLingui();
   if (chapter === undefined) return null;
   return (
-    <div ref={setNode} data-detail-reading-action="" className="flex min-w-0 flex-1 @2xl:flex-none">
+    <div
+      ref={setNode}
+      data-detail-reading-action=""
+      className="flex min-w-0 w-full @2xl:w-auto @4xl:w-full"
+    >
       <Button
         type="button"
-        className="w-full @2xl:w-auto"
+        size="lg"
+        className="w-full @2xl:w-auto @4xl:w-full"
         onClick={() => onOpenChapter(chapter.id)}
       >
         <Play aria-hidden className="size-4" />
@@ -1331,7 +1424,14 @@ function LibraryToggleAction({
   if (entry === undefined) {
     if (onAddToLibrary === undefined) return null;
     return (
-      <Button type="button" variant="outline" disabled={disabled} onClick={onAddToLibrary}>
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className="min-w-0 flex-1 @2xl:flex-none @4xl:flex-1"
+        disabled={disabled}
+        onClick={onAddToLibrary}
+      >
         <Library aria-hidden className="size-4" />
         {t({ id: 'discover.addToLibrary', message: 'Add to library' })}
       </Button>
@@ -1342,6 +1442,8 @@ function LibraryToggleAction({
     <Button
       type="button"
       variant="outline"
+      size="lg"
+      className="min-w-0 flex-1 @2xl:flex-none @4xl:flex-1"
       disabled={disabled}
       aria-pressed={entry.favorite}
       onClick={onToggleFavorite}
@@ -1382,8 +1484,9 @@ function DetailOverflowMenu({
       trigger={
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           size="icon"
+          className="size-11 shrink-0"
           aria-label={t({
             id: 'detail.moreActions',
             comment: 'More actions button accessible name; title follows.',
@@ -1397,7 +1500,11 @@ function DetailOverflowMenu({
   );
 }
 
-/** Continue + library toggle + overflow in one row; also the cover morph's following row. */
+/**
+ * Continue, the library toggle and the overflow menu: below the hero on a phone (Continue full
+ * width, then the secondary row), beside the title from the tablet class, and under the cover in
+ * the sticky left column on desktop. Also the cover morph's following row.
+ */
 function DetailPrimaryActions({
   props,
   view,
@@ -1416,7 +1523,7 @@ function DetailPrimaryActions({
     <div
       data-detail-actions=""
       data-cover-morph-follow=""
-      className="flex flex-wrap items-center gap-2"
+      className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:flex-row @2xl:flex-wrap @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
     >
       <ContinueAction
         chapter={view.continueChapter}
@@ -1424,25 +1531,27 @@ function DetailPrimaryActions({
         onOpenChapter={props.onOpenChapter}
         setNode={setHeroCtaNode}
       />
-      <LibraryToggleAction
-        entry={view.data.libraryEntry}
-        onAddToLibrary={props.onAddToLibrary}
-        onToggleFavorite={props.onToggleFavorite}
-        disabled={props.isLibraryActionPending ?? false}
-      />
-      {props.onOpenMigration !== undefined && view.activeMapping === undefined ? (
-        <p className="sr-only">
-          {t({
-            id: 'detail.migrationUnavailable',
-            message: 'This title has no provider mapping to migrate from.',
-          })}
-        </p>
-      ) : null}
-      <DetailOverflowMenu
-        items={menuItems}
-        title={view.data.manga.canonicalTitle}
-        onAction={onMenuAction}
-      />
+      <div className="flex min-w-0 items-center gap-2 @2xl:contents @4xl:flex">
+        <LibraryToggleAction
+          entry={view.data.libraryEntry}
+          onAddToLibrary={props.onAddToLibrary}
+          onToggleFavorite={props.onToggleFavorite}
+          disabled={props.isLibraryActionPending ?? false}
+        />
+        {props.onOpenMigration !== undefined && view.activeMapping === undefined ? (
+          <p className="sr-only">
+            {t({
+              id: 'detail.migrationUnavailable',
+              message: 'This title has no provider mapping to migrate from.',
+            })}
+          </p>
+        ) : null}
+        <DetailOverflowMenu
+          items={menuItems}
+          title={view.data.manga.canonicalTitle}
+          onAction={onMenuAction}
+        />
+      </div>
     </div>
   );
 }
@@ -1471,7 +1580,14 @@ function StickyContinueCta({
   const isContinue = view.lastReadChapter !== undefined;
   const label = t({ id: 'detail.continueReading', message: 'Continue reading' });
   return (
-    <ActionBar label={label} placement="bottom-floating" open={open} data-detail-sticky-cta>
+    // The desktop left column keeps the hero action in view, so the bar never shows at @4xl.
+    <ActionBar
+      label={label}
+      placement="bottom-floating"
+      open={open}
+      className="@4xl:hidden"
+      data-detail-sticky-cta
+    >
       <ActionBarGroup label={label} className="flex-1">
         <ActionBarButton
           variant="default"
@@ -1502,6 +1618,19 @@ function StickyContinueCta({
     </ActionBar>
   );
 }
+
+/**
+ * The hero grid, laid out by the page's own width (a container query, so the sidebar counts):
+ * a 112px cover column beside the title on a phone, 168px at @2xl with the actions beside the
+ * title, and at @4xl a 300px sticky left column (cover, actions, facts) next to a right column
+ * (title, synopsis, tabs, chapters). The two column wrappers are `contents` below @4xl, so one
+ * DOM serves every width and the cover and actions exist once.
+ */
+const HERO_GRID =
+  // oxlint-disable-next-line shadcn/no-arbitrary-values -- Fixed hero columns (112px, 168px, 300px) have no spacing token; no utility expresses a two-column template.
+  'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10';
+const HERO_SIDE = 'contents @4xl:sticky @4xl:top-0 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-5';
+const HERO_MAIN = 'contents @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-4';
 
 function MangaDetailContent(props: MangaDetailPageProps & { readonly data: MangaDetailData }) {
   const { t, i18n } = useLingui();
@@ -1606,42 +1735,66 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     <section
       ref={morphRef}
       aria-label={t({ id: 'detail.label', message: 'Manga details' })}
-      className={cn('@container flex flex-col gap-4', continueChapter !== undefined && 'pb-24')}
+      className={cn(
+        '@container flex flex-col gap-4',
+        continueChapter !== undefined && 'pb-24 @4xl:pb-0',
+      )}
     >
-      <MangaDetailHeader
-        view={view}
-        providerLabels={props.providerLabels}
-        downloads={props.downloads}
-        onBack={props.onBack}
-      />
+      {props.onBack !== undefined ? <DetailBackButton onBack={props.onBack} /> : null}
 
-      <DetailPrimaryActions
-        props={props}
-        view={view}
-        menuItems={menuItems}
-        onMenuAction={runMenuAction}
-        setHeroCtaNode={setHeroCtaNode}
-      />
+      <div data-detail-header className={HERO_GRID}>
+        <div data-detail-side className={HERO_SIDE}>
+          <MangaDetailCover view={view} />
 
-      {description.length > 0 ? (
-        <ExpandableText collapsedRem={4.5}>
-          <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
-        </ExpandableText>
-      ) : null}
+          <DetailPrimaryActions
+            props={props}
+            view={view}
+            menuItems={menuItems}
+            onMenuAction={runMenuAction}
+            setHeroCtaNode={setHeroCtaNode}
+          />
 
-      {libraryEntry !== undefined ? (
-        <ReadingFacts entry={libraryEntry} chapters={view.allChapters} offline={offlineSummary} />
-      ) : null}
+          {libraryEntry !== undefined ? (
+            <ReadingFacts
+              entry={libraryEntry}
+              chapters={view.allChapters}
+              readStates={view.data.readStates}
+              offline={offlineSummary}
+            />
+          ) : null}
+        </div>
 
-      <DetailTabs
-        props={props}
-        view={view}
-        selectProvider={selectProvider}
-        canUnmerge={canUnmerge}
-        onRequestUnmerge={(mappingId) => void unmerge.open(mappingId)}
-      />
+        <div data-detail-main className={HERO_MAIN}>
+          <MangaTitleBlock
+            manga={manga}
+            inLibrary={libraryEntry !== undefined}
+            sourceName={
+              view.activeMapping === undefined
+                ? undefined
+                : providerDisplayName(view.activeMapping.providerId, props.providerLabels)
+            }
+            offline={offlineSummary}
+          />
+
+          {description.length > 0 ? (
+            <div data-detail-synopsis="" className="col-span-full min-w-0">
+              <ExpandableText collapsedRem={4.5}>
+                <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                  {description}
+                </p>
+              </ExpandableText>
+            </div>
+          ) : null}
+
+          <DetailTabs
+            props={props}
+            view={view}
+            selectProvider={selectProvider}
+            canUnmerge={canUnmerge}
+            onRequestUnmerge={(mappingId) => void unmerge.open(mappingId)}
+          />
+        </div>
+      </div>
 
       <ConfirmRemoveFromLibraryDialog
         open={confirmingDetailRemove}
@@ -1668,10 +1821,10 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
 }
 
 /**
- * The header's own boxes before there is a title, laid out by the same rules as the loaded
- * header: the side-by-side cover (112px on a phone, the container's larger size beyond),
- * Back over the title in the summary column, then the actions row. Back is a real button in
- * both states, so it never moves when the title arrives.
+ * The hero's own boxes before there is a title, on the loaded hero's grid and column wrappers:
+ * Back above, the cover and actions in the same cells, the title block beside the cover, then
+ * the synopsis, the tab bar and the chapter rows. Back is a real button in both states, so it
+ * never moves when the title arrives.
  */
 function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefined }) {
   const { t } = useLingui();
@@ -1681,36 +1834,49 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
       aria-busy="true"
       className="@container flex flex-col gap-4"
     >
-      <div data-detail-header className="flex flex-row items-start gap-3 @2xl:gap-6">
-        <div
-          data-detail-cover=""
-          className="w-28 shrink-0 self-start overflow-hidden rounded-box bg-muted @2xl:w-48"
-        >
-          <Skeleton className="aspect-3/4 w-full" />
-        </div>
-        <div data-page-header className="flex min-w-0 flex-1 flex-col gap-2">
-          {onBack !== undefined ? (
-            <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}>
-              <ArrowLeft aria-hidden />
-              {t({ id: 'setup.back', message: 'Back' })}
-            </Button>
-          ) : null}
-          <div className="type-title">
-            <Skeleton className="h-lh w-56 max-w-full" />
+      {onBack !== undefined ? <DetailBackButton onBack={onBack} /> : null}
+      <div data-detail-header className={HERO_GRID}>
+        <div className={HERO_SIDE}>
+          <div className="col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto">
+            <div data-detail-cover="" className="overflow-hidden rounded-box bg-muted">
+              <Skeleton className="aspect-3/4 w-full" />
+            </div>
           </div>
-          <Skeleton className="h-5 w-32" />
-          <div className="flex flex-wrap gap-2">
-            <Skeleton className="h-6 w-24" />
-            <Skeleton className="h-6 w-20" />
+          <div
+            data-detail-actions=""
+            className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:flex-row @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
+          >
+            <Skeleton className="h-11 w-full @2xl:w-44 @4xl:w-full" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-11 flex-1 @2xl:w-36 @2xl:flex-none @4xl:flex-1" />
+              <Skeleton className="size-11 shrink-0" />
+            </div>
+          </div>
+        </div>
+        <div className={HERO_MAIN}>
+          <div
+            data-page-header
+            className="col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-auto @4xl:row-auto"
+          >
+            <Skeleton className="h-4 w-32" />
+            <div className="type-title @2xl:type-display-lg">
+              <Skeleton className="h-lh w-56 max-w-full" />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-6 w-20" />
+            </div>
+          </div>
+          <div className="col-span-full flex flex-col gap-2">
+            <Skeleton className="h-4 w-full max-w-prose" />
+            <Skeleton className="h-4 w-4/5 max-w-prose" />
+          </div>
+          <div className="order-2 col-span-full flex min-w-0 flex-col gap-2">
+            <Skeleton className="h-11 w-full" />
+            <LoadingState type="list" count={8} />
           </div>
         </div>
       </div>
-      <div data-detail-actions="" className="flex flex-wrap items-center gap-2">
-        <Skeleton className="h-10 w-44" />
-        <Skeleton className="h-10 w-36" />
-        <Skeleton className="size-10" />
-      </div>
-      <LoadingState type="list" count={4} />
     </section>
   );
 }

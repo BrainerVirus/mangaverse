@@ -28,6 +28,8 @@ export interface SegmentedControlProps<T extends string> {
   tone?: 'default' | 'stage';
   /** Full width with equal columns (the trough spans its container). */
   fill?: boolean;
+  /** `sm` is the 36px toolbar trough (44px on coarse pointers) that sits beside `SelectTrigger size="sm"`. */
+  size?: 'default' | 'sm';
   className?: string;
 }
 
@@ -66,6 +68,7 @@ export function SegmentedControl<T extends string>({
   orientation = 'horizontal',
   tone = 'default',
   fill = false,
+  size = 'default',
   className,
 }: SegmentedControlProps<T>) {
   const stage = tone === 'stage';
@@ -82,6 +85,7 @@ export function SegmentedControl<T extends string>({
       className={cn(
         'relative isolate gap-0.5 rounded-badge p-0.5 data-[orientation=vertical]:flex-col',
         fill ? 'flex w-full' : 'inline-flex',
+        size === 'sm' && 'pointer-coarse:p-0',
         stage ? 'bg-glass-plate' : 'bg-muted',
         className,
       )}
@@ -92,7 +96,12 @@ export function SegmentedControl<T extends string>({
           key={option.value}
           value={option.value}
           aria-label={option.label}
-          className={cn(ITEM, stage && STAGE_ITEM, fill && 'min-w-0 flex-1')}
+          className={cn(
+            ITEM,
+            size === 'sm' && 'h-8 pointer-coarse:min-h-11',
+            stage && STAGE_ITEM,
+            fill && 'min-w-0 flex-1',
+          )}
         >
           {option.icon ?? option.label}
         </UiSdkSegmentedControlItem>
