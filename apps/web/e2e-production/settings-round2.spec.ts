@@ -106,7 +106,6 @@ const settingsRows = [
   ['Extensions', '/extensions', 'Extensions'],
   ['Backup & restore', '/backup', 'Backup & Restore'],
   ['Storage', '/storage', 'Storage'],
-  ['Onboarding', '/onboarding', 'Welcome to MangaVerse'],
   ['Advanced', '/advanced', 'Advanced'],
   ['Theme editor', '/advanced/theme', 'Theme editor'],
   ['Diagnostics', '/advanced/diagnostics', 'Diagnostics'],

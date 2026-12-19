@@ -11,6 +11,7 @@ import {
   waitForSettledShell,
 } from './challenge-helpers.js';
 import {
+  clickContinue,
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
   showReaderControls,
