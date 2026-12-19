@@ -71,8 +71,8 @@ test('Given an open chapter, When changing settings, Then the layout changes and
   await expect(dialog.getByRole('radio', { name: 'This title' })).toBeFocused();
 
   const images = page.getByTestId('reader-surface').locator('img');
-  const doubleButton = dialog.getByRole('radio', { name: 'Double page' });
-  const singleButton = dialog.getByRole('radio', { name: 'Single page' });
+  const doubleButton = dialog.getByRole('radio', { name: 'Double', exact: true });
+  const singleButton = dialog.getByRole('radio', { name: 'Single', exact: true });
 
   // aria-pressed flips only after the optimistic settings write lands and the
   // reader re-renders, so the count assertions below run against the settled

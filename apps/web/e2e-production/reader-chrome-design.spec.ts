@@ -273,9 +273,10 @@ test('Given the quick settings, When opened, Then the sheet paints the stage tie
   await expect(sheet).toBeVisible();
   // Let the slide-in tween reach its rest position before measuring the plate.
   await page.waitForTimeout(450);
-  const panel = sheet.locator('[data-glass-tier="stage"]').first();
-  await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
-  await expect(sheet.getByRole('button', { name: /Keyboard shortcuts/ })).toBeVisible();
+  const panel = sheet.locator('[data-sheet-surface="reader"]').first();
+  await expect(panel).toHaveCSS('background-color', 'rgba(16, 16, 18, 0.94)');
+  await expect(sheet.getByRole('heading', { name: 'Keyboard' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'All shortcuts' })).toBeVisible();
   // The right stage sheet is an inset plate (12px from the edge), at most max-w-md (448px),
   // fully rounded, with the scope first and the stage (Inter) heading.
   const sheetBox = (await sheet.boundingBox())!;
@@ -283,7 +284,7 @@ test('Given the quick settings, When opened, Then the sheet paints the stage tie
   expect(Math.abs(1440 - (sheetBox.x + sheetBox.width) - 12)).toBeLessThanOrEqual(1);
   expect(Math.abs(sheetBox.y - 12)).toBeLessThanOrEqual(1);
   expect(Math.abs(900 - (sheetBox.y + sheetBox.height) - 12)).toBeLessThanOrEqual(1);
-  await expect(panel).toHaveCSS('border-radius', '24px');
+  await expect(panel).toHaveCSS('border-radius', '20px');
   await expect(sheet.getByRole('heading', { name: 'Reader settings' })).toHaveCSS(
     'font-family',
     /Inter/,
@@ -308,9 +309,9 @@ test('Given the quick settings, When opened, Then the sheet paints the stage tie
   await darkToolbar.getByRole('button', { name: 'Settings', exact: true }).click();
   const darkSheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(darkSheet).toBeVisible();
-  await expect(darkSheet.locator('[data-glass-tier="stage"]').first()).toHaveCSS(
+  await expect(darkSheet.locator('[data-sheet-surface="reader"]').first()).toHaveCSS(
     'background-color',
-    'rgba(0, 0, 0, 0.78)',
+    'rgba(16, 16, 18, 0.94)',
   );
   await page.screenshot({ path: testInfo.outputPath('reader-settings-stage-dark.png') });
 });

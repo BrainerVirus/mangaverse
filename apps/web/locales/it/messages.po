@@ -10103,6 +10103,11 @@ msgstr "Impossibile salvare le ultime modifiche alla lettura."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Tutte le scorciatoie"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "Si applica a"
 
@@ -10169,7 +10174,7 @@ msgstr "Questo titolo"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Le modifiche aggiornano le impostazioni predefinite per ogni titolo. Si applicano ancora le sostituzioni del titolo. Per ripristinare le impostazioni predefinite, apri Altre impostazioni."
+msgstr "Cambia le tue impostazioni predefinite per tutti i titoli. Le sostituzioni per titolo restano prioritarie."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10188,18 @@ msgstr "Le modifiche si applicano solo a {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Tastiera"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Lettura"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Cambia pagina"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

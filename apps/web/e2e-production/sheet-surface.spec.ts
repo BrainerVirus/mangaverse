@@ -1,25 +1,5 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
-
-/**
- * The reader sheet's open tween starts off-screen (`x: 100%`) and settles at
- * `x: 0`, so `toBeVisible` alone can sample a close button that is still
- * outside the viewport. Wait past the nominal 360 ms tween, then poll the
- * computed transform until the sheet is at rest.
- */
-async function waitForSheetAtRest(page: Page, sheet: Locator): Promise<void> {
-  await page.waitForTimeout(450);
-  await expect
-    .poll(
-      () =>
-        sheet.evaluate((el) => {
-          const style = getComputedStyle(el);
-          return Math.abs(new DOMMatrix(style.transform).e) < 0.5 && Number(style.opacity) > 0.99;
-        }),
-      { timeout: 5_000 },
-    )
-    .toBe(true);
-}
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -44,7 +24,7 @@ for (const viewport of [
     // The quick settings sheet is stage material at every viewport (§7.6, O4),
     // never the app's thick glass.
     await expect(sheet.locator('[data-glass-tier="stage"]')).toBeVisible();
-    await waitForSheetAtRest(page, sheet);
+    await expect(sheet).toHaveCSS('opacity', '1');
     if (viewport.width === 900) {
       await page.evaluate(() => {
         document.documentElement.dataset.transparency = 'solid';
@@ -54,7 +34,7 @@ for (const viewport of [
       await expect(sheet.locator('[data-glass-tier="stage"]')).toHaveCSS('backdrop-filter', 'none');
       await expect(sheet.locator('[data-glass-tier="stage"]')).toHaveCSS(
         'background-color',
-        'rgba(0, 0, 0, 0.88)',
+        'rgb(16, 16, 18)',
       );
     }
     for (const fraction of [0, 0.5, 1]) {
@@ -133,17 +113,17 @@ test('Given the reader settings sheet, When it is closed, Then its exit transiti
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveCSS('opacity', '1');
 
   // Record every frame of the close, including the frame the popup leaves on.
   await page.evaluate(() => {
-    const frames: { present: boolean; transform: string | null }[] = [];
+    const frames: { opacity: number; transform: string }[] = [];
     let count = 0;
     const tick = () => {
       const dialog = document.querySelector('[role="dialog"][aria-label="Reader settings"]');
-      frames.push({
-        present: dialog !== null,
-        transform: dialog === null ? null : getComputedStyle(dialog).transform,
-      });
+      if (!dialog) return;
+      const style = getComputedStyle(dialog);
+      frames.push({ opacity: Number(style.opacity), transform: style.transform });
       count += 1;
       if (count < 45) requestAnimationFrame(tick);
     };
@@ -154,22 +134,17 @@ test('Given the reader settings sheet, When it is closed, Then its exit transiti
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden({ timeout: 2_000 });
 
-  // At least one frame paints the popup away from its open position. A
-  // synchronous unmount records no such frame.
-
   const frames = await page.evaluate(
     () =>
       (
         window as unknown as {
-          __sheetCloseFrames?: { present: boolean; transform: string | null }[];
+          __sheetCloseFrames?: { opacity: number; transform: string }[];
         }
       ).__sheetCloseFrames ?? [],
   );
   const identity = ['none', 'matrix(1, 0, 0, 1, 0, 0)'];
-  const movedWhilePresent = frames.some(
-    (frame) => frame.present && frame.transform !== null && !identity.includes(frame.transform),
-  );
-  expect(movedWhilePresent).toBe(true);
+  expect(frames.some(({ opacity }) => opacity > 0 && opacity < 1)).toBe(true);
+  expect(frames.every(({ transform }) => identity.includes(transform))).toBe(true);
 });
 
 test('mobile More and library filters retain their sheet surface and close controls', async ({
@@ -221,4 +196,128 @@ test('design system dialog opens and closes without changing its surface', async
   await expect(dialog.locator('[data-glass-tier="thick"]')).toBeVisible();
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
   await expect(dialog).toBeHidden();
+});
+
+test('Given the reader settings sheet, Then the scope spans the body inset, selected tiles ring on keyboard focus and a swatch scrolls into view', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toHaveCSS('opacity', '1');
+
+  const panel = sheet.locator('[data-sheet-surface="reader"]');
+  await expect(panel).toHaveCSS('border-top-left-radius', '22px');
+  await expect(panel).toHaveCSS('background-color', 'rgba(16, 16, 18, 0.94)');
+  const header = sheet.locator('[data-slot="sheet-header"]');
+  const footer = sheet.locator('[data-slot="sheet-footer"]');
+  const body = sheet.locator('[data-slot="sheet-body"]');
+  const scope = sheet.getByRole('radiogroup', { name: 'Applies to' });
+  const reading = sheet.getByRole('radiogroup', { name: 'Reading mode' });
+  const close = sheet.getByRole('button', { name: 'Close', exact: true });
+  const [panelBox, headerBox, footerBox, scopeBox, readingBox, closeBox, titleBox] =
+    await Promise.all([
+      panel.boundingBox(),
+      header.boundingBox(),
+      footer.boundingBox(),
+      scope.boundingBox(),
+      reading.boundingBox(),
+      close.boundingBox(),
+      sheet.getByRole('heading', { name: 'Reader settings' }).boundingBox(),
+    ]);
+  if (
+    panelBox === null ||
+    headerBox === null ||
+    footerBox === null ||
+    scopeBox === null ||
+    readingBox === null ||
+    closeBox === null ||
+    titleBox === null
+  ) {
+    throw new Error('reader sheet geometry missing');
+  }
+  // Full-width scope aligned to the body's 20px inset.
+  expect(Math.abs(scopeBox.x - readingBox.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(scopeBox.width - readingBox.width)).toBeLessThanOrEqual(1);
+  // Full-bleed header/footer hairlines span the panel's inner width.
+  expect(Math.abs(headerBox.width - (panelBox.width - 2))).toBeLessThanOrEqual(1);
+  expect(Math.abs(footerBox.width - (panelBox.width - 2))).toBeLessThanOrEqual(1);
+  // 44px close in the title row, vertically centred on the title.
+  expect(Math.round(closeBox.width)).toBe(44);
+  expect(Math.round(closeBox.height)).toBe(44);
+  expect(
+    Math.abs(closeBox.y + closeBox.height / 2 - (titleBox.y + titleBox.height / 2)),
+  ).toBeLessThanOrEqual(1.5);
+
+  // Keyboard focus rings stay visible on the selected (white) scope tile.
+  const selectedScope = sheet.getByRole('radio', { name: 'This title', exact: true });
+  await expect(selectedScope).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await selectedScope.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const scopeShadow = await selectedScope.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(scopeShadow).not.toBe('none');
+  expect(scopeShadow).toContain('255, 255, 255');
+
+  // The selected Fit tile (stage RadioCard) rings its whole label.
+  await body.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  const selectedFit = sheet
+    .getByRole('radiogroup', { name: 'Page fit' })
+    .getByRole('radio', { name: 'Auto', exact: true });
+  await selectedFit.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  const fitTile = selectedFit.locator('xpath=ancestor::label');
+  const fitShadow = await fitTile.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(fitShadow).not.toBe('none');
+  expect(fitShadow).toContain('255, 255, 255');
+
+  // Focusing the custom swatch scrolls the body until it is visible.
+  const bodyBox = (await body.boundingBox())!;
+  const custom = sheet.getByRole('radio', { name: 'Custom', exact: true });
+  const customLabel = custom.locator('xpath=ancestor::label');
+  await body.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  const beforeFocus = (await customLabel.boundingBox())!;
+  expect(beforeFocus.y + beforeFocus.height).toBeGreaterThan(bodyBox.y + bodyBox.height);
+  await custom.focus();
+  await expect
+    .poll(async () => {
+      const rect = (await customLabel.boundingBox())!;
+      return rect.y >= bodyBox.y - 2 && rect.y + rect.height <= bodyBox.y + bodyBox.height + 2;
+    })
+    .toBe(true);
+  const scrolled = await body.evaluate((el) => el.scrollTop);
+  expect(scrolled).toBeGreaterThan(0);
+
+  // More settings is its own full-width outlined stage row at the bottom of the body.
+  const more = sheet.getByRole('link', { name: 'More settings' });
+  await expect(more).toHaveCSS('border-top-width', '1px');
+  const [moreBox, bodyContentBox] = await Promise.all([
+    more.boundingBox(),
+    body.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        x: rect.x + Number.parseFloat(style.paddingLeft),
+        width:
+          rect.width - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight),
+      };
+    }),
+  ]);
+  if (moreBox === null) throw new Error('More settings link missing');
+  expect(Math.abs(moreBox.x - bodyContentBox.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(moreBox.width - bodyContentBox.width)).toBeLessThanOrEqual(1);
 });

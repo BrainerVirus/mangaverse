@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- design QA pass on the reader stage and shared controls — the quick settings sheet now uses separate stage tiles for scope, reading mode (18px icons) and layout, fixed 20/22/24px stage radii, a near-solid `rgb(16 16 18 / .94)` no-sheen fill, one 20px header/body/footer inset with a 44px close in the title row, reserved two-line scope help that never jumps, 14px section rhythm, 68px Fit tiles, 34px swatches with the custom colour inside the radio group, configured key-hint rows with 24px keycaps, and a full-width outlined More settings row; selected controls and swatches keep visible dark-offset focus rings and keyboard focus scrolls swatches into view; disabled Layout dims as one group and Strip gap is no longer labelled twice; reader sheets and chrome fade opacity only, reader tooltips and dialogs use a 1px white/10 hairline and fixed shadow, and plates keep a fixed 24px radius in every theme
+- `RadioCard` drops the floating radio circle for a selected tint/ring with a corner check badge (and stacks a horizontal icon+text child below 240px card width); `SegmentedControl` gains the stage tile tone without a trough or moving indicator; `NavRow` text starts left inside button rows
+
 ### Added
 
 - the reader chrome and settings sheet follow the Split Plates design — a top plate and a separate bottom plate with flat controls, a plain series/chapter title with metadata, a borderless Single/Double/Strip view toggle, no gradient, symmetric phone bars, and a rebuilt stage-toned settings sheet with scope first, Fit tiles, conditional Strip gap, Background swatches, sticky header/footer and a phone bottom sheet

@@ -10103,6 +10103,11 @@ msgstr "Your latest reading changes could not be saved."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "All shortcuts"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "Applies to"
 
@@ -10169,7 +10174,7 @@ msgstr "This title"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings."
+msgstr "Changes your defaults for every title. Title overrides still win."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10188,18 @@ msgstr "Changes apply to {title} only."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Keyboard"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Reading"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Turn page"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

@@ -10103,6 +10103,11 @@ msgstr "Ihre letzten Leseänderungen konnten nicht gespeichert werden."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Alle Tastenkürzel"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "Gilt für"
 
@@ -10169,7 +10174,7 @@ msgstr "Dieser Titel"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Durch Änderungen werden Ihre Standardeinstellungen für jeden Titel aktualisiert. Titelüberschreibungen gelten weiterhin. Um die Standardeinstellungen zurückzusetzen, öffnen Sie Weitere Einstellungen."
+msgstr "Ändert deine Standardwerte für alle Titel. Titel-Überschreibungen gelten weiterhin."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10188,18 @@ msgstr "Änderungen gelten nur für {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Tastatur"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Lesen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Seite umblättern"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

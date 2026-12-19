@@ -51,7 +51,11 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
   await expect(page).toHaveURL(chapterUrl);
   await expect(page.getByTestId('reader-zoom-layer')).toBeVisible();
   const scoped = await openQuickSettings(page);
+  const body = scoped.locator('[data-slot="sheet-body"]');
+  const before = await body.boundingBox();
   await scoped.getByRole('radio', { name: 'All titles', exact: true }).click();
+  expect(await body.boundingBox()).toEqual(before);
+  await expect(scoped.getByRole('radiogroup', { name: 'Page layout' })).toHaveCSS('opacity', '0.4');
   await scoped.getByRole('radio', { name: 'Right to left', exact: true }).click();
   await scoped.getByRole('link', { name: 'More settings' }).click();
   await expect(mode).toContainText('Stored global: Right to left');
@@ -92,7 +96,9 @@ test('Given title and global choices, When the quick panel resets the title, The
 
   const quick = await openQuickSettings(page);
   await quick.getByRole('radio', { name: 'All titles', exact: true }).click();
-  await expect(quick).toContainText('To reset the defaults, open More settings.');
+  await expect(quick).toContainText(
+    'Changes your defaults for every title. Title overrides still win.',
+  );
   await expect(quick.getByRole('button', { name: /reset/i })).toHaveCount(0);
   await quick.getByRole('radio', { name: 'Fit height', exact: true }).click();
   await waitForPingQuiet(page);

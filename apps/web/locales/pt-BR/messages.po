@@ -10103,6 +10103,11 @@ msgstr "Não foi possível salvar suas últimas alterações de leitura."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Todos os atalhos"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "Aplica-se a"
 
@@ -10169,7 +10174,7 @@ msgstr "Este título"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "As alterações atualizam seus padrões para cada título. As substituições de título ainda se aplicam. Para redefinir os padrões, abra Mais configurações."
+msgstr "Altera seus padrões para todos os títulos. As substituições por título ainda prevalecem."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10183,8 +10188,18 @@ msgstr "As alterações se aplicam apenas a {title}."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Teclado"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.section.reading"
 msgstr "Leitura"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Virar página"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts

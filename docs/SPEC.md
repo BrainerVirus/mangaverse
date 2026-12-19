@@ -233,7 +233,10 @@ Reader settings must include:
 - Webtoon page gap.
 - Long-strip optimization.
 - Low-memory mode.
-- In-reader changes apply to this title or all titles, chosen in the quick panel.
+- In-reader changes apply to this title or all titles, chosen in the quick panel. The quick
+  panel's controls (scope, reading mode, layout, fit, strip gap, background and keyboard hints)
+  use stage-only surfaces and colours independent of the app theme; disabled options explain why
+  they are unavailable, and changing the scope keeps the panel geometry stable.
 - Reset per-title overrides.
 - Reader diagnostics.
 

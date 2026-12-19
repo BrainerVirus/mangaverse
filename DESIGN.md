@@ -497,10 +497,26 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Tabs** add `variant="line"`: a trackless `h-11` list (`gap-6`, bottom rule), `px-0 py-3`
   triggers with a translate-only `h-0.75` foreground indicator at the bottom (reduced motion
   instant). Keep the default pill variant for grouped panels.
-- **SegmentedControl** adds `tone="stage"` (glass-plate trough, stage-selected indicator with no
-  edge, stage text/focus ring) and `fill` (full-width equal columns). **RadioCard** adds
-  `tone="stage"` (`rounded-control bg-glass-plate`, `min-h-16`, stage-selected checked fill) for
-  icon + label tiles. **Separator** adds `tone="stage"` (`bg-glass-edge`).
+- **SegmentedControl** adds `tone="stage"`: separate 44px tiles on `bg-stage-tile` (white 7%),
+  4px gap, `rounded-stage-tile` (12px), `type-stage-label` (13/600), no trough and no moving
+  indicator; the checked tile inverts to `bg-stage-selected` with black text, and a disabled group
+  dims as one (`opacity-40`), checked tile included. Keyboard focus is a white 2px ring with a
+  dark 2px offset (`ring-offset-black/90`) so it stays visible on the checked white tile. `fill`
+  spans equal columns; an option with an `icon` renders an 18px icon beside the label. **RadioCard**
+  drops the resting radio circle: a default card shows the checked state as a soft primary tint,
+  a 2px primary ring and shadow, with a bare corner badge carrying the check glyph (the card owns
+  the focus ring); `tone="stage"` is the Fit tile (`type-meta font-semibold`, `min-h-17`,
+  `rounded-stage-tile`, `bg-stage-tile`, 24px icon over the label, inverted checked fill, white
+  focus ring with dark offset). Below 240px card width a container query stacks a horizontal
+  icon+text child vertically. **NavRow** starts its text column with `text-start` so button rows
+  are not centred. **Separator** adds `tone="stage"` (`bg-glass-edge`).
+- **Stage tokens** are fixed, never the theme's: `--radius-stage-sheet` (20px inset side sheet),
+  `--radius-stage-sheet-top` (22px phone sheet top), `--radius-stage-plate` (24px plates),
+  `--radius-stage-tile` (12px sheet tiles) and `--radius-stage-key` (7px keycaps);
+  `--stage-tile` is white 7% and `stage-sheet-fill` is the reader sheet's own
+  `rgb(16 16 18 / .94)` fill, solid with no blur or sheen under solid transparency or reduced
+  motion. `stage-popup` gives reader tooltips and dialogs a 1px white/10 hairline and the single
+  `0 8px 30px rgb(0 0 0 / .4)` shadow instead of the theme's edge and elevation.
 - **SelectTrigger** adds `size="sm"` (36px fine pointer, 44px coarse); default stays 40/44px.
   **CoverPlaceholder** is the decorative 2:3 cover stand-in: `aspect-3/4 rounded-box edge bg-muted
   texture-cover` with a centred BookOpen (`size-8 text-muted-foreground`, `aria-hidden`).
@@ -622,18 +638,32 @@ looping animation or ScrollTrigger to the reading surface.
   move tap zones, chrome insets or the zoom layer during a page transition. Keep width/original pages
   reachable from the top/leading edge without clipping and base strip geometry on real image dimensions.
 - The reader quick-settings sheet uses the stage tier (`data-glass-tone="reader"`,
-  `--stage-foreground` ink, plates, stage title and form controls), not app glass, display fonts or
-  the app primary, so it does not change with the app theme. Its boundary is a 1px stage hairline
-  (`border-stage-foreground/10`) on every side, never the theme's edge, and its "More settings"
-  link is a stage button. It has a fixed header with the scope
-  segmented control first (This title / All titles and its help), a scrolling body, and a fixed
-  footer (Reset title settings in title scope only, Done). Sections: Reading (reading mode and page
-  layout; in the strip Layout is disabled with its reason), Page fit as three-column icon tiles,
-  Strip gap only while the strip shows, Background as a single radio swatch group (static stage
-  plates and a hidden native custom colour input), and Keyboard shortcuts with `Kbd` hints. On
-  phones it is a bottom sheet with a drag handle, rounded top and at most `85svh`; from `md` up it
-  is an inset right-hand sheet at most `max-w-md`, rounded on all corners. The full Reader Settings
-  page stays app-themed.
+  `--stage-foreground` ink, stage title and form controls), not app glass, display fonts or the
+  app primary, so it does not change with the app theme. Its own `stage-sheet-fill` is near-solid
+  `rgb(16 16 18 / .94)` with no sheen (solid and unblurred in reduced motion or solid
+  transparency), and its boundary is a 1px stage hairline (`border-stage-foreground/10`) on every
+  side, never the theme's edge. Corner radii are fixed stage tokens: 20px on the inset side sheet
+  (inset 12px, at most `max-w-md`), 22px on the phone bottom sheet (at most `85svh`, drag handle),
+  never the theme's `--radius-glass`; the top/bottom stage plates are 24px. Open and close fade
+  opacity only (no slide), and chrome show/hide moves opacity only, never y or translate. The
+  header is one flex row with the title and a 44px close button, followed by the full-width scope
+  segmented control (This title / All titles) with two lines of help reserved so switching scope
+  never resizes the sheet; header, body and footer share a 20px inset with full-bleed hairlines.
+  The body scrolls between fixed header and footer (Reset title settings in title scope only,
+  Done). Section headings use the spaced caps heading (700, .08em) over a full-bleed hairline with
+  14px rhythm, no separate Separator. Reading mode and Layout are separate stage tiles (short
+  Auto / Single / Double labels; 18px icons on the four reading modes), and in the strip Layout
+  dims as one disabled group with its reason. Page fit is a three-column grid of 68px icon tiles
+  with 24px icons and 6px gaps. Strip gap shows only while the strip shows, as a slider with the
+  value on its heading row. Background is one radio swatch group: 34px dots in a 6-column grid,
+  the checked dot outlined 2px with a 3px offset, labels 11/600, and the hidden native custom colour
+  input is a radio of that same group. Keyboard lists the configured bindings as >=36px hint rows
+  with the label left and 24px `Kbd` keycaps right, ending in an "All shortcuts" row that opens the
+  `?` help; "More settings" is its own full-width outlined stage row at the bottom. Focus rings on
+  selected tiles, segments and swatches are white with a dark offset so they stay visible on white
+  fills; swatch tiles are positioned so keyboard focus scrolls them into view. On phones it is a
+  bottom sheet; from `md` up it is an inset right-hand sheet. The full Reader Settings page stays
+  app-themed.
 - On phones the bottom chrome is two symmetric inset rows, each on a 24px-radius stage plate:
   a full-width progress rail with the page counter, then five 44px controls (previous chapter,
   settings, chapter list, actions, next chapter), 112px plus the safe inset. The top row hides and
@@ -644,7 +674,9 @@ looping animation or ScrollTrigger to the reading surface.
   transition in continuous scroll. No animation may delay navigation, zoom, scroll or preloading.
 - The stage, page art, tap zones, zoom layer and insets never move except through that page-layer
   turn. No Flip, morph or stagger on pages. Chrome buttons press with a colour change or
-  `scale .96` only, never a translate, so tap geometry never shifts; reader dialogs use opacity only.
+  `scale .96` only, never a translate, so tap geometry never shifts. Chrome show/hide and the
+  settings sheet fade opacity only; reader dialogs use opacity only, and reader tooltips and
+  dialogs wear the stage hairline and fixed shadow, never the theme's edge.
 - Transient reader feedback is an always-mounted polite live region above the phone band when the
   chrome is open; it clears on a timeout, a chapter change or unmount.
 - Give reader errors Retry, Skip or Back as appropriate; chapter completion offers available

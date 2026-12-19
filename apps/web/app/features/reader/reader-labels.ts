@@ -66,14 +66,16 @@ const READER_COPY = {
   }),
   scopeGlobalHelp: msg({
     id: 'reader.settings.scopeGlobalHelp',
-    message:
-      'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.',
+    message: 'Changes your defaults for every title. Title overrides still win.',
   }),
   resetTitleSettings: msg({
     id: 'reader.settings.resetTitleSettings',
     message: 'Reset title settings',
   }),
   readingSection: msg({ id: 'reader.settings.section.reading', message: 'Reading' }),
+  keyboardSection: msg({ id: 'reader.settings.section.keyboard', message: 'Keyboard' }),
+  turnPage: msg({ id: 'reader.settings.turnPage', message: 'Turn page' }),
+  allShortcuts: msg({ id: 'reader.settings.allShortcuts', message: 'All shortcuts' }),
   layoutStripHint: msg({
     id: 'reader.settings.layoutStripHint',
     message: 'Layout applies to paged reading. The strip shows one page after another.',
@@ -303,6 +305,14 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     scopeTitle: t(READER_COPY.scopeTitle),
     scopeGlobal: t(READER_COPY.scopeGlobal),
     appliesTo: t(READER_COPY.appliesTo),
+    layoutTiles: {
+      auto: t(READER_LAYOUT_DESCRIPTORS.auto),
+      single: t(READER_COPY.modeSingle),
+      double: t(READER_COPY.modeDouble),
+    },
+    keyboardSection: t(READER_COPY.keyboardSection),
+    turnPage: t(READER_COPY.turnPage),
+    allShortcuts: t(READER_COPY.allShortcuts),
     scopeTitleHelp: t(READER_COPY.scopeTitleHelp),
     scopeTitleHelpFor: (title) =>
       i18n._(

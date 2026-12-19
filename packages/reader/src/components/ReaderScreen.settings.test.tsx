@@ -397,7 +397,7 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
-      expect(document.body.textContent).toContain('Changes update your defaults for every title.');
+      expect(document.body.textContent).toContain('Changes your defaults for every title.');
       click(buttonNamed(group(document, 'Reading mode'), 'Right to left'));
       expect(changes.at(-1)).toEqual({ patch: { readingMode: 'rtl' }, scope: 'global' });
 
@@ -491,7 +491,7 @@ describe('ReaderScreen settings', () => {
         'Reading',
         'Page fit',
         'Background color',
-        'Keyboard shortcuts',
+        'Keyboard',
       ]);
       expect(group(dialog, 'Page layout').parentElement?.textContent).toContain(
         'Current choice: Smart spread',
@@ -500,7 +500,7 @@ describe('ReaderScreen settings', () => {
         [...group(dialog, 'Page layout').querySelectorAll('[role="radio"]')].map(
           (el) => el.textContent,
         ),
-      ).toEqual(['Auto', 'Single page', 'Double page']);
+      ).toEqual(['Auto', 'Single', 'Double']);
       expect(isOn(buttonNamed(group(document, 'Reading mode'), 'Auto'))).toBe(true);
       expect(isOn(buttonNamed(group(document, 'Page fit'), 'Auto'))).toBe(true);
       expect(dialog.querySelector('a')?.getAttribute('href')).toBe(
@@ -546,7 +546,7 @@ describe('ReaderScreen settings', () => {
         ),
       ).toEqual([]);
       expect(dialog.textContent).toContain(
-        'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.',
+        'Changes your defaults for every title. Title overrides still win.',
       );
       expect(dialog.querySelector('a')?.textContent).toBe('More settings');
       act(() => root.unmount());
