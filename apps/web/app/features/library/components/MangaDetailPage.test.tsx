@@ -832,6 +832,102 @@ describe('MangaDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Start reading' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start reading · Ch. 1' })).toBeNull();
   });
+
+  it('Given a loaded hero, Then it sits on the canvas with a page-level Back and no summary plate', () => {
+    const onBack = vi.fn<() => void>();
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({
+          manga: {
+            ...makeDetail().manga,
+            alternativeTitles: [{ value: 'Alt One' }, { value: 'Alt Two' }],
+          },
+          chapters: [chapter('c-1', 1, 'map-1')],
+        })}
+        isLoading={false}
+        isError={false}
+        onBack={onBack}
+        onOpenChapter={() => {}}
+      />,
+    );
+    expect(container.querySelector('[data-detail-summary-plate]')).toBeNull();
+    const summary = container.querySelector<HTMLElement>('[data-detail-summary]');
+    expect(summary).not.toBeNull();
+    expect(summary?.className).not.toMatch(/\bbg-(background|card|muted)\b/);
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(summary).not.toContainElement(back);
+    expect(summary).not.toHaveAttribute('data-detail-summary-plate');
+    // Alternative titles are clamped to two lines with the full text on hover.
+    const alt = screen.getByText('Alt One · Alt Two');
+    expect(alt.className).toContain('line-clamp-2');
+    expect(alt).toHaveAttribute('title', 'Alt One · Alt Two');
+    fireEvent.click(back);
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('Given a title without a cover, Then the cover column keeps the 2:3 placeholder geometry and no glow', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail()}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const cover = container.querySelector('[data-detail-cover]');
+    expect(cover?.querySelector('[data-slot="cover-placeholder"]')).not.toBeNull();
+    expect(container.querySelector('[data-cover-glow]')).toBeNull();
+  });
+
+  it('Given the section tabs, Then they are trackless line tabs with one stuck-only glass surface', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ chapters: [chapter('c-1', 1, 'map-1')] })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const tablist = screen.getByRole('tablist', { name: 'Manga details' });
+    expect(tablist.className).toContain('border-b');
+    expect(tablist.className).toContain('bg-transparent');
+    const bar = container.querySelector('[data-detail-tabs-bar]');
+    expect(bar).not.toHaveAttribute('data-stuck');
+    expect(container.querySelector('[data-detail-tabs-sentinel]')).not.toBeNull();
+    const surface = container.querySelector('[data-detail-stuck-surface]');
+    expect(surface?.className).toContain('opacity-0');
+    expect(surface?.className).toContain('motion-reduce:transition-none');
+    expect(surface?.querySelectorAll('[data-glass-tier]')).toHaveLength(1);
+  });
+
+  it('Given chapters, Then the toolbar has no repeated heading and one non-wrapping row of matched controls', () => {
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({
+          chapters: [chapter('c-1', 1, 'map-1')],
+          manga: {
+            ...makeDetail().manga,
+            providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+          },
+        })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+        onDownloadCommand={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('heading', { level: 2, name: 'Chapters' })).toBeNull();
+    const controls = document.querySelector<HTMLElement>('[data-chapter-controls]');
+    expect(controls?.className).toContain('flex-nowrap');
+    const filter = screen.getByRole('radiogroup', { name: 'Filter chapters' });
+    expect(within(filter).getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getByLabelText('Sort chapters')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download chapters' })).toBeInTheDocument();
+  });
 });
 
 const DUPLICATE_ID = toMangaId('dev-md-duplicate');

@@ -893,11 +893,6 @@ msgstr "모두 읽지 않음"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.downloadMenu.button"
-msgstr "다운로드…"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.downloadMenu.description"
 msgstr "오프라인 읽기를 위해 읽지 않은 챕터를 다운로드합니다."
 
@@ -1662,6 +1657,12 @@ msgstr "뒤로"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.label"
 msgstr "만화 상세"
+
+#. Page progress in the last read fact: current page of total pages.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.lastReadPage"
+msgstr "{lastReadPage} / {pageCount}페이지"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -11558,19 +11559,16 @@ msgid "settings.contentLanguagesHelp"
 msgstr "표시할 챕터 번역. 제공자가 이를 재정의할 수 있으며 검색 필터는 해당 검색에만 적용됩니다."
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScope"
 msgstr "콘텐츠 언어 범위"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeAll"
 msgstr "모든 언어"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeOnly"
 msgstr "선택한 언어"
@@ -11738,17 +11736,6 @@ msgid "settings.nav.migrationHint"
 msgstr "제공자 간에 작품 이동"
 
 #. js-lingui-explicit-id
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboarding"
-msgstr "온보딩"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboardingHint"
-msgstr "첫 실행 설정 다시 보기"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "리더"
@@ -11790,11 +11777,6 @@ msgstr "사용량 및 캐시 제어"
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.storageSummary"
 msgstr "{size}, {count, plural, one {#개 작품 오프라인} other {#개 작품 오프라인}}"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.support"
-msgstr "지원"
 
 #. js-lingui-explicit-id
 #: app/components/shell/MobileBottomNav.tsx
@@ -11907,13 +11889,41 @@ msgstr " · 사용: {used}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allow"
-msgstr "노골적인 콘텐츠 허용"
+msgid "setup.addCommunitySource"
+msgstr "커뮤니티 소스 추가…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: progress.current
+#. placeholder {1}: progress.total
+#. placeholder {2}: labels[currentStep]
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.announce.step"
+msgstr "{1}단계 중 {0}단계: {2}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allowHelp"
-msgstr "비활성화하면 검색 및 탐색 결과에서 성인 콘텐츠를 필터링합니다."
+msgid "setup.appearance.dark"
+msgstr "어둡게"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.light"
+msgstr "밝게"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.system"
+msgstr "시스템"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceLead"
+msgstr "테마를 선택하세요. 앱 전체에 바로 적용되며 나중에 설정에서 변경할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceTitle"
+msgstr "나만의 스타일로"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11928,28 +11938,65 @@ msgstr "뒤로"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.codes"
-msgstr "쉼표로 구분된 언어 코드, 예: en, ja, es."
+msgid "setup.classicThemesNote"
+msgstr "Minimal, Sakura 및 기타 클래식 테마는 설정 → 테마에 있습니다."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages"
+msgstr "콘텐츠 언어"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages.all"
+msgstr "모든 언어"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.allHint"
+msgstr "소스가 제공하는 모든 것"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.only"
+msgstr "이 언어만"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.onlyHint"
+msgstr "최대 {maxLanguages}개"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.content"
-msgstr "콘텐츠"
+msgid "setup.currentTheme"
+msgstr "현재"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.dark"
-msgstr "어두운 모양"
+msgid "setup.currentThemeTile"
+msgstr "현재 테마: {currentName}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.darkHelp"
-msgstr "눈부심을 줄인 읽기를 위해 어두운 표면을 사용합니다."
+msgid "setup.customTheme"
+msgstr "사용자 지정 테마"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.direction"
-msgstr "읽기 방향"
+msgid "setup.defaultTheme"
+msgstr "기본"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.edit"
+msgstr "편집"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "{label} 편집"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11958,39 +12005,75 @@ msgstr "온보딩을 불러올 수 없습니다"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.finish"
-msgstr "제공자 없이 완료"
+msgid "setup.getStarted"
+msgstr "시작하기"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.firstProvider"
-msgstr "첫 제공자 추가"
+msgid "setup.goDiscover"
+msgstr "둘러보기로 이동"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.install"
-msgstr "제공자 설치 열기"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "언어"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageHelp"
-msgstr "검색 및 제공자 결과의 지역화와 성인 콘텐츠 표시를 조정합니다."
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.add"
+msgstr "언어 추가"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.count"
+msgstr "{maxLanguages}개 중 {selectedCount}개 선택됨"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.empty"
+msgstr "언어를 하나 이상 선택하거나 모든 언어를 선택하세요."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.noMatches"
+msgstr "일치하는 언어가 없습니다"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.placeholder"
+msgstr "언어 추가…"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.remove"
+msgstr "{label} 제거"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.showOptions"
+msgstr "언어 표시"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.unknown"
+msgstr "“{unknown}”은(는) 유효한 언어 코드가 아닙니다. 목록에서 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageTitle"
+msgid "setup.languageSection"
 msgstr "언어 및 콘텐츠"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.layout"
-msgstr "페이지 레이아웃"
+msgid "setup.languagesLead"
+msgstr "앱 언어와 둘러보기 및 검색에 표시할 언어입니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.languagesTitle"
+msgstr "언어"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12014,23 +12097,43 @@ msgstr "스마트 펼침"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.auto"
-msgstr "자동(작품별 감지)"
+msgid "setup.matureContent"
+msgstr "성인 콘텐츠 표시"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.ltr"
-msgstr "왼쪽에서 오른쪽"
+msgid "setup.matureContentHelp"
+msgstr "소스에서 18+로 표시된 작품입니다. 기본적으로 꺼져 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.rtl"
-msgstr "오른쪽에서 왼쪽(만화)"
+msgid "setup.modeCard.ltr"
+msgstr "페이지 · 왼쪽에서 오른쪽"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.vertical"
-msgstr "세로(웹툰)"
+msgid "setup.modeCard.ltrHint"
+msgstr "코믹스"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtl"
+msgstr "페이지 · 오른쪽에서 왼쪽"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtlHint"
+msgstr "만화"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.vertical"
+msgstr "세로 스트립"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.verticalHint"
+msgstr "웹툰"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12039,23 +12142,13 @@ msgstr "계속"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferences"
-msgstr "언어 및 콘텐츠"
+msgid "setup.openLibrary"
+msgstr "라이브러리 열기"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferred"
-msgstr "선호 콘텐츠 언어"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preset"
-msgstr "테마 프리셋"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.presets"
-msgstr "테마 프리셋"
+msgid "setup.pageFit"
+msgstr "페이지 맞춤"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -12071,38 +12164,43 @@ msgstr "온보딩 진행률"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.provider"
-msgstr "제공자 설치"
+msgid "setup.readingLead"
+msgstr "새 작품의 기본값입니다. 각 작품에서 리더로 변경할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.providersHelp"
-msgstr "제공자는 카탈로그 검색과 챕터 소스를 제공합니다. 지금 설치하거나 설정을 마친 후 확장 프로그램에서 나중에 제공자를 추가하세요."
+msgid "setup.readingMode"
+msgstr "읽기 모드"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reading"
-msgstr "읽기 기본값"
+msgid "setup.readingSummary.auto"
+msgstr "자동(작품별 감지)"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.readingHelp"
-msgstr "기본 방향과 페이지 레이아웃을 설정합니다. 작품별 재정의는 리더에서 계속 사용할 수 있습니다."
+msgid "setup.readingTitle"
+msgstr "어떻게 읽나요?"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyLead"
+msgstr "설정한 내용은 다음과 같습니다. 모두 나중에 설정에서 변경할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyTitle"
+msgstr "모든 준비 완료"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.resetTheme"
+msgstr "Hanko Pop으로 초기화"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.retry"
 msgstr "로컬 설정 데이터를 불러오지 못했습니다. 잠시 후 다시 시도하세요."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.review"
-msgstr "설치 전 검토"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reviewHelp"
-msgstr "설치 전에 제공자가 접근할 수 있는 항목을 검토합니다."
 
 #. Accessible name of a theme preset tile; name is the preset name.
 #. js-lingui-explicit-id
@@ -12111,15 +12209,99 @@ msgid "setup.selectPreset"
 msgstr "{name} 테마 선택"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingWelcomeSurface.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.setup"
-msgstr "설정"
+msgid "setup.skipAction"
+msgstr "건너뛰기"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skip"
-msgstr "설정 건너뛰기"
+msgid "setup.sourceBuiltIn"
+msgstr "기본 제공"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceInstalled"
+msgstr "설치됨"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceLanguagesUnknown"
+msgstr "언어 목록이 선언되지 않음"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceReady"
+msgstr "준비됨"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopBody"
+msgstr "커뮤니티 소스는 데스크톱 앱에서 사용할 수 있습니다. MangaDex는 어디서나 작동하며, 소스는 나중에 확장에서 관리할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopTitle"
+msgstr "더 많은 소스는 데스크톱 앱에서"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyBody"
+msgstr "계속 진행하고 나중에 확장에서 소스를 활성화하거나 추가할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyTitle"
+msgstr "아직 활성화된 소스가 없습니다"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesLead"
+msgstr "소스는 작품이 제공되는 곳입니다. MangaVerse에는 하나가 기본 포함되어 있으며 계속은 항상 작동합니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesNone"
+msgstr "아직 활성화된 항목 없음"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesTitle"
+msgstr "소스"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceTrustNote"
+msgstr "소스는 타사 코드를 실행합니다. 신뢰하는 소스만 추가하세요. 나중에 확장에서 관리할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.appearance"
+msgstr "모양"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.languages"
+msgstr "언어"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.reading"
+msgstr "읽기"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.ready"
+msgstr "완료"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.sources"
+msgstr "소스"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.welcome"
+msgstr "환영"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12128,18 +12310,43 @@ msgstr "온보딩 단계"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.theme"
+msgid "setup.summary"
+msgstr "설정 요약"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.body"
+msgstr "가장자리를 탭하면 앞으로 가고 가운데를 탭하면 컨트롤이 표시됩니다. 화살표 키와 스와이프도 작동합니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.menu"
+msgstr "메뉴"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.next"
+msgstr "다음"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.previous"
+msgstr "이전"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleLtr"
+msgstr "탭 영역(왼쪽에서 오른쪽)."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleRtl"
+msgstr "탭 영역(오른쪽에서 왼쪽)."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.themeLabel"
 msgstr "테마"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeHelp"
-msgstr "테마 프리셋과 모양을 선택하세요. 테마 설정에서 더 사용자 지정할 수 있습니다."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeTitle"
-msgstr "모양 선택"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingWelcomeSurface.tsx
@@ -12149,8 +12356,8 @@ msgstr "온보딩"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.welcome"
-msgstr "환영"
+msgid "setup.wizardNav"
+msgstr "마법사 탐색"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ShellShortcutsDialog.tsx
@@ -14593,53 +14800,48 @@ msgstr "업데이트는 데스크톱 앱이 처리합니다. 브라우저에서�
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.content"
-msgstr "언어와 콘텐츠 필터를 선택합니다. 활성화하면 제공자가 성인 콘텐츠를 제공할 수 있습니다."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.contentTitle"
-msgstr "콘텐츠 책임"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.highlights"
 msgstr "온보딩 하이라이트"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.intro"
-msgstr "만화, 코믹스, 웹툰을 위한 차분한 로컬 우선 리더. 라이브러리는 먼저 이 기기에 존재합니다."
+msgid "welcome.lead"
+msgstr "만화, 코믹스, 웹툰을 위한 로컬 우선 리더입니다. 라이브러리는 이 기기에 저장되며 계정이 필요 없습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.local"
-msgstr "라이브러리 항목, 진행률, 설정은 기기에 유지됩니다. 선택적 클라우드 동기화는 나중에 제공될 수 있습니다."
+msgid "welcome.offline"
+msgstr "다운로드와 진행률은 기기에 저장됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.localTitle"
-msgstr "로컬 우선 저장소"
+msgid "welcome.offlineTitle"
+msgstr "오프라인으로 작동"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safety"
-msgstr "제공자는 검토하고 확인한 후에만 설치됩니다."
+msgid "welcome.private"
+msgstr "계정 없이, 추적 없이. 동기화는 선택 사항입니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safetyTitle"
-msgstr "확장 프로그램 안전"
+msgid "welcome.privateTitle"
+msgstr "기본적으로 비공개"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skip"
-msgstr "이 설정은 선택 사항입니다. 나중에 설정에서 재개하거나 다시 볼 수 있습니다."
+msgid "welcome.skipNote"
+msgstr "언제든 건너뛸 수 있으며 모든 선택은 설정에서 수정할 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipTitle"
-msgstr "언제든 건너뛰기"
+msgid "welcome.sources"
+msgstr "MangaDex는 기본 제공되며 준비되면 다른 소스를 추가할 수 있습니다."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sourcesTitle"
+msgstr "직접 선택하는 소스"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

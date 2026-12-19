@@ -19,7 +19,14 @@ import { ThemeSettingsBridge } from '../providers/theme-settings-bridge.js';
 const mocks = vi.hoisted(() => ({
   fetchThemeDefinitions: vi.fn<() => Promise<readonly ThemeDefinition[]>>(),
   fetchThemeSettings: vi.fn<() => Promise<{ settings: { themeId: string; dark: boolean } }>>(),
-  saveThemeSettings: vi.fn<() => Promise<{ ok: true; value: undefined }>>(),
+  saveThemeSettings:
+    vi.fn<
+      (
+        db: unknown,
+        settings: { themeId: string; dark: boolean },
+      ) => Promise<{ ok: true; value: undefined }>
+    >(),
+  flushLocalDb: vi.fn<() => Promise<void>>(),
   applyThemeToRoot:
     vi.fn<(element: HTMLElement, settings: unknown, definition?: unknown) => void>(),
   fakeDb: { id: 'fake-db' },
@@ -47,6 +54,10 @@ vi.mock('@/features/theme', async (importOriginal) => {
 vi.mock('../providers/local-db-provider.js', () => ({
   useLocalDb: () => (mocks.dbState.status === 'ready' ? mocks.fakeDb : null),
   useLocalDbStatus: () => mocks.dbState.status,
+}));
+
+vi.mock('../lib/local-db.js', () => ({
+  flushLocalDb: mocks.flushLocalDb,
 }));
 
 const customDefinition: ThemeDefinition = {
@@ -80,6 +91,7 @@ describe('ThemeProvider custom definitions', () => {
     mocks.fetchThemeDefinitions.mockReset().mockResolvedValue([customDefinition]);
     mocks.fetchThemeSettings.mockReset().mockResolvedValue({ settings: customSettings() });
     mocks.saveThemeSettings.mockReset().mockResolvedValue({ ok: true, value: undefined });
+    mocks.flushLocalDb.mockReset().mockResolvedValue(undefined);
     document.documentElement.removeAttribute('style');
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -267,6 +279,8 @@ describe('ThemeProvider stored settings', () => {
     mocks.fetchThemeDefinitions.mockReset().mockResolvedValue([]);
     // Keep the settings query pending so the stored value is what lands.
     mocks.fetchThemeSettings.mockReset().mockReturnValue(new Promise(() => {}));
+    mocks.saveThemeSettings.mockReset().mockResolvedValue({ ok: true, value: undefined });
+    mocks.flushLocalDb.mockReset().mockResolvedValue(undefined);
     document.documentElement.removeAttribute('style');
     container = document.createElement('div');
     document.body.appendChild(container);
@@ -390,6 +404,68 @@ describe('ThemeProvider stored settings', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(container.querySelector('[data-testid="theme-probe"]')?.textContent).toBe('true');
+  });
+
+  it('Given a theme change, When saved, Then it flushes the local snapshot before settling and rapid toggles still commit the last choice', async () => {
+    const events: string[] = [];
+    mocks.saveThemeSettings.mockImplementation(async (_db, next) => {
+      events.push(`save:${String(next.dark)}`);
+      return { ok: true, value: undefined };
+    });
+    mocks.flushLocalDb.mockImplementation(async () => {
+      events.push('flush');
+    });
+    const queryClient = createTestQueryClient();
+
+    function ToggleProbe() {
+      const { settings, setThemeSettings } = useTheme();
+      return (
+        <>
+          <output data-testid="theme-probe">{String(settings.dark)}</output>
+          <button
+            type="button"
+            data-testid="dark-on"
+            onClick={() => setThemeSettings({ themeId: 'hanko-pop', dark: true })}
+          >
+            Dark on
+          </button>
+          <button
+            type="button"
+            data-testid="dark-off"
+            onClick={() => setThemeSettings({ themeId: 'hanko-pop', dark: false })}
+          >
+            Dark off
+          </button>
+        </>
+      );
+    }
+
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <ThemeSettingsBridge />
+            <ToggleProbe />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+    });
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="dark-on"]')?.click();
+      container.querySelector<HTMLButtonElement>('[data-testid="dark-off"]')?.click();
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.saveThemeSettings).toHaveBeenCalledTimes(2);
+      expect(mocks.flushLocalDb).toHaveBeenCalledTimes(2);
+    });
+    expect(events).toEqual(['save:true', 'flush', 'save:false', 'flush']);
+    expect(mocks.saveThemeSettings).toHaveBeenLastCalledWith(mocks.fakeDb, {
+      themeId: 'hanko-pop',
+      dark: false,
+    });
+    expect(container.querySelector('[data-testid="theme-probe"]')?.textContent).toBe('false');
   });
 
   it('Given an unknown stored id, Then the default settings apply and storage is normalised', async () => {

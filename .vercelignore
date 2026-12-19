@@ -1,0 +1,8 @@
+# Keep build outputs and local tooling state out of the upload. Workspace sources stay:
+# the build compiles every package the web app imports.
+.wrangler
+.vercel
+**/.turbo
+apps/desktop/dist
+apps/desktop/out
+storybook/storybook-static

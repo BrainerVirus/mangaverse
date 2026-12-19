@@ -206,7 +206,7 @@ test('Given a fresh production app, when local reading is chosen, then sign-in o
   // The gate turns the local-reading link away until an invited account is confirmed.
   await page.getByRole('link', { name: 'Start reading locally' }).click();
   await expect(page).toHaveURL(/signIn=true/);
-  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/onboarding');
+  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/library');
   await expect(page.getByRole('heading', { name: 'MangaVerse', exact: true })).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
 
@@ -216,8 +216,8 @@ test('Given a fresh production app, when local reading is chosen, then sign-in o
   const frames = await startupFrames(page, testInfo, 'landing-to-onboarding');
   expect(surfaceChanges(frames)).toEqual(['landing', 'onboarding']);
   expectTheme(frames, false, 'rgb(255, 246, 229)');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Make it yours' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -228,10 +228,10 @@ test('Given completed setup with a saved dark theme, when the root opens, then t
   await page.goto('/?signIn=true');
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('switch', { name: 'Dark appearance' }).click();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await page.getByRole('radio', { name: 'Dark' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 17, 14)');
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page).toHaveURL(/\/library$/);
   await sampleStartup(page);
   await expectReturningStartup(page, testInfo, true, 'rgb(22, 17, 14)');
@@ -281,7 +281,7 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   await page.getByRole('button', { name: 'Verify code' }).click();
   await page.getByRole('button', { name: 'Keep local only' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page).toHaveURL(/\/library$/);
   const settings = page
     .getByRole('link', { name: 'Settings', exact: true })
@@ -310,7 +310,7 @@ test('Given completed local setup with a missing routing cookie, when the root o
   await page.goto('/?signIn=true');
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await page.getByRole('button', { name: 'Skip' }).click();
   await expect(page).toHaveURL(/\/library$/);
   await expect
     .poll(async () => (await context.cookies()).map((cookie) => cookie.name))

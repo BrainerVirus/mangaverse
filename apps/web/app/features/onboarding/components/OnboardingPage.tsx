@@ -1,274 +1,141 @@
+import { useCallback, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { LocaleScope } from '@/i18n/LocaleScope';
-import { useLocaleOptions, useRejectedLanguages } from '@/i18n/options';
 import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+  Badge,
   Button,
+  DividedList,
+  DividedRow,
   Label,
-  Progress,
+  ListRow,
+  RadioCard,
+  RadioGroup,
+  SegmentedControl,
   SelectContent,
   SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Separator,
+  SettingsSection,
   Switch,
   ThemeOption,
+  ThemePet,
   ThemePreview,
-  PageContainer,
+  ActionBar,
   cn,
   useStateReducer,
 } from '@app/design-system';
-import { TokenInput, Select } from '@/components/LocalizedChrome';
+import { Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
+import { ContentLanguagesPicker } from '@/components/ContentLanguagesPicker.js';
 import {
-  normalizeLanguageTag,
+  contentSelectionToDraft,
+  isValidContentLanguagesDraft,
+  type ContentLanguagesDraft,
+} from '@/lib/content-languages.js';
+import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
+import {
+  contentSelectionKey,
   resolveContentSelection,
   type AppSettings,
   type ContentSelection,
   type ReaderSettings,
+  type ThemeAppearancePreference,
   type ThemeSettings,
 } from '@app/shared';
-import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
-import { useRef, type ReactNode, type RefObject } from 'react';
 import {
+  DEFAULT_THEME_ID,
   getThemePreset,
+  isCustomThemeId,
+  MANGA_THEME_IDS,
   resolveEffectiveDark,
+  resolveThemeAppearance,
+  resolveThemePet,
   toThemePreviewDefinitionForPreset,
 } from '@/features/theme';
+import { useLocaleOptions } from '@/i18n/options';
+import { LocaleScope } from '@/i18n/LocaleScope';
+import { languageOptionsFor } from '@/lib/language-options.js';
+import { WordmarkSeal } from '@/components/shell/ThemeMenu.js';
 
-import { ONBOARDING_STEP_IDS, ONBOARDING_THEME_PRESET_IDS } from '../constants.js';
-import { getOnboardingProgress, isOnboardingFinished } from '../onboarding-state.js';
+import { ONBOARDING_STEP_IDS } from '../constants.js';
+import { getOnboardingProgress } from '../onboarding-state.js';
 import type { OnboardingState, OnboardingStepId } from '../types.js';
 import { WelcomeStep } from './WelcomeStep.js';
 
-interface OnboardingPageProps {
+interface OnboardingInstalledSource {
+  readonly id: string;
+  readonly name: string;
+  readonly languages: readonly string[];
+  readonly enabled?: boolean | undefined;
+}
+
+export interface OnboardingPageProps {
   readonly state: OnboardingState | undefined;
   readonly themeSettings: ThemeSettings | undefined;
   readonly appSettings: AppSettings | undefined;
   readonly readerSettings: ReaderSettings | undefined;
   /** Installed sources whose declared languages preview the app choice inline. */
-  readonly installedSources?: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly languages: readonly string[];
-  }[];
+  readonly installedSources?: readonly OnboardingInstalledSource[] | undefined;
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly isSaving?: boolean;
+  /** True in the desktop app, where community recipes can be installed over the wizard. */
+  readonly isDesktop?: boolean | undefined;
   onThemeChange: (next: ThemeSettings) => void;
   onAppSettingsChange: (next: AppSettings) => void;
   onReaderSettingsChange: (patch: Partial<ReaderSettings>) => void;
   onSkip: () => void;
   onBack: () => void;
   onNext: () => void;
-  onInstallProvider: () => void;
-  onFinish: () => void;
+  /** Desktop: opens the recipe install dialog without leaving the wizard. */
+  onAddSource?: (() => void) | undefined;
+  /** Ready summary: jump back to a step to edit it. */
+  onEditStep?: ((step: OnboardingStepId) => void) | undefined;
+  /** Ready: persist completion (flushed) then navigate to the target with replace. */
+  onFinish: (target: '/library' | '/discover') => void;
 }
 
-/** A single canonical language code (`en`, `es-419`), or null so the field announces it. */
-function normalizeLanguage(fragment: string): string | null {
-  return normalizeLanguageTag(fragment) ?? null;
-}
-
-const EDITOR_ID = 'onboarding-content-languages';
-
-function isFocused(id: string): boolean {
-  return document.activeElement?.id === id;
-}
-
-interface LanguagesDraft {
-  /** The saved list this draft was made against. */
-  readonly base: string;
-  /** Chips not yet committed, or null to show the saved list. */
-  readonly items: readonly string[] | null;
-  /** The list last handed to onChange, until it comes back as the saved one. */
-  readonly sent: string | null;
-}
-
-/**
- * Chips are a draft until blur or Enter, like the Settings field: a typed
- * separator makes a chip but does not save, because each save disables the
- * field, which closed a phone keyboard. An empty list reverts to the saved one.
- * The scope select writes the same atomic value: `all`, or the explicit list.
- */
-function ContentLanguagesField({
-  selection,
-  disabled,
-  onChange,
-}: {
-  selection: ContentSelection;
-  disabled: boolean | undefined;
-  onChange: (next: ContentSelection) => void;
-}) {
+function useStepLabels(): Record<OnboardingStepId, string> {
   const { t } = useLingui();
-  const rejectedLanguages = useRejectedLanguages();
-  const languages = selection.kind === 'only' ? selection.tags : [];
-  const committed = languages.join(', ');
-  const [draft, setDraft] = useStateReducer(
-    (_previous: LanguagesDraft, next: LanguagesDraft) => next,
-    { base: committed, items: null, sent: null },
-  );
-  if (draft.base !== committed) {
-    // Our own save coming back keeps any edit made since; anything else resets.
-    setDraft(
-      draft.sent === committed
-        ? { base: committed, items: draft.items, sent: null }
-        : { base: committed, items: null, sent: null },
-    );
-  }
-  const shown =
-    selection.kind === 'only' && draft.base === committed && draft.items !== null
-      ? draft.items
-      : languages;
-  // The editor reports its chips and then commits in one event, before a re-render.
-  const latest = useRef<readonly string[] | null>(null);
-
-  const commit = (next: readonly string[]) => {
-    latest.current = null;
-    if (next.length === 0) {
-      setDraft({ base: committed, items: null, sent: draft.sent });
-      return;
-    }
-    if (next.join(', ') !== committed) {
-      setDraft({ base: committed, items: next, sent: next.join(', ') });
-      onChange({ kind: 'only', tags: next });
-    }
+  return {
+    welcome: t({ id: 'setup.step.welcome', message: `Welcome` }),
+    appearance: t({ id: 'setup.step.appearance', message: `Appearance` }),
+    reading: t({ id: 'setup.step.reading', message: `Reading` }),
+    languages: t({ id: 'setup.step.languages', message: `Languages` }),
+    sources: t({ id: 'setup.step.sources', message: `Sources` }),
+    ready: t({ id: 'setup.step.ready', message: `Ready` }),
   };
-
-  return (
-    <div className="flex flex-col gap-3">
-      <SettingsSelectField
-        id="onboarding-content-language-mode"
-        label={t({ id: 'settings.contentScope', message: `Content language scope` })}
-        value={selection.kind}
-        {...(disabled !== undefined ? { disabled } : {})}
-        options={[
-          {
-            value: 'only',
-            label: t({ id: 'settings.contentScopeOnly', message: `Selected languages` }),
-          },
-          { value: 'all', label: t({ id: 'settings.contentScopeAll', message: `All languages` }) },
-        ]}
-        onChange={(kind) => {
-          if (kind === selection.kind) return;
-          onChange(kind === 'all' ? { kind: 'all' } : { kind: 'only', tags: ['en'] });
-        }}
-      />
-      {selection.kind === 'only' ? (
-        <TokenInput
-          id={EDITOR_ID}
-          aria-labelledby="onboarding-content-languages-label"
-          aria-describedby="onboarding-content-languages-help"
-          {...(disabled !== undefined ? { disabled } : {})}
-          value={shown}
-          normalize={normalizeLanguage}
-          describeRejected={rejectedLanguages}
-          onValueChange={(next) => {
-            latest.current = next;
-            setDraft({ base: committed, items: next, sent: draft.sent });
-            // A chip removed without focusing the field gets no blur to commit it. A
-            // blur also lands here, then commits itself: defer, and skip if it did.
-            if (!isFocused(EDITOR_ID)) {
-              queueMicrotask(() => {
-                if (latest.current === next) commit(next);
-              });
-            }
-          }}
-          onCommit={() => commit(latest.current ?? shown)}
-        />
-      ) : null}
-    </div>
-  );
 }
 
-function ThemeStep({
-  settings,
-  disabled,
-  onChange,
+type HeadingRef = (node: HTMLHeadingElement | null) => void;
+
+function StepHeading({
+  id,
+  headingRef,
+  title,
+  lead,
 }: {
-  settings: ThemeSettings;
-  disabled?: boolean;
-  onChange: (next: ThemeSettings) => void;
+  id: string;
+  headingRef: HeadingRef;
+  title: string;
+  lead: string;
 }) {
-  const { t } = useLingui();
-  const previewDark = resolveEffectiveDark(settings);
-
   return (
-    <>
-      <header className="flex flex-col gap-2">
-        <h1 id="onboarding-step-theme" className="type-title text-foreground">
-          {t({ id: 'setup.themeTitle', message: `Choose your look` })}
-        </h1>
-        <p className="type-body text-muted-foreground">
-          {t({
-            id: 'setup.themeHelp',
-            message: `Pick a theme preset and appearance. You can customize further in Theme settings.`,
-          })}
-        </p>
-      </header>
-
-      <section className="flex flex-col gap-3" aria-labelledby="onboarding-appearance-heading">
-        <h2 id="onboarding-appearance-heading" className="type-heading text-foreground">
-          {t({ id: 'settings.appearance', message: `Appearance` })}
-        </h2>
-        <div className="flex items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="onboarding-dark-mode">
-              {t({ id: 'setup.dark', message: `Dark appearance` })}
-            </Label>
-            <p className="type-body text-muted-foreground">
-              {t({ id: 'setup.darkHelp', message: `Use dark surfaces for low-glare reading.` })}
-            </p>
-          </div>
-          <Switch
-            id="onboarding-dark-mode"
-            checked={settings.dark}
-            disabled={disabled}
-            aria-label={t({ id: 'setup.dark', message: `Dark appearance` })}
-            onCheckedChange={(dark) => onChange({ ...settings, dark })}
-          />
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-3" aria-labelledby="onboarding-presets-heading">
-        <h2 id="onboarding-presets-heading" className="type-heading text-foreground">
-          {t({ id: 'setup.preset', message: `Theme preset` })}
-        </h2>
-        {/* Two columns from the phone up: one preview per row filled a 390px screen per
-            preset and pushed the footer four screens down. */}
-        <div
-          className="grid grid-cols-2 gap-3 sm:gap-4"
-          aria-label={t({ id: 'setup.presets', message: `Theme presets` })}
-        >
-          {ONBOARDING_THEME_PRESET_IDS.map((presetId) => {
-            const preset = getThemePreset(presetId);
-            const name = preset.name;
-            const selected = settings.themeId === presetId;
-            const preview = toThemePreviewDefinitionForPreset(presetId, previewDark);
-
-            return (
-              <ThemeOption
-                key={presetId}
-                selected={selected}
-                disabled={disabled}
-                label={t({
-                  id: 'setup.selectPreset',
-                  comment: 'Accessible name of a theme preset tile; name is the preset name.',
-                  message: `Select ${name} theme`,
-                })}
-                onSelect={() => onChange({ ...settings, themeId: presetId })}
-              >
-                <ThemePreview theme={preview} />
-                {/* Spans: the tile is a `<button>`, which allows only phrasing content. */}
-                <span className="block w-full px-1">
-                  <span className="block text-sm font-medium text-foreground">{preset.name}</span>
-                  <span className="block text-sm text-muted-foreground">{preset.description}</span>
-                </span>
-              </ThemeOption>
-            );
-          })}
-        </div>
-      </section>
-    </>
+    <header className="flex flex-col gap-2">
+      <h1
+        id={id}
+        ref={headingRef}
+        tabIndex={-1}
+        className="type-display-lg text-foreground outline-none"
+      >
+        {title}
+      </h1>
+      <p className="text-base text-muted-foreground">{lead}</p>
+    </header>
   );
 }
 
@@ -279,6 +146,7 @@ function SettingsSelectField({
   disabled = false,
   options,
   onChange,
+  triggerSize = 'default',
 }: {
   id: string;
   label: string;
@@ -286,12 +154,13 @@ function SettingsSelectField({
   disabled?: boolean;
   options: readonly { value: string; label: string }[];
   onChange: (value: string) => void;
+  triggerSize?: 'default' | 'sm';
 }) {
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger id={id} aria-label={label}>
+      <Select value={value} items={options} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger id={id} size={triggerSize}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -308,57 +177,246 @@ function SettingsSelectField({
   );
 }
 
+function themeDisplayName(themeId: string): string | null {
+  if (isCustomThemeId(themeId)) return null;
+  return getThemePreset(themeId).name;
+}
+
+function AppearanceStep({
+  settings,
+  headingRef,
+  disabled,
+  onChange,
+}: {
+  settings: ThemeSettings;
+  headingRef: HeadingRef;
+  disabled?: boolean;
+  onChange: (next: ThemeSettings) => void;
+}) {
+  const { t } = useLingui();
+  const previewDark = resolveEffectiveDark(settings);
+  const appearance: ThemeAppearancePreference =
+    settings.appearance ?? resolveThemeAppearance(settings);
+  const isMangaTheme = (MANGA_THEME_IDS as readonly string[]).includes(settings.themeId);
+  const currentName = isCustomThemeId(settings.themeId)
+    ? t({ id: 'setup.customTheme', message: `Custom theme` })
+    : (themeDisplayName(settings.themeId) ??
+      t({ id: 'setup.customTheme', message: `Custom theme` }));
+
+  return (
+    <>
+      <StepHeading
+        id="onboarding-step-appearance"
+        headingRef={headingRef}
+        title={t({ id: 'setup.appearanceTitle', message: `Make it yours` })}
+        lead={t({
+          id: 'setup.appearanceLead',
+          message: `Pick a theme. It applies to the whole app right away, and you can change it later in Settings.`,
+        })}
+      />
+
+      <div className="flex flex-col gap-2">
+        <span className="type-label text-foreground" id="onboarding-appearance-label">
+          {t({ id: 'settings.appearance', message: `Appearance` })}
+        </span>
+        <SegmentedControl<ThemeAppearancePreference>
+          label={t({ id: 'settings.appearance', message: `Appearance` })}
+          value={appearance}
+          fill
+          disabled={disabled === true}
+          onChange={(next) =>
+            onChange({
+              ...settings,
+              appearance: next,
+              ...(next === 'system' ? {} : { dark: next === 'dark' }),
+            })
+          }
+          options={[
+            { value: 'light', label: t({ id: 'setup.appearance.light', message: `Light` }) },
+            { value: 'dark', label: t({ id: 'setup.appearance.dark', message: `Dark` }) },
+            { value: 'system', label: t({ id: 'setup.appearance.system', message: `System` }) },
+          ]}
+        />
+      </div>
+
+      <fieldset className="flex min-w-0 flex-col gap-2">
+        <legend className="type-label text-foreground">
+          {t({ id: 'setup.themeLabel', message: `Theme` })}
+        </legend>
+        {isMangaTheme ? null : (
+          <div data-current-theme-tile className="mb-1">
+            <ThemeOption
+              selected
+              disabled={disabled}
+              label={t({
+                id: 'setup.currentThemeTile',
+                message: `Current theme: ${currentName}`,
+              })}
+              onSelect={() => undefined}
+            >
+              <span className="flex flex-col gap-1 rounded-box edge bg-card p-3 text-left">
+                <span className="type-meta text-muted-foreground">
+                  {t({ id: 'setup.currentTheme', message: `Current` })}
+                </span>
+                <span className="type-heading text-foreground">{currentName}</span>
+              </span>
+            </ThemeOption>
+          </div>
+        )}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {MANGA_THEME_IDS.map((presetId) => {
+            const preset = getThemePreset(presetId);
+            const name = preset.name;
+            const selected = settings.themeId === presetId;
+            const preview = toThemePreviewDefinitionForPreset(presetId, previewDark);
+            return (
+              <ThemeOption
+                key={presetId}
+                selected={selected}
+                disabled={disabled}
+                label={t({
+                  id: 'setup.selectPreset',
+                  comment: 'Accessible name of a theme preset tile; name is the preset name.',
+                  message: `Select ${name} theme`,
+                })}
+                onSelect={() => onChange({ ...settings, themeId: presetId })}
+              >
+                <ThemePreview theme={preview} />
+                <span className="flex w-full flex-col gap-1 px-1">
+                  <span className="flex min-h-5 flex-wrap items-center gap-1.5">
+                    <span data-theme-name={presetId} className="text-sm text-foreground">
+                      {preset.name}
+                    </span>
+                    {presetId === DEFAULT_THEME_ID ? (
+                      <Badge as="span" size="meta" variant="outline">
+                        {t({ id: 'setup.defaultTheme', message: `Default` })}
+                      </Badge>
+                    ) : null}
+                  </span>
+                  <span className="type-meta text-muted-foreground">{preset.description}</span>
+                </span>
+              </ThemeOption>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {settings.themeId !== DEFAULT_THEME_ID ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={disabled}
+            onClick={() => onChange({ ...settings, themeId: DEFAULT_THEME_ID })}
+          >
+            {t({ id: 'setup.resetTheme', message: `Reset to Hanko Pop` })}
+          </Button>
+        ) : null}
+        <p className="type-meta text-muted-foreground">
+          {t({
+            id: 'setup.classicThemesNote',
+            message: `Minimal, Sakura and the other classic themes are under Settings → Theme.`,
+          })}
+        </p>
+      </div>
+    </>
+  );
+}
+
+function ReadingDiagram({ vertical, arrow }: { vertical: boolean; arrow: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn('flex shrink-0 items-center gap-0.5', vertical && 'flex-col')}
+    >
+      <span className={cn('rounded-control edge bg-surface', vertical ? 'h-3 w-6' : 'h-7 w-3.5')} />
+      <span className={cn('rounded-control edge bg-surface', vertical ? 'h-3 w-6' : 'h-7 w-3.5')} />
+      <span className="type-label text-foreground">{arrow}</span>
+    </span>
+  );
+}
+
 function ReadingStep({
   settings,
+  headingRef,
   disabled,
   onChange,
 }: {
   settings: ReaderSettings;
+  headingRef: HeadingRef;
   disabled?: boolean;
   onChange: (patch: Partial<ReaderSettings>) => void;
 }) {
   const { t } = useLingui();
+  const modes = [
+    {
+      value: 'rtl' as const,
+      title: t({ id: 'setup.modeCard.rtl', message: `Paged · right to left` }),
+      hint: t({ id: 'setup.modeCard.rtlHint', message: `Manga` }),
+      arrow: '←',
+      vertical: false,
+    },
+    {
+      value: 'ltr' as const,
+      title: t({ id: 'setup.modeCard.ltr', message: `Paged · left to right` }),
+      hint: t({ id: 'setup.modeCard.ltrHint', message: `Comics` }),
+      arrow: '→',
+      vertical: false,
+    },
+    {
+      value: 'vertical' as const,
+      title: t({ id: 'setup.modeCard.vertical', message: `Vertical strip` }),
+      hint: t({ id: 'setup.modeCard.verticalHint', message: `Webtoons` }),
+      arrow: '↓',
+      vertical: true,
+    },
+  ];
+  const selected = modes.some((mode) => mode.value === settings.readingMode)
+    ? (settings.readingMode as 'rtl' | 'ltr' | 'vertical')
+    : null;
 
   return (
     <>
-      <header className="flex flex-col gap-2">
-        <h1 id="onboarding-step-reading" className="type-title text-foreground">
-          {t({ id: 'setup.reading', message: `Reading defaults` })}
-        </h1>
-        <p className="type-body text-muted-foreground">
-          {t({
-            id: 'setup.readingHelp',
-            message: `Set the default direction and page layout. Per-title overrides remain available in the reader.`,
-          })}
-        </p>
-      </header>
+      <StepHeading
+        id="onboarding-step-reading"
+        headingRef={headingRef}
+        title={t({ id: 'setup.readingTitle', message: `How do you read?` })}
+        lead={t({
+          id: 'setup.readingLead',
+          message: `Your default for new titles. Any title can override it from the reader.`,
+        })}
+      />
 
-      <div className="flex flex-col gap-6">
-        <SettingsSelectField
-          id="onboarding-reading-mode"
-          label={t({ id: 'setup.direction', message: `Reading direction` })}
-          value={settings.readingMode}
-          disabled={disabled === true}
-          options={[
-            {
-              value: 'auto',
-              label: t({ id: 'setup.mode.auto', message: `Auto (detect per title)` }),
-            },
-            { value: 'ltr', label: t({ id: 'setup.mode.ltr', message: `Left to right` }) },
-            { value: 'rtl', label: t({ id: 'setup.mode.rtl', message: `Right to left (manga)` }) },
-            {
-              value: 'vertical',
-              label: t({ id: 'setup.mode.vertical', message: `Vertical (webtoon)` }),
-            },
-          ]}
-          onChange={(value) => onChange({ readingMode: value as ReaderSettings['readingMode'] })}
-        />
+      <RadioGroup<'rtl' | 'ltr' | 'vertical'>
+        aria-label={t({ id: 'setup.readingMode', message: `Reading mode` })}
+        value={selected}
+        disabled={disabled === true}
+        className="grid sm:grid-cols-3"
+        onValueChange={(value) => {
+          if (value !== null) onChange({ readingMode: value });
+        }}
+      >
+        {modes.map((mode) => (
+          <RadioCard key={mode.value} value={mode.value} disabled={disabled === true}>
+            <span className="flex items-center gap-3">
+              <ReadingDiagram vertical={mode.vertical} arrow={mode.arrow} />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="type-label text-foreground">{mode.title}</span>
+                <span className="type-meta text-muted-foreground">{mode.hint}</span>
+              </span>
+            </span>
+          </RadioCard>
+        ))}
+      </RadioGroup>
 
+      <div className="max-w-72">
         <SettingsSelectField
           id="onboarding-page-layout"
-          label={t({ id: 'setup.layout', message: `Page layout` })}
+          label={t({ id: 'setup.pageFit', message: `Page fit` })}
           value={settings.pageLayout}
           disabled={disabled === true}
+          triggerSize="sm"
           options={[
             {
               value: 'auto',
@@ -378,27 +436,38 @@ function ReadingStep({
   );
 }
 
-function PreferencesStep({
+function LanguagesStep({
   settings,
+  draft,
+  headingRef,
   disabled,
   installedSources,
-  onChange,
+  onLocaleChange,
+  onExplicitChange,
+  onDraftChange,
+  onDraftCommit,
 }: {
   settings: AppSettings;
+  draft: ContentLanguagesDraft;
+  headingRef: HeadingRef;
   disabled?: boolean;
-  installedSources:
-    | readonly {
-        readonly id: string;
-        readonly name: string;
-        readonly languages: readonly string[];
-      }[]
-    | undefined;
-  onChange: (next: AppSettings) => void;
+  installedSources: readonly OnboardingInstalledSource[] | undefined;
+  onLocaleChange: (locale: string) => void;
+  onExplicitChange: (explicitContent: boolean) => void;
+  onDraftChange: (next: ContentLanguagesDraft) => void;
+  onDraftCommit: (next: ContentLanguagesDraft) => void;
 }) {
   const { t } = useLingui();
+  const localeOptions = useLocaleOptions(settings.locale);
+  const draftSelection: ContentSelection =
+    draft.kind === 'all'
+      ? { kind: 'all' }
+      : draft.tags.length === 0
+        ? settings.contentLanguages
+        : { kind: 'only', tags: draft.tags };
   const noMatchSources = (installedSources ?? []).flatMap((source) => {
     const resolution = resolveContentSelection({
-      app: settings.contentLanguages,
+      app: draftSelection,
       declaredLanguages: source.languages,
     });
     return resolution.noMatch ? [{ label: source.name, available: resolution.available }] : [];
@@ -406,274 +475,449 @@ function PreferencesStep({
 
   return (
     <>
-      <header className="flex flex-col gap-2">
-        <h1 id="onboarding-step-preferences" className="type-title text-foreground">
-          {t({ id: 'setup.languageTitle', message: `Language and content` })}
-        </h1>
-        <p className="type-body text-muted-foreground">
-          {t({
-            id: 'setup.languageHelp',
-            message: `Tune localization and mature content visibility for search and provider results.`,
-          })}
-        </p>
-      </header>
+      <StepHeading
+        id="onboarding-step-languages"
+        headingRef={headingRef}
+        title={t({ id: 'setup.languagesTitle', message: `Languages` })}
+        lead={t({
+          id: 'setup.languagesLead',
+          message: `The app's language, and which languages Discover and Search should show.`,
+        })}
+      />
 
-      <section className="flex flex-col gap-4" aria-labelledby="onboarding-language-heading">
-        <h2 id="onboarding-language-heading" className="type-heading text-foreground">
-          {t({ id: 'setup.language', message: `Language` })}
-        </h2>
-        <SettingsSelectField
-          id="onboarding-locale"
-          label={t({ id: 'setup.appLanguage', message: `App language` })}
-          value={settings.locale}
-          disabled={disabled === true}
-          options={useLocaleOptions(settings.locale)}
-          onChange={(value) => onChange({ ...settings, locale: value })}
-        />
-
-        <div className="flex flex-col gap-2">
-          <Label id="onboarding-content-languages-label">
-            {t({ id: 'setup.preferred', message: `Preferred content languages` })}
-          </Label>
-          <ContentLanguagesField
-            selection={settings.contentLanguages}
-            disabled={disabled}
-            onChange={(contentLanguages) => onChange({ ...settings, contentLanguages })}
+      <SettingsSection title={t({ id: 'setup.languageSection', message: `Language and content` })}>
+        <div className="flex flex-col gap-5">
+          <SettingsSelectField
+            id="onboarding-locale"
+            label={t({ id: 'setup.appLanguage', message: `App language` })}
+            value={settings.locale}
+            disabled={disabled === true}
+            options={localeOptions}
+            onChange={onLocaleChange}
           />
-          <p id="onboarding-content-languages-help" className="type-body text-muted-foreground">
-            {t({
-              id: 'setup.codes',
-              message: `Language codes separated by commas, for example en, ja, es.`,
-            })}
-          </p>
-          {noMatchSources.length > 0 ? (
-            <ContentSelectionNoMatchAlert
-              testId="onboarding-content-no-match"
-              context="onboarding"
-              sources={noMatchSources}
-            />
-          ) : null}
-        </div>
-      </section>
 
-      <section className="flex flex-col gap-4" aria-labelledby="onboarding-content-heading">
-        <h2 id="onboarding-content-heading" className="type-heading text-foreground">
-          {t({ id: 'setup.content', message: `Content` })}
-        </h2>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="onboarding-explicit-content">
-              {t({ id: 'setup.allow', message: `Allow explicit content` })}
+          <div className="flex flex-col gap-2">
+            <Label id="onboarding-content-languages-label">
+              {t({ id: 'setup.contentLanguages', message: `Content languages` })}
             </Label>
-            <p className="type-body text-muted-foreground">
-              {t({
-                id: 'setup.allowHelp',
-                message: `When disabled, mature results are filtered from search and discovery.`,
-              })}
-            </p>
+            <ContentLanguagesPicker
+              value={draft}
+              disabled={disabled === true}
+              idPrefix="onboarding-content-languages"
+              onValueChange={onDraftChange}
+              onCommit={onDraftCommit}
+            />
+            {noMatchSources.length > 0 ? (
+              <ContentSelectionNoMatchAlert
+                testId="onboarding-content-no-match"
+                context="onboarding"
+                sources={noMatchSources}
+              />
+            ) : null}
           </div>
-          <Switch
-            id="onboarding-explicit-content"
-            checked={settings.explicitContent}
-            // Ignore repeat activation during a save without dropping keyboard focus.
-            aria-disabled={disabled}
-            aria-label={t({ id: 'setup.allow', message: `Allow explicit content` })}
-            onCheckedChange={(explicitContent) => {
-              if (!disabled) onChange({ ...settings, explicitContent });
-            }}
-          />
+
+          <Separator />
+
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="onboarding-explicit-content">
+                {t({ id: 'setup.matureContent', message: `Show mature content` })}
+              </Label>
+              <p className="type-body text-muted-foreground">
+                {t({
+                  id: 'setup.matureContentHelp',
+                  message: `Titles marked 18+ by their source. Off by default.`,
+                })}
+              </p>
+            </div>
+            <Switch
+              id="onboarding-explicit-content"
+              checked={settings.explicitContent}
+              // Ignore repeat activation during a save without dropping keyboard focus.
+              aria-disabled={disabled}
+              aria-label={t({ id: 'setup.matureContent', message: `Show mature content` })}
+              onCheckedChange={(explicitContent) => {
+                if (!disabled) onExplicitChange(explicitContent);
+              }}
+            />
+          </div>
         </div>
-      </section>
+      </SettingsSection>
     </>
   );
 }
 
-function ProviderStep({ onInstallProvider }: { onInstallProvider: () => void }) {
-  const { t } = useLingui();
+function sourceInitials(name: string): string {
+  const words = name.trim().split(/\s+/).slice(0, 2);
+  const initials = words.map((word) => word.slice(0, 1).toUpperCase()).join('');
+  return initials.length > 0 ? initials : '?';
+}
+
+function SourcesStep({
+  headingRef,
+  installedSources,
+  isDesktop,
+  onAddSource,
+}: {
+  headingRef: HeadingRef;
+  installedSources: readonly OnboardingInstalledSource[] | undefined;
+  isDesktop: boolean;
+  onAddSource?: (() => void) | undefined;
+}) {
+  const { t, i18n } = useLingui();
+  const localeOptions = languageOptionsFor(i18n.locale);
+  const labelFor = (code: string) =>
+    localeOptions.find((option) => option.value === code)?.label ?? code;
+  const sources = (installedSources ?? []).filter((source) => source.enabled !== false);
 
   return (
     <>
-      <header className="flex flex-col gap-2">
-        <h1 id="onboarding-step-provider" className="type-title text-foreground">
-          {t({ id: 'setup.firstProvider', message: `Add your first provider` })}
-        </h1>
-        <p className="type-body text-muted-foreground">
-          {t({
-            id: 'setup.providersHelp',
-            message: `Providers supply catalog search and chapter sources. Install one now or finish setup and add providers later from Extensions.`,
-          })}
-        </p>
-      </header>
+      <StepHeading
+        id="onboarding-step-sources"
+        headingRef={headingRef}
+        title={t({ id: 'setup.sourcesTitle', message: `Sources` })}
+        lead={t({
+          id: 'setup.sourcesLead',
+          message: `Sources are where titles come from. MangaVerse ships with one; Continue always works.`,
+        })}
+      />
 
-      <section
-        className="flex flex-col items-start gap-4"
-        aria-labelledby="onboarding-review-heading"
-      >
-        <h2 id="onboarding-review-heading" className="type-heading text-foreground">
-          {t({ id: 'setup.review', message: `Review before installing` })}
-        </h2>
-        <p className="type-body text-muted-foreground">
-          {t({
-            id: 'setup.reviewHelp',
-            message: `You will review what a provider can access before anything is installed.`,
+      {sources.length === 0 ? (
+        <Alert>
+          <AlertTitle>
+            {t({ id: 'setup.sourcesEmptyTitle', message: `No sources enabled yet` })}
+          </AlertTitle>
+          <AlertDescription>
+            {t({
+              id: 'setup.sourcesEmptyBody',
+              message: `You can still continue and enable or add sources later in Extensions.`,
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {sources.map((source) => {
+            const builtIn = source.id.toLowerCase() === 'mangadex';
+            const names = source.languages.slice(0, 3).map(labelFor);
+            const more = source.languages.length - names.length;
+            const languages =
+              names.length > 0
+                ? `${names.join(', ')}${more > 0 ? ` +${more}` : ''}`
+                : t({ id: 'setup.sourceLanguagesUnknown', message: `Language list not declared` });
+            return (
+              <ListRow key={source.id} tone="card" className="flex items-center gap-3">
+                <span
+                  aria-hidden="true"
+                  className="grid size-10 shrink-0 place-items-center rounded-control bg-primary type-label text-primary-foreground"
+                >
+                  {sourceInitials(source.name)}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="type-label text-foreground">{source.name}</span>
+                  <span className="type-meta text-muted-foreground">
+                    {builtIn
+                      ? t({ id: 'setup.sourceBuiltIn', message: `Built in` })
+                      : t({ id: 'setup.sourceInstalled', message: `Installed` })}{' '}
+                    · {languages}
+                  </span>
+                </div>
+                <Badge as="span" variant="outline" size="meta">
+                  {t({ id: 'setup.sourceReady', message: `Ready` })}
+                </Badge>
+              </ListRow>
+            );
           })}
-        </p>
-        <Button type="button" variant="outline" onClick={onInstallProvider}>
-          {t({ id: 'setup.install', message: `Open provider install` })}
-        </Button>
-      </section>
+        </div>
+      )}
+
+      {isDesktop ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button type="button" variant="outline" onClick={onAddSource}>
+            {t({ id: 'setup.addCommunitySource', message: `Add a community source…` })}
+          </Button>
+          <p className="type-meta text-muted-foreground">
+            {t({
+              id: 'setup.sourceTrustNote',
+              message: `Sources run third-party code. Only add ones you trust. You can manage sources later in Extensions.`,
+            })}
+          </p>
+        </div>
+      ) : (
+        <Alert>
+          <AlertTitle>
+            {t({
+              id: 'setup.sourcesDesktopTitle',
+              message: `More sources are in the desktop app`,
+            })}
+          </AlertTitle>
+          <AlertDescription>
+            {t({
+              id: 'setup.sourcesDesktopBody',
+              message: `Community sources are available in the desktop app. MangaDex works everywhere; manage sources later in Extensions.`,
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
     </>
   );
 }
 
-function OnboardingStepNav({
-  currentStep,
-  progress,
+function languageSummary(
+  selection: ContentSelection,
+  options: ReturnType<typeof languageOptionsFor>,
+  allLabel: string,
+): string {
+  if (selection.kind === 'all') return allLabel;
+  return selection.tags
+    .map((tag) => options.find((option) => option.value === tag)?.label ?? tag)
+    .join(', ');
+}
+
+function ReadyStep({
+  headingRef,
+  themeSettings,
+  readerSettings,
+  appSettings,
+  installedSources,
+  onEditStep,
 }: {
-  readonly currentStep: OnboardingStepId | undefined;
-  readonly progress: ReturnType<typeof getOnboardingProgress> | undefined;
+  headingRef: HeadingRef;
+  themeSettings: ThemeSettings;
+  readerSettings: ReaderSettings;
+  appSettings: AppSettings;
+  installedSources: readonly OnboardingInstalledSource[] | undefined;
+  onEditStep?: ((step: OnboardingStepId) => void) | undefined;
 }) {
-  const { t } = useLingui();
-  const STEP_LABELS: Record<OnboardingStepId, string> = {
-    welcome: t({ id: 'setup.welcome', message: `Welcome` }),
-    theme: t({ id: 'setup.theme', message: `Theme` }),
-    reading: t({ id: 'setup.reading', message: `Reading defaults` }),
-    preferences: t({ id: 'setup.preferences', message: `Language & content` }),
-    provider: t({ id: 'setup.provider', message: `Install a provider` }),
-  };
+  const { t, i18n } = useLingui();
+  const localeOptions = languageOptionsFor(i18n.locale);
+  const themeName = isCustomThemeId(themeSettings.themeId)
+    ? t({ id: 'setup.customTheme', message: `Custom theme` })
+    : (themeDisplayName(themeSettings.themeId) ??
+      t({ id: 'setup.customTheme', message: `Custom theme` }));
+  const modeLabel =
+    themeSettings.appearance === 'system'
+      ? t({ id: 'setup.appearance.system', message: `System` })
+      : resolveThemeAppearance(themeSettings) === 'dark'
+        ? t({ id: 'setup.appearance.dark', message: `Dark` })
+        : t({ id: 'setup.appearance.light', message: `Light` });
+  const readingModeLabel =
+    readerSettings.readingMode === 'rtl'
+      ? t({ id: 'setup.modeCard.rtl', message: `Paged · right to left` })
+      : readerSettings.readingMode === 'ltr'
+        ? t({ id: 'setup.modeCard.ltr', message: `Paged · left to right` })
+        : readerSettings.readingMode === 'vertical'
+          ? t({ id: 'setup.modeCard.vertical', message: `Vertical strip` })
+          : t({ id: 'setup.readingSummary.auto', message: `Auto (detect per title)` });
+  const languages = languageSummary(
+    appSettings.contentLanguages,
+    localeOptions,
+    t({ id: 'setup.contentLanguages.all', message: `All languages` }),
+  );
+  const sources = (installedSources ?? []).filter((source) => source.enabled !== false);
+  const sourcesLabel =
+    sources.length > 0
+      ? sources.map((source) => source.name).join(', ')
+      : t({ id: 'setup.sourcesNone', message: `None enabled yet` });
+  const rightToLeft = readerSettings.readingMode !== 'ltr';
+  const zones = rightToLeft
+    ? [
+        t({ id: 'setup.tapZones.next', message: `Next` }),
+        t({ id: 'setup.tapZones.menu', message: `Menu` }),
+        t({ id: 'setup.tapZones.previous', message: `Previous` }),
+      ]
+    : [
+        t({ id: 'setup.tapZones.previous', message: `Previous` }),
+        t({ id: 'setup.tapZones.menu', message: `Menu` }),
+        t({ id: 'setup.tapZones.next', message: `Next` }),
+      ];
+  const edit = (step: OnboardingStepId, label: string) =>
+    onEditStep === undefined ? null : (
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        aria-label={t({ id: 'setup.editLabel', message: `Edit ${label}` })}
+        onClick={() => onEditStep(step)}
+      >
+        {t({ id: 'setup.edit', message: `Edit` })}
+      </Button>
+    );
 
   return (
-    <nav aria-label={t({ id: 'setup.steps', message: `Onboarding steps` })}>
-      <p className="text-xs text-muted-foreground sm:hidden">
-        {progress === undefined
-          ? t({ id: 'setup.setup', message: `Setup` })
-          : t({ id: 'setup.progress', message: `Step ${progress.current} of ${progress.total}` })}
-      </p>
-      <ol className="type-body hidden gap-x-3 whitespace-nowrap sm:flex">
-        {ONBOARDING_STEP_IDS.map((step) => (
-          <li
-            key={step}
-            aria-current={step === currentStep ? 'step' : undefined}
-            className={
-              step === currentStep ? 'font-medium text-foreground' : 'text-muted-foreground'
-            }
-          >
-            {STEP_LABELS[step]}
-          </li>
-        ))}
-      </ol>
-    </nav>
+    <>
+      <div className="flex justify-center" data-onboarding-pet="ready">
+        <ThemePet
+          scene="ready"
+          decorative
+          animated={false}
+          size={340}
+          themeId={themeSettings.themeId}
+          pet={resolveThemePet(themeSettings)}
+        />
+      </div>
+      <StepHeading
+        id="onboarding-step-ready"
+        headingRef={headingRef}
+        title={t({ id: 'setup.readyTitle', message: `You're all set` })}
+        lead={t({
+          id: 'setup.readyLead',
+          message: `Here's what we set up. Everything can be changed later in Settings.`,
+        })}
+      />
+
+      <DividedList as="dl" aria-label={t({ id: 'setup.summary', message: `Setup summary` })}>
+        <DividedRow as="div" layout="inline">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <dt className="type-meta text-muted-foreground">
+              {t({ id: 'setup.themeLabel', message: `Theme` })}
+            </dt>
+            <dd className="type-label text-foreground">
+              {themeName} · {modeLabel}
+            </dd>
+          </div>
+          {edit('appearance', t({ id: 'setup.themeLabel', message: `Theme` }))}
+        </DividedRow>
+        <DividedRow as="div" layout="inline">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <dt className="type-meta text-muted-foreground">
+              {t({ id: 'setup.step.reading', message: `Reading` })}
+            </dt>
+            <dd className="type-label text-foreground">{readingModeLabel}</dd>
+          </div>
+          {edit('reading', t({ id: 'setup.step.reading', message: `Reading` }))}
+        </DividedRow>
+        <DividedRow as="div" layout="inline">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <dt className="type-meta text-muted-foreground">
+              {t({ id: 'setup.step.languages', message: `Languages` })}
+            </dt>
+            <dd className="type-label break-words text-foreground">{languages}</dd>
+          </div>
+          {edit('languages', t({ id: 'setup.step.languages', message: `Languages` }))}
+        </DividedRow>
+        <DividedRow as="div" layout="inline">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <dt className="type-meta text-muted-foreground">
+              {t({ id: 'setup.step.sources', message: `Sources` })}
+            </dt>
+            <dd className="type-label break-words text-foreground">{sourcesLabel}</dd>
+          </div>
+          {edit('sources', t({ id: 'setup.step.sources', message: `Sources` }))}
+        </DividedRow>
+      </DividedList>
+
+      <div className="flex flex-col gap-2" data-tap-zones>
+        <div aria-hidden="true" className="grid grid-cols-3 gap-1">
+          {zones.map((zone) => (
+            <span
+              key={zone}
+              className="flex min-h-11 items-center justify-center rounded-control edge bg-surface type-meta text-muted-foreground"
+            >
+              {zone}
+            </span>
+          ))}
+        </div>
+        <p className="type-meta text-muted-foreground">
+          <span className="font-medium text-foreground">
+            {rightToLeft
+              ? t({ id: 'setup.tapZones.titleRtl', message: `Tap zones (right to left).` })
+              : t({ id: 'setup.tapZones.titleLtr', message: `Tap zones (left to right).` })}
+          </span>{' '}
+          {t({
+            id: 'setup.tapZones.body',
+            message: `Tap the edge to go forward and the middle to show controls. Arrow keys and swipes work too.`,
+          })}
+        </p>
+      </div>
+    </>
   );
 }
 
-/** Which way the current step was entered (proposal m17), owned by the navigation handlers. */
-type StepEnterDirection = 'forward' | 'back' | 'none';
-
-function OnboardingFrame({
-  step,
-  direction = 'none',
-  sectionRef,
+function OnboardingHeader({
+  currentStep,
   progress,
   skip,
-  back,
-  actions,
-  children,
 }: {
-  step: OnboardingStepId;
-  direction?: StepEnterDirection;
-  sectionRef: RefObject<HTMLElement | null>;
-  progress?: ReturnType<typeof getOnboardingProgress>;
+  currentStep: OnboardingStepId | undefined;
+  progress: ReturnType<typeof getOnboardingProgress> | undefined;
   skip: ReactNode;
-  back?: ReactNode;
-  actions: ReactNode;
-  children: ReactNode;
 }) {
   const { t } = useLingui();
-  // Direction-aware step enter (proposal m17, CSS on the keyed section below):
-  // a forward step arrives from the inline-end, back from the inline-start
-  // (the logical tw-animate utilities, so RTL mirrors correctly). The fade
-  // starts at .5 opacity, so no frame is blank, and the footer and progress
-  // stay anchored because only the keyed content moves. (Not GSAP: a tween on
-  // this subtree starves the token field's blur commit under synthetic typing.)
-  const stepEnterClass =
-    direction === 'forward'
-      ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
-        'animate-in fade-in-50 slide-in-from-end-2 motion-reduce:animate-none'
-      : direction === 'back'
-        ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
-          'animate-in fade-in-50 slide-in-from-start-2 motion-reduce:animate-none'
-        : // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
-          'animate-in fade-in-50 motion-reduce:animate-none';
-
+  const labels = useStepLabels();
+  const stepLabel = currentStep === undefined ? undefined : labels[currentStep];
   return (
-    // The shell's main stays the page scroller: the in-flow notices must scroll
-    // away and the column's top fade must keep working on a phone. The footer is
-    // a sibling after the step content, so it can never paint over it; the
-    // container fills the viewport so a short step still ends at the bottom.
-    <PageContainer variant="read" className="flex min-h-full flex-col">
-      <section
-        ref={sectionRef}
-        aria-label={t({ id: 'setup.title', message: `Onboarding` })}
-        className="flex w-full max-w-2xl flex-1 flex-col"
+    <>
+      <header
+        data-onboarding-header
+        className="sticky top-0 z-20 border-b border-border bg-background"
       >
-        <div className="mb-8 flex shrink-0 flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <OnboardingStepNav
-              currentStep={progress === undefined ? undefined : step}
-              progress={progress}
-            />
-            {skip}
-          </div>
-          {progress === undefined ? null : (
-            <Progress
-              value={(progress.current / progress.total) * 100}
-              size="sm"
-              aria-label={t({ id: 'setup.progressbar', message: `Onboarding progress` })}
-              getValueLabel={() =>
-                t({
-                  id: 'setup.progress',
-                  message: `Step ${progress.current} of ${progress.total}`,
-                })
-              }
-            />
-          )}
-        </div>
-
-        {/* Replace the step in the same commit as its heading: the new step
-            starts at the top and never fades in from blank or double-paints. */}
-        <div
-          key={step}
-          data-onboarding-step-content
-          className={cn(
-            'flex flex-col gap-6 pb-8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
-            stepEnterClass,
-          )}
-        >
-          {children}
-        </div>
-
-        <footer
-          data-no-bottom-fade
-          className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background py-4"
-        >
-          {back}
-          <span aria-hidden="true" className="flex items-center gap-1.5">
-            {ONBOARDING_STEP_IDS.map((dotStep) => (
-              <span
-                key={dotStep}
-                className={
-                  dotStep === step
-                    ? 'size-2 rounded-full bg-primary'
-                    : 'size-2 rounded-full bg-border'
-                }
-              />
-            ))}
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-3 px-4 py-3 sm:gap-4 sm:px-6">
+          <span className="inline-flex min-w-0 shrink-0 items-center gap-2">
+            <WordmarkSeal />
+            <span data-wordmark className="text-sm text-foreground">
+              MangaVerse
+            </span>
           </span>
-          <div className="flex flex-wrap justify-end gap-2">{actions}</div>
-        </footer>
-      </section>
-    </PageContainer>
+          <div className="min-w-0 flex-1">
+            {progress === undefined ? null : (
+              <div className="flex flex-col gap-1">
+                <progress
+                  className="sr-only"
+                  value={progress.current}
+                  max={progress.total}
+                  aria-label={t({ id: 'setup.progressbar', message: `Onboarding progress` })}
+                />
+                <span aria-hidden="true" className="flex gap-1">
+                  {ONBOARDING_STEP_IDS.map((step, index) => (
+                    <span
+                      key={step}
+                      className={cn(
+                        'h-1 min-w-0 flex-1 rounded-badge',
+                        index < progress.current ? 'bg-primary' : 'bg-border',
+                      )}
+                    />
+                  ))}
+                </span>
+                <span aria-hidden="true" className="type-meta truncate text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {t({
+                      id: 'setup.progress',
+                      message: `Step ${progress.current} of ${progress.total}`,
+                    })}
+                  </span>
+                  {stepLabel === undefined ? null : (
+                    <span className="hidden sm:inline"> · {stepLabel}</span>
+                  )}
+                </span>
+              </div>
+            )}
+          </div>
+          {skip}
+        </div>
+      </header>
+      <nav aria-label={t({ id: 'setup.steps', message: `Onboarding steps` })} className="sr-only">
+        <ol>
+          {ONBOARDING_STEP_IDS.map((step) => (
+            <li key={step} aria-current={step === currentStep ? 'step' : undefined}>
+              {labels[step]}
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </>
   );
+}
+
+type StepEnterDirection = 'forward' | 'back' | 'none';
+
+interface ContentDraftState {
+  readonly base: string;
+  readonly value: ContentLanguagesDraft;
+}
+
+function initialContentState(settings: AppSettings | undefined): ContentDraftState {
+  const selection = settings?.contentLanguages ?? { kind: 'all' as const };
+  return { base: contentSelectionKey(selection), value: contentSelectionToDraft(selection) };
 }
 
 export function OnboardingPage(props: OnboardingPageProps) {
@@ -684,6 +928,8 @@ export function OnboardingPage(props: OnboardingPageProps) {
   );
 }
 
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-wizard-controller-complexity (ledger mxts9baq-6e708d1d201f): the wizard controller coordinates six step branches, the language draft validation gate and the keyboard/resume rules in one place; the step bodies are already extracted components.
+// react-doctor-disable-next-line react-doctor/no-giant-component -- ruling: onboarding-wizard-controller-size (ledger mxts9bhn-196af02f9656): same wizard controller: extracting further would split one state machine across prop-drilling boundaries.
 function LocalizedOnboardingPage({
   state,
   themeSettings,
@@ -693,82 +939,213 @@ function LocalizedOnboardingPage({
   isLoading,
   isError,
   isSaving = false,
+  isDesktop = false,
   onThemeChange,
   onAppSettingsChange,
   onReaderSettingsChange,
   onSkip,
   onBack,
   onNext,
-  onInstallProvider,
+  onAddSource,
+  onEditStep,
   onFinish,
 }: OnboardingPageProps) {
   const { t } = useLingui();
-
+  const labels = useStepLabels();
   const sectionRef = useRef<HTMLElement>(null);
-  // The step-enter direction is recorded by the navigation handlers themselves
-  // (Next/Back are the only in-flow step transitions; dots and the header list
-  // are not controls), so it survives into the render that commits the new
-  // step. Deriving it from the step prop during render loses it: a sync
-  // re-render before commit would already read as the new step.
+  const focusHeadingRef = useRef(false);
   const [enterDirection, setEnterDirection] = useStateReducer(
     (_previous: StepEnterDirection, next: StepEnterDirection) => next,
     'none' as StepEnterDirection,
   );
-  // A step swap must show the new heading at the top instead of leaving the
-  // page scrolled to the previous step's end; the shell owns the scroller.
+  const [contentState, setContentState] = useStateReducer(
+    (_previous: ContentDraftState, next: ContentDraftState) => next,
+    initialContentState(appSettings),
+  );
+  if (appSettings !== undefined) {
+    const base = contentSelectionKey(appSettings.contentLanguages);
+    if (contentState.base !== base) {
+      setContentState({ base, value: contentSelectionToDraft(appSettings.contentLanguages) });
+    }
+  }
+
+  const headingRef = useCallback<HeadingRef>((node) => {
+    if (node !== null && focusHeadingRef.current) {
+      focusHeadingRef.current = false;
+      node.focus();
+    }
+  }, []);
+
   const keepStepAtTop = () => {
     const section = sectionRef.current;
-    // jsdom (unit tests) does not implement scrolling; the browser shell does.
     if (section !== null && 'scrollIntoView' in section) {
       section.scrollIntoView({ block: 'start' });
     }
   };
   const goNext = () => {
     setEnterDirection('forward');
+    focusHeadingRef.current = true;
     keepStepAtTop();
     onNext();
   };
   const goBack = () => {
     setEnterDirection('back');
+    focusHeadingRef.current = true;
     keepStepAtTop();
     onBack();
   };
 
-  if (isLoading) {
-    return (
-      <OnboardingFrame
-        step="welcome"
-        direction={enterDirection}
-        sectionRef={sectionRef}
-        skip={
-          <Button type="button" variant="ghost" disabled>
-            {t({ id: 'setup.skip', message: `Skip setup` })}
-          </Button>
-        }
-        actions={
-          <Button type="button" className="min-h-11" disabled>
-            {t({ id: 'setup.next', message: `Continue` })}
-          </Button>
-        }
-      >
-        <WelcomeStep />
-      </OnboardingFrame>
-    );
-  }
+  const commitContentLanguages = (next: ContentLanguagesDraft) => {
+    if (appSettings === undefined) return;
+    if (!isValidContentLanguagesDraft(next)) return;
+    const selection: ContentSelection =
+      next.kind === 'all' ? { kind: 'all' } : { kind: 'only', tags: [...next.tags] };
+    if (contentSelectionKey(selection) === contentSelectionKey(appSettings.contentLanguages)) {
+      return;
+    }
+    onAppSettingsChange({ ...appSettings, contentLanguages: selection });
+  };
 
-  if (
-    isError ||
-    state === undefined ||
-    themeSettings === undefined ||
-    appSettings === undefined ||
-    readerSettings === undefined
-  ) {
-    return (
-      <PageContainer variant="read">
-        <section
-          aria-label={t({ id: 'setup.title', message: `Onboarding` })}
-          className="w-full max-w-2xl"
-        >
+  const currentStep = state?.currentStep;
+  const progress = state === undefined ? undefined : getOnboardingProgress(state);
+  const isFirstStep = currentStep === undefined || currentStep === ONBOARDING_STEP_IDS[0];
+  const isReady = currentStep === 'ready';
+  const isLoadingView = isLoading;
+  const errorView =
+    !isLoadingView &&
+    (isError ||
+      state === undefined ||
+      themeSettings === undefined ||
+      appSettings === undefined ||
+      readerSettings === undefined);
+
+  const handleContinue = () => {
+    if (currentStep === 'languages') {
+      if (!isValidContentLanguagesDraft(contentState.value)) {
+        const input = document.getElementById('onboarding-content-languages-input');
+        if (input !== null && 'focus' in input) (input as HTMLElement).focus();
+        return;
+      }
+      commitContentLanguages(contentState.value);
+    }
+    goNext();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (
+      event.key !== 'Enter' ||
+      event.defaultPrevented ||
+      event.shiftKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.nativeEvent.isComposing
+    ) {
+      return;
+    }
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (
+      target?.closest(
+        'input, textarea, select, button, a, [contenteditable="true"], [role="combobox"], [role="listbox"], [role="dialog"], [role="menu"]',
+      )
+    ) {
+      return;
+    }
+    if (document.querySelector('[role="dialog"], [role="listbox"], [role="menu"]')) {
+      return;
+    }
+    if (isLoadingView || errorView || isSaving || isReady) return;
+    event.preventDefault();
+    handleContinue();
+  };
+
+  const skip = isLoadingView ? (
+    <Button type="button" variant="ghost" disabled>
+      {t({ id: 'setup.skipAction', message: `Skip` })}
+    </Button>
+  ) : (
+    <Button type="button" variant="ghost" disabled={isSaving} onClick={onSkip}>
+      {t({ id: 'setup.skipAction', message: `Skip` })}
+    </Button>
+  );
+
+  const stepEnterClass =
+    enterDirection === 'forward'
+      ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
+        'animate-in fade-in-50 slide-in-from-end-2 motion-reduce:animate-none'
+      : enterDirection === 'back'
+        ? // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
+          'animate-in fade-in-50 slide-in-from-start-2 motion-reduce:animate-none'
+        : // oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses tw-animate utilities.
+          'animate-in fade-in-50 motion-reduce:animate-none';
+
+  const liveAnnouncement =
+    progress === undefined || currentStep === undefined
+      ? ''
+      : t({
+          id: 'setup.announce.step',
+          message: `Step ${progress.current} of ${progress.total}: ${labels[currentStep]}`,
+        });
+
+  const back =
+    !isLoadingView && !errorView && !isFirstStep ? (
+      <Button
+        type="button"
+        variant="ghost"
+        className="min-h-11"
+        disabled={isSaving}
+        onClick={goBack}
+      >
+        {t({ id: 'setup.back', message: `Back` })}
+      </Button>
+    ) : null;
+
+  const actions = isLoadingView ? (
+    <Button type="button" className="min-h-11" disabled>
+      {t({ id: 'setup.next', message: `Continue` })}
+    </Button>
+  ) : errorView ? null : isReady ? (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        className="min-h-11"
+        disabled={isSaving}
+        onClick={() => onFinish('/discover')}
+      >
+        {t({ id: 'setup.goDiscover', message: `Go to Discover` })}
+      </Button>
+      <Button
+        type="button"
+        className="min-h-11"
+        disabled={isSaving}
+        onClick={() => onFinish('/library')}
+      >
+        {t({ id: 'setup.openLibrary', message: `Open Library` })}
+      </Button>
+    </>
+  ) : (
+    <Button type="button" className="min-h-11" disabled={isSaving} onClick={handleContinue}>
+      {currentStep === 'welcome'
+        ? t({ id: 'setup.getStarted', message: `Get started` })
+        : t({ id: 'setup.next', message: `Continue` })}
+    </Button>
+  );
+
+  return (
+    <div data-no-bottom-fade className="flex min-h-full w-full flex-col">
+      <OnboardingHeader currentStep={currentStep} progress={progress} skip={skip} />
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Enter continues the wizard from anywhere outside a field, combobox or open popup; focus can sit on the step heading or body. */}
+      <section
+        ref={sectionRef}
+        aria-label={t({ id: 'setup.title', message: `Onboarding` })}
+        onKeyDown={handleKeyDown}
+        className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-36 pt-6 sm:px-6 sm:pt-8"
+      >
+        <output aria-live="polite" aria-atomic="true" className="sr-only">
+          {liveAnnouncement}
+        </output>
+        {errorView ? (
           <ErrorState
             title={t({ id: 'setup.error', message: `Could not load onboarding` })}
             message={t({
@@ -776,91 +1153,101 @@ function LocalizedOnboardingPage({
               message: `Local setup data failed to load. Try again in a moment.`,
             })}
           />
-        </section>
-      </PageContainer>
-    );
-  }
-
-  const progress = getOnboardingProgress(state);
-  const isFirstStep = state.currentStep === ONBOARDING_STEP_IDS[0];
-  const isLastStep = state.currentStep === 'provider';
-
-  return (
-    <OnboardingFrame
-      step={state.currentStep}
-      direction={enterDirection}
-      sectionRef={sectionRef}
-      progress={progress}
-      skip={
-        !isOnboardingFinished(state) && (
-          <Button type="button" variant="ghost" disabled={isSaving} onClick={onSkip}>
-            {t({ id: 'setup.skip', message: `Skip setup` })}
-          </Button>
-        )
-      }
-      back={
-        !isFirstStep && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11"
-            disabled={isSaving}
-            onClick={goBack}
-          >
-            {t({ id: 'setup.back', message: `Back` })}
-          </Button>
-        )
-      }
-      actions={
-        isLastStep ? (
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11"
-              disabled={isSaving}
-              onClick={onFinish}
-            >
-              {t({ id: 'setup.finish', message: `Finish without provider` })}
-            </Button>
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={isSaving}
-              onClick={onInstallProvider}
-            >
-              {t({ id: 'setup.provider', message: `Install a provider` })}
-            </Button>
-          </>
         ) : (
-          <Button type="button" className="min-h-11" disabled={isSaving} onClick={goNext}>
-            {t({ id: 'setup.next', message: `Continue` })}
-          </Button>
-        )
-      }
-    >
-      {state.currentStep === 'welcome' ? <WelcomeStep /> : null}
-      {state.currentStep === 'theme' ? (
-        <ThemeStep settings={themeSettings} disabled={isSaving} onChange={onThemeChange} />
-      ) : null}
-      {state.currentStep === 'reading' ? (
-        <ReadingStep
-          settings={readerSettings}
-          disabled={isSaving}
-          onChange={onReaderSettingsChange}
-        />
-      ) : null}
-      {state.currentStep === 'preferences' ? (
-        <PreferencesStep
-          settings={appSettings}
-          disabled={isSaving}
-          installedSources={installedSources}
-          onChange={onAppSettingsChange}
-        />
-      ) : null}
-      {state.currentStep === 'provider' ? (
-        <ProviderStep onInstallProvider={onInstallProvider} />
-      ) : null}
-    </OnboardingFrame>
+          <div
+            key={isLoadingView ? 'loading' : currentStep}
+            data-onboarding-step-content
+            className={cn(
+              'flex flex-col gap-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              stepEnterClass,
+            )}
+          >
+            {isLoadingView ? <WelcomeStep themeSettings={themeSettings} /> : null}
+            {!isLoadingView && currentStep === 'welcome' && themeSettings !== undefined ? (
+              <WelcomeStep themeSettings={themeSettings} headingRef={headingRef} />
+            ) : null}
+            {!isLoadingView && currentStep === 'appearance' && themeSettings !== undefined ? (
+              <AppearanceStep
+                settings={themeSettings}
+                headingRef={headingRef}
+                disabled={isSaving}
+                onChange={onThemeChange}
+              />
+            ) : null}
+            {!isLoadingView && currentStep === 'reading' && readerSettings !== undefined ? (
+              <ReadingStep
+                settings={readerSettings}
+                headingRef={headingRef}
+                disabled={isSaving}
+                onChange={onReaderSettingsChange}
+              />
+            ) : null}
+            {!isLoadingView &&
+            currentStep === 'languages' &&
+            appSettings !== undefined &&
+            readerSettings !== undefined ? (
+              <LanguagesStep
+                settings={appSettings}
+                draft={contentState.value}
+                headingRef={headingRef}
+                disabled={isSaving}
+                installedSources={installedSources}
+                onLocaleChange={(locale) => onAppSettingsChange({ ...appSettings, locale })}
+                onExplicitChange={(explicitContent) =>
+                  onAppSettingsChange({ ...appSettings, explicitContent })
+                }
+                onDraftChange={(next) => setContentState({ ...contentState, value: next })}
+                onDraftCommit={commitContentLanguages}
+              />
+            ) : null}
+            {!isLoadingView && currentStep === 'sources' ? (
+              <SourcesStep
+                headingRef={headingRef}
+                installedSources={installedSources}
+                isDesktop={isDesktop}
+                onAddSource={onAddSource}
+              />
+            ) : null}
+            {!isLoadingView &&
+            currentStep === 'ready' &&
+            themeSettings !== undefined &&
+            readerSettings !== undefined &&
+            appSettings !== undefined ? (
+              <ReadyStep
+                headingRef={headingRef}
+                themeSettings={themeSettings}
+                readerSettings={readerSettings}
+                appSettings={appSettings}
+                installedSources={installedSources}
+                onEditStep={onEditStep}
+              />
+            ) : null}
+          </div>
+        )}
+        <div aria-hidden="true" className="safe-area-bottom mt-auto" />
+      </section>
+
+      <ActionBar
+        label={t({ id: 'setup.wizardNav', message: `Wizard navigation` })}
+        placement="bottom-floating"
+        reserveNav={false}
+        className="max-w-2xl"
+      >
+        <div className="flex min-w-0 flex-1 justify-start">{back}</div>
+        <span aria-hidden="true" className="hidden items-center gap-1.5 sm:flex">
+          {ONBOARDING_STEP_IDS.map((dotStep) => (
+            <span
+              key={dotStep}
+              className={
+                dotStep === currentStep
+                  ? 'size-2 rounded-full bg-primary'
+                  : 'size-2 rounded-full bg-border'
+              }
+            />
+          ))}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-wrap justify-end gap-2">{actions}</div>
+      </ActionBar>
+    </div>
   );
 }
