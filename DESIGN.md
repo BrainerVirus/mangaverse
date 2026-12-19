@@ -534,7 +534,17 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   stylesheet pauses all child animations). Never overlap a face with a prop.
 - **Theme settings model:** optional `appearance?: 'light' | 'dark' | 'system'` (system follows
   `prefers-color-scheme`; `setTheme` clears it) and `pet?: 'auto' | PetId` (`auto` follows the
-  theme; unknown falls back to `auto`/Sumi). Optional in backups so old files stay valid.
+  theme; unknown falls back to `auto`/Sumi). Optional in backups so old files stay valid. Both
+  persist in `theme_preferences` (nullable `appearance` and `pet` columns, migration 0017), so they
+  survive reload, export/restore and sync; an unknown stored value reads as unset / `auto`.
+- **Settings → Theme appearance controls:** the Appearance section holds a Light / Dark / System
+  `SegmentedControl` (Color mode; disabled for the fixed-mode legacy presets) beside the Dark mode
+  switch, which keeps working and follows an explicit choice. Below it the Theme pet section is a
+  `RadioGroup` of `RadioCard`s: Follow theme (previews the pet the theme resolves to) and the seven
+  pets, each a decorative still `ThemePet` (`scene="pet"`, 64px wrapper) named in its theme's name.
+  Choosing a pet pins `pet`; Follow theme writes `auto`. Pet and theme names are proper nouns and
+  stay untranslated. Content languages in Settings → App use the shared `ContentLanguagesPicker`
+  (the same All / Only cards and chip combobox as setup), never a free-text field.
 - **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
   Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the
   root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow

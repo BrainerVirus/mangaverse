@@ -329,6 +329,12 @@ Settings must affect search, browse, recommendations, updates, library refresh, 
 - A provider's declared languages narrow an explicit list; a list with no overlap shows a typed no-match with the available choices instead of broadening the request.
 - Chapter lists filter by the effective choice, matching a base tag to its script/region variants (`pt` covers `pt-BR`, `pt-BR` covers only itself). A bookmarked chapter or download stays addressable after the choice changes.
 - Existing saved language lists are read as the `only` choice they meant, canonicalized and in order; the new field is the only one written afterwards.
+- Settings → App edits the app choice with the same picker as first-run setup (All / Only cards and a searchable multi-select with chips, a 32-language cap and inline validation); a mode switch saves at once, chip edits save when the combobox closes or the field is left, and an empty `only` list is never saved. Search shares the same language list.
+
+### Theme appearance and pet
+
+- Settings → Theme exposes a Light / Dark / System color mode (`appearance`; System follows the device) and a pet picker: Follow theme (`auto`, the default) or one of the seven theme pets. An explicit pet overrides the theme's pet wherever the app shows a pet (onboarding, status and empty surfaces).
+- Both settings are optional, persist locally, sync with the theme preference and are included in backups. Older backups without them stay valid; an unknown stored or imported pet falls back to `auto` and an unknown appearance is ignored.
 
 ### Recipe v2 contract
 

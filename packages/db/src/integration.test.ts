@@ -1006,6 +1006,67 @@ describe('theme settings and custom theme storage', () => {
     expect(await getThemeSettings(targetDb)).toEqual({ themeId: CUSTOM_THEME.id, dark: true });
   });
 
+  it('persists appearance and the pet override, and a row without them still reads as before', async () => {
+    const { db } = await createSqlJsHarness();
+    await db.insert(themePreferences).values({ id: 'global', presetId: 'gekiga', dark: false });
+    expect(await getThemeSettings(db)).toEqual({ themeId: 'gekiga', dark: false });
+
+    await upsertThemeSettings(db, {
+      themeId: 'gekiga',
+      dark: true,
+      appearance: 'system',
+      pet: 'momo',
+    });
+    expect(await getThemeSettings(db)).toEqual({
+      themeId: 'gekiga',
+      dark: true,
+      appearance: 'system',
+      pet: 'momo',
+    });
+
+    await upsertThemeSettings(db, { themeId: 'gekiga', dark: true });
+    expect(await getThemeSettings(db)).toEqual({ themeId: 'gekiga', dark: true });
+  });
+
+  it('reads an unknown stored pet as auto and an unknown appearance as unset', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    await db.insert(themePreferences).values({ id: 'global', presetId: 'gekiga', dark: false });
+    raw.run("UPDATE theme_preferences SET appearance = 'sepia', pet = 'dragon'");
+
+    expect(await getThemeSettings(db)).toEqual({ themeId: 'gekiga', dark: false, pet: 'auto' });
+  });
+
+  it('round-trips appearance and the pet override through export and restore', async () => {
+    const { db: sourceDb } = await createSqlJsHarness();
+    await upsertThemeSettings(sourceDb, {
+      themeId: 'neon-yatai',
+      dark: true,
+      appearance: 'dark',
+      pet: 'kiko',
+    });
+
+    const doc = await exportBackupDocumentV1(sourceDb, {
+      createdAt: new Date().toISOString(),
+      appVersion: '0.0.0-test',
+    });
+    expect(doc.themeSettings).toEqual({
+      themeId: 'neon-yatai',
+      dark: true,
+      appearance: 'dark',
+      pet: 'kiko',
+    });
+    expect(validateBackupDocument(doc).ok).toBe(true);
+
+    const { db: targetDb } = await createSqlJsHarness();
+    expect((await applyBackupRestore(targetDb, doc)).ok).toBe(true);
+    expect(await getThemeSettings(targetDb)).toEqual({
+      themeId: 'neon-yatai',
+      dark: true,
+      appearance: 'dark',
+      pet: 'kiko',
+    });
+  });
+
   it('reports that a backup without themes removes local custom themes', async () => {
     const { db } = await createSqlJsHarness();
     expect((await upsertThemeDefinition(db, CUSTOM_THEME)).ok).toBe(true);

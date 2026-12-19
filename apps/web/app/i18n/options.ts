@@ -30,14 +30,3 @@ export function useLocaleOptions(value: string | undefined) {
   }
   return options;
 }
-
-export function useRejectedLanguages() {
-  const { t } = useLingui();
-  return (fragments: readonly string[]) => {
-    const codes = fragments.join(', ');
-    return t({
-      id: 'locale.rejected',
-      message: `Not language codes, not added: ${codes}. Use codes like en or pt-BR.`,
-    });
-  };
-}
