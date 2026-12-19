@@ -94,7 +94,6 @@ describe('MobileBottomNav', () => {
     expect(mobileTabs.map((i) => i.to)).toEqual(['/discover', '/library', '/search', '/settings']);
     expect(mobileMoreItems.map((i) => i.to)).toEqual([
       '/extensions',
-      '/onboarding',
       '/backup',
       '/advanced',
       '/advanced/theme',

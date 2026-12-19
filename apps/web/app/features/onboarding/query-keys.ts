@@ -1,12 +1,9 @@
 export const onboardingQueryKeys = {
   all: ['onboarding'] as const,
-  /** The persisted row, as the onboarding gate reads it. */
-  state: () => [...onboardingQueryKeys.all, 'state'] as const,
   /**
-   * What the onboarding route shows: the persisted row resolved for entry (a
-   * finished profile replays from step 1). Kept apart from `state` so the
-   * replay's synthetic in-progress state never reaches the gate, which would
-   * paint the first-run welcome over the app.
+   * The onboarding row, shared by the gate and the route. There is no separate
+   * entry key: a finished profile is never replayed, so the route never needs a
+   * synthetic in-progress copy apart from the gate's persisted state.
    */
-  entry: () => [...onboardingQueryKeys.all, 'entry'] as const,
+  state: () => [...onboardingQueryKeys.all, 'state'] as const,
 };

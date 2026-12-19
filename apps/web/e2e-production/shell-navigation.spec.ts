@@ -133,7 +133,6 @@ test.describe('mobile More menu', () => {
   for (const { name, url } of [
     { name: 'Extensions', url: /\/extensions(\?|$)/ },
     { name: 'Backup', url: /\/backup$/ },
-    { name: 'Onboarding', url: /\/onboarding$/ },
     ...ADVANCED_ENTRIES,
   ]) {
     test(`Given the More menu, When ${name} is chosen, Then its route opens and the menu closes`, async ({

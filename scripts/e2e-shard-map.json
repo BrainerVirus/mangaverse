@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": "playwright-json",
-  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes. grid-skeleton-contract.spec.ts appended to shard 3 with a 12s local estimate (W2.2); regenerate from telemetry when convenient. manga-detail-w32.spec.ts appended to shard 2 with a 45s local estimate (W3.2); regenerate from telemetry when convenient. language-selection.spec.ts appended to shard 4 with a 20s local estimate (S12); regenerate from telemetry when convenient. recipe-worker-parity.spec.ts appended to shard 5 with a 20s local estimate (S7b); regenerate from telemetry when convenient. image-codec.spec.ts appended to shard 6 with a 30s local estimate (S14c); regenerate from telemetry when convenient. extensions-manual-key.spec.ts appended to shard 7 with a 30s local estimate (S13-TOFU); regenerate from telemetry when convenient. reading-recap.spec.ts appended to shard 1 with a 30s local estimate (W4.4 B2); regenerate from telemetry when convenient. release-radar.spec.ts appended to shard 1 with a 45s local estimate (W4.4 B1); regenerate from telemetry when convenient. discover-same-location.spec.ts appended to shard 3 with a 20s local estimate (crash fix, PR #714); regenerate from telemetry when convenient. reader-status.spec.ts appended to shard 4 with a 25s local estimate (reader status timeout fix, PR #715); regenerate from telemetry when convenient. nav-redesign.spec.ts appended to shard 5 (least-loaded shard) with a 60s local estimate (Ink Spine navigation redesign); regenerate from telemetry when convenient. manga-detail-redesign.spec.ts appended to shard 6 (least-loaded shard) with a 90s local estimate (Canvas Hero + Sticky Cover detail redesign); regenerate from telemetry when convenient.",
+  "note": "Per-file durations from run 48979542345 (all five projects) filtered to the chromium + chromium-mobile instances the PR shard job runs. The cross-engine projects (webkit-mobile, firefox, firefox-mobile) run in the e2e-cross-engine job and at night; they are not part of this partition. Regenerate when spec files or the shard job's project set changes. grid-skeleton-contract.spec.ts appended to shard 3 with a 12s local estimate (W2.2); regenerate from telemetry when convenient. manga-detail-w32.spec.ts appended to shard 2 with a 45s local estimate (W3.2); regenerate from telemetry when convenient. language-selection.spec.ts appended to shard 4 with a 20s local estimate (S12); regenerate from telemetry when convenient. recipe-worker-parity.spec.ts appended to shard 5 with a 20s local estimate (S7b); regenerate from telemetry when convenient. image-codec.spec.ts appended to shard 6 with a 30s local estimate (S14c); regenerate from telemetry when convenient. extensions-manual-key.spec.ts appended to shard 7 with a 30s local estimate (S13-TOFU); regenerate from telemetry when convenient. reading-recap.spec.ts appended to shard 1 with a 30s local estimate (W4.4 B2); regenerate from telemetry when convenient. release-radar.spec.ts appended to shard 1 with a 45s local estimate (W4.4 B1); regenerate from telemetry when convenient. discover-same-location.spec.ts appended to shard 3 with a 20s local estimate (crash fix, PR #714); regenerate from telemetry when convenient. reader-status.spec.ts appended to shard 4 with a 25s local estimate (reader status timeout fix, PR #715); regenerate from telemetry when convenient. nav-redesign.spec.ts appended to shard 5 (least-loaded shard) with a 60s local estimate (Ink Spine navigation redesign); regenerate from telemetry when convenient. onboarding-redesign.spec.ts appended to shard 6 (least-loaded shard) with a 45s local estimate (onboarding redesign probe); regenerate from telemetry when convenient. manga-detail-redesign.spec.ts appended to shard 6 (least-loaded shard) with a 90s local estimate (Canvas Hero + Sticky Cover detail redesign); regenerate from telemetry when convenient.",
   "shards": 8,
   "assignments": [
     {
@@ -101,7 +101,7 @@
     },
     {
       "shard": 6,
-      "estimatedSeconds": 567.29,
+      "estimatedSeconds": 612.29,
       "files": [
         "e2e-production/challenge-loop.spec.ts",
         "e2e-production/design-audit.spec.ts",
@@ -116,6 +116,7 @@
         "e2e-production/search-discovery.spec.ts",
         "e2e-production/security-headers.spec.ts",
         "e2e-production/image-codec.spec.ts",
+        "e2e-production/onboarding-redesign.spec.ts",
         "e2e-production/manga-detail-redesign.spec.ts"
       ]
     },

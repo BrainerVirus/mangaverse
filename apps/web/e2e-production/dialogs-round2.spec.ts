@@ -303,7 +303,8 @@ test('Given storage, update and install notices stack, When requests repeat and 
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await clickContinue(page);
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/);
   await page.goto('/settings/app');
   const notice = (title: string) =>

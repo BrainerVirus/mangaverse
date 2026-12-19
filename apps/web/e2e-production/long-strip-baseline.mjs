@@ -84,12 +84,12 @@ await page.route("**/*.mangadex.network/**", (route) =>
 );
 
 await page.goto(`${BASE}/onboarding`);
-for (let step = 0; step < 4; step += 1) {
-  const next = page.getByRole("button", { name: "Continue", exact: true });
+for (let step = 0; step < 5; step += 1) {
+  const next = page.getByRole("button", { name: /^(Get started|Continue)$/ });
   await next.waitFor({ state: "visible", timeout: 20_000 });
   await next.click();
 }
-await page.getByRole("button", { name: "Finish without provider" }).click();
+await page.getByRole("button", { name: "Open Library" }).click();
 await page.waitForURL(/\/library/, { timeout: 20_000 });
 
 async function sample(label) {

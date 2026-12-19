@@ -6,7 +6,6 @@ import {
   BookOpen,
   Compass,
   Palette,
-  Play,
   Puzzle,
   Search,
   Settings,
@@ -58,12 +57,13 @@ const settings = {
   to: '/settings',
   icon: Settings,
   shortcut: ['g', 's'],
-  activeFor: ['/backup', '/storage', '/theme', '/onboarding', '/advanced'],
+  activeFor: ['/backup', '/storage', '/theme', '/advanced'],
 } as const;
 
 /**
- * Desktop sidebar. Backup, Onboarding and the Advanced tools are not listed: the Settings hub
- * links to each of them, and the mobile "More" sheet below keeps them one tap away.
+ * Desktop sidebar. Backup and the Advanced tools are not listed: the Settings hub links to
+ * each of them, and the mobile "More" sheet below keeps them one tap away. Onboarding has no
+ * replay entry (the wizard is first-run only).
  */
 export const sidebarNavGroups: readonly NavGroup[] = [
   { label: msg({ id: 'nav.group.browse', message: 'Browse' }), items: [discover, library, search] },
@@ -79,11 +79,6 @@ export const mobileTabs: readonly NavItem[] = [discover, library, search, settin
 /** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
 export const mobileMoreItems: readonly NavItem[] = [
   extensions,
-  {
-    label: msg({ id: 'settings.nav.onboarding', message: 'Onboarding' }),
-    to: '/onboarding',
-    icon: Play,
-  },
   { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: Archive },
   {
     label: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
