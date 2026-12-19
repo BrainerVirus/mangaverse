@@ -135,7 +135,12 @@ describe('ReaderChrome', () => {
     expect(bottomGlass).toHaveClass('rounded-glass', 'absolute', '-inset-1');
     // The top row (title, view toggle, settings...) sits on the top plate, the rail row on the
     // bottom plate; no horizontal hairline joins them (only the vertical one inside the top row).
-    expect(top.querySelector('[data-reader-chrome-row="top"]')).not.toBeNull();
+    const topRow = top.querySelector('[data-reader-chrome-row="top"]');
+    expect(topRow).not.toBeNull();
+    // The plate starts 12px below the stage top (`safe-area-top`) and the row keeps 6px vertical
+    // padding inside it, so a control's hover fill and 4px focus ring stay clear of its top edge.
+    expect(top.parentElement).toHaveClass('safe-area-x', 'safe-area-top');
+    expect(topRow).toHaveClass('py-1.5');
     expect(top.querySelector('[data-reader-chrome-row="rail"]')).toBeNull();
     expect(bottom.querySelector('[data-reader-chrome-row="rail"]')).not.toBeNull();
     expect(bottom.querySelector('[data-reader-chrome-row="top"]')).toBeNull();
