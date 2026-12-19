@@ -26,7 +26,19 @@ const VIEWPORTS = [
   { width: 1440, height: 900 },
 ] as const;
 
-async function expectPetInside(page: Page, petId: string, scene: string): Promise<void> {
+function expectedPetWidth(viewportWidth: number, size: 'page' | 'compact'): number {
+  if (size === 'compact') return 240;
+  if (viewportWidth >= 1100) return 380;
+  if (viewportWidth >= 600) return 340;
+  return 280;
+}
+
+async function expectPetInside(
+  page: Page,
+  petId: string,
+  scene: string,
+  expectedWidth: number,
+): Promise<void> {
   const pet = page.locator('svg[data-slot="theme-pet"]').first();
   await expect(pet).toBeVisible({ timeout: 30_000 });
   await expect(pet).toHaveAttribute('data-pet', petId);
@@ -46,15 +58,97 @@ async function expectPetInside(page: Page, petId: string, scene: string): Promis
         fig.right <= box.right + 1 &&
         fig.top >= box.top - 12 &&
         fig.bottom <= box.bottom + 1,
-      width: Math.round(box.width),
+      width: box.width,
       viewport: window.innerWidth,
       size: svg.getAttribute('data-size'),
     };
   });
   expect(geometry.eyesInside).toBe(true);
   expect(geometry.figInside).toBe(true);
+  expect(Math.round(geometry.width), `${scene} pet box width`).toBe(expectedWidth);
   expect(geometry.width).toBeLessThanOrEqual(geometry.viewport);
   expect(geometry.size).not.toBeNull();
+}
+
+/**
+ * The illustration is clipped to its art box and sits above the copy with the status-page gap:
+ * no burst line escapes the SVG, no prop clips, and nothing overlaps the eyebrow or heading.
+ */
+async function expectArtContained(page: Page, where: string): Promise<void> {
+  const geometry = await page.evaluate(() => {
+    const art = document.querySelector('[data-slot="status-page-art"]');
+    const svg = art?.querySelector('svg[data-slot="theme-pet"]');
+    const copy = document.querySelector('[data-slot="status-page-copy"]');
+    if (
+      !(art instanceof HTMLElement) ||
+      !(svg instanceof SVGSVGElement) ||
+      !(copy instanceof HTMLElement)
+    ) {
+      return null;
+    }
+    // Settle finite entrance animations (stamp/panel/balloon) so the art box measures the final
+    // composition rather than a transient 1.7x stamp scale; looping peeks stay within their box.
+    for (const animation of document.getAnimations()) {
+      const effect = animation.effect;
+      const target = effect instanceof KeyframeEffect ? effect.target : null;
+      if (target === null || !svg.contains(target)) continue;
+      if (effect.getTiming().iterations !== Infinity && animation.playState === 'running') {
+        animation.finish();
+      }
+    }
+    const artBox = art.getBoundingClientRect();
+    const svgBox = svg.getBoundingClientRect();
+    const copyBox = copy.getBoundingClientRect();
+    const eyebrow = copy.querySelector('.type-eyebrow');
+    const eyebrowBox = eyebrow?.getBoundingClientRect() ?? null;
+    const heading = copy.querySelector('h1, h2');
+    const headingBox = heading?.getBoundingClientRect() ?? null;
+    const descendants = Array.from(
+      svg.querySelectorAll('.il-lines line, .il-fig, .il-balloon, .il-panel, .il-stamp, .il-drop'),
+    );
+    const outside = descendants.flatMap((element) => {
+      const rect = element.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return [];
+      const escaped =
+        rect.left < svgBox.left - 1.5 ||
+        rect.right > svgBox.right + 1.5 ||
+        rect.top < svgBox.top - 1.5 ||
+        rect.bottom > svgBox.bottom + 1.5;
+      return escaped
+        ? [
+            `${element.tagName.toLowerCase()}.${element.getAttribute('class') ?? ''}@${Math.round(rect.left)},${Math.round(rect.top)},${Math.round(rect.right)},${Math.round(rect.bottom)} vs ${Math.round(svgBox.left)},${Math.round(svgBox.top)},${Math.round(svgBox.right)},${Math.round(svgBox.bottom)}`,
+          ]
+        : [];
+    });
+    return {
+      art: { left: artBox.left, right: artBox.right, top: artBox.top, bottom: artBox.bottom },
+      svg: { left: svgBox.left, right: svgBox.right, top: svgBox.top, bottom: svgBox.bottom },
+      copy: { top: copyBox.top, left: copyBox.left, right: copyBox.right, bottom: copyBox.bottom },
+      eyebrow: eyebrowBox === null ? null : { top: eyebrowBox.top, bottom: eyebrowBox.bottom },
+      heading: headingBox === null ? null : { top: headingBox.top, bottom: headingBox.bottom },
+      outside,
+      overflow: getComputedStyle(svg).overflow,
+    };
+  });
+  expect(geometry, `${where}: status page art is present`).not.toBeNull();
+  if (geometry === null) return;
+  expect(geometry.overflow, `${where} art clipping`).toBe('hidden');
+  expect(geometry.svg.left, `${where} art box left`).toBeGreaterThanOrEqual(geometry.art.left - 1);
+  expect(geometry.svg.right, `${where} art box right`).toBeLessThanOrEqual(geometry.art.right + 1);
+  expect(geometry.art.bottom, `${where} art above copy`).toBeLessThanOrEqual(
+    geometry.copy.top + 0.5,
+  );
+  if (geometry.eyebrow !== null) {
+    expect(geometry.svg.bottom, `${where} art above eyebrow`).toBeLessThanOrEqual(
+      geometry.eyebrow.top - 1,
+    );
+  }
+  if (geometry.heading !== null) {
+    expect(geometry.svg.bottom, `${where} art above heading`).toBeLessThanOrEqual(
+      geometry.heading.top - 1,
+    );
+  }
+  expect(geometry.outside, `${where} artwork escaped its art box`).toEqual([]);
 }
 
 /** Optional scratch screenshots for visual review (`E2E_SHOTS=1`); never part of assertions. */
@@ -202,7 +296,13 @@ for (const theme of THEMES) {
         });
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
         await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-        await expectPetInside(page, theme.pet, 'notfound');
+        await expectPetInside(
+          page,
+          theme.pet,
+          'notfound',
+          expectedPetWidth(viewport.width, 'page'),
+        );
+        await expectArtContained(page, `404 ${where}`);
         await expect(page.getByRole('searchbox', { name: 'Search your library' })).toBeVisible();
         await expectActions44(page, `404 ${where}`);
         await expectNoOverflow(page, `404 ${where}`);
@@ -219,7 +319,8 @@ for (const theme of THEMES) {
           page.getByRole('heading', { name: 'Something went wrong', level: 1 }),
         ).toBeVisible({ timeout: 30_000 });
         await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-        await expectPetInside(page, theme.pet, 'error');
+        await expectPetInside(page, theme.pet, 'error', expectedPetWidth(viewport.width, 'page'));
+        await expectArtContained(page, `500 ${where}`);
         await expect(page.locator('output[data-slot="status-page-copy"]')).toHaveCount(1);
         await expect(page.locator('[role="alert"]')).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
@@ -239,7 +340,13 @@ for (const theme of THEMES) {
         await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
           timeout: 30_000,
         });
-        await expectPetInside(page, theme.pet, 'empty');
+        await expectPetInside(
+          page,
+          theme.pet,
+          'empty',
+          expectedPetWidth(viewport.width, 'compact'),
+        );
+        await expectArtContained(page, `empty ${where}`);
         await expect(page.locator('svg[data-slot="theme-pet"]').first()).toHaveAttribute(
           'aria-hidden',
           'true',
@@ -263,7 +370,13 @@ for (const theme of THEMES) {
         await expect(page.getByRole('heading', { name: `No matches for “${query}”` })).toBeVisible({
           timeout: 30_000,
         });
-        await expectPetInside(page, theme.pet, 'noresults');
+        await expectPetInside(
+          page,
+          theme.pet,
+          'noresults',
+          expectedPetWidth(viewport.width, 'compact'),
+        );
+        await expectArtContained(page, `no-results ${where}`);
         await expect(page.locator('svg[data-slot="theme-pet"]').first()).toHaveAttribute(
           'aria-hidden',
           'true',
@@ -295,7 +408,8 @@ for (const theme of THEMES) {
         await expect(page.locator('[data-app-shell]')).toHaveCount(0);
         await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
         await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
-        await expectPetInside(page, theme.pet, 'invite');
+        await expectPetInside(page, theme.pet, 'invite', expectedPetWidth(viewport.width, 'page'));
+        await expectArtContained(page, where);
         await expect(page.locator('svg[data-slot="theme-pet"]').first()).toHaveAttribute(
           'role',
           'img',
@@ -350,6 +464,13 @@ test('Given the root throws, Then the chromeless crash alert is an alert with a 
   ).toBeVisible();
   await expect(alert.getByRole('heading', { level: 1 })).toBeFocused();
   await expect(alert.locator('svg[data-slot="theme-pet"]')).toHaveAttribute('data-scene', 'crash');
+  await expectPetInside(
+    page,
+    'sumi',
+    'crash',
+    expectedPetWidth(page.viewportSize()!.width, 'page'),
+  );
+  await expectArtContained(page, 'root crash');
   await expect(page.locator('[data-app-shell]')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('INTERNAL_SECRET');
   await expect(alert).toContainText('Technical details');
@@ -362,6 +483,36 @@ test('Given the root throws, Then the chromeless crash alert is an alert with a 
   await expect(page.getByRole('heading', { name: 'Library', level: 1 })).toBeVisible({
     timeout: 30_000,
   });
+});
+
+test('Given a 300px narrow phone, Then the status artwork scales inside the column without overflow', async ({
+  page,
+  noServiceWorkerOnboarding,
+}) => {
+  await page.setViewportSize({ width: 300, height: 800 });
+  await page.goto('/this/does/not/exist');
+  await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible({
+    timeout: 30_000,
+  });
+  const box = await page
+    .locator('svg[data-slot="theme-pet"]')
+    .first()
+    .evaluate((svg) => {
+      const rect = svg.getBoundingClientRect();
+      const art = svg.closest('[data-slot="status-page-art"]')?.getBoundingClientRect();
+      return {
+        width: Math.round(rect.width),
+        right: rect.right,
+        artRight: art?.right ?? window.innerWidth,
+        viewport: window.innerWidth,
+      };
+    });
+  expect(box.width).toBeLessThanOrEqual(268);
+  expect(box.width).toBeGreaterThanOrEqual(260);
+  expect(box.right).toBeLessThanOrEqual(box.artRight + 1);
+  expect(box.right).toBeLessThanOrEqual(box.viewport);
+  await expectNoOverflow(page, 'narrow 404');
+  await expectArtContained(page, 'narrow 404');
 });
 
 test('Given reduced motion, Then the pet is static and the page still reads in full', async ({

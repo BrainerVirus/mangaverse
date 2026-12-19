@@ -97,3 +97,38 @@ describe('ThemePet offscreen pause', () => {
     expect(observers[0]?.disconnect).toHaveBeenCalled();
   });
 });
+
+describe('ThemePet burst-line geometry', () => {
+  it('Given every scene, Then every burst line endpoint stays inside the viewBox', () => {
+    const scenes = [
+      'pet',
+      'error',
+      'crash',
+      'notfound',
+      'empty',
+      'noresults',
+      'invite',
+      'welcome',
+      'ready',
+    ] as const;
+    for (const scene of scenes) {
+      const { container, unmount } = render(<ThemePet scene={scene} />);
+      const svg = container.querySelector('svg');
+      expect(svg).not.toBeNull();
+      const [, , widthText, heightText] = svg!.getAttribute('viewBox')!.split(' ');
+      const width = Number(widthText);
+      const height = Number(heightText);
+      const lines = Array.from(svg!.querySelectorAll('.il-lines line'));
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) {
+        for (const attr of ['x1', 'y1', 'x2', 'y2']) {
+          const value = Number(line.getAttribute(attr));
+          const limit = attr.startsWith('x') ? width : height;
+          expect(value).toBeGreaterThanOrEqual(0);
+          expect(value).toBeLessThanOrEqual(limit);
+        }
+      }
+      unmount();
+    }
+  });
+});

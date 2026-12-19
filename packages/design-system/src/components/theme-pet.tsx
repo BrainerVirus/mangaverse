@@ -86,11 +86,55 @@ function defs(u: string): string {
   return `<defs><pattern id="tone${u}" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.3" class="f-ink" opacity=".28"/></pattern><pattern id="toneA${u}" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="1.6" class="f-acc" opacity=".55"/></pattern></defs>`;
 }
 
-function lines(cx: number, cy: number, r1: number, r2: number, n = 18): string {
+/**
+ * Clip a ray segment from an interior start to the scene viewBox edge. Burst lines keep the
+ * book's clipped look without geometry escaping the art box into the page text around it.
+ */
+function clipRayEnd(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  width: number,
+  height: number,
+): readonly [number, number] {
+  const margin = 3;
+  const maxX = Math.max(margin, width - margin);
+  const maxY = Math.max(margin, height - margin);
+  let t = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  if (dx > 0 && x2 > maxX) t = Math.min(t, (maxX - x1) / dx);
+  if (dx < 0 && x2 < margin) t = Math.min(t, (margin - x1) / dx);
+  if (dy > 0 && y2 > maxY) t = Math.min(t, (maxY - y1) / dy);
+  if (dy < 0 && y2 < margin) t = Math.min(t, (margin - y1) / dy);
+  const clamped = Math.max(0, Math.min(1, t));
+  return [x1 + dx * clamped, y1 + dy * clamped];
+}
+
+function lines(
+  cx: number,
+  cy: number,
+  r1: number,
+  r2: number,
+  n = 18,
+  width = 320,
+  height = 240,
+): string {
   const rays = Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + 0.1;
     const rr = r1 + ((i * 37) % 11);
-    return `<line x1="${(cx + Math.cos(a) * rr).toFixed(1)}" y1="${(cy + Math.sin(a) * rr).toFixed(1)}" x2="${(cx + Math.cos(a) * r2).toFixed(1)}" y2="${(cy + Math.sin(a) * r2).toFixed(1)}" class="s-ink" stroke-width="${i % 3 ? 1.5 : 2.5}" stroke-linecap="round" opacity=".5"/>`;
+    const x1 = cx + Math.cos(a) * rr;
+    const y1 = cy + Math.sin(a) * rr;
+    const [x2, y2] = clipRayEnd(
+      x1,
+      y1,
+      cx + Math.cos(a) * r2,
+      cy + Math.sin(a) * r2,
+      width,
+      height,
+    );
+    return `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" class="s-ink" stroke-width="${i % 3 ? 1.5 : 2.5}" stroke-linecap="round" opacity=".5"/>`;
   }).join('');
   return `<g class="il-lines">${rays}</g>`;
 }
@@ -302,7 +346,7 @@ function buildScene(scene: ThemePetScene, petId: ThemePetId, mood: InternalMood)
     case 'welcome':
       return {
         viewBox: '0 0 210 172',
-        body: `${lines(88, 100, 62, 96, 12)}${petFigure(petId, 88, 104, 0.74, mood)}${balloon(166, 40, 56, 38, 'Hi!', -1, 1, 18)}${drops(
+        body: `${lines(88, 100, 62, 96, 12, 210, 172)}${petFigure(petId, 88, 104, 0.74, mood)}${balloon(166, 40, 56, 38, 'Hi!', -1, 1, 18)}${drops(
           [
             [24, 40, 3.5],
             [40, 22, 2.5],
@@ -312,7 +356,7 @@ function buildScene(scene: ThemePetScene, petId: ThemePetId, mood: InternalMood)
     case 'ready':
       return {
         viewBox: '0 0 210 172',
-        body: `${lines(86, 100, 62, 96, 14)}${petFigure(petId, 84, 104, 0.74, mood)}${sealS(168, 124, 44, '済', -12, 0.5)}${balloon(164, 36, 48, 34, '♪', -1, 1, 18)}${drops(
+        body: `${lines(86, 100, 62, 96, 14, 210, 172)}${petFigure(petId, 84, 104, 0.74, mood)}${sealS(168, 124, 44, '済', -12, 0.5)}${balloon(164, 36, 48, 34, '♪', -1, 1, 18)}${drops(
           [
             [24, 48, 3],
             [196, 168, 3],

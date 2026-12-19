@@ -1869,7 +1869,9 @@
   display: block;
   max-width: 100%;
   height: auto;
-  overflow: visible;
+  /* The art is clipped to its viewBox, as in the approved illustration book: decorative burst
+     lines never escape the art box into the eyebrow or heading copy. */
+  overflow: hidden;
 }
 [data-slot="theme-pet"][data-size="280"] {
   width: 280px;
@@ -2045,6 +2047,14 @@
 }
 [data-slot="status-page"][data-size="compact"] {
   padding-block: 1rem 1.5rem;
+}
+[data-slot="status-page-art"] {
+  /* Full content width, so the SVG's min(100%, 280/340/380px) resolves against the page column
+     instead of shrinking to the SVG's intrinsic 300px width. */
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
 }
 [data-slot="status-page-art"] [data-slot="theme-pet"] {
   width: min(100%, 280px);
