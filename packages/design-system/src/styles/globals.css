@@ -1204,6 +1204,13 @@
   line-height: 1;
 }
 
+/* `type-stage-label` is declared before `type-label`, while SegmentedControl stage items
+   carry both classes; keep the stage tile label's 13/600 (DESIGN.md §7.5). */
+.type-stage-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
 @utility type-meta {
   font-size: 12px;
   font-weight: 400;
