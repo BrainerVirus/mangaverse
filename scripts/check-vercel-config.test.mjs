@@ -72,7 +72,7 @@ test("the build must compile workspace dependencies before the shell, with no Cl
     },
     stagingWorkflow:
       "run: pnpm exec turbo run build --filter='@app/web^...'\nrun: pnpm --filter @app/web run build:web-static\n" +
-      'env:\n  VERCEL: "1"\nrun: pnpm run build:vercel\nrun: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel\n',
+      "env:\n  VERCEL: \"1\"\nrun: pnpm run build:vercel\nrun: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel\n",
     vercelIgnore: ".vercel\n",
   };
   assert.deepEqual(pipelineDefects(good), []);
@@ -105,16 +105,13 @@ test("the build must compile workspace dependencies before the shell, with no Cl
     /pin the Nitro preset/,
   );
   assert.match(
-    pipelineDefects({
-      ...good,
-      stagingWorkflow: "run: pnpm exec turbo run build --filter='@app/web^...'\n",
-    }).join("\n"),
+    pipelineDefects({ ...good, stagingWorkflow: "run: pnpm exec turbo run build --filter='@app/web^...'\n" }).join("\n"),
     /VERCEL=1/,
   );
   assert.match(
     pipelineDefects({
       ...good,
-      stagingWorkflow: good.stagingWorkflow.replace('VERCEL: "1"', 'VERCEL: ""'),
+      stagingWorkflow: good.stagingWorkflow.replace("VERCEL: \"1\"", 'VERCEL: ""'),
     }).join("\n"),
     /VERCEL=1/,
   );

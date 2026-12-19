@@ -172,10 +172,7 @@ export function pipelineDefects({
   else if (staticStep !== -1 && depsStep > staticStep)
     defects.push("web-staging.yml must build the workspace dependencies before the static build");
   if (!/^\.vercel$/m.test(vercelIgnore)) defects.push(".vercelignore must exclude .vercel");
-  if (
-    !/VERCEL:\s*["']?1["']?/.test(stagingWorkflow) ||
-    !/check-vercel-config\.mjs\s+--output/.test(stagingWorkflow)
-  )
+  if (!/VERCEL:\s*["']?1["']?/.test(stagingWorkflow) || !/check-vercel-config\.mjs\s+--output/.test(stagingWorkflow))
     defects.push(
       "web-staging.yml must rebuild with VERCEL=1 and check the Vercel output (Nitro preset regression)",
     );
