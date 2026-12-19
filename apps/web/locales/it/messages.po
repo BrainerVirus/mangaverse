@@ -11977,11 +11977,13 @@ msgstr "Aggiungi una lingua…"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.remove"
 msgstr "Rimuovi {label}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.showOptions"
 msgstr "Mostra lingue"
 

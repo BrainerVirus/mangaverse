@@ -11977,11 +11977,13 @@ msgstr "Tambahkan bahasa…"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.remove"
 msgstr "Hapus {label}"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.showOptions"
 msgstr "Tampilkan bahasa"
 

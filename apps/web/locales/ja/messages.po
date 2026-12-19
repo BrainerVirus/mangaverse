@@ -11977,11 +11977,13 @@ msgstr "言語を追加…"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.remove"
 msgstr "{label} を削除"
 
 #. js-lingui-explicit-id
 #: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
 msgid "setup.languages.showOptions"
 msgstr "言語を表示"
 
