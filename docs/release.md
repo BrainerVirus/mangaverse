@@ -73,6 +73,8 @@ preflights the profile, builds the static SPA, asserts the config is in the arti
 writes the hosting `_headers`/`_redirects` files. `.github/workflows/web-staging.yml` runs
 the same steps and uploads the artifact; deploying stays owner-gated
 (`npx wrangler@4 pages deploy apps/web/dist/static-shell/public --project-name mangaverse-web`).
+The Vercel host builds with `pnpm run build:vercel` instead (workspace dependencies first, then
+the shell, without any Cloudflare file); see [vercel-deploy.md](vercel-deploy.md).
 
 ### Sign-in code policy (hosted read-back)
 
