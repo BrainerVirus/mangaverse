@@ -128,7 +128,7 @@ for (const theme of THEMES) {
 
     // Library is the cover grid; it must stay overflow-free while the settings sweep runs.
     await page.goto('/library');
-    await expect(page.getByRole('button', { name: 'Browse providers' })).toBeVisible({
+    await expect(page.getByRole('button', { name: 'Go to Discover' })).toBeVisible({
       timeout: 60_000,
     });
     const library = await cardReport(page);

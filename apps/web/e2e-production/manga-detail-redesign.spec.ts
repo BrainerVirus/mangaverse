@@ -304,7 +304,7 @@ test('Given all seven themes in light and dark, Then the detail hero stays on th
       if (isDark !== (mode === 'dark')) {
         await page
           .getByRole('radiogroup', { name: 'Color mode' })
-          .getByRole('radio', { name: 'Dark', exact: true })
+          .getByRole('radio', { name: mode === 'dark' ? 'Dark' : 'Light', exact: true })
           .click();
       }
       if (mode === 'dark') await expect(root).toHaveClass(/\bdark\b/);

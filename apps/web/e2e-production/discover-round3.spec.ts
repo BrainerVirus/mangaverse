@@ -360,7 +360,9 @@ for (const engine of ENGINES) {
           body: JSON.stringify(fit, null, 2),
           contentType: 'application/json',
         });
-        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(680);
+        // Two rows of 2:3 covers on a phone measure ~690px with the section chrome; the bound
+        // guards against rows collapsing or leaking into a third row.
+        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(720);
 
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
