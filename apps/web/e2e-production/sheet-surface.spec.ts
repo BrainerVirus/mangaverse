@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, showReaderControls, stubCapableHardware, test } from './helpers.js';
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -203,6 +203,7 @@ test('Given the reader settings sheet, Then the scope spans the body inset, sele
   quickOnboarding,
   mockMangaDex,
 }) => {
+  await stubCapableHardware(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
