@@ -1974,6 +1974,28 @@ describe('apply full-record defaults and validation edges', () => {
       ),
     ).toEqual([['high-contrast', 1, '2026-01-04T00:00:00.000Z']]);
 
+    // Appearance and the pet override travel with the row; unknown values store as null.
+    for (const [payload, expected] of [
+      [{ appearance: 'system', pet: 'kon' }, ['system', 'kon']],
+      [{ appearance: 'sepia', pet: 'dragon' }, [null, 'auto']],
+    ] as const) {
+      expect(
+        await applyPulledRecord(
+          harness.db,
+          session,
+          record({
+            collection: 'theme_preferences',
+            record_key: 'global',
+            payload: { id: 'global', presetId: 'gekiga', dark: false, ...payload },
+          }),
+          NOW,
+        ),
+      ).toBe(true);
+      expect(
+        rows(harness, "SELECT appearance, pet FROM theme_preferences WHERE id = 'global'"),
+      ).toEqual([expected]);
+    }
+
     // Theme defaults: id-only takes fallback name/definition/timestamps; createdAt feeds updatedAt.
     expect(
       await applyPulledRecord(

@@ -416,11 +416,19 @@ function upsertThemeSettingsSync(
       id: GLOBAL_THEME_ID,
       presetId: settings.themeId,
       dark: settings.dark,
+      appearance: settings.appearance ?? null,
+      pet: settings.pet ?? null,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: themePreferences.id,
-      set: { presetId: settings.themeId, dark: settings.dark, updatedAt: now },
+      set: {
+        presetId: settings.themeId,
+        dark: settings.dark,
+        appearance: settings.appearance ?? null,
+        pet: settings.pet ?? null,
+        updatedAt: now,
+      },
     })
     .run();
 }

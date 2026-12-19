@@ -15,15 +15,18 @@ import {
   ThemePreview,
   PageContainer,
   PageHeader,
+  SegmentedControl,
 } from '@app/design-system';
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { ErrorState } from '@/components/LocalizedStates';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import type { ThemeDefinition, ThemeSettings } from '@app/shared';
+import type { ThemeAppearancePreference, ThemeDefinition, ThemeSettings } from '@app/shared';
 
 import { THEME_PRESETS } from '../presets.js';
 import { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from '../preview.js';
-import { resolveEffectiveDark } from '../resolve-theme.js';
+import { resolveEffectiveDark, resolveThemeAppearance } from '../resolve-theme.js';
 import { ConfirmDeleteThemeDialog } from './ConfirmDeleteThemeDialog.js';
+import { ThemePetPicker } from './ThemePetPicker.js';
 
 const NO_THEMES: readonly ThemeDefinition[] = [];
 
@@ -330,11 +333,53 @@ function AppearanceSection({
           id: 'theme.gallery.appearance.toggle',
           message: 'Toggle dark surfaces for the selected preset.',
         });
-  // Instant toggle: it applies on tap and persists in the background, so it carries no
+  const appearance: ThemeAppearancePreference =
+    settings.appearance ?? resolveThemeAppearance(settings);
+  const appearanceDisabled = isSaving || usesSystemAppearance || appearanceLocked;
+  // Instant controls: they apply on tap and persist in the background, so they carry no
   // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles).
   return (
     <SettingsSection title={t({ id: 'settings.appearance', message: 'Appearance' })}>
       <DividedList>
+        <SettingRow
+          as="li"
+          label={t({ id: 'theme.appearance.mode', message: 'Color mode' })}
+          description={t({
+            id: 'theme.appearance.modeHelp',
+            message: 'Light, dark, or follow your device.',
+          })}
+          disabled={appearanceDisabled}
+        >
+          <SegmentedControl<ThemeAppearancePreference>
+            label={t({ id: 'theme.appearance.mode', message: 'Color mode' })}
+            value={appearance}
+            disabled={appearanceDisabled}
+            onChange={(next) =>
+              onChange({
+                ...settings,
+                appearance: next,
+                ...(next === 'system' ? {} : { dark: next === 'dark' }),
+              })
+            }
+            options={[
+              {
+                value: 'light',
+                label: t({ id: 'theme.advanced.light', message: 'Light' }),
+                icon: <Sun aria-hidden="true" className="size-4" />,
+              },
+              {
+                value: 'dark',
+                label: t({ id: 'theme.advanced.dark', message: 'Dark' }),
+                icon: <Moon aria-hidden="true" className="size-4" />,
+              },
+              {
+                value: 'system',
+                label: t({ id: 'nav.theme.system', message: 'System' }),
+                icon: <Monitor aria-hidden="true" className="size-4" />,
+              },
+            ]}
+          />
+        </SettingRow>
         <SettingRow
           as="li"
           label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
@@ -343,9 +388,17 @@ function AppearanceSection({
           <Switch
             id="theme-dark-mode"
             checked={previewDark}
-            disabled={isSaving || usesSystemAppearance || appearanceLocked}
+            disabled={appearanceDisabled}
             aria-label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
-            onClick={() => onChange({ ...settings, dark: !settings.dark })}
+            onClick={() =>
+              onChange({
+                ...settings,
+                dark: !previewDark,
+                ...(settings.appearance !== undefined
+                  ? { appearance: previewDark ? 'light' : 'dark' }
+                  : {}),
+              })
+            }
           />
         </SettingRow>
       </DividedList>
@@ -488,6 +541,8 @@ function LocalizedThemeCustomizationPage({
           isSaving={isSaving}
           onChange={onChange}
         />
+
+        <ThemePetPicker settings={settings} disabled={isSaving} onChange={onChange} />
 
         <ThemeSection
           title={t({ id: 'theme.gallery.builtInThemes', message: 'Built-in themes' })}

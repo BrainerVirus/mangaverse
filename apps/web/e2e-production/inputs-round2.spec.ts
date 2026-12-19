@@ -145,7 +145,6 @@ function typedState(text: string, separator: RegExp): string {
 }
 
 const TAG_SEPARATOR = /[,\n]+/;
-const LANGUAGE_SEPARATOR = /[\s,]+/;
 
 async function sampleTokenFrames(page: Page, field: Locator, action: () => Promise<void>) {
   const id = await field.getAttribute('id');
@@ -389,17 +388,13 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   noServiceWorkerOnboarding,
 }) => {
   await page.goto('/settings/app');
-  // Default scope is `all`; switch to Selected languages so the token field renders.
-  await page.getByRole('combobox', { name: 'Content language scope' }).click();
-  await page.getByRole('option', { name: 'Selected languages' }).click();
-  const languages = page.getByRole('textbox', { name: 'Content languages', exact: true });
-  const text = 'ja, en, es';
-  const saved = tokenState(['ja', 'en', 'es']);
-  await replaceTokensByTyping(page, languages, text, LANGUAGE_SEPARATOR);
-  await expectTokenBlur(page, languages, typedState(text, LANGUAGE_SEPARATOR), saved);
-  await tapTokenField(languages);
-  await clearTokens(page, languages, saved);
-  await expectTokenBlur(page, languages, tokenState([]), saved);
+  // Default scope is `all`; switch to Only so the chip combobox renders (seeded with English).
+  await page.getByRole('radio', { name: /Only these languages/ }).click();
+  const languages = page.getByRole('combobox', { name: 'Add a language' });
+  await languages.click();
+  await page.keyboard.type('Japanese');
+  await page.getByRole('option', { name: /Japanese/ }).click();
+  await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 
   const cacheLimit = page.getByLabel('Local cache limit', { exact: true });
   await replaceByTyping(page, cacheLimit, '750', false);
@@ -408,7 +403,8 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   await expectBlur(page, cacheLimit, '750', '750');
   await page.reload();
   await expect(cacheLimit).toHaveValue('750');
-  expect(await currentTokenState(languages)).toBe(saved);
+  await expect(page.getByRole('button', { name: 'Remove English' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 });
 
 test('Given an open Save search dialog, When dismissed and reopened, Then the name draft is retained until saved', async ({

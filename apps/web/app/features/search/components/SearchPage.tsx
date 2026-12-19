@@ -47,6 +47,7 @@ import { useSkeletonReveal } from '@app/design-system/motion';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
+import { languageOptionsFor } from '@/lib/language-options.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ChapterId, ContentRating, LibraryEntry, MangaId, MangaIdentity } from '@app/shared';
 import { AlertTriangle, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -242,115 +243,6 @@ function closestRecentQuery(
     if (best === undefined || distance < best.distance) best = { query: raw, distance };
   }
   return best?.query;
-}
-
-/**
- * The language picker list (proposal N12): the codes providers actually publish under,
- * named in English with `Intl.DisplayNames`, the code itself matched as a keyword and
- * shown as the meta token — so nobody has to know that English is `en` to filter by it,
- * and a code is never silently accepted as text. A restored code outside this list still
- * shows in the field (see LanguageFilterField); it just is not offered for picking.
- * (Enumerating the platform's languages with `Intl.supportedValuesOf` is not safe here:
- * some runtimes throw a RangeError for the 'language' key at module load.)
- */
-const LANGUAGE_CODES = [
-  'en',
-  'es',
-  'es-419',
-  'fr',
-  'de',
-  'it',
-  'pt',
-  'pt-BR',
-  'ja',
-  'ko',
-  'ru',
-  'zh',
-  'zh-Hans',
-  'zh-Hant',
-  'zh-TW',
-  'ar',
-  'hi',
-  'id',
-  'th',
-  'vi',
-  'tr',
-  'pl',
-  'nl',
-  'uk',
-  'he',
-  'fa',
-  'bn',
-  'ta',
-  'te',
-  'ml',
-  'mr',
-  'gu',
-  'pa',
-  'ur',
-  'ms',
-  'tl',
-  'sv',
-  'da',
-  'nb',
-  'fi',
-  'cs',
-  'sk',
-  'hu',
-  'ro',
-  'bg',
-  'hr',
-  'sr',
-  'sl',
-  'et',
-  'lv',
-  'lt',
-  'el',
-  'ca',
-  'eu',
-  'gl',
-  'cy',
-  'ga',
-  'is',
-  'mt',
-  'sq',
-  'mk',
-  'bs',
-  'az',
-  'ka',
-  'hy',
-  'kk',
-  'uz',
-  'mn',
-] as const;
-
-/** Locale used for display names; the pseudo-locale keeps English language names. */
-function displayLocale(locale: string): string {
-  return locale === 'en-XA' ? 'en' : locale;
-}
-
-const LANGUAGE_OPTIONS_CACHE = new Map<string, readonly ComboboxOption[]>();
-
-function createLanguageNames(display: string): Intl.DisplayNames | undefined {
-  return typeof Intl.DisplayNames === 'function'
-    ? new Intl.DisplayNames([display], { type: 'language' })
-    : undefined;
-}
-
-function languageOptionsFor(locale: string): readonly ComboboxOption[] {
-  const display = displayLocale(locale);
-  const cached = LANGUAGE_OPTIONS_CACHE.get(display);
-  if (cached !== undefined) return cached;
-  const names = createLanguageNames(display);
-  const options = LANGUAGE_CODES.map((code) => ({
-    value: code,
-    // Every code above is a well-formed BCP 47 tag, the only input DisplayNames refuses.
-    label: names?.of(code) ?? code,
-    keywords: [code],
-    meta: code,
-  }));
-  LANGUAGE_OPTIONS_CACHE.set(display, options);
-  return options;
 }
 
 function languageLabel(code: string, options: readonly ComboboxOption[]): string {

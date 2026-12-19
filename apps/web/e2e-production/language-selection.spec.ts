@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, setAppContentLanguages, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -46,30 +46,12 @@ async function mockMixedLanguageFeed(page: Page): Promise<void> {
   });
 }
 
-async function setContentLanguages(page: Page, value: string): Promise<void> {
-  await page.goto('/settings/app');
-  const scope = page.getByRole('combobox', { name: 'Content language scope' });
-  await expect(scope).toBeVisible({ timeout: 30_000 });
-  if ((await scope.textContent())?.includes('All languages') === true) {
-    await scope.click();
-    await page.getByRole('option', { name: 'Selected languages' }).click();
-  }
-  const field = page.getByRole('textbox', { name: 'Content languages', exact: true });
-  await expect(field).toBeVisible({ timeout: 30_000 });
-  await field.click();
-  await field.selectText();
-  await page.keyboard.press('Backspace');
-  await page.keyboard.type(`${value},`);
-  await field.blur();
-  await waitForPingQuiet(page);
-}
-
 test('Given a saved content language with no match, When Search runs, Then it shows the typed no-match with available choices and no provider request', async ({
   page,
   quickOnboarding,
   mockMangaDex,
 }) => {
-  await setContentLanguages(page, 'haw');
+  await setAppContentLanguages(page, ['Irish']);
   const searchRequests: string[] = [];
   page.on('request', (request) => {
     if (request.url().includes('api.mangadex.org/manga')) searchRequests.push(request.url());
@@ -142,10 +124,9 @@ test('Given the temporary search language filter, When it excludes a source or y
 
   // The overlay never wrote the saved content selection.
   await page.goto('/settings/app');
-  await expect(page.getByRole('combobox', { name: 'Content language scope' })).toContainText(
-    'All languages',
-    { timeout: 30_000 },
-  );
+  await expect(page.getByRole('radio', { name: /All languages/ })).toBeChecked({
+    timeout: 30_000,
+  });
 });
 
 test('Given mixed-language chapters, When the app content language changes, Then the live chapter list filters and surfaces a typed no-match', async ({
@@ -163,14 +144,14 @@ test('Given mixed-language chapters, When the app content language changes, Then
   await expect(list.getByText('Ch. 2 - English Two')).toBeVisible();
   await expect(list.getByText('Ch. 1 - Spanish One')).toBeVisible();
 
-  await setContentLanguages(page, 'es');
+  await setAppContentLanguages(page, ['Spanish']);
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   await expect(list.getByText('Ch. 1 - Spanish One')).toBeVisible({ timeout: 20_000 });
   await expect(list.getByText('Ch. 1 - English One')).toHaveCount(0);
   await expect(list.getByText('es').first()).toBeVisible();
 
-  await setContentLanguages(page, 'haw');
+  await setAppContentLanguages(page, ['Irish']);
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   const alert = page.getByTestId('chapter-no-match');
