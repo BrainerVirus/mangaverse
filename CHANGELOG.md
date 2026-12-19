@@ -152,6 +152,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - the web shell opts out of browser auto-translation (`notranslate`) so Google Translate DOM rewrites can no longer crash a React update with `NotFoundError` (`removeChild`) during sign-in
+- requesting another sign-in code inside Supabase's 60-second per-address cooldown now says to wait a moment instead of claiming the hourly email limit; the hourly project limit stays separate
 - Setup now shows compact theme previews, illustrated reading choices including Auto, a keep-screen-awake switch, native and localized language names with a match-count header and a tap-zone guide. Sign-in offers a retry when the service fails and marks rejected codes clearly. Landing and Discover reserve space while fonts and previews load, and the first frame applies the saved theme's display face and edge width so nothing shifts through hydration.
 - display-font swaps, the manga detail's late source line and its cover morph no longer move the page: the saved theme's display face now starts loading when the app boots and is preloaded from the head (local files only, also in the desktop app), the source line keeps its height until its name arrives, and the cover morph stays in flow, so slow devices see no layout shift
 - on a phone the manga detail heading now comes first in reading order, ahead of the cover and actions, with the same visual layout

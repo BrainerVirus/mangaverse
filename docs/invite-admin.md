@@ -108,10 +108,13 @@ anon key and `create_user: false`). It is idempotent: an existing account is reu
 (`disabled`): `enable` is the explicit way back.
 
 **resend**: a fresh code for an existing, enabled account, through the same sign-in
-request. Hosted email allows about 10 messages an hour in total (project limit raised
-from 4 on 2026-12-19; the setup script's default remains 4), and the code is the
-six-digit, ten-minute one the sign-in form promises (`auth.email.otp_length` /
-`otp_expiry`); `scripts/sync/configure-hosted-smtp.mjs --check` reads the hosted policy
+request. Hosted email allows about 30 messages an hour in total (project limit raised
+from 4 to 30 on 2026-12-19; the setup script's default remains 4), with Supabase's
+per-address 60-second cooldown returning a separate 429 (`... after 55 seconds`).
+The app reports that short cooldown as "wait a moment" and only the hourly project
+limit as "up to an hour". The code is the six-digit, ten-minute one the sign-in form
+promises (`auth.email.otp_length` / `otp_expiry`);
+`scripts/sync/configure-hosted-smtp.mjs --check --rate-limit 30` reads the hosted policy
 back after it is applied.
 
 **disable** (reversible), in this order:

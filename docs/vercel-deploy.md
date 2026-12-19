@@ -52,7 +52,7 @@ environment was configured, then the first Production deployment from `main`).
 
 ### Environment variables (names only)
 
-Set for **Preview**, **Production** and **Development** (configured 2026-12-19 for the three values
+Set for **Preview**, **Production** and **Development** (configured 2026-12-19 for all four values
 below). They are public, build-time values: Vite inlines them into the shell and the broker reads
 the first two at runtime. They are **not** `VITE_`-prefixed. `GATEWAY_URL` is set to `https://mangaverse-gateway.cpincetti.workers.dev` for all three
 targets; the Worker's `GATEWAY_ORIGIN` is `https://mangaverse-web.vercel.app`.
@@ -144,7 +144,8 @@ email currently sends from `noreply@cristhoferpincetti.dev` through Resend. For 
 
 1. Add the domain in Vercel (owner approval; DNS change at the registrar) and let Vercel issue TLS.
 2. Verify the same domain in Resend, then run, with the owner credentials locally:
-   `node scripts/sync/configure-hosted-smtp.mjs --from noreply@<new-domain>` and then `--check`.
+   `node scripts/sync/configure-hosted-smtp.mjs --from noreply@<new-domain> --rate-limit 30` and then
+   `node scripts/sync/configure-hosted-smtp.mjs --from noreply@<new-domain> --rate-limit 30 --check`.
 3. Add the new origin to Supabase's allowed URLs if the project restricts them.
 
 ## Deployment record and remaining approvals

@@ -91,6 +91,27 @@ describe('requestSignInCode', () => {
     expect(result.message).toContain('up to an hour');
   });
 
+  it('keeps the 60-second per-address cooldown distinct from the hourly project limit', async () => {
+    const { config } = fakeConfig([
+      [
+        '/auth/v1/otp',
+        {
+          status: 429,
+          body: {
+            code: 429,
+            error_code: 'over_email_send_rate_limit',
+            msg: 'For security purposes, you can only request this after 55 seconds.',
+          },
+        },
+      ],
+    ]);
+    const result = await requestSignInCode(config, { email: EMAIL });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.code).toBe('rate-limited');
+    expect(result.message).toBe('Too many attempts. Wait a moment and try again.');
+  });
+
   it('reports an unreachable service', async () => {
     const fetchImpl = (() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
     const result = await requestSignInCode(
