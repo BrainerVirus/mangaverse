@@ -6485,46 +6485,85 @@ msgstr "Torniamo a dare il benvenuto"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "Continua senza un account"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "La tua libreria di manga, ovunque tu legga."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "La tua libreria vive sul tuo dispositivo e funziona offline."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "Prima in locale"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "Niente pubblicità, niente tracciamento, le fonti che scegli tu."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "Privato"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "Punti salienti del MangaVerse"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "Local-first: la tua biblioteca rimane su questo dispositivo"
+msgid "landing.highlightSyncBody"
+msgstr "Progressi e libreria su tutti i dispositivi."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "Funziona offline"
+msgid "landing.highlightSyncTitle"
+msgstr "Sincronizzazione facoltativa"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "Anteprima solo su invito"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "Impossibile aprire la libreria per accedere."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "Apertura dell’accesso…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "Privato: la lettura non richiede account"
+msgid "landing.or"
+msgstr "o"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "Leggi manga, fumetti e webtoons. La tua libreria rimane su questo dispositivo a meno che tu non scelga di sincronizzarla."
+msgstr "Un lettore calmo e local-first per manga, fumetti e webtoon. Accedi per sincronizzare o inizia semplicemente a leggere."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Riprova"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "Accesso effettuato. Apertura di MangaVerse…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "Accedi"
@@ -12407,6 +12446,11 @@ msgstr "Utilizza un’e-mail diversa"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "Controlla la tua e-mail"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "Codice monouso"
 
@@ -12414,6 +12458,16 @@ msgstr "Codice monouso"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.email"
 msgstr "E-mail"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Inviami un codice via e-mail"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailHint"
+msgstr "Solo su invito: usa l’indirizzo a cui è arrivato l’invito."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12427,6 +12481,11 @@ msgstr "Sono state richieste troppe email di accesso. Attendi fino a un’ora e 
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "tu@esempio.it"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailRequired"
 msgstr "Inserisci il tuo indirizzo email."
 
@@ -12437,13 +12496,19 @@ msgstr "Quel codice non è valido o è scaduto. Richiedi un nuovo codice."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "Scade tra 10 minuti."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "Accesso non riuscito (HTTP {status})."
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "Inserisci il codice di 6 cifre dall’e-mail. Scade tra 10 minuti. La tua libreria rimane locale finché non scegli cosa caricare."
+msgid "signin.gateIntro"
+msgstr "Inserisci l’e-mail del tuo invito e ti invieremo un codice di 6 cifre. La sincronizzazione è solo su invito e non c’è registrazione pubblica."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12486,6 +12551,12 @@ msgstr "Invio…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "Se quell’e-mail ha un account, un codice monouso è in arrivo a {email}."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.title"
+msgstr "Accedi per sincronizzare"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -13365,6 +13436,7 @@ msgid "sync.last"
 msgstr "Ultima sincronizzazione"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "Impossibile caricare lo stato di sincronizzazione. Riprova."
@@ -13387,6 +13459,8 @@ msgid "sync.never"
 msgstr "Mai"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "La sincronizzazione non è configurata in questa build. MangaVerse funziona completamente offline e senza account."
@@ -13464,8 +13538,8 @@ msgstr "Caricare la libreria di questo dispositivo?"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "Carica su {email}"
+msgid "sync.preview.uploadLibrary"
+msgstr "Carica libreria"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13500,6 +13574,7 @@ msgstr "Rimuovere i dati locali?"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "Riprova"

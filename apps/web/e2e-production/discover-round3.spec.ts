@@ -431,7 +431,9 @@ for (const engine of ENGINES) {
           .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
           .toBe('/discover');
         await expect(page).toHaveURL(/\/\?signIn=true/);
-        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+        ).toBeVisible({
           timeout: 20_000,
         });
         await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
@@ -535,7 +537,9 @@ for (const engine of ENGINES) {
         await page.goto('/settings/app');
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).toBe('/');
-        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+        ).toBeVisible({
           timeout: 20_000,
         });
         await page.waitForTimeout(1_000);

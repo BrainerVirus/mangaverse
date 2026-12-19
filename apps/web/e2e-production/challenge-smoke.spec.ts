@@ -124,12 +124,11 @@ async function failGateway(page: Page): Promise<void> {
 async function signIn(page: Page): Promise<void> {
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: /^Upload to / }).click();
+  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 

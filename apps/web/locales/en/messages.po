@@ -6485,46 +6485,85 @@ msgstr "Back to welcome"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "Continue without an account"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "Your manga shelf, everywhere you read."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "Your shelf lives on your device and works offline."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "Local-first"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "No ads, no tracking, sources you choose."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "Private"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "MangaVerse highlights"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "Local-first — your library stays on this device"
+msgid "landing.highlightSyncBody"
+msgstr "Progress and library across devices."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "Works offline"
+msgid "landing.highlightSyncTitle"
+msgstr "Optional sync"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "Invite-only preview"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "Couldn’t open your library to sign in."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "Opening sign-in…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "Private — reading needs no account"
+msgid "landing.or"
+msgstr "or"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it."
+msgstr "A calm, local-first reader for manga, comics and webtoons. Sign in to sync, or just start reading."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Try again"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "Signed in. Opening MangaVerse…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "Sign in"
@@ -12407,6 +12446,11 @@ msgstr "Use a different email"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "Check your email"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "One-time code"
 
@@ -12414,6 +12458,16 @@ msgstr "One-time code"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.email"
 msgstr "Email"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Email me a code"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailHint"
+msgstr "Invite-only: use the address your invite went to."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12427,6 +12481,11 @@ msgstr "Too many sign-in emails were requested. Wait up to an hour and try again
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "you@example.com"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailRequired"
 msgstr "Enter your email address."
 
@@ -12437,13 +12496,19 @@ msgstr "That code is not valid or has expired. Request a new code."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "It expires in 10 minutes."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "Sign-in failed (HTTP {status})."
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "Enter the 6-digit code from the email. It expires in 10 minutes. Your library stays local until you choose what to upload."
+msgid "signin.gateIntro"
+msgstr "Enter your invite email and we’ll send a 6-digit code. Sync is invite-only, and there is no public sign-up."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12486,6 +12551,12 @@ msgstr "Sending…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "If that email has an account, a one-time code is on its way to {email}."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.title"
+msgstr "Sign in to sync"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -13365,6 +13436,7 @@ msgid "sync.last"
 msgstr "Last synced"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "Could not load sync status. Try again."
@@ -13387,6 +13459,8 @@ msgid "sync.never"
 msgstr "Never"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "Sync isn’t configured in this build. MangaVerse works fully offline and without an account."
@@ -13464,8 +13538,8 @@ msgstr "Upload this device’s library?"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "Upload to {email}"
+msgid "sync.preview.uploadLibrary"
+msgstr "Upload library"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13500,6 +13574,7 @@ msgstr "Remove local data?"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "Retry"

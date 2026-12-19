@@ -36,18 +36,15 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@app/design-system', () => ({
   AmbientBackdrop: () => null,
+  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: { children: ReactNode }) => (
     <button {...props}>{children}</button>
   ),
-  PageContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  PageHeader: ({ title, description }: { title: string; description?: string }) => (
-    <header>
-      <h1>{title}</h1>
-      <p>{description}</p>
-    </header>
-  ),
+  Card: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Skeleton: () => null,
+  notify: {},
   buttonSizes: { lg: '', default: '' },
-  buttonVariants: { default: '', outline: '', ghost: '' },
+  buttonVariants: { default: '', outline: '', ghost: '', secondary: '' },
   cn: (...args: unknown[]) => args.filter(Boolean).join(' '),
 }));
 
@@ -55,6 +52,10 @@ vi.mock('../../../providers/local-db-provider.js', () => ({
   useLocalDb: () => ({}),
   useLocalDbStatus: () => 'ready',
   useLocalDbRetry: () => () => {},
+}));
+
+vi.mock('../../../features/sync/config.js', () => ({
+  readSyncConfig: () => null,
 }));
 
 vi.mock('@app/design-system/motion', async (importOriginal) => {
@@ -86,8 +87,8 @@ describe('LandingPage rise', () => {
 
   it('Given motion allowed at mount, When the preference later turns reduced on and off, Then the rise runs once', () => {
     const { rerender } = render(<LandingPage />);
-    // Three rising blocks now: the texture band, the hero header, and the actions.
-    expect(motionState.rises).toEqual([{ targets: 3, reducedMotion: false }]);
+    // Two rising blocks now: the header and the hero/card grid.
+    expect(motionState.rises).toEqual([{ targets: 2, reducedMotion: false }]);
 
     motionState.reduced = true;
     rerender(<LandingPage />);
@@ -100,7 +101,7 @@ describe('LandingPage rise', () => {
   it('Given reduced motion at mount, Then the rise lands reduced at once and never replays when it turns off', () => {
     motionState.reduced = true;
     const { rerender } = render(<LandingPage />);
-    expect(motionState.rises).toEqual([{ targets: 3, reducedMotion: true }]);
+    expect(motionState.rises).toEqual([{ targets: 2, reducedMotion: true }]);
 
     motionState.reduced = false;
     rerender(<LandingPage />);

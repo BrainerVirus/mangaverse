@@ -126,8 +126,8 @@ async function requestCode(email = 'reader@example.test') {
 
 async function verifyCode(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByLabelText('One-time code'));
+  // Pasting a full code commits it: the single-flight form submits on value commit.
   await user.paste('123456');
-  await user.click(screen.getByRole('button', { name: 'Verify code' }));
 }
 
 beforeEach(() => {
@@ -250,7 +250,7 @@ describe('SyncSettingsSection sign-in flow', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAccessibleName(/Upload this device’s library/);
-    fireEvent.click(screen.getByRole('button', { name: /Upload to reader@example.test/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload library' }));
 
     await waitFor(() =>
       expect(mocks.completeSignIn).toHaveBeenCalledWith(DB, CONFIG, PENDING, 'upload'),
