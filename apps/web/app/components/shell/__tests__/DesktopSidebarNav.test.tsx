@@ -114,7 +114,7 @@ describe('DesktopSidebar nav link classes', () => {
     cleanup();
   });
 
-  it.each(['/backup', '/storage', '/theme', '/onboarding', '/advanced', '/advanced/diagnostics'])(
+  it.each(['/backup', '/storage', '/theme', '/advanced', '/advanced/diagnostics'])(
     'keeps Settings current on the hub-linked route %s',
     async (pathname) => {
       route.pathname = pathname;

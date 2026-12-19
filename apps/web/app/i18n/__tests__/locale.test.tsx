@@ -449,7 +449,7 @@ it('localizes the onboarding language step and switches it in place', async () =
   const noop = vi.fn<() => void>();
   const user = userEvent.setup();
   const client = new QueryClient();
-  const state = { ...getDefaultOnboardingState(), currentStep: 'preferences' as const };
+  const state = { ...getDefaultOnboardingState(), currentStep: 'languages' as const };
   render(
     <QueryClientProvider client={client}>
       <LocaleBridge initial="en" />
@@ -468,7 +468,6 @@ it('localizes the onboarding language step and switches it in place', async () =
         onSkip={noop}
         onBack={noop}
         onNext={noop}
-        onInstallProvider={noop}
         onFinish={noop}
       />
     </QueryClientProvider>,
@@ -478,7 +477,7 @@ it('localizes the onboarding language step and switches it in place', async () =
   await user.click(trigger);
   await user.click(await screen.findByRole('option', { name: 'Spanish' }));
   expect(await screen.findByRole('heading', { name: 'Idioma y contenido' })).toBeVisible();
-  expect(screen.getByText('Permitir contenido explícito')).toBeVisible();
+  expect(screen.getByText('Mostrar contenido para adultos')).toBeVisible();
 });
 
 it('renders the library surface from the Spanish catalog', async () => {

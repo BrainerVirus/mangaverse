@@ -11495,19 +11495,16 @@ msgid "settings.contentLanguagesHelp"
 msgstr "表示するチャプターの翻訳。プロバイダーが上書きでき、検索フィルターはその検索にのみ適用されます。"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScope"
 msgstr "コンテンツ言語の範囲"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeAll"
 msgstr "すべての言語"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentScopeOnly"
 msgstr "選択した言語"
@@ -11675,17 +11672,6 @@ msgid "settings.nav.migrationHint"
 msgstr "プロバイダー間で作品を移動"
 
 #. js-lingui-explicit-id
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboarding"
-msgstr "セットアップ"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboardingHint"
-msgstr "初回セットアップを再生"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "リーダー"
@@ -11727,11 +11713,6 @@ msgstr "使用量とキャッシュの管理"
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.storageSummary"
 msgstr "{size}、{count, plural, one {# 作品がオフライン} other {# 作品がオフライン}}"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.support"
-msgstr "サポート"
 
 #. js-lingui-explicit-id
 #: app/components/shell/MobileBottomNav.tsx
@@ -11844,13 +11825,41 @@ msgstr " · 使用: {used}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allow"
-msgstr "露骨なコンテンツを許可"
+msgid "setup.addCommunitySource"
+msgstr "コミュニティソースを追加…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: progress.current
+#. placeholder {1}: progress.total
+#. placeholder {2}: labels[currentStep]
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.announce.step"
+msgstr "ステップ {0}/{1}：{2}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allowHelp"
-msgstr "無効にすると、検索とディスカバリーの結果から成人向け作品が除外されます。"
+msgid "setup.appearance.dark"
+msgstr "ダーク"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.light"
+msgstr "ライト"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.system"
+msgstr "システム"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceLead"
+msgstr "テーマを選びましょう。アプリ全体にすぐ反映され、後から設定で変更できます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceTitle"
+msgstr "あなた好みに"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11865,28 +11874,65 @@ msgstr "戻る"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.codes"
-msgstr "言語コードをカンマで区切って入力してください。例: en, ja, es。"
+msgid "setup.classicThemesNote"
+msgstr "Minimal、Sakura などのクラシックテーマは設定 → テーマにあります。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages"
+msgstr "コンテンツの言語"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages.all"
+msgstr "すべての言語"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.allHint"
+msgstr "ソースが提供するすべて"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.only"
+msgstr "これらの言語のみ"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.onlyHint"
+msgstr "最大{maxLanguages}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.content"
-msgstr "コンテンツ"
+msgid "setup.currentTheme"
+msgstr "現在"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.dark"
-msgstr "ダーク外観"
+msgid "setup.currentThemeTile"
+msgstr "現在のテーマ：{currentName}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.darkHelp"
-msgstr "まぶしさを抑えた閲覧のために暗いサーフェスを使用します。"
+msgid "setup.customTheme"
+msgstr "カスタムテーマ"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.direction"
-msgstr "閲覧方向"
+msgid "setup.defaultTheme"
+msgstr "デフォルト"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.edit"
+msgstr "編集"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "{label} を編集"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11895,39 +11941,75 @@ msgstr "セットアップを読み込めませんでした"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.finish"
-msgstr "プロバイダーなしで完了"
+msgid "setup.getStarted"
+msgstr "はじめる"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.firstProvider"
-msgstr "最初のプロバイダーを追加"
+msgid "setup.goDiscover"
+msgstr "発見へ"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.install"
-msgstr "プロバイダーのインストールを開く"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "言語"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageHelp"
-msgstr "検索とプロバイダー結果のローカライズと成人向けコンテンツの表示を調整します。"
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.add"
+msgstr "言語を追加"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.count"
+msgstr "{selectedCount}/{maxLanguages} 選択中"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.empty"
+msgstr "言語を1つ以上選ぶか、すべての言語を選択してください。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.noMatches"
+msgstr "一致する言語がありません"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.placeholder"
+msgstr "言語を追加…"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.remove"
+msgstr "{label} を削除"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.showOptions"
+msgstr "言語を表示"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.unknown"
+msgstr "「{unknown}」は有効な言語コードではありません。リストから選択してください。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageTitle"
+msgid "setup.languageSection"
 msgstr "言語とコンテンツ"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.layout"
-msgstr "ページレイアウト"
+msgid "setup.languagesLead"
+msgstr "アプリの言語と、発見・検索に表示する言語です。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.languagesTitle"
+msgstr "言語"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11951,23 +12033,43 @@ msgstr "スマート見開き"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.auto"
-msgstr "自動（作品ごとに検出）"
+msgid "setup.matureContent"
+msgstr "成人向けコンテンツを表示"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.ltr"
-msgstr "左から右"
+msgid "setup.matureContentHelp"
+msgstr "ソースが18+とマークした作品。初期設定ではオフです。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.rtl"
-msgstr "右から左（漫画）"
+msgid "setup.modeCard.ltr"
+msgstr "ページ送り · 左から右"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.vertical"
-msgstr "縦（ウェブトゥーン）"
+msgid "setup.modeCard.ltrHint"
+msgstr "コミック"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtl"
+msgstr "ページ送り · 右から左"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtlHint"
+msgstr "漫画"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.vertical"
+msgstr "縦スクロール"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.verticalHint"
+msgstr "ウェブトゥーン"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11976,23 +12078,13 @@ msgstr "続ける"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferences"
-msgstr "言語とコンテンツ"
+msgid "setup.openLibrary"
+msgstr "ライブラリを開く"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferred"
-msgstr "優先コンテンツ言語"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preset"
-msgstr "テーマプリセット"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.presets"
-msgstr "テーマプリセット"
+msgid "setup.pageFit"
+msgstr "ページの合わせ方"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
@@ -12008,38 +12100,43 @@ msgstr "セットアップの進捗"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.provider"
-msgstr "プロバイダーをインストール"
+msgid "setup.readingLead"
+msgstr "新しい作品の既定値です。作品ごとにリーダーから変更できます。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.providersHelp"
-msgstr "プロバイダーはカタログ検索とチャプターソースを提供します。今インストールするか、セットアップを完了して後で拡張機能からプロバイダーを追加してください。"
+msgid "setup.readingMode"
+msgstr "読書モード"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reading"
-msgstr "閲覧の既定値"
+msgid "setup.readingSummary.auto"
+msgstr "自動（作品ごとに検出）"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.readingHelp"
-msgstr "既定の方向とページレイアウトを設定します。作品ごとの上書きはリーダーで引き続き利用できます。"
+msgid "setup.readingTitle"
+msgstr "どのように読みますか？"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyLead"
+msgstr "設定内容は次のとおりです。すべて後から設定で変更できます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyTitle"
+msgstr "準備完了"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.resetTheme"
+msgstr "Hanko Pop にリセット"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.retry"
 msgstr "ローカルセットアップデータを読み込めませんでした。しばらくしてからもう一度お試しください。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.review"
-msgstr "インストール前に確認"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reviewHelp"
-msgstr "インストール前にプロバイダーがアクセスできるものを確認します。"
 
 #. Accessible name of a theme preset tile; name is the preset name.
 #. js-lingui-explicit-id
@@ -12048,15 +12145,99 @@ msgid "setup.selectPreset"
 msgstr "{name} テーマを選択"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingWelcomeSurface.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.setup"
-msgstr "セットアップ"
+msgid "setup.skipAction"
+msgstr "スキップ"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skip"
-msgstr "セットアップをスキップ"
+msgid "setup.sourceBuiltIn"
+msgstr "組み込み"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceInstalled"
+msgstr "インストール済み"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceLanguagesUnknown"
+msgstr "言語リスト未宣言"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceReady"
+msgstr "準備完了"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopBody"
+msgstr "コミュニティソースはデスクトップアプリで利用できます。MangaDex はどこでも使えます。ソースは後から拡張機能で管理できます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopTitle"
+msgstr "その他のソースはデスクトップアプリで"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyBody"
+msgstr "そのまま続けて、後から拡張機能でソースを有効化・追加できます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyTitle"
+msgstr "有効なソースがまだありません"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesLead"
+msgstr "ソースは作品の取得元です。MangaVerse には1つ同梱されています。続けるはいつでも使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesNone"
+msgstr "まだ有効なものはありません"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesTitle"
+msgstr "ソース"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceTrustNote"
+msgstr "ソースは第三者のコードを実行します。信頼できるものだけ追加してください。後から拡張機能で管理できます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.appearance"
+msgstr "外観"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.languages"
+msgstr "言語"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.reading"
+msgstr "読書"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.ready"
+msgstr "完了"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.sources"
+msgstr "ソース"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.welcome"
+msgstr "ようこそ"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12065,18 +12246,43 @@ msgstr "セットアップ手順"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.theme"
+msgid "setup.summary"
+msgstr "設定の概要"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.body"
+msgstr "端をタップで進み、中央をタップでコントロールを表示します。矢印キーとスワイプも使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.menu"
+msgstr "メニュー"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.next"
+msgstr "次へ"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.previous"
+msgstr "前へ"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleLtr"
+msgstr "タップゾーン（左から右）。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleRtl"
+msgstr "タップゾーン（右から左）。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.themeLabel"
 msgstr "テーマ"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeHelp"
-msgstr "テーマプリセットと外観を選択します。テーマ設定でさらにカスタマイズできます。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeTitle"
-msgstr "見た目を選択"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingWelcomeSurface.tsx
@@ -12086,8 +12292,8 @@ msgstr "セットアップ"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.welcome"
-msgstr "ようこそ"
+msgid "setup.wizardNav"
+msgstr "ウィザードのナビゲーション"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ShellShortcutsDialog.tsx
@@ -14402,53 +14608,48 @@ msgstr "更新はデスクトップアプリが処理します。ブラウザー
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.content"
-msgstr "言語とコンテンツフィルターを選択します。有効にするとプロバイダーが成人向けコンテンツを表示することがあります。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.contentTitle"
-msgstr "コンテンツの責任"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
 msgid "welcome.highlights"
 msgstr "セットアップのハイライト"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.intro"
-msgstr "漫画、コミック、ウェブトゥーンのための落ち着いたローカルファーストのリーダー。ライブラリはまずこのデバイスに存在します。"
+msgid "welcome.lead"
+msgstr "マンガ・コミック・ウェブトゥーンのためのローカルファーストリーダー。ライブラリはこの端末にあり、アカウント不要です。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.local"
-msgstr "ライブラリ項目、進捗、設定はこのデバイスに残ります。オプションのクラウド同期は後で提供される場合があります。"
+msgid "welcome.offline"
+msgstr "ダウンロードと進捗は端末内に保存されます。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.localTitle"
-msgstr "ローカルファーストのストレージ"
+msgid "welcome.offlineTitle"
+msgstr "オフラインで動作"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safety"
-msgstr "プロバイダーは確認して確定した後にのみインストールされます。"
+msgid "welcome.private"
+msgstr "アカウント不要、追跡なし。同期は任意です。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safetyTitle"
-msgstr "拡張機能の安全性"
+msgid "welcome.privateTitle"
+msgstr "既定でプライベート"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skip"
-msgstr "このセットアップは任意です。後で設定から再開または再生できます。"
+msgid "welcome.skipNote"
+msgstr "いつでもスキップ可能。選んだ内容は設定でいつでも変更できます。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipTitle"
-msgstr "いつでもスキップ"
+msgid "welcome.sources"
+msgstr "MangaDex は組み込み済み。必要になったら他のソースを追加できます。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/WelcomeStep.tsx
+msgid "welcome.sourcesTitle"
+msgstr "選べるソース"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

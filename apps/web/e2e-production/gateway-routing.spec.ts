@@ -280,8 +280,8 @@ async function signIn(page: Page): Promise<void> {
 /** Finishes setup after sign-in; the gate sends a signed-in visitor here first. */
 async function finishOnboarding(page: Page): Promise<void> {
   await page.goto('/onboarding');
-  for (let step = 0; step < 4; step += 1) await clickContinue(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  for (let step = 0; step < 5; step += 1) await clickContinue(page);
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 

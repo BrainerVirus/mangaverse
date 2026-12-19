@@ -95,8 +95,8 @@ must meet the web policy. See the [feature audit and production test coverage](b
 
 - User launches the app for the first time.
 - App explains local-first storage, extension safety, content responsibility, and optional cloud sync later.
-- User chooses theme, reading defaults, language/content preferences, and initial provider installation path.
-- Onboarding is skippable but resumable from settings.
+- User chooses theme, reading defaults, language/content preferences, and initial source setup.
+- Onboarding is skippable; every choice stays editable later in Settings (there is no replay).
 
 ### Install Provider
 

@@ -147,7 +147,7 @@ function LocalizedLandingPage() {
               {/* The form's Send code is the one primary action here; the way out stays
                   reachable as quiet, content-width links instead of two full-width bars. */}
               <div className="flex flex-wrap gap-2">
-                <Link to="/onboarding" className={cn(buttonVariants.outline, buttonSizes.default)}>
+                <Link to="/library" className={cn(buttonVariants.outline, buttonSizes.default)}>
                   {t({ id: 'landing.startLocal', message: `Start reading locally` })}
                 </Link>
                 <Link
@@ -161,7 +161,7 @@ function LocalizedLandingPage() {
             </>
           ) : (
             <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Link to="/onboarding" className={cn(buttonVariants.default, buttonSizes.lg)}>
+              <Link to="/library" className={cn(buttonVariants.default, buttonSizes.lg)}>
                 {t({ id: 'landing.startLocal', message: `Start reading locally` })}
               </Link>
               <Link

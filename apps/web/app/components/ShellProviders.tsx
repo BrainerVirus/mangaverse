@@ -166,14 +166,20 @@ function QuickLookRouteReset() {
   return null;
 }
 
-function ShellLayout({ children }: { readonly children: ReactNode }) {
+function ShellLayout({
+  children,
+  onboarding = false,
+}: {
+  readonly children: ReactNode;
+  readonly onboarding?: boolean;
+}) {
   return (
     <>
       <MotionBoot />
       <KeyboardShortcuts />
       <QuickLookRouteReset />
       <DeferredOverlays />
-      <AppLayout>{children}</AppLayout>
+      <AppLayout onboarding={onboarding}>{children}</AppLayout>
     </>
   );
 }
@@ -194,7 +200,7 @@ function ShellRoutes({
       landing={showWebEntry ? <LandingPage /> : undefined}
       initialCookie={initialOnboardingCookie}
       fallback={
-        <ShellLayout>
+        <ShellLayout onboarding>
           <OnboardingWelcomeSurface />
         </ShellLayout>
       }

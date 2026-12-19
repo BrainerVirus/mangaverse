@@ -16,7 +16,6 @@ describe('SETTINGS_NAV_SECTIONS', () => {
       '/extensions',
       '/backup',
       '/storage',
-      '/onboarding',
       '/advanced',
       '/advanced/theme',
       '/advanced/diagnostics',

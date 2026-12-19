@@ -1,10 +1,12 @@
-import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
+import { createLazyFileRoute, Navigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useStateReducer } from '@app/design-system';
 import {
   OnboardingPage,
   advanceOnboardingStep,
   completeOnboarding,
   fetchOnboardingState,
+  goToOnboardingStep,
   isOnboardingFinished,
   onboardingQueryKeys,
   resolveOnboardingEntryState,
@@ -12,6 +14,7 @@ import {
   saveOnboardingState,
   skipOnboarding,
   type OnboardingState,
+  type OnboardingStepId,
 } from '@/features/onboarding/index.js';
 import {
   fetchAppSettings,
@@ -23,35 +26,44 @@ import {
 } from '@/features/settings';
 import { getDefaultReaderSettings, type AppSettings, type ReaderSettings } from '@app/shared';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
-import { saveThemeSettings, themeQueryKeys } from '@/features/theme';
+import { LocalizedRecipeInstallDialog } from '@/features/extensions';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { useTheme } from '../providers/theme-provider.js';
 import { flushLocalDb } from '../lib/local-db.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
+import { useRecipeInstall } from '../lib/use-recipe-install.js';
+import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
 
 export const Route = createLazyFileRoute('/onboarding')({
   component: OnboardingRoute,
 });
 
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: onboarding-route-controller (ledger mxttceiv-39344620f6bc): the route owns the onboarding row query, settings queries, recipe dialog hook, durable mutations and the render-time Navigate target.
 function OnboardingRoute() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
-  const { settings: themeSettings, setThemeSettings, setThemeSaving } = useTheme();
+  const { settings: themeSettings, setThemeSettings } = useTheme();
+  const isDesktop = hasDesktopBridge();
+  const [leaving, setLeaving] = useStateReducer((_previous: boolean, next: boolean) => next, false);
+  const [finishTarget, setFinishTarget] = useStateReducer(
+    (_previous: '/library' | '/discover' | null, next: '/library' | '/discover' | null) => next,
+    null as '/library' | '/discover' | null,
+  );
+  const [recipeOpen, setRecipeOpen] = useStateReducer(
+    (_previous: boolean, next: boolean) => next,
+    false,
+  );
 
   const onboardingQuery = useQuery({
-    queryKey: onboardingQueryKeys.entry(),
+    queryKey: onboardingQueryKeys.state(),
     queryFn: async () => {
       const state = await fetchOnboardingState(db!);
       return resolveOnboardingEntryState(state);
     },
     enabled: dbStatus === 'ready' && db !== null,
-    // Replay must start from the persisted state, not the cache left by the run
-    // that just finished; a client-side visit used to reopen at the last step.
-    // Only a mount re-reads it: a replay's steps live in this cache alone (see
-    // updateOnboarding), so a focus refetch would restart the replay.
     staleTime: Infinity,
     refetchOnMount: 'always',
   });
@@ -75,6 +87,8 @@ function OnboardingRoute() {
     retry: false,
   });
 
+  const recipe = useRecipeInstall(db, queryClient, () => setRecipeOpen(false));
+
   const persistOnboarding = useMutation({
     mutationFn: async (nextState: Parameters<typeof saveOnboardingState>[1]) => {
       const result = await saveOnboardingState(db!, nextState);
@@ -85,48 +99,27 @@ function OnboardingRoute() {
       // query, and a refetch that reads before the snapshot lands sees the
       // pre-skip row — the gate then bounces a just-finished user back into
       // setup (observed on the WebKit fallback under load). Flushing inside
-      // the mutation, like persistTheme below, makes the refetch durable.
+      // the mutation makes the refetch durable.
       await flushLocalDb();
       return nextState;
     },
     onMutate: async (nextState) => {
       await queryClient.cancelQueries({ queryKey: onboardingQueryKeys.all });
-      const previous = queryClient.getQueryData(onboardingQueryKeys.entry());
-      queryClient.setQueryData(onboardingQueryKeys.entry(), nextState);
+      const previous = queryClient.getQueryData<OnboardingState>(onboardingQueryKeys.state());
+      queryClient.setQueryData(onboardingQueryKeys.state(), nextState);
       return { previous };
     },
     onSuccess: (savedState) => {
-      // The row is durable (flushed above), so the gate's copy is set to it
-      // directly. A refetch here would race the navigation that follows and,
-      // on a shared key, re-run the entry resolver: a skipped replay read back
-      // as step 1 and painted the first-run welcome over /library.
+      // The row is durable (flushed above), so the gate's copy is set to it directly.
       queryClient.setQueryData(onboardingQueryKeys.state(), savedState);
     },
     onError: (_error, _state, context) => {
+      setLeaving(false);
+      setFinishTarget(null);
       if (context?.previous !== undefined) {
-        queryClient.setQueryData(onboardingQueryKeys.entry(), context.previous);
+        queryClient.setQueryData(onboardingQueryKeys.state(), context.previous);
       }
       void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.all });
-    },
-  });
-
-  const persistTheme = useMutation({
-    mutationFn: async (nextTheme: typeof themeSettings) => {
-      setThemeSaving(true);
-      const result = await saveThemeSettings(db!, nextTheme);
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
-      // Durability checkpoint, like the finish path: the settings row only
-      // reaches the snapshot on the coalesced flush, so a reload before it
-      // rehydrates the stale row and reverts the theme.
-      await flushLocalDb();
-    },
-    onSettled: () => {
-      setThemeSaving(false);
-      // The write lands in the theme settings row the bridge caches; without this the
-      // bridge keeps serving the pre-onboarding settings after a reload.
-      void queryClient.invalidateQueries({ queryKey: themeQueryKeys.settings() });
     },
   });
 
@@ -179,11 +172,9 @@ function OnboardingRoute() {
     },
   });
 
-  const isSaving =
-    persistOnboarding.isPending ||
-    persistTheme.isPending ||
-    persistAppSettings.isPending ||
-    persistReaderSettings.isPending;
+  // Only the onboarding row's own save gates the wizard controls; theme edits apply
+  // live through the settings bridge and never disable the page.
+  const isSaving = persistOnboarding.isPending;
 
   const isLoading =
     dbStatus === 'loading' ||
@@ -197,24 +188,12 @@ function OnboardingRoute() {
     appSettingsQuery.isError ||
     readerSettingsQuery.isError;
 
+  const finished = onboardingQuery.data !== undefined && isOnboardingFinished(onboardingQuery.data);
+
   const updateOnboarding = (
     nextState: Parameters<typeof saveOnboardingState>[1],
     onSaved?: () => void,
   ) => {
-    // A replay (the persisted row is finished) only walks the steps: saving
-    // its in-progress step would demote an onboarded profile, so the next
-    // launch would bounce into setup. Its steps stay in the route's cache;
-    // skip, finish and install still persist below.
-    const persisted = queryClient.getQueryData<OnboardingState>(onboardingQueryKeys.state());
-    if (
-      persisted !== undefined &&
-      isOnboardingFinished(persisted) &&
-      !isOnboardingFinished(nextState)
-    ) {
-      queryClient.setQueryData(onboardingQueryKeys.entry(), nextState);
-      onSaved?.();
-      return;
-    }
     // The mutation flushes before settling (see persistOnboarding), so by
     // onSuccess the row is durable and navigation cannot be undone by a
     // stale refetch reading the pre-save snapshot.
@@ -225,66 +204,111 @@ function OnboardingRoute() {
     });
   };
 
-  const finishOnboarding = () => {
+  const finishOnboarding = (target: '/library' | '/discover') => {
     const current = onboardingQuery.data;
     if (current === undefined) {
       return;
     }
-
+    setFinishTarget(target);
+    setLeaving(true);
+    // Redirect happens render-time once the durable write settles (Navigate below).
     updateOnboarding(completeOnboarding(current), () => {
-      void navigate({ to: '/library', replace: true });
+      setLeaving(false);
     });
   };
 
+  // There is no replay: a finished profile visiting /onboarding goes straight to the
+  // library with replace, and a finish/skip goes to the target it chose. While a
+  // leave write is settling the optimistic finished row shows the neutral placeholder
+  // instead of navigating before the flush is durable.
+  if (finished) {
+    if (leaving) {
+      return <div data-onboarding-redirect="" className="min-h-full" />;
+    }
+    return <Navigate to={finishTarget ?? '/library'} replace />;
+  }
+
   return (
-    <OnboardingPage
-      state={onboardingQuery.data}
-      themeSettings={themeSettings}
-      appSettings={appSettingsQuery.data?.settings}
-      readerSettings={readerSettingsQuery.data?.settings}
-      installedSources={installedSourcesQuery.data ?? []}
-      isLoading={isLoading}
-      isError={isError}
-      isSaving={isSaving}
-      onThemeChange={(next) => {
-        setThemeSettings(next);
-        persistTheme.mutate(next);
-      }}
-      onAppSettingsChange={(next) => persistAppSettings.mutate(next)}
-      onReaderSettingsChange={(next) => persistReaderSettings.mutate(next)}
-      onSkip={() => {
-        const current = onboardingQuery.data;
-        if (current === undefined) {
-          return;
-        }
-        updateOnboarding(skipOnboarding(current), () => {
-          void navigate({ to: '/library', replace: true });
-        });
-      }}
-      onBack={() => {
-        const current = onboardingQuery.data;
-        if (current === undefined) {
-          return;
-        }
-        updateOnboarding(retreatOnboardingStep(current));
-      }}
-      onNext={() => {
-        const current = onboardingQuery.data;
-        if (current === undefined) {
-          return;
-        }
-        updateOnboarding(advanceOnboardingStep(current));
-      }}
-      onInstallProvider={() => {
-        const current = onboardingQuery.data;
-        if (current === undefined) {
-          return;
-        }
-        updateOnboarding(completeOnboarding(current), () => {
-          void navigate({ to: '/extensions', search: { install: true } });
-        });
-      }}
-      onFinish={finishOnboarding}
-    />
+    <LocaleScope>
+      <OnboardingPage
+        state={onboardingQuery.data}
+        themeSettings={themeSettings}
+        appSettings={appSettingsQuery.data?.settings}
+        readerSettings={readerSettingsQuery.data?.settings}
+        installedSources={installedSourcesQuery.data ?? []}
+        isLoading={isLoading}
+        isError={isError}
+        isSaving={isSaving}
+        isDesktop={isDesktop}
+        onThemeChange={(next) => {
+          // The theme settings bridge persists the change once; no second write here.
+          setThemeSettings(next);
+        }}
+        onAppSettingsChange={(next) => persistAppSettings.mutate(next)}
+        onReaderSettingsChange={(next) => persistReaderSettings.mutate(next)}
+        onSkip={() => {
+          const current = onboardingQuery.data;
+          if (current === undefined) {
+            return;
+          }
+          setFinishTarget('/library');
+          setLeaving(true);
+          updateOnboarding(skipOnboarding(current), () => {
+            setLeaving(false);
+          });
+        }}
+        onBack={() => {
+          const current = onboardingQuery.data;
+          if (current === undefined) {
+            return;
+          }
+          updateOnboarding(retreatOnboardingStep(current));
+        }}
+        onNext={() => {
+          const current = onboardingQuery.data;
+          if (current === undefined) {
+            return;
+          }
+          updateOnboarding(advanceOnboardingStep(current));
+        }}
+        onAddSource={() => {
+          recipe.reset();
+          setRecipeOpen(true);
+        }}
+        onEditStep={(step: OnboardingStepId) => {
+          const current = onboardingQuery.data;
+          if (current === undefined) {
+            return;
+          }
+          updateOnboarding(goToOnboardingStep(current, step));
+        }}
+        onFinish={finishOnboarding}
+      />
+      {isDesktop ? (
+        <LocalizedRecipeInstallDialog
+          open={recipeOpen}
+          onOpenChange={(open) => {
+            setRecipeOpen(open);
+            if (!open) recipe.reset();
+          }}
+          review={recipe.review}
+          ready={recipe.ready}
+          isLoading={recipe.isLoading}
+          errorMessage={recipe.error}
+          onTrustKey={(key) => {
+            recipe.trustKey(key);
+          }}
+          trustedKey={recipe.trustedKey}
+          onReviewText={recipe.prepareText}
+          onReviewUrl={recipe.prepareUrl}
+          onReviewFile={recipe.prepareFile}
+          onConfirm={recipe.confirm}
+          onCancel={() => {
+            recipe.reset();
+            setRecipeOpen(false);
+          }}
+        />
+      ) : null}
+    </LocaleScope>
   );
 }
