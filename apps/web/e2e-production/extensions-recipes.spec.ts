@@ -1,14 +1,4 @@
 import { expect, type Page } from '@playwright/test';
-import {
-  canonicalDocumentText,
-  recipeDocumentDigest,
-  validateRecipeDocument,
-} from '@app/extensions-sdk';
-import {
-  DESCRIPTOR_SIGNING_DOMAIN,
-  displayPublisherKeyFingerprint,
-  publisherKeyFingerprint,
-} from '@app/extensions/core';
 
 import { test } from './helpers.js';
 
@@ -50,10 +40,62 @@ function recipeDocument(version: string, domains: readonly string[]): string {
   });
 }
 
+// Local mirrors of the SDK canonicalization and signature helpers
+// (packages/extensions-sdk/src/recipe/canonical.ts and
+// packages/extensions/src/core/registry-signatures.ts). Inlined because the
+// production E2E shards run against the built web artifact without package
+// dists; any drift from the SDK fails this install loudly, never silently.
+const DESCRIPTOR_SIGNING_DOMAIN = 'mangaverse.descriptor.v2';
+const PUBLISHER_KEY_FINGERPRINT_DOMAIN = 'mangaverse.publisher-key.v1';
+
+function canonicalText(value: unknown): string {
+  const sorted = (entry: unknown): unknown => {
+    if (Array.isArray(entry)) return entry.map(sorted);
+    if (entry === null || typeof entry !== 'object') return entry;
+    return Object.fromEntries(
+      Object.entries(entry)
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .map(([key, item]) => [key, sorted(item)]),
+    );
+  };
+  return JSON.stringify(sorted(value));
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function publisherFingerprint(key: {
+  readonly algorithm: string;
+  readonly keyId: string;
+  readonly publicKey: string;
+  readonly publisherId: string;
+}): Promise<string> {
+  const text = `${PUBLISHER_KEY_FINGERPRINT_DOMAIN}\n${canonicalText({
+    algorithm: key.algorithm,
+    keyId: key.keyId,
+    publicKey: key.publicKey,
+    publisherId: key.publisherId,
+  })}`;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Buffer.from(digest).toString('base64url');
+}
+
+function displayFingerprint(fingerprint: string): string {
+  const display = Buffer.from(fingerprint, 'base64url').subarray(0, 16).toString('base64url');
+  return (display.match(/.{1,4}/g) ?? []).join(' ');
+}
+
 async function signedBundle(url: string, document: string) {
-  const parsed = validateRecipeDocument(JSON.parse(document));
-  if (!parsed.ok) throw new Error(parsed.error.message);
-  const recipe = parsed.value;
+  const recipe = JSON.parse(document) as {
+    readonly id: string;
+    readonly version: string;
+    readonly domains: readonly string[];
+    readonly capabilities: readonly string[];
+    readonly languages: readonly string[];
+    readonly contentFlags: Record<string, boolean>;
+  };
   const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
     'sign',
     'verify',
@@ -65,8 +107,6 @@ async function signedBundle(url: string, document: string) {
     status: 'active',
     publicKey: Buffer.from(await crypto.subtle.exportKey('raw', publicKey)).toString('base64url'),
   } as const;
-  const fingerprint = await publisherKeyFingerprint(key);
-  if (!fingerprint.ok) throw new Error(fingerprint.error.message);
   const descriptor = {
     formatVersion: 2,
     descriptorType: 'recipe',
@@ -76,7 +116,7 @@ async function signedBundle(url: string, document: string) {
     providerId: recipe.id,
     version: recipe.version,
     revision: 1,
-    digest: await recipeDocumentDigest(recipe),
+    digest: await sha256Hex(canonicalText(recipe)),
     artifactLocator: url,
     validFrom: '2020-01-01T00:00:00.000Z',
     validUntil: '2099-01-01T00:00:00.000Z',
@@ -86,15 +126,15 @@ async function signedBundle(url: string, document: string) {
     languages: recipe.languages,
     contentFlags: recipe.contentFlags,
   };
-  const payload = `${DESCRIPTOR_SIGNING_DOMAIN}\n${canonicalDocumentText(descriptor)}`;
+  const payload = `${DESCRIPTOR_SIGNING_DOMAIN}\n${canonicalText(descriptor)}`;
   const signature = Buffer.from(
     await crypto.subtle.sign('Ed25519', privateKey, new TextEncoder().encode(payload)),
   ).toString('base64url');
   return {
-    fp: displayPublisherKeyFingerprint(fingerprint.value),
+    fp: displayFingerprint(await publisherFingerprint(key)),
     body: JSON.stringify({
       descriptor: { ...descriptor, signature },
-      recipe: JSON.parse(document),
+      recipe,
       publisherKeys: [key],
     }),
   };
