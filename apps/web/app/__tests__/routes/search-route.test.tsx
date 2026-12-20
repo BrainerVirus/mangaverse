@@ -328,27 +328,34 @@ describe('/search route', () => {
 
   it('Given rapid typing, Then only the settled term reaches provider search', async () => {
     mocks.fetchProviderSearchIdentities.mockResolvedValue([]);
+    // Fake timers make the pre-elapse assertion deterministic: a real 250ms
+    // timer can fire during a CPU stall before the assertion runs.
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        setQuery('b');
+        setQuery('be');
+        setQuery('ber');
+      });
 
-    await act(async () => {
-      setQuery('b');
-      setQuery('be');
-      setQuery('ber');
-    });
+      // The debounce has not elapsed: no intermediate provider query started.
+      expect(mocks.fetchProviderSearchIdentities).not.toHaveBeenCalled();
 
-    // The debounce has not elapsed: no intermediate provider query started.
-    expect(mocks.fetchProviderSearchIdentities).not.toHaveBeenCalled();
-
-    await vi.waitFor(() =>
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(250);
+      });
       expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalledWith(
         expect.anything(),
         'fixture',
         'ber',
         expect.anything(),
         false,
-      ),
-    );
-    const terms = mocks.fetchProviderSearchIdentities.mock.calls.map((call) => call[2]);
-    expect(terms).toEqual(['ber']);
+      );
+      const terms = mocks.fetchProviderSearchIdentities.mock.calls.map((call) => call[2]);
+      expect(terms).toEqual(['ber']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Given a filter, When it changes, Then the URL carries it with the query', async () => {
