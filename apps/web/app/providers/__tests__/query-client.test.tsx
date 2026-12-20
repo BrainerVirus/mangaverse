@@ -36,6 +36,35 @@ beforeEach(() => {
   mocks.onSaveEnd.mockReset();
 });
 
+describe('query retry defaults', () => {
+  it('never retries a rate-limited query, including gateway quota and budget refusals', async () => {
+    const rateLimited = {
+      code: 'platform.gateway-refused',
+      message: 'Your shared gateway allowance is used up. Try again in 15s.',
+      details: {
+        status: 429,
+        gatewayError: 'rate_limited',
+        source: 'gateway_quota',
+        scope: 'user_rate',
+        retryAfterSeconds: 15,
+      },
+    };
+    const queryFn = vi.fn<() => Promise<never>>(async () => {
+      throw rateLimited;
+    });
+
+    await expect(
+      queryClient.fetchQuery({
+        queryKey: ['rate-limited-default'],
+        queryFn,
+        retryDelay: 0,
+      }),
+    ).rejects.toBe(rateLimited);
+
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('query error feedback', () => {
   it('reports a failed query with its key head as the source', async () => {
     const error = { code: 'provider.down', message: 'boom' };

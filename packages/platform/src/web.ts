@@ -236,9 +236,99 @@ const GATEWAY_REFUSAL_ERRORS = new Set<string>([
   'not_invited',
 ]);
 
-function gatewayRefusalMessage(error: string): string {
+interface GatewayRefusalFields {
+  readonly source?: string;
+  readonly scope?: string;
+  readonly host?: string;
+  readonly endpoint?: string;
+  readonly retryAfterMs?: number;
+  readonly retryAfterSeconds?: number;
+}
+
+function boundedField(value: unknown, maxLength: number, allowSlash: boolean): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > maxLength) return undefined;
+  // Diagnostics only: an endpoint or host never carries credentials or schemes.
+  const forbidden = allowSlash ? /[\s@]/ : /[\s/@:]/;
+  if (forbidden.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+function nonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+/** `Retry-After` as delta seconds or an HTTP date, in milliseconds, or undefined. */
+function retryAfterHeaderMs(headers: Headers | undefined, nowMs = Date.now()): number | undefined {
+  const raw = headers?.get('retry-after')?.trim();
+  if (raw === undefined || raw.length === 0) return undefined;
+  if (/^\d+$/.test(raw)) return Number(raw) * 1000;
+  const dateMs = Date.parse(raw);
+  if (Number.isNaN(dateMs)) return undefined;
+  return Math.max(0, dateMs - nowMs);
+}
+
+function refusalFieldsFrom(
+  parsed: Readonly<Record<string, unknown>>,
+  headers: Headers | undefined,
+): GatewayRefusalFields {
+  const source = boundedField(parsed.source, 64, false);
+  const scope = boundedField(parsed.scope, 64, false);
+  const host = boundedField(parsed.host, 253, false);
+  const endpoint = boundedField(parsed.endpoint, 128, true);
+  const bodyMs = nonNegativeNumber(parsed.retryAfterMs);
+  const bodySeconds = nonNegativeNumber(parsed.retryAfterSeconds);
+  const headerMs = retryAfterHeaderMs(headers);
+  const candidates = [
+    ...(bodyMs !== undefined ? [bodyMs] : []),
+    ...(bodySeconds !== undefined ? [bodySeconds * 1000] : []),
+    ...(headerMs !== undefined ? [headerMs] : []),
+  ];
+  // Honor the longest horizon the response named; never resume earlier.
+  const retryAfterMs = candidates.length > 0 ? Math.round(Math.max(...candidates)) : undefined;
+  // Seconds follow the honored horizon so the copy and details never disagree.
+  const retryAfterSeconds =
+    retryAfterMs !== undefined
+      ? Math.ceil(retryAfterMs / 1000)
+      : bodySeconds !== undefined
+        ? bodySeconds
+        : undefined;
+  return {
+    ...(source !== undefined ? { source } : {}),
+    ...(scope !== undefined ? { scope } : {}),
+    ...(host !== undefined ? { host } : {}),
+    ...(endpoint !== undefined ? { endpoint } : {}),
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+  };
+}
+
+function isSharedGatewayScope(scope: string | undefined): boolean {
+  return (
+    scope === 'host_rate' ||
+    scope === 'endpoint_parked' ||
+    scope === 'upstream' ||
+    scope === 'budget'
+  );
+}
+
+function gatewayRefusalMessage(error: string, fields: GatewayRefusalFields = {}): string {
   if (error === 'rate_limited' || error === 'budget_reached') {
-    return 'The shared gateway is busy or at its limit. Try again later.';
+    const seconds = fields.retryAfterSeconds;
+    const wait = seconds !== undefined ? `Try again in ${seconds}s.` : 'Try again later.';
+    if (fields.source === 'upstream_mangadex') {
+      return `MangaDex is limiting requests. ${wait}`;
+    }
+    if (isSharedGatewayScope(fields.scope) || error === 'budget_reached') {
+      return seconds !== undefined
+        ? `The shared gateway is at its limit right now. ${wait}`
+        : 'The shared gateway is busy or at its limit. Try again later.';
+    }
+    if (fields.scope === 'user_rate' || fields.scope === 'user_daily') {
+      return `Your shared gateway allowance is used up. ${wait}`;
+    }
+    return `The shared gateway is busy or at its limit. ${wait}`;
   }
   if (
     error === 'gateway_unavailable' ||
@@ -255,6 +345,7 @@ function gatewayRefusalMessage(error: string): string {
 async function gatewayRefusalFromResponse(
   status: number,
   bodyText: string,
+  headers?: Headers,
 ): Promise<AppError | undefined> {
   if (status < 400) return undefined;
   const parsed = await Promise.resolve()
@@ -263,9 +354,11 @@ async function gatewayRefusalFromResponse(
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
   const error = (parsed as { readonly error?: unknown }).error;
   if (typeof error !== 'string' || !GATEWAY_REFUSAL_ERRORS.has(error)) return undefined;
-  return platformGatewayRefused(gatewayRefusalMessage(error), {
+  const fields = refusalFieldsFrom(parsed as Readonly<Record<string, unknown>>, headers);
+  return platformGatewayRefused(gatewayRefusalMessage(error, fields), {
     status,
     gatewayError: error,
+    ...fields,
   });
 }
 
@@ -435,7 +528,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         if (attempt.kind === 'expired') return err(gatewaySessionExpired());
         const response = attempt.response;
         const bodyText = await response.text();
-        const refusal = await gatewayRefusalFromResponse(response.status, bodyText);
+        const refusal = await gatewayRefusalFromResponse(
+          response.status,
+          bodyText,
+          response.headers,
+        );
         if (refusal !== undefined) return err(refusal);
         const headers: Record<string, string> = {};
         response.headers.forEach((value, name) => {
@@ -471,7 +568,11 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         const response = attempt.response;
         if (!response.ok) {
           const bodyText = await response.text();
-          const refusal = await gatewayRefusalFromResponse(response.status, bodyText);
+          const refusal = await gatewayRefusalFromResponse(
+            response.status,
+            bodyText,
+            response.headers,
+          );
           if (refusal !== undefined) return err(refusal);
           return ok(undefined);
         }
@@ -795,6 +896,8 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         if (gateway?.config.preferGateway === true) {
           // Gateway-first is authoritative: a refusal or outage never falls
           // through to a direct browser fetch that would evade owner policy.
+          // Image bytes stay direct-first unless `preferGateway` is set: routing
+          // 80-112 covers through the shared gateway would exhaust its limits.
           const access = await gatewayAccess(gateway);
           if (access === undefined) {
             return err(
@@ -928,18 +1031,23 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         const gateway = gatewayConfigFor(input.providerId);
-        if (gateway !== undefined) {
-          if (gateway.config.preferGateway === true) {
-            const access = await gatewayAccess(gateway);
-            if (access === undefined) {
-              return err(
-                platformGatewayRefused('Sign in to use this source.', {
-                  gatewayError: 'signed_out',
-                }),
-              );
-            }
-            return providerRequestThroughGateway(input, access);
+        const gatewayFirstApi =
+          gateway !== undefined &&
+          (gateway.config.preferGateway === true || gateway.config.preferGatewayApi === true);
+        if (gateway !== undefined && gatewayFirstApi) {
+          // MangaDex's edge refuses non-localhost browser origins, so the direct
+          // JSON attempt can never succeed on web; skip it to halve upstream API
+          // hits. A signed-out session or gateway refusal remains terminal and
+          // never falls back to direct.
+          const access = await gatewayAccess(gateway);
+          if (access === undefined) {
+            return err(
+              platformGatewayRefused('Sign in to use this source.', {
+                gatewayError: 'signed_out',
+              }),
+            );
           }
+          return providerRequestThroughGateway(input, access);
         }
 
         const fetchImpl =

@@ -3422,6 +3422,45 @@ msgstr "보안 연결 실패"
 msgid "error.phrase.unknown"
 msgstr "소스가 응답하지 않음"
 
+#. Gateway per-account allowance; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccount"
+msgstr "공유 게이트웨이 할당량을 모두 사용했습니다. {seconds}초 후에 다시 시도하세요."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccountWait"
+msgstr "공유 게이트웨이 할당량을 모두 사용했습니다. 잠시 후에 다시 시도하세요."
+
+#. Shared gateway host/budget limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayShared"
+msgstr "공유 게이트웨이가 지금 한도에 도달했습니다. {seconds}초 후에 다시 시도하세요."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewaySharedWait"
+msgstr "공유 게이트웨이가 지금 한도에 도달했습니다. 잠시 후에 다시 시도하세요."
+
+#. Unattributed rate limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.source"
+msgstr "요청이 제한되고 있습니다. {seconds}초 후에 다시 시도하세요."
+
+#. Upstream MangaDex rate limit/park; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstream"
+msgstr "MangaDex가 요청을 제한하고 있습니다. {seconds}초 후에 다시 시도하세요."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstreamWait"
+msgstr "MangaDex가 요청을 제한하고 있습니다. 잠시 후에 다시 시도하세요."
+
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.summary.cause"

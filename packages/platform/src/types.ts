@@ -161,10 +161,21 @@ export interface WebGatewayConfig {
    */
   readonly getAccessToken: () => string | undefined | Promise<string | undefined>;
   /**
-   * Skip the direct attempt and use the gateway first. Defaults to false: local
-   * data, then direct where CORS allows, then the gateway.
+   * Skip the direct attempt and use the gateway first for every provider transport,
+   * including image bytes. Defaults to false: local data, then direct where CORS
+   * allows, then the gateway.
    */
   readonly preferGateway?: boolean;
+  /**
+   * Skip the direct attempt for provider JSON API requests only (`providerNetwork.request`).
+   * Image byte fetches (`network.fetchBytes`: covers and pages) stay direct-first with the
+   * gateway as fallback, because routing a cold Discover's 80-112 covers through the shared
+   * gateway would consume its per-account/host rate limits faster. MangaDex does not allow
+   * CORS API calls from other websites, so the web build sets this true: the direct API
+   * attempt could never succeed and doubled MangaDex upstream hits. A gateway refusal or
+   * signed-out session is still terminal and never retried direct.
+   */
+  readonly preferGatewayApi?: boolean;
 }
 
 export interface PlatformProviderStoreResult {

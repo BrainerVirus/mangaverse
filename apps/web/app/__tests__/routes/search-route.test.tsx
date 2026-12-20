@@ -326,6 +326,31 @@ describe('/search route', () => {
     expect(mocks.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ replace: false }));
   });
 
+  it('Given rapid typing, Then only the settled term reaches provider search', async () => {
+    mocks.fetchProviderSearchIdentities.mockResolvedValue([]);
+
+    await act(async () => {
+      setQuery('b');
+      setQuery('be');
+      setQuery('ber');
+    });
+
+    // The debounce has not elapsed: no intermediate provider query started.
+    expect(mocks.fetchProviderSearchIdentities).not.toHaveBeenCalled();
+
+    await vi.waitFor(() =>
+      expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalledWith(
+        expect.anything(),
+        'fixture',
+        'ber',
+        expect.anything(),
+        false,
+      ),
+    );
+    const terms = mocks.fetchProviderSearchIdentities.mock.calls.map((call) => call[2]);
+    expect(terms).toEqual(['ber']);
+  });
+
   it('Given a filter, When it changes, Then the URL carries it with the query', async () => {
     await act(async () => setQuery('berserk'));
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
@@ -365,8 +390,8 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
 
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
-    // textContent joins adjacent nodes, so match the phrase without a word boundary.
-    expect(container.textContent?.match(/1 result(?!s)/g)).toHaveLength(1);
+    // The provider debounce settles before the count is final.
+    await vi.waitFor(() => expect(container.textContent?.match(/1 result(?!s)/g)).toHaveLength(1));
   });
 
   it('Given a provider failure, Then the notice sits above the filters and the results', async () => {
@@ -399,6 +424,7 @@ describe('/search route', () => {
 
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
     await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching providers…'));
+    await vi.waitFor(() => expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalled());
     expect(container.textContent).not.toContain('No matches for');
 
     await act(async () => {
@@ -487,6 +513,7 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
 
     await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching providers…'));
+    await vi.waitFor(() => expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalled());
     expect(container.textContent).not.toContain('No matches for');
     expect(container.textContent).not.toContain('Provider search unavailable');
 
@@ -584,6 +611,7 @@ describe('/search route', () => {
 
     await act(async () => setQuery('berserk'));
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
+    await vi.waitFor(() => expect(mocks.fetchProviderSearchIdentities).toHaveBeenCalled());
 
     await act(async () => setQuery(''));
 

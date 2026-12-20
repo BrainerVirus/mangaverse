@@ -3422,6 +3422,45 @@ msgstr "la conexión segura falló"
 msgid "error.phrase.unknown"
 msgstr "la fuente no respondió"
 
+#. Gateway per-account allowance; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccount"
+msgstr "Se agotó tu cuota del gateway compartido. Vuelve a intentarlo en {seconds} s."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccountWait"
+msgstr "Se agotó tu cuota del gateway compartido. Espera un momento y vuelve a intentarlo."
+
+#. Shared gateway host/budget limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayShared"
+msgstr "El gateway compartido alcanzó su límite en este momento. Vuelve a intentarlo en {seconds} s."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewaySharedWait"
+msgstr "El gateway compartido alcanzó su límite en este momento. Espera un momento y vuelve a intentarlo."
+
+#. Unattributed rate limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.source"
+msgstr "Se están limitando las solicitudes. Vuelve a intentarlo en {seconds} s."
+
+#. Upstream MangaDex rate limit/park; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstream"
+msgstr "MangaDex está limitando las solicitudes. Vuelve a intentarlo en {seconds} s."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstreamWait"
+msgstr "MangaDex está limitando las solicitudes. Espera un momento y vuelve a intentarlo."
+
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.summary.cause"

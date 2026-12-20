@@ -35,6 +35,7 @@ import {
   type MangaIdentity,
 } from '@app/shared';
 import { copyText } from '../lib/copy-details.js';
+import { useDebouncedSearchQuery } from '../lib/search-query-debounce.js';
 import { describeProviderFailure, type ProviderFailure } from '../lib/provider-failure.js';
 import {
   parseSearchRouteSearch,
@@ -456,10 +457,13 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
   // Default to surfacing failures until the stored preference loads.
   const showProviderErrors = appSettingsQuery.data?.settings.showProviderErrors ?? true;
   const appContentSelection = appContentSelectionOf(appSettingsQuery.data?.settings);
-  // The input stays immediate. Local reads and provider calls follow the
-  // deferred value, so a fast typist issues one query per pause instead of one
-  // per keystroke.
+  // The input stays immediate. Local reads follow the deferred value, and
+  // provider calls follow a trailing debounce so a burst of keystrokes issues
+  // one query for the settled term instead of one per deferred value.
   const deferredQuery = useDeferredValue(viewState.query);
+  const { committedQuery, scheduleQuery, flushQuery } = useDebouncedSearchQuery(
+    initialViewState.query,
+  );
   const providerReady = dbReady && appSettingsQuery.isSuccess && providerEnabled;
 
   const providersQuery = useQuery({
@@ -500,7 +504,7 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     db,
     providers: activeProviders,
     queryClient,
-    deferredQuery,
+    deferredQuery: committedQuery,
     typedTerm: viewState.query.trim(),
     explicitContent,
     providerReady,
@@ -544,10 +548,18 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     explicitContent,
   });
 
-  const handleViewStateChange = (next: SearchViewState) => {
+  const handleViewStateChange = (
+    next: SearchViewState,
+    options: { readonly immediateQuery?: boolean } = {},
+  ) => {
     setViewState(next);
     // Replace keeps one history entry, so Back from a title reopens these
     // results; `resetScroll: false` keeps typing from jumping the list.
+    if (options.immediateQuery === true) {
+      flushQuery(next.query);
+    } else {
+      scheduleQuery(next.query);
+    }
     void navigate({
       search: searchRouteSearchFromViewState(next),
       replace: true,
@@ -595,10 +607,13 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     deleteSearchEntry({ db, id, refresh: refreshSavedSearches });
 
   const handleApplySavedSearch = (entry: SavedSearchEntry) => {
-    handleViewStateChange({
-      query: entry.query,
-      filters: parseSearchFilters(entry.filter),
-    });
+    handleViewStateChange(
+      {
+        query: entry.query,
+        filters: parseSearchFilters(entry.filter),
+      },
+      { immediateQuery: true },
+    );
   };
 
   return (

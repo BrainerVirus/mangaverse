@@ -1,4 +1,9 @@
-import { classifyAppError, type AppErrorKind, type NetworkCause } from '@app/shared';
+import {
+  classifyAppError,
+  type AppErrorKind,
+  type NetworkCause,
+  type RateLimitInfo,
+} from '@app/shared';
 import { normalizeProviderError } from '@app/extensions-sdk/errors';
 import { classifiedFailureText, failureDetailsText } from './failure-copy.js';
 
@@ -10,6 +15,10 @@ export interface ProviderFailure {
   readonly kind: AppErrorKind;
   readonly message: string;
   readonly networkCause?: NetworkCause;
+  /** Present for a rate limit: gateway quota versus upstream source, scope and horizon. */
+  readonly rateLimit?: RateLimitInfo;
+  /** Remaining rate-limit wait, when the server named one (for inline rows). */
+  readonly retryAfterMs?: number;
   /** For the explicit desktop DNS trial only. Never displayed or copied. */
   readonly dnsHostname?: string;
   /** The redacted line a Copy details control writes. */
@@ -42,10 +51,13 @@ export function describeProviderFailure(error: unknown, fallbackMessage?: string
   });
   const dnsHostname =
     classified.networkCause === 'dns' ? readDnsHostname(classified.cause) : undefined;
+  const rateLimit = classified.rateLimit;
   return {
     kind: classified.code,
     message: classifiedFailureText(classified),
     ...(classified.networkCause === undefined ? {} : { networkCause: classified.networkCause }),
+    ...(rateLimit === undefined ? {} : { rateLimit }),
+    ...(rateLimit?.retryAfterMs === undefined ? {} : { retryAfterMs: rateLimit.retryAfterMs }),
     ...(dnsHostname === undefined ? {} : { dnsHostname }),
     details: failureDetailsText(classified),
   };

@@ -38,6 +38,14 @@ export function discoverProvidersQueryOptions(db: AppDrizzleDb) {
   });
 }
 
+/**
+ * Preview rails are reused across navigation and Back for minutes, not the
+ * global 30-second default: re-opening Discover must not re-fan-out all
+ * section previews (and their covers) right away.
+ */
+export const DISCOVER_PREVIEW_STALE_MS = 5 * 60 * 1000;
+export const DISCOVER_PREVIEW_GC_MS = 30 * 60 * 1000;
+
 export function discoverPreviewQueryOptions(
   db: AppDrizzleDb,
   providerId: string,
@@ -51,6 +59,10 @@ export function discoverPreviewQueryOptions(
       fetchProviderSectionPreview(db, providerId, sectionId, signal, explicitContent),
     retry: false,
     retryOnMount: false,
+    // Explicit freshness: a return to Discover within the window reuses the
+    // rail instead of refetching every section after the global 30s.
+    staleTime: DISCOVER_PREVIEW_STALE_MS,
+    gcTime: DISCOVER_PREVIEW_GC_MS,
     // A provider's sections are warmed in parallel; their identical failures are
     // one provider-load failure in the log, while each section keeps its Retry.
     meta: { feedback: { surface: 'inline', coalesce: 'discover-preview' }, providerNetwork: true },
@@ -79,6 +91,7 @@ export async function warmDiscover(
   db: AppDrizzleDb,
   search: { readonly provider?: string | undefined; readonly section?: string | undefined },
   signal?: AbortSignal,
+  options: { readonly preload?: boolean } = {},
 ): Promise<void> {
   if (requiresGatewaySession()) {
     // Fail closed: an overview that cannot be read proves no session, never permission to warm.
@@ -95,7 +108,11 @@ export async function warmDiscover(
     ),
     warmRouteQuery(queryClient, discoverProvidersQueryOptions(db), signal),
   ]);
-  if (search.section !== undefined || signal?.aborted === true) return;
+  // A hover/intent preload warms cheap local reads only: fanning out all section
+  // previews on hover would spend the gateway/provider budget before a click.
+  if (search.section !== undefined || signal?.aborted === true || options.preload === true) {
+    return;
+  }
   const active =
     providers.find((provider) => provider.providerId === search.provider) ?? providers[0];
   if (active === undefined) return;

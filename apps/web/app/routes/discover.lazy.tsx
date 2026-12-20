@@ -124,10 +124,15 @@ function describeSectionFailure(
   i18n: I18n,
 ): DiscoverSectionFailure {
   const failure = describeProviderFailure(error);
-  const retryAfterMs = retryAfterMsOf(error);
+  const retryAfterMs = failure.retryAfterMs ?? retryAfterMsOf(error);
   const seconds = Math.ceil((retryAfterMs ?? 0) / 1000);
+  // A gateway quota or upstream park already has source-aware copy with the
+  // horizon; only a plain provider 429 is described with the provider's name.
+  const gatewayManaged =
+    failure.rateLimit?.source === 'gateway_quota' ||
+    failure.rateLimit?.source === 'upstream_mangadex';
   const message =
-    failure.kind === 'rate-limited' && retryAfterMs !== undefined
+    failure.kind === 'rate-limited' && retryAfterMs !== undefined && !gatewayManaged
       ? i18n._(
           msg({
             id: 'discover.rateLimited',
@@ -566,6 +571,7 @@ function useDiscoverActiveProvider(
   providersData: readonly DiscoverProviderDescriptor[] | undefined,
   searchProvider: string | undefined,
   explicitContent: boolean,
+  isExpandedView: boolean,
 ) {
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
@@ -586,7 +592,9 @@ function useDiscoverActiveProvider(
       explicitContent,
       selectionScopeKey,
     ),
-    enabled: dbReady && activeProviderId !== null && providerEnabled,
+    // An expanded-section deep link renders only the paged grid; hidden preview
+    // queries for every rail must not fire while the expanded view is active.
+    enabled: dbReady && activeProviderId !== null && providerEnabled && !isExpandedView,
   }));
   const sectionQueries = useQueries({ queries: previews });
   const queryClient = useQueryClient();
@@ -677,6 +685,7 @@ function useDiscoverFeed(
     sources.providersQuery.data,
     searchProvider,
     sources.explicitContent,
+    searchSection !== undefined,
   );
 
   const expandedSection = useMemo(

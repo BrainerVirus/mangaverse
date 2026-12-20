@@ -1,6 +1,15 @@
 import { MutationCache, QueryCache, QueryClient, type Mutation } from '@tanstack/react-query';
+import { classifyAppError } from '@app/shared';
 
 import { feedback } from '../lib/app-feedback.js';
+
+/**
+ * One transient retry for a query, never for a rate limit: retrying a 429 (or a
+ * gateway quota/budget refusal) spends the parked budget and deepens the limit.
+ */
+function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  return failureCount < 1 && classifyAppError(error).code !== 'rate-limited';
+}
 
 function mutationSource(mutation: Mutation<unknown, unknown, unknown, unknown>): string {
   const key = mutation.options.mutationKey?.[0];
@@ -56,7 +65,7 @@ export const queryClient: QueryClient = new QueryClient({
     queries: {
       staleTime: 30 * 1000,
       gcTime: 5 * 60 * 1000,
-      retry: 1,
+      retry: shouldRetryQuery,
       refetchOnWindowFocus: false,
       networkMode: 'offlineFirst',
     },

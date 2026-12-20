@@ -463,6 +463,66 @@ describe('/discover route callbacks and branches', () => {
     expect(mocks.settingsFn).toHaveBeenCalled();
   });
 
+  it('Given a deep-linked expanded section, Then only the expanded grid fetches: hidden preview queries stay disabled', async () => {
+    mocks.search = { provider: 'prov-a', section: 'latest' };
+    const previewCalls = vi.fn<() => Promise<unknown>>(async () => ({ results: [] }));
+    mocks.previewFns = { latest: previewCalls, popular: previewCalls };
+    renderRoute();
+
+    await waitFor(() => expect(mocks.sectionPageFn).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(mocks.captured?.expandedSection).toEqual({
+        providerId: 'prov-a',
+        sectionId: 'latest',
+      }),
+    );
+    expect(previewCalls).not.toHaveBeenCalled();
+    expect(mocks.sectionPageFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the gateway quota horizon instead of blaming the source for its own 429', async () => {
+    mocks.previewFns = {
+      latest: async () => {
+        throw Object.assign(new Error('Your shared gateway allowance is used up.'), {
+          code: 'platform.gateway-refused',
+          details: {
+            status: 429,
+            gatewayError: 'rate_limited',
+            source: 'gateway_quota',
+            scope: 'user_rate',
+            retryAfterMs: 20_000,
+            retryAfterSeconds: 20,
+          },
+        });
+      },
+      popular: async () => ({ results: [] }),
+    };
+    renderRoute();
+
+    await waitFor(() => {
+      const data = mocks.captured?.data as {
+        providers: {
+          sections: {
+            status: string;
+            error?: { kind: string; message: string; retryAfterMs?: number };
+          }[];
+        }[];
+      };
+      expect(data.providers[0]?.sections[0]?.error).toEqual(
+        expect.objectContaining({
+          kind: 'rate-limited',
+          message: 'Your shared gateway allowance is used up. Try again in 20s.',
+          retryAfterMs: 20_000,
+        }),
+      );
+    });
+    const erroredData = mocks.captured?.data as
+      | { providers: { sections: { error?: { message?: string } }[] }[] }
+      | undefined;
+    const error = erroredData?.providers[0]?.sections[0]?.error;
+    expect(error?.message).not.toContain('Provider A is limiting');
+  });
+
   it('reports settings failure and section and page failure classifications', async () => {
     mocks.settingsFn.mockRejectedValue(new Error('settings failed'));
     mocks.previewFns = {
