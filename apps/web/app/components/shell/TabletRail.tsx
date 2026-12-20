@@ -69,14 +69,14 @@ function LocalizedTabletRail() {
         data-ink-spine="rail"
         className="relative z-40 hidden h-full w-21 shrink-0 flex-col border-r-(length:--edge-width) border-edge bg-sidebar text-sidebar-foreground tablet:flex desktop:hidden"
       >
-        <div className="flex flex-col items-center gap-1 px-2 pt-3.5">
+        <div className="flex shrink-0 flex-col items-center gap-1 px-2 pt-3.5">
           <div className="grid size-9 place-items-center pb-1">
             <WordmarkSeal />
           </div>
         </div>
         <nav
           aria-label={t({ id: 'nav.main', message: 'Main' })}
-          className="flex flex-1 flex-col px-0.5 py-3"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto px-0.5 py-3"
         >
           <ul ref={containerRef} className="relative flex flex-col gap-1">
             {/* The single current seal (m3): it glides to the active item's box. */}
@@ -132,7 +132,7 @@ function LocalizedTabletRail() {
             })}
           </ul>
         </nav>
-        <div className="flex flex-col items-center gap-1 px-2 pb-3">
+        <div className="flex shrink-0 flex-col items-center gap-1 px-2 pb-3">
           <Tooltip
             content={t({ id: 'nav.expandNavigation', message: 'Expand navigation' })}
             side="right"

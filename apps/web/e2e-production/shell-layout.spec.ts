@@ -1,6 +1,14 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, seedLibrary, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  clickContinue,
+  openCommandPalette,
+  openOnboarding,
+  seedLibrary,
+  signInOnLanding,
+  test,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -96,9 +104,104 @@ for (const width of [320, 390, 768, 1440]) {
 }
 
 test.describe('touch layout', () => {
-  // Mobile emulation is what turns `(pointer: coarse)` on in Chromium; the test
-  // proves the media query below before measuring.
+  // Mobile emulation is what turns `(pointer: coarse)` on in Chromium.
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('Given phone portrait and landscape settings pages, Then only main scrolls and the window keeps the shell fixed', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const viewport of [
+      { width: 393, height: 852 },
+      { width: 852, height: 393 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const path of ['/settings/app', '/settings/reader', '/theme']) {
+        await page.goto(path);
+        await expect(page.locator('main#main-content')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+
+        const geometry = await page.locator('main#main-content').evaluate((main) => {
+          main.scrollTop = main.scrollHeight;
+          window.scrollTo(0, 400);
+          return {
+            docHeight: document.documentElement.scrollHeight,
+            windowScroll: window.scrollY,
+            mainScroll: main.scrollTop,
+            navBottom: document.querySelector('[data-mobile-bottom-nav]')?.getBoundingClientRect()
+              .bottom,
+          };
+        });
+
+        expect(geometry.docHeight, path).toBe(viewport.height);
+        expect(geometry.windowScroll, path).toBe(0);
+        expect(geometry.mainScroll, path).toBeGreaterThan(0);
+        if (viewport.width === 393) expect(geometry.navBottom).toBe(viewport.height);
+        expect(await horizontalOverflow(page)).toEqual({ document: 0, main: 0 });
+      }
+    }
+  });
+
+  test('Given a short landscape viewport, When the command palette opens, Then its panel stays inside the viewport and only its list scrolls', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 852, height: 393 });
+    await page.goto('/library');
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({
+      timeout: 30_000,
+    });
+    const palette = await openCommandPalette(page);
+    await expect(palette).toBeInViewport({ ratio: 1 });
+    const scroll = await palette.getByRole('listbox').evaluate((list) => {
+      list.scrollTop = list.scrollHeight;
+      return list.scrollTop;
+    });
+    expect(scroll).toBeGreaterThan(0);
+  });
+
+  for (const viewport of [
+    { width: 393, height: 852 },
+    { width: 852, height: 393 },
+  ]) {
+    test(`Given the onboarding steps at ${viewport.width}x${viewport.height}, Then the footer stays anchored and only the scroller moves`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await signInOnLanding(page);
+      await openOnboarding(page);
+      await page.setViewportSize(viewport);
+      const progress = page.getByRole('progressbar', { name: 'Onboarding progress' });
+
+      for (let step = 1; step <= 6; step += 1) {
+        await expect(progress).toHaveAttribute('aria-valuenow', String(step));
+        const geometry = await page.evaluate(() => {
+          const main = document.querySelector('main#main-content');
+          const footer = document.querySelector('[data-onboarding-footer]');
+          if (!(main instanceof HTMLElement) || footer === null) return null;
+          main.scrollTop = main.scrollHeight;
+          window.scrollTo(0, 400);
+          return {
+            docHeight: document.documentElement.scrollHeight,
+            windowScroll: window.scrollY,
+            mainScroll: main.scrollTop,
+            footerBottom: Math.round(footer.getBoundingClientRect().bottom),
+          };
+        });
+
+        expect(geometry, `step ${step}`).not.toBeNull();
+        expect(geometry?.docHeight, `step ${step}`).toBe(viewport.height);
+        expect(geometry?.windowScroll, `step ${step}`).toBe(0);
+        expect(geometry?.mainScroll, `step ${step}`).toBeGreaterThan(0);
+        expect(geometry?.footerBottom, `step ${step}`).toBe(viewport.height);
+        expect(await horizontalOverflow(page), `step ${step}`).toEqual({ document: 0, main: 0 });
+
+        if (step < 6) await clickContinue(page);
+      }
+    });
+  }
 
   test('Given a coarse pointer at 390px, Then every primary control is at least 44px', async ({
     page,
