@@ -73,6 +73,21 @@ describe('EventLogSection', () => {
     expect(within(panel).queryByText('Search took too long')).toBeNull();
   });
 
+  it('keeps the kind filter in a horizontal scroll strip so long localized labels never widen the page', () => {
+    renderSection();
+
+    const list = screen.getByRole('tablist', { name: 'Filter events by kind' });
+    expect(list).toHaveClass('w-max', 'min-w-full');
+    const scroller = list.parentElement;
+    expect(scroller).toHaveAttribute('data-slot', 'scroll-tabs-scroller');
+    expect(scroller).toHaveClass('overflow-x-auto', 'scrollbar-none');
+    expect(
+      within(list)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['All', 'Errors', 'Slow calls', 'Reader timing']);
+  });
+
   it('clears the log', () => {
     const { onClear } = renderSection();
 
