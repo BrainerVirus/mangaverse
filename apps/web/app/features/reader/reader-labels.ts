@@ -8,6 +8,7 @@ import {
   READER_FIT_DESCRIPTORS,
   READER_LAYOUT_DESCRIPTORS,
   READER_MODE_DESCRIPTORS,
+  READER_SETTING_DESCRIPTION_DESCRIPTORS,
   READER_SETTING_LABEL_DESCRIPTORS,
 } from '@/features/settings/reader-vocabulary';
 
@@ -288,6 +289,7 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     fitMode: t(READER_SETTING_LABEL_DESCRIPTORS.fitMode),
     stripGap: t(READER_SETTING_LABEL_DESCRIPTORS.verticalGapPx),
     backgroundColor: t(READER_SETTING_LABEL_DESCRIPTORS.backgroundColor),
+    backgroundColorHint: t(READER_SETTING_DESCRIPTION_DESCRIPTORS.backgroundColor),
     readingModes: {
       auto: t(READER_MODE_DESCRIPTORS.auto),
       rtl: t(READER_MODE_DESCRIPTORS.rtl),

@@ -1,6 +1,7 @@
 # Release runbook
 
-How a desktop release is built, published and verified. The first release is **v0.0.1**, an
+How a desktop release is built, published and verified, and how the release tag or a manual promotion deploys
+the production web app. The first release is **v0.0.1**, an
 unsigned early preview published as a GitHub **pre-release**. The decisions behind it live in
 [`overhaul/04-electron-runtime.md`](overhaul/04-electron-runtime.md) (X8) and
 [`overhaul/handoff.md`](overhaul/handoff.md) (Packaging, #215).
@@ -17,7 +18,9 @@ unsigned early preview published as a GitHub **pre-release**. The decisions behi
 
 There is no macOS Intel build, no Windows or Linux ARM build, and no `latest*.yml` update feed.
 Nightly builds, the install scripts and the script-based update path are documented in
-[`nightly.md`](nightly.md).
+[`nightly.md`](nightly.md). The same release tag also deploys the production web app (see
+[Web production deploy](#web-production-deploy)); the desktop and web workflows are independent, so one
+failing does not roll back or alter the other.
 
 The version comes from `apps/desktop/package.json` (electron-builder reads it). The root
 `package.json` is `0.0.0` and is not a release version. A release tag must equal
@@ -46,6 +49,34 @@ read-only token and no secrets).
 
 `.github/workflows/package.yml` is a manual rehearsal of the same packaging (nothing is
 published, artifacts are kept 14 days).
+
+## Web production deploy
+
+The served web app in production (`mangaverse-web`, <https://mangaverse-web.vercel.app>) is deployed by
+`.github/workflows/web-release.yml`, separately from the desktop pipeline. Production never auto-deploys from
+`main`: `vercel.json` sets `git.deploymentEnabled.main = false`, so pushes to `main` create no Production
+deployment while pull request and branch previews still build.
+
+- **Release tag:** pushing `vX.Y.Z` (excluding `v*-nightly.*`) triggers `release.yml` and `web-release.yml` in
+  parallel. The web workflow verifies the tag matches `apps/desktop/package.json`, the commit is reachable
+  from `origin/main`, and the commit has a successful `CI` run **as a push to `main`** (a green pull-request
+  run does not count), then deploys that commit. It never builds or publishes desktop assets and holds only
+  read-only permissions.
+- **Manual promotion / rollback:** Actions → **Web release** → _Run workflow_ with `ref` (default `main`;
+  accepts a branch, tag or full SHA reachable from `main` with a green `CI` push run). Use this to promote
+  `main` without a tag or to redeploy an older verified commit.
+- **Flow:** preflight (fails naming any missing secret or variable, never its value), then the pinned
+  prebuilt Vercel CLI flow: `vercel pull --yes --environment=production`, `vercel build --prod`,
+  `node scripts/check-vercel-config.mjs --output apps/web/dist/vercel`, `vercel deploy --prebuilt --prod`,
+  and `bash scripts/probe-vercel-web.sh "$WEB_PROD_URL"` (shell + CSP/HSTS, 404s, `/_serverFn` no-store,
+  broker CSRF refusal). Production deploys are serialized by the `web-release` concurrency group; only the
+  `deploy` job reads `VERCEL_TOKEN`.
+
+Nightly web builds go to the separate `mangaverse-web-nightly` project from `nightly.yml`
+([`nightly.md`](nightly.md)). The GitHub Actions secret `VERCEL_TOKEN`; variables `VERCEL_ORG_ID`,
+`VERCEL_PROJECT_ID_WEB`, `VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` (optional
+`GATEWAY_URL` for staging); Vercel project environments; the gateway allowlist for both origins; and the
+owner-gated setup checklist are in [`vercel-deploy.md`](vercel-deploy.md).
 
 ## Build profiles and the public sync config
 
@@ -97,7 +128,7 @@ the owner credentials to prove the hosted project matches (its output is the evi
    `main`, and wait for `CI` to be green on that merge commit.
 4. **Optional, before the first tag:** turn on _immutable releases_ (see Repository settings).
    A published immutable tag name can never be reused, even after deleting the release.
-5. **Tag and push** (this publishes):
+5. **Tag and push** (this publishes the desktop pre-release and triggers the production web deploy):
 
    ```sh
    git switch main && git pull --ff-only
@@ -106,7 +137,12 @@ the owner credentials to prove the hosted project matches (its output is the evi
    ```
 
 6. Watch the **Release** run. The result is a pre-release named `MangaVerse v0.0.1`, not marked
-   latest, with the unsigned-preview notice, verification steps and the committed changes.
+   latest, with the unsigned-preview notice, verification steps and the committed changes. Also watch the
+   **Web release** run for the same tag: it verifies the commit's green `CI` push run on `main`, deploys the
+   production web app and probes `WEB_PROD_URL`. If the owner-gated `VERCEL_TOKEN`/variables are not set
+   yet, that job fails in preflight and names what is missing; configure them from
+   [`vercel-deploy.md`](vercel-deploy.md) and dispatch **Web release** with `ref` set to the tag (or a
+   commit on `main`) to deploy.
 7. Verify a download (below), then announce the release.
 
 ### Recovering from a failed or interrupted upload

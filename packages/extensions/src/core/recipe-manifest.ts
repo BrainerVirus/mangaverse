@@ -24,6 +24,12 @@ const RECIPE_CAPABILITIES: Readonly<Record<RecipeOperationName, string>> = {
   pages: 'metadata.pages',
 };
 
+export function recipeCapabilityKey(operation: string): string {
+  return Object.hasOwn(RECIPE_CAPABILITIES, operation)
+    ? RECIPE_CAPABILITIES[operation as RecipeOperationName]
+    : operation;
+}
+
 /**
  * A recipe becomes a normal install record: the app's capability vocabulary,
  * the declared domains (so the existing allowlist covers it) and a platform

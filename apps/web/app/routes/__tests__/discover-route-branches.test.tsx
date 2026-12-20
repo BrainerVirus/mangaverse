@@ -703,6 +703,145 @@ describe('/discover route callbacks and branches', () => {
     await waitFor(() => expect(mocks.sectionPageFn).toHaveBeenCalledTimes(3));
   });
 
+  it('loads the next preview rail page, deduplicates it and stops when the provider has no more', async () => {
+    mocks.previewFns = {
+      latest: async () => ({
+        results: [
+          { id: 'manga-1', canonicalTitle: 'One' },
+          { id: 'manga-1', canonicalTitle: 'One' },
+          { id: 'manga-2', canonicalTitle: 'Two' },
+        ],
+        hasMore: true,
+      }),
+      popular: async () => ({ results: [], hasMore: false }),
+    };
+    mocks.sectionPageFn.mockResolvedValueOnce({
+      results: [
+        { id: 'manga-2', canonicalTitle: 'Two' },
+        { id: 'manga-3', canonicalTitle: 'Three' },
+        { id: 'manga-3', canonicalTitle: 'Three' },
+      ],
+      offset: 16,
+      hasMore: false,
+    });
+    renderRoute();
+    const latestSection = () => {
+      const data = mocks.captured?.data as
+        | {
+            providers: {
+              sections: {
+                id: string;
+                results: { id?: string }[];
+                hasMore?: boolean;
+                isFetchingNextPage?: boolean;
+                nextPageError?: unknown;
+              }[];
+            }[];
+          }
+        | undefined;
+      return data?.providers[0]?.sections.find((section) => section.id === 'latest');
+    };
+    await waitFor(() =>
+      expect(latestSection()).toMatchObject({
+        id: 'latest',
+        results: [{ id: 'manga-1' }, { id: 'manga-2' }],
+        hasMore: true,
+      }),
+    );
+    const capturedData = mocks.captured?.data as
+      | { providers: { sections: { id: string; hasMore?: boolean }[] }[] }
+      | undefined;
+    expect(capturedData?.providers[0]?.sections[1]).toMatchObject({
+      id: 'popular',
+      results: [],
+      hasMore: false,
+    });
+    const props = mocks.captured!;
+    const loadMore = props.onLoadMoreRailSection as (sectionId: string) => void;
+    const retry = props.onRetryRailSection as (sectionId: string) => void;
+    expect(typeof loadMore).toBe('function');
+    expect(retry).toBe(loadMore);
+
+    act(() => loadMore('latest'));
+    await waitFor(() => expect(mocks.sectionPageFn).toHaveBeenCalledTimes(1));
+    expect(mocks.sectionPageFn.mock.calls[0]?.slice(2, 5)).toEqual(['latest', 16, 16]);
+    await waitFor(() =>
+      expect(latestSection()).toMatchObject({
+        id: 'latest',
+        results: [{ id: 'manga-1' }, { id: 'manga-2' }, { id: 'manga-3' }],
+        hasMore: false,
+      }),
+    );
+    expect(latestSection()?.isFetchingNextPage).toBeUndefined();
+    // No more pages: a second call is a no-op.
+    act(() => loadMore('latest'));
+    expect(mocks.sectionPageFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps loaded rail titles when the next page fails and retries the same offset', async () => {
+    mocks.previewFns = {
+      latest: async () => ({
+        results: [{ id: 'manga-1', canonicalTitle: 'One' }],
+        hasMore: true,
+      }),
+      popular: async () => ({ results: [], hasMore: false }),
+    };
+    mocks.sectionPageFn.mockRejectedValueOnce(new Error('next page failed')).mockResolvedValueOnce({
+      results: [{ id: 'manga-2', canonicalTitle: 'Two' }],
+      offset: 16,
+      hasMore: false,
+    });
+    renderRoute();
+    const latestSection = () => {
+      const data = mocks.captured?.data as
+        | {
+            providers: {
+              sections: {
+                id: string;
+                results: { id?: string }[];
+                hasMore?: boolean;
+                isFetchingNextPage?: boolean;
+                nextPageError?: unknown;
+              }[];
+            }[];
+          }
+        | undefined;
+      return data?.providers[0]?.sections.find((section) => section.id === 'latest');
+    };
+    await waitFor(() =>
+      expect(latestSection()).toMatchObject({
+        id: 'latest',
+        results: [{ id: 'manga-1' }],
+        hasMore: true,
+      }),
+    );
+    const props = mocks.captured!;
+    act(() => (props.onLoadMoreRailSection as (sectionId: string) => void)('latest'));
+    await waitFor(() =>
+      expect(latestSection()).toMatchObject({
+        id: 'latest',
+        results: [{ id: 'manga-1' }],
+        nextPageError: { message: 'Something went wrong. Try again.' },
+      }),
+    );
+    const failedSection = latestSection();
+    expect(failedSection?.results).toHaveLength(1);
+    expect(failedSection?.nextPageError).toBeDefined();
+    expect(failedSection?.isFetchingNextPage).toBeUndefined();
+    // Retry asks the same page again, keeps the loaded title and appends the next.
+    act(() => (mocks.captured!.onRetryRailSection as (sectionId: string) => void)('latest'));
+    await waitFor(() => expect(mocks.sectionPageFn).toHaveBeenCalledTimes(2));
+    expect(mocks.sectionPageFn.mock.calls[1]?.slice(2, 5)).toEqual(['latest', 16, 16]);
+    await waitFor(() =>
+      expect(latestSection()).toMatchObject({
+        id: 'latest',
+        results: [{ id: 'manga-1' }, { id: 'manga-2' }],
+        hasMore: false,
+      }),
+    );
+    expect(latestSection()?.nextPageError).toBeUndefined();
+  });
+
   it('falls back to no provider data when the provider list is empty', async () => {
     mocks.providersFn.mockResolvedValue([]);
     mocks.account = {

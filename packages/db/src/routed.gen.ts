@@ -124,6 +124,10 @@ export const getLibraryResumeOrdering = route(
 );
 export const getMangaIdentities = route('getMangaIdentities', procedures.getMangaIdentities);
 export const getMangaIdentity = route('getMangaIdentity', procedures.getMangaIdentity);
+export const getOnboardingCompleted = route(
+  'getOnboardingCompleted',
+  procedures.getOnboardingCompleted,
+);
 export const getProviderSettingsRecord = route(
   'getProviderSettingsRecord',
   procedures.getProviderSettingsRecord,
@@ -245,6 +249,10 @@ export const listSearchHistory = route('listSearchHistory', procedures.listSearc
 export const listSyncSessions = route('listSyncSessions', procedures.listSyncSessions);
 export const listThemeDefinitions = route('listThemeDefinitions', procedures.listThemeDefinitions);
 export const markIdentityMerged = route('markIdentityMerged', procedures.markIdentityMerged);
+export const markOnboardingCompleted = route(
+  'markOnboardingCompleted',
+  procedures.markOnboardingCompleted,
+);
 export const markPreviousChaptersCompleted = route(
   'markPreviousChaptersCompleted',
   procedures.markPreviousChaptersCompleted,
@@ -499,6 +507,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'getLibraryResumeOrdering',
   'getMangaIdentities',
   'getMangaIdentity',
+  'getOnboardingCompleted',
   'getProviderSettingsRecord',
   'getReaderSettings',
   'getReadingRecap',
@@ -551,6 +560,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'listSyncSessions',
   'listThemeDefinitions',
   'markIdentityMerged',
+  'markOnboardingCompleted',
   'markPreviousChaptersCompleted',
   'markReleaseEventsSeen',
   'mergeMangaIdentities',

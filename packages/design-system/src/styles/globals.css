@@ -35,9 +35,9 @@
 }
 
 /* Display faces (DESIGN.md §4): declare each theme's latin @font-face in the base stylesheet, so
-   the preload `theme-boot.js` starts for the saved theme can back the first paint instead of
-   waiting for the lazy fontsource CSS chunk. The browser still downloads a family only when the
-   active theme actually paints with it; the lazy import adds the CJK/latin-ext subsets on demand. */
+   the preload `theme-boot.js` starts for the saved theme can back the first paint. The browser
+   still downloads a family only when the active theme actually paints with it; display-fonts.ts
+   requests that face by name rather than importing a full fontsource subset CSS chunk. */
 @font-face {
   font-family: "Dela Gothic One";
   font-style: normal;
@@ -570,9 +570,10 @@
   --edge: #121010;
   --edge-width: 3px;
   /* DESIGN.md "Scroll edges" — the scroll-edge cast shadow (Option A): neutral black in both
-     modes so no page background is ever painted over content. */
-  --scroll-fade-top-color: rgb(0 0 0 / 0.34);
-  --scroll-fade-bottom-color: rgb(0 0 0 / 0.34);
+     modes so no page background is ever painted over content. The darker mode carries a
+     stronger cast (20% light / 40% dark). */
+  --scroll-fade-top-color: rgb(0 0 0 / 0.2);
+  --scroll-fade-bottom-color: rgb(0 0 0 / 0.2);
 
   /* DESIGN.md §2.1 — the app glass tiers (the stage tier is below and never themed). Hanko Pop
      is a flat theme, so its glass is an opaque surface; a frosted theme paints its own tint. */
@@ -834,8 +835,8 @@
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #a39886;
   --edge-width: 3px;
-  --scroll-fade-top-color: rgb(0 0 0 / 0.62);
-  --scroll-fade-bottom-color: rgb(0 0 0 / 0.62);
+  --scroll-fade-top-color: rgb(0 0 0 / 0.4);
+  --scroll-fade-bottom-color: rgb(0 0 0 / 0.4);
 
   --glass-thin: rgb(33 26 22 / 1);
   --glass-regular: rgb(33 26 22 / 1);
@@ -1386,6 +1387,8 @@
    the panel lands on the scrim and closes it. */
 @utility palette-inset {
   top: 12vh;
+  /* Let the results list shrink on short screens, clear of the home indicator. */
+  max-height: calc(100dvh - 12vh - max(1rem, env(safe-area-inset-bottom)));
 }
 
 @utility keycap-text {
@@ -1900,9 +1903,10 @@
    column draws the fade as two sticky overlays: they sit above the content (z-index 1) and
    below any sticky chrome (z-index 10 and up), and their opacity follows the same scroll
    position. The overlays are transparent when the column does not overflow. Both edges are
-   neutral black cast shadows in both modes (Option A): the bottom edge reserves the phone
-   bottom-bar height (`--bar`) so its full stop lands on the bar's top edge and the visible
-   gradient rises the 40px above it; the top edge is the symmetric 40px shadow. */
+   neutral black cast shadows in both modes (Option A): a 24px fade with a four-stop eased
+   falloff, symmetric top and bottom on every screen class. The page column already reserves
+   the phone bottom bar with `data-app-nav-offset` padding-bottom, so the sticky bottom
+   overlay clamps above the bar without reserving the bar height a second time. */
 @keyframes scroll-fade-overlay-in {
   from {
     opacity: 0;
@@ -1929,7 +1933,7 @@
       display: block;
       position: sticky;
       z-index: 1;
-      --fade: 2.5rem;
+      --fade: 1.5rem;
       pointer-events: none;
       opacity: 0;
       animation-timing-function: linear;
@@ -1943,7 +1947,8 @@
       background: linear-gradient(
         to bottom,
         var(--scroll-fade-top-color) 0,
-        color-mix(in srgb, var(--scroll-fade-top-color) 42%, transparent) 18px,
+        color-mix(in srgb, var(--scroll-fade-top-color) 64%, transparent) 25%,
+        color-mix(in srgb, var(--scroll-fade-top-color) 24%, transparent) 58%,
         transparent 100%
       );
       animation-name: scroll-fade-overlay-in;
@@ -1957,22 +1962,17 @@
     }
     &::after {
       bottom: 0;
-      --bar: 0px;
-      height: calc(var(--fade) + var(--bar));
-      margin-top: calc(-1 * (var(--fade) + var(--bar)));
+      height: var(--fade);
+      margin-top: calc(var(--fade) * -1);
       background: linear-gradient(
         to top,
-        var(--scroll-fade-bottom-color) 0 var(--bar),
-        color-mix(in srgb, var(--scroll-fade-bottom-color) 42%, transparent) calc(var(--bar) + 18px),
+        var(--scroll-fade-bottom-color) 0,
+        color-mix(in srgb, var(--scroll-fade-bottom-color) 64%, transparent) 25%,
+        color-mix(in srgb, var(--scroll-fade-bottom-color) 24%, transparent) 58%,
         transparent 100%
       );
       animation-name: scroll-fade-overlay-out;
       animation-range: calc(100% - var(--fade)) 100%;
-    }
-    @media (width < 37.5rem) {
-      &::after {
-        --bar: calc(3.5rem + env(safe-area-inset-bottom));
-      }
     }
   }
 }

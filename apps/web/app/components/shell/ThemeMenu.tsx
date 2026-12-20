@@ -18,6 +18,7 @@ import {
   isCustomThemeId,
   MANGA_THEME_IDS,
   resolveThemeAppearance,
+  themePresetName,
 } from '@/features/theme';
 import { useTheme } from '@/providers/theme-provider.js';
 
@@ -81,7 +82,7 @@ export function ThemeSwatch({ themeId, live = false }: { themeId?: string; live?
 
 /** The active theme's name, resolved mode and the shared aria-label for its row. */
 export function useThemeSummary() {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const { settings, setThemeSettings, customThemes, themeDefinition } = useTheme();
   const resolvedMode = resolveThemeAppearance(settings);
   const modeLabel =
@@ -93,7 +94,7 @@ export function useThemeSummary() {
       themeDefinition?.name ??
       t({ id: 'theme.gallery.custom', message: 'Custom theme' }))
     : undefined;
-  const themeName = customName ?? getThemePreset(settings.themeId).name;
+  const themeName = customName ?? themePresetName(settings.themeId, i18n);
   const themeLabel = t({
     id: 'nav.theme.current',
     message: `Theme: ${themeName}, ${modeLabel}`,
@@ -121,7 +122,7 @@ function ThemeMenuItems({
   side?: ThemeMenuProps['side'];
   align?: ThemeMenuProps['align'];
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const navigate = useNavigate();
   const { settings, setThemeSettings, resolvedMode } = useThemeSummary();
   const themeTitle = t({ id: 'settings.nav.theme', message: 'Theme' });
@@ -154,7 +155,7 @@ function ThemeMenuItems({
                 >
                   <ThemeSwatch themeId={themeId} />
                   <span data-theme-name={themeId} className="min-w-0 flex-1 truncate">
-                    {preset.name}
+                    {themePresetName(themeId, i18n, preset.name)}
                   </span>
                   {themeId === 'hanko-pop' ? (
                     <Badge as="span" size="meta" variant="soft">

@@ -1,6 +1,14 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, seedLibrary, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  clickContinue,
+  openCommandPalette,
+  openOnboarding,
+  seedLibrary,
+  signInOnLanding,
+  test,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -96,9 +104,110 @@ for (const width of [320, 390, 768, 1440]) {
 }
 
 test.describe('touch layout', () => {
-  // Mobile emulation is what turns `(pointer: coarse)` on in Chromium; the test
-  // proves the media query below before measuring.
+  // Mobile emulation is what turns `(pointer: coarse)` on in Chromium.
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('Given phone portrait and landscape settings pages, Then only main scrolls and the window keeps the shell fixed', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const viewport of [
+      { width: 393, height: 852 },
+      { width: 852, height: 393 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const path of ['/settings/app', '/settings/reader', '/theme']) {
+        await page.goto(path);
+        await expect(page.locator('main#main-content')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+
+        const geometry = await page.locator('main#main-content').evaluate((main) => {
+          main.scrollTop = main.scrollHeight;
+          window.scrollTo(0, 400);
+          return {
+            docHeight: document.documentElement.scrollHeight,
+            windowScroll: window.scrollY,
+            mainScroll: main.scrollTop,
+            navBottom: document.querySelector('[data-mobile-bottom-nav]')?.getBoundingClientRect()
+              .bottom,
+          };
+        });
+
+        expect(geometry.docHeight, path).toBe(viewport.height);
+        expect(geometry.windowScroll, path).toBe(0);
+        expect(geometry.mainScroll, path).toBeGreaterThan(0);
+        if (viewport.width === 393) expect(geometry.navBottom).toBe(viewport.height);
+        expect(await horizontalOverflow(page)).toEqual({ document: 0, main: 0 });
+      }
+    }
+  });
+
+  test('Given a short landscape viewport, When the command palette opens, Then its panel stays inside the viewport and only its list scrolls', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 852, height: 393 });
+    await page.goto('/library');
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({
+      timeout: 30_000,
+    });
+    const palette = await openCommandPalette(page);
+    await expect(palette).toBeInViewport({ ratio: 1 });
+    const scroll = await palette.getByRole('listbox').evaluate((list) => {
+      list.scrollTop = list.scrollHeight;
+      return list.scrollTop;
+    });
+    expect(scroll).toBeGreaterThan(0);
+  });
+
+  for (const viewport of [
+    { width: 393, height: 852 },
+    { width: 852, height: 393 },
+  ]) {
+    test(`Given the onboarding steps at ${viewport.width}x${viewport.height}, Then the footer stays anchored and only the scroller moves`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await signInOnLanding(page);
+      await openOnboarding(page);
+      await page.setViewportSize(viewport);
+      const progress = page.getByRole('progressbar', { name: 'Onboarding progress' });
+
+      for (let step = 1; step <= 6; step += 1) {
+        await expect(progress).toHaveAttribute('aria-valuenow', String(step));
+        const geometry = await page.evaluate(() => {
+          const main = document.querySelector('main#main-content');
+          const footer = document.querySelector('[data-onboarding-footer]');
+          if (!(main instanceof HTMLElement) || footer === null) return null;
+          const mainOverflow = main.scrollHeight - main.clientHeight;
+          main.scrollTop = main.scrollHeight;
+          window.scrollTo(0, 400);
+          return {
+            docHeight: document.documentElement.scrollHeight,
+            windowScroll: window.scrollY,
+            mainOverflow,
+            mainScroll: main.scrollTop,
+            footerBottom: Math.round(footer.getBoundingClientRect().bottom),
+          };
+        });
+
+        expect(geometry, `step ${step}`).not.toBeNull();
+        expect(geometry?.docHeight, `step ${step}`).toBe(viewport.height);
+        expect(geometry?.windowScroll, `step ${step}`).toBe(0);
+        if (geometry && geometry.mainOverflow > 0) {
+          expect(geometry.mainScroll, `step ${step}`).toBeGreaterThan(0);
+        } else {
+          expect(geometry?.mainScroll, `step ${step}`).toBe(0);
+        }
+        expect(geometry?.footerBottom, `step ${step}`).toBe(viewport.height);
+        expect(await horizontalOverflow(page), `step ${step}`).toEqual({ document: 0, main: 0 });
+
+        if (step < 6) await clickContinue(page);
+      }
+    });
+  }
 
   test('Given a coarse pointer at 390px, Then every primary control is at least 44px', async ({
     page,
@@ -613,7 +722,7 @@ async function gridColumns(page: Page, selector: string): Promise<number> {
     });
 }
 
-test('Given a 768px tablet, Then the Library and Search grids use the tablet role and the Discover grid holds three columns', async ({
+test('Given a 768px tablet, Then the Library and Search grids use the tablet role and the Discover rail matches its skeleton', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -643,25 +752,24 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   }
   expect(await gridColumns(page, '[data-testid="search-results-grid"]')).toBe(3);
 
-  // Discover sections are the exact-geometry browse grids clamped to two rows:
-  // at 768px the 168px tablet track keeps three columns, never shrinking cards
-  // to force a fourth. Hold the provider responses so the loading skeleton is
-  // measured in the same template the loaded cards land in, then release.
+  // Discover sections are one-row horizontal cover rails with 148px cover slots.
+  // Hold the provider responses so the loading skeleton is measured in the same
+  // rail template the loaded cards land in, then release.
   let holding = true;
   await page.route('**/api.mangadex.org/manga?**', async (route) => {
     if (holding) await new Promise((resolve) => setTimeout(resolve, 1_500));
     await route.fallback();
   });
   await page.goto('/discover');
-  // Wait for the real provider section headings: the loading grid has then settled from the
+  // Wait for the real provider section headings: the loading rail has then settled from the
   // first-paint page placeholder into the real sections' skeletons.
   await expect(page.getByRole('heading', { name: 'Latest updates' })).toBeVisible({
     timeout: 30_000,
   });
-  const skeletonGrid = page.locator('[data-testid="discover-grid-skeleton"]').first();
-  await expect(skeletonGrid).toBeVisible({ timeout: 30_000 });
-  const skeletonColumns = await gridColumns(page, '[data-testid="discover-grid-skeleton"]');
-  const skeletonCell = await skeletonGrid
+  const skeletonRail = page.locator('[data-testid="discover-grid-skeleton"]').first();
+  await expect(skeletonRail).toBeVisible({ timeout: 30_000 });
+  await expect(skeletonRail.locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
+  const skeletonCell = await skeletonRail
     .locator('[data-manga-card-skeleton]')
     .first()
     .evaluate((cell) => cell.getBoundingClientRect().width);
@@ -669,19 +777,17 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible({
     timeout: 30_000,
   });
-  const loadedSelector = '[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]';
-  const loadedColumns = await gridColumns(page, loadedSelector);
+  const loadedSelector = '[data-testid^="discover-section-"][data-discover-section-rail]';
+  await expect(page.locator(loadedSelector).first()).toBeVisible({ timeout: 30_000 });
   const loadedCell = await page
     .locator(`${loadedSelector} [data-manga-card]`)
     .first()
     .evaluate((cell) => cell.getBoundingClientRect().width);
-  expect(skeletonColumns).toBe(3);
-  expect(loadedColumns).toBe(3);
   expect(Math.round(skeletonCell)).toBeGreaterThanOrEqual(146);
   expect(Math.abs(Math.round(skeletonCell) - Math.round(loadedCell))).toBeLessThanOrEqual(2);
   test.info().annotations.push({
-    type: 'grid-768',
-    description: `library ${libraryWidth}px wide, discover ${loadedColumns} cols, cell ${Math.round(loadedCell)}px`,
+    type: 'rail-768',
+    description: `library ${libraryWidth}px wide, discover rail cell ${Math.round(loadedCell)}px`,
   });
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });

@@ -33,6 +33,8 @@ import {
   type KeyTrustPromptLabels,
 } from './KeyTrustPrompt.js';
 import { withLabelDefaults } from './label-defaults.js';
+import { defaultCapabilityLabel, defaultPermissionLabel } from './provider-data-labels.js';
+import { recipeCapabilityKey } from '../core/recipe-manifest.js';
 
 export type RecipeContentFlag = 'nsfw' | 'suggestive' | 'violence';
 
@@ -62,6 +64,8 @@ export interface RecipeInstallDialogLabels {
   readonly unverified: string;
   readonly signature: string;
   readonly permissions: string;
+  readonly permissionLabel: (key: string) => string;
+  readonly capabilityLabel: (key: string) => string;
   readonly noneDeclared: string;
   readonly updates: string;
   readonly manualUpdates: string;
@@ -132,6 +136,8 @@ export const DEFAULT_RECIPE_INSTALL_DIALOG_LABELS: RecipeInstallDialogLabels = {
   unverified: 'Unverified',
   signature: 'Signature',
   permissions: 'Permissions',
+  permissionLabel: defaultPermissionLabel,
+  capabilityLabel: defaultCapabilityLabel,
   noneDeclared: 'None declared',
   updates: 'Updates',
   manualUpdates: 'Manual (paste or file)',
@@ -265,7 +271,7 @@ function ReviewPanel({
           </span>
         </Field>
         <Field label={labels.permissions}>
-          {review.permissions.join(', ') || labels.noneDeclared}
+          {review.permissions.map(labels.permissionLabel).join(', ') || labels.noneDeclared}
         </Field>
         <Field label={labels.updates}>{review.manifestUrl ?? labels.manualUpdates}</Field>
         <Field label={labels.version}>
@@ -274,7 +280,10 @@ function ReviewPanel({
             : review.version}
         </Field>
         <Field label={labels.languages}>{review.languages.join(', ') || '—'}</Field>
-        <Field label={labels.capabilities}>{review.capabilities.join(', ') || '—'}</Field>
+        <Field label={labels.capabilities}>
+          {review.capabilities.map(recipeCapabilityKey).map(labels.capabilityLabel).join(', ') ||
+            '—'}
+        </Field>
         <div className="sm:col-span-2">
           <dt className="text-muted-foreground">{labels.networkDomains}</dt>
           <dd>
@@ -332,10 +341,17 @@ function DiffPanel({
           <Field label={labels.domainsRemoved}>{diff.domainsRemoved.join(', ')}</Field>
         ) : null}
         {diff.capabilitiesAdded.length > 0 ? (
-          <Field label={labels.capabilitiesAdded}>{diff.capabilitiesAdded.join(', ')}</Field>
+          <Field label={labels.capabilitiesAdded}>
+            {diff.capabilitiesAdded.map(recipeCapabilityKey).map(labels.capabilityLabel).join(', ')}
+          </Field>
         ) : null}
         {diff.capabilitiesRemoved.length > 0 ? (
-          <Field label={labels.capabilitiesRemoved}>{diff.capabilitiesRemoved.join(', ')}</Field>
+          <Field label={labels.capabilitiesRemoved}>
+            {diff.capabilitiesRemoved
+              .map(recipeCapabilityKey)
+              .map(labels.capabilityLabel)
+              .join(', ')}
+          </Field>
         ) : null}
         {diff.languagesAdded.length > 0 ? (
           <Field label={labels.languagesAdded}>{diff.languagesAdded.join(', ')}</Field>

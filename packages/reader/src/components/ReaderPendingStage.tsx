@@ -154,8 +154,8 @@ export function ReaderStageHeader({
       data-testid="reader-stage-header"
       className={
         absolute
-          ? 'safe-area-x safe-area-top absolute inset-x-0 top-0 z-10 flex items-center pb-3'
-          : 'safe-area-x safe-area-top flex items-center pb-3'
+          ? 'safe-area-x safe-area-top absolute inset-x-0 top-0 z-10 mt-1.5 flex items-center pb-3'
+          : 'safe-area-x safe-area-top mt-1.5 flex items-center pb-3'
       }
     >
       {onClose === undefined ? (

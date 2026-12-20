@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { expect, type Page } from '@playwright/test';
@@ -53,6 +54,33 @@ const recipeDigest = createHash('sha256').update(canonicalText(parityFixture.rec
 /** RECIPE_ENGINE_VERSION (packages/extensions-sdk/src/recipe/constants.ts). */
 const ENGINE_VERSION = '2';
 
+const assetsDir = fileURLToPath(new URL('../.output/public/assets', import.meta.url));
+const ENGINE_WORKER_REF = /engine-worker-[A-Za-z0-9_-]+\.js/g;
+
+/**
+ * The shipped worker is referenced by a lazy chunk (`provider-registry-*.js`)
+ * now that the shell loads the provider registry on demand, so the entry HTML
+ * alone no longer names it. Scan the emitted app chunks the same way the
+ * bundle references it and hand the page the served `/assets/…` URL.
+ */
+function locateShippedWorker(): string {
+  const referenced = new Set<string>();
+  for (const name of readdirSync(assetsDir).filter((entry) => entry.endsWith('.js'))) {
+    const text = readFileSync(join(assetsDir, name), 'utf8');
+    for (const match of text.matchAll(ENGINE_WORKER_REF)) referenced.add(match[0]);
+  }
+  expect(
+    [...referenced],
+    'shipped app chunks must reference exactly one engine-worker chunk',
+  ).toHaveLength(1);
+  const [workerChunk] = referenced;
+  if (workerChunk === undefined) throw new Error('No engine-worker chunk referenced by the app');
+  if (!existsSync(join(assetsDir, workerChunk))) {
+    throw new Error(`Referenced engine-worker chunk ${workerChunk} is not shipped`);
+  }
+  return `/assets/${workerChunk}`;
+}
+
 /**
  * Creates the shipped worker in the page, drives one search job over RPC and
  * resolves with the outcome plus the request intent the worker emitted.
@@ -63,35 +91,39 @@ async function driveShippedWorker(input: {
   recipeDigest: string;
   bodyText: string;
   engineVersion: string;
+  workerUrl?: string;
 }): Promise<{
   workerUrl: string;
   helloEngineVersion: string;
   requestUrl: string;
   outcome: { ok: boolean; value?: unknown; error?: { code?: string } };
 }> {
-  // Locate the shipped chunk the way the app bundle references it: the entry
-  // chunk names `engine-worker-<hash>.js` next to itself.
-  const scriptUrls = new Set<string>();
-  for (const element of document.querySelectorAll('script[src]')) {
-    const src = element.getAttribute('src');
-    if (src !== null) scriptUrls.add(new URL(src, location.href).href);
-  }
-  for (const entry of performance.getEntriesByType('resource')) {
-    if (/\.js($|\?)/.test(entry.name)) scriptUrls.add(entry.name);
-  }
-  // The performance buffer evicts on busy pages; the shell HTML names the
-  // entry scripts even then.
-  const shellText = await (await fetch(new URL('/', location.href).href)).text();
-  for (const match of shellText.matchAll(/<script[^>]+src="([^"]+)"/g)) {
-    scriptUrls.add(new URL(match[1]!, location.href).href);
-  }
-  let workerUrl: string | undefined;
-  for (const scriptUrl of scriptUrls) {
-    const text = await (await fetch(scriptUrl)).text();
-    const match = /engine-worker-[A-Za-z0-9_-]+\.js/.exec(text);
-    if (match !== null) {
-      workerUrl = new URL(match[0], scriptUrl).href;
-      break;
+  let workerUrl: string | undefined =
+    input.workerUrl === undefined ? undefined : new URL(input.workerUrl, location.href).href;
+  if (workerUrl === undefined) {
+    // Fallback for a server whose assets were not emitted next to this spec:
+    // locate the chunk through the scripts the page has already loaded.
+    const scriptUrls = new Set<string>();
+    for (const element of document.querySelectorAll('script[src]')) {
+      const src = element.getAttribute('src');
+      if (src !== null) scriptUrls.add(new URL(src, location.href).href);
+    }
+    for (const entry of performance.getEntriesByType('resource')) {
+      if (/\.js($|\?)/.test(entry.name)) scriptUrls.add(entry.name);
+    }
+    // The performance buffer evicts on busy pages; the shell HTML names the
+    // entry scripts even then.
+    const shellText = await (await fetch(new URL('/', location.href).href)).text();
+    for (const match of shellText.matchAll(/<script[^>]+src="([^"]+)"/g)) {
+      scriptUrls.add(new URL(match[1]!, location.href).href);
+    }
+    for (const scriptUrl of scriptUrls) {
+      const text = await (await fetch(scriptUrl)).text();
+      const match = /engine-worker-[A-Za-z0-9_-]+\.js/.exec(text);
+      if (match !== null) {
+        workerUrl = new URL(match[0], scriptUrl).href;
+        break;
+      }
     }
   }
   if (workerUrl === undefined) throw new Error('No engine-worker chunk referenced by the app');
@@ -270,6 +302,7 @@ test('Given the production build, When the shipped module worker runs a fixture 
     recipeDigest,
     bodyText: parityFixture.bodyText,
     engineVersion: ENGINE_VERSION,
+    workerUrl: locateShippedWorker(),
   });
 
   expect(result.helloEngineVersion).toBe(ENGINE_VERSION);

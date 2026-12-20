@@ -23,27 +23,13 @@ export {
   parseThemeColor,
 } from './color.js';
 export {
-  ThemeCustomizationPage,
-  type ThemeCustomizationPageProps,
-} from './components/ThemeCustomizationPage.js';
-export {
-  ConfirmDeleteThemeDialog,
-  type ConfirmDeleteThemeDialogProps,
-} from './components/ConfirmDeleteThemeDialog.js';
-export {
-  ThemeEditorLoading,
-  ThemeEditorPage,
-  type ThemeEditorError,
-  type ThemeEditorPageProps,
-} from './components/ThemeEditorPage.js';
-export { ThemeGuidedEditor } from './components/ThemeGuidedEditor.js';
-export {
   applyThemeOverrides,
   buildThemeCssVariablesForDefinition,
   deriveThemeVariables,
 } from './derive.js';
 export { fetchThemeSettings, fetchThemeSettingsWithDefaults } from './fetch-theme-settings.js';
 export { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from './preview.js';
+export { themeCopyName, themePresetDescription, themePresetName } from './theme-preset-copy.js';
 export {
   DEFAULT_DISPLAY_FONT,
   DEFAULT_THEME_ID,

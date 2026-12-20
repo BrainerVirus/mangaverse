@@ -163,6 +163,11 @@ msgid "activity.turnOff"
 msgstr "요약 끄기"
 
 #. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "advanced.description"
+msgstr "테마 사용자 지정, 문제 진단, 제공자 간 작품 이동을 위한 도구입니다."
+
+#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "복원 작업"
@@ -2501,7 +2506,6 @@ msgid "discover.backToDiscover"
 msgstr "탐색으로 돌아가기"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.browseProviders"
@@ -2622,6 +2626,41 @@ msgstr "탐색 제공자"
 #: app/routes/discover.lazy.tsx
 msgid "discover.rateLimited"
 msgstr "{providerName}의 요청이 제한되고 있습니다. {seconds}초 후에 다시 시도하세요."
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.latest"
+msgstr "최신"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "새 스페인어 웹툰"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.popular"
+msgstr "인기"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.recent"
+msgstr "최근 추가"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "스페인어 웹툰"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.topRated"
+msgstr "최고 평점"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "이번 달 인기 급상승"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -4827,6 +4866,16 @@ msgstr "있음(미검증)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.notSupported"
+msgstr "{capability}: 지원되지 않음"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.withRestriction"
+msgstr "{capability}: {restriction}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.installPreview.matureContentBody"
 msgstr "이 제공자는 {list} 콘텐츠를 선언합니다. 이 제공자의 콘텐츠는 모든 독자에게 적합하지 않을 수 있습니다."
 
@@ -6214,6 +6263,7 @@ msgstr "저장 중…"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.description"
 msgstr "이메일로 사람을 초대하고 접근 권한을 관리합니다."
 
@@ -6465,6 +6515,7 @@ msgstr "동기화 접근 권한 없음"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.title"
 msgstr "초대"
 
@@ -6577,6 +6628,11 @@ msgstr "초대받은 경우 로그인"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.startLocal"
 msgstr "로컬에서 읽기 시작"
+
+#. js-lingui-explicit-id
+#: app/layouts/AppLayout.tsx
+msgid "layout.skipToContent"
+msgstr "본문으로 건너뛰기"
 
 #. Accessible name of the selected-titles actions menu.
 #. js-lingui-explicit-id
@@ -9481,6 +9537,16 @@ msgid "nav.toggleSidebar"
 msgstr "사이드바 전환"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse는 광고를 표시하지 않습니다. 광고 차단기가 사이트의 일부를 숨길 수 있습니다. 보이지 않는 부분이 있다면 이 사이트에서만 광고 차단기를 끄고 페이지를 새로고침하세요."
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "알림 닫기"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "홈 화면에 추가"
@@ -11785,6 +11851,7 @@ msgstr "모션"
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 #: app/features/settings/nav-sections.ts
+#: app/routes/advanced.lazy.tsx
 msgid "settings.nav.advanced"
 msgstr "고급"
 
@@ -12313,8 +12380,7 @@ msgstr "읽기"
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/onboarding/components/StepEyebrow.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.progress"
 msgstr "단계 {0}/{1}"
 
@@ -12430,32 +12496,35 @@ msgid "setup.sourceTrustNote"
 msgstr "소스는 타사 코드를 실행합니다. 신뢰하는 소스만 추가하세요. 나중에 확장에서 관리할 수 있습니다."
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.step.appearance"
 msgstr "모양"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.languages"
 msgstr "언어"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.reading"
 msgstr "읽기"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.step.ready"
 msgstr "완료"
 
 #. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.step.sources"
 msgstr "소스"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.step.welcome"
 msgstr "환영"
 
@@ -12592,6 +12661,7 @@ msgstr "일회용 코드"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "이메일"
 
@@ -12602,6 +12672,7 @@ msgstr "이메일로 코드 받기"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "초대 전용: 초대받은 이메일 주소를 사용하세요."
 
@@ -12643,6 +12714,7 @@ msgstr "로그인 실패(HTTP {status})."
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "초대받은 이메일을 입력하면 6자리 코드를 보내 드립니다. 동기화는 초대 전용이며 공개 가입은 없습니다."
 
@@ -12701,6 +12773,7 @@ msgstr "로그인 서비스에 연결할 수 없습니다"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "동기화하려면 로그인"
 
@@ -14114,7 +14187,7 @@ msgid "theme.editor.cancel"
 msgstr "취소"
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.theme.lazy.tsx
+#: app/features/theme/theme-preset-copy.ts
 msgid "theme.editor.copyName"
 msgstr "{name} 복사본"
 
@@ -14290,11 +14363,6 @@ msgstr "시스템 프리셋은 기기 환경설정을 자동으로 따릅니다.
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.appearance.toggle"
-msgstr "선택한 프리셋의 어두운 표면을 전환합니다."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.builtInThemes"
 msgstr "기본 제공 테마"
 
@@ -14318,11 +14386,6 @@ msgstr "사용자 지정 테마"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.customBasedOn"
 msgstr "사용자 지정 테마 · {basedOn} 기반"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.darkMode"
-msgstr "다크 모드"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -14819,6 +14882,176 @@ msgstr "상태 페이지, 빈 화면, 설정 과정에서 함께하는 마스코
 #: app/features/theme/components/ThemePetPicker.tsx
 msgid "theme.pet.title"
 msgstr "테마 마스코트"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.description"
+msgstr "OLED 화면에 맞춘 순수 검정 표면."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.name"
+msgstr "AMOLED 블랙"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.description"
+msgstr "전기적인 강조 광채가 있는 깊은 어두운 표면."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.name"
+msgstr "Cyberpunk"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.description"
+msgstr "신문지 회색, 무거운 검정, 단 하나의 핏빛 빨강."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.name"
+msgstr "Gekiga"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.description"
+msgstr "도장 빨강, 굵은 잉크 테두리, 단단한 오프셋 그림자."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.name"
+msgstr "Hanko Pop"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.description"
+msgstr "엄격한 대비와 강한 포커스 상태."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.name"
+msgstr "고대비"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.description"
+msgstr "설계도 회색과 파랑에 경고성 앰버 기본색."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.name"
+msgstr "Mecha Draft"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.description"
+msgstr "매일 읽기 좋은 균형 잡힌 밝고 어두운 표면."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.name"
+msgstr "미니멀"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.description"
+msgstr "눈부심을 줄여 탐색하기 좋은 균형 잡힌 다크 UI."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.name"
+msgstr "미니멀 다크"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.description"
+msgstr "낮에 쓰기 좋은 차분한 흰색과 회색 표면."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.name"
+msgstr "미니멀 라이트"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.description"
+msgstr "야시장 간판: 보랏빛 검정에 마젠타와 청록 빛."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.name"
+msgstr "Neon Yatai"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.description"
+msgstr "부드러운 분홍 강조가 있는 따뜻한 흰색."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.name"
+msgstr "Sakura"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.description"
+msgstr "반짝이는 스크린톤과 장미·라벤더 색조."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.name"
+msgstr "Shōjo Bloom"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.description"
+msgstr "스크린톤 종이 위의 반투명 유리와 알약형 컨트롤."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.name"
+msgstr "Sumi Glass"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.description"
+msgstr "스크린톤과 산호색 도장을 얹은 조용한 종이 위의 먹."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.name"
+msgstr "Sumi & Tone"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.description"
+msgstr "기기의 밝게 또는 어둡게 설정을 따릅니다."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.name"
+msgstr "시스템"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.description"
+msgstr "선명한 검정·흰색·회색 계층."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.name"
+msgstr "Vercel 모노크롬"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.description"
+msgstr "눈부심을 줄인 텍스트가 있는 세피아 종이 색조."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.name"
+msgstr "웜 페이퍼"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts

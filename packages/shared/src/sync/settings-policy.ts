@@ -32,6 +32,9 @@ const APP_SETTING_POLICY: Readonly<Record<string, SettingSyncPolicy>> = {
   // Reading recap consent is local activity data, so the opt-in stays on the device.
   readingRecapEnabled: 'device',
   locale: 'share',
+  // Onboarding completion follows the account so a new tab, browser or device skips
+  // onboarding after it was finished once; the local profile still governs guests.
+  onboardingCompleted: 'share',
   imageCacheLimitBytes: 'device',
   lowMemoryMode: 'device',
   dnsResolver: 'device',
@@ -87,6 +90,9 @@ export function checkPulledAppSettingField(key: string, value: unknown): Setting
   // the stored blob, which would make the whole blob fail validation and fall back to
   // defaults. See `null` handling in apply.ts.
   if (value === null) return { ok: true, value: null };
+  if (key === 'onboardingCompleted') {
+    return typeof value === 'boolean' ? { ok: true, value } : { ok: false };
+  }
   if (key === 'contentLanguages') {
     const selection = parseContentSelection(value);
     return selection === undefined ? { ok: false } : { ok: true, value: selection };

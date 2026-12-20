@@ -3,8 +3,8 @@ import { queryOptions } from '@tanstack/react-query';
 import {
   fetchActiveReleaseEvents,
   fetchUnseenReleaseCount,
-  libraryQueryKeys,
-} from '@/features/library';
+} from '../features/library/release-events.js';
+import { libraryQueryKeys } from '../features/library/query-keys.js';
 import { QUERY_GC_TIMES } from './query-timing.js';
 
 /** Active release radar events for Library → Updates. */

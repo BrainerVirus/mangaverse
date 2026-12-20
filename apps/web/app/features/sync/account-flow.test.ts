@@ -29,6 +29,9 @@ import {
   uploadAfterGenerationStop,
 } from './actions.js';
 import { loadSyncOverview } from './status.js';
+import { fetchOnboardingState } from '../onboarding/fetch-onboarding-state.js';
+import { saveOnboardingState } from '../onboarding/save-onboarding-state.js';
+import { completeOnboarding, getDefaultOnboardingState } from '../onboarding/onboarding-state.js';
 
 const CONFIG = { url: 'http://sync.test', anonKey: 'anon' };
 const USER_A = '11111111-1111-4111-8111-111111111111';
@@ -49,6 +52,8 @@ function fakeSupabase(options?: {
   readonly firstPushStatus?: number;
   readonly refreshStatus?: number;
   readonly generation?: number;
+  /** Give each verified user distinct tokens so the fake remote keeps per-account state. */
+  readonly splitUsers?: boolean;
 }): {
   fetchImpl: typeof fetch;
   calls: Call[];
@@ -57,6 +62,12 @@ function fakeSupabase(options?: {
   let seq = 0;
   let generation = options?.generation ?? 0;
   let pushes = 0;
+  const splitUsers = options?.splitUsers === true;
+  const completions = new Map<string, unknown>();
+  const userOf = (authorization: string | null): string => {
+    if (!splitUsers) return 'default';
+    return authorization?.includes(USER_B) === true ? USER_B : USER_A;
+  };
 
   const json = (status: number, body: unknown) =>
     new Response(JSON.stringify(body), {
@@ -76,22 +87,25 @@ function fakeSupabase(options?: {
       return json(200, {});
     }
     if (url.includes('/auth/v1/verify')) {
+      const userId = body.email === 'b@test' ? USER_B : USER_A;
       return json(200, {
-        access_token: 'access-token',
-        refresh_token: 'refresh-token',
+        access_token: splitUsers ? `access-${userId}` : 'access-token',
+        refresh_token: splitUsers ? `refresh-${userId}` : 'refresh-token',
         expires_in: 3600,
-        user: { id: body.email === 'b@test' ? USER_B : USER_A },
+        user: { id: userId },
       });
     }
     if (url.includes('/auth/v1/token')) {
       if (options?.refreshStatus !== undefined) {
         return json(options.refreshStatus, { error_code: 'refresh_token_not_found' });
       }
+      const refreshedUser = String((body as { refresh_token?: unknown })?.refresh_token ?? '');
+      const userId = splitUsers && refreshedUser.includes(USER_B) ? USER_B : USER_A;
       return json(200, {
-        access_token: 'refreshed-access-token',
-        refresh_token: 'refresh-token',
+        access_token: splitUsers ? `access-${userId}` : 'refreshed-access-token',
+        refresh_token: splitUsers ? `refresh-${userId}` : 'refresh-token',
         expires_in: 3600,
-        user: { id: USER_A },
+        user: { id: userId },
       });
     }
     if (url.includes('/rest/v1/accounts?select=generation')) {
@@ -104,12 +118,22 @@ function fakeSupabase(options?: {
         return json(options.firstPushStatus, { message: 'JWT expired' });
       }
       const accepted: unknown[] = [];
+      const pushingUser = userOf(headers.get('Authorization'));
       for (const item of body.p_records as Record<string, unknown>[]) {
         if (typeof item.fields === 'object' && item.fields !== null) {
           for (const [field, value] of Object.entries(
             item.fields as Record<string, { hlc: string }>,
           )) {
             seq += 1;
+            if (field === 'onboardingCompleted') {
+              completions.set(pushingUser, {
+                collection: item.collection,
+                record_key: item.record_key,
+                field,
+                ...value,
+                server_seq: seq,
+              });
+            }
             accepted.push({
               collection: item.collection,
               record_key: item.record_key,
@@ -131,7 +155,13 @@ function fakeSupabase(options?: {
       return json(200, { accepted, rejected: [], server_time: new Date(NOW).toISOString() });
     }
     if (url.includes('/rpc/pull')) {
-      return json(200, { cursor: 0, has_more: false, records: [], setting_fields: [] });
+      const completion = completions.get(userOf(headers.get('Authorization')));
+      return json(200, {
+        cursor: seq,
+        has_more: false,
+        records: [],
+        setting_fields: completion ? [completion] : [],
+      });
     }
     if (url.includes('/rpc/delete_my_data')) {
       generation += 1;
@@ -171,6 +201,95 @@ async function readySignIn(authUser = 'a@test') {
   if (result.kind !== 'ready') throw new Error(result.message);
   return { harness, result, fetchImpl };
 }
+
+describe('account onboarding', () => {
+  type HarnessDb = Awaited<ReturnType<typeof createSqlJsHarness>>['db'];
+  async function login(
+    config: typeof CONFIG & { fetchImpl: typeof fetch },
+    options?: { readonly db?: HarnessDb; readonly email?: string },
+  ) {
+    const db = options?.db ?? (await createSqlJsHarness()).db;
+    const start = await startSignIn(db, config, {
+      email: options?.email ?? 'a@test',
+      code: 'invite-code',
+    });
+    if (start.kind !== 'ready') throw new Error(start.message);
+    await completeSignIn(db, config, start.pending, 'keep', NOW);
+    return db;
+  }
+
+  it('restores completion on a fresh browser after an offline finish retries', async () => {
+    const { fetchImpl, calls } = fakeSupabase();
+    const config = { ...CONFIG, fetchImpl };
+    const db = await login(config);
+    expect(await fetchOnboardingState(db)).toEqual(getDefaultOnboardingState());
+    await saveOnboardingState(db, completeOnboarding(getDefaultOnboardingState()));
+    const offline = fakeSupabase({ pushStatus: 503 });
+    await runSyncNow(db, { ...CONFIG, fetchImpl: offline.fetchImpl }, NOW);
+    expect((await fetchOnboardingState(db)).status).toBe('completed');
+    expect(countPendingOutbox(db, USER_A)).toBe(1);
+    await runSyncNow(db, config, NOW);
+    expect(calls.find((call) => call.url.endsWith('/push'))?.body).toMatchObject({
+      p_records: [{ collection: 'app_settings', fields: { onboardingCompleted: { value: true } } }],
+    });
+    const other = await login(config);
+    expect((await fetchOnboardingState(other)).status).toBe('completed');
+    expect(countPendingOutbox(other, USER_A)).toBe(0);
+  });
+
+  it('transfers a guest completion to the account on the first keep-local sign-in', async () => {
+    const { fetchImpl, calls } = fakeSupabase();
+    const config = { ...CONFIG, fetchImpl };
+    const { db } = await createSqlJsHarness();
+    // Guest finishes before signing in: no account and no outbox yet.
+    await saveOnboardingState(db, completeOnboarding(getDefaultOnboardingState()));
+    expect((await fetchOnboardingState(db)).status).toBe('completed');
+
+    await login(config, { db });
+
+    expect((await fetchOnboardingState(db)).status).toBe('completed');
+    expect(countPendingOutbox(db, USER_A)).toBe(0);
+    const pushes = calls.filter((call) => call.url.endsWith('/push'));
+    expect(pushes.at(-1)?.body).toMatchObject({
+      p_records: [
+        {
+          collection: 'app_settings',
+          record_key: `onboarding:${USER_A}`,
+          fields: { onboardingCompleted: { value: true } },
+        },
+      ],
+    });
+    const other = await login(config);
+    expect((await fetchOnboardingState(other)).status).toBe('completed');
+  });
+
+  it('keeps per-account completion across a switch and restores it on an account change', async () => {
+    const { fetchImpl } = fakeSupabase({ splitUsers: true });
+    const config = { ...CONFIG, fetchImpl };
+    const db = await login(config, { email: 'a@test' });
+    await saveOnboardingState(db, completeOnboarding(getDefaultOnboardingState()));
+    await runSyncNow(db, config, NOW);
+    signOut(db);
+
+    // Account B on the same device does not inherit A's local or remote completion.
+    await login(config, { db, email: 'b@test' });
+    expect(await fetchOnboardingState(db)).toEqual(getDefaultOnboardingState());
+    await saveOnboardingState(db, completeOnboarding(getDefaultOnboardingState()));
+    await runSyncNow(db, config, NOW);
+    signOut(db);
+
+    // A returns and keeps its own completion; each account's completion lives remotely
+    // for a fresh browser as well.
+    await login(config, { db, email: 'a@test' });
+    expect((await fetchOnboardingState(db)).status).toBe('completed');
+    signOut(db);
+
+    const freshA = await login(config, { email: 'a@test' });
+    expect((await fetchOnboardingState(freshA)).status).toBe('completed');
+    const freshB = await login(config, { email: 'b@test' });
+    expect((await fetchOnboardingState(freshB)).status).toBe('completed');
+  });
+});
 
 describe('resolveSyncConfig', () => {
   it('is null without a URL or key, and for a non-http URL', () => {

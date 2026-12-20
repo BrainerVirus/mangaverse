@@ -3,10 +3,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { err, ok } from '@app/shared';
 import type * as DiagnosticsModule from '@/features/diagnostics/index.js';
+import { activateLocale } from '@/i18n/runtime';
 
 const mocks = vi.hoisted(() => ({
   db: { id: 'db' } as unknown,
@@ -60,7 +61,12 @@ vi.mock('@app/design-system', async (importOriginal) => {
   return {
     ...actual,
     PageContainer: ({ children }: { children?: unknown }) => <main>{children as never}</main>,
-    PageHeader: ({ title }: { title: string }) => <h1>{title}</h1>,
+    PageHeader: ({ title, description }: { title: string; description?: string }) => (
+      <>
+        <h1>{title}</h1>
+        {description === undefined ? null : <p>{description}</p>}
+      </>
+    ),
     NavList: ({ children }: { children?: unknown }) => <nav>{children as never}</nav>,
     NavRow: ({ title, value }: { title: string; value?: string }) => {
       const text = value === undefined ? title : `${title}:${value}`;
@@ -186,8 +192,9 @@ beforeEach(() => {
   }));
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await activateLocale('en');
 });
 
 describe('/advanced route', () => {
@@ -220,6 +227,29 @@ describe('/advanced route', () => {
     renderWithClient(<Advanced />);
     await waitFor(() => expect(mocks.useInviteList).toHaveBeenCalledWith(null));
     expect(mocks.createAppInviteAdminTransport).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders the Spanish advanced chrome and owner invites row from the catalog', async () => {
+    await activateLocale('es');
+    renderWithClient(<Advanced />);
+    await waitFor(() =>
+      expect(
+        mocks.captured.advancedRows.some((row) =>
+          row.startsWith('Invitaciones:Invita a personas por correo y gestiona su acceso.'),
+        ),
+      ).toBe(true),
+    );
+    expect(screen.getByRole('heading', { name: 'Avanzado' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Avanzado' })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Herramientas para personalizar temas, diagnosticar problemas y mover títulos entre proveedores.',
+      ),
+    ).toBeInTheDocument();
+    expect(mocks.captured.advancedRows.some((row) => row.startsWith('Editor de temas:'))).toBe(
+      true,
+    );
+    expect(screen.queryByText('Advanced')).toBeNull();
   });
 
   it('invites route builds a transport unless loading and passes it to the panel', async () => {

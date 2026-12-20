@@ -438,8 +438,9 @@ function HiddenReaderExit({
 }) {
   if (visible || !onClose) return null;
   return (
-    // Where the pending stage put it, below the desktop title bar.
-    <div data-testid="reader-exit" className="below-title-bar fixed left-4 z-50 mt-3">
+    // Where the pending stage put it, below the desktop title bar. `pt-1.5` keeps the round exit
+    // on the same 18px anchor as the chrome's title control (12px safe-area-top + 6px row pad).
+    <div data-testid="reader-exit" className="below-title-bar fixed left-4 z-50 mt-3 pt-1.5">
       <ReaderBackPill variant="round" onClick={onClose} labels={labels} />
     </div>
   );

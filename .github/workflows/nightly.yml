@@ -1,8 +1,15 @@
-# Nightly desktop builds from main. Every run that publishes is a unique immutable
-# tag and a GitHub pre-release; stable releases remain manual tag releases from
-# release.yml. A run is skipped, green and with nothing published, when main still
-# points at the commit of the newest nightly tag; dispatch with `force` to publish
-# anyway.
+# Nightly desktop builds and the web nightly deploy from main. Every desktop run that
+# publishes is a unique immutable tag and a GitHub pre-release; stable releases remain
+# manual tag releases from release.yml. A run is skipped, green and with nothing
+# published, when main still points at the commit of the newest nightly tag; dispatch with
+# `force` to publish anyway.
+#
+# The `web-nightly` job deploys the served web app to the separate Vercel project
+# `mangaverse-web-nightly` (https://mangaverse-web-nightly.vercel.app) with the prebuilt
+# Vercel CLI flow, on the same schedule and skip condition as the desktop nightly, and
+# requires a green CI push run for the exact main commit. Production (`mangaverse-web`)
+# never deploys from this workflow; it deploys only from web-release.yml. See
+# docs/vercel-deploy.md and docs/nightly.md.
 #
 # The same schedule also runs the cross-engine Playwright smoke (WebKit mobile, Firefox
 # desktop + mobile) that the pull-request CI no longer runs by default (#audit slice 10).
@@ -104,6 +111,125 @@ jobs:
             echo "commit=$GITHUB_SHA"
           } >> "$GITHUB_OUTPUT"
           echo "Nightly $version from $GITHUB_SHA"
+
+  # Web nightly: deploys main HEAD to the separate Vercel project `mangaverse-web-nightly`
+  # with the prebuilt CLI flow. It shares the desktop nightly's skip decision (prepare) and
+  # only runs from main. The scoped VERCEL_TOKEN is a GitHub secret; the project ids and
+  # stable URL are GitHub variables. `vercel.json` has git.deploymentEnabled.main=false, so
+  # the Git integration never deploys main automatically; previews for pull requests and
+  # branches stay on. Production deploys only from web-release.yml.
+  web-nightly:
+    name: Deploy web nightly
+    needs: prepare
+    if: github.ref == 'refs/heads/main' && needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID_WEB_NIGHTLY }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      WEB_NIGHTLY_URL: ${{ vars.WEB_NIGHTLY_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preflight the web nightly deploy config
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${VERCEL_TOKEN:-}" ] || missing+=("VERCEL_TOKEN (Actions secret)")
+          [ -n "${VERCEL_ORG_ID:-}" ] || missing+=("VERCEL_ORG_ID (Actions variable)")
+          [ -n "${VERCEL_PROJECT_ID:-}" ] || missing+=("VERCEL_PROJECT_ID_WEB_NIGHTLY (Actions variable)")
+          [ -n "${WEB_NIGHTLY_URL:-}" ] || missing+=("WEB_NIGHTLY_URL (Actions variable)")
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::Missing required web deploy config: ${missing[*]}. Set them in GitHub Actions (docs/vercel-deploy.md); no values are printed."
+            exit 1
+          fi
+          case "$WEB_NIGHTLY_URL" in
+            https://*) ;;
+            *)
+              echo "::error::WEB_NIGHTLY_URL must be an https:// origin."
+              exit 1
+              ;;
+          esac
+
+      # Nightly deploys main HEAD only when that commit already passed CI on main; a red
+      # or missing push run is refused rather than shipping an untested main to the channel.
+      - name: Verify green CI on main for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          if [ "$sha" != "${GITHUB_SHA:-}" ]; then
+            echo "::error::Checked-out commit $sha does not match the workflow ref commit ${GITHUB_SHA:-unknown}."
+            exit 1
+          fi
+          export SHA="$sha"
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&status=success&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event == "push" and .head_branch == "main" and .conclusion == "success" and .head_sha == env.SHA)] | length')
+          if [ "$green" -lt 1 ]; then
+            echo "No successful CI push run on main for $SHA; refusing to deploy web nightly." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::No successful CI run (event push, branch main) found for $SHA. A green pull-request run does not count."
+            exit 1
+          fi
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pull the Vercel production environment
+        run: pnpm dlx vercel@63.1.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build the prebuilt Vercel output
+        run: pnpm dlx vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"
+
+      - name: Check the Vercel output
+        run: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel
+
+      - id: deploy
+        name: Deploy prebuilt to Vercel
+        run: |
+          set -euo pipefail
+          log=$(mktemp)
+          pnpm dlx vercel@63.1.2 deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee "$log"
+          url=$(grep -Eo 'https://[^[:space:]]+' "$log" | tail -n 1 || true)
+          if [ -z "$url" ]; then
+            echo "::error::Vercel deploy did not print a deployment URL."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - id: probe
+        name: Probe the nightly deployment
+        run: bash scripts/probe-vercel-web.sh "$WEB_NIGHTLY_URL"
+
+      - name: Summary
+        if: always()
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
+        run: |
+          {
+            echo "### Web nightly"
+            echo ""
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Deployment: ${DEPLOY_URL:-not deployed}"
+            echo "- Stable URL: ${WEB_NIGHTLY_URL:-not configured}"
+            echo "- Probe: ${PROBE_OUTCOME:-skipped}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   # Cross-engine Playwright smoke (#audit slice 10). Runs on every cron tick and on a
   # manual dispatch, deliberately without `needs` or the publish skip: its value is a

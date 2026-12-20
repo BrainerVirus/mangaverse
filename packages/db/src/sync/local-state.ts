@@ -198,7 +198,22 @@ export function enqueueAppSettingField(
   value: unknown,
   now = Date.now(),
 ): void {
-  if (appSettingSyncPolicy(key) !== 'share') return;
+  enqueueAppSettingRecordField(db, 'global', key, value, now);
+}
+
+/**
+ * Records one shareable app setting field on an explicit record key, so account-scoped
+ * records (such as onboarding completion) merge independently without touching the
+ * shared `global` settings blob. Unshareable fields are dropped here.
+ */
+export function enqueueAppSettingRecordField(
+  db: AppDrizzleDb,
+  recordKey: string,
+  field: string,
+  value: unknown,
+  now = Date.now(),
+): void {
+  if (appSettingSyncPolicy(field) !== 'share') return;
   const session = getSyncSession(db);
   if (session === undefined) return;
   enqueue(
@@ -206,8 +221,8 @@ export function enqueueAppSettingField(
     {
       accountId: session.accountId,
       collection: 'app_settings',
-      recordKey: 'global',
-      field: key,
+      recordKey,
+      field,
       op: 'upsert',
       payload: { value },
     },

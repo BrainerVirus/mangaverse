@@ -167,6 +167,19 @@ describe('content selection resolution', () => {
     ).toMatchObject({ languages: ['ko'], noMatch: false });
   });
 
+  it('Given base and regional choices, When resolving, Then declared variants follow each base once', () => {
+    const app = { kind: 'only', tags: ['es', 'pt-BR', 'es-419', 'zh'] } as const;
+    const resolved = resolveProviderCallSelection({
+      app,
+      declaredLanguages: ['es-419', 'es', 'pt', 'pt-BR', 'zh', 'zh-HK', 'zh-TW'],
+    });
+    expect(resolved.contentSelection).toEqual({
+      kind: 'only',
+      tags: ['es', 'es-419', 'pt-BR', 'zh', 'zh-HK', 'zh-TW'],
+    });
+    expect(resolved.resolution.selection).toEqual(app);
+  });
+
   it('matches a base tag to its variants in both directions', () => {
     expect(
       resolveContentSelection({

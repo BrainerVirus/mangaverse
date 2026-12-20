@@ -3,11 +3,10 @@ import { expect, type Page } from '@playwright/test';
 import { seedLibrary, test } from './helpers.js';
 
 /**
- * W2.2 acceptance, live: the loaded Library/Search browse grids and the Discover section grids
- * must land in the columns the JS role math (`getCoverGridColumnCount`) gives them, at every
- * screen class. Discover's skeletons use the same auto-fill tracks, so the loading placeholder
- * cells and the loaded cards have the same width; 834px keeps three columns per the owner's
- * decision (never shrink cards to force a fourth).
+ * W2.2 acceptance, live: the loaded Library/Search browse grids must land in the columns the
+ * JS role math (`getCoverGridColumnCount`) gives them, at every screen class, while Discover's
+ * one-row horizontal rails use the same 148px cover slot in their loading skeleton and loaded
+ * cards; 834px keeps three grid columns on Library/Search per the owner's decision.
  */
 
 interface GridGeometry {
@@ -57,10 +56,10 @@ async function cellWidth(page: Page, selector: string): Promise<number> {
 }
 
 const VIEWPORTS = [
-  { width: 390, height: 844, discoverColumns: 2 },
-  { width: 834, height: 1112, discoverColumns: 3 },
-  { width: 1024, height: 768, discoverColumns: 4 },
-  { width: 1280, height: 800, discoverColumns: 5 },
+  { width: 390, height: 844 },
+  { width: 834, height: 1112 },
+  { width: 1024, height: 768 },
+  { width: 1280, height: 800 },
 ] as const;
 
 test('Given each screen class, Then the loaded browse grids share the JS columns and the Discover skeleton matches its cards', async ({
@@ -109,8 +108,8 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
     await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
     const searchGeometry = await liveGridGeometry(page, '[data-testid="search-results-grid"]');
 
-    // Discover: hold the section previews so the loading grid stays up, then
-    // release and compare the skeleton cell width and columns with the loaded grid.
+    // Discover: hold the section previews so the loading rail stays up, then
+    // release and compare the skeleton card width with the loaded card width.
     callsGate = new Promise<void>((resolve) => {
       releaseCalls = resolve;
     });
@@ -118,21 +117,20 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
     await expect(page.getByRole('heading', { name: 'Latest updates' })).toBeVisible({
       timeout: 30_000,
     });
-    const skeletonGrid = page.locator('[data-testid="discover-grid-skeleton"]').first();
-    await expect(skeletonGrid).toBeVisible({ timeout: 30_000 });
+    const skeletonRail = page.locator('[data-testid="discover-grid-skeleton"]').first();
+    await expect(skeletonRail).toBeVisible({ timeout: 30_000 });
+    await expect(skeletonRail.locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
     await page.waitForTimeout(250);
-    const skeletonGeometry = await liveGridGeometry(page, '[data-testid="discover-grid-skeleton"]');
     const skeletonCellWidth = await cellWidth(
       page,
       '[data-testid="discover-grid-skeleton"] [data-manga-card-skeleton]',
     );
     releaseCalls();
     callsGate = Promise.resolve();
-    const loadedSelector = '[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]';
+    const loadedSelector = '[data-testid^="discover-section-"][data-discover-section-rail]';
     await expect(page.locator(`${loadedSelector} [data-manga-card]`).first()).toBeVisible({
       timeout: 30_000,
     });
-    const loadedGeometry = await liveGridGeometry(page, loadedSelector);
     const loadedCellWidth = await cellWidth(page, `${loadedSelector} [data-manga-card]`);
 
     for (const [role, geometry] of [
@@ -146,22 +144,16 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
     }
     expect(searchGeometry.width).toBeLessThanOrEqual(libraryGeometry.width);
 
-    // Discover exact-geometry grid: two rows of cells in the skeleton, the real
-    // browse tracks on the loaded grid, and identical cell widths.
-    expect(skeletonGeometry.columns, `discover skeleton columns at ${viewport.width}px`).toBe(
-      viewport.discoverColumns,
-    );
-    expect(skeletonGeometry.visibleCells).toBe(viewport.discoverColumns * 2);
-    expect(loadedGeometry.columns).toBe(viewport.discoverColumns);
+    // Discover rail: one horizontal row whose skeleton card width matches the loaded card.
     expect(
       Math.abs(skeletonCellWidth - loadedCellWidth),
-      `discover skeleton cell ${skeletonCellWidth}px vs loaded ${loadedCellWidth}px at ${viewport.width}px`,
+      `discover rail skeleton cell ${skeletonCellWidth}px vs loaded ${loadedCellWidth}px at ${viewport.width}px`,
     ).toBeLessThanOrEqual(2);
 
     measurements.push(
       `viewport ${viewport.width}px: library ${libraryGeometry.columns} cols @ ${libraryGeometry.width}px, ` +
         `search ${searchGeometry.columns} cols @ ${searchGeometry.width}px, ` +
-        `discover ${skeletonGeometry.columns} cols, cell ${skeletonCellWidth}px vs loaded ${loadedCellWidth}px`,
+        `discover rail cell ${skeletonCellWidth}px vs loaded ${loadedCellWidth}px`,
     );
   }
 

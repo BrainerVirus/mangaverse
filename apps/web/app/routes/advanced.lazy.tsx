@@ -34,12 +34,6 @@ function AdvancedRoute() {
  * which the server allows for the owner's session and no one else. Everyone else sees the
  * same tools as before, with nothing to hint that the entry exists.
  */
-const INVITES_TOOL = {
-  to: '/advanced/invites',
-  label: 'Invites',
-  value: 'Invite people by email and manage their access.',
-} as const;
-
 function AdvancedIndex() {
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
@@ -48,19 +42,32 @@ function AdvancedIndex() {
     [db, dbStatus],
   );
   const invites = useInviteList(transport);
-  const { i18n } = useLingui();
+  const { i18n, t } = useLingui();
   // Batch 1 of S18 localizes the settings nav entries only; this page's own copy is batch 5.
   const advancedTools = localizeSettingsNav((descriptor) => i18n._(descriptor), ADVANCED_SECTIONS)
     .flatMap((section) => section.items)
     .filter((item) => item.to !== '/advanced');
-  const tools = invites.data?.ok === true ? [...advancedTools, INVITES_TOOL] : advancedTools;
+  const invitesTool = {
+    to: '/advanced/invites',
+    label: t({ id: 'invites.title', message: 'Invites' }),
+    value: t({
+      id: 'invites.description',
+      message: 'Invite people by email and manage their access.',
+    }),
+  } as const;
+  const tools = invites.data?.ok === true ? [...advancedTools, invitesTool] : advancedTools;
+  const title = t({ id: 'settings.nav.advanced', message: 'Advanced' });
 
   return (
     <PageContainer variant="read">
-      <section aria-label="Advanced" className="flex flex-col gap-4">
+      <section aria-label={title} className="flex flex-col gap-4">
         <PageHeader
-          title="Advanced"
-          description="Tools for customizing themes, troubleshooting, and moving titles between providers."
+          title={title}
+          description={t({
+            id: 'advanced.description',
+            message:
+              'Tools for customizing themes, troubleshooting, and moving titles between providers.',
+          })}
         />
         <NavList>
           {tools.map((item) => (

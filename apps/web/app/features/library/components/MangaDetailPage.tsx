@@ -303,7 +303,10 @@ function LibraryStatusPicker({ status, disabled, onChange }: LibraryStatusPicker
   const { t, i18n } = useLingui();
   const label = t({ id: 'detail.readingStatus', message: 'Reading status' });
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    // `relative` keeps the Select's hidden textarea inside the page scroller's containing block:
+    // without a positioned ancestor it anchors to the shell and stretches document scroll when
+    // the picker sits below the fold (mobile double-scroll).
+    <div className="relative flex flex-wrap items-center gap-2">
       <span className="text-sm font-medium text-muted-foreground">{label}</span>
       <Select
         value={status}

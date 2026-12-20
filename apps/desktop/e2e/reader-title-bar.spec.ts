@@ -203,7 +203,9 @@ test('the reader top controls start below the title bar, and at the window edge 
   const surface = await box(page, '[data-testid="reader-surface"]');
   expect(surface.top).toBe(titleBar.bottom);
   // The chrome slides in; measure where it settles. The toolbar starts at the title bar,
-  // and its one-row content keeps the 12px `safe-area-top` padding inside that layer.
+  // and its top plate keeps the 12px `safe-area-top` padding inside that layer while the
+  // row's 6px top padding puts the title control on the same 18px anchor as the pending pill
+  // and round exit.
   const topRow = () => box(page, '[data-reader-chrome-row="top"]');
   await expect.poll(async () => (await topRow()).top).toBe(titleBar.bottom + 12);
   expect((await topRow()).bottom).toBeLessThanOrEqual(surface.top + CHROME_TOP_INSET);

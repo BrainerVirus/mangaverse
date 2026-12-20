@@ -9,7 +9,6 @@ import {
   Card,
   CardContent,
   CardTitle,
-  BROWSE_PREVIEW_GRID_CLASSES,
   Badge,
   ListRow,
   LoadingState,
@@ -19,14 +18,17 @@ import {
   MenuTrigger,
   PageContainer,
   PageHeader,
+  Rail,
+  RailItem,
   SectionHeader,
   SectionHeaderSkeleton,
   Skeleton,
   Tabs,
   TabsContent,
   TabsTrigger,
+  useRailController,
 } from '@app/design-system';
-import { TabsList } from '@/components/LocalizedChrome';
+import { RailControls, TabsList } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { MangaCardSkeleton } from '@/components/manga/manga-card.js';
@@ -43,7 +45,12 @@ import type {
   MangaIdentity,
   NetworkCause,
 } from '@app/shared';
-import { DISCOVER_PREVIEW_SIZE, DISCOVER_SECTION_PAGE_SIZE } from '../discover-sizes.js';
+import {
+  DISCOVER_PREVIEW_SIZE,
+  DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT,
+  DISCOVER_RAIL_PREFETCH_PX,
+  DISCOVER_SECTION_PAGE_SIZE,
+} from '../discover-sizes.js';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
@@ -89,6 +96,12 @@ export interface DiscoverSection {
   /** Omitted by callers that only have results: `ok` when non-empty, else `empty`. */
   readonly status?: DiscoverSectionStatus;
   readonly error?: DiscoverSectionFailure;
+  /** More titles can be fetched for this rail's next horizontal page. */
+  readonly hasMore?: boolean;
+  /** The rail's next page is in flight; loaded results and skeleton placeholders stay. */
+  readonly isFetchingNextPage?: boolean;
+  /** The rail's next page failed; loaded results stay and a Retry is offered. */
+  readonly nextPageError?: DiscoverSectionFailure;
 }
 
 export interface DiscoverProviderFeed {
@@ -153,6 +166,10 @@ export interface DiscoverPageProps {
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection?: () => void;
+  /** Loads the next horizontal page of one preview rail, when it has more titles. */
+  onLoadMoreRailSection?: (sectionId: string) => void;
+  /** Retries a failed next rail page, keeping the titles already loaded. */
+  onRetryRailSection?: (sectionId: string) => void;
   onRetrySection?: (sectionId: string) => void;
   onRetryExpandedSection?: () => void;
   onRetrySettings?: () => void;
@@ -225,6 +242,18 @@ function SectionFailureActions({
   );
 }
 
+function railViewportFromTarget(target: EventTarget): HTMLElement | null {
+  if (!(target instanceof HTMLElement)) return null;
+  if (target.matches('[data-rail-viewport]')) return target;
+  return target.closest('[data-rail-viewport]');
+}
+
+function isNearRailEnd(viewport: HTMLElement): boolean {
+  const max = viewport.scrollWidth - viewport.clientWidth;
+  const offset = Math.abs(viewport.scrollLeft);
+  return max - offset <= DISCOVER_RAIL_PREFETCH_PX;
+}
+
 function DiscoverSectionPreview({
   section,
   providerId,
@@ -232,6 +261,8 @@ function DiscoverSectionPreview({
   onOpenManga,
   onSeeAll,
   onRetry,
+  onLoadMore,
+  onRetryNextPage,
   onCopyDetails,
   renderCheckConnection,
   onResultAction,
@@ -243,6 +274,8 @@ function DiscoverSectionPreview({
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
+  onLoadMore: (() => void) | undefined;
+  onRetryNextPage: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -251,7 +284,8 @@ function DiscoverSectionPreview({
   const { t } = useLingui();
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
   const sectionTitle = section.title;
-  // The cards take the skeleton's cells at full opacity: a reveal from nothing left a frame where
+  const railController = useRailController();
+  // The cards take the skeleton's slots at full opacity: a reveal from nothing left a frame where
   // neither the skeleton nor the cards painted, and the page background flashed through on phones.
 
   return (
@@ -261,22 +295,25 @@ function DiscoverSectionPreview({
         title={section.title}
         action={
           status === 'ok' ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-testid={`discover-section-${section.id}-see-all`}
-              onClick={onSeeAll}
-            >
-              {t({ id: 'discover.seeAll', message: 'See all' })}
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                data-testid={`discover-section-${section.id}-see-all`}
+                onClick={onSeeAll}
+              >
+                {t({ id: 'discover.seeAll', message: 'See all' })}
+              </Button>
+              <RailControls controller={railController} />
+            </>
           ) : undefined
         }
       />
 
       {status === 'loading' ? (
         <div aria-busy="true">
-          <DiscoverGridSkeleton />
+          <DiscoverRailSkeleton />
         </div>
       ) : null}
 
@@ -327,10 +364,15 @@ function DiscoverSectionPreview({
       ) : null}
 
       {status === 'ok' ? (
-        <DiscoverSectionGrid
+        <DiscoverSectionRail
           section={section}
+          controller={railController}
+          providerId={providerId}
           providerName={providerName}
           onOpenManga={onOpenManga}
+          onLoadMore={onLoadMore}
+          onRetryNextPage={onRetryNextPage}
+          renderCheckConnection={renderCheckConnection}
           {...(onResultAction === undefined ? {} : { onResultAction })}
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
         />
@@ -340,60 +382,115 @@ function DiscoverSectionPreview({
 }
 
 /**
- * A section while its preview loads: the real browse grid (same template, same tracks, same
- * two-row clamp) filled with cards in a loading state, so the previews land in cells of the
- * same size at every width and the page does not move.
+ * Reserves a two-line title box inside every rail card (and its skeleton), so a one-line or
+ * two-line title never changes the rail height when the loading skeleton is replaced by results.
  */
-function DiscoverGridSkeleton() {
+const RAIL_CARD_TITLE_RESERVE_CLASSES = '[&_.type-label]:min-h-7';
+
+/**
+ * A section while its preview loads: the same one-row rail geometry it will be replaced by,
+ * filled with MangaCardSkeleton cards in the same cover slots, so the page does not move.
+ */
+function DiscoverRailSkeleton() {
   return (
-    // The grid's columns read the content column, not the viewport (same wrapper as Library/Search).
-    <div className="@container">
-      <div
-        className={`${BROWSE_PREVIEW_GRID_CLASSES} grid-rows-2`}
-        data-testid="discover-grid-skeleton"
-        aria-hidden="true"
-      >
+    <div data-testid="discover-grid-skeleton" aria-hidden="true">
+      <Rail size="cover-md">
         {Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => (
-          <MangaCardSkeleton key={index} />
+          <RailItem key={index}>
+            <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
+              <MangaCardSkeleton />
+            </div>
+          </RailItem>
         ))}
-      </div>
+      </Rail>
     </div>
   );
 }
 
-/** A loaded section: the same grid and clamp as its skeleton, two rows of real cards. */
-function DiscoverSectionGrid({
+/** A loaded section: one horizontal row of real rail cards with lazy next-page loading. */
+function DiscoverSectionRail({
   section,
+  controller,
+  providerId,
   providerName,
   onOpenManga,
+  onLoadMore,
+  onRetryNextPage,
+  renderCheckConnection,
   onResultAction,
   libraryMangaIds,
 }: {
   section: DiscoverSection;
+  controller: ReturnType<typeof useRailController>;
+  providerId: string;
   providerName: string;
   onOpenManga: (mangaId: MangaId) => void;
+  onLoadMore: (() => void) | undefined;
+  onRetryNextPage: (() => void) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  const isFetchingNextPage = section.isFetchingNextPage === true;
+  const canLoadMore =
+    section.hasMore === true &&
+    !isFetchingNextPage &&
+    section.nextPageError === undefined &&
+    section.results.length > 0 &&
+    onLoadMore !== undefined;
+
+  const maybeLoadMore = (target: EventTarget) => {
+    if (!canLoadMore || onLoadMore === undefined) return;
+    const viewport = railViewportFromTarget(target);
+    if (viewport === null || !isNearRailEnd(viewport)) return;
+    onLoadMore();
+  };
+
   return (
-    <div className="@container">
-      <div
-        data-testid={`discover-section-${section.id}`}
-        className={`${BROWSE_PREVIEW_GRID_CLASSES} grid-rows-2`}
-      >
-        {section.results.slice(0, DISCOVER_PREVIEW_SIZE).map((manga) => (
-          <ResultCard
-            key={manga.id}
-            manga={manga}
-            sourceLabel={providerName}
-            onOpen={() => onOpenManga(manga.id)}
-            inLibrary={libraryMangaIds?.has(manga.id) ?? false}
-            {...(onResultAction === undefined
-              ? {}
-              : { onAction: (action: string) => onResultAction(manga, action) })}
-          />
+    <div
+      data-testid={`discover-section-${section.id}`}
+      data-discover-section-rail=""
+      aria-busy={isFetchingNextPage || undefined}
+      onScrollCapture={(event) => maybeLoadMore(event.target)}
+      onFocusCapture={(event) => maybeLoadMore(event.target)}
+    >
+      <Rail controller={controller} size="cover-md" labelledBy={`discover-section-${section.id}`}>
+        {section.results.map((manga) => (
+          <RailItem key={manga.id}>
+            <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
+              <ResultCard
+                manga={manga}
+                sourceLabel={providerName}
+                onOpen={() => onOpenManga(manga.id)}
+                inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+                {...(onResultAction === undefined
+                  ? {}
+                  : { onAction: (action: string) => onResultAction(manga, action) })}
+              />
+            </div>
+          </RailItem>
         ))}
-      </div>
+        {isFetchingNextPage
+          ? Array.from({ length: DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT }, (_, index) => (
+              <RailItem key={`loading-${index}`} aria-hidden="true">
+                <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
+                  <MangaCardSkeleton />
+                </div>
+              </RailItem>
+            ))
+          : null}
+      </Rail>
+      {section.nextPageError !== undefined ? (
+        <div className="mt-3">
+          <LoadMoreFailure
+            message={section.nextPageError.message}
+            onRetry={() => onRetryNextPage?.()}
+            providerId={providerId}
+            providerName={providerName}
+            {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -844,7 +941,7 @@ function DiscoverLoading({
         {Array.from({ length: 5 }, (_, sectionIndex) => (
           <div key={sectionIndex} className="flex flex-col gap-3">
             <SectionHeaderSkeleton action />
-            <DiscoverGridSkeleton />
+            <DiscoverRailSkeleton />
           </div>
         ))}
       </div>
@@ -925,6 +1022,8 @@ function LocalizedDiscoverPage({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onRetrySettings,
@@ -1034,6 +1133,8 @@ function LocalizedDiscoverPage({
                   onSeeAllSection={onSeeAllSection}
                   onBackFromSection={onBackFromSection}
                   onLoadMoreSection={onLoadMoreSection}
+                  onLoadMoreRailSection={onLoadMoreRailSection}
+                  onRetryRailSection={onRetryRailSection}
                   onRetrySection={onRetrySection}
                   onRetryExpandedSection={onRetryExpandedSection}
                   onCopyDetails={onCopyDetails}
@@ -1195,6 +1296,8 @@ function DiscoverBrowserSurface({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
@@ -1217,6 +1320,8 @@ function DiscoverBrowserSurface({
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -1238,6 +1343,8 @@ function DiscoverBrowserSurface({
       onSeeAllSection={onSeeAllSection}
       onBackFromSection={onBackFromSection}
       onLoadMoreSection={onLoadMoreSection}
+      onLoadMoreRailSection={onLoadMoreRailSection}
+      onRetryRailSection={onRetryRailSection}
       onRetrySection={onRetrySection}
       onRetryExpandedSection={onRetryExpandedSection}
       onCopyDetails={onCopyDetails}
@@ -1297,6 +1404,8 @@ function DiscoverRailSections({
   onResultAction,
   libraryMangaIds,
   onSeeAllSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onCopyDetails,
   renderCheckConnection,
@@ -1307,6 +1416,8 @@ function DiscoverRailSections({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
@@ -1342,6 +1453,14 @@ function DiscoverRailSections({
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
           onSeeAll={() => onSeeAllSection(provider.providerId, section.id)}
           onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
+          onLoadMore={
+            onLoadMoreRailSection === undefined
+              ? undefined
+              : () => onLoadMoreRailSection(section.id)
+          }
+          onRetryNextPage={
+            onRetryRailSection === undefined ? undefined : () => onRetryRailSection(section.id)
+          }
           onCopyDetails={onCopyDetails}
           renderCheckConnection={renderCheckConnection}
         />
@@ -1465,6 +1584,8 @@ function DiscoverProviderPanel({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
@@ -1482,6 +1603,8 @@ function DiscoverProviderPanel({
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -1525,6 +1648,8 @@ function DiscoverProviderPanel({
       {...(onResultAction === undefined ? {} : { onResultAction })}
       {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       onSeeAllSection={onSeeAllSection}
+      onLoadMoreRailSection={onLoadMoreRailSection}
+      onRetryRailSection={onRetryRailSection}
       onRetrySection={onRetrySection}
       onCopyDetails={onCopyDetails}
       renderCheckConnection={renderCheckConnection}
@@ -1550,6 +1675,8 @@ function DiscoverProviderBrowser({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
@@ -1572,6 +1699,8 @@ function DiscoverProviderBrowser({
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -1598,6 +1727,8 @@ function DiscoverProviderBrowser({
               onSeeAllSection={onSeeAllSection}
               onBackFromSection={onBackFromSection}
               onLoadMoreSection={onLoadMoreSection}
+              onLoadMoreRailSection={onLoadMoreRailSection}
+              onRetryRailSection={onRetryRailSection}
               onRetrySection={onRetrySection}
               onRetryExpandedSection={onRetryExpandedSection}
               onCopyDetails={onCopyDetails}

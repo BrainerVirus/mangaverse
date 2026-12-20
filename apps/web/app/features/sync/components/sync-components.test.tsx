@@ -65,6 +65,13 @@ describe('SyncSettingsSection', () => {
     expect(screen.queryByText(/Copy library metadata and reading progress/)).toBeNull();
     expect(screen.getByText(/Sync isn’t configured in this build/)).toBeVisible();
   });
+
+  it('stacks the unavailable message and its retry button in the shared 16px rhythm', () => {
+    const { container } = renderSection();
+    const body = container.querySelector('[data-slot="sync-body"]');
+    expect(body).toHaveClass('flex', 'flex-col', 'gap-4');
+    expect(body?.children[0]?.tagName).toBe('P');
+  });
 });
 
 describe('UploadPreviewDialog', () => {

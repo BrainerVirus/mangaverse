@@ -109,14 +109,19 @@ interface OverlayReadout {
   topHeight: number;
   bottomHeight: number;
   bodyBg: string;
+  navTop: number | null;
+  mainContentBottom: number;
 }
 
 async function readScrollFades(page: Page) {
   return page.evaluate<OverlayReadout>(() => {
     const main = document.querySelector('main')!;
+    const mainRect = main.getBoundingClientRect();
     const before = getComputedStyle(main, '::before');
     const after = getComputedStyle(main, '::after');
     const root = getComputedStyle(document.documentElement);
+    const nav = document.querySelector('[data-mobile-bottom-nav]');
+    const navRect = nav?.getBoundingClientRect();
     return {
       topToken: root.getPropertyValue('--scroll-fade-top-color').trim(),
       bottomToken: root.getPropertyValue('--scroll-fade-bottom-color').trim(),
@@ -127,6 +132,8 @@ async function readScrollFades(page: Page) {
       topHeight: Number.parseFloat(before.height),
       bottomHeight: Number.parseFloat(after.height),
       bodyBg: getComputedStyle(document.body).backgroundColor,
+      navTop: navRect && navRect.height > 0 ? navRect.top : null,
+      mainContentBottom: mainRect.bottom - Number.parseFloat(getComputedStyle(main).paddingBottom),
     };
   });
 }
@@ -155,7 +162,7 @@ async function scrollMainTo(page: Page, position: 'top' | 'middle' | 'end') {
   await page.waitForTimeout(250);
 }
 
-test('Given a populated Library on a phone, Then both scroll fades are neutral black cast shadows that track the edges in light and dark', async ({
+test('Given a populated Library on a phone, Then both scroll fades are 24px neutral black cast shadows that track the edges in light and dark', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -173,11 +180,17 @@ test('Given a populated Library on a phone, Then both scroll fades are neutral b
   expect(scrollable).toBeGreaterThan(200);
 
   const lightTop = await readScrollFades(page);
-  expect(lightTop.topToken).toMatch(/rgb\(0 0 0 \/ 0\.34\)|#00000057/);
-  expect(lightTop.bottomToken).toMatch(/rgb\(0 0 0 \/ 0\.34\)|#00000057/);
-  expect(lightTop.topHeight).toBe(40);
-  // 40px visible shadow above the 56px phone bottom bar.
-  expect(lightTop.bottomHeight).toBeGreaterThanOrEqual(90);
+  expect(lightTop.topToken).toMatch(/rgb\(0 0 0 \/ 0\.2(?:0)?\)|#00000033|#0003/);
+  expect(lightTop.bottomToken).toMatch(/rgb\(0 0 0 \/ 0\.2(?:0)?\)|#00000033|#0003/);
+  // The fade is the same 24px cast on both edges on every screen class: the page column's
+  // `data-app-nav-offset` padding clears the phone bar, so the overlay no longer reserves it.
+  expect(lightTop.topHeight).toBe(24);
+  expect(lightTop.bottomHeight).toBe(lightTop.topHeight);
+  // The sticky bottom overlay clamps at the main content box, above the bottom nav's top edge.
+  expect(lightTop.navTop).not.toBeNull();
+  const navTop = lightTop.navTop ?? 0;
+  expect(lightTop.mainContentBottom).toBeLessThanOrEqual(navTop + 1);
+  expect(lightTop.mainContentBottom - lightTop.bottomHeight).toBeLessThan(navTop);
   for (const bg of [lightTop.topBg, lightTop.bottomBg]) {
     expect(bg).not.toContain(lightTop.bodyBg);
     expect(bg).toMatch(/rgba?\(0, 0, 0|color\(srgb 0 0 0|#000000/);
@@ -204,8 +217,10 @@ test('Given a populated Library on a phone, Then both scroll fades are neutral b
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
   await scrollMainTo(page, 'top');
   const darkTop = await readScrollFades(page);
-  expect(darkTop.topToken).toMatch(/rgb\(0 0 0 \/ 0\.62\)|#0000009e/);
-  expect(darkTop.bottomToken).toMatch(/rgb\(0 0 0 \/ 0\.62\)|#0000009e/);
+  expect(darkTop.topToken).toMatch(/rgb\(0 0 0 \/ 0\.4(?:0)?\)|#00000066|#0006/);
+  expect(darkTop.bottomToken).toMatch(/rgb\(0 0 0 \/ 0\.4(?:0)?\)|#00000066|#0006/);
+  expect(darkTop.topHeight).toBe(24);
+  expect(darkTop.bottomHeight).toBe(darkTop.topHeight);
   for (const bg of [darkTop.topBg, darkTop.bottomBg]) {
     expect(bg).not.toContain(darkTop.bodyBg);
     expect(bg).toMatch(/rgba?\(0, 0, 0|color\(srgb 0 0 0|#000000/);
@@ -220,7 +235,7 @@ test('Given a populated Library on a phone, Then both scroll fades are neutral b
   expect(darkEnd.bottomOpacity).toBe(0);
 });
 
-test('Given tablet and desktop scrollers, Then the overlays are 40px black shadows with no phone bar reservation', async ({
+test('Given tablet and desktop scrollers, Then the overlays are 24px black shadows with no phone bar reservation', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -239,8 +254,8 @@ test('Given tablet and desktop scrollers, Then the overlays are 40px black shado
     });
     expect(overflow, `${viewport.width}px main overflows`).toBeGreaterThan(50);
     const readout = await readScrollFades(page);
-    expect(readout.topHeight).toBe(40);
-    expect(readout.bottomHeight).toBe(40);
+    expect(readout.topHeight).toBe(24);
+    expect(readout.bottomHeight).toBe(24);
     expect(readout.topBg).not.toContain(readout.bodyBg);
     expect(readout.bottomBg).not.toContain(readout.bodyBg);
     expect(readout.topBg).toMatch(/rgba?\(0, 0, 0|color\(srgb 0 0 0|#000000/);

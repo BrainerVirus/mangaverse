@@ -14,7 +14,6 @@ import {
 import { searchQueryKeys } from '@/features/search';
 import { SyncSettingsSection } from '@/features/sync';
 import {
-  AppSettingsPage,
   applyDesktopDns,
   APP_SETTINGS_MUTATION_SCOPE,
   desktopDns,
@@ -24,6 +23,7 @@ import {
   settingsQueryKeys,
   toggleSaveState,
 } from '@/features/settings';
+import { AppSettingsPage } from '@/features/settings/components/AppSettingsPage.js';
 import { saveFeedback } from '../lib/feedback.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';

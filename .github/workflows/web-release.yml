@@ -1,0 +1,208 @@
+# Deploys the served web app to production on Vercel (`mangaverse-web`,
+# https://mangaverse-web.vercel.app). Production is an explicit action:
+#
+#   push a release tag `vX.Y.Z` (not `v*-nightly.*`) -> verify, then deploy that tag's commit;
+#   workflow_dispatch with `ref` (default `main`)    -> verify, then deploy that commit
+#                                                       (manual promotion or rollback).
+#
+# `vercel.json` sets `git.deploymentEnabled.main = false`, so the Vercel Git integration
+# never deploys production from a push to main; pull-request and branch previews still
+# build. The nightly channel lives in nightly.yml and its own Vercel project.
+#
+# A production deploy requires the commit to be reachable from origin/main and to have a
+# successful CI run as a push to main (a green pull-request run does not count), matching
+# release.yml's verification. This workflow never builds or publishes desktop artifacts;
+# release.yml owns those on the same tag. Only the deploy job holds the Vercel secret.
+name: Web release
+
+on:
+  push:
+    tags:
+      - "v*"
+      # Nightly tags deploy through nightly.yml and never enter the production channel.
+      - "!v*-nightly.*"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit on main to deploy (branch, tag or full SHA). Defaults to main."
+        type: string
+        default: main
+
+concurrency:
+  group: web-release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify web release commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.verify.outputs.sha }}
+    steps:
+      # Full history so ancestry against origin/main is checkable for a tag or dispatch ref.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || github.ref }}
+
+      - id: verify
+        name: Verify ref, ancestry and green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+          if [ "$EVENT" = "push" ]; then
+            if [ "$REF_TYPE" != "tag" ]; then
+              echo "::error::A tag push must be a tag, not $REF_TYPE $REF_NAME."
+              exit 1
+            fi
+            if ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "::error::Tag $REF_NAME is not vMAJOR.MINOR.PATCH[-suffix]."
+              exit 1
+            fi
+            case "$REF_NAME" in
+              *-nightly.*)
+                echo "::error::Nightly tag $REF_NAME is deployed by nightly.yml, never by web-release.yml."
+                exit 1
+                ;;
+            esac
+            version=$(node -p "require('./apps/desktop/package.json').version")
+            if [ "$REF_NAME" != "v$version" ]; then
+              echo "::error::Tag $REF_NAME does not match apps/desktop/package.json version v$version."
+              exit 1
+            fi
+          elif [ "$EVENT" = "workflow_dispatch" ]; then
+            if [ -z "${INPUT_REF:-}" ]; then
+              echo "::error::workflow_dispatch needs a non-empty ref input (default main)."
+              exit 1
+            fi
+          else
+            echo "::error::Unsupported event $EVENT; production web deploys require a release tag or workflow_dispatch."
+            exit 1
+          fi
+
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::Commit $sha is not reachable from origin/main."
+            exit 1
+          fi
+
+          # Same query as release.yml: only a successful CI run as a push to main counts for
+          # this exact commit; re-check event, branch and commit on every returned run.
+          export SHA="$sha"
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&branch=main&status=success&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event == "push" and .head_branch == "main" and .conclusion == "success" and .head_sha == env.SHA)] | length')
+          if [ "$green" -lt 1 ]; then
+            echo "::error::No successful CI run (event push, branch main) found for $SHA. A green pull-request run does not count."
+            exit 1
+          fi
+          echo "Verified $sha for the production web deploy."
+
+  deploy:
+    name: Deploy production web
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID_WEB }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      WEB_PROD_URL: ${{ vars.WEB_PROD_URL }}
+      DEPLOY_SHA: ${{ needs.verify.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verify.outputs.sha }}
+
+      - name: Preflight the web deploy config
+        run: |
+          set -euo pipefail
+          missing=()
+          [ -n "${VERCEL_TOKEN:-}" ] || missing+=("VERCEL_TOKEN (Actions secret)")
+          [ -n "${VERCEL_ORG_ID:-}" ] || missing+=("VERCEL_ORG_ID (Actions variable)")
+          [ -n "${VERCEL_PROJECT_ID:-}" ] || missing+=("VERCEL_PROJECT_ID_WEB (Actions variable)")
+          [ -n "${WEB_PROD_URL:-}" ] || missing+=("WEB_PROD_URL (Actions variable)")
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error::Missing required web deploy config: ${missing[*]}. Set them in GitHub Actions (docs/vercel-deploy.md); no values are printed."
+            exit 1
+          fi
+          case "$WEB_PROD_URL" in
+            https://*) ;;
+            *)
+              echo "::error::WEB_PROD_URL must be an https:// origin."
+              exit 1
+              ;;
+          esac
+          if [ "$(git rev-parse HEAD)" != "$DEPLOY_SHA" ]; then
+            echo "::error::Checked-out commit $(git rev-parse HEAD) does not match the verified commit $DEPLOY_SHA."
+            exit 1
+          fi
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Pull the Vercel production environment
+        run: pnpm dlx vercel@63.1.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build the prebuilt Vercel output
+        run: pnpm dlx vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"
+
+      - name: Check the Vercel output
+        run: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel
+
+      - id: deploy
+        name: Deploy prebuilt to Vercel
+        run: |
+          set -euo pipefail
+          log=$(mktemp)
+          pnpm dlx vercel@63.1.2 deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee "$log"
+          url=$(grep -Eo 'https://[^[:space:]]+' "$log" | tail -n 1 || true)
+          if [ -z "$url" ]; then
+            echo "::error::Vercel deploy did not print a deployment URL."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - id: probe
+        name: Probe the production deployment
+        run: bash scripts/probe-vercel-web.sh "$WEB_PROD_URL"
+
+      - name: Summary
+        if: always()
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
+          PROBE_OUTCOME: ${{ steps.probe.outcome }}
+        run: |
+          {
+            echo "### Web production deploy"
+            echo ""
+            echo "- Commit: ${DEPLOY_SHA:-unknown}"
+            echo "- Deployment: ${DEPLOY_URL:-not deployed}"
+            echo "- Stable URL: ${WEB_PROD_URL:-not configured}"
+            echo "- Probe: ${PROBE_OUTCOME:-skipped}"
+          } >> "$GITHUB_STEP_SUMMARY"

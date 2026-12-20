@@ -747,15 +747,16 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
   }) => {
     const { close, page } = await webkitPhone(playwright, baseURL);
     try {
-      // The sign-in refresh and the setup pass's refresh both answer an expired
-      // token, so the gateway still owes the next refresh after setup finishes.
-      const refreshes = await fakeSupabase(page, true, 2);
+      // The sign-in refresh, the setup pass's refresh and the onboarding completion's
+      // background sync refresh all answer an expired token, so the gateway still owes
+      // the next refresh after setup finishes.
+      const refreshes = await fakeSupabase(page, true, 3);
       const gateway = await stubGateway(page);
       const direct = await refuseMangaDexDirect(page);
       await signIn(page);
       await finishOnboarding(page);
       await expectFallbackHost(page);
-      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(2);
+      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(3);
 
       let held = 0;
       await page.route(
@@ -787,9 +788,9 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
       expect(refused.length).toBeGreaterThan(0);
       // The rotated session serves the rails; the refresh this tab held started
-      // from the expired access-2 token and is never the one used.
+      // from the expired access-3 token and is never the one used.
       expect(
-        refused.every((call) => /^Bearer e2e-access-[34]$/.test(call.authorization ?? '')),
+        refused.every((call) => /^Bearer e2e-access-[45]$/.test(call.authorization ?? '')),
       ).toBe(true);
     } finally {
       await close();

@@ -8,10 +8,17 @@
  * - the build runs workspace dependencies before the static shell (clean-build order),
  *   and the Vercel path never produces Cloudflare files;
  * - `vercel.json` sends exactly the security headers the served web server sends, with
- *   the Hobby/region/framework settings the owner approved, no secrets, no analytics;
+ *   the Hobby/region/framework settings the owner approved, no secrets, no analytics, and
+ *   `git.deploymentEnabled.main: false` so pushes to main never auto-deploy production
+ *   (branch and PR previews stay on; CLI `--prod` prebuilt deploys are unaffected);
  * - the SPA rewrite never swallows `/api/*`, `/assets/*` or `/_serverFn/*`;
  * - the functions named in `vercel.json` exist, and the staging workflow builds
  *   workspace dependencies before the static build;
+ * - the nightly `web-nightly` job and the explicit `web-release.yml` deploy use the pinned
+ *   prebuilt Vercel CLI flow in order (pull, build, check output, deploy `--prebuilt --prod`,
+ *   probe), hold read-only permissions and require green CI on main; the shared probe
+ *   script covers the shell, headers, 404s, the `/_serverFn` no-store 404 and the broker's
+ *   CSRF refusal;
  * - optionally (`--output <dir>`), a built Vercel output has no Cloudflare files and no
  *   external script/style/font references.
  *
@@ -66,6 +73,27 @@ export function vercelConfigDefects(config, text, expectedHeaders) {
     defects.push(`vercel.json: outputDirectory must be "${EXPECTED.outputDirectory}"`);
   if (JSON.stringify(config.regions) !== JSON.stringify([EXPECTED.region]))
     defects.push(`vercel.json: regions must be ["${EXPECTED.region}"]`);
+  const deploymentEnabled = config.git?.deploymentEnabled;
+  if (
+    typeof deploymentEnabled !== "object" ||
+    deploymentEnabled === null ||
+    Array.isArray(deploymentEnabled)
+  ) {
+    defects.push(
+      "vercel.json: git.deploymentEnabled must be an object with main: false (a boolean also disables PR and branch previews)",
+    );
+  } else {
+    if (deploymentEnabled.main !== false)
+      defects.push(
+        "vercel.json: git.deploymentEnabled.main must be false so pushes to main do not auto-deploy production",
+      );
+    for (const [branch, value] of Object.entries(deploymentEnabled)) {
+      if (branch !== "main" && value !== true)
+        defects.push(
+          `vercel.json: git.deploymentEnabled.${branch} must stay true so branch and PR previews still deploy`,
+        );
+    }
+  }
   if (config.env !== undefined || config.build?.env !== undefined)
     defects.push("vercel.json: env belongs in the Vercel project settings, never in the file");
   for (const pattern of FORBIDDEN_NAMES) {
@@ -132,6 +160,71 @@ export function vercelConfigDefects(config, text, expectedHeaders) {
   return defects;
 }
 
+function jobBlock(workflow, jobName) {
+  const lines = workflow.split("\n");
+  const start = lines.findIndex((line) => line === `  ${jobName}:`);
+  if (start === -1) return undefined;
+  const end = lines.findIndex(
+    (line, index) => index > start && /^  [A-Za-z0-9_-]+:\s*$/.test(line),
+  );
+  return lines.slice(start, end === -1 ? lines.length : end).join("\n");
+}
+
+function orderedDefects(defects, label, block, markers) {
+  let previous = -1;
+  for (const marker of markers) {
+    const index = block.indexOf(marker);
+    if (index === -1) continue;
+    if (index < previous)
+      defects.push(`${label} must run ${marker} after the previous deploy step`);
+    previous = Math.max(previous, index);
+  }
+}
+
+/** Shared prebuilt deploy job checks: env names, preflight, pinned CLI order and probe. */
+function webDeployJobDefects(defects, label, block, { projectVar, urlVar }) {
+  const required = [
+    "VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}",
+    `VERCEL_PROJECT_ID: \${{ vars.${projectVar} }}`,
+    "VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}",
+    `vars.${urlVar}`,
+    "VERCEL_TOKEN (Actions secret)",
+    "VERCEL_ORG_ID (Actions variable)",
+    `${projectVar} (Actions variable)`,
+    `${urlVar} (Actions variable)`,
+    "Missing required web deploy config",
+    "persist-credentials: false",
+    "node-version: 24",
+    "cache: pnpm",
+    "pnpm/action-setup@",
+    "pnpm install --frozen-lockfile",
+    "vercel@63.1.2 pull --yes --environment=production",
+    "vercel@63.1.2 build --prod",
+    "check-vercel-config.mjs --output apps/web/dist/vercel",
+    "vercel@63.1.2 deploy --prebuilt --prod",
+    "probe-vercel-web.sh",
+  ];
+  for (const needle of required) {
+    if (!block.includes(needle)) defects.push(`${label} must include ${needle}`);
+  }
+  if (!/^\s*permissions:/m.test(block) || !block.includes("contents: read"))
+    defects.push(`${label} must declare permissions contents: read`);
+  if (/contents:\s*write|id-token:\s*write/.test(block))
+    defects.push(`${label} must not hold write permissions`);
+  if (/secrets\.(?!VERCEL_TOKEN)/.test(block))
+    defects.push(`${label} may read only the VERCEL_TOKEN secret`);
+  orderedDefects(defects, label, block, [
+    "persist-credentials: false",
+    "Missing required web deploy config",
+    "pnpm install --frozen-lockfile",
+    "vercel@63.1.2 pull --yes --environment=production",
+    "vercel@63.1.2 build --prod",
+    "check-vercel-config.mjs --output apps/web/dist/vercel",
+    "vercel@63.1.2 deploy --prebuilt --prod",
+    "probe-vercel-web.sh",
+  ]);
+}
+
 /** Build order and Cloudflare isolation across the package scripts and workflows. */
 export function pipelineDefects({
   rootScripts,
@@ -140,6 +233,9 @@ export function pipelineDefects({
   viteConfig,
   webScripts,
   stagingWorkflow,
+  nightlyWorkflow = "",
+  webReleaseWorkflow = "",
+  probeScript = "",
   vercelIgnore,
 }) {
   const defects = [];
@@ -183,6 +279,108 @@ export function pipelineDefects({
   )
     defects.push(
       "web-staging.yml must rebuild with VERCEL=1 and check the Vercel output (Nitro preset regression)",
+    );
+
+  const probe = probeScript ?? "";
+  for (const needle of [
+    "curl",
+    "/library",
+    "default-src",
+    "max-age=",
+    "/assets/missing.js",
+    "/_serverFn/x",
+    "/api/auth/refresh",
+    "404",
+    "403",
+    "no-store",
+  ]) {
+    if (!probe.includes(needle)) defects.push(`scripts/probe-vercel-web.sh must cover ${needle}`);
+  }
+
+  const nightlyJob = jobBlock(nightlyWorkflow, "web-nightly");
+  if (nightlyJob === undefined) {
+    defects.push("nightly.yml must define the web-nightly job");
+  } else {
+    if (!/\bneeds:\s*prepare\b/.test(nightlyJob))
+      defects.push("nightly.yml web-nightly must need prepare (the nightly skip decision)");
+    if (!nightlyJob.includes("github.ref == 'refs/heads/main'"))
+      defects.push("nightly.yml web-nightly must run only from main");
+    if (!nightlyJob.includes("needs.prepare.outputs.skip != 'true'"))
+      defects.push("nightly.yml web-nightly must honor the prepare skip output");
+    if (!/timeout-minutes:\s*25\b/.test(nightlyJob))
+      defects.push("nightly.yml web-nightly must set timeout-minutes: 25");
+    if (
+      !nightlyJob.includes("actions/workflows/ci.yml/runs") ||
+      !nightlyJob.includes("event=push") ||
+      !nightlyJob.includes("branch=main")
+    )
+      defects.push("nightly.yml web-nightly must require a green CI push run on main");
+    webDeployJobDefects(defects, "nightly.yml web-nightly", nightlyJob, {
+      projectVar: "VERCEL_PROJECT_ID_WEB_NIGHTLY",
+      urlVar: "WEB_NIGHTLY_URL",
+    });
+  }
+
+  const releaseVerify = jobBlock(webReleaseWorkflow, "verify");
+  if (releaseVerify === undefined) {
+    defects.push("web-release.yml must define a verify job");
+  } else {
+    if (!releaseVerify.includes("fetch-depth: 0"))
+      defects.push("web-release.yml verify must check out full history for ancestry");
+    if (!releaseVerify.includes("merge-base --is-ancestor"))
+      defects.push(
+        "web-release.yml verify must require the commit to be reachable from origin/main",
+      );
+    if (
+      !releaseVerify.includes("actions/workflows/ci.yml/runs") ||
+      !releaseVerify.includes("event=push") ||
+      !releaseVerify.includes("branch=main")
+    )
+      defects.push("web-release.yml verify must require a green CI push run on main");
+    if (/secrets\./.test(releaseVerify))
+      defects.push("web-release.yml verify must not read secrets");
+    if (/contents:\s*write|id-token:\s*write/.test(releaseVerify))
+      defects.push("web-release.yml verify must not hold write permissions");
+  }
+
+  const releaseDeploy = jobBlock(webReleaseWorkflow, "deploy");
+  if (releaseDeploy === undefined) {
+    defects.push("web-release.yml must define a deploy job");
+  } else {
+    if (!/\bneeds:\s*verify\b/.test(releaseDeploy))
+      defects.push("web-release.yml deploy must need verify");
+    if (!releaseDeploy.includes("needs.verify.outputs.sha"))
+      defects.push("web-release.yml deploy must check out the verified commit");
+    webDeployJobDefects(defects, "web-release.yml deploy", releaseDeploy, {
+      projectVar: "VERCEL_PROJECT_ID_WEB",
+      urlVar: "WEB_PROD_URL",
+    });
+  }
+
+  for (const needle of [
+    "push:",
+    "tags:",
+    '"v*"',
+    '"!v*-nightly.*"',
+    "workflow_dispatch:",
+    "default: main",
+  ]) {
+    if (!webReleaseWorkflow.includes(needle))
+      defects.push(`web-release.yml must include ${needle} (release tags + manual promotion)`);
+  }
+  if (
+    !/concurrency:\s*\n\s*group:\s*web-release\s*\n\s*cancel-in-progress:\s*false/.test(
+      webReleaseWorkflow,
+    )
+  )
+    defects.push(
+      "web-release.yml must serialize production deploys (concurrency group web-release, cancel-in-progress: false)",
+    );
+  if (/contents:\s*write|id-token:\s*write/.test(webReleaseWorkflow))
+    defects.push("web-release.yml must not hold write permissions");
+  if (/gh release|actions\/attest|electron-builder/.test(webReleaseWorkflow))
+    defects.push(
+      "web-release.yml must not build or publish desktop artifacts (release.yml owns that)",
     );
   return defects;
 }
@@ -228,6 +426,10 @@ export async function collectDefects(output) {
   const text = readFileSync(join(repoRoot, "vercel.json"), "utf8");
   const config = JSON.parse(text);
   const root = readJson(join(repoRoot, "package.json"));
+  const readOptional = (relative) => {
+    const path = join(repoRoot, relative);
+    return existsSync(path) ? readFileSync(path, "utf8") : "";
+  };
   const defects = [
     ...vercelConfigDefects(config, text, await loadExpectedHeaders()),
     ...pipelineDefects({
@@ -237,6 +439,9 @@ export async function collectDefects(output) {
       webScripts: readJson(join(repoRoot, "apps/web/package.json")).scripts,
       viteConfig: readFileSync(join(repoRoot, "apps/web/vite.config.ts"), "utf8"),
       stagingWorkflow: readFileSync(join(repoRoot, ".github/workflows/web-staging.yml"), "utf8"),
+      nightlyWorkflow: readOptional(".github/workflows/nightly.yml"),
+      webReleaseWorkflow: readOptional(".github/workflows/web-release.yml"),
+      probeScript: readOptional("scripts/probe-vercel-web.sh"),
       vercelIgnore: readFileSync(join(repoRoot, ".vercelignore"), "utf8"),
     }),
   ];

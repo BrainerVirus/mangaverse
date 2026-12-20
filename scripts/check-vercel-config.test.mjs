@@ -14,6 +14,15 @@ import {
 } from "./check-vercel-config.mjs";
 
 const text = readFileSync(new URL("../vercel.json", import.meta.url), "utf8");
+const nightlyWorkflow = readFileSync(
+  new URL("../.github/workflows/nightly.yml", import.meta.url),
+  "utf8",
+);
+const webReleaseWorkflow = readFileSync(
+  new URL("../.github/workflows/web-release.yml", import.meta.url),
+  "utf8",
+);
+const probeScript = readFileSync(new URL("./probe-vercel-web.sh", import.meta.url), "utf8");
 const expectedHeaders = await loadExpectedHeaders();
 const clone = () => JSON.parse(text);
 const defects = (config, raw = JSON.stringify(config)) =>
@@ -46,6 +55,21 @@ test("secrets, analytics, env and external origins are refused", () => {
   assert.match(defects(clone(), text + "RESEND_API_KEY").join("\n"), /RESEND/);
 });
 
+test("main auto-deploys are disabled without turning off branch and PR previews", () => {
+  const missing = clone();
+  delete missing.git;
+  assert.match(defects(missing).join("\n"), /git\.deploymentEnabled/);
+  const booleanOff = clone();
+  booleanOff.git.deploymentEnabled = false;
+  assert.match(defects(booleanOff).join("\n"), /an object with main: false/);
+  const mainOn = clone();
+  mainOn.git.deploymentEnabled.main = true;
+  assert.match(defects(mainOn).join("\n"), /main must be false/);
+  const branchOff = clone();
+  branchOff.git.deploymentEnabled["feature/x"] = false;
+  assert.match(defects(branchOff).join("\n"), /previews still deploy/);
+});
+
 test("the SPA rewrite may not swallow the API, assets or server functions", () => {
   const config = clone();
   config.rewrites[1].source = "/:path(.*)";
@@ -58,24 +82,28 @@ test("the SPA rewrite may not swallow the API, assets or server functions", () =
   assert.match(defects(reordered).join("\n"), /before the SPA rewrite/);
 });
 
+const good = {
+  rootScripts: {
+    "build:vercel":
+      "pnpm exec turbo run build --filter='@app/web^...' && pnpm --filter @app/web run build:vercel-static",
+  },
+  nodeEngine: "24.x",
+  packageType: "module",
+  viteConfig: "staticShell ? { preset: 'node-server', output: {} } : {}",
+  webScripts: {
+    "build:vercel-static":
+      "check --profile web-served && vite build && node build-vercel-output.mjs",
+  },
+  stagingWorkflow:
+    "run: pnpm exec turbo run build --filter='@app/web^...'\nrun: pnpm --filter @app/web run build:web-static\n" +
+    'env:\n  VERCEL: "1"\nrun: pnpm run build:vercel\nrun: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel\n',
+  nightlyWorkflow,
+  webReleaseWorkflow,
+  probeScript,
+  vercelIgnore: ".vercel\n",
+};
+
 test("the build must compile workspace dependencies before the shell, with no Cloudflare files", () => {
-  const good = {
-    rootScripts: {
-      "build:vercel":
-        "pnpm exec turbo run build --filter='@app/web^...' && pnpm --filter @app/web run build:vercel-static",
-    },
-    nodeEngine: "24.x",
-    packageType: "module",
-    viteConfig: "staticShell ? { preset: 'node-server', output: {} } : {}",
-    webScripts: {
-      "build:vercel-static":
-        "check --profile web-served && vite build && node build-vercel-output.mjs",
-    },
-    stagingWorkflow:
-      "run: pnpm exec turbo run build --filter='@app/web^...'\nrun: pnpm --filter @app/web run build:web-static\n" +
-      'env:\n  VERCEL: "1"\nrun: pnpm run build:vercel\nrun: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel\n',
-    vercelIgnore: ".vercel\n",
-  };
   assert.deepEqual(pipelineDefects(good), []);
   const swapped = {
     ...good,
@@ -120,6 +148,109 @@ test("the build must compile workspace dependencies before the shell, with no Cl
     }).join("\n"),
     /VERCEL=1/,
   );
+});
+
+test("nightly web and production web deploy through the pinned prebuilt Vercel flow", () => {
+  const missingJob = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replace("  web-nightly:", "  web-other:"),
+  });
+  assert.match(missingJob.join("\n"), /must define the web-nightly job/);
+
+  const wrongPin = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replaceAll("vercel@63.1.2", "vercel@latest"),
+  });
+  assert.match(wrongPin.join("\n"), /must include vercel@63\.1\.2 pull/);
+
+  const unpinnedDeploy = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replace("deploy --prebuilt --prod", "deploy --prod"),
+  });
+  assert.match(unpinnedDeploy.join("\n"), /must include vercel@63\.1\.2 deploy --prebuilt --prod/);
+
+  const wrongProject = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replaceAll(
+      "VERCEL_PROJECT_ID_WEB_NIGHTLY",
+      "VERCEL_PROJECT_ID_WEB",
+    ),
+  });
+  assert.match(wrongProject.join("\n"), /VERCEL_PROJECT_ID_WEB_NIGHTLY/);
+
+  const writeAccess = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replace(
+      "      contents: read\n      actions: read",
+      "      contents: write\n      actions: read",
+    ),
+  });
+  assert.match(writeAccess.join("\n"), /must not hold write permissions/);
+
+  const untested = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replace(
+      "actions/workflows/ci.yml/runs",
+      "actions/workflows/other.yml/runs",
+    ),
+  });
+  assert.match(untested.join("\n"), /must require a green CI push run on main/);
+
+  const reordered = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow
+      .replace('pnpm dlx vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"', "echo skip-build")
+      .replace(
+        "node scripts/check-vercel-config.mjs --output apps/web/dist/vercel",
+        'node scripts/check-vercel-config.mjs --output apps/web/dist/vercel && pnpm dlx vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"',
+      ),
+  });
+  assert.match(reordered.join("\n"), /after the previous deploy step/);
+
+  const missingProbe = pipelineDefects({
+    ...good,
+    probeScript: good.probeScript.replaceAll("/api/auth/refresh", "/api/auth/none"),
+  });
+  assert.match(missingProbe.join("\n"), /must cover \/api\/auth\/refresh/);
+
+  const missingTag = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace('"!v*-nightly.*"', '"!v*-other.*"'),
+  });
+  assert.match(missingTag.join("\n"), /release tags \+ manual promotion/);
+
+  const untestedProd = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      "actions/workflows/ci.yml/runs",
+      "actions/workflows/other.yml/runs",
+    ),
+  });
+  assert.match(untestedProd.join("\n"), /verify must require a green CI push run on main/);
+
+  const prodWrongProject = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replaceAll(
+      "VERCEL_PROJECT_ID_WEB",
+      "VERCEL_PROJECT_ID",
+    ),
+  });
+  assert.match(prodWrongProject.join("\n"), /VERCEL_PROJECT_ID_WEB/);
+
+  const prodWrite = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      "    timeout-minutes: 25\n    permissions:\n      contents: read",
+      "    timeout-minutes: 25\n    permissions:\n      contents: write",
+    ),
+  });
+  assert.match(prodWrite.join("\n"), /must not hold write permissions/);
+
+  const prodUnverified = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace("    needs: verify", "    needs: []"),
+  });
+  assert.match(prodUnverified.join("\n"), /deploy must need verify/);
 });
 
 test("a Vercel output with Cloudflare files or external assets is reported", () => {

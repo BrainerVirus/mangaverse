@@ -1,7 +1,8 @@
 # Nightly builds and install scripts
 
 Nightly is the active channel. Stable is built from a `vX.Y.Z` tag later; it is not
-published on a schedule.
+published on a schedule. The desktop installer nightly and the hosted web nightly share
+the same workflow and schedule, but deploy to different surfaces.
 
 ## Channels
 
@@ -20,6 +21,34 @@ as a GitHub pre-release, so the scripts list releases and filter instead of usin
 
 Nightly releases are immutable and never overwrite stable. Every nightly has the installers,
 `SHA256SUMS`, build-provenance attestations and the two install scripts.
+
+## Web nightly channel
+
+`.github/workflows/nightly.yml` also carries the `web-nightly` job, which deploys the served web app from
+`main` HEAD to a **separate Vercel project**, `mangaverse-web-nightly`, at
+<https://mangaverse-web-nightly.vercel.app>. It runs on the same 04:17 UTC schedule and manual
+`workflow_dispatch` as the desktop nightly, only from `main`, and honors the same `prepare` skip decision:
+when the desktop nightly has nothing new to publish, the web nightly is skipped too; dispatch with `force`
+to publish anyway. `web-nightly` requires a green `CI` push run on `main` for the exact commit before it
+deploys.
+
+The deploy uses the pinned prebuilt Vercel CLI flow: `vercel pull --yes --environment=production`,
+`vercel build --prod`, `node scripts/check-vercel-config.mjs --output apps/web/dist/vercel`,
+`vercel deploy --prebuilt --prod`, then `scripts/probe-vercel-web.sh "$WEB_NIGHTLY_URL"` (shell + CSP/HSTS,
+404s, `/_serverFn` no-store, broker CSRF refusal). The preflight fails and names any missing secret or
+variable without printing values. **Nightly is ahead of production:** the production project
+`mangaverse-web` (<https://mangaverse-web.vercel.app>) no longer auto-deploys from `main`; it deploys only
+on a release tag or explicit manual promotion via `.github/workflows/web-release.yml` (see
+[`release.md`](release.md) and [`vercel-deploy.md`](vercel-deploy.md)).
+
+Setup status: the `mangaverse-web-nightly` Vercel project (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`) is created with its Production environment (`MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GATEWAY_URL`), preview-only Vercel Authentication, Node 24.x and framework Other; the GitHub Actions variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`,
+`VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` and `GATEWAY_URL` are set; and
+the Cloudflare gateway `GATEWAY_ORIGIN` allowlist now names both
+`https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app` (Worker deployed
+2026-12-20; CORS preflight verified for both origins and refused for an unlisted origin). Still
+owner-gated: add the scoped `VERCEL_TOKEN` Actions secret and run the first `Nightly` dispatch with
+`force` to prove the deploy and probes. The full checklist, environment table and rollback are in
+[`vercel-deploy.md`](vercel-deploy.md).
 
 ## Install without admin
 
