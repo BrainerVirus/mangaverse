@@ -2634,6 +2634,11 @@ msgstr "Neueste"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "Neue spanische Webtoons"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.popular"
 msgstr "Beliebte"
 
@@ -2644,8 +2649,18 @@ msgstr "Kürzlich hinzugefügt"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "Spanische Webtoons"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "Bestbewertet"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "Diesen Monat im Trend"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -2730,7 +2745,6 @@ msgstr "Titel"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "Im Trend"
 
@@ -12647,6 +12661,7 @@ msgstr "Einmaliger Code"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "E-Mail"
 
@@ -12657,6 +12672,7 @@ msgstr "Code per E-Mail senden"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "Nur mit Einladung: Verwende die Adresse, an die deine Einladung ging."
 
@@ -12698,6 +12714,7 @@ msgstr "Anmeldung fehlgeschlagen (HTTP {status})."
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "Gib die E-Mail-Adresse deiner Einladung ein und wir senden dir einen 6-stelligen Code. Die Synchronisierung ist nur mit Einladung möglich, eine öffentliche Anmeldung gibt es nicht."
 
@@ -12756,6 +12773,7 @@ msgstr "Anmeldedienst nicht erreichbar"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "Zur Synchronisierung anmelden"
 

@@ -2634,6 +2634,11 @@ msgstr "Recientes"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "Nuevos webtoons en español"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.popular"
 msgstr "Populares"
 
@@ -2644,8 +2649,18 @@ msgstr "Añadidos recientemente"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "Webtoons en español"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "Mejor valorados"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "Tendencias del mes"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -2730,7 +2745,6 @@ msgstr "títulos"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "Tendencias"
 
@@ -12647,6 +12661,7 @@ msgstr "Código de un solo uso"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "Correo electrónico"
 
@@ -12657,6 +12672,7 @@ msgstr "Envíame un código por correo"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "Solo por invitación: usa la dirección a la que llegó tu invitación."
 
@@ -12698,6 +12714,7 @@ msgstr "No se pudo iniciar sesión (HTTP {status})."
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "Escribe el correo de tu invitación y te enviaremos un código de 6 dígitos. La sincronización solo está disponible por invitación y no hay registro público."
 
@@ -12756,6 +12773,7 @@ msgstr "No se pudo conectar con el servicio de inicio de sesión"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "Inicia sesión para sincronizar"
 

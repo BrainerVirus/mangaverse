@@ -2630,7 +2630,12 @@ msgstr "{providerName} is limiting requests. Try again in {seconds}s."
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
 msgid "discover.section.latest"
-msgstr "Latest"
+msgstr "Latest updates"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "New Spanish webtoons"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -2644,8 +2649,18 @@ msgstr "Recently added"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "Spanish webtoons"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "Top rated"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "Trending this month"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -2730,7 +2745,6 @@ msgstr "titles"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "Trending"
 
@@ -12647,6 +12661,7 @@ msgstr "One-time code"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "Email"
 
@@ -12657,6 +12672,7 @@ msgstr "Email me a code"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "Invite-only: use the address your invite went to."
 
@@ -12698,6 +12714,7 @@ msgstr "Sign-in failed (HTTP {status})."
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "Enter your invite email and we’ll send a 6-digit code. Sync is invite-only, and there is no public sign-up."
 
@@ -12756,6 +12773,7 @@ msgstr "Couldn't reach the sign-in service"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "Sign in to sync"
 

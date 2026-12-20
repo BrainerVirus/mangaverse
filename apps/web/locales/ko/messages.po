@@ -2634,6 +2634,11 @@ msgstr "최신"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "새 스페인어 웹툰"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.popular"
 msgstr "인기"
 
@@ -2644,8 +2649,18 @@ msgstr "최근 추가"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "스페인어 웹툰"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "최고 평점"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "이번 달 인기 급상승"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -2730,7 +2745,6 @@ msgstr "작품"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "인기 급상승"
 
@@ -12647,6 +12661,7 @@ msgstr "일회용 코드"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "이메일"
 
@@ -12657,6 +12672,7 @@ msgstr "이메일로 코드 받기"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "초대 전용: 초대받은 이메일 주소를 사용하세요."
 
@@ -12698,6 +12714,7 @@ msgstr "로그인 실패(HTTP {status})."
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "초대받은 이메일을 입력하면 6자리 코드를 보내 드립니다. 동기화는 초대 전용이며 공개 가입은 없습니다."
 
@@ -12756,6 +12773,7 @@ msgstr "로그인 서비스에 연결할 수 없습니다"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "동기화하려면 로그인"
 

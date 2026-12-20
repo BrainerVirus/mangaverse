@@ -81,11 +81,19 @@ export function getEnabledSections(
  * Unknown ids keep the provider's title untouched.
  */
 const SECTION_TITLE_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> = {
-  latest: msg({ id: 'discover.section.latest', message: 'Latest' }),
-  trending: msg({ id: 'discover.trending', message: 'Trending' }),
+  latest: msg({ id: 'discover.section.latest', message: 'Latest updates' }),
+  trending: msg({ id: 'discover.section.trending', message: 'Trending this month' }),
   popular: msg({ id: 'discover.section.popular', message: 'Popular' }),
   recent: msg({ id: 'discover.section.recent', message: 'Recently added' }),
   'top-rated': msg({ id: 'discover.section.topRated', message: 'Top rated' }),
+  'spanish-webtoons': msg({
+    id: 'discover.section.spanishWebtoons',
+    message: 'Spanish webtoons',
+  }),
+  'spanish-webtoons-new': msg({
+    id: 'discover.section.newSpanishWebtoons',
+    message: 'New Spanish webtoons',
+  }),
 };
 
 export function localizeSectionTitle(sectionId: string, providerTitle: string): string {

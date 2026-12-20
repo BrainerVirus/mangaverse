@@ -148,19 +148,29 @@ describe('section metadata helpers', () => {
   });
 
   it('localizes known section ids from the catalog and leaves unknown provider titles untouched', async () => {
-    expect(localizeSectionTitle('latest', 'Provider latest')).toBe('Latest');
-    expect(localizeSectionTitle('trending', 'Provider trending')).toBe('Trending');
+    expect(localizeSectionTitle('latest', 'Provider latest')).toBe('Latest updates');
+    expect(localizeSectionTitle('trending', 'Provider trending')).toBe('Trending this month');
     expect(localizeSectionTitle('popular', 'Provider popular')).toBe('Popular');
     expect(localizeSectionTitle('recent', 'Provider recent')).toBe('Recently added');
     expect(localizeSectionTitle('top-rated', 'Provider top rated')).toBe('Top rated');
+    expect(localizeSectionTitle('spanish-webtoons', 'Provider webtoons')).toBe('Spanish webtoons');
+    expect(localizeSectionTitle('spanish-webtoons-new', 'Provider webtoons')).toBe(
+      'New Spanish webtoons',
+    );
     expect(localizeSectionTitle('editor-picks', 'Editor picks')).toBe('Editor picks');
 
     await activateLocale('es');
     expect(getSectionTitle(binding, 'latest')).toBe('Recientes');
     expect(getSectionTitle(binding, 'popular')).toBe('Populares');
-    expect(localizeSectionTitle('trending', 'Trending this month')).toBe('Tendencias');
+    expect(localizeSectionTitle('trending', 'Trending this month')).toBe('Tendencias del mes');
     expect(localizeSectionTitle('recent', 'Recently added')).toBe('Añadidos recientemente');
     expect(localizeSectionTitle('top-rated', 'Top rated')).toBe('Mejor valorados');
+    expect(localizeSectionTitle('spanish-webtoons', 'Spanish webtoons')).toBe(
+      'Webtoons en español',
+    );
+    expect(localizeSectionTitle('spanish-webtoons-new', 'New Spanish webtoons')).toBe(
+      'Nuevos webtoons en español',
+    );
     expect(localizeSectionTitle('editor-picks', 'Editor picks')).toBe('Editor picks');
 
     const customBinding = {
@@ -352,7 +362,7 @@ describe('fetchProviderSectionPreview', () => {
       expect.objectContaining({ providerId: 'fake' }),
       { page: 1, limit: 16 },
     );
-    expect(preview).toMatchObject({ id: 'latest', title: 'Latest', status: 'ok' });
+    expect(preview).toMatchObject({ id: 'latest', title: 'Latest updates', status: 'ok' });
     expect(preview.results).toHaveLength(16);
   });
 
@@ -391,7 +401,12 @@ describe('fetchProviderSectionPreview', () => {
 
     const preview = await fetchProviderSectionPreview(db, 'fake', 'latest');
 
-    expect(preview).toMatchObject({ id: 'latest', title: 'Latest', status: 'empty', results: [] });
+    expect(preview).toMatchObject({
+      id: 'latest',
+      title: 'Latest updates',
+      status: 'empty',
+      results: [],
+    });
     expect(provider.browseLatest).not.toHaveBeenCalled();
   });
 

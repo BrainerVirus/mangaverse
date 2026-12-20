@@ -2634,6 +2634,11 @@ msgstr "Ultimi"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "Nuovi webtoon spagnoli"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.popular"
 msgstr "Popolari"
 
@@ -2644,8 +2649,18 @@ msgstr "Aggiunti di recente"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "Webtoon spagnoli"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "Più votati"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "Tendenze del mese"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -2730,7 +2745,6 @@ msgstr "titoli"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "Tendenza"
 
@@ -12647,6 +12661,7 @@ msgstr "Codice monouso"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "E-mail"
 
@@ -12657,6 +12672,7 @@ msgstr "Inviami un codice via e-mail"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "Solo su invito: usa l’indirizzo a cui è arrivato l’invito."
 
@@ -12698,6 +12714,7 @@ msgstr "Accesso non riuscito (HTTP {status})."
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "Inserisci l’e-mail del tuo invito e ti invieremo un codice di 6 cifre. La sincronizzazione è solo su invito e non c’è registrazione pubblica."
 
@@ -12756,6 +12773,7 @@ msgstr "Impossibile raggiungere il servizio di accesso"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "Accedi per sincronizzare"
 

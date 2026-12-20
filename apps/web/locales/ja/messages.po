@@ -2634,6 +2634,11 @@ msgstr "最新"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "新しいスペイン語のウェブトゥーン"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.popular"
 msgstr "人気"
 
@@ -2644,8 +2649,18 @@ msgstr "最近追加"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "スペイン語のウェブトゥーン"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "高評価"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "今月のトレンド"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -2730,7 +2745,6 @@ msgstr "作品"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "トレンド"
 
@@ -12647,6 +12661,7 @@ msgstr "ワンタイムコード"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "メール"
 
@@ -12657,6 +12672,7 @@ msgstr "コードをメールで送る"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "招待制です。招待メールが届いたアドレスを使用してください。"
 
@@ -12698,6 +12714,7 @@ msgstr "サインインに失敗しました (HTTP {status})。"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "招待先のメールアドレスを入力すると、6桁のコードをお送りします。同期は招待制で、公開サインアップはありません。"
 
@@ -12756,6 +12773,7 @@ msgstr "ログインサービスに接続できませんでした"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "同期するにはサインイン"
 

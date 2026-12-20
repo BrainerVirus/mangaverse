@@ -2634,6 +2634,11 @@ msgstr "Terbaru"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "Webtoon Spanyol baru"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.popular"
 msgstr "Populer"
 
@@ -2644,8 +2649,18 @@ msgstr "Baru ditambahkan"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "Webtoon Spanyol"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.section.topRated"
 msgstr "Rating tertinggi"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "Sedang tren bulan ini"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -2730,7 +2745,6 @@ msgstr "judul"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-#: app/queries/provider-discover.ts
 msgid "discover.trending"
 msgstr "Sedang tren"
 
@@ -12647,6 +12661,7 @@ msgstr "Kode sekali pakai"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "Email"
 
@@ -12657,6 +12672,7 @@ msgstr "Kirim kode ke email saya"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.emailHint"
 msgstr "Khusus undangan: gunakan alamat yang menerima undangan Anda."
 
@@ -12698,6 +12714,7 @@ msgstr "Gagal masuk (HTTP {status})."
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.gateIntro"
 msgstr "Masukkan email undangan Anda dan kami akan mengirim kode 6 digit. Sinkronisasi hanya dengan undangan, dan tidak ada pendaftaran publik."
 
@@ -12756,6 +12773,7 @@ msgstr "Tidak dapat terhubung ke layanan masuk"
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.title"
 msgstr "Masuk untuk menyinkronkan"
 
