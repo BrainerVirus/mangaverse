@@ -1,1 +1,6 @@
-export { getAppSetting, upsertAppSetting } from '@app/db';
+export {
+  getAppSetting,
+  getOnboardingCompleted,
+  markOnboardingCompleted,
+  upsertAppSetting,
+} from '@app/db';

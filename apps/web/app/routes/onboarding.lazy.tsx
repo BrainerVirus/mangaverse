@@ -31,6 +31,8 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { useTheme } from '../providers/theme-provider.js';
 import { flushLocalDb } from '../lib/local-db.js';
+import { readSyncConfig } from '../features/sync/config.js';
+import { runSyncNow } from '../features/sync/actions.js';
 import { invalidateProviderContentQueries } from '../lib/provider-content-invalidation.js';
 import { useRecipeInstall } from '../lib/use-recipe-install.js';
 import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
@@ -111,6 +113,13 @@ function OnboardingRoute() {
     onSuccess: (savedState) => {
       // The row is durable (flushed above), so the gate's copy is set to it directly.
       queryClient.setQueryData(onboardingQueryKeys.state(), savedState);
+      if (isOnboardingFinished(savedState)) {
+        const syncConfig = readSyncConfig();
+        // Push the completion field in the background; offline leaves it in the outbox.
+        if (syncConfig !== null && db !== null) {
+          void runSyncNow(db, syncConfig).catch(() => undefined);
+        }
+      }
     },
     onError: (_error, _state, context) => {
       setLeaving(false);

@@ -7,6 +7,7 @@ import { rememberAccountResumeTarget, takeAccountResumeTarget } from '../../lib/
 
 const navigate = vi.fn<() => void>();
 const invalidateQueries = vi.fn<(options: unknown) => Promise<void>>(async () => undefined);
+const setQueryData = vi.fn<(key: unknown, value: unknown) => void>();
 const signal = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
@@ -36,6 +37,8 @@ let search: Record<string, unknown> = {};
 let dbStatus: 'loading' | 'ready' | 'error' = 'ready';
 let probeData: boolean | undefined = true;
 let signedIn: boolean | undefined;
+/** Whether the gate's remote-completion check has resolved for this render. */
+let onboardingCheckDone = true;
 let accountId: string | null = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 let lastAccountId: string | null = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 let desktop = false;
@@ -50,6 +53,9 @@ vi.mock('@tanstack/react-query', () => ({
   useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) => {
     if (queryKey[0] === 'local-data-probe') return { data: probeData };
     if (queryKey[0] === 'sync') {
+      if (queryKey[1] === 'onboarding-check') {
+        return { data: onboardingCheckDone ? true : undefined };
+      }
       return {
         data:
           signedIn === undefined
@@ -59,7 +65,7 @@ vi.mock('@tanstack/react-query', () => ({
     }
     return { data: dbStatus === 'ready' ? onboardingState : undefined };
   },
-  useQueryClient: () => ({ invalidateQueries }),
+  useQueryClient: () => ({ invalidateQueries, setQueryData }),
 }));
 
 vi.mock('../../lib/sync-session-signal.js', () => ({
@@ -101,6 +107,7 @@ describe('OnboardingGate', () => {
   beforeEach(() => {
     navigate.mockReset();
     invalidateQueries.mockClear();
+    setQueryData.mockClear();
     signal.listeners.clear();
     sessionStorage.clear();
     pathname = '/library';
@@ -108,6 +115,7 @@ describe('OnboardingGate', () => {
     dbStatus = 'ready';
     probeData = true;
     signedIn = undefined;
+    onboardingCheckDone = true;
     accountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     lastAccountId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
     desktop = false;
@@ -382,6 +390,79 @@ describe('OnboardingGate', () => {
       expect(invalidateQueries).not.toHaveBeenCalled();
       signal.announce();
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['sync', 'overview'] });
+    });
+
+    it('holds a fresh signed-in tab on the loading surface until the remote completion check resolves', () => {
+      pathname = '/library';
+      signedIn = true;
+      onboardingState = { status: 'not_started', currentStep: 'welcome', completedSteps: [] };
+      onboardingCheckDone = false;
+      render(
+        <OnboardingGate>
+          <div>App content</div>
+        </OnboardingGate>,
+      );
+
+      expect(container.textContent).toBe('Loading…');
+      expect(container.textContent).not.toContain('App content');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the landing on a fresh signed-in tab until the remote completion check resolves', () => {
+      pathname = '/';
+      signedIn = true;
+      onboardingState = { status: 'not_started', currentStep: 'welcome', completedSteps: [] };
+      onboardingCheckDone = false;
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+
+      expect(container.textContent).toBe('Public landing');
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('skips onboarding after the remote completion check returns a completed account', () => {
+      pathname = '/';
+      signedIn = true;
+      onboardingState = finishedState;
+      onboardingCheckDone = true;
+      render(<OnboardingGate landing="Public landing">App content</OnboardingGate>);
+
+      expect(container.textContent).toBe('App content');
+      expect(navigate).toHaveBeenCalledWith({ to: '/library', replace: true });
+    });
+
+    it('routes a fresh signed-in account with no remote completion to onboarding once checked', () => {
+      pathname = '/library';
+      signedIn = true;
+      onboardingState = { status: 'not_started', currentStep: 'welcome', completedSteps: [] };
+      onboardingCheckDone = false;
+      const renderGate = () =>
+        render(
+          <OnboardingGate>
+            <div>App content</div>
+          </OnboardingGate>,
+        );
+
+      renderGate();
+      expect(navigate).not.toHaveBeenCalled();
+
+      onboardingCheckDone = true;
+      renderGate();
+      expect(navigate).toHaveBeenCalledWith({ to: '/onboarding', replace: true });
+    });
+
+    it('re-reads both the session and onboarding rows when another tab announces a session change', () => {
+      pathname = '/library';
+      signedIn = true;
+      onboardingState = finishedState;
+      render(
+        <OnboardingGate>
+          <div>App content</div>
+        </OnboardingGate>,
+      );
+
+      signal.announce();
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['sync', 'overview'] });
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['onboarding'] });
     });
 
     it('keeps the local-only app of a build without sync configured', () => {

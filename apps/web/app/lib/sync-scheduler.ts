@@ -2,9 +2,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
 import { readGatewayAccess, readSyncConfig, runSyncNow, syncQueryKeys } from '@/features/sync';
+import { onboardingQueryKeys } from '@/features/onboarding/query-keys';
 import { connectGatewayAccess, readGatewayConfig } from './gateway-routing.js';
 import { createSyncScheduler, type SyncLockManager } from './sync-scheduler-core.js';
 import { subscribeSyncSessionChanged } from './sync-session-signal.js';
+import { reportSyncPassSettled } from './sync-pass-status.js';
 
 /**
  * One sync scheduler per tab, single-flighted per device (FU4/#506).
@@ -56,9 +58,15 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   const scheduler = createSyncScheduler({
     ...(locks === undefined ? {} : { locks }),
     run: async () => {
-      const outcome = await runSyncNow(db, config);
-      void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
-      return outcome.kind;
+      try {
+        const outcome = await runSyncNow(db, config);
+        void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
+        // A pulled completion field changes what the onboarding gate routes on.
+        void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.all });
+        return outcome.kind;
+      } finally {
+        reportSyncPassSettled();
+      }
     },
   });
 

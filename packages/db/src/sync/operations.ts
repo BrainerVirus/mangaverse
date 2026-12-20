@@ -37,6 +37,7 @@ import {
   type SyncServiceConfig,
 } from './gateway-access.js';
 import { getSyncSession, readSyncState, setSyncSession, writeSyncState } from './local-state.js';
+import { clearLocalOnboardingRow, ensureAccountOnboardingTransferred } from './onboarding.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
 import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
 import type { SyncSession, SyncStopReason } from './types.js';
@@ -451,6 +452,10 @@ export async function completeSyncSignIn(
     { accountId: pending.auth.userId, email: pending.auth.email, deviceId },
     now,
   );
+  // A different account starts from its own onboarding state: the device row belongs to
+  // the previous profile/guest, while any completion this account already stored locally
+  // under its own record key stays and still lets it skip.
+  if (pending.mode === 'second-account') clearLocalOnboardingRow(db);
   if (upload) enqueueLocalSnapshot(db, session, now);
 
   return { kind: 'signed-in', sync: await runSyncPass(db, config, now) };
@@ -472,6 +477,10 @@ export async function runSyncPass(
   if (auth === undefined || session === undefined) {
     return { kind: 'signed-out', reason: 'signed-out', message: 'Not signed in.' };
   }
+
+  // A guest or pre-existing device completion follows the signed-in account once, so the
+  // engine's push below carries it even when the user chose to keep local data unsynced.
+  ensureAccountOnboardingTransferred(db, now);
 
   const fresh = await freshAuthSession(db, service, auth, now);
   if (!fresh.ok) {

@@ -11,6 +11,7 @@ describe('settings sync policy', () => {
     expect(appSettingSyncPolicy('explicitContent')).toBe('share');
     expect(appSettingSyncPolicy('contentLanguages')).toBe('share');
     expect(appSettingSyncPolicy('suspendCharacterShortcuts')).toBe('share');
+    expect(appSettingSyncPolicy('onboardingCompleted')).toBe('share');
     expect(appSettingSyncPolicy('readingRecapEnabled')).toBe('device');
     expect(appSettingSyncPolicy('imageCacheLimitBytes')).toBe('device');
     expect(appSettingSyncPolicy('lowMemoryMode')).toBe('device');
@@ -105,5 +106,21 @@ describe('pulled setting field validation', () => {
       ok: true,
       value: 'pt-BR',
     });
+  });
+
+  it('shares only boolean onboarding completion and validates its pull', () => {
+    expect(checkPulledAppSettingField('onboardingCompleted', true)).toEqual({
+      ok: true,
+      value: true,
+    });
+    expect(checkPulledAppSettingField('onboardingCompleted', false)).toEqual({
+      ok: true,
+      value: false,
+    });
+    expect(checkPulledAppSettingField('onboardingCompleted', null)).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(checkPulledAppSettingField('onboardingCompleted', 'yes')).toEqual({ ok: false });
   });
 });
