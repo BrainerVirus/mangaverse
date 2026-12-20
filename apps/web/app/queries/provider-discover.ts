@@ -259,6 +259,7 @@ async function fetchSectionPreviewFor(
       capability: section.capability,
       results: [],
       status: 'empty',
+      hasMore: false,
     };
   }
   const fetched = await fetchSection(
@@ -291,11 +292,12 @@ async function fetchSectionPreviewFor(
     capability: section.capability,
     results: fetched.results,
     status: fetched.results.length > 0 ? 'ok' : 'empty',
+    hasMore: fetched.hasMore,
   };
 }
 
 /**
- * One section's six-cover preview, its own query. Keyed separately from the
+ * One section's one-rail-page preview, its own query. Keyed separately from the
  * paged `section` query so a preview retry never refetches loaded pages.
  */
 export async function fetchProviderSectionPreview(

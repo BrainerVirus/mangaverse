@@ -245,23 +245,21 @@ async function discoverGateFrames(page: Page): Promise<string[]> {
   return Array.isArray(seen) ? seen.filter((entry) => typeof entry === 'string') : [];
 }
 
-/** The provider rows are section headings over the exact-geometry grids, directly on the page. */
-async function expectCoverGrids(page: Page): Promise<void> {
+/** The provider rows are section headings over horizontal cover rails, directly on the page. */
+async function expectCoverRails(page: Page): Promise<void> {
   const sections = page.locator('section[aria-labelledby^="discover-section-"]');
   await expect(sections.first()).toBeVisible({ timeout: 30_000 });
   const count = await sections.count();
   expect(count).toBeGreaterThan(0);
   for (let index = 0; index < count; index += 1) {
     const section = sections.nth(index);
-    // No error card or alert wrapper around a healthy grid.
+    // No error card or alert wrapper around a healthy rail.
     await expect(section.locator('[data-alert]')).toHaveCount(0);
-    const grid = section.locator(
-      '[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]',
-    );
-    await expect(grid.first()).toBeVisible();
-    await expect(grid.first()).toHaveClass(/cover-grid-browse-clamp/);
+    const rail = section.locator('[data-testid^="discover-section-"][data-discover-section-rail]');
+    await expect(rail.first()).toBeVisible();
+    await expect(rail.first().locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
   }
-  // The grids sit on the page background: the stack is not inside a Card.
+  // The rails sit on the page background: the stack is not inside a Card.
   await expect(sections.first().locator('xpath=ancestor::*[@data-slot="card"]')).toHaveCount(0);
   // Tight token rhythm: the section stack's gap stays at the small end of the scale.
   const gap = await sections.first().evaluate((element) => {
@@ -274,7 +272,7 @@ async function expectCoverGrids(page: Page): Promise<void> {
 
 for (const engine of ENGINES) {
   test.describe(`Discover storefront on a phone (${engine})`, () => {
-    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are exact-geometry grids', async ({
+    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are horizontal cover rails', async ({
       browser,
       baseURL,
     }) => {
@@ -302,17 +300,17 @@ for (const engine of ENGINES) {
         );
         for (const height of heights) expect(Math.round(height)).toBeGreaterThanOrEqual(44);
 
-        await expectCoverGrids(page);
+        await expectCoverRails(page);
 
-        // The Spotlight leads the grids (first Trending item), and every section grid is
-        // the real two-row clamped template: 2 columns on a 390px phone.
+        // The Spotlight leads the rails (first Trending item), and every section rail is
+        // one horizontal row of cover cards that scrolls sideways.
         await expect(page.getByTestId('discover-spotlight')).toBeVisible();
         const firstSection = page.locator('section[aria-labelledby^="discover-section-"]').first();
-        const gridShape = await firstSection
-          .locator('[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]')
+        const railShape = await firstSection
+          .locator('[data-testid^="discover-section-"][data-discover-section-rail]')
           .first()
-          .evaluate((grid) => {
-            const section = grid.closest('section');
+          .evaluate((rail) => {
+            const section = rail.closest('section');
             const focusables = section
               ? Array.from(section.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
                   (el) => el.tabIndex >= 0 && el.getBoundingClientRect().width > 0,
@@ -322,24 +320,23 @@ for (const engine of ENGINES) {
               el.querySelector('[data-manga-card-title]'),
             );
             cardFaces[0]?.focus();
-            const rows = new Set(
-              Array.from(grid.children)
-                .filter((cell) => getComputedStyle(cell).display !== 'none')
-                .map((cell) => Math.round(cell.getBoundingClientRect().top)),
-            );
+            const items = Array.from(
+              rail.querySelectorAll<HTMLElement>('[data-slot="rail-item"]'),
+            ).filter((item) => item.getBoundingClientRect().width > 0);
+            const rows = new Set(items.map((item) => Math.round(item.getBoundingClientRect().top)));
             return {
-              columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
               rows: rows.size,
+              itemCount: items.length,
               cardFaceCount: cardFaces.length,
               focusLandsInSection: section?.contains(document.activeElement) ?? false,
               focusLandsOnCard: cardFaces[0]?.contains(document.activeElement) ?? false,
             };
           });
-        expect(gridShape.columns).toBe(2);
-        expect(gridShape.rows).toBeLessThanOrEqual(2);
-        expect(gridShape.cardFaceCount).toBeGreaterThan(0);
-        expect(gridShape.focusLandsInSection).toBe(true);
-        expect(gridShape.focusLandsOnCard).toBe(true);
+        expect(railShape.rows).toBe(1);
+        expect(railShape.itemCount).toBeGreaterThan(0);
+        expect(railShape.cardFaceCount).toBeGreaterThan(0);
+        expect(railShape.focusLandsInSection).toBe(true);
+        expect(railShape.focusLandsOnCard).toBe(true);
 
         const fit = await page.evaluate(() => {
           const sections = Array.from(
@@ -360,9 +357,9 @@ for (const engine of ENGINES) {
           body: JSON.stringify(fit, null, 2),
           contentType: 'application/json',
         });
-        // Two rows of 2:3 covers on a phone measure ~690px with the section chrome; the bound
-        // guards against rows collapsing or leaking into a third row.
-        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(720);
+        // One row of 2:3 covers on a phone measures well under 520px with the section chrome;
+        // the bound guards against rows collapsing or leaking into extra blank rows.
+        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(520);
 
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
