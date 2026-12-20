@@ -94,10 +94,13 @@ test.describe('SEC-WEB-1 web security headers', () => {
           document.addEventListener(
             'securitypolicyviolation',
             (event) => {
+              // Assigning `image.src` can surface the trusted-types directive
+              // first; the control is specifically the img-src block below.
+              if (event.violatedDirective !== 'img-src') return;
               clearTimeout(timer);
               resolve(event.violatedDirective);
             },
-            { once: true },
+            { once: false },
           );
           const image = new Image();
           image.src = 'http://csp-control.invalid/pixel.png';
