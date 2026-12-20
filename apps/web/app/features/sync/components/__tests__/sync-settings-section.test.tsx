@@ -334,6 +334,22 @@ describe('SyncSettingsSection signed-in panel', () => {
     expect(screen.getByText('3 changes waiting')).toBeVisible();
   });
 
+  it('stacks the status panel and signed-in devices panel with the 16px section rhythm', async () => {
+    renderSection();
+    await screen.findByRole('button', { name: 'Sync now' });
+
+    const heading = screen.getByRole('heading', { name: 'Signed-in devices' });
+    const body = heading.closest('[data-slot="sync-body"]');
+    expect(body).toHaveClass('flex', 'flex-col', 'gap-4');
+    const statusRoot = screen
+      .getByRole('button', { name: 'Sync now' })
+      .closest('div.flex.flex-col.gap-3');
+    const devicesRoot = heading.closest('div.flex.flex-col.gap-3');
+    expect(statusRoot?.parentElement).toBe(body);
+    expect(devicesRoot?.parentElement).toBe(body);
+    expect(statusRoot).not.toBe(devicesRoot);
+  });
+
   it('sync now reports uploaded and downloaded counts', async () => {
     mocks.runSyncNow.mockResolvedValue({ kind: 'synced', pushed: 2, pulled: 1, pending: 0 });
     renderSection();

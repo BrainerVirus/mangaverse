@@ -41,10 +41,16 @@ interface SyncFrameProps {
 function SyncFrame({ surface, children }: SyncFrameProps) {
   const { t } = useLingui();
   const title = t({ id: 'sync.title', message: `Sync` });
+  // DESIGN.md §4 stacks: the status and signed-in devices panels are separate blocks, so
+  // they need the shared 16px stack gap; without it the devices heading sits flush on the
+  // status button row in the settings card and on the plain landing surface.
+  const body = (
+    <div className="flex flex-col gap-4" data-slot="sync-body">
+      {children}
+    </div>
+  );
 
-  if (surface === 'plain') {
-    return <div className="flex flex-col gap-3">{children}</div>;
-  }
+  if (surface === 'plain') return body;
   return (
     <SettingsSection
       title={title}
@@ -53,7 +59,7 @@ function SyncFrame({ surface, children }: SyncFrameProps) {
         message: `Optional. Copy library metadata and reading progress between devices.`,
       })}
     >
-      {children}
+      {body}
     </SettingsSection>
   );
 }
