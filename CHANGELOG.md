@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - providers can opt in to sending their site's Referer for cover images too (recipe root imageReferer: origin) - covers for hotlink-protected sources like MangaBox sites now load in the library instead of failing with 403
