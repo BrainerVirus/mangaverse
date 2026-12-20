@@ -169,11 +169,12 @@ describe('provider allowlist sync', () => {
       'api.mangadex.org',
       'uploads.mangadex.org',
       '*.mangadex.network',
+      'mangadex.org',
     ]);
     expect(calls.at(-1)?.providers).toEqual([
       {
         providerId: 'mangadex',
-        domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
+        domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network', 'mangadex.org'],
         approvedForWeb: true,
         gateway: { version: MANGADEX_MANIFEST.version },
       },

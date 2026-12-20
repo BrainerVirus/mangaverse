@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { validateProviderManifest } from '@app/shared';
 import { validateRecipeDocument } from '@app/extensions-sdk';
 import type { Recipe } from '@app/extensions-sdk';
 
@@ -49,6 +50,47 @@ describe('recipeToManifest', () => {
     expect(manifest.checksum).toBe('abc');
     expect(manifest.approvedForWeb).toBeUndefined();
     expect(manifest.recipe).toBeDefined();
+    expect(manifest.clearance).toBeUndefined();
+  });
+
+  it('maps a v2 clearance declaration onto the manifest and keeps v1 without it', () => {
+    const clearance = {
+      kind: 'browser-session' as const,
+      challenge: {
+        statuses: [403],
+        bodyIncludesAny: ['Browser verification', 'Powered by POWBlock'],
+      },
+    };
+    const parsed = validateRecipeDocument({
+      schemaVersion: 2,
+      id: 'clearance-recipe',
+      name: 'Clearance recipe',
+      version: '2.0.0',
+      source: 'https://example.com',
+      domains: ['api.example.com'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['search'],
+      clearance,
+      operations: {
+        search: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/search?q={query}',
+            params: { query: { type: 'string', required: false, default: '' } },
+          },
+          language: { mode: 'none' },
+          items: 'json.data[]',
+          map: { mangaId: 'id', title: 'title' },
+        },
+      },
+    });
+    if (!parsed.ok) throw new Error(parsed.error.message);
+    const manifest = recipeToManifest(parsed.value, { checksum: 'def' });
+    expect(manifest.clearance).toEqual(clearance);
+    expect(manifest.network?.domains).toEqual(['api.example.com']);
+    expect(validateProviderManifest(manifest).ok).toBe(true);
   });
 });
 

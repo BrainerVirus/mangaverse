@@ -48,6 +48,7 @@ export function recipeToManifest(
   for (const operation of recipe.capabilities) {
     capabilities[RECIPE_CAPABILITIES[operation]] = true;
   }
+  const clearance = recipe.schemaVersion === 2 ? recipe.clearance : undefined;
   return {
     id: toProviderId(recipe.id),
     name: recipe.name,
@@ -59,6 +60,7 @@ export function recipeToManifest(
     },
     compatibility: { platforms: ['desktop', 'web'] },
     network: { domains: recipe.domains },
+    ...(clearance !== undefined ? { clearance } : {}),
     capabilities,
     permissions: ['network.http', 'storage.local'] as const,
     languages: recipe.languages,

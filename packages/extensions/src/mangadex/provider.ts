@@ -168,9 +168,11 @@ export interface CreateMangaDexProviderOptions {
 
 export function createMangaDexProvider(options: CreateMangaDexProviderOptions): ProviderContract {
   const apiBase = options.apiBaseUrl ?? MANGADEX_API_BASE;
+  const clearance = MANGADEX_MANIFEST.clearance;
   const client = createProviderRequestClient({
     fetchImpl: options.fetchImpl,
     ...(options.gate !== undefined ? { gate: options.gate } : {}),
+    ...(clearance !== undefined ? { clearance } : {}),
     defaultTimeoutMs: options.timeoutMs ?? 30_000,
   });
 

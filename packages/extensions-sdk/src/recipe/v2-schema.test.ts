@@ -180,4 +180,78 @@ describe('recipe v2 schema', () => {
       'operations.search.request.url',
     );
   });
+
+  it('accepts a bounded v2 clearance declaration and keeps it on the parsed recipe', () => {
+    const clearance = {
+      kind: 'browser-session',
+      challenge: {
+        statuses: [403],
+        bodyIncludesAny: ['Browser verification', 'Powered by POWBlock'],
+      },
+    };
+    const result = validateRecipeDocument(v2Recipe({ clearance }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected a valid recipe');
+    expect(result.value.schemaVersion).toBe(2);
+    if (result.value.schemaVersion !== 2) throw new Error('expected v2');
+    expect(result.value.clearance).toEqual(clearance);
+    expect(
+      validateRecipeDocument(
+        v2Recipe({ clearance: { kind: 'browser-session', challenge: { statuses: [503] } } }),
+      ).ok,
+    ).toBe(true);
+    expect(
+      validateRecipeDocument(
+        v2Recipe({
+          clearance: {
+            kind: 'browser-session',
+            challenge: { bodyIncludesAny: ['Bot challenge not passed'] },
+          },
+        }),
+      ).ok,
+    ).toBe(true);
+  });
+
+  it('rejects malformed or unbounded clearance declarations before any request', () => {
+    const invalid = [
+      [{ kind: 'browser-session', challenge: {} }, 'clearance.challenge'],
+      [
+        { kind: 'browser-session', challenge: { statuses: [200] } },
+        'clearance.challenge.statuses.0',
+      ],
+      [
+        { kind: 'browser-session', challenge: { statuses: [403, 403] } },
+        'clearance.challenge.statuses',
+      ],
+      [
+        { kind: 'browser-session', challenge: { bodyIncludesAny: [''] } },
+        'clearance.challenge.bodyIncludesAny.0',
+      ],
+      [
+        { kind: 'browser-session', challenge: { bodyIncludesAny: ['x'.repeat(129)] } },
+        'clearance.challenge.bodyIncludesAny.0',
+      ],
+      [
+        { kind: 'browser-session', challenge: { statuses: [403], helper: 'flare' } },
+        'clearance.challenge.helper',
+      ],
+      [{ kind: 'captcha', challenge: { statuses: [403] } }, 'clearance.kind'],
+    ] as const;
+    for (const [clearance, path] of invalid) {
+      expect(expectInvalid(v2Recipe({ clearance }), path)).toBe(path);
+    }
+  });
+
+  it('keeps v1 frozen: a clearance key or unknown field is rejected', () => {
+    const v1 = loadJson('../examples/comick.recipe.json') as JsonObject;
+    expect(
+      expectInvalid(
+        {
+          ...v1,
+          clearance: { kind: 'browser-session', challenge: { statuses: [403] } },
+        },
+        'clearance',
+      ),
+    ).toBe('clearance');
+  });
 });

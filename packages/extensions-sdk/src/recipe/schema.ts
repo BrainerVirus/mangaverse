@@ -5,6 +5,7 @@ import {
   MAX_LANGUAGE_TAG_LENGTH,
   normalizeLanguageTag,
   ok,
+  providerClearanceRequirementSchema,
   readOnlyGraphqlDocumentProblem,
 } from '@app/shared';
 import * as z from 'zod';
@@ -1423,6 +1424,7 @@ const recipeDocumentV2Schema = z
       error: `schemaVersion must be ${RECIPE_SCHEMA_VERSION}`,
     }),
     ...recipeIdentityShape,
+    clearance: providerClearanceRequirementSchema.optional(),
     languages: recipeLanguagesV2Schema,
     operations: operationsV2Schema,
     sections: sectionsSchema.optional(),

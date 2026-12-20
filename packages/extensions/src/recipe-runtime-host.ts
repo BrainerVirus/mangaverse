@@ -728,9 +728,11 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         headers: response.headers,
       });
     };
+    const recipeClearance = entry.recipe.schemaVersion === 2 ? entry.recipe.clearance : undefined;
     const client: ProviderRequestClient = createProviderRequestClient({
       fetchImpl,
       gate: options.gateFor(entry.providerId),
+      ...(recipeClearance !== undefined ? { clearance: recipeClearance } : {}),
       defaultTimeoutMs: requestTimeoutMs,
     });
     const timeoutMs = Math.min(message.payload.timeoutMs, requestTimeoutMs);

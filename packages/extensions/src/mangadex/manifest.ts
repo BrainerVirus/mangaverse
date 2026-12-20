@@ -19,7 +19,21 @@ export const MANGADEX_MANIFEST: ProviderManifest = {
     platforms: ['web', 'desktop', 'mobile'],
   },
   network: {
-    domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network'],
+    domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network', 'mangadex.org'],
+  },
+  // Observed MangaDex edge challenge signals. Detection only: desktop may solve
+  // this once in the next slice; web reports a typed unavailable.
+  clearance: {
+    kind: 'browser-session',
+    challenge: {
+      statuses: [403],
+      bodyIncludesAny: [
+        'Bot challenge not passed',
+        'Browser verification',
+        'Powered by POWBlock',
+        '/edge/challenge',
+      ],
+    },
   },
   approvedForWeb: true,
   capabilities: {

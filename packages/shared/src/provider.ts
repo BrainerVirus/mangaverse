@@ -4,6 +4,7 @@ import {
   providerContentSelectionSchema,
   type ProviderContentSelection,
 } from './content-selection.js';
+import { utf8ByteLength } from './bounded-json.js';
 import type { AppResult } from './result.js';
 import { createAppError, err, ok } from './result.js';
 import type { ContentRating, ProviderId } from './manga.js';
@@ -30,6 +31,39 @@ export interface ProviderCompatibility {
   readonly minAppVersion?: string;
   readonly maxAppVersion?: string;
   readonly platforms: readonly ('web' | 'desktop' | 'mobile')[];
+}
+
+/** Hard bounds for a provider's declarative clearance declaration. */
+export const PROVIDER_CLEARANCE_LIMITS = {
+  maxStatuses: 12,
+  minStatus: 300,
+  maxStatus: 599,
+  maxPhrases: 12,
+  maxPhraseBytes: 128,
+} as const;
+
+/**
+ * How an anti-bot challenge is recognized in a provider response. Both fields
+ * are optional, but at least one must be declared. A response is a challenge
+ * when its status matches any declared status OR its decoded body contains any
+ * declared phrase case-insensitively.
+ */
+export interface ProviderClearanceChallenge {
+  readonly statuses?: readonly number[];
+  readonly bodyIncludesAny?: readonly string[];
+}
+
+/**
+ * A provider's declared anti-bot clearance requirement. `browser-session` is a
+ * solve-once clearance step per declared provider domain: desktop may solve it
+ * in an embedded browser window or an optional user-configured desktop helper,
+ * storing only the clearance cookies and user agent in the main-process sealed
+ * partition and retrying once. Web surfaces report a typed unavailable and
+ * never fake clearance; no hidden retry loop is part of the contract.
+ */
+export interface ProviderClearanceRequirement {
+  readonly kind: 'browser-session';
+  readonly challenge: ProviderClearanceChallenge;
 }
 
 export type ProviderCapabilityKey =
@@ -111,6 +145,7 @@ export interface ProviderManifest {
   readonly source: ProviderSourceInfo;
   readonly compatibility: ProviderCompatibility;
   readonly network?: ProviderNetwork;
+  readonly clearance?: ProviderClearanceRequirement;
   readonly capabilities: ProviderCapabilityMap;
   readonly capabilityDetails?: readonly ProviderCapabilityDetail[];
   readonly settingsSupport?: ProviderSettingsSupport;
@@ -285,6 +320,121 @@ const providerDomainPatternSchema = z
       'Manifest network.domains entries must be bare hostnames or a leading wildcard such as *.example.org.',
   });
 
+function hasControlCharacter(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
+const clearancePhraseSchema = z
+  .string({ error: 'clearance.challenge.bodyIncludesAny entries must be strings.' })
+  .refine((value) => value.trim().length > 0, {
+    error: 'clearance.challenge.bodyIncludesAny entries must not be empty.',
+  })
+  .refine((value) => !hasControlCharacter(value), {
+    error: 'clearance.challenge.bodyIncludesAny entries must not contain control characters.',
+  })
+  .refine((value) => utf8ByteLength(value) <= PROVIDER_CLEARANCE_LIMITS.maxPhraseBytes, {
+    error: `clearance.challenge.bodyIncludesAny entries must be at most ${PROVIDER_CLEARANCE_LIMITS.maxPhraseBytes} bytes.`,
+  });
+
+const providerClearanceChallengeSchema = z
+  .strictObject(
+    {
+      statuses: z
+        .array(
+          z
+            .number({ error: 'clearance.challenge.statuses entries must be numbers.' })
+            .refine(Number.isInteger, {
+              error: 'clearance.challenge.statuses entries must be integers.',
+            })
+            .refine(
+              (value) =>
+                value >= PROVIDER_CLEARANCE_LIMITS.minStatus &&
+                value <= PROVIDER_CLEARANCE_LIMITS.maxStatus,
+              {
+                error: `clearance.challenge.statuses entries must be between ${PROVIDER_CLEARANCE_LIMITS.minStatus} and ${PROVIDER_CLEARANCE_LIMITS.maxStatus}.`,
+              },
+            ),
+          { error: 'clearance.challenge.statuses must be an array.' },
+        )
+        .min(1, { error: 'clearance.challenge.statuses must not be empty.' })
+        .max(PROVIDER_CLEARANCE_LIMITS.maxStatuses, {
+          error: `clearance.challenge.statuses allows at most ${PROVIDER_CLEARANCE_LIMITS.maxStatuses} entries.`,
+        })
+        .refine((values) => new Set(values).size === values.length, {
+          error: 'clearance.challenge.statuses must not contain duplicates.',
+        })
+        .optional(),
+      bodyIncludesAny: z
+        .array(clearancePhraseSchema, {
+          error: 'clearance.challenge.bodyIncludesAny must be an array.',
+        })
+        .min(1, { error: 'clearance.challenge.bodyIncludesAny must not be empty.' })
+        .max(PROVIDER_CLEARANCE_LIMITS.maxPhrases, {
+          error: `clearance.challenge.bodyIncludesAny allows at most ${PROVIDER_CLEARANCE_LIMITS.maxPhrases} phrases.`,
+        })
+        .refine(
+          (values) => new Set(values.map((value) => value.toLowerCase())).size === values.length,
+          {
+            error: 'clearance.challenge.bodyIncludesAny must not repeat phrases.',
+          },
+        )
+        .optional(),
+    },
+    { error: 'clearance.challenge must be an object.' },
+  )
+  .refine(
+    (challenge) => challenge.statuses !== undefined || challenge.bodyIncludesAny !== undefined,
+    { error: 'clearance.challenge must declare statuses, bodyIncludesAny, or both.' },
+  );
+
+export const providerClearanceRequirementSchema = z
+  .strictObject(
+    {
+      kind: z.literal('browser-session', {
+        error: "clearance.kind must be 'browser-session'.",
+      }),
+      challenge: providerClearanceChallengeSchema,
+    },
+    { error: 'clearance must be an object.' },
+  )
+  .transform((value) => ({
+    kind: value.kind,
+    challenge: {
+      ...(value.challenge.statuses !== undefined ? { statuses: value.challenge.statuses } : {}),
+      ...(value.challenge.bodyIncludesAny !== undefined
+        ? { bodyIncludesAny: value.challenge.bodyIncludesAny }
+        : {}),
+    },
+  }));
+
+export interface ProviderClearanceResponse {
+  readonly status: number;
+  /** Decoded response text; phrases are matched case-insensitively. */
+  readonly bodyText?: string;
+}
+
+/**
+ * Whether a response matches a provider's declared clearance challenge. Status
+ * matching alone triggers; body phrase matching is case-insensitive so it still
+ * catches an HTTP 200 challenge HTML page. Never mutates, retries or reads
+ * secrets.
+ */
+export function detectProviderClearanceChallenge(
+  requirement: ProviderClearanceRequirement,
+  response: ProviderClearanceResponse,
+): boolean {
+  if (requirement.challenge.statuses?.includes(response.status) === true) return true;
+  const bodyText = response.bodyText;
+  const phrases = requirement.challenge.bodyIncludesAny;
+  if (bodyText === undefined || bodyText.length === 0 || phrases === undefined) return false;
+  const lowered = bodyText.toLowerCase();
+  return phrases.some((phrase) => phrase.length > 0 && lowered.includes(phrase.toLowerCase()));
+}
+
 const providerManifestSchema = z.object(
   {
     id: nonEmptyString('Manifest id is required.'),
@@ -331,6 +481,7 @@ const providerManifestSchema = z.object(
         { error: 'Manifest network must be an object.' },
       )
       .exactOptional(),
+    clearance: providerClearanceRequirementSchema.exactOptional(),
     capabilities: z
       .partialRecord(
         z.enum(CAPABILITY_KEYS, { error: CAPABILITIES_MESSAGE }),
@@ -426,6 +577,7 @@ export function validateProviderManifest(input: unknown): AppResult<ProviderMani
       platforms: data.compatibility.platforms,
     },
     ...(data.network !== undefined ? { network: { domains: data.network.domains } } : {}),
+    ...(data.clearance !== undefined ? { clearance: data.clearance } : {}),
     capabilities: data.capabilities,
     ...(data.capabilityDetails !== undefined ? { capabilityDetails: data.capabilityDetails } : {}),
     ...(data.settingsSupport !== undefined ? { settingsSupport: data.settingsSupport } : {}),

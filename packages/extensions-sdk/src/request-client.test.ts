@@ -290,3 +290,142 @@ describe('createProviderRequestClient', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('createProviderRequestClient clearance detection', () => {
+  const clearance = {
+    kind: 'browser-session' as const,
+    challenge: {
+      statuses: [403],
+      bodyIncludesAny: ['Browser verification', 'Powered by POWBlock'],
+    },
+  };
+
+  it('Given a declared status, When the response matches it, Then the error is typed clearance_required and fetches once', async () => {
+    const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(
+      async () => new Response('forbidden', { status: 403 }),
+    );
+    const client = createProviderRequestClient({ fetchImpl, clearance });
+
+    const res = await client.request({ url: 'https://api.example.org/manga' });
+
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error('expected clearance failure');
+    expect(res.error).toMatchObject({
+      code: 'extensions.sdk.request.clearance_required',
+      message: 'This source needs a quick browser verification.',
+      retryable: true,
+      details: { status: 403 },
+    });
+    expect(JSON.stringify(res.error)).not.toContain('forbidden');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given an HTTP 200 challenge page, When the body contains a declared phrase case-insensitively, Then it is not treated as success', async () => {
+    const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(
+      async () => new Response('<html><body>POWERED BY POWBLOCK</body></html>', { status: 200 }),
+    );
+    const client = createProviderRequestClient({ fetchImpl, clearance });
+
+    const res = await client.request({ url: 'https://api.example.org/manga' });
+
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error('expected clearance failure');
+    expect(res.error).toMatchObject({
+      code: 'extensions.sdk.request.clearance_required',
+      message: 'This source needs a quick browser verification.',
+      retryable: true,
+      details: { status: 200 },
+    });
+    expect(JSON.stringify(res.error)).not.toContain('POWBLOCK');
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a nonmatching 403, Then the error stays the generic http_error', async () => {
+    const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(
+      async () => new Response('plain forbidden', { status: 403 }),
+    );
+    const client = createProviderRequestClient({
+      fetchImpl,
+      clearance: { kind: 'browser-session', challenge: { statuses: [503] } },
+    });
+
+    const res = await client.request({ url: 'https://api.example.org/manga' });
+
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error('expected HTTP failure');
+    expect(res.error).toMatchObject({
+      code: 'extensions.sdk.request.http_error',
+      message: 'HTTP 403.',
+      details: { status: 403 },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given a 403 with a declared phrase when only statuses do not match, Then the body phrase still detects clearance', async () => {
+    const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(
+      async () => new Response('Please complete browser verification.', { status: 403 }),
+    );
+    const client = createProviderRequestClient({
+      fetchImpl,
+      clearance: { kind: 'browser-session', challenge: { statuses: [503] } },
+    });
+    const res = await client.request({ url: 'https://api.example.org/manga' });
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error('expected HTTP failure');
+
+    const phraseClient = createProviderRequestClient({
+      fetchImpl,
+      clearance: {
+        kind: 'browser-session',
+        challenge: { bodyIncludesAny: ['BROWSER VERIFICATION'] },
+      },
+    });
+    const phraseRes = await phraseClient.request({ url: 'https://api.example.org/manga' });
+    expect(phraseRes.ok).toBe(false);
+    if (phraseRes.ok) throw new Error('expected clearance failure');
+    expect(phraseRes.error.code).toBe('extensions.sdk.request.clearance_required');
+  });
+
+  it('Given a 429 matching a declared status, Then the gate still parks first and rate-limit semantics win', async () => {
+    let nowMs = 1_000;
+    const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(
+      async () => new Response('', { status: 429, headers: { 'retry-after': '5' } }),
+    );
+    const gate = createRequestGate({
+      defaultRequestsPerMinute: 40,
+      now: () => nowMs,
+      sleep: async (delayMs) => {
+        nowMs += delayMs;
+      },
+    });
+    const client = createProviderRequestClient({
+      fetchImpl,
+      gate,
+      clearance: {
+        kind: 'browser-session',
+        challenge: { statuses: [429, 403] },
+      },
+    });
+
+    const res = await client.request({ url: 'https://api.example.org/manga' });
+
+    expect(res.ok).toBe(false);
+    if (res.ok) throw new Error('expected rate-limit failure');
+    expect(res.error).toMatchObject({
+      code: 'extensions.sdk.request.http_error',
+      details: { status: 429, retryAfterMs: 5_000 },
+    });
+    expect(gate.blockedUntilMs()).toBe(6_000);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    const parked = await client.request({
+      url: 'https://api.example.org/manga',
+      maxGateWaitMs: 100,
+    });
+    expect(parked.ok).toBe(false);
+    if (parked.ok) throw new Error('expected a parked failure');
+    expect(parked.error.code).toBe('extensions.sdk.ratelimit.blocked');
+    expect(parked.error.details?.retryAfterMs).toBe(5_000);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+});

@@ -105,6 +105,36 @@ never above one (`*.example.com` yes, `*.co.uk` no). `capabilities` and
 `operations` must name the same set. Documents over 64 KiB are refused before
 parsing.
 
+V2 documents may also declare an optional root `clearance` requirement (v1 stays
+frozen and rejects the key):
+
+```jsonc
+{
+  "schemaVersion": 2,
+  "clearance": {
+    "kind": "browser-session",
+    "challenge": {
+      "statuses": [403],
+      "bodyIncludesAny": ["Browser verification"],
+    },
+  },
+}
+```
+
+`challenge` needs at least one of `statuses` (unique integers 300–599, at most 12) or `bodyIncludesAny` (at most 12 non-empty phrases, each at most 128 UTF-8
+bytes, no control characters, no case-insensitive duplicates). A response is a
+challenge when its status matches any declared status OR its decoded body
+contains any declared phrase case-insensitively; HTTP 200 challenge HTML is
+therefore not treated as success. The request client returns typed
+`extensions.sdk.request.clearance_required` (retryable, status detail only) and
+never retries automatically; `429` rate-limit parking keeps priority. This
+declaration describes a solve-once browser session: desktop may solve it in an
+embedded browser or an optional user-configured desktop helper compatible with
+common clearance-solver HTTP APIs (no helper is a required backend), while web
+reports honest typed unavailable and never fakes clearance. The declaration maps
+onto the generated manifest (`recipeToManifest`); host-side solving is a later
+slice.
+
 ## V2 operations (S9)
 
 A v2 document keeps the v1 document identity fields and adds an explicit

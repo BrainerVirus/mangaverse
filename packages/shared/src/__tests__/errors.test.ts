@@ -93,6 +93,17 @@ describe('classifyAppError kinds', () => {
       'provider-unavailable',
       true,
     ],
+    [
+      {
+        code: 'extensions.sdk.request.clearance_required',
+        message: 'This source needs a quick browser verification.',
+        retryable: true,
+        details: { status: 403 },
+      },
+      undefined,
+      'provider-unavailable',
+      true,
+    ],
     [new Error('provider blew up'), undefined, 'provider-unavailable', true],
     [new Error('the request timed out'), undefined, 'provider-unavailable', true],
     [new Error('HTTP 503 from upstream'), undefined, 'provider-unavailable', true],

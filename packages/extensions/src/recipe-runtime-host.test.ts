@@ -1279,6 +1279,64 @@ describe('recipe runtime host v2 transport surfaces', () => {
     host.dispose();
   });
 
+  it('passes a v2 clearance declaration into the host request client and keeps the typed transport code', async () => {
+    const CLEARANCE_JSON = {
+      schemaVersion: 2,
+      id: 'host-v2-clearance',
+      name: 'Host v2 clearance fixture',
+      version: '2.0.0',
+      source: 'https://example.com',
+      domains: ['api.example.com'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['search'],
+      clearance: {
+        kind: 'browser-session',
+        challenge: { statuses: [403], bodyIncludesAny: ['Browser verification'] },
+      },
+      operations: {
+        search: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/search?q={query}',
+            params: { query: { type: 'string', required: false, default: '' } },
+          },
+          language: { mode: 'none' },
+          items: 'json.data[]',
+          map: { mangaId: 'id', title: 'title' },
+        },
+      },
+    } as const;
+    const fetchImpl = vi.fn<() => Promise<Response>>(
+      async () => new Response('<html>Browser verification</html>', { status: 200 }),
+    );
+    const host = hostFor(() => loopbackWorker(), {
+      fetchFor: (_providerId, onFinalUrl) =>
+        (async (input: RequestInfo | URL) => {
+          onFinalUrl(String(input));
+          return fetchImpl();
+        }) as RecipeProviderFetch,
+    });
+    const target = await transportInstallation(CLEARANCE_JSON);
+    const result = await host.runtimeFor(target).run('search', { query: '' });
+
+    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: RECIPE_ERROR_CODES.transportFailed,
+        retryable: true,
+        details: {
+          transport: 'extensions.sdk.request.clearance_required',
+          status: 200,
+        },
+      },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    host.dispose();
+  });
+
   it('refuses a declared POST on the web surface before any I/O', async () => {
     const fetchImpl = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
       async () => new Response(SEARCH_BODY, { status: 200 }),

@@ -42,7 +42,7 @@ Code providers in a sandboxed process are a later option, used only if recipes h
 - Given a broken provider, When it fails, Then its error is isolated, others keep working, and it can be disabled.
 - Given a 429 with `Retry-After`, When more requests are queued, Then the site is not called until that time.
 - Given several providers, When one is slow, Then the others are unaffected.
-- Given an anti-bot challenge, When a site returns one, Then the provider offers clearance: browser-like headers first, then a solve-once desktop webview pass whose cookies the transport stores per declared domain; while clearance is missing or fails, the provider reports unavailable.
+- Given an anti-bot challenge, When a site returns one, Then the provider declares the challenge signals: the request client returns typed `extensions.sdk.request.clearance_required` instead of `http_error` or a false success, `429` parking keeps priority, and nothing retries automatically. Desktop may solve it once per declared domain (embedded browser window or optional user-configured helper) and retry once; web reports honest typed unavailable and never fakes clearance.
 - Given a provider update, When one exists, Then the user reviews changed domains before accepting.
 - Given a scheduled live check, When MangaDex breaks, Then it fails without blocking PR CI.
 
@@ -54,7 +54,38 @@ public family recipe repos with static registry pages and one-click install link
 
 The owner's 2026-12-20 decision for this personal, local-first project lifts the earlier blanket ban on
 anti-bot workarounds and user-agent customization. Sources may declare the clearance they need; the desktop
-transport may solve a challenge once per domain (webview) and store the cookies; FlareSolverr-style helpers
-are permitted for personal use. Politeness still applies: about 2 requests / 2 s per source, `Retry-After`
-is honored, hammering is out, and a failed solve surfaces as provider unavailable rather than a retry loop.
-Web recipes stay GET-only, fetched directly from the user's device, and never route through the gateway.
+transport may solve a challenge once per domain (embedded browser window or optional user-configured helper)
+and store only the clearance cookies and user agent; helper-compatible services are optional desktop-only
+aids, never a required recipe backend. Politeness still applies: about 2 requests / 2 s per source,
+`Retry-After` is honored, hammering is out, and a failed solve surfaces as provider unavailable rather
+than a retry loop. Web recipes stay GET-only, fetched directly from the user's device, never route through
+the gateway, and never fake clearance.
+
+### Clearance declaration and platform matrix (2026-12-20)
+
+- **Contract.** `ProviderClearanceRequirement` is `{ kind: 'browser-session', challenge: { statuses?,
+  bodyIncludesAny? } }`, declared on a provider manifest or on a v2 recipe document root. Detection is
+  status match OR decoded body phrase match case-insensitively; at least one signal is required. Bounds:
+  statuses are unique integers 300–599 (at most 12); phrases are non-empty, at most 128 UTF-8 bytes and
+  12 entries, no control characters, no case-insensitive duplicates. A malformed declaration fails
+  validation; v1 recipes stay frozen and reject the field. Recipe validation maps the declaration onto
+  the generated manifest.
+- **Detection.** `createProviderRequestClient` accepts the declaration and returns typed
+  `extensions.sdk.request.clearance_required` (message "This source needs a quick browser verification.",
+  retryable, status detail only) for a matching response, including HTTP 200 challenge HTML. A
+  nonmatching 403 stays `http_error`; a 429 still parks the request gate and keeps rate-limit semantics;
+  the client never retries or loops. The MangaDex manifest declares status `403` and the observed
+  challenge phrases (`Bot challenge not passed`, `Browser verification`, `Powered by POWBlock`,
+  `/edge/challenge`) plus `mangadex.org` for challenge redirects/clearance hosting.
+- **Platforms.** Desktop carries the full toolkit (direct requests from the user's IP, declared
+  browser-like headers, solve-once embedded browser window or optional user-configured desktop helper
+  compatible with common clearance-solver HTTP APIs, cookies and user agent stored only in the main
+  sealed partition, one retry, typed unavailable on failure/missing clearance). Web never solves or
+  imitates clearance: mobile browsers are the compatibility floor for every web feature, desktop-web is
+  the same PWA, direct GET only where CORS allows, gateway only for bundled MangaDex, honest typed
+  unavailable/rate-limit UI, no browser extension or user-hosted server dependency, and no hosted server
+  claim to give the user's IP.
+- **Status.** This slice ships the declaration, schema/manifest mapping, and request-client detection for
+  code and recipe providers (recipe host errors carry the typed code under
+  `extensions.recipe.transport.failed`). The Electron embedded-browser/helper solver, sealed clearance
+  persistence, single retry and web unavailable presentation are the next slice; they are not shipped yet.

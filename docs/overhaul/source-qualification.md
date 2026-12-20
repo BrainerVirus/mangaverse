@@ -113,9 +113,10 @@ Two English-only sources are controls, not five-source entries: MangaPill (HTML,
   clearance and a real gateway proof. Parity with the code provider needs S9 (language selection,
   latest/popular, relationships, all-language behavior).
 - **Blockers.** Relay permission; expiring at-home hosts; language-aware release identity (S8/S9); shared
-  gateway budget against a 5 req/s per-IP ceiling.
+  gateway budget against a 5 req/s per-IP ceiling; anti-bot clearance on desktop is declared/detected in
+  slice 1 and its browser-session solver is next, while web stays honestly unavailable if challenged.
 - **Next.** Owner/legal: gateway clearance. Content: S9 fixture from the local feed and at-home payloads.
-  Runtime: S15 parity baseline.
+  Runtime: S15 parity baseline; desktop clearance solver slice.
 
 ### 2. Pepper&Carrot
 
@@ -285,8 +286,10 @@ The question "could a signing hook unblock MangaFire?" is answered by public cod
 
 Decision input for the owner:
 
-1. Signing is reproducible but does not produce a readable page; the WAF/CAPTCHA does, and solving it is
-   forbidden by spec 05 and by T5's explicit "no CAPTCHA solver, no clearance-cookie migration".
+1. Under the 2026-12-20 D7 rule, desktop clearance is allowed for personal use, but it does not reopen
+   MangaFire's signing tables as a recipe: the site was rewritten in July 2026 and the signing protocol
+   remains unsuited to recipes (and web never solves clearance). Keep MangaFire stopped unless a
+   sanctioned, documented protocol or specific owner decision reopens it.
 2. T5a would cost 3-5 discovery days, ship a privileged signing ABI and still gain zero usable sources.
    It creates permanent anti-bot and abuse exposure for a site that already refuses the client.
 3. Keep S15b reserved and unbuilt. Reopen only for a sanctioned, documented protocol where signing is the
@@ -331,7 +334,7 @@ images, cookies, tokens, signed URLs or site text. A fixture proves a **shape**,
 | 7   | Kagane JSON                  | Integrity token -> per-book token -> page token, TTL expiry, one safe renewal, per-book scope, origin-bound image, mirror list rejected by T0                                                                                                              | S14b, S14c          |
 | 8   | MANGA MILLION protobuf + AES | Negative: protobuf is not JSON, a token exchange is not a step, AES bytes are not an image; typed rejection, no parser added                                                                                                                               | S9, S14b            |
 | 9   | MANGA Plus protobuf + XOR    | Negative: session token, view token and XOR key cannot be expressed; typed rejection                                                                                                                                                                       | S9, S15c            |
-| 10  | MangaFire signature + WAF    | Negative: `vrf` signature and clearance cookie produce an honest unavailable, never a solver                                                                                                                                                               | S9, policy          |
+| 10  | MangaFire signature + WAF    | Negative: `vrf` signing tables are unsuited to recipes; a typed clearance declaration detects the challenge and web stays honestly unavailable, never a solver fixture                                                                                     | S9, policy          |
 | 11  | Edge suite                   | 429 + `Retry-After`, no-progress cursor, repeated cursor, oversized body, malformed tags, partial network failure, abort, duplicate pages                                                                                                                  | S7, S9, S14a, S14b  |
 
 The four contract-critical classes map to rows 1 (JSON relationship predicates), 2/3/6 (HTML load-more
@@ -398,7 +401,8 @@ A green suite built only on those would prove the interpreter, not a source.
 3. Choose the permission track: GlobalComix (commercial, GET + headers), WEBTOON (publisher, needs a
    state-free path), or the Astra reserve track of independent publishers. None is cleared.
 4. Confirm the MANGA MILLION skip and that no future codec slot is reserved.
-5. Confirm the MangaFire stop: no T5a, no solver, no clearance-cookie path.
+5. Confirm the MangaFire stop under D7: signing tables remain unsuited to recipes; desktop clearance may be
+   allowed generally but does not reopen this source or require T5a, and web never solves clearance.
 6. Confirm Kagane's triple gate (S14b, S14c, fixed origins) and accept a stop if any fails.
 7. Confirm MANGA Plus stays outside S17 pending S15c.
 8. Decide whether v2 adds XML, or Pepper&Carrot stays HTML-only. HTML-only is the smaller contract.

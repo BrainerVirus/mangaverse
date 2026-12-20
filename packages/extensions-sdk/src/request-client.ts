@@ -1,5 +1,5 @@
-import type { AppError, AppResult } from '@app/shared';
-import { createAppError, err, ok } from '@app/shared';
+import type { AppError, AppResult, ProviderClearanceRequirement } from '@app/shared';
+import { createAppError, detectProviderClearanceChallenge, err, ok } from '@app/shared';
 
 import { normalizeProviderError } from './errors.js';
 import type { ProviderOperationName, ProviderRequest } from './contract-types.js';
@@ -11,6 +11,12 @@ export interface ProviderRequestClientOptions {
   readonly defaultHeaders?: Readonly<Record<string, string>>;
   /** Per-provider rate gate; when present every request acquires a slot first. */
   readonly gate?: RequestGate;
+  /**
+   * Declared anti-bot clearance. A matching response becomes the typed
+   * `extensions.sdk.request.clearance_required` error instead of `http_error`
+   * or success; the client never retries automatically.
+   */
+  readonly clearance?: ProviderClearanceRequirement;
 }
 
 /** The fetch init a recipe/code provider transport receives, with the typed operation attached. */
@@ -69,7 +75,7 @@ function withRemainingWait(error: AppError, gate: RequestGate): AppError {
 export function createProviderRequestClient(
   options: ProviderRequestClientOptions,
 ): ProviderRequestClient {
-  const { fetchImpl, defaultTimeoutMs = 30_000, defaultHeaders, gate } = options;
+  const { fetchImpl, defaultTimeoutMs = 30_000, defaultHeaders, gate, clearance } = options;
 
   async function request(input: ProviderRequest): Promise<AppResult<ProviderRequestResponse>> {
     const timeoutMs = input.timeoutMs ?? defaultTimeoutMs;
@@ -151,6 +157,23 @@ export function createProviderRequestClient(
 
       const bodyText = await response.text();
       clearRequestTimeout();
+
+      // A 429 always keeps rate-limit semantics: the gate already recorded its
+      // Retry-After horizon above, so it outranks any declared clearance match.
+      if (
+        clearance !== undefined &&
+        response.status !== 429 &&
+        detectProviderClearanceChallenge(clearance, { status: response.status, bodyText })
+      ) {
+        return err(
+          createAppError({
+            code: 'extensions.sdk.request.clearance_required',
+            message: 'This source needs a quick browser verification.',
+            retryable: true,
+            details: { status: response.status },
+          }),
+        );
+      }
 
       if (!response.ok) {
         return err(
