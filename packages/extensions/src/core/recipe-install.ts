@@ -514,6 +514,17 @@ export async function prepareRecipeInstallFromUrl(
   return buildReview(parsed.value, deps, origin.value, null);
 }
 
+/** Timing-safe equality for signature strings (either may be absent). */
+function signaturesEqual(left: string | undefined, right: string | undefined): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  const a = new TextEncoder().encode(left);
+  const b = new TextEncoder().encode(right);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return diff === 0;
+}
+
 /**
  * True when `existing` is exactly the row this confirm would write: the same
  * provider, recipe digest, version, source, manifest URL and manifest
@@ -537,7 +548,7 @@ async function isSameInstallRetry(
   if ((existing.manifestUrl ?? null) !== manifestUrl) return false;
   if (existing.manifest.checksum !== checksum) return false;
   if (existing.manifest.source.publisher !== manifest.source.publisher) return false;
-  if (existing.manifest.signature !== manifest.signature) return false;
+  if (!signaturesEqual(existing.manifest.signature, manifest.signature)) return false;
   const stored = installedRecipe(existing);
   if (stored === null || String(existing.manifest.id) !== recipe.id) return false;
   return (await recipeChecksum(stored)) === checksum;
