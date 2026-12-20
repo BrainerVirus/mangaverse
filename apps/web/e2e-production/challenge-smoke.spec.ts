@@ -110,6 +110,9 @@ async function failGateway(page: Page): Promise<void> {
   await page.route(
     (url) => url.hostname === GATEWAY_HOST,
     (route) => {
+      // The provider fixture owns gateway `/fetch` calls (and counts them); this
+      // stub only fails the gateway's own non-provider endpoints.
+      if (new URL(route.request().url()).pathname === '/fetch') return route.fallback();
       if (route.request().method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: CORS });
       }

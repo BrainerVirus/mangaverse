@@ -73,11 +73,11 @@ async function fakeSupabase(
   // broker's verify/refresh/logout run in Node and need their own upstream. Both
   // are this fake; without the broker half, a refresh would always succeed and no
   // expiry could be exercised.
-  const tokenBody = (email: unknown) =>
+  const tokenBody = (email: unknown, expiresIn = state.expiresIn) =>
     Response.json({
       access_token: 'e2e-access',
       refresh_token: 'e2e-refresh',
-      expires_in: state.expiresIn,
+      expires_in: expiresIn,
       user: { id: state.userId, email: typeof email === 'string' ? email : EMAIL },
     });
   await routeAuthBroker(page.context(), async (url, init) => {
@@ -99,7 +99,10 @@ async function fakeSupabase(
         );
       }
       state.refreshes.push(String(body.refresh_token));
-      return tokenBody(EMAIL);
+      // An initially-expired fixture token must become usable for gateway-backed
+      // reads after a refresh, while staying inside the refresh margin so the
+      // next background pass exercises rotation/outage behavior.
+      return tokenBody(EMAIL, state.expiresIn === 0 ? 60 : state.expiresIn);
     }
     return tokenBody(body.email);
   });
