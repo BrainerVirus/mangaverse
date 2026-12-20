@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Affected-spec selector for the production E2E suite — STAGE 1 (shadow mode only).
+ * Affected-spec selector for the production E2E suite (prediction/evidence mode).
  *
- * Why: the full Chromium sweep is ~92 spec files and eight duration-balanced shards
+ * Why: the full Chromium sweep uses duration-balanced shards
  * (`scripts/e2e-shards.mjs`). A one-line change to the library toolbar still pays for
  * the reader stress tests. This script reads the changed-file list the `changes` CI job
  * already computes, maps every path to the specs that can plausibly observe it, unions a
- * small always-run floor, and prints the selection. In stage 1 nothing gates on it: the
- * shadow CI job runs the selection beside the unchanged full partition, so the 20-PR
- * study can measure missed failures before anyone trusts the map.
+ * small always-run floor, and prints the selection. CI validates the manifest but never
+ * filters a gate by this prediction. Compare it with the full partition's telemetry
+ * instead of rerunning a subset of the same tests.
  *
  * Contract (one JSON object):
  *
@@ -28,7 +28,7 @@
  *             build/E2E config, .github, unknown paths); `specs` is empty because the
  *             full partitioned E2E already covers everything. Deliberately fail-safe.
  *   skip      every path is prose (docs/**, *.md); the `changes` job already skips CI.
- *             The shadow job never runs on such a change; this mode keeps the script
+ *             The prediction step never runs on such a change; this mode keeps the script
  *             honest when it is exercised directly.
  *
  * Spec paths are testDir-relative (`e2e-production/<name>.spec.ts`), the same form
@@ -47,7 +47,7 @@
  *                            a timeout somewhere else.
  *   mobile-shell.spec.ts     the base shell at the mobile viewport; area runs use the
  *                            `chromium` project (desktop) only, so this is the only
- *                            mobile-width guard in a shadow run.
+ *                            mobile-width guard in an affected run.
  *
  * Manifest: rules live in this file (no sidecar JSON) so a rule change and the guard that
  * proves it are reviewed together, and so a missing manifest file can never silently turn
@@ -56,27 +56,27 @@
  *
  * Coverage guard: when an inventory is available (Playwright `--list` JSON via `--list`,
  * or the `e2e-production/` directory as a local fallback) every manifest spec must exist
- * in it. In CI the shadow job passes `--list`, so a renamed spec cannot silently drop out
+ * in it. In CI the checks job passes `--list`, so a renamed spec cannot silently drop out
  * of a selection.
  *
  * Self-test: `node scripts/e2e-affected.mjs --self-test` runs the fixture matrix through
  * the same selector the CLI uses. It needs no Playwright run and no repo mutation.
  *
- * Stage 2 (20-PR zero-miss study, NOT implemented here): download the shadow report and
+ * Stage 2 (20-PR zero-miss study, NOT implemented here): download the prediction report and
  * the per-shard full-suite telemetry, list the full-suite failing spec files, and compare
  * them with `specs`. Any full-suite failure outside `specs` on an `affected` run is a
- * miss; 20 consecutive affected-mode PR runs with zero misses (and no unexplained
- * shadow-only failure) is the evidence bar for making the selection a gate. Only runs
+ * miss; 20 consecutive affected-mode PR runs with zero misses are the evidence bar
+ * for making the selection a gate. Only runs
  * with `mode == "affected"` count: a `full` run has no selection to validate.
  *
- *   gh run download <run-id> -p 'e2e-affected-shadow-report' -D /tmp/shadow
+ *   gh run download <run-id> -p 'e2e-affected-shadow-report' -D /tmp/prediction
  *   gh run download <run-id> -p 'e2e-*-telemetry' -D /tmp/telemetry
  *   jq -r '[.suites[] | recurse(.suites[]?) | .specs[]? | select(.ok == false) | .file]
  *          | unique | .[]
  *          | sub("^.*e2e-production/"; "e2e-production/")
  *          | if startswith("e2e-production/") then . else "e2e-production/" + . end' \
  *     /tmp/telemetry/<shard>/e2e-results.json | sort -u > /tmp/failed-specs.txt
- *   jq -r '.specs[]' /tmp/shadow/e2e-affected-shadow-report/e2e-affected-report.json \
+ *   jq -r '.specs[]' /tmp/prediction/e2e-affected-shadow-report/e2e-affected-report.json \
  *     | sort -u > /tmp/selected-specs.txt
  *   comm -23 /tmp/failed-specs.txt /tmp/selected-specs.txt   # misses (empty is the goal)
  *
@@ -95,7 +95,7 @@ const VERSION = 1;
 const SPEC = (name) => `${TEST_DIR}/${name}.spec.ts`;
 
 // Always-run floor. Justification in the header; keep it small, it is paid on every
-// affected shadow run.
+// affected run.
 const FLOOR = ["challenge-smoke", "startup", "mobile-shell"].map(SPEC);
 
 // Feature areas and the specs that can observe them. Bare names are expanded with SPEC.
@@ -190,7 +190,7 @@ const ROUTE_RULES = [
   [/^advanced\.invites\./, "invites"],
 ];
 
-const USAGE = `Affected-spec selector for the production E2E suite (shadow mode, stage 1).
+const USAGE = `Affected-spec selector for the production E2E suite (evidence mode).
 
 Usage:
   node scripts/e2e-affected.mjs [--files <path|->] [--list <playwright-list-json>] [options]
