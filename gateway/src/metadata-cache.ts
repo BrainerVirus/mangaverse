@@ -1,8 +1,9 @@
 /**
  * W6 metadata read-through cache + single-flight coalescing.
  *
- * Only already-validated, reviewed JSON metadata GETs (operations `search`,
- * `detail`, `chapters`) enter this cache. The caller runs auth, kill-switch,
+ * Only already-validated, reviewed JSON and HTML metadata GETs (operations
+ * `search`, `browseLatest`, `browsePopular`, `detail`, `chapters`) enter this
+ * cache. The caller runs auth, kill-switch,
  * policy/plan, account quota and park checks before asking the cache, and the
  * key never contains a caller token: it is scoped to provider + version + plan
  * digest + operation + target URL. Page/image bodies are never stored here.

@@ -738,13 +738,14 @@ function parseSourceOrigin(
     parsed.username !== '' ||
     parsed.password !== '' ||
     parsed.port !== '' ||
+    parsed.pathname !== '/' ||
     parsed.search !== '' ||
     parsed.hash !== ''
   ) {
     return { ok: false };
   }
   const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
-  if (!isPublicHostPattern(host)) return { ok: false };
+  if (host.includes('*') || !isPublicHostPattern(host)) return { ok: false };
   return { ok: true, value: `https://${host}` };
 }
 
@@ -752,10 +753,12 @@ function parseUserAgent(
   raw: unknown,
 ): { readonly ok: true; readonly value: string | undefined } | { readonly ok: false } {
   if (raw === undefined) return { ok: true, value: undefined };
-  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 256) return { ok: false };
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 256 || raw.trim().length === 0) {
+    return { ok: false };
+  }
   for (let index = 0; index < raw.length; index += 1) {
     const code = raw.charCodeAt(index);
-    if (code < 0x20 || code === 0x7f) return { ok: false };
+    if (code < 0x20 || code > 0x7e) return { ok: false };
   }
   return { ok: true, value: raw };
 }
