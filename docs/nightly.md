@@ -41,13 +41,13 @@ variable without printing values. **Nightly is ahead of production:** the produc
 on a release tag or explicit manual promotion via `.github/workflows/web-release.yml` (see
 [`release.md`](release.md) and [`vercel-deploy.md`](vercel-deploy.md)).
 
-Owner-gated setup (not yet done): create the `mangaverse-web-nightly` project with its Production environment
-(`MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GATEWAY_URL`), add the
-`VERCEL_TOKEN` Actions secret and the `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB_NIGHTLY` and
-`WEB_NIGHTLY_URL` Actions variables, and update the Cloudflare gateway's origin allowlist to accept both
-`https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app`. Until the gateway
-allowlist change lands, nightly shell and sign-in work but provider gateway requests from the nightly origin
-are refused. The full checklist, environment table and rollback are in
+Setup status: the `mangaverse-web-nightly` Vercel project (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`) is created with its Production environment (`MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GATEWAY_URL`), preview-only Vercel Authentication, Node 24.x and framework Other; the GitHub Actions variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`,
+`VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` and `GATEWAY_URL` are set; and
+the Cloudflare gateway `GATEWAY_ORIGIN` allowlist now names both
+`https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app` (Worker deployed
+2026-12-20; CORS preflight verified for both origins and refused for an unlisted origin). Still
+owner-gated: add the scoped `VERCEL_TOKEN` Actions secret and run the first `Nightly` dispatch with
+`force` to prove the deploy and probes. The full checklist, environment table and rollback are in
 [`vercel-deploy.md`](vercel-deploy.md).
 
 ## Install without admin

@@ -1,9 +1,10 @@
 # 10. Web - spec
 
 Status: the served web app and invite-only gateway are live (2026-12-19); the web nightly channel
-(`mangaverse-web-nightly`) and explicit production deploy workflow are added in configuration, with their
-Vercel project, scoped token, GitHub variables and gateway two-origin allowlist still owner-gated setup;
-public launch, offline PWA polish and gateway legal review remain future work.
+(`mangaverse-web-nightly`) and explicit production deploy workflow are in place, with the nightly Vercel
+project, GitHub variables and gateway two-origin allowlist configured (2026-12-20) and the scoped
+`VERCEL_TOKEN` secret plus first workflow runs still owner-gated; public launch, offline PWA polish and
+gateway legal review remain future work.
 
 ## Problem
 
@@ -40,7 +41,7 @@ day. Workers Paid starts at $5 a month. Verify limits again when this starts.
 
 ## Vercel hosting (W2)
 
-The served web app is live on Vercel at <https://mangaverse-web.vercel.app> (project `mangaverse-web`, deployed 2026-12-19) with `GATEWAY_URL` pointing at the deployed Cloudflare gateway Worker (`mangaverse-gateway.cpincetti.workers.dev`, origin allowlist currently `https://mangaverse-web.vercel.app` and pending both origins for the nightly channel). It is a client-rendered static shell plus a small `/api/auth/*` broker. On Vercel the shell is
+The served web app is live on Vercel at <https://mangaverse-web.vercel.app> (project `mangaverse-web`, deployed 2026-12-19) with `GATEWAY_URL` pointing at the deployed Cloudflare gateway Worker (`mangaverse-gateway.cpincetti.workers.dev`, `GATEWAY_ORIGIN` allowlisting both `https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app` since the 2026-12-20 redeploy). It is a client-rendered static shell plus a small `/api/auth/*` broker. On Vercel the shell is
 `apps/web/dist/vercel`, the broker is the Node function `api/auth/[action].ts`, and `vercel.json` carries the
 security headers (kept equal to `apps/web/server/security-headers.ts` by `scripts/check-vercel-config.mjs`),
 the SPA rewrite, the `/_serverFn/*` 404 and `git.deploymentEnabled.main = false` (pushes to `main` no longer
@@ -55,8 +56,9 @@ auto-deploy production; PR/branch previews still build). Two channels:
   the same prebuilt flow, green-CI gate and probes. It never publishes desktop assets.
 
 Both deploy jobs read GitHub Actions variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`,
-`VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` and the `VERCEL_TOKEN` secret; the nightly
-project, token, variables and gateway allowlist for both origins are owner-gated setup steps in
+`VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` (set) and the `VERCEL_TOKEN` secret
+(owner-gated). The nightly Vercel project (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`) has its Production env
+values and the gateway allowlist both origins; the remaining owner-gated setup step is in
 [docs/vercel-deploy.md](../vercel-deploy.md). The local-first, static-shell and security requirements above are
 unchanged; nothing in the app depends on the host. Setup, cost, environment, previews, rollback and the
 deployment approval flow are in [docs/vercel-deploy.md](../vercel-deploy.md). The Cloudflare Pages path

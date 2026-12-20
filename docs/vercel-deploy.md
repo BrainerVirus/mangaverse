@@ -9,16 +9,18 @@ There are two Vercel channels:
   `v*-nightly.*`) or a manual `workflow_dispatch` promotion (input `ref`, default `main`). Pull requests and
   branch pushes still build protected Preview deployments through the Git integration. `vercel.json` sets
   `git.deploymentEnabled.main = false` for this.
-- **Nightly** — separate project `mangaverse-web-nightly`,
+- **Nightly** — separate project `mangaverse-web-nightly` (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`),
   <https://mangaverse-web-nightly.vercel.app>. `.github/workflows/nightly.yml` (`web-nightly` job) deploys
   `main` HEAD on the existing nightly schedule (04:17 UTC daily) or a manual dispatch with `force`, using the
-  same prebuilt Vercel CLI flow. The nightly project, its scoped token and the gateway allowlist for both
-  origins are **owner-gated setup steps** below and are not created by the repository change itself.
+  same prebuilt Vercel CLI flow. The nightly project with its Production environment values and the
+  repository Actions variables are configured; the scoped `VERCEL_TOKEN` secret and first workflow runs
+  remain owner-gated setup steps below.
 
 The Cloudflare gateway Worker is deployed at <https://mangaverse-gateway.cpincetti.workers.dev> and
-`GATEWAY_URL` is set on the project; its origin allowlist currently names the production origin only, so
-preview deployments and the nightly origin need that allowlist updated (separate change) before their gateway
-requests succeed. Custom domain and a Resend sender change remain later owner-gated steps. Cloudflare Pages
+`GATEWAY_URL` is set on the project; its `GATEWAY_ORIGIN` allowlist was redeployed on 2026-12-20 with
+`https://mangaverse-web.vercel.app,https://mangaverse-web-nightly.vercel.app` (exact-origin CORS preflight
+verified for both; unlisted origins receive no `access-control-allow-origin`). Preview deployments stay off
+the allowlist by design. Custom domain and a Resend sender change remain later owner-gated steps. Cloudflare Pages
 (`apps/web/wrangler.jsonc`, `pnpm --filter @app/web run build:web-static`) remains a working alternative.
 
 ## What is hosted
@@ -83,47 +85,51 @@ pull-request or fork context.
 
 ### GitHub Actions secrets and variables (owner setup)
 
-Configure in Settings → Secrets and variables → Actions. Today only `SUPABASE_URL` and `SUPABASE_ANON_KEY`
-exist as variables and there are no secrets; the entries below are the owner-gated setup for the two
-channels.
+Configure in Settings → Secrets and variables → Actions. `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+`VERCEL_ORG_ID` (`team_K4w74Wk5xb0h8oHO5I2WkMZI`), `VERCEL_PROJECT_ID_WEB`,
+`VERCEL_PROJECT_ID_WEB_NIGHTLY` (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`), `WEB_PROD_URL`, `WEB_NIGHTLY_URL` and
+`GATEWAY_URL` exist as repository variables; the `VERCEL_TOKEN` secret is still **owner-gated** (added by the
+owner from the Vercel dashboard/CLI, never committed or printed).
 
-| Name                            | Kind                | Meaning / value                                                                                                                                     |
-| ------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VERCEL_TOKEN`                  | Secret              | Scoped Vercel token for the team (`cristhofer-pincettis-projects-4471ed8c`) with access to both projects.                                           |
-| `VERCEL_ORG_ID`                 | Variable            | Vercel team id of `cristhofer-pincettis-projects-4471ed8c` (Vercel project settings → Team ID).                                                     |
-| `VERCEL_PROJECT_ID_WEB`         | Variable            | Production project id `prj_nMuCx5J9fhZ15hD4uKCNI5Xbk1Tz`.                                                                                           |
-| `VERCEL_PROJECT_ID_WEB_NIGHTLY` | Variable            | Nightly project id after creating `mangaverse-web-nightly`.                                                                                         |
-| `WEB_PROD_URL`                  | Variable            | `https://mangaverse-web.vercel.app`.                                                                                                                |
-| `WEB_NIGHTLY_URL`               | Variable            | `https://mangaverse-web-nightly.vercel.app`.                                                                                                        |
-| `GATEWAY_URL`                   | Variable (optional) | The gateway Worker origin for staging; not read by these two deploy jobs — each Vercel project's Production environment owns its own `GATEWAY_URL`. |
+| Name                            | Kind                     | Meaning / value                                                                                                                                     |
+| ------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VERCEL_TOKEN`                  | Secret (**pending**)     | Scoped Vercel token for the team (`cristhofer-pincettis-projects-4471ed8c`) with access to both projects.                                           |
+| `VERCEL_ORG_ID`                 | Variable (set)           | Vercel team id of `cristhofer-pincettis-projects-4471ed8c`: `team_K4w74Wk5xb0h8oHO5I2WkMZI`.                                                        |
+| `VERCEL_PROJECT_ID_WEB`         | Variable (set)           | Production project id `prj_nMuCx5J9fhZ15hD4uKCNI5Xbk1Tz`.                                                                                           |
+| `VERCEL_PROJECT_ID_WEB_NIGHTLY` | Variable (set)           | Nightly project id `prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69` (`mangaverse-web-nightly`).                                                                   |
+| `WEB_PROD_URL`                  | Variable (set)           | `https://mangaverse-web.vercel.app`.                                                                                                                |
+| `WEB_NIGHTLY_URL`               | Variable (set)           | `https://mangaverse-web-nightly.vercel.app`.                                                                                                        |
+| `GATEWAY_URL`                   | Variable (optional, set) | The gateway Worker origin for staging; not read by these two deploy jobs — each Vercel project's Production environment owns its own `GATEWAY_URL`. |
 
 Never commit a token value or put `env` in `vercel.json`; the build reads the public config from the
 Vercel project environment after `vercel pull`.
 
-### Nightly project and gateway setup (owner-gated, not done yet)
+### Nightly project and gateway setup (status 2026-12-20)
 
-1. **Create `mangaverse-web-nightly`** under the same Vercel team: Root Directory repository root,
-   Framework Preset Other (`vercel.json` has `framework: null`), Node.js 24.x, Production Environment
-   variables `MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `GATEWAY_URL` (the
-   existing Worker origin). Its default domain is `https://mangaverse-web-nightly.vercel.app`. Keep
-   Preview protection on as for production. Git production deployments from `main` are disabled by the
-   repository `vercel.json`.
-2. **Create the scoped `VERCEL_TOKEN`** (Vercel account tokens, scoped to this team/projects) and add the
-   secret plus the variables in the table above.
-3. **Gateway allowlist for both origins.** The gateway Worker must accept the production origin
-   `https://mangaverse-web.vercel.app` **and** the nightly origin
-   `https://mangaverse-web-nightly.vercel.app` (a separate Worker change; today's single-origin allowlist
-   only names production). Until that Worker deployment lands, nightly sign-in and the shell work, but
-   provider gateway requests from the nightly origin are refused. Preview deployments remain off the
-   gateway allowlist by design.
+1. **Done — create `mangaverse-web-nightly`** under the same Vercel team: project
+   `prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`, Root Directory repository root, Framework Preset Other
+   (`vercel.json` has `framework: null`), Node.js 24.x, Production Environment variables
+   `MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `GATEWAY_URL` (the existing
+   Worker origin), Preview-only Vercel Authentication. Its default domain is
+   `https://mangaverse-web-nightly.vercel.app`. Git production deployments from `main` are disabled by the
+   repository `vercel.json` (the nightly project is deployed only by the prebuilt Vercel CLI workflow, not by
+   a Git push).
+2. **Owner-gated — create the scoped `VERCEL_TOKEN`** (Vercel account tokens, scoped to this team/projects)
+   and add the secret. The repository variables in the table above are already set.
+3. **Done — gateway allowlist for both origins.** The Worker was redeployed on 2026-12-20 with
+   `GATEWAY_ORIGIN=https://mangaverse-web.vercel.app,https://mangaverse-web-nightly.vercel.app`; its exact
+   multi-origin CORS policy echoes either allowlisted origin, returns no `access-control-allow-origin` for an
+   unlisted origin, and was verified with `OPTIONS` preflights for both origins plus `/registry/mangadex/1`
+   200 and `/health` 401. Preview deployments remain off the gateway allowlist by design.
 4. **Confirm auto-deploy is off for `main`.** After merging this repository change, a push to `main` must
    create no Production deployment on `mangaverse-web`, while a pull request still creates a protected
    Preview. If the project's Vercel settings still override Git deployments, turn off automatic production
    deployments for the `main` branch in the project's Git settings so it matches `vercel.json` (the
    config-as-code field is the preferred setting).
-5. **First runs.** Dispatch **Nightly** from `main` with `force` ticked (or wait for 04:17 UTC) to prove
-   the nightly deploy and probe; dispatch **Web release** with `ref=main` to prove the production deploy
-   and probe. Both fail loudly in preflight if a secret or variable is still missing.
+5. **Owner-gated first runs.** Once `VERCEL_TOKEN` exists, dispatch **Nightly** from `main` with `force`
+   ticked (or wait for 04:17 UTC) to prove the nightly deploy and probe; dispatch **Web release** with
+   `ref=main` to prove the production deploy and probe (after merge, or when promoting a verified main
+   commit). Both fail loudly in preflight if a secret or variable is still missing.
 
 ## Plan, cost and limits
 
@@ -159,9 +165,9 @@ setup, automatic Production deployments from `main` are disabled in `vercel.json
 Set for **Preview**, **Production** and **Development** (configured 2026-12-19 for all four values
 below). They are public, build-time values: Vite inlines them into the shell and the broker reads
 the first two at runtime. They are **not** `VITE_`-prefixed. `GATEWAY_URL` is set to `https://mangaverse-gateway.cpincetti.workers.dev` for all three
-targets; the Worker's origin allowlist currently names only `https://mangaverse-web.vercel.app` and must be
-updated to accept the nightly origin too (see the owner-gated setup above). The nightly project
-`mangaverse-web-nightly` needs the same four Production environment values once created.
+targets; the Worker's `GATEWAY_ORIGIN` allowlist now names both `https://mangaverse-web.vercel.app` and
+`https://mangaverse-web-nightly.vercel.app` (deployed 2026-12-20; preview origins stay off by design). The
+nightly project `mangaverse-web-nightly` has the same four Production environment values set.
 
 | Name                 | Required | Meaning                                                                     |
 | -------------------- | -------- | --------------------------------------------------------------------------- |
@@ -279,12 +285,15 @@ email currently sends from `noreply@cristhoferpincetti.dev` through Resend. For 
 5. **Done 2026-12-19:** first Production deployment approved and live at `https://mangaverse-web.vercel.app`.
 6. **Done 2026-12-19:** gateway Worker redeployed with the current policy and `GATEWAY_ORIGIN` set to the
    production origin; `GATEWAY_URL` set on Vercel. Verified live with a signed-in fetch.
-7. **Added in this change (owner-gated setup pending):** `vercel.json` disables automatic Production
-   deploys from `main`; `nightly.yml` gains the `web-nightly` job and `web-release.yml` adds explicit
-   production deployment, both on the pinned prebuilt Vercel CLI flow with green-CI gating and post-deploy
-   probes; `scripts/check-vercel-config.mjs` guards the config field, workflows and probe script. Not yet
-   created: the `mangaverse-web-nightly` project, the scoped `VERCEL_TOKEN` secret, the repository
-   variables (`VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`, `VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`,
-   `WEB_NIGHTLY_URL`), the gateway allowlist for both origins, and the first workflow runs. Complete the
-   owner-gated setup above before relying on either channel.
+7. **Added and configured 2026-12-20 (first CI runs owner-gated):** `vercel.json` disables automatic
+   Production deploys from `main`; `nightly.yml` gains the `web-nightly` job and `web-release.yml` adds
+   explicit production deployment, both on the pinned prebuilt Vercel CLI flow with green-CI gating and
+   post-deploy probes; `scripts/check-vercel-config.mjs` guards the config field, workflows and probe
+   script. Done: created `mangaverse-web-nightly` (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`) with Production env
+   values, set the repository variables (`VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`,
+   `VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL`, `GATEWAY_URL`), and redeployed the
+   gateway Worker with `GATEWAY_ORIGIN` allowlisting both website origins. Still owner-gated: the scoped
+   `VERCEL_TOKEN` Actions secret, confirmation that `main` pushes no longer create a Production deployment,
+   and the first `Nightly`/`Web release` dispatches. Complete the owner-gated setup above before relying on
+   either channel.
 8. **Later, still owner-gated:** custom domain and a Resend sender for a new domain.

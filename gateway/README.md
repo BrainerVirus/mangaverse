@@ -288,10 +288,11 @@ real-workerd smoke test (`node gateway/test/wrangler-smoke.mjs`) boots
 
 The Worker is deployed at `https://mangaverse-gateway.cpincetti.workers.dev` (owner's Cloudflare
 account, KV namespace `b13f835988f0417daf5ea498a15add34`, Durable Object migration `v1`). Secrets
-`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `HEALTH_TOKEN` are set; `GATEWAY_ORIGIN` is
-`https://mangaverse-web.vercel.app` (a comma-separated allowlist of exact http(s) origins; add
-`https://mangaverse-web-nightly.vercel.app` to serve the nightly channel, and update it if the
-site origin changes or a custom domain is added). The Vercel project has `GATEWAY_URL` set to
+`SUPABASE_URL`, `SUPABASE_ANON_KEY` and `HEALTH_TOKEN` are set; on 2026-12-20 the Worker was redeployed
+with the exact multi-origin CORS allowlist and `GATEWAY_ORIGIN` is
+`https://mangaverse-web.vercel.app,https://mangaverse-web-nightly.vercel.app` (a comma-separated
+allowlist of exact http(s) origins; update it if the site origin changes or a custom domain is added).
+The Vercel projects have `GATEWAY_URL` set to
 the Worker origin. The reviewed
 `policy.json` (MangaDex 0.1.3 revision 1) is bundled in the deployed Worker; `/registry/mangadex/1`
 returns 200 and a signed-in `/fetch` returns MangaDex results.

@@ -9,12 +9,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- web nightly channel: the `web-nightly` job in `.github/workflows/nightly.yml` deploys `main` HEAD to the separate Vercel project `mangaverse-web-nightly` (`https://mangaverse-web-nightly.vercel.app`) on the existing 04:17 UTC schedule or a manual `force` dispatch, using the pinned prebuilt Vercel CLI flow with a scoped `VERCEL_TOKEN`, green-CI gating and post-deploy probes; the nightly project, secret/variables and two-origin gateway allowlist are owner-gated setup documented in `docs/vercel-deploy.md`
+- web nightly channel: the `web-nightly` job in `.github/workflows/nightly.yml` deploys `main` HEAD to the separate Vercel project `mangaverse-web-nightly` (`https://mangaverse-web-nightly.vercel.app`) on the existing 04:17 UTC schedule or a manual `force` dispatch, using the pinned prebuilt Vercel CLI flow with a scoped `VERCEL_TOKEN`, green-CI gating and post-deploy probes; the nightly Vercel project (Production env values set) and GitHub variables are configured, the scoped `VERCEL_TOKEN` secret and first workflow runs remain owner-gated (see `docs/vercel-deploy.md`)
 - explicit production web release workflow `.github/workflows/web-release.yml`: release tags (`v*`, excluding `v*-nightly.*`) and manual `workflow_dispatch` promotion of a verified `main` commit deploy `mangaverse-web` through the same prebuilt Vercel flow, with ancestry and green-CI verification; `scripts/probe-vercel-web.sh` shares the post-deploy probe between both channels
+- gateway multi-origin CORS allowlist: `GATEWAY_ORIGIN` accepts a comma-separated list of exact http(s) origins, echoes only allowlisted request origins and fails closed on invalid entries; the Worker is deployed with both `https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app`
+- Discover rails on touch and desktop: horizontal snap rails replace clamped two-row grids, near-end prefetch loads the next provider page with four skeleton placeholders, failures keep loaded titles with Retry, and one-result sections render a single normal row with no phantom empty rows
+- MangaDex language and webtoon discovery: the Spanish selection covers Peninsular and Latin American Spanish, selected-language titles/descriptions are preferred, curated Spanish webtoon rails (`spanish-webtoons`, `spanish-webtoons-new`) require `es`, and desktop search/detail adds the `hasAvailableChapters` filter
+- onboarding completion syncs per account: a signed-in account's completion is a shareable `onboardingCompleted` field in its own `app_settings` record (`onboarding:<accountId>`), new tabs/browsers wait briefly for the sync pull and skip onboarding, guest completion transfers on first sign-in, account switches stay isolated, and offline failures fall back locally
+- content-blocker notice: a cosmetic bait/neutral-control probe detects selective hiding without network requests or CSP risk and shows a localized, accessible, dismissible notice explaining MangaVerse has no ads and how to disable/allowlist the blocker for the site; it stays out of landing, onboarding, reader and Electron
 
 ### Changed
 
 - production web no longer auto-deploys from `main`: `vercel.json` sets `git.deploymentEnabled.main = false` (pull-request and branch previews still deploy), so production deploys only through `web-release.yml`; `scripts/check-vercel-config.mjs` and its tests guard the setting, the pinned prebuilt deploy steps, read-only permissions and the shared probe coverage
+- scroll-edge cast shadows are 24px on every viewport with a 4-stop eased falloff and 20% light / 40% dark neutral black tokens; the duplicate phone `--bar` reservation and media query are removed (the nav padding already clears the bar), so the phone bottom fade is 24px instead of 96px/130px with a safe-area inset, while `scroll-fade-y` list masks and onboarding `data-no-bottom-fade` stay unchanged
+- entry performance: shell barrel imports and lazy providers split out ~33% of the entry bundle (3.65 MB to 2.44 MB decoded), the 151 KB full display-font CSS chunk is no longer loaded, the sign-in skeleton matches the real gate metrics, and gateway auth cache misses collapse into one session verification per session
+- reader chrome: Split Plates' top row has 6px padding inside the top plate, pending and hidden-chrome round exits share the same 18px anchor, the custom background swatch previews the saved/selected color with the translated hint in the sheet, and Spanish reading-mode labels wrap instead of truncating
+- provider and settings localization: Discover section titles resolve by stable id, provider install previews localize capability/permission/limitation labels, `/advanced` index and owner Invites copy, theme preset names/descriptions and `(copia)` duplicate names, and the skip-to-content link are translated across all 11 catalogs
+
+### Fixed
+
+- mobile shell overflow: phone pages never leak scrolling to the window or show blank page area under the bottom nav (document height equals the viewport and `window.scrollY` stays 0 on settings, advanced, extensions and backup routes); tablet landscape rail nav scrolls internally with bottom utilities reachable; the command palette fits landscape phones with an internal 44px-row scroller; onboarding steps stay contained
+- mobile content overflow: manga chapter list, detail and Quick Look geometry stay within the 393px viewport, and Spanish diagnostics filter tabs sit in a horizontal scroll strip instead of overflowing the page
+- reader background color: the Custom swatch visibly reflects the chosen color, the reader sheet explains what Background color changes, and draft/commit/persist behavior is covered on desktop and phone
+- Settings → Sync signed-in layout: spacing between the status actions and the `Signed-in devices` heading is restored
 
 ## [0.1.0] - 2026-12-19
 
