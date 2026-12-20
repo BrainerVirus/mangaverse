@@ -4024,7 +4024,7 @@ msgstr "Die Kompatibilitätsversion muss durch numerische Punkte getrennte Segme
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Community-Rezepte können nur in der Desktop-App installiert und ausgeführt werden."
+msgstr "Community-Rezepte laufen auf dem Desktop oder im Web; im Web sind nur GET-Anfragen möglich."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts

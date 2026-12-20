@@ -4024,7 +4024,7 @@ msgstr "La version de compatibilité doit utiliser des segments numériques sép
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Les recettes communautaires ne peuvent être installées et exécutées que dans l’application de bureau."
+msgstr "Les recettes communautaires s’exécutent sur le bureau ou sur le web ; sur le web, elles ne peuvent émettre que des requêtes GET."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts

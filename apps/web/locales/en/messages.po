@@ -4024,7 +4024,7 @@ msgstr "Compatibility version must use numeric dot-separated segments."
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Community recipes can only be installed and run in the desktop app."
+msgstr "Community recipes run on desktop or web; on web they can only make GET requests."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts

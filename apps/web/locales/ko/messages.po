@@ -4024,7 +4024,7 @@ msgstr "호환성 버전은 점으로 구분된 숫자 세그먼트를 사용해
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "커뮤니티 레시피는 데스크톱 앱에서만 설치하고 실행할 수 있습니다."
+msgstr "커뮤니티 레시피는 데스크톱 또는 웹에서 실행됩니다. 웹에서는 GET 요청만 보낼 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts

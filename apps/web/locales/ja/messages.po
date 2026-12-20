@@ -4024,7 +4024,7 @@ msgstr "互換性バージョンはドット区切りの数値セグメントを
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "コミュニティレシピはデスクトップアプリでのみインストールして実行できます。"
+msgstr "コミュニティレシピはデスクトップまたはWebで実行されます。WebではGETリクエストのみ可能です。"
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts

@@ -4024,7 +4024,7 @@ msgstr "兼容版本必须使用点分隔的数字段。"
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "社区配方只能在桌面应用中安装和运行。"
+msgstr "社区配方可在桌面端或 Web 端运行；在 Web 端只能发出 GET 请求。"
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts

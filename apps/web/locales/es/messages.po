@@ -4024,7 +4024,7 @@ msgstr "La versión de compatibilidad debe usar segmentos numéricos separados p
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Las recetas de la comunidad solo se pueden instalar y ejecutar en la aplicación de escritorio."
+msgstr "Las recetas de la comunidad se ejecutan en el escritorio o en la web; en la web solo pueden hacer solicitudes GET."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts

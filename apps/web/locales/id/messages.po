@@ -4024,7 +4024,7 @@ msgstr "Versi kompatibilitas harus menggunakan segmen numerik yang dipisahkan ti
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Resep komunitas hanya dapat dipasang dan dijalankan di aplikasi desktop."
+msgstr "Resep komunitas berjalan di desktop atau web; di web, resep hanya dapat membuat permintaan GET."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
