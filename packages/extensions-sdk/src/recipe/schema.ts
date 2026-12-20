@@ -749,6 +749,11 @@ const operationBaseFields = {
   request: requestSchema,
   baseUrl: httpsUrlSchema.optional(),
   pagination: paginationSchema.optional(),
+  /**
+   * Host-derived per-page Referer opt-in. Only the `pages` operation may
+   * declare it; the engine derives `referer = <op origin>/` for its pages.
+   */
+  imageReferer: z.literal('origin').optional(),
 };
 
 const jsonOperationSchema = z.strictObject({
@@ -789,6 +794,8 @@ const operationV2BaseFields = {
   baseUrl: httpsUrlSchema.optional(),
   pagination: paginationSchema.optional(),
   language: languagePlanSchema.optional(),
+  /** Host-derived per-page Referer opt-in. Only the `pages` operation may declare it. */
+  imageReferer: z.literal('origin').optional(),
 };
 
 const jsonOperationV2Schema = z.strictObject({
@@ -1040,6 +1047,11 @@ function checkOperation(
         addOperationIssue(ctx, operation, `baseUrl host "${host}" is not in domains`, ['baseUrl']);
       }
     }
+  }
+  if (operation !== 'pages' && op.imageReferer !== undefined) {
+    addOperationIssue(ctx, operation, 'imageReferer is only allowed on the pages operation', [
+      'imageReferer',
+    ]);
   }
   for (const step of steps) {
     const derived = new Set<string>();

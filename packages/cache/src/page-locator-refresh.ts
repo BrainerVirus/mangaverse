@@ -12,6 +12,8 @@ export interface PageLocatorRefreshInput {
 
 export interface RefreshedPageLocator {
   readonly url: string;
+  /** Host-derived Referer beside the URL, when the pages operation opts in. */
+  readonly referer?: string;
   readonly locatorExpiresAt?: string;
 }
 

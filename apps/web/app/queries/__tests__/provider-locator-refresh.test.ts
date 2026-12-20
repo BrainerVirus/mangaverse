@@ -195,6 +195,7 @@ function configure(mangaId: string, getPages: (...args: unknown[]) => Promise<un
         index: page.index,
         image: {
           url: page.imageUrl,
+          ...(page.referer !== undefined ? { referer: page.referer } : {}),
           ...(page.locatorExpiresAt !== undefined
             ? { locatorExpiresAt: page.locatorExpiresAt }
             : {}),
@@ -227,6 +228,47 @@ describe('refreshProviderChapterPageLocator', () => {
 
   afterEach(() => {
     resetByteFetchScheduler();
+  });
+
+  it('Given a provider page with a referer, When the locator refresh re-resolves it, Then the refreshed referer is persisted and fetched', async () => {
+    const { db, mangaId } = await seed();
+    configure(mangaId, async () => [
+      {
+        index: 0,
+        imageUrl: NEW_URL,
+        referer: 'https://www.mangagoku.com/',
+        locatorExpiresAt: FRESH,
+      },
+    ]);
+    const adapter = makeAdapter();
+    const seen: unknown[] = [];
+    const originalFetch = adapter.adapter.network.fetchBytes.bind(adapter.adapter.network);
+    adapter.adapter.network.fetchBytes = async (url, options) => {
+      seen.push(options);
+      return originalFetch(url, options);
+    };
+    const outcome = await resolvePageObjectUrlOutcome({
+      db,
+      adapter: adapter.adapter,
+      providerId: PROVIDER_ID,
+      mangaId,
+      chapterId: CHAPTER_ID,
+      pageIndex: 0,
+      remoteUrl: OLD_URL,
+      refreshPageLocator: createPageLocatorRefreshSession((input) =>
+        refreshProviderChapterPageLocator(db, input),
+      ),
+    });
+
+    expect(outcome).toMatchObject({ kind: 'resolved', result: { fromCache: false } });
+    expect(seen).toEqual([{ providerId: PROVIDER_ID, referer: 'https://www.mangagoku.com/' }]);
+    expect(await getChapterPageLocator(db, CHAPTER_ID, 0)).toEqual({
+      pageId: PAGE_ID,
+      pageIndex: 0,
+      url: NEW_URL,
+      referer: 'https://www.mangagoku.com/',
+      locatorExpiresAt: FRESH,
+    });
   });
 
   it('Given an expired locator, Then cache refresh re-resolves through pages, updates the stable row and stores gated bytes', async () => {

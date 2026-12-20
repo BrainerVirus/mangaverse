@@ -31,7 +31,10 @@ function register(opts: { trusted?: boolean; requestHop?: RequestHop; online?: b
       resolveHostAddresses: async (hostname) =>
         hostname === 'missing.example'
           ? []
-          : hostname === 'api.mangadex.org' || hostname === 'example.com'
+          : hostname === 'api.mangadex.org' ||
+              hostname === 'example.com' ||
+              hostname === 'img.mangagoku.com' ||
+              hostname === 'www.mangagoku.com'
             ? ['93.184.216.34']
             : ['127.0.0.1'],
       requestHop,
@@ -236,6 +239,53 @@ describe('registerProviderNetworkIpc', () => {
     expect(result.value).not.toHaveProperty('data');
     expect(requestHop).toHaveBeenCalledOnce();
     expect(put).toHaveBeenCalledWith('page:mangadex:m:c:0', expect.any(Uint8Array), 'image/jpeg');
+  });
+
+  it('sends a declared page referer on the main fetch and refuses a foreign or non-root referer', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'image/jpeg' },
+      body: Buffer.from([0xff, 0xd8, 0xff]),
+      finalUrl: request.url.toString(),
+    }));
+    const { replace, call, put } = register({ requestHop });
+    await replace([
+      { providerId: 'mangagoku', domains: ['www.mangagoku.com', 'img.mangagoku.com'] },
+    ]);
+
+    const stored = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangagoku',
+      url: 'https://img.mangagoku.com/page.jpg',
+      key: 'page:mangagoku:m:c:0',
+      referer: 'https://www.mangagoku.com/',
+    })) as { ok: boolean };
+    expect(stored.ok).toBe(true);
+    expect(requestHop).toHaveBeenCalledOnce();
+    expect(requestHop.mock.calls[0]?.[0]).toMatchObject({
+      headers: { referer: 'https://www.mangagoku.com/' },
+    });
+    expect(put).toHaveBeenCalledOnce();
+
+    requestHop.mockClear();
+    put.mockClear();
+    const foreign = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangagoku',
+      url: 'https://img.mangagoku.com/page.jpg',
+      key: 'page:mangagoku:m:c:1',
+      referer: 'https://evil.example/',
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(foreign).toMatchObject({ ok: false, error: { code: 'network.request-denied' } });
+
+    const chapterPage = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangagoku',
+      url: 'https://img.mangagoku.com/page.jpg',
+      key: 'page:mangagoku:m:c:2',
+      referer: 'https://www.mangagoku.com/series/1',
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(chapterPage).toMatchObject({ ok: false, error: { code: 'network.request-denied' } });
+    expect(requestHop).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
   });
 
   it('refuses JXL bytes typed even when the server labels them image/jpeg, and never writes the store', async () => {

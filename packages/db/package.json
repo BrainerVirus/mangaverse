@@ -54,7 +54,8 @@
     "./migrations/0015_library_views.sql": "./migrations/0015_library_views.sql",
     "./migrations/0016_release_events.sql": "./migrations/0016_release_events.sql",
     "./migrations/0017_theme_appearance_pet.sql": "./migrations/0017_theme_appearance_pet.sql",
-    "./migrations/0018_theme_status_style.sql": "./migrations/0018_theme_status_style.sql"
+    "./migrations/0018_theme_status_style.sql": "./migrations/0018_theme_status_style.sql",
+    "./migrations/0019_chapter_page_referer.sql": "./migrations/0019_chapter_page_referer.sql"
   },
   "scripts": {
     "clean": "rm -rf dist",

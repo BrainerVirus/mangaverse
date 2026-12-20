@@ -28,6 +28,12 @@ export interface ChapterPageImageMeta {
    * infers expiry from a generic HTTP 403/404.
    */
   readonly locatorExpiresAt?: string;
+  /**
+   * Host-derived Referer for this page's image-byte fetch, set only when the
+   * provider pages operation declared `imageReferer: 'origin'`. Absent means
+   * the fetch sends no Referer.
+   */
+  readonly referer?: string;
 }
 
 export interface ChapterPage {

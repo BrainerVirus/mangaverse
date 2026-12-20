@@ -132,6 +132,33 @@ describe('recipe v2 schema', () => {
     expect(expectInvalid(recipe, 'operations.search.language')).toBe('operations.search.language');
   });
 
+  it('accepts imageReferer origin on v2 pages and refuses it on other operations', () => {
+    const recipe = v2Recipe({
+      capabilities: ['pages'],
+      operations: {
+        pages: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/manga/{mangaId}/chapter/{chapterId}',
+            params: { mangaId: { type: 'string' }, chapterId: { type: 'string' } },
+          },
+          items: 'json.pages[]',
+          map: { imageUrl: 'url' },
+          imageReferer: 'origin',
+        },
+      },
+    });
+    expect(validateRecipeDocument(recipe).ok).toBe(true);
+
+    const onSearch = v2Recipe();
+    const operations = onSearch['operations'] as JsonObject;
+    (operations['search'] as JsonObject)['imageReferer'] = 'origin';
+    expect(expectInvalid(onSearch, 'operations.search.imageReferer')).toBe(
+      'operations.search.imageReferer',
+    );
+  });
+
   it('refuses a templated host and a fragment in a v2 request', () => {
     const templated = v2Recipe();
     ((templated['operations'] as JsonObject)['search'] as JsonObject)['request'] = {

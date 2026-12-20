@@ -30,7 +30,7 @@ import {
   type ProviderSessionStore,
 } from './provider-session-store.js';
 import { NOOP_PROVIDER_PARTITIONS, type ProviderPartitionManager } from './provider-partitions.js';
-import { authorizeProviderRequest } from './provider-transport-policy.js';
+import { authorizePageReferer, authorizeProviderRequest } from './provider-transport-policy.js';
 
 export const PROVIDER_NETWORK_CHANNELS = [
   PLATFORM_IPC.PROVIDER_NETWORK_REPLACE,
@@ -316,14 +316,22 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
 
   handle(PLATFORM_IPC.PROVIDER_NETWORK_STORE, async ([request]) => {
     const deadline = Date.now() + REQUEST_TIMEOUT_MS;
-    return withRefusalLog(deps.networkTransport, () =>
-      fetchMainProcessBytes(
+    return withRefusalLog(deps.networkTransport, async () => {
+      const entry = deps.allowlist.registrationFor(request.providerId);
+      const referer = authorizePageReferer(entry, request.referer);
+      if (!referer.ok) {
+        throw new NetworkFetchError('network.request-denied', referer.error.message, {
+          url: request.url,
+        });
+      }
+      return fetchMainProcessBytes(
         request.url,
         async (url) => deps.allowlist.allowsUrl(request.providerId, url),
         deps.networkTransport,
         deadline,
-      ),
-    ).then(
+        referer.value !== undefined ? { headers: { referer: referer.value } } : {},
+      );
+    }).then(
       (fetched) => storeFetched(fetched, request.key),
       (e: unknown) => err(networkErrorToAppError(e)),
     );

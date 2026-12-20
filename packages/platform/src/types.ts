@@ -27,6 +27,11 @@ export interface PlatformNetworkFetchOptions {
    * main enforces the allowlist on every hop.
    */
   readonly providerId?: string;
+  /**
+   * Host-derived Referer for an image-byte fetch (`<origin>/`). Web sends it as
+   * `fetch`'s `referrer` init; desktop carries it on the main-process store call.
+   */
+  readonly referer?: string;
 }
 
 export interface PlatformDnsState {
@@ -105,6 +110,11 @@ export interface PlatformProviderStoreRequest {
   readonly url: string;
   /** A page-store key; main writes the bytes and returns a `page://` URL. */
   readonly key: string;
+  /**
+   * Host-derived Referer for this page's image fetch (`<origin>/`). Main
+   * accepts it only when its origin is a declared manifest domain.
+   */
+  readonly referer?: string;
 }
 
 /**

@@ -292,6 +292,7 @@ export async function upsertChapterWithPages(
         chapterId: resolvedId,
         pageIndex: p.index,
         imageUrl: p.image.url,
+        imageReferer: p.image.referer ?? null,
         locatorExpiresAt: p.image.locatorExpiresAt,
         width: p.image.width,
         height: p.image.height,
@@ -423,6 +424,9 @@ export async function getChapter(
     index: p.pageIndex,
     image: {
       url: p.imageUrl,
+      ...(p.imageReferer !== null && p.imageReferer !== undefined && p.imageReferer !== ''
+        ? { referer: p.imageReferer }
+        : {}),
       ...(p.locatorExpiresAt !== null &&
       p.locatorExpiresAt !== undefined &&
       p.locatorExpiresAt !== ''
@@ -507,6 +511,11 @@ export interface ChapterPageLocator {
   readonly pageId: ChapterPageId;
   readonly pageIndex: number;
   readonly url: string;
+  /**
+   * Host-derived Referer for this page's image-byte fetch, set only when the
+   * provider pages operation declared `imageReferer: 'origin'`.
+   */
+  readonly referer?: string;
   readonly locatorExpiresAt?: string;
 }
 
@@ -522,6 +531,7 @@ export async function getChapterPageLocator(
       id: chapterPages.id,
       pageIndex: chapterPages.pageIndex,
       imageUrl: chapterPages.imageUrl,
+      imageReferer: chapterPages.imageReferer,
       locatorExpiresAt: chapterPages.locatorExpiresAt,
     })
     .from(chapterPages)
@@ -532,6 +542,9 @@ export async function getChapterPageLocator(
     pageId: toChapterPageId(row.id),
     pageIndex: row.pageIndex,
     url: row.imageUrl,
+    ...(row.imageReferer !== null && row.imageReferer !== undefined && row.imageReferer !== ''
+      ? { referer: row.imageReferer }
+      : {}),
     ...(row.locatorExpiresAt !== null &&
     row.locatorExpiresAt !== undefined &&
     row.locatorExpiresAt !== ''
@@ -545,6 +558,11 @@ export interface ChapterPageLocatorReplacement {
   /** Deterministic page id (release identity + index) used only when inserting a new row. */
   readonly pageId: ChapterPageId;
   readonly url: string;
+  /**
+   * Host-derived Referer for this page's image-byte fetch, set only when the
+   * provider pages operation declared `imageReferer: 'origin'`.
+   */
+  readonly referer?: string;
   readonly locatorExpiresAt?: string;
 }
 
@@ -621,6 +639,7 @@ export async function replaceChapterPageLocators(
       pageIndex: page.pageIndex,
       pageId: page.pageId,
       url: page.url,
+      ...(page.referer !== undefined ? { referer: page.referer } : {}),
       ...(locatorExpiresAt !== undefined ? { locatorExpiresAt } : {}),
     });
   }
@@ -638,6 +657,7 @@ export async function replaceChapterPageLocators(
         tx.update(chapterPages)
           .set({
             imageUrl: page.url,
+            imageReferer: page.referer ?? null,
             locatorExpiresAt: page.locatorExpiresAt ?? null,
           })
           .where(eq(chapterPages.id, current.id))
@@ -649,6 +669,7 @@ export async function replaceChapterPageLocators(
             chapterId,
             pageIndex: page.pageIndex,
             imageUrl: page.url,
+            imageReferer: page.referer ?? null,
             locatorExpiresAt: page.locatorExpiresAt ?? null,
           })
           .run();

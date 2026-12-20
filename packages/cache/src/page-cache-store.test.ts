@@ -597,6 +597,32 @@ describe('page cache store with a main-side fetch-and-store', () => {
     expect(store.fetchBytesCalled()).toBe(0);
   });
 
+  it('Given a page referer, When resolving on desktop, Then the referer rides the main store request', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createMainStoreAdapter();
+    const seen: Array<{ providerId: string; url: string; key: string; referer?: string }> = [];
+    const original = store.adapter.providerNetwork.fetchAndStore!;
+    store.adapter.providerNetwork.fetchAndStore = async (input) => {
+      seen.push(input);
+      return original(input);
+    };
+
+    const resolved = await resolvePageObjectUrl({
+      ...page(db, store.adapter, 'https://img.mangagoku.com/page.jpg'),
+      referer: 'https://www.mangagoku.com/',
+    });
+
+    expect(resolved?.fromCache).toBe(false);
+    expect(seen).toEqual([
+      {
+        providerId: 'mangadex',
+        url: 'https://img.mangagoku.com/page.jpg',
+        key: 'page:mangadex:dev-md-abc:dev-md-ch-1:0',
+        referer: 'https://www.mangagoku.com/',
+      },
+    ]);
+  });
+
   it('Given prefetch, When main stores the page, Then no bytes or object URL are produced', async () => {
     const { db } = await createSqlJsHarness();
     const store = createMainStoreAdapter();
@@ -888,6 +914,65 @@ describe('page cache store with a main-side fetch-and-store', () => {
       removedBytes: 0,
       failedBlobKeys: [],
     });
+  });
+
+  it('Given a page locator with a referer on web, When fetching bytes, Then the provider id and referer reach the adapter', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Referer cache',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-ref'),
+      providerMangaId: 'referer-cache-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const chapterId = toChapterId('chapter-referer');
+    const mapped = await upsertChapterWithPages(db, {
+      chapterId,
+      mangaId: created.value.mangaId,
+      providerMappingId: created.value.mappingId,
+      providerId: 'prov-ref',
+      providerChapterId: 'release-referer',
+      releaseId: 'release-referer',
+      title: 'Chapter 1',
+      index: 1,
+      pages: [
+        {
+          id: toChapterPageId('referer-0'),
+          index: 0,
+          image: {
+            url: 'https://img.mangagoku.com/page.jpg',
+            referer: 'https://www.mangagoku.com/',
+          },
+        },
+      ],
+    });
+    if (!mapped.ok) throw new Error(mapped.error.message);
+    const base = createPageAdapter().adapter;
+    const fetchBytes = vi.fn<
+      (
+        url: string,
+        options?: PlatformNetworkFetchOptions,
+      ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
+    const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
+
+    const resolved = await resolvePageObjectUrl({
+      db,
+      adapter,
+      providerId: 'prov-ref',
+      mangaId: created.value.mangaId,
+      chapterId,
+      pageIndex: 0,
+      remoteUrl: 'https://img.mangagoku.com/page.jpg',
+    });
+
+    expect(resolved?.fromCache).toBe(false);
+    expect(fetchBytes).toHaveBeenCalledWith('https://img.mangagoku.com/page.jpg', {
+      providerId: 'prov-ref',
+      referer: 'https://www.mangagoku.com/',
+    });
+    raw.close();
   });
 
   it('Given a page on web, When fetching bytes, Then the provider id reaches the adapter', async () => {
@@ -2155,6 +2240,35 @@ describe('expired page locator refresh', () => {
     });
     expect(outcome).toMatchObject({ kind: 'resolved' });
     expect(seeded.fetchedUrls).toEqual([OLD_URL]);
+  });
+
+  it('Given an expired locator whose refresh returns a referer, Then the fetched page carries it', async () => {
+    const seeded = await seedExpiredPage();
+    const seen: Array<{ providerId?: string; referer?: string } | undefined> = [];
+    const originalFetch = seeded.adapter.network.fetchBytes.bind(seeded.adapter.network);
+    seeded.adapter.network.fetchBytes = async (url, options) => {
+      seen.push(options);
+      return originalFetch(url, options);
+    };
+    const refresh = vi.fn<PageLocatorRefreshHandler>(async () =>
+      ok({
+        url: NEW_URL,
+        referer: 'https://www.mangagoku.com/',
+        locatorExpiresAt: FRESH,
+      }),
+    );
+    const outcome = await resolvePageObjectUrlOutcome({
+      db: seeded.db,
+      adapter: seeded.adapter,
+      providerId: seeded.providerId,
+      mangaId: seeded.mangaId,
+      chapterId: seeded.chapterId,
+      pageIndex: 0,
+      remoteUrl: OLD_URL,
+      refreshPageLocator: createPageLocatorRefreshSession(refresh),
+    });
+    expect(outcome).toMatchObject({ kind: 'resolved', result: { fromCache: false } });
+    expect(seen).toEqual([{ providerId: 'prov-l', referer: 'https://www.mangagoku.com/' }]);
   });
 
   it('Given prefetch of an expired locator, Then the refresh URL is fetched and cached through the same gate', async () => {
