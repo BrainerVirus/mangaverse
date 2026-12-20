@@ -117,7 +117,10 @@ export function SegmentedControl<T extends string>({
           {(stage || size === 'lg') && option.icon !== undefined ? (
             <>
               {option.icon}
-              <span className="min-w-0 truncate">{option.label}</span>
+              {/* Long localized labels wrap inside the tile instead of truncating mid-word. */}
+              <span className="min-w-0 whitespace-normal text-center leading-tight">
+                {option.label}
+              </span>
             </>
           ) : (
             (option.icon ?? option.label)

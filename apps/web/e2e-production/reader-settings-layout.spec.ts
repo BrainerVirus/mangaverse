@@ -1,5 +1,11 @@
 import { expect } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, settledBox, showReaderControls, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  settledBox,
+  showReaderControls,
+  switchToSpanish,
+  test,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -88,4 +94,41 @@ test('Given a tablet width, the title control shows the series over chapter, pag
   const box = await settledBox(back);
   expect(box.height).toBeGreaterThanOrEqual(44);
   await page.screenshot({ path: testInfo.outputPath('tablet-reader-title.png') });
+});
+
+test('Given Spanish at 393x852, When the quick settings open, Then the reading mode tiles wrap their full labels without truncation', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await switchToSpanish(page);
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  // The chapter title is provider data and stays as stored.
+  await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.keyboard.press('h');
+  const toolbar = page.getByRole('toolbar', { name: 'Controles del lector' });
+  await expect(toolbar).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
+  await expect(sheet).toBeVisible();
+  const modeGroup = sheet.getByRole('radiogroup', { name: 'Modo de lectura' });
+  for (const name of ['De derecha a izquierda', 'De izquierda a derecha']) {
+    const radio = modeGroup.getByRole('radio', { name });
+    await expect(radio).toBeVisible();
+    const label = radio.locator('span');
+    await expect(label).toHaveText(name);
+    const metrics = await label.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      whiteSpace: getComputedStyle(element).whiteSpace,
+    }));
+    expect(metrics.whiteSpace).toBe('normal');
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  }
+  await page.screenshot({ path: testInfo.outputPath('spanish-reading-mode.png') });
 });

@@ -1,4 +1,5 @@
-import { useId, useRef, type ReactNode, type RefObject } from 'react';
+/* oxlint-disable shadcn/no-inline-styles -- the custom swatch previews the saved colour, a runtime CSS value that cannot be a static class. */
+import { useId, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
   ArrowDown,
@@ -68,6 +69,8 @@ export interface ReaderSettingsSheetLabels {
   readonly fitMode: string;
   readonly stripGap: string;
   readonly backgroundColor: string;
+  /** What the background colour changes, shown under the swatches. */
+  readonly backgroundColorHint?: string;
   readonly readingModes: Readonly<Record<ReaderSettings['readingMode'], string>>;
   readonly pageLayouts: Readonly<Record<ReaderSettings['pageLayout'], string>>;
   readonly fitModes: Readonly<Record<ReaderSettings['fitMode'], string>>;
@@ -108,6 +111,7 @@ export const DEFAULT_READER_SETTINGS_SHEET_LABELS: ReaderSettingsSheetLabels = {
   fitMode: READER_SETTING_PRESENTATION.fitMode.label,
   stripGap: READER_SETTING_PRESENTATION.verticalGapPx.label,
   backgroundColor: READER_SETTING_PRESENTATION.backgroundColor.label,
+  backgroundColorHint: READER_SETTING_PRESENTATION.backgroundColor.description,
   readingModes: READER_MODE_LABELS,
   pageLayouts: READER_LAYOUT_LABELS,
   fitModes: READER_FIT_LABELS,
@@ -329,6 +333,10 @@ function BackgroundSwatches({
   const name = useId();
   const customId = useId();
   const checked = readerBackgroundSwatch(value);
+  // A custom colour paints its own dot so the picker previews the chosen value;
+  // the fixed swatches stay on their static CSS fills.
+  const customStyle: CSSProperties | undefined =
+    checked === 'custom' ? { backgroundColor: value, backgroundImage: 'none' } : undefined;
   const tile =
     'relative flex min-h-16 cursor-pointer flex-col items-center gap-1.5 rounded-control py-1 type-micro font-semibold text-stage-muted-foreground has-checked:text-stage-foreground';
   const dot =
@@ -368,6 +376,7 @@ function BackgroundSwatches({
         <span
           aria-hidden="true"
           data-reader-swatch="custom"
+          {...(customStyle === undefined ? {} : { style: customStyle })}
           className={cn(
             dot,
             checked === 'custom' && 'outline-2 outline-offset-3 outline-stage-foreground',
@@ -616,6 +625,7 @@ function BackgroundSection({
         labels={copy}
         onChange={(backgroundColor) => change({ backgroundColor })}
       />
+      {copy.backgroundColorHint === undefined ? null : <Hint>{copy.backgroundColorHint}</Hint>}
     </SheetSection>
   );
 }
