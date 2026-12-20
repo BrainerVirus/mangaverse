@@ -23,6 +23,24 @@ const FILES: readonly BundledMigrationFile[] = [
   },
 ];
 
+const V2_JOURNAL: BundledMigrationJournal = {
+  version: '7',
+  dialect: 'sqlite',
+  entries: [
+    { idx: 0, version: '7', when: 1, tag: '0000_initial', breakpoints: true },
+    { idx: 1, version: '7', when: 2, tag: '0001_add_referer', breakpoints: true },
+  ],
+};
+
+const V2_FILES: readonly BundledMigrationFile[] = [
+  FILES[0]!,
+  {
+    tag: '0001_add_referer',
+    hash: 'hash-0001',
+    sql: 'ALTER TABLE notes ADD COLUMN referer TEXT; --> statement-breakpoint',
+  },
+];
+
 async function openOn(store: ReturnType<typeof createMemoryPersistedBytesStore>) {
   return openPersistentDatabase({
     store,
@@ -43,6 +61,109 @@ describe('persistent database', () => {
     const rows = second.db.all<{ id: string; body: string }>(sql`SELECT id, body FROM notes`);
     expect(rows).toEqual([{ id: 'n1', body: 'first' }]);
     second.close();
+  });
+
+  it('Given an existing stored snapshot, When bundled migrations add a column, Then reopening upgrades the snapshot', async () => {
+    const store = createMemoryPersistedBytesStore();
+    const SQL = await initSqlJs();
+    const seed = new SQL.Database();
+    migrateDatabaseFromBundled(seed, JOURNAL, FILES);
+    seed.run("INSERT INTO notes (id, body) VALUES ('n1', 'before upgrade')");
+    await store.write(seed.export(), 0);
+    seed.close();
+
+    const session = await openPersistentDatabase({
+      store,
+      sqlModule: SQL,
+      migrations: { journal: V2_JOURNAL, files: V2_FILES },
+    });
+
+    const columns =
+      session.raw.exec('PRAGMA table_info(notes)')[0]?.values.map((row) => String(row[1])) ?? [];
+    expect(columns).toContain('referer');
+    const rows = session.db.all<{ id: string; body: string }>(sql`SELECT id, body FROM notes`);
+    expect(rows).toEqual([{ id: 'n1', body: 'before upgrade' }]);
+    session.close();
+  });
+
+  it('Given a stale peer snapshot, When sync reloads from the store, Then it upgrades the replacement handle', async () => {
+    const store = createMemoryPersistedBytesStore();
+    const SQL = await initSqlJs();
+
+    const seed = new SQL.Database();
+    migrateDatabaseFromBundled(seed, JOURNAL, FILES);
+    seed.run("INSERT INTO notes (id, body) VALUES ('seed', 'before sync')");
+    const seedBytes = seed.export();
+    await store.write(seedBytes, 0);
+    seed.close();
+
+    const session = await openPersistentDatabase({
+      store,
+      sqlModule: SQL,
+      migrations: { journal: V2_JOURNAL, files: V2_FILES },
+    });
+
+    const peer = new SQL.Database(seedBytes);
+    peer.run("INSERT INTO notes (id, body) VALUES ('peer', 'from old schema')");
+    const peerBytes = peer.export();
+    peer.close();
+    const peerWrite = await store.write(peerBytes, 1);
+    expect(peerWrite?.version).toBe(2);
+
+    await session.syncFromStore();
+
+    const columns =
+      session.raw.exec('PRAGMA table_info(notes)')[0]?.values.map((row) => String(row[1])) ?? [];
+    expect(columns).toContain('referer');
+    const rows = session.db.all<{ id: string; body: string }>(
+      sql`SELECT id, body FROM notes ORDER BY id`,
+    );
+    expect(rows).toEqual([
+      { id: 'peer', body: 'from old schema' },
+      { id: 'seed', body: 'before sync' },
+    ]);
+    session.close();
+  });
+
+  it('Given chapter_pages is missing image_referer after 0019 was recorded, When repaired and flushed, Then durable bytes and reopen stay fixed', async () => {
+    const SQL = await initSqlJs();
+    const damaged = new SQL.Database();
+    damaged.run('CREATE TABLE chapter_pages (id TEXT PRIMARY KEY)');
+    damaged.run(`
+      CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric);
+      INSERT INTO __drizzle_migrations (hash, created_at)
+      VALUES ('81dbac00b8925093185b7ae2b81d3c218523a0be015a91b50ad5a0e8d629cbd5', 1);
+    `);
+    const bytes = damaged.export();
+    damaged.close();
+    const store = createMemoryPersistedBytesStore({ bytes, version: 1 });
+    const migrations = { journal: JOURNAL, files: FILES };
+
+    const first = await openPersistentDatabase({ store, sqlModule: SQL, migrations });
+    let columns =
+      first.raw.exec('PRAGMA table_info(chapter_pages)')[0]?.values.map((row) => String(row[1])) ??
+      [];
+    expect(columns).toContain('image_referer');
+
+    const flushed = await first.flush();
+    expect(flushed.status).toBe('saved');
+    const stored = await store.read();
+    expect(stored?.version).toBe(2);
+    const durable = new SQL.Database(stored!.bytes);
+    const durableColumns =
+      durable.exec('PRAGMA table_info(chapter_pages)')[0]?.values.map((row) => String(row[1])) ??
+      [];
+    expect(durableColumns).toContain('image_referer');
+    durable.close();
+    first.close();
+
+    const reopened = await openPersistentDatabase({ store, sqlModule: SQL, migrations });
+    columns =
+      reopened.raw
+        .exec('PRAGMA table_info(chapter_pages)')[0]
+        ?.values.map((row) => String(row[1])) ?? [];
+    expect(columns).toContain('image_referer');
+    reopened.close();
   });
 
   it('Given unwritten changes, When the database is reopened without a flush, Then they are gone', async () => {

@@ -94,6 +94,32 @@ function tryOpenStoredDatabase(sqlModule: SqlJsStatic, bytes: Uint8Array): Datab
 }
 
 /**
+ * Additive web-only repair for stored snapshots whose migration ledger recorded
+ * a migration without the matching schema change. The normal runner is still the
+ * source of truth; this only recovers a known nullable column and is safe to run
+ * on every open because it checks the live table definition first.
+ */
+function ensureKnownWebSchemaRepairs(raw: Database): void {
+  const table = raw.exec(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'chapter_pages'",
+  );
+  if ((table[0]?.values.length ?? 0) === 0) return;
+  const columnsResult = raw.exec('PRAGMA table_info(chapter_pages)');
+  const columns = new Set((columnsResult[0]?.values ?? []).map((row) => String(row[1])));
+  if (!columns.has('image_referer')) {
+    raw.run('ALTER TABLE chapter_pages ADD COLUMN image_referer text');
+  }
+}
+
+export function upgradeStoredDatabase(
+  raw: Database,
+  migrations: PersistentDatabaseMigrations,
+): void {
+  migrateDatabaseFromBundled(raw, migrations.journal, migrations.files);
+  ensureKnownWebSchemaRepairs(raw);
+}
+
+/**
  * Opens a `sql.js` database backed by a compare-and-swap byte store.
  *
  * The in-memory database is the working copy. `flush` is the durability point:
@@ -125,6 +151,7 @@ export async function openPersistentDatabase(
   let baseVersion = stored?.version ?? 0;
   let quarantinedBytes = false;
   let raw = stored ? tryOpenStoredDatabase(sqlModule, stored.bytes) : null;
+  const openedStoredSnapshot = raw !== null;
 
   if (stored && raw === null) {
     quarantinedBytes = true;
@@ -134,6 +161,9 @@ export async function openPersistentDatabase(
 
   raw ??= openFreshDatabase(sqlModule, migrations);
   enforceConnectionInvariants(raw);
+  if (openedStoredSnapshot) {
+    upgradeStoredDatabase(raw, migrations);
+  }
   // Retired handles stay open for one further sync so a fetch that captured the
   // previous handle usually finishes. A consumer that outlives two syncs can
   // still be closed under it: the buffer keeps memory bounded to one generation.
@@ -184,6 +214,7 @@ export async function openPersistentDatabase(
       const next = tryOpenStoredDatabase(sqlModule, latest.bytes);
       if (next === null) return;
       enforceConnectionInvariants(next);
+      upgradeStoredDatabase(next, migrations);
       retired.push(session.raw);
       if (retired.length > 1) {
         retired.shift()?.close();

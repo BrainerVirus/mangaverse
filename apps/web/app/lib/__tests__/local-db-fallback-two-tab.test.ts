@@ -14,9 +14,20 @@ import type * as LocalDb from '../local-db.js';
  * test says, which makes the interleavings below deterministic.
  */
 
-const shared = vi.hoisted(() => ({
-  snapshot: undefined as { bytes: Uint8Array; version: number } | undefined,
-}));
+const shared = vi.hoisted(() => {
+  const initialSql = [
+    'CREATE TABLE sync_state (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT);',
+    '--> statement-breakpoint',
+    'CREATE TABLE notes (id TEXT PRIMARY KEY, body TEXT NOT NULL, updated_at TEXT);',
+    '--> statement-breakpoint',
+    'CREATE TABLE note_tags (note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE, tag TEXT NOT NULL, PRIMARY KEY (note_id, tag));',
+    '--> statement-breakpoint',
+  ].join('\n');
+  return {
+    snapshot: undefined as { bytes: Uint8Array; version: number } | undefined,
+    initialSql,
+  };
+});
 
 vi.mock('../persisted-bytes-idb.js', () => ({
   createIndexedDbPersistedBytesStore: (): PersistedBytesStore => ({
@@ -38,20 +49,17 @@ vi.mock('../local-db-bootstrap.js', () => ({
     journal: {
       version: '7',
       dialect: 'sqlite',
-      entries: [{ idx: 0, version: '7', when: 1, tag: '0000_initial', breakpoints: true }],
+      entries: [
+        { idx: 0, version: '7', when: 1, tag: '0000_initial', breakpoints: true },
+        { idx: 1, version: '7', when: 2, tag: '0001_add_note_extra', breakpoints: true },
+      ],
     },
     files: [
+      { tag: '0000_initial', hash: 'hash-0000', sql: shared.initialSql },
       {
-        tag: '0000_initial',
-        hash: 'hash-0000',
-        sql: [
-          'CREATE TABLE sync_state (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at TEXT);',
-          '--> statement-breakpoint',
-          'CREATE TABLE notes (id TEXT PRIMARY KEY, body TEXT NOT NULL, updated_at TEXT);',
-          '--> statement-breakpoint',
-          'CREATE TABLE note_tags (note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE, tag TEXT NOT NULL, PRIMARY KEY (note_id, tag));',
-          '--> statement-breakpoint',
-        ].join('\n'),
+        tag: '0001_add_note_extra',
+        hash: 'hash-0001',
+        sql: 'ALTER TABLE notes ADD COLUMN extra_note TEXT; --> statement-breakpoint',
       },
     ],
   }),
@@ -158,6 +166,32 @@ describe('local-db IndexedDB fallback with two tabs (FU13)', () => {
 
     expect(await reloadedIds()).toEqual(['from-a', 'from-b']);
     // The losing tab converges on the merged snapshot without a reload.
+    expect(await b.ids()).toEqual(['from-a', 'from-b']);
+  });
+
+  it('Given two tabs open a pre-upgrade snapshot, When they upgrade and flush different rows concurrently, Then both rows survive', async () => {
+    const SQL = await initSqlJs();
+    const old = new SQL.Database();
+    old.exec(shared.initialSql);
+    old.exec(`
+      CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric);
+      INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('hash-0000', 1);
+    `);
+    const oldBytes = old.export();
+    old.close();
+    shared.snapshot = { bytes: oldBytes, version: 1 };
+
+    const a = await openTab();
+    const b = await openTab();
+
+    await a.run("INSERT INTO notes (id, body) VALUES ('from-a', 'a')");
+    await b.run("INSERT INTO notes (id, body) VALUES ('from-b', 'b')");
+    await Promise.all([a.mod.flushLocalDb(), b.mod.flushLocalDb()]);
+    await settle();
+
+    expect(await reloadedIds()).toEqual(['from-a', 'from-b']);
+    // The losing tab reloads the merged snapshot; the winning tab converges through the
+    // same storage-event watcher covered by the next two-tab test.
     expect(await b.ids()).toEqual(['from-a', 'from-b']);
   });
 
