@@ -7,55 +7,47 @@ import { observeLayoutShift, readShifts, sumShifts } from './loading-shift.js';
 test.describe.configure({ timeout: 180_000 });
 
 /**
- * Discover loading is the real grid (Option A, Exact-geometry Grid): a section skeleton is the
- * browse grid itself, filled with cards in a loading state and clamped to two rows, so the
- * previews land in cells of the same template and the page does not move. Measured on the
- * production build at the three screen classes: 2 columns at 390, 3 at 834 (the 168px minimum
- * track is kept, cards are never shrunk to force a fourth column) and 6 at 1440.
+ * Discover loading is the real rail: a section skeleton is the one-row horizontal rail itself,
+ * filled with cards in a loading state, so the previews land in slots of the same size and the
+ * page does not move. Measured on the production build at phone, tablet and desktop widths;
+ * touch swipe scrolls the rail horizontally and nearing its end prefetches the next page with
+ * skeleton placeholders, appending without duplicates.
  */
 const VIEWPORTS = [
-  { width: 390, height: 844, columns: 2 },
-  { width: 834, height: 1112, columns: 3 },
-  { width: 1440, height: 900, columns: 6 },
+  { width: 390, height: 844 },
+  { width: 834, height: 1112 },
+  { width: 1440, height: 900 },
 ] as const;
 
-interface SearchFixture {
-  data: { id: string }[];
-  [key: string]: unknown;
-}
-
-/** The fixture's one title, repeated under distinct ids, so a preview fills two full rows. */
+/** The fixture's one title, repeated under distinct ids, so a preview fills a full rail page. */
 function sixteenTitles(): string {
-  const base = JSON.parse(readFileSync(`${fixturesDir}/search.json`, 'utf8')) as SearchFixture;
-  const first = base.data[0];
-  if (first === undefined) throw new Error('search fixture has no title');
-  const data = Array.from({ length: 16 }, (_, index) => ({
-    ...first,
-    id: `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`,
-  }));
-  return JSON.stringify({ ...base, data, limit: 16, total: 16 });
+  return titlesPage(0, 16, 16);
 }
 
-interface GridMeasure {
-  readonly columns: number;
-  readonly visibleCells: number;
+interface RailMeasure {
+  readonly visibleItems: number;
+  readonly rows: number;
   readonly height: number;
   readonly top: number;
   readonly width: number;
 }
 
-async function measureFirstGrid(page: Page, selector: string): Promise<GridMeasure> {
+async function measureFirstRail(page: Page, selector: string): Promise<RailMeasure> {
   return page
     .locator(selector)
     .first()
-    .evaluate((grid) => {
-      const visible = Array.from(grid.children).filter(
-        (child) => getComputedStyle(child).display !== 'none',
+    .evaluate((rail) => {
+      const items = Array.from(
+        rail.querySelectorAll<HTMLElement>('[data-slot="rail-item"]'),
+      ).filter(
+        (item) =>
+          getComputedStyle(item).display !== 'none' && item.getBoundingClientRect().width > 0,
       );
-      const box = grid.getBoundingClientRect();
+      const rows = new Set(items.map((item) => Math.round(item.getBoundingClientRect().top)));
+      const box = rail.getBoundingClientRect();
       return {
-        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
-        visibleCells: visible.length,
+        visibleItems: items.length,
+        rows: rows.size,
         height: box.height,
         top: box.top + window.scrollY,
         width: box.width,
@@ -64,10 +56,10 @@ async function measureFirstGrid(page: Page, selector: string): Promise<GridMeasu
 }
 
 const SKELETON = '[data-testid="discover-grid-skeleton"]';
-const LOADED = '[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]';
+const LOADED = '[data-testid^="discover-section-"][data-discover-section-rail]';
 
 for (const viewport of VIEWPORTS) {
-  test(`Given ${viewport.width}px, When Discover loads, Then the skeleton is the real ${viewport.columns}-column two-row grid and the previews land without a jump`, async ({
+  test(`Given ${viewport.width}px, When Discover loads, Then the skeleton is a horizontal rail and the previews land without a jump`, async ({
     page,
     quickOnboarding,
     mockMangaDex,
@@ -98,12 +90,16 @@ for (const viewport of VIEWPORTS) {
     // The page's own title is real immediately; only the cards wait.
     await expect(page.getByRole('heading', { name: 'Discover', level: 1 })).toBeVisible();
     await page.waitForTimeout(250);
-    const loading = await measureFirstGrid(page, SKELETON);
+    const loading = await measureFirstRail(page, `${SKELETON} [data-rail]`);
     await expect(page.locator(SKELETON)).toHaveCount(5);
+    await expect(page.locator(SKELETON).first().locator('[data-rail-viewport]')).toHaveClass(
+      /overflow-x-auto/,
+    );
+    await expect(page.locator(SKELETON).first().locator('[data-slot="rail-item"]')).toHaveCount(16);
     await page.screenshot({ path: testInfo.outputPath(`discover-loading-${viewport.width}.png`) });
 
-    expect(loading.columns, `skeleton columns at ${viewport.width}px`).toBe(viewport.columns);
-    expect(loading.visibleCells, 'two rows of cells').toBe(viewport.columns * 2);
+    expect(loading.rows, `skeleton rail rows at ${viewport.width}px`).toBe(1);
+    expect(loading.visibleItems).toBe(16);
     // One polite status for the whole page; the cards are decorative.
     await expect(page.getByTestId('discover-loading-status')).toHaveCount(1);
     await expect(page.getByTestId('discover-loading-status')).toContainText('Loading Discover');
@@ -121,21 +117,21 @@ for (const viewport of VIEWPORTS) {
     await expect(loaded.locator('[data-manga-card]').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(SKELETON)).toHaveCount(0);
     await expect(page.getByTestId('discover-loading-status')).toHaveCount(0);
-    const final = await measureFirstGrid(page, LOADED);
+    const final = await measureFirstRail(page, `${LOADED} [data-rail]`);
     await page.screenshot({ path: testInfo.outputPath(`discover-loaded-${viewport.width}.png`) });
 
-    expect(final.columns, `loaded columns at ${viewport.width}px`).toBe(viewport.columns);
-    expect(final.visibleCells).toBe(viewport.columns * 2);
+    expect(final.rows, `loaded rail rows at ${viewport.width}px`).toBe(1);
+    expect(final.visibleItems).toBe(16);
     expect(Math.abs(final.width - loading.width)).toBeLessThanOrEqual(1);
     expect(Math.abs(final.top - loading.top)).toBeLessThanOrEqual(1);
-    // Same template, same cell count; the heights agree to a few px (no scroll jump).
+    // Same rail geometry and one row; the heights agree to a few px (no scroll jump).
     expect(
       Math.abs(final.height - loading.height),
       `loading ${loading.height}px vs loaded ${final.height}px at ${viewport.width}px`,
     ).toBeLessThanOrEqual(6);
     testInfo.annotations.push({
-      type: 'discover-grid',
-      description: `${viewport.width}px: ${loading.columns} cols, loading ${Math.round(loading.height)}px, loaded ${Math.round(final.height)}px`,
+      type: 'discover-rail',
+      description: `${viewport.width}px: loading ${Math.round(loading.height)}px, loaded ${Math.round(final.height)}px`,
     });
     expect(consoleErrors.filter((text) => !text.includes('#418'))).toEqual([]);
   });
@@ -166,6 +162,7 @@ for (const viewport of VIEWPORTS) {
     const before = await tops();
     release();
     await expect(page.locator(LOADED)).toHaveCount(5);
+    await expect(page.locator(LOADED).first().locator('[data-slot="rail-item"]')).toHaveCount(1);
     await expect(page.locator(LOADED).first().locator('[data-manga-card]')).toHaveCount(1);
     const after = await tops();
     for (const [index, top] of before.entries())
@@ -230,7 +227,7 @@ test('Given each theme and width, When Discover loads from its skeletons, Then t
   testInfo.annotations.push({ type: 'discover-cls-themes', description: JSON.stringify(measured) });
 });
 
-test('Given every provider call fails, When Discover settles, Then one page-level error shows and the grids are gone', async ({
+test('Given every provider call fails, When Discover settles, Then one page-level error shows and the rails are gone', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -272,7 +269,7 @@ test('Given one section still loads while another arrives, Then the real titles 
   });
   await page.goto('/discover');
   await expect(page.getByRole('heading', { name: 'Discover', level: 1 })).toBeVisible();
-  // One real section loaded while its siblings still show the clamped Grid skeleton.
+  // One real section loaded while its siblings still show the rail skeleton.
   await expect(page.locator(LOADED).first()).toBeVisible({ timeout: 30_000 });
   const skeleton = page.locator(SKELETON).first();
   await expect(skeleton).toBeVisible();
@@ -333,4 +330,149 @@ test('Given reduced motion off, Then the skeleton pulses on opacity only at 1.6s
     .toBe(true);
   release();
   await expect(page.locator(LOADED).first()).toBeVisible({ timeout: 30_000 });
+});
+
+interface SearchFixture {
+  data: { id: string; attributes?: Record<string, unknown> }[];
+  [key: string]: unknown;
+}
+
+/** A page of distinct titles for a MangaDex `/manga` response, so rail pages never duplicate. */
+function titlesPage(offset: number, count: number, total: number): string {
+  const base = JSON.parse(readFileSync(`${fixturesDir}/search.json`, 'utf8')) as SearchFixture;
+  const first = base.data[0];
+  if (first === undefined) throw new Error('search fixture has no title');
+  const data = Array.from({ length: count }, (_, index) => {
+    const number = offset + index;
+    const attributes = first.attributes ?? {};
+    const title = { en: `Rail Title ${number}` };
+    return {
+      ...first,
+      id: `e2e0${String(number).padStart(4, '0')}-0000-4000-8000-000000000000`,
+      attributes: { ...attributes, title },
+    };
+  });
+  return JSON.stringify({ ...base, data, limit: 16, total });
+}
+
+async function installPaginatedMangaDex(page: Page) {
+  const offsets: number[] = [];
+  let releaseSecondPage: () => void = () => {};
+  const secondPageGate = new Promise<void>((resolve) => {
+    releaseSecondPage = resolve;
+  });
+  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get('offset') ?? '0');
+    offsets.push(offset);
+    if (offset === 0) {
+      await route.fulfill({
+        status: 200,
+        headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+        body: titlesPage(0, 16, 20),
+      });
+      return;
+    }
+    await secondPageGate;
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: titlesPage(16, 4, 20),
+    });
+  });
+  return { offsets, releaseSecondPage };
+}
+
+async function verifyRailInfinite(page: Page, options: { swipe: boolean }): Promise<void> {
+  const controls = await installPaginatedMangaDex(page);
+  try {
+    await page.goto('/discover');
+    const section = page.locator(LOADED).first();
+    await expect(section.locator('[data-manga-card]').first()).toBeVisible({ timeout: 30_000 });
+    await expect(section.locator('[data-manga-card]')).toHaveCount(16);
+    const viewport = section.locator('[data-rail-viewport]');
+    await expect(viewport).toHaveCSS('overflow-x', 'auto');
+    await expect(viewport).toHaveCSS('overscroll-behavior-x', 'contain');
+    const scrollable = await viewport.evaluate((element) => ({
+      overflow: element.scrollWidth - element.clientWidth,
+      scrollLeft: element.scrollLeft,
+    }));
+    expect(scrollable.overflow).toBeGreaterThan(300);
+    expect(scrollable.scrollLeft).toBe(0);
+
+    if (options.swipe) {
+      await viewport.scrollIntoViewIfNeeded();
+      const box = await viewport.boundingBox();
+      if (box === null) throw new Error('rail viewport has no box');
+      const client = await page.context().newCDPSession(page);
+      const y = Math.round(box.y + box.height / 2);
+      const startX = Math.round(box.x + Math.min(box.width * 0.82, box.width - 24));
+      const endX = Math.round(box.x + Math.max(box.width * 0.2, 24));
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: startX, y }],
+      });
+      for (let step = 1; step <= 6; step += 1) {
+        const x = Math.round(startX + ((endX - startX) * step) / 6);
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y }],
+        });
+      }
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect
+        .poll(() => viewport.evaluate((element) => element.scrollLeft))
+        .toBeGreaterThan(0);
+    } else {
+      await viewport.evaluate((element) => {
+        element.scrollLeft = 300;
+      });
+      await expect
+        .poll(() => viewport.evaluate((element) => element.scrollLeft))
+        .toBeGreaterThan(0);
+    }
+
+    // Nearing the end prefetches the next page: skeleton placeholders appear while it loads.
+    await viewport.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth - element.clientWidth - 40;
+    });
+    await expect.poll(() => controls.offsets.filter((offset) => offset === 16).length).toBe(1);
+    const skeletons = section.locator('[data-manga-card-skeleton]');
+    await expect(skeletons).toHaveCount(4);
+    await expect(section).toHaveAttribute('aria-busy', 'true');
+    expect(await section.locator('[data-manga-card]').count()).toBe(16);
+
+    controls.releaseSecondPage();
+    await expect(section.locator('[data-manga-card]')).toHaveCount(20, { timeout: 30_000 });
+    await expect(skeletons).toHaveCount(0);
+    await expect(section).not.toHaveAttribute('aria-busy', 'true');
+    const titles = await section.locator('[data-manga-card-title]').allTextContents();
+    expect(titles).toHaveLength(20);
+    expect(new Set(titles).size).toBe(20);
+    expect(titles).toContain('Rail Title 16');
+  } finally {
+    controls.releaseSecondPage();
+  }
+}
+
+test.describe('Discover rail infinite loading at 393x852 touch', () => {
+  test.use({ viewport: { width: 393, height: 852 }, hasTouch: true, isMobile: true });
+
+  test('Given a touch phone, When the rail is swiped and nears its end, Then it scrolls horizontally and prefetches the next page with skeleton placeholders', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await verifyRailInfinite(page, { swipe: true });
+  });
+});
+
+test('Given a desktop viewport, When a Discover rail nears its end, Then it prefetches the next page with skeleton placeholders', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await verifyRailInfinite(page, { swipe: false });
 });

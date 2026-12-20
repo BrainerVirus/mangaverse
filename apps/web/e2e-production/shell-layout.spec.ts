@@ -613,7 +613,7 @@ async function gridColumns(page: Page, selector: string): Promise<number> {
     });
 }
 
-test('Given a 768px tablet, Then the Library and Search grids use the tablet role and the Discover grid holds three columns', async ({
+test('Given a 768px tablet, Then the Library and Search grids use the tablet role and the Discover rail matches its skeleton', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -643,25 +643,24 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   }
   expect(await gridColumns(page, '[data-testid="search-results-grid"]')).toBe(3);
 
-  // Discover sections are the exact-geometry browse grids clamped to two rows:
-  // at 768px the 168px tablet track keeps three columns, never shrinking cards
-  // to force a fourth. Hold the provider responses so the loading skeleton is
-  // measured in the same template the loaded cards land in, then release.
+  // Discover sections are one-row horizontal cover rails with 148px cover slots.
+  // Hold the provider responses so the loading skeleton is measured in the same
+  // rail template the loaded cards land in, then release.
   let holding = true;
   await page.route('**/api.mangadex.org/manga?**', async (route) => {
     if (holding) await new Promise((resolve) => setTimeout(resolve, 1_500));
     await route.fallback();
   });
   await page.goto('/discover');
-  // Wait for the real provider section headings: the loading grid has then settled from the
+  // Wait for the real provider section headings: the loading rail has then settled from the
   // first-paint page placeholder into the real sections' skeletons.
   await expect(page.getByRole('heading', { name: 'Latest updates' })).toBeVisible({
     timeout: 30_000,
   });
-  const skeletonGrid = page.locator('[data-testid="discover-grid-skeleton"]').first();
-  await expect(skeletonGrid).toBeVisible({ timeout: 30_000 });
-  const skeletonColumns = await gridColumns(page, '[data-testid="discover-grid-skeleton"]');
-  const skeletonCell = await skeletonGrid
+  const skeletonRail = page.locator('[data-testid="discover-grid-skeleton"]').first();
+  await expect(skeletonRail).toBeVisible({ timeout: 30_000 });
+  await expect(skeletonRail.locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
+  const skeletonCell = await skeletonRail
     .locator('[data-manga-card-skeleton]')
     .first()
     .evaluate((cell) => cell.getBoundingClientRect().width);
@@ -669,19 +668,17 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible({
     timeout: 30_000,
   });
-  const loadedSelector = '[data-testid^="discover-section-"][class*="cover-grid-browse-clamp"]';
-  const loadedColumns = await gridColumns(page, loadedSelector);
+  const loadedSelector = '[data-testid^="discover-section-"][data-discover-section-rail]';
+  await expect(page.locator(loadedSelector).first()).toBeVisible({ timeout: 30_000 });
   const loadedCell = await page
     .locator(`${loadedSelector} [data-manga-card]`)
     .first()
     .evaluate((cell) => cell.getBoundingClientRect().width);
-  expect(skeletonColumns).toBe(3);
-  expect(loadedColumns).toBe(3);
   expect(Math.round(skeletonCell)).toBeGreaterThanOrEqual(146);
   expect(Math.abs(Math.round(skeletonCell) - Math.round(loadedCell))).toBeLessThanOrEqual(2);
   test.info().annotations.push({
-    type: 'grid-768',
-    description: `library ${libraryWidth}px wide, discover ${loadedColumns} cols, cell ${Math.round(loadedCell)}px`,
+    type: 'rail-768',
+    description: `library ${libraryWidth}px wide, discover rail cell ${Math.round(loadedCell)}px`,
   });
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
