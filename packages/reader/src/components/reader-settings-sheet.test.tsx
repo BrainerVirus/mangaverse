@@ -42,8 +42,8 @@ function renderSheet(
 
 describe('ReaderSettingsSheet (Split Plates)', () => {
   it('Given the sheet open, When a mode control receives pointer events, Then they do not leak to the reader surface', () => {
-    const onPointerDown = vi.fn();
-    const onPointerUp = vi.fn();
+    const onPointerDown = vi.fn<() => void>();
+    const onPointerUp = vi.fn<() => void>();
     render(
       <div onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
         <ReaderSettingsSheet
