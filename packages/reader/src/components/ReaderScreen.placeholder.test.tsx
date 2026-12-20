@@ -763,6 +763,8 @@ describe('ReaderScreen top controls and the desktop title bar', () => {
       const header = container.querySelector('[data-testid="reader-stage-header"]');
       // In the header, inside the pill's own wrapper: the title is not a sibling control.
       expect(close?.closest('[data-testid="reader-stage-header"]')).toBe(header);
+      expect(header?.className).toContain('safe-area-top');
+      expect(header?.className).toContain('mt-1.5');
       // The title lives inside the pill (which truncates it), not beside it.
       expect(close?.getAttribute('data-variant')).toBe('pill');
       expect(close?.textContent).toBe('Chapter 1');
@@ -806,6 +808,7 @@ describe('ReaderScreen top controls and the desktop title bar', () => {
     expect(anchor).not.toBeNull();
     expect(anchor?.className).toContain('below-title-bar');
     expect(anchor?.className).toContain('fixed');
+    expect(anchor?.className).toContain('pt-1.5');
     expect(anchor?.className).not.toMatch(VIEWPORT_TOP);
   });
 
@@ -826,8 +829,10 @@ describe('ReaderScreen top controls and the desktop title bar', () => {
     expect(anchor).not.toBeNull();
     expect(anchor?.className).toContain('below-title-bar');
     expect(anchor?.className).not.toMatch(VIEWPORT_TOP);
-    // The pending header's row: 1rem in and 0.75rem down from the surface top.
+    // The pending header's row: 1rem in and 18px down from the surface top (mt-3's 12px plus
+    // pt-1.5's 6px, matching the chrome title control's 12px safe-area-top + 6px row padding).
     expect(anchor?.className).toContain('left-4');
     expect(anchor?.className).toContain('mt-3');
+    expect(anchor?.className).toContain('pt-1.5');
   });
 });
