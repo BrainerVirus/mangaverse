@@ -119,6 +119,10 @@ function LocalizedEventLogSection({ events, onClear, onExport }: EventLogSection
               id: 'diagnostics.events.filterAria',
               message: 'Filter events by kind',
             })}
+            // Long localized labels ("Tiempos del lector") overflow a phone-width row: the
+            // ScrollTabs strip keeps every tab on one line and scrolls inside itself (with
+            // edge fades and automatic reveal on focus/selection) instead of widening the page.
+            overflow="scroll"
           >
             {FILTERS.map((filter) => (
               <TabsTrigger key={filter.value} value={filter.value}>

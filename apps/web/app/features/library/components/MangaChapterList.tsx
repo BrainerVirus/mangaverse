@@ -1241,7 +1241,9 @@ function ChapterListControls({
   ];
   const downloadLabel = t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' });
   return (
-    <div data-chapter-controls="" className="flex flex-nowrap items-center gap-2 py-2">
+    // `relative` scopes the sort Select's hidden textarea to this row, so it cannot anchor to
+    // the shell and extend document scroll when the controls sit below the fold on a phone.
+    <div data-chapter-controls="" className="relative flex flex-nowrap items-center gap-2 py-2">
       <div className="min-w-0 flex-1 @2xl:max-w-64">
         <SegmentedControl
           label={t({ id: 'chapters.filterLabel', message: 'Filter chapters' })}

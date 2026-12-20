@@ -148,9 +148,11 @@ function QuickLookFacts({
       <div className="aspect-2/3 w-24 shrink-0 overflow-hidden rounded-control bg-muted">
         <CachedMangaCardCover manga={manga} className="size-full object-cover" />
       </div>
+      {/* Wrapping row, not the two-column grid: beside the cover the facts column is narrow in
+          the phone side sheet, where a grid splits values such as "MangaDex" mid-word. */}
       {hasFacts ? (
         <FactList
-          layout="grid"
+          layout="row"
           aria-label={t({ id: 'detail.factsLabel', message: 'Manga facts' })}
           className="min-w-0 flex-1"
         >
