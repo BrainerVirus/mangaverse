@@ -1386,6 +1386,8 @@
    the panel lands on the scrim and closes it. */
 @utility palette-inset {
   top: 12vh;
+  /* Let the results list shrink on short screens, clear of the home indicator. */
+  max-height: calc(100dvh - 12vh - max(1rem, env(safe-area-inset-bottom)));
 }
 
 @utility keycap-text {

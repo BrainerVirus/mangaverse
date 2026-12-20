@@ -356,9 +356,9 @@ const Command = React.forwardRef<HTMLDivElement, CommandProps>(({ className, ...
     ref={ref}
     level="thick"
     edge={false}
-    className={cn('edge overflow-hidden text-popover-foreground', className)}
+    className={cn('edge flex min-h-0 flex-col overflow-hidden text-popover-foreground', className)}
   >
-    <BehaviorCommand className="flex flex-col" {...props} />
+    <BehaviorCommand className="flex min-h-0 flex-col" {...props} />
   </GlassSurface>
 ));
 Command.displayName = 'Command';
@@ -433,7 +433,7 @@ const CommandItem = React.forwardRef<HTMLDivElement, Omit<BehaviorCommandItemPro
     <BehaviorCommandItem
       ref={ref}
       className={cn(
-        'flex cursor-pointer items-center rounded-control px-2.5 py-2 text-sm outline-none transition-colors',
+        'flex cursor-pointer items-center rounded-control px-2.5 py-2 text-sm outline-none transition-colors pointer-coarse:min-h-11',
         // The highlighted row is the field's active option, so its outline is drawn in the row's
         // own ink: the theme edge falls under 3:1 against the accent fill and the glass in some
         // themes (DESIGN.md §3.5, §6), the ink clears it in all of them.
@@ -462,7 +462,7 @@ function CommandDialog({ children, ...props }: CommandDialogProps) {
   return (
     <BehaviorCommandDialog
       backdropClassName="fixed inset-0 glass-scrim"
-      className="fixed inset-x-4 mx-auto max-w-xl palette-inset outline-none"
+      className="palette-inset fixed inset-x-4 mx-auto flex max-w-xl flex-col outline-none"
       {...props}
     >
       {children}
