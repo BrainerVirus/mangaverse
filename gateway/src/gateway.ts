@@ -86,7 +86,7 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
   /** Optional owner public-key trust-root JSON (never private keys). */
   readonly GATEWAY_TRUST_ROOT?: string;
   readonly QUOTA_TIMEOUT_MS?: string;
-  /** W6 metadata cache TTL in ms (default 45 s; 0 disables cache and single-flight). */
+  /** W6 metadata cache TTL in ms (default 180 s; 0 disables cache and single-flight). */
   readonly METADATA_CACHE_TTL_MS?: string;
   /** Durable Object namespace binding for strongly coordinated quotas. */
   readonly GATEWAY_QUOTA?: QuotaNamespaceLike;

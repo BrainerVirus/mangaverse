@@ -549,28 +549,48 @@ export function createPolicyRegistry(
     // the bounded target (deterministic first-validate, fail-closed no-match);
     // a disabled plan that would match is reported as a disabled route, not
     // silently ignored. A typed operation above never falls back to this path.
-    const allPlans: { readonly name: string; readonly plan: CompiledOperationPlan }[] = [];
+    const operationPlans: { readonly name: string; readonly plan: CompiledOperationPlan }[] = [];
     for (const [name, plan] of entry.document.operations) {
       if (plan.steps !== undefined) {
-        for (const step of plan.steps) allPlans.push({ name, plan: step });
+        for (const step of plan.steps) operationPlans.push({ name, plan: step });
       } else {
-        allPlans.push({ name, plan });
+        operationPlans.push({ name, plan });
       }
     }
-    for (const [name, plan] of entry.document.resources) allPlans.push({ name, plan });
+    const resourcePlans: { readonly name: string; readonly plan: CompiledOperationPlan }[] = [];
+    for (const [name, plan] of entry.document.resources) resourcePlans.push({ name, plan });
+
     let best:
       | { readonly constraint: PlanConstraint; readonly reason: string; readonly rank: number }
       | undefined;
-    for (const { name, plan } of allPlans) {
+    const recordFailure = (constraint: PlanConstraint, reason: string): void => {
+      const rank = CONSTRAINT_RANK[constraint];
+      if (best === undefined || rank > best.rank) {
+        best = { constraint, reason, rank };
+      }
+    };
+
+    // Check operations before resources so a wildcard-tail resource sharing the
+    // same origin cannot bypass a disabled operation on an untyped caller.
+    for (const { name, plan } of operationPlans) {
       if (entry.disabledOperations.has(name)) continue;
       const validated = validatePlanIntent(entry.document, plan, input.intent);
       if (validated.ok) return { ok: true, entry, plan, url: validated.url };
-      const rank = CONSTRAINT_RANK[validated.constraint];
-      if (best === undefined || rank > best.rank) {
-        best = { constraint: validated.constraint, reason: validated.reason, rank };
+      recordFailure(validated.constraint, validated.reason);
+    }
+    for (const { name, plan } of operationPlans) {
+      if (!entry.disabledOperations.has(name)) continue;
+      if (validatePlanIntent(entry.document, plan, input.intent).ok) {
+        return failure(403, 'route_disabled', 'operation_disabled');
       }
     }
-    for (const { name, plan } of allPlans) {
+    for (const { name, plan } of resourcePlans) {
+      if (entry.disabledOperations.has(name)) continue;
+      const validated = validatePlanIntent(entry.document, plan, input.intent);
+      if (validated.ok) return { ok: true, entry, plan, url: validated.url };
+      recordFailure(validated.constraint, validated.reason);
+    }
+    for (const { name, plan } of resourcePlans) {
       if (!entry.disabledOperations.has(name)) continue;
       if (validatePlanIntent(entry.document, plan, input.intent).ok) {
         return failure(403, 'route_disabled', 'operation_disabled');

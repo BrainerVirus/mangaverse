@@ -390,10 +390,11 @@ account, KV namespace `b13f835988f0417daf5ea498a15add34`, Durable Object migrati
 with the exact multi-origin CORS allowlist and `GATEWAY_ORIGIN` is
 `https://mangaverse-web.vercel.app,https://mangaverse-web-nightly.vercel.app` (a comma-separated
 allowlist of exact http(s) origins; update it if the site origin changes or a custom domain is added).
-The Vercel projects have `GATEWAY_URL` set to
-the Worker origin. The reviewed
-`policy.json` (MangaDex 0.1.3 revision 1) is bundled in the deployed Worker; `/registry/mangadex/1`
-returns 200 and a signed-in `/fetch` returns MangaDex results.
+The Vercel projects have `GATEWAY_URL` set to the Worker origin. On 2026-12-20 the Worker was
+redeployed with the signed `policy.json` covering all five official families (`mangadex` 0.1.3,
+`manhwaus` 1.0.0, `asurascans` 1.0.0, `apollcomics` 1.0.0, `mangagoku` 1.0.0), `GATEWAY_TIMEOUT_MS=20000`,
+and `METADATA_CACHE_TTL_MS=180000`; all five `/registry/<id>/1` endpoints return 200 and
+`/registry/remanga/1` returns 404.
 
 Redeploy after a gateway change with `npx wrangler@4.172.1 deploy` from `gateway/`. Reference steps:
 

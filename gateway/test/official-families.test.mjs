@@ -266,11 +266,19 @@ test("G1a: wildcard tail path templates match multi-segment resource paths and r
   assert.equal(compiled.ok, false);
 });
 
-test("G1a: W6 metadata cache covers browseLatest, browsePopular, and text/html metadata, but never pages or images", async () => {
+test("G1a: W6 metadata cache covers browseLatest, browsePopular, and HTML metadata by default (180 s TTL), respects Cache-Control, and never caches pages or images", async () => {
   const harness = await createHarness({
-    env: { ...HIGH_LIMITS, METADATA_CACHE_TTL_MS: "180000" },
+    env: { ...HIGH_LIMITS },
     handler: (url) => {
       if (url.endsWith(".jpg")) return imageResponse();
+      if (url.includes("private-html")) {
+        return htmlResponse("<html>private</html>", 200, {
+          "cache-control": "private, max-age=60",
+        });
+      }
+      if (url.includes("nostore-html")) {
+        return htmlResponse("<html>no-store</html>", 200, { "cache-control": "no-store" });
+      }
       return htmlResponse(`<html>${url}</html>`);
     },
   });
@@ -309,6 +317,38 @@ test("G1a: W6 metadata cache covers browseLatest, browsePopular, and text/html m
     );
   }
 
+  // Default 180 s TTL: still cached at 120 s, expired after 181 s.
+  const ttlItem = cachedUrls[0];
+  const beforeTtl = upstreamCalls(harness.calls, "manhwaus.net").length;
+  harness.clock.advance(120_000);
+  const stillCached = await harness.gateway.handle(
+    targetRequest(ttlItem.url, harness.token, {}, ttlItem),
+  );
+  assert.equal(stillCached.status, 200);
+  assert.equal(upstreamCalls(harness.calls, "manhwaus.net").length, beforeTtl);
+  harness.clock.advance(61_000);
+  const refetched = await harness.gateway.handle(
+    targetRequest(ttlItem.url, harness.token, {}, ttlItem),
+  );
+  assert.equal(refetched.status, 200);
+  assert.equal(upstreamCalls(harness.calls, "manhwaus.net").length, beforeTtl + 1);
+
+  // Cache-Control: private and no-store HTML responses must not be cached.
+  for (const slug of ["private-html", "nostore-html"]) {
+    const item = {
+      providerId: "manhwaus",
+      version: "1.0.0",
+      operation: "detail",
+      url: `https://manhwaus.net/webtoon/${slug}/`,
+    };
+    const before = upstreamCalls(harness.calls, "manhwaus.net").length;
+    const first = await harness.gateway.handle(targetRequest(item.url, harness.token, {}, item));
+    const second = await harness.gateway.handle(targetRequest(item.url, harness.token, {}, item));
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+    assert.equal(upstreamCalls(harness.calls, "manhwaus.net").length, before + 2);
+  }
+
   // Pages and image resources must never be cached.
   const uncachedUrls = [
     {
@@ -338,4 +378,123 @@ test("G1a: W6 metadata cache covers browseLatest, browsePopular, and text/html m
       `${item.operation} must never be cached`,
     );
   }
+});
+
+test("G1a: compiler rejects invalid source, imageReferer, userAgent, and non-terminal wildcard templates", () => {
+  const baseDoc = {
+    schemaVersion: 2,
+    id: "sample",
+    version: "1.0.0",
+    domains: ["manhwaus.net", "*.mangadex.network"],
+    languages: ["en"],
+    source: "https://manhwaus.net",
+    operations: {
+      search: {
+        response: "html",
+        contentTypes: ["text/html"],
+        request: { method: "GET", url: "https://manhwaus.net/search" },
+      },
+    },
+    resources: {
+      cover: {
+        origins: ["https://manhwaus.net"],
+        pathTemplates: ["/{*path}"],
+        contentTypes: ["image/*"],
+      },
+    },
+  };
+
+  assert.equal(compileReviewedDocument(baseDoc).ok, true);
+
+  // Invalid source origins (wildcard host even when allowlisted, path suffix, off-domain with imageReferer, missing source with imageReferer)
+  for (const badDoc of [
+    { ...baseDoc, source: "https://*.mangadex.network" },
+    { ...baseDoc, source: "https://manhwaus.net/evil" },
+    { ...baseDoc, imageReferer: "invalid" },
+    { ...baseDoc, source: undefined, imageReferer: "origin" },
+    { ...baseDoc, source: "https://other.example", imageReferer: "origin" },
+  ]) {
+    assert.equal(compileReviewedDocument(badDoc).ok, false);
+  }
+
+  // Invalid userAgent values (empty, whitespace-only, CRLF, non-ASCII, >256 chars)
+  for (const userAgent of ["", "   ", "Bad\r\nUA", "Mozilla/5.0 café", "A".repeat(257)]) {
+    assert.equal(compileReviewedDocument({ ...baseDoc, userAgent }).ok, false);
+  }
+
+  // Wildcard-tail templates rejected when not the final full segment
+  for (const badTemplate of ["/{*tail}/leaf.jpg", "/prefix-{*tail}"]) {
+    const badResourceDoc = {
+      ...baseDoc,
+      resources: {
+        cover: {
+          origins: ["https://manhwaus.net"],
+          pathTemplates: [badTemplate],
+          contentTypes: ["image/*"],
+        },
+      },
+    };
+    assert.equal(compileReviewedDocument(badResourceDoc).ok, false);
+  }
+});
+
+test("G1a: untyped fallback refuses disabled operation even when a wildcard resource shares its origin", async () => {
+  const artifact = await createPolicyArtifact([
+    {
+      providerId: "mangagoku",
+      version: "1.0.0",
+      revision: 1,
+      enabled: true,
+      disabledOperations: ["pages"],
+      document: {
+        schemaVersion: 2,
+        id: "mangagoku",
+        version: "1.0.0",
+        domains: ["www.mangagoku.com"],
+        languages: ["en"],
+        source: "https://www.mangagoku.com",
+        operations: {
+          pages: {
+            response: "html",
+            contentTypes: ["text/html"],
+            request: { method: "GET", url: "https://www.mangagoku.com/{chapter}/" },
+          },
+        },
+        resources: {
+          cover: {
+            origins: ["https://www.mangagoku.com"],
+            pathTemplates: ["/{*path}"],
+            contentTypes: ["image/*"],
+          },
+        },
+      },
+    },
+  ]);
+
+  const harness = await createHarness({
+    policy: artifact,
+    env: {
+      ...HIGH_LIMITS,
+      GATEWAY_TRUST_ROOT: JSON.stringify({ publisherKeys: artifact.publisherKeys }),
+    },
+    handler: () => htmlResponse("<html>should-not-run</html>"),
+  });
+
+  // Untyped request (no operation query param) matching the disabled `pages` operation.
+  const untyped = await harness.gateway.handle(
+    targetRequest(
+      "https://www.mangagoku.com/chapter-1/",
+      harness.token,
+      {},
+      {
+        providerId: "mangagoku",
+        version: "1.0.0",
+        operation: undefined,
+      },
+    ),
+  );
+  assert.equal(untyped.status, 403);
+  const body = await untyped.json();
+  assert.equal(body.error, "route_disabled");
+  assert.equal(upstreamCalls(harness.calls, "www.mangagoku.com").length, 0);
 });
