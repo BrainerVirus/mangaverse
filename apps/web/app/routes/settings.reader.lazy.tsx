@@ -7,10 +7,10 @@ import { buttonSizes, buttonVariants, cn } from '@app/design-system';
 import {
   fetchReaderSettings,
   READER_SETTINGS_MUTATION_SCOPE,
-  ReaderSettingsPage,
   settingsQueryKeys,
   writeReaderSettings,
 } from '@/features/settings';
+import { ReaderSettingsPage } from '@/features/settings/components/ReaderSettingsPage.js';
 import { getChapter, listMangaTagLabels } from '@/data/reader-repository';
 import {
   getTitleReaderSettingsLayers,

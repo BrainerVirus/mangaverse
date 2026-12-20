@@ -8,7 +8,7 @@ import type { PlatformCapabilities } from '@app/platform';
 import { QueryProvider } from '../providers/query-provider.js';
 import { LocalDbProvider } from '../providers/local-db-provider.js';
 import { CoverCacheBridge } from '../providers/cover-cache-bridge.js';
-import { DownloadsProvider } from '../features/downloads/index.js';
+import { DownloadsProvider } from '../features/downloads/downloads-provider.js';
 import { PlatformProvider, usePlatform } from '../providers/platform-provider.js';
 import { ThemeProvider } from '../providers/theme-provider.js';
 import { ThemeSettingsBridge } from '../providers/theme-settings-bridge.js';

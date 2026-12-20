@@ -57,14 +57,17 @@ vi.mock('@/features/search', async (importOriginal) => {
   return { ...actual };
 });
 
+vi.mock('@/features/settings/components/AppSettingsPage.js', () => ({
+  AppSettingsPage: (props: Record<string, unknown>) => {
+    mocks.captured = props;
+    return <div data-testid="app-settings-page">{props.syncSection as never}</div>;
+  },
+}));
+
 vi.mock('@/features/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsModule>();
   return {
     ...actual,
-    AppSettingsPage: (props: Record<string, unknown>) => {
-      mocks.captured = props;
-      return <div data-testid="app-settings-page">{props.syncSection as never}</div>;
-    },
     applyDesktopDns: (...args: unknown[]) => mocks.applyDesktopDns(...(args as never[])),
     desktopDns: () => mocks.desktopDnsResult,
     fetchAppSettings: (...args: unknown[]) => mocks.fetchAppSettings(...(args as never[])),

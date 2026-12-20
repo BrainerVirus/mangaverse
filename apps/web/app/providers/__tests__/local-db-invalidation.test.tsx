@@ -85,8 +85,8 @@ describe('LocalDbProvider change invalidation', () => {
     });
     await flush();
     await expect.poll(() => fetches.provider).toBe(1);
+    await expect.poll(() => typeof external.onChange, { timeout: 5_000 }).toBe('function');
     expect(fetches.local).toBe(1);
-    expect(typeof external.onChange).toBe('function');
 
     await act(async () => {
       external.onChange?.({ id: 'fake-db' });

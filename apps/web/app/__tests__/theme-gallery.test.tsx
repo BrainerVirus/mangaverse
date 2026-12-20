@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { getBuiltInThemeDefinition, ThemeCustomizationPage } from '@/features/theme';
+import { getBuiltInThemeDefinition } from '@/features/theme';
+import { ThemeCustomizationPage } from '@/features/theme/components/ThemeCustomizationPage.js';
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 
 const settings: ThemeSettings = { themeId: 'default', dark: false };

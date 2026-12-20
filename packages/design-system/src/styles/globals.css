@@ -35,9 +35,9 @@
 }
 
 /* Display faces (DESIGN.md §4): declare each theme's latin @font-face in the base stylesheet, so
-   the preload `theme-boot.js` starts for the saved theme can back the first paint instead of
-   waiting for the lazy fontsource CSS chunk. The browser still downloads a family only when the
-   active theme actually paints with it; the lazy import adds the CJK/latin-ext subsets on demand. */
+   the preload `theme-boot.js` starts for the saved theme can back the first paint. The browser
+   still downloads a family only when the active theme actually paints with it; display-fonts.ts
+   requests that face by name rather than importing a full fontsource subset CSS chunk. */
 @font-face {
   font-family: "Dela Gothic One";
   font-style: normal;

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -271,19 +272,21 @@ describe('Sheet structure', () => {
 });
 
 describe('Display fonts', () => {
-  it('maps every face to self-hosted fontsource assets and never a remote URL', () => {
+  it('maps every face to self-hosted fontsource latin assets and never a remote URL', () => {
+    const css = readFileSync('src/styles/globals.css', 'utf8');
     for (const id of DISPLAY_FONT_IDS) {
       for (const source of DISPLAY_FONT_SOURCES[id]) {
         expect(source.startsWith('@fontsource')).toBe(true);
         expect(source).not.toMatch(/https?:|fonts\.googleapis|cdn/i);
+        // The Latin face is declared once in the base stylesheet (the loader imports no CSS).
+        expect(css).toContain(source);
       }
     }
     expect(DISPLAY_FONT_SOURCES['dela-gothic-one']).toEqual([
-      '@fontsource/dela-gothic-one/400.css',
+      '@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2',
     ]);
     expect(DISPLAY_FONT_SOURCES['shippori-mincho']).toEqual([
-      '@fontsource/shippori-mincho/600.css',
-      '@fontsource/shippori-mincho/800.css',
+      '@fontsource/shippori-mincho/files/shippori-mincho-latin-600-normal.woff2',
     ]);
     return expect(loadDisplayFont('inter')).resolves.toBeUndefined();
   });

@@ -18,6 +18,10 @@
     "./mangadex": {
       "types": "./dist/mangadex/index.d.ts",
       "default": "./dist/mangadex/index.js"
+    },
+    "./mangadex/manifest": {
+      "types": "./dist/mangadex/manifest.d.ts",
+      "default": "./dist/mangadex/manifest.js"
     }
   },
   "scripts": {

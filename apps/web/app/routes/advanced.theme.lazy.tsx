@@ -8,12 +8,14 @@ import {
   deleteThemeDefinition,
   saveThemeDefinition,
   themeQueryKeys,
-  ThemeEditorLoading,
-  ThemeEditorPage,
   validateThemeDefinition,
-  type ThemeEditorError,
   type ThemeValidationIssue,
 } from '@/features/theme';
+import {
+  ThemeEditorLoading,
+  ThemeEditorPage,
+  type ThemeEditorError,
+} from '../features/theme/components/ThemeEditorPage.js';
 import { PageContainer } from '@app/design-system';
 import { ErrorState } from '@/components/LocalizedStates';
 import type { LocalDataHandle } from '@/data/local-data-handle';

@@ -22,7 +22,8 @@ import {
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { usePlatform } from '../providers/platform-provider.js';
 import { readerSettingsQueryOptions } from '../queries/settings-query-options.js';
-import { SettingsIndexPage, formatReaderSetting, localizeSettingsNav } from '@/features/settings';
+import { formatReaderSetting, localizeSettingsNav } from '@/features/settings';
+import { SettingsIndexPage } from '@/features/settings/components/SettingsIndexPage.js';
 import { getThemePreset, isThemePresetId } from '@/features/theme/presets.js';
 
 export const Route = createLazyFileRoute('/settings')({

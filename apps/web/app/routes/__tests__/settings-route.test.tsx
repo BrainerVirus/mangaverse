@@ -72,14 +72,17 @@ vi.mock('../../providers/platform-provider.js', () => ({
   usePlatform: () => ({ capabilities: mocks.capabilities }),
 }));
 
+vi.mock('@/features/settings/components/SettingsIndexPage.js', () => ({
+  SettingsIndexPage: (props: Record<string, unknown>) => {
+    mocks.captured = props;
+    return <div data-testid="settings-index">{props.detail as never}</div>;
+  },
+}));
+
 vi.mock('@/features/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsModule>();
   return {
     ...actual,
-    SettingsIndexPage: (props: Record<string, unknown>) => {
-      mocks.captured = props;
-      return <div data-testid="settings-index">{props.detail as never}</div>;
-    },
     formatReaderSetting: (key: string, value: string) => mocks.formatReaderSetting(key, value),
   };
 });
