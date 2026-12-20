@@ -192,6 +192,16 @@ export interface ProviderContract {
     ctx: ProviderContext,
     input: { readonly page?: number; readonly limit?: number },
   ) => Promise<ProviderSearchResult>;
+  /** Curated Spanish Long Strip rail: popular order over Spanish translations. */
+  readonly browseSpanishWebtoons?: (
+    ctx: ProviderContext,
+    input: { readonly page?: number; readonly limit?: number },
+  ) => Promise<ProviderSearchResult>;
+  /** Curated Spanish Long Strip rail: newest catalog entries first. */
+  readonly browseNewSpanishWebtoons?: (
+    ctx: ProviderContext,
+    input: { readonly page?: number; readonly limit?: number },
+  ) => Promise<ProviderSearchResult>;
   readonly getDetails?: (
     ctx: ProviderContext,
     mangaId: ProviderMangaId,

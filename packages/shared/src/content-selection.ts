@@ -239,9 +239,19 @@ export function resolveContentSelection(
   if (available.length === 0) {
     return { selection, source, languages: selection.tags, noMatch: false, available };
   }
-  const languages = selection.tags.filter((tag) =>
-    available.some((declared) => declaredLanguageMatches(declared, tag)),
-  );
+  const effective = new Set<string>();
+  for (const tag of selection.tags) {
+    if (!available.some((declared) => declaredLanguageMatches(declared, tag))) continue;
+    effective.add(tag);
+    // Sources that distinguish a base code from its variants need each code
+    // on the wire. Keep the original choice intact for storage and precedence.
+    if (!tag.includes('-') && available.includes(tag)) {
+      for (const declared of available) {
+        if (contentLanguageMatches(tag, declared)) effective.add(declared);
+      }
+    }
+  }
+  const languages = [...effective];
   if (languages.length === 0) {
     return { selection, source, languages: [], noMatch: true, available };
   }

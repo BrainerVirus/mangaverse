@@ -15,9 +15,9 @@ import type {
   ContentSelectionResolution,
   ProviderSettingsValues,
 } from '@app/shared';
-import { contentSelectionNoMatchError, createAppError } from '@app/shared';
+import { contentLanguageMatches, contentSelectionNoMatchError, createAppError } from '@app/shared';
 
-import { mangadexWireLanguage } from './language-aliases.js';
+import { mangadexWireLanguages } from './language-aliases.js';
 import { MANGADEX_MANIFEST } from './manifest.js';
 import { toChapters, toDetails, toPages, toSearchItem } from './mapping.js';
 import {
@@ -28,6 +28,10 @@ import {
 } from './schemas.js';
 
 export const MANGADEX_API_BASE = 'https://api.mangadex.org';
+/** MangaDex's reviewed Long Strip tag id, used by the curated webtoon rails. */
+export const MANGADEX_LONG_STRIP_TAG_ID = '3e2b8dae-350e-4ab8-a8ce-016e844b9f0d';
+/** The declared Spanish language group (Spain + Latin America). */
+const SPANISH_LANGUAGES: readonly string[] = ['es', 'es-419'];
 const FEED_PAGE_LIMIT = 100;
 /** Safety cap so a pathological feed cannot loop forever. */
 const FEED_MAX_PAGES = 25;
@@ -150,6 +154,8 @@ function hasMorePages(
 export interface CreateMangaDexProviderOptions {
   /** The injected transport: main-process IPC on desktop, the page's fetch on web. */
   readonly fetchImpl: typeof globalThis.fetch;
+  /** The reviewed web gateway plan does not grant hasAvailableChapters. */
+  readonly gateway?: boolean;
   /** Per-provider rate gate shared across every contract this app resolves. */
   readonly gate?: RequestGate;
   readonly timeoutMs?: number;
@@ -198,21 +204,38 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     }
   };
 
-  const collectionParams = (input: ProviderSearchInput, ctx: ProviderContext): URLSearchParams => {
+  interface CollectionParamOverrides {
+    /** Explicit languages for a curated section; absent uses the call selection. */
+    readonly languages?: readonly string[];
+    /** Tags the section requires in addition to the user's included tags. */
+    readonly requiredTags?: readonly string[];
+  }
+
+  const collectionParams = (
+    input: Pick<ProviderSearchInput, 'page' | 'limit'>,
+    ctx: ProviderContext,
+    overrides: CollectionParamOverrides = {},
+  ): URLSearchParams => {
     const settings = settingsOf(ctx);
     const limit = Math.min(Math.max(input.limit ?? 24, 1), 100);
     const page = Math.max(input.page ?? 1, 1);
     const params = new URLSearchParams();
+    if (!options.gateway) params.set('hasAvailableChapters', 'true');
     params.append('includes[]', 'cover_art');
     for (const rating of contentRatings(settings)) {
       params.append('contentRating[]', rating);
     }
     // Only a resolved explicit list narrows collections; `all` keeps every
     // language so search and browse do not silently lose catalog entries.
-    for (const language of searchLanguages(ctx) ?? []) {
-      params.append('availableTranslatedLanguage[]', mangadexWireLanguage(language));
+    const languages = overrides.languages ?? searchLanguages(ctx);
+    for (const language of mangadexWireLanguages(languages)) {
+      params.append('availableTranslatedLanguage[]', language);
     }
-    for (const tag of settings.includedTags ?? []) {
+    const includedTags = new Set([
+      ...(settings.includedTags ?? []),
+      ...(overrides.requiredTags ?? []),
+    ]);
+    for (const tag of includedTags) {
       params.append('includedTags[]', tag);
     }
     for (const tag of settings.excludedTags ?? []) {
@@ -221,6 +244,21 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     params.set('limit', String(limit));
     params.set('offset', String((page - 1) * limit));
     return params;
+  };
+
+  const requestCollection = async (
+    ctx: ProviderContext,
+    params: URLSearchParams,
+  ): Promise<ProviderSearchResult> => {
+    const url = `${apiBase}/manga?${params.toString()}`;
+    const collection = parseCollectionResponse(await requestJson(ctx, url, 'search'), '/manga');
+    const offset = Number(params.get('offset') ?? '0');
+    const languages = params.getAll('availableTranslatedLanguage[]');
+    const items = collection.entities.map((entity) => toSearchItem(entity, languages));
+    return {
+      items,
+      hasMore: hasMorePages(collection.total, offset, items.length, Number(params.get('limit'))),
+    };
   };
 
   const searchCollection = async (
@@ -236,15 +274,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     if (order !== undefined) {
       params.set(order, 'desc');
     }
-    const url = `${apiBase}/manga?${params.toString()}`;
-    const endpoint = '/manga';
-    const collection = parseCollectionResponse(await requestJson(ctx, url, 'search'), endpoint);
-    const offset = Number(params.get('offset') ?? '0');
-    const items = collection.entities.map(toSearchItem);
-    return {
-      items,
-      hasMore: hasMorePages(collection.total, offset, items.length, Number(params.get('limit'))),
-    };
+    return requestCollection(ctx, params);
   };
 
   const browseOrdered = async (
@@ -256,7 +286,6 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
   ): Promise<ProviderSearchResult> => {
     const params = collectionParams(
       {
-        query: '',
         ...(page !== undefined ? { page } : {}),
         ...(limit !== undefined ? { limit } : {}),
       },
@@ -264,26 +293,43 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     );
     for (const [name, value] of Object.entries(extraParams ?? {})) params.set(name, value);
     params.set(order, 'desc');
-    const url = `${apiBase}/manga?${params.toString()}`;
-    const collection = parseCollectionResponse(await requestJson(ctx, url, 'search'), '/manga');
-    const offset = Number(params.get('offset') ?? '0');
-    const items = collection.entities.map(toSearchItem);
-    return {
-      items,
-      hasMore: hasMorePages(collection.total, offset, items.length, Number(params.get('limit'))),
-    };
+    return requestCollection(ctx, params);
+  };
+
+  /**
+   * Spanish curation keeps the rail's language group (or the Spanish subset of
+   * an explicit selection) and requires the Long Strip tag. With no explicit
+   * Spanish in the selection there is nothing to show, so no request is made.
+   */
+  const curatedWebtoonBrowse = async (
+    ctx: ProviderContext,
+    input: { readonly page?: number; readonly limit?: number },
+    order: string,
+  ): Promise<ProviderSearchResult> => {
+    const selected = searchLanguages(ctx);
+    const spanish =
+      selected === undefined
+        ? SPANISH_LANGUAGES
+        : selected.filter((tag) => contentLanguageMatches('es', tag));
+    if (spanish.length === 0) return { items: [], hasMore: false };
+    const params = collectionParams(input, ctx, {
+      languages: spanish,
+      requiredTags: [MANGADEX_LONG_STRIP_TAG_ID],
+    });
+    params.set(order, 'desc');
+    return requestCollection(ctx, params);
   };
 
   const fetchChapterFeed = async (ctx: ProviderContext, providerMangaId: string) => {
     const chapters = [];
-    const languages = feedLanguages(ctx);
+    const languages = mangadexWireLanguages(feedLanguages(ctx));
     for (let page = 0; page < FEED_MAX_PAGES; page += 1) {
       const params = new URLSearchParams();
       params.set('limit', String(FEED_PAGE_LIMIT));
       params.set('offset', String(page * FEED_PAGE_LIMIT));
       params.set('order[chapter]', 'asc');
-      for (const language of languages ?? []) {
-        params.append('translatedLanguage[]', mangadexWireLanguage(language));
+      for (const language of languages) {
+        params.append('translatedLanguage[]', language);
       }
       const url = `${apiBase}/manga/${providerMangaId}/feed?${params.toString()}`;
       const feed = parseFeedResponse(await requestJson(ctx, url, 'chapters'), '/manga/{id}/feed');
@@ -306,13 +352,19 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
       browseOrdered(ctx, input.page, 'order[followedCount]', input.limit),
     browseRecent: (ctx, input) => browseOrdered(ctx, input.page, 'order[createdAt]', input.limit),
     browseTopRated: (ctx, input) => browseOrdered(ctx, input.page, 'order[rating]', input.limit),
+    browseSpanishWebtoons: (ctx, input) => curatedWebtoonBrowse(ctx, input, 'order[followedCount]'),
+    browseNewSpanishWebtoons: (ctx, input) => curatedWebtoonBrowse(ctx, input, 'order[createdAt]'),
     getDetails: async (ctx, mangaId) => {
       const params = new URLSearchParams();
       params.append('includes[]', 'cover_art');
       params.append('includes[]', 'author');
       params.append('includes[]', 'artist');
       const url = `${apiBase}/manga/${String(mangaId)}?${params.toString()}`;
-      return toDetails(parseDetailResponse(await requestJson(ctx, url, 'detail'), '/manga/{id}'));
+      const selection = selectionOf(ctx);
+      return toDetails(
+        parseDetailResponse(await requestJson(ctx, url, 'detail'), '/manga/{id}'),
+        mangadexWireLanguages(selection?.kind === 'only' ? selection.tags : undefined),
+      );
     },
     getChapters: (ctx, mangaId) => fetchChapterFeed(ctx, String(mangaId)),
     getPages: async (ctx, _mangaId, chapterId) => {

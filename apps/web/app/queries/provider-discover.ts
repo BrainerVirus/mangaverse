@@ -5,7 +5,7 @@ import {
   recordProviderFailure,
 } from '@app/extensions';
 import type { ProviderContract } from '@app/extensions-sdk';
-import { createAppError, providerApprovalRevision } from '@app/shared';
+import { contentLanguageMatches, createAppError, providerApprovalRevision } from '@app/shared';
 import type { MangaIdentity, ProviderCallSelection, ProviderSettingsValues } from '@app/shared';
 import type { DiscoverSection } from '@/features/search';
 import {
@@ -36,12 +36,38 @@ const PROVIDER_SECTION_PREVIEW_SIZE = DISCOVER_PREVIEW_SIZE;
 const DISCOVER_REQUEST_TIMEOUT_MS = 15_000;
 const DISCOVER_GATE_WAIT_MS = 10_000;
 
-/** Only sections the provider's declared capabilities can serve. */
+/**
+ * A required-language section is offered only when the effective selection is
+ * explicit and covers its language: `all` and other languages stay focused on
+ * their own sections, and the rail never renders as an empty placeholder.
+ */
+function sectionAvailableForSelection(
+  section: ProviderSectionDefinition,
+  selection: ProviderCallSelection,
+): boolean {
+  if (section.requiresLanguage === undefined) return true;
+  if (selection.resolution.noMatch) return false;
+  if (selection.contentSelection.kind !== 'only') return false;
+  return selection.contentSelection.tags.some((tag) =>
+    contentLanguageMatches(section.requiresLanguage ?? '', tag),
+  );
+}
+
+/**
+ * Only sections the provider's declared capabilities can serve. When a call
+ * selection is supplied, curated sections whose required language it excludes
+ * are left out instead of rendering empty.
+ */
 export function getEnabledSections(
   binding: ProviderAppBinding,
   capabilities: Readonly<Record<string, boolean | undefined>>,
+  selection?: ProviderCallSelection,
 ): readonly ProviderSectionDefinition[] {
-  return binding.sections.filter((section) => capabilities[section.capability] === true);
+  return binding.sections.filter(
+    (section) =>
+      capabilities[section.capability] === true &&
+      (selection === undefined || sectionAvailableForSelection(section, selection)),
+  );
 }
 
 export function getSectionTitle(binding: ProviderAppBinding, sectionId: string): string | null {
@@ -59,7 +85,7 @@ async function fetchSection(
   signal?: AbortSignal,
 ) {
   const section = binding.sections.find((entry) => entry.id === sectionId);
-  if (section === undefined) {
+  if (section === undefined || !sectionAvailableForSelection(section, selection)) {
     return null;
   }
 
@@ -165,7 +191,6 @@ export async function fetchDiscoverProviders(
   const base: {
     readonly binding: ProviderAppBinding;
     readonly provider: ProviderContract;
-    readonly sections: readonly ProviderSectionDefinition[];
   }[] = [];
   for (const binding of listProviderBindings()) {
     try {
@@ -173,14 +198,14 @@ export async function fetchDiscoverProviders(
       if (provider === null) continue;
       const sections = getEnabledSections(binding, provider.manifest.capabilities);
       if (sections.length === 0) continue;
-      base.push({ binding, provider, sections });
+      base.push({ binding, provider });
     } catch {
       // A provider that throws while resolving, or ships a malformed manifest,
       // must not blank the whole feed.
     }
   }
-  return Promise.all(
-    base.map(async ({ binding, provider, sections }) => {
+  const descriptors = await Promise.all(
+    base.map(async ({ binding, provider }): Promise<DiscoverProviderDescriptor | null> => {
       const settings = applyExplicitContentGate(
         await loadProviderSettings(db, binding.providerId),
         false,
@@ -190,6 +215,8 @@ export async function fetchDiscoverProviders(
         manifestLanguages: provider.manifest.languages,
         settings,
       });
+      const sections = getEnabledSections(binding, provider.manifest.capabilities, selection);
+      if (sections.length === 0) return null;
       return {
         providerId: binding.providerId,
         providerName: provider.manifest.name,
@@ -202,6 +229,9 @@ export async function fetchDiscoverProviders(
         available: selection.resolution.available,
       };
     }),
+  );
+  return descriptors.filter(
+    (descriptor): descriptor is DiscoverProviderDescriptor => descriptor !== null,
   );
 }
 
