@@ -93,7 +93,7 @@ test('Given the collapsed rail, When a rail link takes keyboard focus, Then its 
   // The rail animates its width; measure once it has settled.
   await expect
     .poll(() => sidebar.evaluate((el) => el.getBoundingClientRect().width))
-    .toBeLessThanOrEqual(60);
+    .toBeLessThanOrEqual(80);
   await expect(sidebar.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
   await expect(page.getByRole('tooltip')).toHaveCount(0);
 
@@ -133,7 +133,6 @@ test.describe('mobile More menu', () => {
   for (const { name, url } of [
     { name: 'Extensions', url: /\/extensions(\?|$)/ },
     { name: 'Backup', url: /\/backup$/ },
-    { name: 'Onboarding', url: /\/onboarding$/ },
     ...ADVANCED_ENTRIES,
   ]) {
     test(`Given the More menu, When ${name} is chosen, Then its route opens and the menu closes`, async ({

@@ -7,7 +7,6 @@ import {
   Brush,
   HardDrive,
   Palette,
-  Play,
   Puzzle,
   RefreshCw,
   Settings2,
@@ -25,7 +24,7 @@ interface SettingsNavEntry {
   readonly icon: LucideIcon;
 }
 
-export type SettingsNavSectionKey = 'general' | 'data' | 'support' | 'advanced';
+export type SettingsNavSectionKey = 'general' | 'data' | 'advanced';
 
 /** The hub's sections as catalog descriptors; `key` is the locale-independent identity. */
 
@@ -55,7 +54,7 @@ export const SETTINGS_NAV_SECTIONS: readonly {
       },
       {
         label: msg({ id: 'settings.nav.theme', message: `Theme` }),
-        value: msg({ id: 'settings.nav.themeHint', message: `Hanko Pop, light` }),
+        value: msg({ id: 'settings.nav.themeHint', message: `Hanko Pop · Light` }),
         to: '/theme',
         icon: Palette,
       },
@@ -100,18 +99,6 @@ export const SETTINGS_NAV_SECTIONS: readonly {
         value: msg({ id: 'settings.nav.storageHint', message: `Usage and cache controls` }),
         to: '/storage',
         icon: HardDrive,
-      },
-    ],
-  },
-  {
-    key: 'support',
-    title: msg({ id: 'settings.nav.support', message: `Support` }),
-    items: [
-      {
-        label: msg({ id: 'settings.nav.onboarding', message: `Onboarding` }),
-        value: msg({ id: 'settings.nav.onboardingHint', message: `Replay first-run setup` }),
-        to: '/onboarding',
-        icon: Play,
       },
     ],
   },

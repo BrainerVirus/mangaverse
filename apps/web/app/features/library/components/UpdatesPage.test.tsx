@@ -194,7 +194,7 @@ describe('UpdatesPage states and inbox', () => {
     const user = userEvent.setup();
     const { props } = setup();
     expect(screen.getByText("You're all caught up")).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Check for updates' }));
+    await user.click(screen.getAllByRole('button', { name: 'Check for updates' })[0]!);
     expect(props.updates.onCheck).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Read next new' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Mark all read' })).toBeDisabled();

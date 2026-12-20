@@ -6,6 +6,7 @@ import type { ProviderSettingsValues } from '@app/shared';
 import { mangadexCanonicalLanguage, mangadexWireLanguage } from './language-aliases.js';
 
 import { MANGADEX_MANIFEST } from './manifest.js';
+import { providerDetailsToMangaIdentity, providerItemToMangaIdentity } from './identity-mapping.js';
 import { createMangaDexProvider } from './provider.js';
 import { createFixtureFetch } from './testing/fixture-fetch.js';
 
@@ -15,10 +16,11 @@ function ctxWith(settings: ProviderSettingsValues): ProviderContext {
   return { ...baseCtx, settings };
 }
 
-function recordingProvider(gate?: RequestGate) {
+function recordingProvider(gate?: RequestGate, gateway = false) {
   const urls: string[] = [];
   const fixture = createFixtureFetch();
   const provider = createMangaDexProvider({
+    gateway,
     fetchImpl: async (input, init) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       urls.push(url);
@@ -34,6 +36,127 @@ function recordingProvider(gate?: RequestGate) {
 }
 
 describe('MangaDex provider settings', () => {
+  it('Given base languages, When browsing and reading, Then all declared variants are requested once', async () => {
+    const { provider, lastParams } = recordingProvider();
+    const ctx = ctxWith({ contentSelection: { kind: 'only', tags: ['es', 'es-419', 'pt', 'zh'] } });
+    const expected = ['es', 'es-la', 'pt', 'pt-br', 'zh', 'zh-hk', 'zh-tw'];
+    await provider.browsePopular!(ctx, {});
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(expected);
+    expect(lastParams().get('hasAvailableChapters')).toBe('true');
+    await provider.getChapters!(ctx, 'manga-1' as never);
+    expect(lastParams().getAll('translatedLanguage[]')).toEqual(expected);
+    expect(lastParams().has('hasAvailableChapters')).toBe(false);
+  });
+
+  it('Given Spanish selection, When search and details map, Then localized title and description win with stable manga ids', async () => {
+    const id = '00000000-0000-4000-8000-000000000901';
+    const fetchImpl: typeof globalThis.fetch = async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const entity = {
+        id,
+        type: 'manga',
+        attributes: {
+          title: { 'ja-ro': 'Romaji' },
+          altTitles: [{ 'es-la': 'Latino' }],
+          description: { en: 'English', 'es-la': 'Historia' },
+          contentRating: 'safe',
+        },
+      };
+      const body = url.includes(`/manga/${id}?`)
+        ? { result: 'ok', response: 'entity', data: entity }
+        : { result: 'ok', response: 'collection', data: [entity], total: 1 };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const provider = createMangaDexProvider({ fetchImpl });
+    const ctx = ctxWith({ contentSelection: { kind: 'only', tags: ['es'] } });
+    const search = await provider.search!(ctx, { query: 'x' });
+    expect(search.items[0]).toMatchObject({ providerMangaId: id, title: 'Latino' });
+    const searchIdentity = providerItemToMangaIdentity(search.items[0]!);
+    expect(searchIdentity.canonicalTitle).toBe('Latino');
+    expect(String(searchIdentity.id)).toBe(`dev-md-${id}`);
+
+    const details = await provider.getDetails!(ctx, search.items[0]!.providerMangaId);
+    expect(details).toMatchObject({
+      providerMangaId: id,
+      titles: [{ value: 'Latino' }, { value: 'Romaji' }],
+      description: 'Historia',
+    });
+    const detailIdentity = providerDetailsToMangaIdentity(id, details);
+    expect(detailIdentity.canonicalTitle).toBe('Latino');
+    expect(detailIdentity.description).toBe('Historia');
+    expect(String(detailIdentity.id)).toBe(`dev-md-${id}`);
+  });
+
+  it('Given Spanish, When searching, Then only direct requests require available chapters', async () => {
+    for (const gateway of [true, false]) {
+      const { provider, lastParams } = recordingProvider(undefined, gateway);
+      await provider.search!(ctxWith({ contentSelection: { kind: 'only', tags: ['es'] } }), {
+        query: 'test',
+      });
+      expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['es', 'es-la']);
+      expect(lastParams().get('hasAvailableChapters')).toBe(gateway ? null : 'true');
+    }
+  });
+
+  it('Given Spanish is curated, When browsing Spanish webtoons, Then Long Strip and Spanish wire languages are requested without duplicate tags', async () => {
+    const { provider, lastParams } = recordingProvider();
+    await provider.browseSpanishWebtoons!(
+      ctxWith({ contentSelection: { kind: 'only', tags: ['es'] } }),
+      { page: 1, limit: 16 },
+    );
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['es', 'es-la']);
+    expect(lastParams().getAll('includedTags[]')).toEqual(['3e2b8dae-350e-4ab8-a8ce-016e844b9f0d']);
+    expect(lastParams().get('order[followedCount]')).toBe('desc');
+    expect(lastParams().get('hasAvailableChapters')).toBe('true');
+
+    await provider.browseNewSpanishWebtoons!(
+      ctxWith({
+        contentSelection: { kind: 'only', tags: ['es-419'] },
+        includedTags: ['3e2b8dae-350e-4ab8-a8ce-016e844b9f0d', 'tag-a'],
+      }),
+      { page: 1 },
+    );
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['es-la']);
+    expect(lastParams().getAll('includedTags[]')).toEqual([
+      '3e2b8dae-350e-4ab8-a8ce-016e844b9f0d',
+      'tag-a',
+    ]);
+    expect(lastParams().get('order[createdAt]')).toBe('desc');
+  });
+
+  it('Given all or no selection, When browsing Spanish webtoons, Then both Spanish wire languages are requested', async () => {
+    const { provider, lastParams } = recordingProvider();
+    await provider.browseSpanishWebtoons!(ctxWith({ contentSelection: { kind: 'all' } }), {});
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['es', 'es-la']);
+    await provider.browseSpanishWebtoons!(baseCtx, {});
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['es', 'es-la']);
+  });
+
+  it('Given a non-Spanish selection, When browsing Spanish webtoons, Then no request leaves the device', async () => {
+    const { provider, urls } = recordingProvider();
+    await expect(
+      provider.browseSpanishWebtoons!(
+        ctxWith({ contentSelection: { kind: 'only', tags: ['en'] } }),
+        { page: 1 },
+      ),
+    ).resolves.toEqual({ items: [], hasMore: false });
+    expect(urls).toEqual([]);
+  });
+
+  it('Given a gateway request for Spanish webtoons, When browsing, Then the ungranted chapters flag is omitted', async () => {
+    const { provider, lastParams } = recordingProvider(undefined, true);
+    await provider.browseSpanishWebtoons!(
+      ctxWith({ contentSelection: { kind: 'only', tags: ['es'] } }),
+      { page: 1 },
+    );
+    expect(lastParams().getAll('availableTranslatedLanguage[]')).toEqual(['es', 'es-la']);
+    expect(lastParams().getAll('includedTags[]')).toEqual(['3e2b8dae-350e-4ab8-a8ce-016e844b9f0d']);
+    expect(lastParams().has('hasAvailableChapters')).toBe(false);
+  });
+
   it('Given no settings, When searching, Then safe and suggestive ratings are requested', async () => {
     const { provider, lastParams } = recordingProvider();
     await provider.search!(baseCtx, { query: 'test' });

@@ -8,6 +8,14 @@ browser-side service-role call.
 
 ## Surfaces
 
+### Hosted Vercel deployment
+
+On the hosted Vercel site only the CLI path is available: the static Vercel project does not mount
+the Nitro `/api/invite-admin` endpoint and never holds the Supabase service-role key. Run the CLI
+from the owner's machine with `--hosted` (credentials from the gitignored `.env.local`). The owner
+account's auth user id can be set as `INVITE_ADMIN_OWNER_USER_ID` for local/Nitro runs and the
+self-protection check.
+
 ### CLI: `scripts/sync/manage-invites.mjs`
 
 ```sh
@@ -100,9 +108,13 @@ anon key and `create_user: false`). It is idempotent: an existing account is reu
 (`disabled`): `enable` is the explicit way back.
 
 **resend**: a fresh code for an existing, enabled account, through the same sign-in
-request. Hosted email allows about 4 messages an hour in total, and the code is the
-six-digit, ten-minute one the sign-in form promises (`auth.email.otp_length` /
-`otp_expiry`); `scripts/sync/configure-hosted-smtp.mjs --check` reads the hosted policy
+request. Hosted email allows about 30 messages an hour in total (project limit raised
+from 4 to 30 on 2026-12-19; the setup script's default remains 4), with Supabase's
+per-address 60-second cooldown returning a separate 429 (`... after 55 seconds`).
+The app reports that short cooldown as "wait a moment" and only the hourly project
+limit as "up to an hour". The code is the six-digit, ten-minute one the sign-in form
+promises (`auth.email.otp_length` / `otp_expiry`);
+`scripts/sync/configure-hosted-smtp.mjs --check --rate-limit 30` reads the hosted policy
 back after it is applied.
 
 **disable** (reversible), in this order:

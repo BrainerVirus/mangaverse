@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { signInOnLanding, test } from './helpers.js';
+import { finishOnboarding, signInOnLanding, test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -113,19 +113,41 @@ test('Given a fresh iPhone, When a signed-out visitor opens /library, Then the g
   });
   await page.screenshot({ path: testInfo.outputPath('iphone-onboarding-scrolled.png') });
 
-  // H5: at the end of the scroll, the sticky onboarding footer (and its
-  // Continue control) must sit above the bar, never behind it.
+  // H5: Focused Flow onboarding is chromeless: no bottom navigation, and the primary
+  // action lives in the sticky full-bleed footer, which stays inside the viewport and
+  // never covers the step content at the end of the scroll.
   await page.evaluate(() => {
     const main = document.querySelector('main');
     if (main !== null) main.scrollTop = main.scrollHeight;
     window.scrollTo(0, document.documentElement.scrollHeight);
   });
-  const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
-  await expect(continueButton).toBeVisible();
-  const buttonBox = await continueButton.boundingBox();
-  const barTop = await page.evaluate(() => {
-    const nav = document.querySelector('nav[aria-label="Primary"]');
-    return nav?.parentElement?.getBoundingClientRect().top ?? Number.NaN;
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
+  const footer = page.locator('[data-onboarding-footer]');
+  await expect(footer).toBeVisible();
+  const primary = page.getByRole('button', { name: /^(Get started|Continue)$/ });
+  await expect(primary).toBeVisible();
+  const onboardingGeometry = await page.evaluate(() => {
+    const bar = document.querySelector('[data-onboarding-footer]');
+    const barRect = bar?.getBoundingClientRect();
+    const barStyle = bar === null ? null : getComputedStyle(bar);
+    const buttons = [...(bar?.querySelectorAll('button') ?? [])];
+    const primaryButton = buttons.find((button) =>
+      /^(Get started|Continue)$/.test(button.textContent?.trim() ?? ''),
+    );
+    const buttonRect = primaryButton?.getBoundingClientRect();
+    const content = document.querySelector('[data-onboarding-step-content]');
+    const contentRect = content?.getBoundingClientRect();
+    return {
+      barTop: barRect?.top ?? Number.NaN,
+      barBottom: barRect?.bottom ?? Number.NaN,
+      barLeft: barRect?.left ?? Number.NaN,
+      barRight: barRect?.right ?? Number.NaN,
+      barRadius: barStyle?.borderBottomLeftRadius ?? '',
+      buttonBottom: buttonRect?.bottom ?? Number.NaN,
+      contentBottom: contentRect?.bottom ?? Number.NaN,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+    };
   });
   await page.screenshot({ path: testInfo.outputPath('iphone-onboarding-scroll-end.png') });
 
@@ -139,9 +161,24 @@ test('Given a fresh iPhone, When a signed-out visitor opens /library, Then the g
   // The stack scrolls with the page instead of pinning to the phone viewport.
   expect(noticesRect.top).toBeLessThan(0);
 
-  expect(buttonBox).not.toBeNull();
-  expect((buttonBox?.y ?? 0) + (buttonBox?.height ?? 0)).toBeLessThanOrEqual(barTop + 1);
+  expect(onboardingGeometry.barLeft).toBe(0);
+  expect(onboardingGeometry.barRight).toBe(onboardingGeometry.viewportWidth);
+  expect(onboardingGeometry.barBottom).toBeLessThanOrEqual(onboardingGeometry.viewportHeight);
+  expect(onboardingGeometry.barRadius).toBe('0px');
+  expect(onboardingGeometry.buttonBottom).toBeLessThanOrEqual(
+    onboardingGeometry.viewportHeight + 1,
+  );
+  expect(onboardingGeometry.contentBottom).toBeLessThanOrEqual(onboardingGeometry.barTop + 1);
+  await expect(footer.getByRole('button', { name: /skip/i })).toHaveCount(0);
 
+  // Leaving setup reaches the app shell; its bottom bar keeps the H5 square, full-width geometry.
+  await finishOnboarding(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible({
+    timeout: 30_000,
+  });
   const geometryAt390 = await shellGeometry(page);
   await page.setViewportSize({ width: 320, height: 844 });
   const geometryAt320 = await shellGeometry(page);
@@ -345,8 +382,8 @@ test.describe('More sheet', () => {
     page,
     quickOnboarding,
   }, testInfo) => {
-    await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible({
+    await page.goto('/settings', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible({
       timeout: 30_000,
     });
 
@@ -356,7 +393,7 @@ test.describe('More sheet', () => {
       timeout: 30_000,
     });
 
-    // The onboarding replay page is long enough to scroll (main or document).
+    // The settings page is long enough to scroll (main or document).
     await page.evaluate(() => {
       const main = document.querySelector('main');
       if (main !== null) main.scrollTop = 160;

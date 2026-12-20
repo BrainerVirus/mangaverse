@@ -3,7 +3,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { PersistenceErrorBanner } from '@/components/PersistenceErrorBanner.js';
-import { LocalDbProvider, useReportPersistenceError } from '../local-db-provider.js';
+import {
+  LocalDbProvider,
+  useLocalDbStatus,
+  useReportPersistenceError,
+} from '../local-db-provider.js';
 
 const { registered, flushLocalDb } = vi.hoisted(() => ({
   registered: { handler: null as ((message: string | null) => void) | null },
@@ -31,6 +35,10 @@ function ReportProbe() {
       report
     </button>
   );
+}
+
+function StatusProbe() {
+  return <span data-db-status>{useLocalDbStatus()}</span>;
 }
 
 describe('LocalDbProvider persistence wiring', () => {
@@ -94,11 +102,15 @@ describe('LocalDbProvider persistence wiring', () => {
         <QueryClientProvider client={new QueryClient()}>
           <LocalDbProvider>
             <PersistenceErrorBanner />
+            <StatusProbe />
           </LocalDbProvider>
         </QueryClientProvider>,
       );
     });
     await act(async () => {});
+    await expect
+      .poll(() => container.querySelector('[data-db-status]')?.textContent, { timeout: 5_000 })
+      .toBe('ready');
 
     // An IndexedDB transaction opened from pagehide never commits once the
     // document is discarded, so unload must not start one.

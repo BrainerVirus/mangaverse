@@ -178,6 +178,13 @@ describe('QuickLookPreview', () => {
     expect(screen.getAllByText('Unread')).toHaveLength(2);
   });
 
+  it('lays the title facts out as a wrapping row so the narrow side sheet never breaks values mid-word', () => {
+    renderPreview();
+    const facts = screen.getByText('A. Author').closest('[data-slot="fact-list"]');
+    expect(facts).toHaveClass('flex', 'flex-wrap');
+    expect(facts).not.toHaveClass('grid-cols-2');
+  });
+
   it('saves a reading status change through the picker', async () => {
     const onStatusChange = vi.fn<(status: LibraryStatus) => void>();
     const user = userEvent.setup();

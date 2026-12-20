@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { render } from '@testing-library/react';
-import {
-  buildThemeCssVariables,
-  getBuiltInThemeDefinition,
-  ThemeEditorPage,
-} from '@/features/theme';
+import { buildThemeCssVariables, getBuiltInThemeDefinition } from '@/features/theme';
+import { ThemeEditorPage } from '@/features/theme/components/ThemeEditorPage.js';
 import type { ThemeDefinition } from '@app/shared';
 
 const draft: ThemeDefinition = {

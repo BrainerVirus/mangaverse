@@ -11,6 +11,8 @@ import {
   waitForSettledShell,
 } from './challenge-helpers.js';
 import {
+  clickContinue,
+  finishOnboarding,
   MANGADEX_APP_MANGA_ID,
   reloadDurable,
   showReaderControls,
@@ -123,12 +125,11 @@ async function failGateway(page: Page): Promise<void> {
 async function signIn(page: Page): Promise<void> {
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: /^Upload to / }).click();
+  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
@@ -149,15 +150,17 @@ async function walkOnboarding(page: Page): Promise<void> {
   await signInOnLanding(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Welcome to MangaVerse' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Reading defaults' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: /Content|Language/i }).first()).toBeVisible();
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Add your first provider' })).toBeVisible();
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: 'Make it yours' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: 'How do you read?' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
+  await clickContinue(page);
+  await expect(page.getByRole('heading', { name: "You're all set" })).toBeVisible();
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
 }
 
@@ -167,7 +170,7 @@ test('Given a fresh production profile, When onboarding finishes, Then the shell
 }, testInfo) => {
   await walkOnboarding(page);
   const host = await waitForSettledShell(page);
-  await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
     timeout: 30_000,
   });
   if (!/mobile/.test(testInfo.project.name)) {
@@ -217,7 +220,7 @@ test('Given a fresh production profile, When onboarding finishes, Then the shell
   // A second load must not replay setup or navigate on its own.
   await reloadDurable(page);
   await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
     timeout: 30_000,
   });
 });
@@ -240,7 +243,7 @@ test.describe('iOS install guidance', () => {
       timeout: 30_000,
     });
     // The seed library is empty here; finish setup with the first-step skip.
-    await page.getByRole('button', { name: 'Skip setup' }).click();
+    await finishOnboarding(page);
     await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
 
     const guidance = page.getByText('Add MangaVerse to your Home Screen');
@@ -552,7 +555,7 @@ function installFrameSampler(): void {
       const cards: CardFrame[] = [];
       document
         .querySelectorAll(
-          // Frame v2: the 3:4 aspect lives on the cover inside the card frame, not on
+          // Frame v2: the 2:3 aspect lives on the cover inside the card frame, not on
           // the card button (which also carries title/meta), so sample the frames.
           '[data-testid^="discover-section-"] [data-manga-card], [data-testid="search-results-grid"] [data-manga-card], [data-testid="discover-expanded-section"] [data-manga-card]',
         )

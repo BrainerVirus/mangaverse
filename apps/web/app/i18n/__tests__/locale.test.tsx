@@ -449,7 +449,7 @@ it('localizes the onboarding language step and switches it in place', async () =
   const noop = vi.fn<() => void>();
   const user = userEvent.setup();
   const client = new QueryClient();
-  const state = { ...getDefaultOnboardingState(), currentStep: 'preferences' as const };
+  const state = { ...getDefaultOnboardingState(), currentStep: 'languages' as const };
   render(
     <QueryClientProvider client={client}>
       <LocaleBridge initial="en" />
@@ -465,20 +465,18 @@ it('localizes the onboarding language step and switches it in place', async () =
           client.setQueryData(settingsQueryKeys.app(), { settings: next })
         }
         onReaderSettingsChange={noop}
-        onSkip={noop}
         onBack={noop}
         onNext={noop}
-        onInstallProvider={noop}
         onFinish={noop}
       />
     </QueryClientProvider>,
   );
-  expect(screen.getByRole('heading', { name: 'Language and content' })).toBeVisible();
+  expect(screen.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
   const trigger = screen.getByRole('combobox', { name: 'App language' });
   await user.click(trigger);
   await user.click(await screen.findByRole('option', { name: 'Spanish' }));
-  expect(await screen.findByRole('heading', { name: 'Idioma y contenido' })).toBeVisible();
-  expect(screen.getByText('Permitir contenido explícito')).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Idiomas' })).toBeVisible();
+  expect(screen.getByText('Mostrar contenido para adultos')).toBeVisible();
 });
 
 it('renders the library surface from the Spanish catalog', async () => {

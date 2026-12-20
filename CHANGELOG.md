@@ -3,12 +3,111 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [SemVer](https://semver.org/). The desktop app's version is the `version` in
-`apps/desktop/package.json`, and a release tag must equal it (`v0.0.3`).
+`apps/desktop/package.json`, and a release tag must equal it (`v0.1.0`).
 
 ## [Unreleased]
 
 ### Added
 
+- web nightly channel: the `web-nightly` job in `.github/workflows/nightly.yml` deploys `main` HEAD to the separate Vercel project `mangaverse-web-nightly` (`https://mangaverse-web-nightly.vercel.app`) on the existing 04:17 UTC schedule or a manual `force` dispatch, using the pinned prebuilt Vercel CLI flow with a scoped `VERCEL_TOKEN`, green-CI gating and post-deploy probes; the nightly Vercel project (Production env values set) and GitHub variables are configured, the scoped `VERCEL_TOKEN` secret and first workflow runs remain owner-gated (see `docs/vercel-deploy.md`)
+- explicit production web release workflow `.github/workflows/web-release.yml`: release tags (`v*`, excluding `v*-nightly.*`) and manual `workflow_dispatch` promotion of a verified `main` commit deploy `mangaverse-web` through the same prebuilt Vercel flow, with ancestry and green-CI verification; `scripts/probe-vercel-web.sh` shares the post-deploy probe between both channels
+- gateway multi-origin CORS allowlist: `GATEWAY_ORIGIN` accepts a comma-separated list of exact http(s) origins, echoes only allowlisted request origins and fails closed on invalid entries; the Worker is deployed with both `https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app`
+- Discover rails on touch and desktop: horizontal snap rails replace clamped two-row grids, near-end prefetch loads the next provider page with four skeleton placeholders, failures keep loaded titles with Retry, and one-result sections render a single normal row with no phantom empty rows
+- MangaDex language and webtoon discovery: the Spanish selection covers Peninsular and Latin American Spanish, selected-language titles/descriptions are preferred, curated Spanish webtoon rails (`spanish-webtoons`, `spanish-webtoons-new`) require `es`, and desktop search/detail adds the `hasAvailableChapters` filter
+- onboarding completion syncs per account: a signed-in account's completion is a shareable `onboardingCompleted` field in its own `app_settings` record (`onboarding:<accountId>`), new tabs/browsers wait briefly for the sync pull and skip onboarding, guest completion transfers on first sign-in, account switches stay isolated, and offline failures fall back locally
+- content-blocker notice: a cosmetic bait/neutral-control probe detects selective hiding without network requests or CSP risk and shows a localized, accessible, dismissible notice explaining MangaVerse has no ads and how to disable/allowlist the blocker for the site; it stays out of landing, onboarding, reader and Electron
+
+### Changed
+
+- provider policy update (owner decision, 2026-12-20): anti-bot workarounds are allowed for personal use — browser-like request headers and a solve-once clearance step per declared domain on desktop, with failed clearance still surfacing as provider unavailable; recipe providers are now user-installable on web as GET-only direct fetches (never through the gateway), and distribution moves to public family recipe repos with static registry pages and one-click `mangaverse://install-extension` links carrying a publisher-key fingerprint
+- production web no longer auto-deploys from `main`: `vercel.json` sets `git.deploymentEnabled.main = false` (pull-request and branch previews still deploy), so production deploys only through `web-release.yml`; `scripts/check-vercel-config.mjs` and its tests guard the setting, the pinned prebuilt deploy steps, read-only permissions and the shared probe coverage
+- scroll-edge cast shadows are 24px on every viewport with a 4-stop eased falloff and 20% light / 40% dark neutral black tokens; the duplicate phone `--bar` reservation and media query are removed (the nav padding already clears the bar), so the phone bottom fade is 24px instead of 96px/130px with a safe-area inset, while `scroll-fade-y` list masks and onboarding `data-no-bottom-fade` stay unchanged
+- entry performance: shell barrel imports and lazy providers split out ~33% of the entry bundle (3.65 MB to 2.44 MB decoded), the 151 KB full display-font CSS chunk is no longer loaded, the sign-in skeleton matches the real gate metrics, and gateway auth cache misses collapse into one session verification per session
+- reader chrome: Split Plates' top row has 6px padding inside the top plate, pending and hidden-chrome round exits share the same 18px anchor, the custom background swatch previews the saved/selected color with the translated hint in the sheet, and Spanish reading-mode labels wrap instead of truncating
+- provider and settings localization: Discover section titles resolve by stable id, provider install previews localize capability/permission/limitation labels, `/advanced` index and owner Invites copy, theme preset names/descriptions and `(copia)` duplicate names, and the skip-to-content link are translated across all 11 catalogs
+
+### Fixed
+
+- mobile shell overflow: phone pages never leak scrolling to the window or show blank page area under the bottom nav (document height equals the viewport and `window.scrollY` stays 0 on settings, advanced, extensions and backup routes); tablet landscape rail nav scrolls internally with bottom utilities reachable; the command palette fits landscape phones with an internal 44px-row scroller; onboarding steps stay contained
+- mobile content overflow: manga chapter list, detail and Quick Look geometry stay within the 393px viewport, and Spanish diagnostics filter tabs sit in a horizontal scroll strip instead of overflowing the page
+- reader background color: the Custom swatch visibly reflects the chosen color, the reader sheet explains what Background color changes, and draft/commit/persist behavior is covered on desktop and phone
+- Settings → Sync signed-in layout: spacing between the status actions and the `Signed-in devices` heading is restored
+
+## [0.1.0] - 2026-12-19
+
+### Changed
+
+- redesign-options-2 owner choices: onboarding uses the Step-local masthead (no sticky header bar, texture band or duplicate step text; in-flow wordmark masthead, one body step label, required setup with no Skip action, sticky footer with a six-segment progress rule on its top edge and Back / Continue); Appearance is one panel of Light / Dark / System radio rows with live theme swatches, explanations and radio seals in onboarding and Settings → Theme Color mode; selected theme tiles use the Inner Seal (8% primary tint, inset 1.5px primary hairline, 22px check seal inside the preview) with zero box growth; and every app scroll-edge fade is a neutral black cast shadow in light and dark (40px, 34% light / 62% dark, reserving the phone bottom bar; onboarding keeps its no-bottom-fade sticky footer), while the app navigation surface stays as shipped
+- design QA follow-up pass on the reader and app surfaces: stage-neutral chapter error alert, torn-panel/halftone page failure with "Page N didn't load" and a reason, shared halftone placeholder art and consistent two-line series-over-chapter back pill, phone bottom-sheet / md+ 380px anchored chapter actions with tiles at every width and collapsible Diagnostics, and an end-of-chapter card with eyebrow, next-chapter title, 48×68 cover, page count, white "Read Ch. N" primary, outlined actions and caught-up seal; chrome divider, top plate inset/padding and 15px title per the book; library empty-state actions (Go to Discover with compass + Restore a backup) and 280/340/380 art, soft count/Offline badges and a 6px chip gap, divided phone More rows with a single-line theme value, default Pon pet on a startup root crash, inline settings switches with flat content-language choices, single 44px labelled Color mode control without a duplicate Dark mode switch, and shared 2:3 covers/placeholders/skeletons
+- design QA pass on the app shell and pages: the sidebar and tablet rail wear the theme edge and the tablet rail keeps expand and commands at the bottom; Settings shows the theme's display name and the Extensions provider row lays badges inline with the switch at the end; the offline chip and sidebar footer no longer duplicate each other; empty library reads "Your shelf is empty" with Go to Discover first; the 500/crash page offers Copy error details with a short ID, a chevron on Technical details, the seal wordmark and no sign-in bypass on hosted builds; the manga detail page loses the gap above the synopsis, shows chapter and source counts and uses a 2:3 cover; soft badges replace heavy bordered ones in the touched surfaces
+- design QA pass on the reader stage and shared controls — the quick settings sheet now uses separate stage tiles for scope, reading mode (18px icons) and layout, fixed 20/22/24px stage radii, a near-solid `rgb(16 16 18 / .94)` no-sheen fill, one 20px header/body/footer inset with a 44px close in the title row, reserved two-line scope help that never jumps, 14px section rhythm, 68px Fit tiles, 34px swatches with the custom colour inside the radio group, configured key-hint rows with 24px keycaps, and a full-width outlined More settings row; selected controls and swatches keep visible dark-offset focus rings and keyboard focus scrolls swatches into view; disabled Layout dims as one group and Strip gap is no longer labelled twice; reader sheets and chrome fade opacity only, reader tooltips and dialogs use a 1px white/10 hairline and fixed shadow, and plates keep a fixed 24px radius in every theme
+- `RadioCard` drops the floating radio circle for a selected tint/ring with a corner check badge (and stacks a horizontal icon+text child below 240px card width); `SegmentedControl` gains the stage tile tone without a trough or moving indicator; `NavRow` text starts left inside button rows
+- served web app is live on Vercel at https://mangaverse-web.vercel.app — dependency-complete Cloudflare-free output, sign-in broker and not-found Node functions, security headers/SPA rewrites, preview-only Vercel Authentication, and automatic Production deploys from `main`; root `"type": "module"` keeps the transpiled API functions runnable (guarded by `check-vercel-config`); the Cloudflare gateway Worker is deployed and `GATEWAY_URL` is set (signed-in MangaDex fetch verified); Cloudflare Pages remains documented as an alternative; custom domain and Resend sender remain later owner-gated steps
+- sources installed before signature checking existed start paused with clear Keep or reinstall choices, and revoked sources stop immediately while your downloaded chapters stay readable
+- chapter pages whose download links expire while reading now quietly get fresh links once, instead of failing to load
+- sync now matches reading progress by the chapter's stable release identity even when a source's raw chapter ID changes, carries provider language selections on the first upload, propagates deleted settings and uninstalled-source selections as ordered tombstones, and keeps each account's sync bookkeeping isolated on a shared device
+- on desktop, sources can now make the signed-in requests their pages actually need, with each source's cookies kept in its own sealed compartment; redirect chains carry each hop's cookies only to matching hosts and paths, refused POST redirects store nothing, and runaway chains fail with a typed cookie limit; the web version stays read-only by design
+- provider recipes and gateway source plans are now verified against publisher signatures before use, with key rotation, revocation and downgrade protection built in
+- backups now record each chapter's stable release and language plus your content-language choices, older backups still restore safely, and newer backups are refused cleanly by older versions instead of losing data
+- chapter lists and provider searches now honor your content-language choice everywhere, with a clear message when a source has none of your languages, and continuing a series stays in the same language
+- the gateway now enforces your reviewed source plans itself with shared per-account limits that hold across all servers, and turning a source off stops it everywhere immediately
+- chapters are now tracked by their stable release identity instead of chapter numbers, so reordering, retitling or a source renumbering no longer mixes up reading progress, and chapter languages are finally recorded and filterable
+- content languages are one choice — every language, or an ordered list — that each source can inherit or override, with a chapter list that filters by the language you actually chose; lists saved before this change keep their meaning
+- provider recipes now run in a background worker behind a strict checked interface, so a misbehaving source page load can no longer freeze or crash reading, and installed recipes are verified by the same fingerprint at install and at run time
+- when a sign-in expires mid-chapter you return to the same page after signing back in, a network hiccup no longer looks like being signed out, and signing out on one tab closes the reader on the others
+- backups preview in a fact list with a docked restore bar and inline retry on failure, onboarding shows step progress, and the sign-in page gets a single card with clearer field errors
+- on phones the reader controls sit in two rows at the thumb, quick settings and help use the dark reading surface in every theme, and pressing ? lists all keyboard shortcuts
+- search gets a sticky pill bar, filters in a phone sheet or wide-screen column, a proper language picker, removable summary chips for active filters, and one-stop keyboard navigation through results
+- the library leads with an Up next rail and an updates digest, category and status filters become chips, selecting titles summons a floating action bar, and the whole grid is one keyboard stop
+- extensions get a two-pane layout on wide screens, one Add source menu, and fuller install previews showing permissions, languages and checksums
+- settings get a two-pane layout on wide screens with live summaries, clearer rows, and retry buttons when something fails to load
+- Discover leads with a featured pick and horizontally scrolling shelves per provider, with one clear retry when everything fails to load
+- manga pages lead with the cover and a clear Continue button that stays within thumb reach, with chapters, about, sources and related in tabs
+- manga covers sit in themed frames with source, status and progress inside the card; long-press and hover menus give quick actions everywhere
+- page changes, navigation pills and loading placeholders now move with subtle, weighty motion that respects reduced-motion settings
+- page padding follows phone/tablet/desktop sizes consistently, and cover grids (with their loading placeholders) line up at every width
+- tablets get a compact icon rail instead of a squeezed sidebar, phones keep the bottom bar, and cover grids fit three across sooner
+- dialogs are consistently sized, phones get bottom-drawer dialogs, destructive confirmations can't be dismissed by tapping outside, and the bottom bar no longer covers dialogs
+- switches, radio cards, alerts and progress bars use the theme's borders and a contrast-safe fill; content-rating badges get their own caution colour; touch inputs are full 44px targets
+- sign-in credentials are stored sealed on desktop and behind a secure cookie on web instead of in the local database; library data and sync behavior unchanged
+- animations now share one timing scale with proper reduced-motion support in the app setting; grid reveals are quicker and capped
+- settings pages are about a tenth shorter, theme choices sit two abreast on phones with a clear current-theme label, and switch rows toggle from their label text
+- library list and compact rows no longer hide titles under their badges, long titles stay inside the row, and grid badges no longer overlap on phones; manga details show provider names and labelled source IDs instead of raw IDs
+- search results start higher on phones, fewer squeezed rows, and long queries no longer run off the edge; Discover sections use tighter spacing
+- sign-in fits the screen on phones (long addresses no longer overflow the dialog), and onboarding theme choices are two abreast
+- phone tab bar, More sheet and command palette surfaces now use the glass theme treatment with a clearer active tab
+- bulk selection checkbox now shows a partial-selection state, and library/migration checkboxes use the shared design-system control
+- the website now starts with sign-in; create an account invite to use the app on the web. Desktop is unchanged.
+- settings pages are tighter and cleaner, with simpler divided lists instead of stacked boxes.
+- first-load is dramatically faster on phones (under a second to the welcome screen) and page layout no longer shifts while loading.
+- mobile notices are now compact full-width banners with plain language and an Add to Home Screen button.
+- signing in to sync now uses a one-time code emailed to you instead of an invite-code password. Accounts remain invite-only.
+- a provider that cannot be reached is marked Unreachable until it answers again, and background failures toast once per provider with a Details view.
+- a provider that cannot be reached now explains why in plain words, with Retry and Copy details.
+- the settings, theme, migration, backup, storage, diagnostics, extensions and search surfaces now share the shipped liquid-glass tokens at 1440 and 390 in both themes: sheets dock flush with 24px glass corners, the search field is the approved pill, and skeleton, select and switch motion resolves to its end state under reduced motion.
+- the reader chrome now floats on inset rounded glass plates with neutral control hovers; the reading stage and gestures are unchanged.
+- the manga detail now glows with a blurred enlargement of its cover, lifts the cover on the liquid glass elevation, and uses a coral play action.
+- the library now floats its search and filters on a glass toolbar, uses pill search and layout controls, and shows coral reading progress and unread badges.
+- the app now uses the playful liquid glass foundation - coral primary actions, larger corners, pill buttons and a soft colour wash behind the shell.
+- Reader settings now show global, title and effective values, with a scoped quick panel,
+  compact mobile chrome and host-owned writes.
+- glass surfaces now have richer depth and edge light, especially the bottom bar and sheets.
+- Discover and Search are cleaner and faster to scan, with a simple sign-in prompt when you are signed out.
+- buttons and form fields use each theme's border, shadow and press feel; field borders now meet contrast guidance in every theme
+- cards and settings sections are tighter (16px instead of 24px) and carry each theme's border and shadow; badges read as stamps
+- dialogs, sheets, menus and toasts use each theme's border, shadow and texture; empty and error states gain screentone texture
+
+### Added
+
+- the reader chrome and settings sheet follow the Split Plates design — a top plate and a separate bottom plate with flat controls, a plain series/chapter title with metadata, a borderless Single/Double/Strip view toggle, no gradient, symmetric phone bars, and a rebuilt stage-toned settings sheet with scope first, Fit tiles, conditional Strip gap, Background swatches, sticky header/footer and a phone bottom sheet
+- the web landing and sign-in are rebuilt as Hero + Action Card — a top-aligned themed hero beside one action card, five illustrated covers in the hero, a focused invite-only email-code gate ("Email me a code" stays full-colour, a 44px email field with a mail icon, paste/Enter submit, invalid OTP and server error alerts, container-query OTP and recovery row), a cleaner upload preview with wrapping long-address copy, and container-based entry actions
+- Settings → Theme → Status pages: choose how error pages (404, 500, crash recovery, expired invite) are drawn — Sumi & the Theme Pets (default), the new Broken Koma manga-page art or the new Hanko-kun Seal — and how they move (Peek & Blink by default, Panel Slide or Stamp Impact), with a live preview; empty states and setup keep your theme pet, motion stays still with reduced motion, and both choices persist, back up and sync
+- Settings → Theme now has a Light / Dark / System color mode and a theme pet picker (Follow theme, or pin Pon, Sumi, Kiri, Onimaru, Momo, Kon or Kiko) with live previews; both persist across reloads and are included in backups and sync, and Settings → App content languages use the same All / Only language picker as setup
+- status and empty pages now use full theme-pet illustrations with gentle Peek & Blink motion; offline is a quiet indicator with in-context messages instead of a blocking page; Discover loading skeletons follow the real responsive grid (2/3/6 columns) with no layout jump
+- the manga detail page now follows the Canvas Hero + Sticky Cover design — hero on the canvas with page-level Back, a theme-edged cover (placeholder when missing) and frosted-only halo, actions beside the title on tablet and under the cover in a sticky desktop column, line section tabs whose glass surface appears only while stuck, a one-row chapter toolbar without the duplicate heading, and a matching loading skeleton
+- the first-run setup is rebuilt as the Focused Flow wizard — chromeless layout with a floating action bar, the seven real themed appearance tiles with Light/Dark/System, reading defaults, a real multi-select content-language picker, inline desktop source setup, theme pets on Welcome and Ready, and no onboarding replay (finished setups go straight to the library)
+- the app navigation now follows the theme-driven Ink Spine design — textured theme rails, a raised active tab with the theme edge, primary seal and 5px spine, a Jump to… command field, a 7-theme menu with appearance control, Ctrl/⌘\ collapse, and a restyled phone bar and More sheet with overflow-safe theme labels
+- each of the seven themes now brings its own self-hosted display typeface and its own pet mascot (Pon, Sumi, Kiri, Onimaru, Momo, Kon, Kiko), with shared redesign primitives and smoother popups; the theme model supports following the system appearance and choosing a pet (controls arrive with the redesigned screens)
 - migration continuity wizard: choose source and target, select titles, review a preflight (offline downloads stay on the old source, last-read comparison where a target chapter exists, and what will change), then verify the local library after applying and undo from the result or history; the bulk Migrate… entry and Choose another source hand-off keep working and progress is reflected in the URL
 - smart shelves: save a Library filter as a live rule-based shelf (title text, categories, status, favorites, providers, unread chapters and reading progress; all/any rules and exclusions), apply it from Library chips over the whole live library with URL state and Clear shelf, edit rules from Settings → Smart shelves with a live match preview, and round-trip versioned predicates in v5 backups while staying local-only
 - a failing source now lists the library titles it affects, with a Choose another source action from the source detail, update digest and Updates inbox
@@ -76,65 +175,16 @@ All notable changes to this project are documented here. The format follows
   Releases and hands the update to a staged copy of the bundled installer after the app quits.
 - invite sign-in management for the owner (list, invite, resend, disable, remove).
 
-### Changed
-
-- provider policy update (owner decision, 2026-12-20): anti-bot workarounds are allowed for personal use — browser-like request headers and a solve-once clearance step per declared domain on desktop, with failed clearance still surfacing as provider unavailable; recipe providers are now user-installable on web as GET-only direct fetches (never through the gateway), distribution moves to public family recipe repos with static registry pages and one-click `mangaverse://install-extension` links carrying a publisher-key fingerprint
-- sources installed before signature checking existed start paused with clear Keep or reinstall choices, and revoked sources stop immediately while your downloaded chapters stay readable
-- chapter pages whose download links expire while reading now quietly get fresh links once, instead of failing to load
-- sync now matches reading progress by the chapter's stable release identity even when a source's raw chapter ID changes, carries provider language selections on the first upload, propagates deleted settings and uninstalled-source selections as ordered tombstones, and keeps each account's sync bookkeeping isolated on a shared device
-- on desktop, sources can now make the signed-in requests their pages actually need, with each source's cookies kept in its own sealed compartment; redirect chains carry each hop's cookies only to matching hosts and paths, refused POST redirects store nothing, and runaway chains fail with a typed cookie limit; the web version stays read-only by design
-- provider recipes and gateway source plans are now verified against publisher signatures before use, with key rotation, revocation and downgrade protection built in
-- backups now record each chapter's stable release and language plus your content-language choices, older backups still restore safely, and newer backups are refused cleanly by older versions instead of losing data
-- chapter lists and provider searches now honor your content-language choice everywhere, with a clear message when a source has none of your languages, and continuing a series stays in the same language
-- the gateway now enforces your reviewed source plans itself with shared per-account limits that hold across all servers, and turning a source off stops it everywhere immediately
-- chapters are now tracked by their stable release identity instead of chapter numbers, so reordering, retitling or a source renumbering no longer mixes up reading progress, and chapter languages are finally recorded and filterable
-- content languages are one choice — every language, or an ordered list — that each source can inherit or override, with a chapter list that filters by the language you actually chose; lists saved before this change keep their meaning
-- provider recipes now run in a background worker behind a strict checked interface, so a misbehaving source page load can no longer freeze or crash reading, and installed recipes are verified by the same fingerprint at install and at run time
-- when a sign-in expires mid-chapter you return to the same page after signing back in, a network hiccup no longer looks like being signed out, and signing out on one tab closes the reader on the others
-- backups preview in a fact list with a docked restore bar and inline retry on failure, onboarding shows step progress, and the sign-in page gets a single card with clearer field errors
-- on phones the reader controls sit in two rows at the thumb, quick settings and help use the dark reading surface in every theme, and pressing ? lists all keyboard shortcuts
-- search gets a sticky pill bar, filters in a phone sheet or wide-screen column, a proper language picker, removable summary chips for active filters, and one-stop keyboard navigation through results
-- the library leads with an Up next rail and an updates digest, category and status filters become chips, selecting titles summons a floating action bar, and the whole grid is one keyboard stop
-- extensions get a two-pane layout on wide screens, one Add source menu, and fuller install previews showing permissions, languages and checksums
-- settings get a two-pane layout on wide screens with live summaries, clearer rows, and retry buttons when something fails to load
-- Discover leads with a featured pick and horizontally scrolling shelves per provider, with one clear retry when everything fails to load
-- manga pages lead with the cover and a clear Continue button that stays within thumb reach, with chapters, about, sources and related in tabs
-- manga covers sit in themed frames with source, status and progress inside the card; long-press and hover menus give quick actions everywhere
-- page changes, navigation pills and loading placeholders now move with subtle, weighty motion that respects reduced-motion settings
-- page padding follows phone/tablet/desktop sizes consistently, and cover grids (with their loading placeholders) line up at every width
-- tablets get a compact icon rail instead of a squeezed sidebar, phones keep the bottom bar, and cover grids fit three across sooner
-- dialogs are consistently sized, phones get bottom-drawer dialogs, destructive confirmations can't be dismissed by tapping outside, and the bottom bar no longer covers dialogs
-- switches, radio cards, alerts and progress bars use the theme's borders and a contrast-safe fill; content-rating badges get their own caution colour; touch inputs are full 44px targets
-- sign-in credentials are stored sealed on desktop and behind a secure cookie on web instead of in the local database; library data and sync behavior unchanged
-- animations now share one timing scale with proper reduced-motion support in the app setting; grid reveals are quicker and capped
-- settings pages are about a tenth shorter, theme choices sit two abreast on phones with a clear current-theme label, and switch rows toggle from their label text
-- library list and compact rows no longer hide titles under their badges, long titles stay inside the row, and grid badges no longer overlap on phones; manga details show provider names and labelled source IDs instead of raw IDs
-- search results start higher on phones, fewer squeezed rows, and long queries no longer run off the edge; Discover sections use tighter spacing
-- sign-in fits the screen on phones (long addresses no longer overflow the dialog), and onboarding theme choices are two abreast
-- phone tab bar, More sheet and command palette surfaces now use the glass theme treatment with a clearer active tab
-- bulk selection checkbox now shows a partial-selection state, and library/migration checkboxes use the shared design-system control
-- the website now starts with sign-in; create an account invite to use the app on the web. Desktop is unchanged.
-- settings pages are tighter and cleaner, with simpler divided lists instead of stacked boxes.
-- first-load is dramatically faster on phones (under a second to the welcome screen) and page layout no longer shifts while loading.
-- mobile notices are now compact full-width banners with plain language and an Add to Home Screen button.
-- signing in to sync now uses a one-time code emailed to you instead of an invite-code password. Accounts remain invite-only.
-- a provider that cannot be reached is marked Unreachable until it answers again, and background failures toast once per provider with a Details view.
-- a provider that cannot be reached now explains why in plain words, with Retry and Copy details.
-- the settings, theme, migration, backup, storage, diagnostics, extensions and search surfaces now share the shipped liquid-glass tokens at 1440 and 390 in both themes: sheets dock flush with 24px glass corners, the search field is the approved pill, and skeleton, select and switch motion resolves to its end state under reduced motion.
-- the reader chrome now floats on inset rounded glass plates with neutral control hovers; the reading stage and gestures are unchanged.
-- the manga detail now glows with a blurred enlargement of its cover, lifts the cover on the liquid glass elevation, and uses a coral play action.
-- the library now floats its search and filters on a glass toolbar, uses pill search and layout controls, and shows coral reading progress and unread badges.
-- the app now uses the playful liquid glass foundation - coral primary actions, larger corners, pill buttons and a soft colour wash behind the shell.
-- Reader settings now show global, title and effective values, with a scoped quick panel,
-  compact mobile chrome and host-owned writes.
-- glass surfaces now have richer depth and edge light, especially the bottom bar and sheets.
-- Discover and Search are cleaner and faster to scan, with a simple sign-in prompt when you are signed out.
-- buttons and form fields use each theme's border, shadow and press feel; field borders now meet contrast guidance in every theme
-- cards and settings sections are tighter (16px instead of 24px) and carry each theme's border and shadow; badges read as stamps
-- dialogs, sheets, menus and toasts use each theme's border, shadow and texture; empty and error states gain screentone texture
-
 ### Fixed
 
+- the web shell opts out of browser auto-translation (`notranslate`) so Google Translate DOM rewrites can no longer crash a React update with `NotFoundError` (`removeChild`) during sign-in
+- requesting another sign-in code inside Supabase's 60-second per-address cooldown now says to wait a moment instead of claiming the hourly email limit; the hourly project limit stays separate
+- Setup now shows compact theme previews, illustrated reading choices including Auto, a keep-screen-awake switch, native and localized language names with a match-count header and a tap-zone guide. Sign-in offers a retry when the service fails and marks rejected codes clearly. Landing and Discover reserve space while fonts and previews load, and the first frame applies the saved theme's display face and edge width so nothing shifts through hydration.
+- display-font swaps, the manga detail's late source line and its cover morph no longer move the page: the saved theme's display face now starts loading when the app boots and is preloaded from the head (local files only, also in the desktop app), the source line keeps its height until its name arrives, and the cover morph stays in flow, so slow devices see no layout shift
+- on a phone the manga detail heading now comes first in reading order, ahead of the cover and actions, with the same visual layout
+- the reader's transient status message now clears itself after a few seconds and on chapter change, staying above the phone chrome instead of covering the page forever
+- clicking the current page in the navigation (for example Discover again) no longer crashes to the error page on the static served-web or desktop build; root recovery pages reload cleanly and stale root routing hints fall back to first-visit defaults
+- Discover loading rows show as many placeholder cards as the loaded preview and expanded page will hold (6 per section rail, 24 per full grid), avoiding a layout jump when titles appear
 - the reader ignores keys while composing text, Cmd/Ctrl+B no longer fires in text fields or open dialogs, and the shortcut recorder ignores bare modifier presses and lets Tab move focus
 - screen readers now announce search results, list updates, save status and loading states in your chosen language
 - uninstalling the built-in source now sticks — restarting the app no longer brings it back

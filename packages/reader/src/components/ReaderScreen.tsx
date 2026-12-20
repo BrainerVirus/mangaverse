@@ -9,7 +9,9 @@ import {
 } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import { EmptyState, ErrorState, GlassSurface, useStateReducer } from '@app/design-system';
+import { TriangleAlert } from 'lucide-react';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
+import { READER_STAGE_FILLED_BUTTON_CLASS } from '../ui/stage-button.js';
 import { useReducedMotion } from '@app/design-system/motion';
 import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
@@ -55,6 +57,7 @@ import {
 } from '../reader-timing.js';
 import { useReaderProgress } from './use-reader-progress.js';
 import { useReaderSession } from './use-reader-session.js';
+import { useReaderStatus, type ReaderStatusShowOptions } from './use-reader-status.js';
 import { useReaderViewport } from './use-reader-viewport.js';
 import { useReaderZoom } from './use-reader-zoom.js';
 import { useScreenWakeLock } from './use-screen-wake-lock.js';
@@ -183,16 +186,16 @@ async function runReaderAction(
   action: (() => void | Promise<void>) | undefined,
   success: string,
   failure: string,
-  setStatus: (message: string) => void,
+  showStatus: (message: string, options?: ReaderStatusShowOptions) => void,
   onSuccess?: () => void,
 ): Promise<void> {
   if (action === undefined) return;
   try {
     await action();
     onSuccess?.();
-    setStatus(success);
+    showStatus(success);
   } catch {
-    setStatus(failure);
+    showStatus(failure, { tone: 'error' });
   }
 }
 function readerGateView({
@@ -260,10 +263,10 @@ function readerGateView({
           onClose={onClose}
           labels={labels}
         >
-          <ErrorState
+          <ReaderChapterErrorAlert
             title={labels.errorLoadTitle}
             message={labels.errorHydrationMessage}
-            labels={{ retry: labels.retry }}
+            retryLabel={labels.retry}
             {...retryProps(onRetry)}
           />
         </ReaderHydrationErrorStage>
@@ -424,7 +427,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
       <>
         {/* The stages with a header row carry Close in it; the others float it below the title bar. */}
         {onClose && !GATES_WITH_HEADER.has(shownGate) ? (
-          <div data-testid="reader-exit" className="below-title-bar fixed left-4 z-50 mt-3">
+          <div data-testid="reader-exit" className="below-title-bar fixed left-4 z-50 mt-3 pt-1.5">
             <ReaderBackPill variant="round" onClick={onClose} labels={copy} />
           </div>
         ) : null}
@@ -514,7 +517,14 @@ function ReaderReadyView({
     (_current, next) => next,
     false,
   );
-  const [status, setStatus] = useState<string | null>(null);
+  const { status, show: showStatus, clear: clearStatus } = useReaderStatus();
+  // Status belongs to the chapter that raised it: a new chapter starts clean.
+  const chapterIdRef = useRef(data.chapter.id);
+  useLayoutEffect(() => {
+    if (chapterIdRef.current === data.chapter.id) return;
+    chapterIdRef.current = data.chapter.id;
+    clearStatus();
+  }, [data.chapter.id, clearStatus]);
   const modalOpen = settingsOpen || chapterEndOpen || chapterActionsOpen || shortcutsOpen;
   // From the settings sheet the help opens after the sheet closes: the sheet
   // popup lives in the top layer, so a stacked dialog would paint under it.
@@ -612,7 +622,7 @@ function ReaderReadyView({
       readerState,
       onChangeSettings,
       onResetTitleSettings,
-      setStatus,
+      showStatus,
       pagedDirectionRtl: copy.pagedDirectionRtl,
       pagedDirectionLtr: copy.pagedDirectionLtr,
       layoutStartsPaged: copy.layoutStartsPaged,
@@ -624,7 +634,7 @@ function ReaderReadyView({
         onMarkRead === undefined ? undefined : () => onMarkRead(completed),
         completed ? copy.markedRead : copy.markedUnread,
         copy.updateReadStateFailed,
-        setStatus,
+        showStatus,
         progress.cancelPendingCheckpoint,
       ),
     [
@@ -633,6 +643,7 @@ function ReaderReadyView({
       copy.updateReadStateFailed,
       onMarkRead,
       progress.cancelPendingCheckpoint,
+      showStatus,
     ],
   );
   const handleMarkPreviousRead = useCallback(
@@ -641,7 +652,7 @@ function ReaderReadyView({
         onMarkPreviousRead,
         copy.previousMarkedRead,
         copy.updateReadStateFailed,
-        setStatus,
+        showStatus,
         progress.cancelPendingCheckpoint,
       ),
     [
@@ -649,6 +660,7 @@ function ReaderReadyView({
       copy.updateReadStateFailed,
       onMarkPreviousRead,
       progress.cancelPendingCheckpoint,
+      showStatus,
     ],
   );
 
@@ -696,6 +708,7 @@ function ReaderReadyView({
         chapterTitle={data.chapter.title}
         seriesTitle={data.seriesTitle}
         sourceName={data.sourceName}
+        offline={isOffline && offlineNote === null}
         currentPage={readerState.activePageIndex + 1}
         totalPages={data.chapter.pageCount}
         visible={resolveChromeVisible(settings, chromeVisible)}
@@ -737,6 +750,7 @@ function ReaderReadyView({
         onChapterActionsOpenChange={setChapterActionsOpen}
         onNextChapter={onNextChapter}
         onPreviousChapter={onPreviousChapter}
+        nextChapter={data.nextChapter}
         onMarkRead={onMarkRead === undefined ? undefined : handleMarkRead}
         onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
         labels={copy}
@@ -790,7 +804,7 @@ function useReaderSettingsChange({
   readerState,
   onChangeSettings,
   onResetTitleSettings,
-  setStatus,
+  showStatus,
   pagedDirectionRtl,
   pagedDirectionLtr,
   layoutStartsPaged,
@@ -800,7 +814,7 @@ function useReaderSettingsChange({
   readonly readerState: ReaderState;
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
   readonly onResetTitleSettings: (() => void) | undefined;
-  readonly setStatus: (message: string) => void;
+  readonly showStatus: (message: string, options?: ReaderStatusShowOptions) => void;
   readonly pagedDirectionRtl: string;
   readonly pagedDirectionLtr: string;
   readonly layoutStartsPaged: (direction: string) => string;
@@ -836,7 +850,7 @@ function useReaderSettingsChange({
       onChangeSettings(next, scope);
       if (leavesStrip && (next.readingMode === 'rtl' || next.readingMode === 'ltr')) {
         const direction = next.readingMode === 'rtl' ? pagedDirectionRtl : pagedDirectionLtr;
-        setStatus(layoutStartsPaged(direction));
+        showStatus(layoutStartsPaged(direction));
       }
     },
     [
@@ -846,15 +860,15 @@ function useReaderSettingsChange({
       onChangeSettings,
       pagedDirectionLtr,
       pagedDirectionRtl,
-      setStatus,
+      showStatus,
       shownMode,
     ],
   );
   const handleResetTitleSettings = useCallback(() => {
     if (!onResetTitleSettings) return;
     onResetTitleSettings();
-    setStatus(resetTitleSettingsStatus);
-  }, [onResetTitleSettings, resetTitleSettingsStatus, setStatus]);
+    showStatus(resetTitleSettingsStatus);
+  }, [onResetTitleSettings, resetTitleSettingsStatus, showStatus]);
   const handleModeChange = useCallback(
     (mode: 'single' | 'double' | 'scroll' | 'webtoon') =>
       handleChangeSettings(readingModeChangePatch(mode), 'title'),
@@ -959,6 +973,42 @@ function ReaderHydrationErrorStage({
       />
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-12">
         {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A chapter-level failure on the stage (§7.6): the stage's own dark panel, never the app theme.
+ * The warning glyph aligns with the first title line; Retry is the white stage primary.
+ */
+function ReaderChapterErrorAlert({
+  title,
+  message,
+  retryLabel,
+  onRetry,
+}: {
+  readonly title: string;
+  readonly message: string;
+  readonly retryLabel: string;
+  readonly onRetry?: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      className="dark flex w-full max-w-sm items-start gap-3 rounded-control border border-stage-foreground/10 bg-black px-5 py-4 text-start text-stage-foreground"
+    >
+      <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-stage-foreground" />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <p className="type-stage-chrome-title text-stage-foreground">{title}</p>
+        <p className="type-meta text-stage-muted-foreground">{message}</p>
+        {onRetry === undefined ? null : (
+          <div className="mt-3">
+            <button type="button" className={READER_STAGE_FILLED_BUTTON_CLASS} onClick={onRetry}>
+              {retryLabel}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

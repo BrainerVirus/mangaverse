@@ -1,12 +1,10 @@
 import type { ReactNode } from 'react';
 import { withLabelDefaults } from '../ui/label-defaults.js';
 import {
-  Button,
   Dialog,
   DialogBody,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   Kbd,
@@ -18,13 +16,14 @@ import {
   type KeyboardShortcutAction,
 } from '@app/shared';
 
-/** A stage button face for the reader dialogs (§7.6): ghost ink on stage glass. */
-const STAGE_DIALOG_BUTTON =
-  'text-stage-foreground hover:bg-glass-plate hover:text-stage-foreground';
-
 interface ShortcutRow {
   readonly label: string;
   readonly hint: ReactNode;
+}
+
+/** Multi-letter keys read as words (Home, End), matching `Esc`; symbols and single keys stay. */
+function keycap(text: string): string {
+  return text.replace(/\b[A-Z]{2,}\b/g, (word) => word.charAt(0) + word.slice(1).toLowerCase());
 }
 
 function configuredHint(
@@ -33,7 +32,7 @@ function configuredHint(
 ): ReactNode {
   const shortcut = shortcuts.find((candidate) => candidate.action === action);
   if (shortcut === undefined) return null;
-  return <Kbd tone="stage">{formatKeyboardShortcut(shortcut)}</Kbd>;
+  return <Kbd tone="stage">{keycap(formatKeyboardShortcut(shortcut))}</Kbd>;
 }
 
 function ShortcutGroup({
@@ -45,7 +44,9 @@ function ShortcutGroup({
 }) {
   return (
     <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="type-label text-stage-muted-foreground">{title}</h3>
+      <h3 className="type-label font-bold tracking-wider text-stage-muted-foreground uppercase">
+        {title}
+      </h3>
       <ul className="flex flex-col gap-1.5">
         {rows.map((row) => (
           <li key={row.label} className="flex items-center justify-between gap-4">
@@ -130,15 +131,6 @@ export function ReaderShortcutsDialog({
             rows={[row('nextChapter'), row('prevChapter')]}
           />
         </DialogBody>
-        <DialogFooter>
-          <Button
-            variant="ghost"
-            className={STAGE_DIALOG_BUTTON}
-            onClick={() => onOpenChange(false)}
-          >
-            {copy.close}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

@@ -10,6 +10,7 @@ import type { ProviderContract } from '@app/extensions-sdk';
 import type * as LibraryModule from '@/features/library';
 import type * as SettingsModule from '@/features/settings';
 import type { ExtensionInstallMetadata } from '@app/shared';
+import { activateLocale } from '@/i18n/runtime';
 import type { ProviderAppBinding } from '../../lib/provider-registry.js';
 
 const mocks = vi.hoisted(() => ({
@@ -135,11 +136,12 @@ describe('/discover route provider feed', () => {
     });
   }
 
-  afterEach(() => {
+  afterEach(async () => {
     act(() => {
       root.unmount();
     });
     container.remove();
+    await activateLocale('en');
   });
 
   it('Given one throwing provider, When discover loads, Then the healthy sections render without an error', async () => {
@@ -157,6 +159,23 @@ describe('/discover route provider feed', () => {
     expect(container.querySelectorAll('[role="tab"]')).toHaveLength(1);
     expect(container.textContent).not.toContain('Could not load discover feed');
     expect(container.textContent).not.toContain('Browse providers');
+  });
+
+  it('Given Spanish, When discover loads, Then section titles are localized while section ids stay stable', async () => {
+    await activateLocale('es');
+    renderRoute();
+
+    // Headings render before the preview queries settle: wait for both rails so the
+    // loaded-section assertions never race the provider calls on slower CI runners.
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-testid="discover-section-latest"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="discover-section-popular"]')).not.toBeNull();
+    });
+
+    expect(container.querySelector('#discover-section-latest')?.textContent).toBe('Recientes');
+    expect(container.querySelector('#discover-section-popular')?.textContent).toBe('Populares');
+    expect(container.querySelector('[data-testid="discover-section-latest"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="discover-section-popular"]')).not.toBeNull();
   });
 
   it('Given a provider declares only one section capability, Then undeclared sections are absent', async () => {

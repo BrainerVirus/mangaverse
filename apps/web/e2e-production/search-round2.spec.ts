@@ -161,7 +161,8 @@ async function finishOnboarding(page: Page): Promise<void> {
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await clickContinue(page);
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 
@@ -206,7 +207,7 @@ function sampleFrames(): void {
       `failure=${hasText('Provider search unavailable')}`,
       `signIn=${hasText('Sign in to browse providers') || hasText('Your session ended')}`,
       `pending=${hasText('Searching providers…')}`,
-      `noResults=${hasText('No results found')}`,
+      `noResults=${hasText('No matches for')}`,
       `prompt=${hasText('Search your manga')}`,
       `recent=${has('section[aria-label="Recent searches"]')}`,
       `results=${grid !== null}`,
@@ -362,7 +363,9 @@ for (const engine of ENGINES) {
         await expect
           .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
           .toBe('/discover');
-        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+        ).toBeVisible({
           timeout: 20_000,
         });
         await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });

@@ -670,6 +670,8 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   upsertAppSettings: z.tuple([object]),
   getAppSetting: z.tuple([text]),
   upsertAppSetting: z.tuple([text, z.unknown()]),
+  getOnboardingCompleted: z.tuple([]),
+  markOnboardingCompleted: z.tuple([count.optional()]),
   deleteAppSetting: z.tuple([text]),
   getProviderSettingsRecord: z.tuple([text]),
   upsertProviderSettingsRecord: z.tuple([

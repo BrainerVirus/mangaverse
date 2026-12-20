@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useRouterState } from '@tanstack/react-router';
-import { Menu } from 'lucide-react';
+import { ChevronUp, Menu } from 'lucide-react';
 import {
   Sheet,
   SheetHeader,
@@ -17,6 +17,8 @@ import { isNavActive, mobileMoreItems, mobileTabs } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
 import { navItemLabel } from './release-badge.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
+import { ThemeMenu, ThemeSwatch, useThemeSummary } from './ThemeMenu.js';
+// SheetNavLinks renders both the theme row (leading) and the destination rows.
 import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
 
@@ -24,7 +26,7 @@ import { useSheetNavigation } from './use-sheet-navigation.js';
  * One tab cell: a 56px column whose icon pill and 12px label fit the bar's
  * `h-14` row (DESIGN.md §4 keeps text on glass at 12px or more). The focus
  * ring is inset so the bar's edges never clip it. `relative` keeps the cell
- * (its icon and focus ring) above the gliding pill behind it.
+ * (its icon and focus ring) above the gliding seal behind it.
  */
 const TAB_CLASS =
   'relative flex min-w-0 flex-1 basis-0 flex-col items-center justify-center gap-0.5 rounded-control px-1 py-1 type-meta transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
@@ -45,10 +47,11 @@ function LocalizedMobileBottomNav() {
   const { t, i18n } = useLingui();
   const [sheetOpen, setSheetOpen] = useState(false);
   const releaseCount = useUnseenReleaseCount();
+  const { themeName, modeLabel, themeLabel } = useThemeSummary();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
     useSheetNavigation(setSheetOpen, 'mobile-nav.more-sheet');
-  // One pill glides between the tabs (m3); pages in the More sheet have no current tab.
+  // One seal glides between the tabs (m3); pages in the More sheet have no current tab.
   const activeIndex = mobileTabs.findIndex((item) => isNavActive(currentPath, item));
   const { containerRef, indicatorRef, bindItem } = usePillGlide<HTMLDivElement>(activeIndex);
 
@@ -58,19 +61,64 @@ function LocalizedMobileBottomNav() {
         <SheetContent side="bottom">
           <SheetHeader>
             <SheetTitle>{t({ id: 'library.more', message: 'More' })}</SheetTitle>
-            <SheetDescription>
+            <SheetDescription className="sr-only">
               {t({
                 id: 'nav.more.description',
                 message: 'Navigate to secondary MangaVerse tools.',
               })}
             </SheetDescription>
           </SheetHeader>
-          {/* The sheet's panel already spaces its children 16px apart; a wrapper
-              margin on top of that doubled the gap under the header. */}
+          {/* The sheet's rows share one inset and one hairline rhythm; the theme row is the
+              first row, with its single-line right-hand value, and the destinations follow. */}
           <SheetNavLinks
+            divided
             items={mobileMoreItems}
             currentPath={currentPath}
             onNavigate={closeThenNavigate}
+            leading={
+              <ThemeMenu
+                side="top"
+                align="end"
+                trigger={
+                  <button
+                    type="button"
+                    aria-label={themeLabel}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-start type-label text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="grid size-8 shrink-0 place-items-center rounded-control text-muted-foreground"
+                    >
+                      <ThemeSwatch live />
+                    </span>
+                    <span className="shrink-0 font-semibold">
+                      {t({ id: 'settings.nav.theme', message: 'Theme' })}
+                    </span>
+                    <span className="ms-auto flex min-w-0 flex-1 items-center justify-end gap-1 text-muted-foreground">
+                      <span
+                        title={themeName}
+                        className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap type-meta"
+                      >
+                        {themeName}
+                      </span>
+                      <span aria-hidden="true" className="shrink-0 type-meta">
+                        ·
+                      </span>
+                      <span
+                        title={modeLabel}
+                        className="shrink-0 overflow-hidden text-ellipsis whitespace-nowrap type-meta"
+                      >
+                        {modeLabel}
+                      </span>
+                    </span>
+                    <ChevronUp
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground"
+                    />
+                  </button>
+                }
+              />
+            }
           />
         </SheetContent>
       </Sheet>
@@ -97,13 +145,13 @@ function LocalizedMobileBottomNav() {
         >
           {/* Equal-width tabs: five `flex-1 basis-0` items share the bar, so the
               longest label truncates instead of pushing the row past 320px. The
-              single pill behind the cells glides to the current tab (m3). */}
+              single primary seal behind the cells glides to the current tab (m3). */}
           <div ref={containerRef} className="safe-area-x relative flex h-14 items-stretch">
             <span
               aria-hidden="true"
               data-tab-indicator=""
               ref={indicatorRef}
-              className="pointer-events-none absolute top-0 left-0 rounded-badge edge bg-accent"
+              className="pointer-events-none absolute top-0 left-0 rounded-badge edge bg-primary shadow-sm"
             />
             {mobileTabs.map((item, index) => {
               const { to, icon: Icon } = item;
@@ -124,19 +172,18 @@ function LocalizedMobileBottomNav() {
                     isActive ? 'font-semibold text-foreground' : 'text-glass-muted-foreground',
                   )}
                 >
-                  {/* The active tab is marked by shape, not only ink: the gliding pill
+                  {/* The active tab is marked by shape, not only ink: the gliding seal
                       behind the cells carries the theme's `--edge` outline around the
-                      icon. The edge token holds 3:1 against the theme's surfaces, where
-                      the `--accent` fill alone would not (DESIGN.md §2.6). This box is
-                      only the measure target and the icon's ink; the fill lives on the
-                      pill. */}
+                      icon. The fill is the primary stamp and its icon is on-primary ink,
+                      which clears 4.5:1 in every theme. This box is only the measure
+                      target and the icon's ink; the fill lives on the seal. */}
                   <span
                     aria-hidden="true"
                     ref={bindItem(index)}
                     className={cn(
                       TAB_INDICATOR_CLASS,
                       'relative',
-                      isActive && 'text-accent-foreground',
+                      isActive && 'text-primary-foreground',
                     )}
                   >
                     <Icon className="size-5" />

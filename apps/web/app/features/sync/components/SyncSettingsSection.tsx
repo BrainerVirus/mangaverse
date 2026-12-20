@@ -4,27 +4,18 @@ import { useLingui } from '@lingui/react/macro';
 import { i18n } from '@/i18n/runtime';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { Button, SettingsSection, useStateReducer } from '@app/design-system';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import {
-  cancelSignIn,
-  completeSignIn,
   deleteMySyncData,
   removeLocalSyncData,
-  requestSignInCode,
   runSyncNow,
   signOut,
-  startSignIn,
   uploadAfterGenerationStop,
-  type PendingSignIn,
-  type RequestCodeResult,
-  type SignInChoice,
-  type StartSignInResult,
   type SyncRunOutcome,
 } from '../actions.js';
-import { readSyncConfig } from '../config.js';
 import { syncQueryKeys } from '../query-keys.js';
-import { EMPTY_SYNC_OVERVIEW, loadSyncOverview } from '../status.js';
+import { useSignInFlow } from '../useSignInFlow.js';
 import { SignInForm } from './SignInForm.js';
 import { SyncDevicesPanel } from './SyncDevicesPanel.js';
 import { SyncDeleteDialog, SyncRemoveDialog } from './SyncConfirmDialogs.js';
@@ -50,10 +41,16 @@ interface SyncFrameProps {
 function SyncFrame({ surface, children }: SyncFrameProps) {
   const { t } = useLingui();
   const title = t({ id: 'sync.title', message: `Sync` });
+  // DESIGN.md §4 stacks: the status and signed-in devices panels are separate blocks, so
+  // they need the shared 16px stack gap; without it the devices heading sits flush on the
+  // status button row in the settings card and on the plain landing surface.
+  const body = (
+    <div className="flex flex-col gap-4" data-slot="sync-body">
+      {children}
+    </div>
+  );
 
-  if (surface === 'plain') {
-    return <div className="flex flex-col gap-3">{children}</div>;
-  }
+  if (surface === 'plain') return body;
   return (
     <SettingsSection
       title={title}
@@ -62,22 +59,12 @@ function SyncFrame({ surface, children }: SyncFrameProps) {
         message: `Optional. Copy library metadata and reading progress between devices.`,
       })}
     >
-      {children}
+      {body}
     </SettingsSection>
   );
 }
 
 type ConfirmAction = 'delete' | 'remove';
-
-/** The first sign-in step that failed, as the one line the form shows under its fields. */
-function signInErrorMessage(
-  request: RequestCodeResult | undefined,
-  start: StartSignInResult | undefined,
-): string | null {
-  if (request?.kind === 'error') return request.message;
-  if (start?.kind === 'error') return start.message;
-  return null;
-}
 
 function syncMessage(outcome: SyncRunOutcome | undefined): string | null {
   if (outcome === undefined) return null;
@@ -178,52 +165,28 @@ export function SyncSettingsSection(props: SyncSettingsSectionProps) {
 function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSettingsSectionProps) {
   const { t } = useLingui();
 
-  const config = readSyncConfig();
   const queryClient = useQueryClient();
   const [confirm, dispatchConfirm] = useStateReducer(
     (_previous: ConfirmAction | null, next: ConfirmAction | null) => next,
     null as ConfirmAction | null,
   );
-  // Stays true while the code step is open, including across a failed resend.
-  const [codeSent, setCodeSent] = useStateReducer(
-    (_previous: boolean, next: boolean) => next,
-    false,
-  );
-
-  const overviewQuery = useQuery({
-    queryKey: syncQueryKeys.overview(),
-    queryFn: () => loadSyncOverview(db, config !== null),
-    enabled: dbReady && db !== null,
-  });
-  const overview = overviewQuery.data ?? EMPTY_SYNC_OVERVIEW;
-
+  const flow = useSignInFlow(db, dbReady);
+  const {
+    config,
+    overviewQuery,
+    overview,
+    codeSent,
+    pending,
+    error,
+    completeError,
+    isRequesting,
+    isSubmitting,
+    isCompleting,
+  } = flow;
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
   };
 
-  const requestMutation = useMutation({
-    mutationFn: (email: string) => requestSignInCode(db, config!, email),
-    onSuccess: (result) => {
-      if (result.kind === 'sent') setCodeSent(true);
-    },
-    onSettled: refresh,
-  });
-  const startMutation = useMutation({
-    mutationFn: (input: { email: string; code: string }) => startSignIn(db, config!, input),
-    onSettled: refresh,
-  });
-  const completeMutation = useMutation({
-    mutationFn: (input: { pending: PendingSignIn; choice: SignInChoice }) =>
-      completeSignIn(db, config!, input.pending, input.choice),
-    onSuccess: (result) => {
-      if (result.kind === 'signed-in') {
-        requestMutation.reset();
-        startMutation.reset();
-        setCodeSent(false);
-      }
-    },
-    onSettled: refresh,
-  });
   const syncMutation = useMutation({
     mutationFn: () => runSyncNow(db, config!),
     onSettled: refresh,
@@ -268,8 +231,6 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
   // narrowing for config/db that the early returns used to give the signed-in/out bodies.
   if (config === null || db === null) return null;
 
-  const pending = startMutation.data?.kind === 'ready' ? startMutation.data.pending : null;
-
   return (
     <SyncFrame surface={surface}>
       {overview.signedIn ? (
@@ -292,34 +253,23 @@ function LocalizedSyncSettingsSection({ db, dbReady, surface = 'card' }: SyncSet
       {overview.signedIn ? <SyncDevicesPanel db={db} config={config} /> : null}
       {!overview.signedIn ? (
         <SignInForm
-          isRequesting={requestMutation.isPending}
-          isSubmitting={startMutation.isPending}
+          isRequesting={isRequesting}
+          isSubmitting={isSubmitting}
           codeSent={codeSent}
-          error={signInErrorMessage(requestMutation.data, startMutation.data)}
-          onRequestCode={(email) => requestMutation.mutate(email)}
-          onSubmit={(input) => startMutation.mutate(input)}
-          onEditEmail={() => {
-            requestMutation.reset();
-            startMutation.reset();
-            setCodeSent(false);
-          }}
+          error={error}
+          onRequestCode={flow.requestCode}
+          onSubmit={flow.submitCode}
+          onEditEmail={flow.editEmail}
         />
       ) : null}
 
       {pending !== null ? (
         <UploadPreviewDialog
           pending={pending}
-          isSubmitting={completeMutation.isPending}
-          error={completeMutation.data?.kind === 'error' ? completeMutation.data.message : null}
-          onCancel={() => {
-            void cancelSignIn(db, pending).catch(refresh);
-            completeMutation.reset();
-            startMutation.reset();
-          }}
-          onChoose={(choice) => {
-            completeMutation.reset();
-            completeMutation.mutate({ pending, choice });
-          }}
+          isSubmitting={isCompleting}
+          error={completeError}
+          onCancel={flow.cancelPreview}
+          onChoose={flow.choose}
         />
       ) : null}
 

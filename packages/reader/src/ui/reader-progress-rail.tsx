@@ -230,12 +230,12 @@ export function ReaderProgressRail({
           <GlassSurface
             level="stage"
             tone="reader"
-            elevation={3}
+            elevation={0}
             className="overflow-hidden"
             data-testid="reader-rail-preview-surface"
           >
             {renderPreview(hoverValue)}
-            <div className="type-meta px-2 py-1 text-center tabular-nums text-white">
+            <div className="type-meta px-2 py-1 text-center tabular-nums text-stage-foreground">
               {hoverValue}
             </div>
           </GlassSurface>
@@ -252,7 +252,7 @@ export function ReaderProgressRail({
         aria-valuemax={max}
         aria-valuenow={value}
         aria-valuetext={copy.pageOf(value, max)}
-        className="relative h-11 w-full cursor-pointer touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+        className="relative h-11 w-full cursor-pointer touch-none rounded-full outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground/70"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={endScrub}
@@ -267,9 +267,9 @@ export function ReaderProgressRail({
         }}
         onKeyDown={handleKeyDown}
       >
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-white/25">
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-stage-foreground/25">
           <div
-            className="reader-progress-fill absolute inset-y-0 left-0 w-full rounded-full bg-white"
+            className="reader-progress-fill absolute inset-y-0 left-0 w-full rounded-full bg-stage-foreground"
             // Progress and reduced-motion transition are computed from reader state.
             style={
               {
@@ -280,7 +280,7 @@ export function ReaderProgressRail({
             data-testid="reader-rail-fill"
           />
           <div
-            className="reader-progress-thumb absolute top-1/2 size-4 rounded-full bg-white shadow-sm"
+            className="reader-progress-thumb absolute top-1/2 size-4 rounded-full bg-stage-foreground shadow-sm"
             // The thumb position and reduced-motion transition are computed from reader state.
             style={
               {

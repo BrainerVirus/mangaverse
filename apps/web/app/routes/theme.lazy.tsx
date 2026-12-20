@@ -1,14 +1,18 @@
 import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLingui } from '@lingui/react/macro';
 import {
   createCustomThemeId,
   deleteThemeDefinition,
   getBuiltInThemeDefinition,
   saveThemeDefinition,
+  themeCopyName,
+  themePresetName,
   themeQueryKeys,
-  ThemeCustomizationPage,
 } from '@/features/theme';
+import { ThemeCustomizationPage } from '../features/theme/components/ThemeCustomizationPage.js';
 import type { ThemeDefinition } from '@app/shared';
+import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { failureMessage } from '../lib/app-feedback.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
@@ -20,6 +24,15 @@ export const Route = createLazyFileRoute('/theme')({
 });
 
 function ThemeRoute() {
+  return (
+    <LocaleScope>
+      <LocalizedThemeRoute />
+    </LocaleScope>
+  );
+}
+
+function LocalizedThemeRoute() {
+  const { i18n } = useLingui();
   const dbStatus = useLocalDbStatus();
   const db = useLocalDb();
   const retryLocalDb = useLocalDbRetry();
@@ -42,10 +55,11 @@ function ThemeRoute() {
         throw new Error('The local database is unavailable.');
       }
       const base = getBuiltInThemeDefinition(presetId);
+      const name = themePresetName(presetId, i18n, base.name);
       const result = await saveThemeDefinition(db, {
         ...base,
         id: createCustomThemeId(globalThis.crypto.randomUUID()),
-        name: `${base.name} copy`,
+        name: themeCopyName(name, i18n),
         basedOn: presetId,
       });
       if (!result.ok) {

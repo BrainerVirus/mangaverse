@@ -145,7 +145,6 @@ function typedState(text: string, separator: RegExp): string {
 }
 
 const TAG_SEPARATOR = /[,\n]+/;
-const LANGUAGE_SEPARATOR = /[\s,]+/;
 
 async function sampleTokenFrames(page: Page, field: Locator, action: () => Promise<void>) {
   const id = await field.getAttribute('id');
@@ -350,34 +349,38 @@ for (const { label, param, text, tags } of [
   });
 }
 
-test('Given onboarding language preferences, When edited and cleared, Then the draft stays stable and blur keeps the last valid list', async ({
+test('Given onboarding language preferences, When edited and cleared, Then the combobox draft stays stable and Continue is blocked until a language is chosen', async ({
   page,
 }) => {
   // The account gate (owner decision 6d1280f9) turns a signed-out /onboarding
-  // into the landing, so sign in first; the field and commit semantics below are
-  // unchanged and now run on the signed-in setup the gate serves.
+  // into the landing, so sign in first and walk the Focused Flow to Languages.
   await signInOnLanding(page);
   await openOnboarding(page);
   for (let step = 0; step < 3; step += 1) await clickContinue(page);
-  // Default scope is `all`, so the token field renders only after switching
-  // the scope to Selected languages (which seeds `en`; replaced below).
-  await page.getByRole('combobox', { name: 'Content language scope' }).click();
-  await page.getByRole('option', { name: 'Selected languages' }).click();
-  const field = page.getByLabel('Preferred content languages');
-  await expect(field).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
 
-  const text = 'ja, en, es';
-  const saved = tokenState(['ja', 'en', 'es']);
-  await replaceTokensByTyping(page, field, text, LANGUAGE_SEPARATOR);
-  await expectTokenBlur(page, field, typedState(text, LANGUAGE_SEPARATOR), saved);
-  await expect(field).not.toHaveAttribute('aria-disabled', 'true');
-  await tapTokenField(field);
-  await clearTokens(page, field, saved);
-  // Empty language lists are invalid at commit, not while editing.
-  await expectTokenBlur(page, field, tokenState([]), saved);
+  await page.getByRole('radio', { name: /Only these languages/ }).click();
+  const field = page.getByRole('combobox', { name: 'Add a language' });
+  await expect(field).toBeVisible();
+  await field.click();
+  await field.fill('Jap');
+  await page.getByRole('option', { name: /Japanese/ }).click();
+  await expect(field).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove English' }).click();
+  await page.getByRole('button', { name: 'Remove Japanese' }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    'Choose at least one language, or pick All languages.',
+  );
+  await page.getByRole('button', { name: 'Continue', exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: 'Languages' })).toBeVisible();
+  await expect(field).toBeFocused();
+
+  await page.getByRole('radio', { name: /All languages/ }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await clickContinue(page);
-  await page.getByRole('button', { name: 'Back', exact: true }).tap();
-  expect(await currentTokenState(field)).toBe(saved);
+  await expect(page.getByRole('heading', { level: 1, name: 'Sources' })).toBeVisible();
 });
 
 test('Given App settings, When languages and cache size are edited, Then saving never resets a focused draft', async ({
@@ -385,17 +388,13 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   noServiceWorkerOnboarding,
 }) => {
   await page.goto('/settings/app');
-  // Default scope is `all`; switch to Selected languages so the token field renders.
-  await page.getByRole('combobox', { name: 'Content language scope' }).click();
-  await page.getByRole('option', { name: 'Selected languages' }).click();
-  const languages = page.getByRole('textbox', { name: 'Content languages', exact: true });
-  const text = 'ja, en, es';
-  const saved = tokenState(['ja', 'en', 'es']);
-  await replaceTokensByTyping(page, languages, text, LANGUAGE_SEPARATOR);
-  await expectTokenBlur(page, languages, typedState(text, LANGUAGE_SEPARATOR), saved);
-  await tapTokenField(languages);
-  await clearTokens(page, languages, saved);
-  await expectTokenBlur(page, languages, tokenState([]), saved);
+  // Default scope is `all`; switch to Only so the chip combobox renders (seeded with English).
+  await page.getByRole('radio', { name: /Only these languages/ }).click();
+  const languages = page.getByRole('combobox', { name: 'Add a language' });
+  await languages.click();
+  await page.keyboard.type('Japanese');
+  await page.getByRole('option', { name: /Japanese/ }).click();
+  await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 
   const cacheLimit = page.getByLabel('Local cache limit', { exact: true });
   await replaceByTyping(page, cacheLimit, '750', false);
@@ -404,7 +403,8 @@ test('Given App settings, When languages and cache size are edited, Then saving 
   await expectBlur(page, cacheLimit, '750', '750');
   await page.reload();
   await expect(cacheLimit).toHaveValue('750');
-  expect(await currentTokenState(languages)).toBe(saved);
+  await expect(page.getByRole('button', { name: 'Remove English' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove Japanese' })).toBeVisible();
 });
 
 test('Given an open Save search dialog, When dismissed and reopened, Then the name draft is retained until saved', async ({

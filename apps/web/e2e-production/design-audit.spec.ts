@@ -47,7 +47,10 @@ const VIEWPORTS = [
 async function setTheme(page: Page, theme: 'light' | 'dark'): Promise<void> {
   if (theme === 'light') return;
   await page.goto('/theme');
-  await page.getByRole('switch', { name: 'Dark mode' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Dark', exact: true })
+    .click();
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 }
 
@@ -227,10 +230,10 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    const continueButton = page.getByRole('button', { name: 'Continue', exact: true });
+    const continueButton = page.getByRole('button', { name: 'Get started', exact: true });
     await expect(continueButton).toHaveCSS('border-radius', '14px');
     await continueButton.click();
-    await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make it yours' })).toBeVisible();
     await expectNoHorizontalOverflow(page, `onboarding theme at ${viewport.width}`);
     if (process.env.DESIGN_AUDIT_SCREENSHOTS) {
       await page.screenshot({
@@ -238,7 +241,7 @@ for (const viewport of VIEWPORTS) {
       });
     }
 
-    await page.getByRole('switch', { name: 'Dark appearance' }).click();
+    await page.getByRole('radio', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
     if (process.env.DESIGN_AUDIT_SCREENSHOTS) {
       await page.screenshot({

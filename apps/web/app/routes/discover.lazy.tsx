@@ -1,3 +1,4 @@
+import { useConnectivity } from '../lib/use-connectivity.js';
 import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
@@ -21,9 +22,11 @@ import {
   type DiscoverExpandedSectionState,
   type DiscoverPageData,
   type DiscoverPageFailure,
+  type DiscoverSection,
   type DiscoverSectionFailure,
   type ProviderSessionFailure,
 } from '@/features/search';
+import { DISCOVER_PREVIEW_SIZE } from '@/features/search/discover-sizes';
 import {
   useLocalDb,
   useLocalDbError,
@@ -308,11 +311,28 @@ function shouldShowProviderHint(
   );
 }
 
+// The cursor belongs to the cached preview, not to the mounted route. A fresh first
+// page resets it, and overlapping provider pages still advance by the requested limit.
+type CachedPreview = DiscoverSection & { readonly nextOffset?: number };
+
+function uniqueTitles(results: readonly MangaIdentity[]) {
+  const seen = new Set<string>();
+  return results.filter(({ id }) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+type RailSectionLoadState = { readonly isFetching: boolean; readonly error: unknown };
+
 type DiscoverSectionQuery = {
   readonly isPending: boolean;
   readonly isError: boolean;
   readonly error: unknown;
-  readonly data: { readonly results: readonly MangaIdentity[] } | undefined;
+  readonly data:
+    | { readonly results: readonly MangaIdentity[]; readonly hasMore?: boolean }
+    | undefined;
 };
 
 /** Joins the descriptor list and each preview query into the page's data shape. */
@@ -321,6 +341,7 @@ function buildDiscoverData(
   activeProviderId: string | null,
   sectionQueries: readonly DiscoverSectionQuery[],
   i18n: I18n,
+  railSections: readonly RailSectionLoadState[],
 ): DiscoverPageData | undefined {
   if (providers === undefined) return undefined;
   return {
@@ -336,7 +357,13 @@ function buildDiscoverData(
         providerId: provider.providerId,
         providerName: provider.providerName,
         sections: provider.sections.map((section, index) =>
-          toDiscoverSection(provider.providerName, section, sectionQueries[index], i18n),
+          toDiscoverSection(
+            provider.providerName,
+            section,
+            sectionQueries[index],
+            i18n,
+            railSections[index],
+          ),
         ),
       };
     }),
@@ -348,6 +375,7 @@ function toDiscoverSection(
   section: DiscoverProviderDescriptor['sections'][number],
   query: DiscoverSectionQuery | undefined,
   i18n: I18n,
+  rail: RailSectionLoadState | undefined,
 ): DiscoverPageData['providers'][number]['sections'][number] {
   if (query === undefined || query.isPending) {
     return { ...section, results: [], status: 'loading' };
@@ -360,11 +388,16 @@ function toDiscoverSection(
       error: describeSectionFailure(query.error, providerName, i18n),
     };
   }
-  const results = query.data?.results ?? [];
+  const results = uniqueTitles(query.data?.results ?? []);
   return {
     ...section,
     results,
     status: results.length > 0 ? 'ok' : 'empty',
+    hasMore: query.data?.hasMore === true,
+    ...(rail?.isFetching ? { isFetchingNextPage: true } : {}),
+    ...(rail?.error != null && !rail.isFetching
+      ? { nextPageError: describeSectionFailure(rail.error, providerName, i18n) }
+      : {}),
   };
 }
 
@@ -545,21 +578,66 @@ function useDiscoverActiveProvider(
     activeProvider?.providerName ?? t({ id: 'discover.thisProvider', message: 'This provider' });
 
   const selectionScopeKey = activeProvider?.selectionScopeKey ?? 'unresolved';
-  const sectionQueries = useQueries({
-    queries: activeSections.map((section) => ({
-      ...discoverPreviewQueryOptions(
-        db!,
-        activeProviderId ?? '',
-        section.id,
-        explicitContent,
-        selectionScopeKey,
-      ),
-      enabled: dbReady && activeProviderId !== null && providerEnabled,
-    })),
+  const previews = activeSections.map((section) => ({
+    ...discoverPreviewQueryOptions(
+      db!,
+      activeProviderId ?? '',
+      section.id,
+      explicitContent,
+      selectionScopeKey,
+    ),
+    enabled: dbReady && activeProviderId !== null && providerEnabled,
+  }));
+  const sectionQueries = useQueries({ queries: previews });
+  const queryClient = useQueryClient();
+  // Observe one disabled continuation per rail. Scroll and Retry explicitly fetch it;
+  // Query coalesces rapid scroll events and cancels when the provider changes.
+  const continuations = useQueries({
+    queries: previews.map(({ queryKey, meta }, index) => {
+      const preview: CachedPreview | undefined = sectionQueries[index]?.data;
+      const offset = preview?.nextOffset ?? DISCOVER_PREVIEW_SIZE;
+      return {
+        queryKey: [...queryKey, 'rail', offset],
+        enabled: false,
+        retry: false,
+        meta: meta ?? { feedback: { surface: 'inline' }, providerNetwork: true },
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          fetchProviderSectionPage(
+            db!,
+            getProviderBinding(activeProviderId!)!,
+            activeSections[index]!.id,
+            offset,
+            DISCOVER_PREVIEW_SIZE,
+            signal,
+            explicitContent,
+          ),
+      };
+    }),
   });
+  const loadMoreRailSection = (sectionId: string) => {
+    const index = activeSections.findIndex((section) => section.id === sectionId);
+    const options = previews[index];
+    const continuation = continuations[index];
+    const preview = sectionQueries[index]?.data;
+    if (!options?.enabled || !continuation || !preview?.hasMore) return;
+    if (queryClient.getQueryData(options.queryKey) !== preview) return;
+    void continuation.refetch({ cancelRefetch: false }).then(({ data: page, isSuccess }) => {
+      if (!isSuccess) return;
+      queryClient.setQueryData<CachedPreview>(options.queryKey, (current) => {
+        if (current !== preview) return undefined;
+        const results = uniqueTitles([...current.results, ...page.results]);
+        return {
+          ...current,
+          results,
+          hasMore: page.hasMore && results.length > uniqueTitles(current.results).length,
+          nextOffset: page.offset + DISCOVER_PREVIEW_SIZE,
+        };
+      });
+    });
+  };
 
   const data = providerEnabled
-    ? buildDiscoverData(providersData, activeProviderId, sectionQueries, i18n)
+    ? buildDiscoverData(providersData, activeProviderId, sectionQueries, i18n, continuations)
     : undefined;
 
   return {
@@ -568,6 +646,7 @@ function useDiscoverActiveProvider(
     activeProviderName,
     stageSelectionScopeKey: selectionScopeKey,
     sectionQueries,
+    loadMoreRailSection,
     data,
   };
 }
@@ -588,6 +667,7 @@ function useDiscoverFeed(
     activeProviderName,
     stageSelectionScopeKey,
     sectionQueries,
+    loadMoreRailSection,
     data,
   } = useDiscoverActiveProvider(
     db,
@@ -628,6 +708,7 @@ function useDiscoverFeed(
     activeSections,
     activeProviderName,
     sectionQueries,
+    loadMoreRailSection,
     data,
     expandedSection,
     expanded,
@@ -651,6 +732,7 @@ function isDiscoverFetching(
 function LocalizedDiscoverRoute() {
   const { i18n } = useLingui();
   const navigate = useNavigate({ from: '/discover' });
+  const connectivity = useConnectivity();
   const router = useRouter();
   const search = Route.useSearch();
   const db = useLocalDb();
@@ -765,10 +847,14 @@ function LocalizedDiscoverRoute() {
           void navigate({ search: {}, replace: true });
         }}
         onLoadMoreSection={feed.expanded.loadMore}
+        onLoadMoreRailSection={feed.loadMoreRailSection}
+        onRetryRailSection={feed.loadMoreRailSection}
         onRetryExpandedSection={feed.expanded.retry}
         onRetrySection={retrySection}
         onRetrySettings={() => void feed.appSettingsQuery.refetch()}
         onBrowseProviders={() => void navigate({ to: '/extensions' })}
+        offline={connectivity.status === 'offline'}
+        onOpenLibrary={() => void navigate({ to: '/library' })}
         onCopyDetails={copyText}
         renderCheckConnection={(providerId, providerName) => (
           <CheckConnection

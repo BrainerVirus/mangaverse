@@ -1,14 +1,4 @@
-export { AppSettingsPage, type AppSettingsPageProps } from './components/AppSettingsPage.js';
 export { CloudflareDnsSuggestion } from './components/CloudflareDnsSuggestion.js';
-export {
-  ReaderSettingsPage,
-  type ReaderSettingsPageProps,
-} from './components/ReaderSettingsPage.js';
-export {
-  SettingsIndexPage,
-  type SettingsIndexPageProps,
-  type SettingsNavItem,
-} from './components/SettingsIndexPage.js';
 export { formatReaderSetting } from './components/reader-setting-controls.js';
 export { toggleSaveState } from './toggle-save-state.js';
 export { fetchAppSettings } from './fetch-app-settings.js';

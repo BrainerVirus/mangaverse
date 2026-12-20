@@ -63,6 +63,13 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
   };
 });
 
+vi.mock('@/features/settings/components/ReaderSettingsPage.js', () => ({
+  ReaderSettingsPage: (props: Record<string, unknown>) => {
+    mocks.captured = props;
+    return <div data-testid="reader-settings-page">{props.returnLink as never}</div>;
+  },
+}));
+
 vi.mock('@/features/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsModule>();
   return {
@@ -78,10 +85,6 @@ vi.mock('@/features/settings', async (importOriginal) => {
         title,
         chapter,
       ],
-    },
-    ReaderSettingsPage: (props: Record<string, unknown>) => {
-      mocks.captured = props;
-      return <div data-testid="reader-settings-page">{props.returnLink as never}</div>;
     },
   };
 });

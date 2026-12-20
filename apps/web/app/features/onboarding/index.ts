@@ -4,11 +4,11 @@ export {
   advanceOnboardingStep,
   completeOnboarding,
   getDefaultOnboardingState,
+  goToOnboardingStep,
   isOnboardingFinished,
   resolveOnboardingEntryState,
   retreatOnboardingStep,
-  skipOnboarding,
 } from './onboarding-state.js';
 export { onboardingQueryKeys } from './query-keys.js';
 export { saveOnboardingState } from './save-onboarding-state.js';
-export type { OnboardingState } from './types.js';
+export type { OnboardingState, OnboardingStepId } from './types.js';

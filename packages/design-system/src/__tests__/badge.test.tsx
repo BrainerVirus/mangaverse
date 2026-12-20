@@ -24,7 +24,7 @@ describe('Badge', () => {
     );
 
     const badge = screen.getByText('Suggestive');
-    expect(badge).toHaveClass('bg-surface', 'text-foreground', 'border-edge', 'gap-1');
+    expect(badge).toHaveClass('bg-surface', 'text-foreground', 'border-edge', 'gap-1.5');
     expect(badge).not.toHaveClass('bg-primary');
     expect(badge).not.toHaveClass('bg-destructive');
     // The glyph leads the text.
@@ -39,7 +39,7 @@ describe('Badge', () => {
     );
 
     const badge = screen.getByText('Offline');
-    expect(badge).toHaveClass('bg-surface', 'text-success', 'border-edge', 'gap-1');
+    expect(badge).toHaveClass('bg-surface', 'text-success', 'border-edge', 'gap-1.5');
     expect(badge).not.toHaveClass('bg-primary');
     expect(badge.firstElementChild).toBe(screen.getByTestId('download-glyph'));
   });

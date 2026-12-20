@@ -267,9 +267,8 @@ async function signIn(page: Page): Promise<void> {
   await page.goto('/?signIn=true');
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await preview.getByRole('button', { name: 'Keep local only' }).click();
@@ -280,8 +279,8 @@ async function signIn(page: Page): Promise<void> {
 /** Finishes setup after sign-in; the gate sends a signed-in visitor here first. */
 async function finishOnboarding(page: Page): Promise<void> {
   await page.goto('/onboarding');
-  for (let step = 0; step < 4; step += 1) await clickContinue(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  for (let step = 0; step < 5; step += 1) await clickContinue(page);
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 
@@ -380,11 +379,18 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     });
     await tabB.setViewportSize({ width: 1280, height: 800 });
     await tabB.goto('/settings/app');
-    const theme = tabB.getByRole('button', { name: 'Toggle theme' });
+    const theme = tabB.getByRole('button', { name: /^Theme: / });
     await expect(theme).toBeVisible({ timeout: 20_000 });
+    let nextMode: 'Dark' | 'Light' = 'Dark';
     const writeFromTabB = async () => {
       const before = await currentPing(page);
       await theme.click();
+      const menu = tabB.getByRole('dialog', { name: 'Theme' });
+      await expect(menu).toBeVisible();
+      await menu.getByRole('radio', { name: nextMode }).click();
+      nextMode = nextMode === 'Dark' ? 'Light' : 'Dark';
+      await tabB.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
       // Tab A hears the commit and swaps its handle; the second swap closes the first one.
       await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(before);
       await page.waitForTimeout(500);
@@ -468,7 +474,9 @@ test('Given a signed-out session, When a provider search deep link opens, Then t
     .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
     .toBe('/search');
   await expect(page).toHaveURL(/\/\?signIn=true/);
-  await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+  ).toBeVisible({
     timeout: 20_000,
   });
   await expect(page.getByRole('searchbox', { name: 'Search manga' })).toHaveCount(0);
@@ -648,9 +656,12 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
 
       // Still signed in: the account form, not the sign-in form.
       await page.goto('/settings/app');
-      await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0, {
-        timeout: 20_000,
-      });
+      await expect(page.getByRole('button', { name: 'Email me a code', exact: true })).toHaveCount(
+        0,
+        {
+          timeout: 20_000,
+        },
+      );
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
     } finally {
       await close();
@@ -716,7 +727,9 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       // The session is kept: the outcome is surfaced, never a silent sign-out.
       await page.goto('/settings/app');
       await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Email me a code', exact: true })).toHaveCount(
+        0,
+      );
     } finally {
       await close();
     }
@@ -734,15 +747,16 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
   }) => {
     const { close, page } = await webkitPhone(playwright, baseURL);
     try {
-      // The sign-in refresh and the setup pass's refresh both answer an expired
-      // token, so the gateway still owes the next refresh after setup finishes.
-      const refreshes = await fakeSupabase(page, true, 2);
+      // The sign-in refresh, the setup pass's refresh and the onboarding completion's
+      // background sync refresh all answer an expired token, so the gateway still owes
+      // the next refresh after setup finishes.
+      const refreshes = await fakeSupabase(page, true, 3);
       const gateway = await stubGateway(page);
       const direct = await refuseMangaDexDirect(page);
       await signIn(page);
       await finishOnboarding(page);
       await expectFallbackHost(page);
-      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(2);
+      await expect.poll(() => refreshes.length, { timeout: 20_000 }).toBe(3);
 
       let held = 0;
       await page.route(
@@ -774,9 +788,9 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
       expect(refused.length).toBeGreaterThan(0);
       // The rotated session serves the rails; the refresh this tab held started
-      // from the expired access-2 token and is never the one used.
+      // from the expired access-3 token and is never the one used.
       expect(
-        refused.every((call) => /^Bearer e2e-access-[34]$/.test(call.authorization ?? '')),
+        refused.every((call) => /^Bearer e2e-access-[45]$/.test(call.authorization ?? '')),
       ).toBe(true);
     } finally {
       await close();
@@ -798,7 +812,9 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect
         .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
         .toBe('/discover');
-      await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+      ).toBeVisible({
         timeout: 20_000,
       });
       await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);

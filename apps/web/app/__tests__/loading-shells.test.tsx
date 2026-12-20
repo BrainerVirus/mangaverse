@@ -12,7 +12,9 @@ import { DiagnosticsPage } from '@/features/diagnostics/components/DiagnosticsPa
 import { ThemeCustomizationPage } from '@/features/theme/components/ThemeCustomizationPage';
 import { ThemeEditorLoading } from '@/features/theme/components/ThemeEditorPage';
 import { OnboardingPage } from '@/features/onboarding/components/OnboardingPage';
+import { setInAppReducedMotionPreference } from '@app/design-system/motion';
 import { DiscoverPage } from '@/features/search/components/DiscoverPage';
+import { DISCOVER_PREVIEW_SIZE } from '@/features/search/discover-sizes';
 import { SearchPage } from '@/features/search/components/SearchPage';
 import { MangaDetailPage } from '@/features/library/components/MangaDetailPage';
 
@@ -182,7 +184,8 @@ describe('settings-style pages while their data loads', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it('Onboarding keeps its step list, skip control and footer around the loading step', () => {
+  it('Onboarding keeps its step list and footer around the loading step without a skip action', () => {
+    setInAppReducedMotionPreference(true);
     render(
       <OnboardingPage
         state={undefined}
@@ -194,17 +197,16 @@ describe('settings-style pages while their data loads', () => {
         onThemeChange={noop}
         onAppSettingsChange={noop}
         onReaderSettingsChange={noop}
-        onSkip={noop}
         onBack={noop}
         onNext={noop}
-        onInstallProvider={noop}
         onFinish={noop}
       />,
     );
 
     expect(screen.getByRole('navigation', { name: 'Onboarding steps' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Skip setup' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /skip/i })).toBeNull();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    setInAppReducedMotionPreference(false);
   });
 });
 
@@ -219,24 +221,31 @@ describe('browse pages while their rows load', () => {
     onBackFromSection: noop,
   };
 
-  it('Discover keeps its header and puts a tab strip, a Spotlight skeleton and rail placeholders under it', () => {
+  it('Discover keeps its header and puts a tab strip, a Spotlight skeleton and rail skeletons under it', () => {
     const { container } = render(<DiscoverPage {...discoverProps} data={undefined} isLoading />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    // One Spotlight cover skeleton plus three rail skeletons of four covers each.
-    expect(container.querySelectorAll('[data-discover-loading] .aspect-3\\/4')).toHaveLength(13);
-    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(3);
+    // One Spotlight cover skeleton plus five one-row rail skeletons of cover cards.
+    expect(container.querySelectorAll('[data-discover-loading] .aspect-2\\/3')).toHaveLength(
+      1 + 5 * DISCOVER_PREVIEW_SIZE,
+    );
+    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(5);
+    expect(
+      container.querySelectorAll('[data-discover-loading] [data-testid="discover-grid-skeleton"]'),
+    ).toHaveLength(5);
   });
 
-  it('Discover’s placeholder rails use the item width of the section rails that replace them', () => {
+  it('Discover’s placeholder rails use the geometry of the section rails that replace them', () => {
     const { container: loading } = render(
       <DiscoverPage {...discoverProps} data={undefined} isLoading />,
     );
-    const placeholderItem = loading.querySelector(
-      '[data-discover-loading] [data-slot="rail-item"]',
+    const placeholderRail = loading.querySelector(
+      '[data-discover-loading] [data-testid="discover-grid-skeleton"] [data-rail]',
     );
-    const placeholderClass = placeholderItem?.className;
+    const placeholderClass = placeholderRail?.className;
+    const placeholderItemClass =
+      placeholderRail?.querySelector('[data-slot="rail-item"]')?.className;
     cleanup();
 
     const manga = {
@@ -269,13 +278,21 @@ describe('browse pages while their rows load', () => {
         }}
       />,
     );
-    const railItem = loaded.querySelector(
-      '[data-testid="discover-section-popular"] [data-slot="rail-item"]',
-    );
+    const section = loaded.querySelector('[data-testid="discover-section-popular"]');
+    const loadedRail = section?.querySelector('[data-rail]');
 
     expect(placeholderClass).toBeDefined();
-    expect(railItem?.className).toContain('w-37');
-    expect(placeholderClass).toContain('w-37');
+    expect(loadedRail?.className).toBe(placeholderClass);
+    expect(loadedRail?.querySelector('[data-slot="rail-item"]')?.className).toBe(
+      placeholderItemClass,
+    );
+    // Both skeletons and loaded cards reserve the same two-line title box, so a wrapping
+    // title cannot change the rail height when results replace the skeleton.
+    const placeholderTitleBox = placeholderRail?.querySelector('[data-slot="rail-item"] > div');
+    const loadedTitleBox = loadedRail?.querySelector('[data-slot="rail-item"] > div');
+    expect(placeholderTitleBox?.className).toContain('[&_.type-label]:min-h-7');
+    expect(loadedTitleBox?.className).toBe(placeholderTitleBox?.className);
+    expect(loadedRail?.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(1);
   });
 
   it('Search with no query keeps its header and input and shows no placeholder to wait on', () => {
@@ -308,12 +325,12 @@ describe('browse pages while their rows load', () => {
     );
 
     expect(screen.getByRole('searchbox', { name: 'Search manga' })).toHaveValue('berserk');
-    expect(container.querySelectorAll('.aspect-3\\/4').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.aspect-2\\/3').length).toBeGreaterThan(0);
   });
 });
 
 describe('manga detail while the title loads', () => {
-  it('keeps Back and the header’s boxes: a 3:4 cover, the summary lines and the chapter list', () => {
+  it('keeps Back and the header’s boxes: a 2:3 cover, the summary lines and the chapter list', () => {
     const onBack = vi.fn<() => void>();
     const { container } = render(
       <MangaDetailPage
@@ -328,16 +345,18 @@ describe('manga detail while the title loads', () => {
 
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
     const header = container.querySelector('[data-detail-header]');
-    expect(header?.querySelector('.aspect-3\\/4')).not.toBeNull();
-    // The loaded hero is side-by-side at every width (112px cover on a phone), so the
-    // skeleton is too: a flex row whose cover box carries the phone width.
-    expect(header?.className).toContain('flex-row');
-    expect(header?.querySelector('[data-detail-cover]')?.className).toContain('w-28');
-    // Back sits in the summary column's page-header row, as it does once the title loads;
-    // a cell of its own moved it around until then.
-    expect(header?.querySelector('[data-page-header]')).toContainElement(
+    expect(header?.querySelector('.aspect-2\\/3')).not.toBeNull();
+    // The skeleton is the loaded hero's own grid: a 112px cover column beside the title on a
+    // phone (the cover box fills its cell), reflowing with the container as the page does.
+    expect(header?.className).toContain('grid-cols-[7rem_minmax(0,1fr)]');
+    expect(header?.className).toContain('@4xl:grid-cols-[18.75rem_minmax(0,1fr)]');
+    expect(header?.querySelector('[data-detail-cover]')).not.toBeNull();
+    expect(header?.querySelector('[data-detail-actions]')).not.toBeNull();
+    // Back sits above the hero, outside the title block, as it does once the title loads.
+    expect(header?.querySelector('[data-page-header]')).not.toContainElement(
       screen.getByRole('button', { name: 'Back' }),
     );
+    expect(header).not.toContainElement(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('region', { name: 'Manga details' })).toHaveAttribute(
       'aria-busy',
       'true',

@@ -26,6 +26,7 @@ import {
 } from '@/data/sync-repository';
 import { resetGatewayAccessToken } from '@/lib/gateway-routing';
 import { notifySyncSessionChanged } from '@/lib/sync-session-signal';
+import { reportSyncPassSettled } from '@/lib/sync-pass-status';
 import type { SyncConfig } from './config.js';
 
 /**
@@ -129,6 +130,8 @@ export async function completeSignIn(
     // spend a second token refresh right after sign-in. A failed pass still retries.
     notifySyncSessionChanged(result.sync.kind !== 'signed-out', result.sync.kind !== 'failed');
   }
+  // The sign-in action's own pass is the remote completion check for this account.
+  reportSyncPassSettled();
   return result;
 }
 
@@ -155,6 +158,7 @@ export async function runSyncNow(
     // idempotent and spends no refresh.
     notifySyncSessionChanged(false);
   }
+  reportSyncPassSettled();
   return outcome;
 }
 

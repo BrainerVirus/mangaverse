@@ -1,6 +1,8 @@
 import { devices, expect, type Page, type TestInfo } from '@playwright/test';
 
-import { E2E_ACCOUNT_EMAIL, mockSupabaseSignIn, test } from './helpers.js';
+import { E2E_ACCOUNT_EMAIL, finishOnboarding, mockSupabaseSignIn, test } from './helpers.js';
+
+test.describe.configure({ timeout: 90_000 });
 
 test.use({
   viewport: async ({ viewport }, use, info) => {
@@ -58,20 +60,18 @@ async function sampleStartup(page: Page) {
       const body = document.querySelector('body');
       // Skip partially parsed markup, not empty frames after the document is ready.
       if (body && (body.querySelector('h1') || document.readyState !== 'loading')) {
-        const hasLink = (label: string) =>
-          [...(body.querySelectorAll('a') ?? [])].some(
-            (link) => link.textContent.trim() === label && painted(link),
-          );
+        const landing = body.querySelector('[data-landing]');
         const shell = body.querySelector('[data-app-shell]');
         const pending = body.querySelector('output[aria-label="Loading page"]');
         const heading = body.querySelector('h1');
-        const surface = hasLink('Start reading locally')
-          ? 'landing'
-          : heading && painted(heading) && location.pathname.startsWith('/onboarding')
-            ? 'onboarding'
-            : shell !== null && painted(shell) && pending === null
-              ? 'app'
-              : 'empty';
+        const surface =
+          landing !== null && painted(landing)
+            ? 'landing'
+            : heading && painted(heading) && location.pathname.startsWith('/onboarding')
+              ? 'onboarding'
+              : shell !== null && painted(shell) && pending === null
+                ? 'app'
+                : 'empty';
         frames.push({
           time: Math.round(time),
           path: location.pathname,
@@ -116,9 +116,8 @@ function expectNoAppContent(frames: StartupFrame[]) {
 async function signIn(page: Page): Promise<void> {
   await mockSupabaseSignIn(page);
   await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await preview.getByRole('button', { name: 'Keep local only' }).click();
@@ -161,7 +160,7 @@ async function expectReturningStartup(page: Page, info: TestInfo, dark: boolean,
   expectTheme(frames, dark, canvas);
 }
 
-test('Given a fresh phone, when the server document paints before hydration, then the themed landing offers only local reading and invited sign-in', async ({
+test('Given a fresh phone, when the server document paints before hydration, then the themed landing paints its hero and action card with no app content', async ({
   page,
 }, testInfo) => {
   await sampleStartup(page);
@@ -177,19 +176,23 @@ test('Given a fresh phone, when the server document paints before hydration, the
   });
   expect(response?.request().redirectedFrom()).toBeNull();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'MangaVerse', exact: true })).toBeVisible();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(38, 52, 73)');
-  await expect(page.getByRole('link')).toHaveText(['Start reading locally', 'Sign in if invited']);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+  ).toBeVisible();
+  await expect(page.getByText('MangaVerse', { exact: true })).toBeVisible();
+  await expect(page.locator('[data-landing-panel]')).toBeVisible();
+  // The action card's lazy sign-in flow has not hydrated yet: its form-shaped skeleton
+  // paints the panel with the polite status instead of the form or a Sync panel.
   await expect(page.locator('form')).toHaveCount(0);
-  const links = await page.getByRole('link').all();
-  const boxes = await Promise.all(links.map((link) => link.boundingBox()));
-  expect(boxes.every((box) => box !== null && box.height >= 44)).toBe(true);
+  await expect(page.locator('[data-landing-panel] output')).toHaveText('Opening sign-in…');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(38, 52, 73)');
+  await expect(page.locator('[data-app-shell]')).toHaveCount(0);
   const frames = await startupFrames(page, testInfo, 'before-hydration');
   expect(frames.filter((frame) => frame.surface !== 'landing')).toEqual([]);
   expectTheme(frames, true, 'rgb(38, 52, 73)');
 });
 
-test('Given a fresh production app, when local reading is chosen, then sign-in opens and onboarding hydrates and is interactive', async ({
+test('Given a fresh production app, when the hosted landing opens, then sign-in is offered directly and onboarding hydrates and is interactive', async ({
   page,
 }, testInfo) => {
   const errors: string[] = [];
@@ -203,12 +206,14 @@ test('Given a fresh production app, when local reading is chosen, then sign-in o
 
   await sampleStartup(page);
   await page.goto('/');
-  // The gate turns the local-reading link away until an invited account is confirmed.
-  await page.getByRole('link', { name: 'Start reading locally' }).click();
-  await expect(page).toHaveURL(/signIn=true/);
-  expect(new URL(page.url()).searchParams.get('redirect')).toBe('/onboarding');
-  await expect(page.getByRole('heading', { name: 'MangaVerse', exact: true })).toBeVisible();
+  // The hosted gate opens straight into the focused sign-in flow: no dead local-reading
+  // button that would only loop back here.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+  ).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
+  expect(new URL(page.url()).searchParams.get('signIn')).toBeNull();
+  await expect(page.getByRole('link', { name: 'Start reading locally' })).toHaveCount(0);
 
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
@@ -216,8 +221,8 @@ test('Given a fresh production app, when local reading is chosen, then sign-in o
   const frames = await startupFrames(page, testInfo, 'landing-to-onboarding');
   expect(surfaceChanges(frames)).toEqual(['landing', 'onboarding']);
   expectTheme(frames, false, 'rgb(255, 246, 229)');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Choose your look' })).toBeVisible();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Make it yours' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -228,10 +233,10 @@ test('Given completed setup with a saved dark theme, when the root opens, then t
   await page.goto('/?signIn=true');
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByRole('switch', { name: 'Dark appearance' }).click();
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await page.getByRole('radio', { name: 'Dark' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 17, 14)');
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await sampleStartup(page);
   await expectReturningStartup(page, testInfo, true, 'rgb(22, 17, 14)');
@@ -273,15 +278,16 @@ test('Given an invited reader on a fresh phone, when the emailed code is verifie
   });
 
   await page.goto('/');
-  await page.getByRole('link', { name: 'Sign in if invited' }).click();
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await expect(page.getByText(/If that email has an account/)).toBeVisible();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code' }).click();
+  await expect(page.getByRole('dialog', { name: /Upload this device’s library/ })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByRole('button', { name: 'Keep local only' }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   const settings = page
     .getByRole('link', { name: 'Settings', exact: true })
@@ -310,7 +316,7 @@ test('Given completed local setup with a missing routing cookie, when the root o
   await page.goto('/?signIn=true');
   await signIn(page);
   await expect(page).toHaveURL(/\/onboarding$/, { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await finishOnboarding(page);
   await expect(page).toHaveURL(/\/library$/);
   await expect
     .poll(async () => (await context.cookies()).map((cookie) => cookie.name))
@@ -354,7 +360,9 @@ for (const path of [
     await expect(page).toHaveURL(/[?&]signIn=true/);
     const redirect = new URL(page.url()).searchParams.get('redirect');
     expect(redirect).toBe(path);
-    await expect(page.getByRole('heading', { name: 'MangaVerse', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+    ).toBeVisible();
     await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
     const frames = await startupFrames(page, testInfo, 'signed-out-deep-link');
     expectNoAppContent(frames);

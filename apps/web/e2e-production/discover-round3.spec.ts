@@ -176,7 +176,8 @@ async function finishOnboarding(page: Page): Promise<void> {
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await clickContinue(page);
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 
@@ -244,7 +245,7 @@ async function discoverGateFrames(page: Page): Promise<string[]> {
   return Array.isArray(seen) ? seen.filter((entry) => typeof entry === 'string') : [];
 }
 
-/** The provider rows are section headings over a cover row, directly on the page. */
+/** The provider rows are section headings over horizontal cover rails, directly on the page. */
 async function expectCoverRails(page: Page): Promise<void> {
   const sections = page.locator('section[aria-labelledby^="discover-section-"]');
   await expect(sections.first()).toBeVisible({ timeout: 30_000 });
@@ -254,8 +255,9 @@ async function expectCoverRails(page: Page): Promise<void> {
     const section = sections.nth(index);
     // No error card or alert wrapper around a healthy rail.
     await expect(section.locator('[data-alert]')).toHaveCount(0);
-    const cells = section.locator('[data-testid^="discover-section-"] > div');
-    await expect(cells.first()).toBeVisible();
+    const rail = section.locator('[data-testid^="discover-section-"][data-discover-section-rail]');
+    await expect(rail.first()).toBeVisible();
+    await expect(rail.first().locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
   }
   // The rails sit on the page background: the stack is not inside a Card.
   await expect(sections.first().locator('xpath=ancestor::*[@data-slot="card"]')).toHaveCount(0);
@@ -270,7 +272,7 @@ async function expectCoverRails(page: Page): Promise<void> {
 
 for (const engine of ENGINES) {
   test.describe(`Discover storefront on a phone (${engine})`, () => {
-    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are cover rails', async ({
+    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are horizontal cover rails', async ({
       browser,
       baseURL,
     }) => {
@@ -300,44 +302,42 @@ for (const engine of ENGINES) {
 
         await expectCoverRails(page);
 
-        // The Spotlight leads the rails (first Trending item), and each rail is a
-        // snap-scrolling list Tab can walk.
+        // The Spotlight leads the rails (first Trending item), and every section rail is
+        // one horizontal row of cover cards that scrolls sideways.
         await expect(page.getByTestId('discover-spotlight')).toBeVisible();
-        const railShape = await page
-          .locator('[data-rail-viewport]')
-          .first()
-          .evaluate((viewport) => ({
-            snapType: getComputedStyle(viewport).scrollSnapType,
-            overflowX: getComputedStyle(viewport).overflowX,
-          }));
-        expect(railShape.snapType).toContain('x');
-        expect(railShape.overflowX).toBe('auto');
         const firstSection = page.locator('section[aria-labelledby^="discover-section-"]').first();
-        // Tab order inside the rail: the card press areas are tabbable in DOM order
-        // (the DS rail unit tests prove the Tab walk itself; WebKit here swallows a
-        // synthetic Tab after a programmatic focus, so assert the tabbables directly).
-        const railTabbables = await firstSection.evaluate((section) => {
-          const focusables = Array.from(
-            section.querySelectorAll<HTMLElement>('button:not([disabled])'),
-          ).filter((el) => el.tabIndex >= 0 && el.getBoundingClientRect().width > 0);
-          const cardFaces = focusables.filter((el) => el.querySelector('[data-manga-card-title]'));
-          cardFaces[0]?.focus();
-          return {
-            focusableCount: focusables.length,
-            cardFaceCount: cardFaces.length,
-            focusLandsInSection: section.contains(document.activeElement),
-            focusLandsOnCard: cardFaces[0]?.contains(document.activeElement) ?? false,
-          };
-        });
-        expect(railTabbables.cardFaceCount).toBeGreaterThan(0);
-        expect(railTabbables.focusLandsInSection).toBe(true);
-        expect(railTabbables.focusLandsOnCard).toBe(true);
+        const railShape = await firstSection
+          .locator('[data-testid^="discover-section-"][data-discover-section-rail]')
+          .first()
+          .evaluate((rail) => {
+            const section = rail.closest('section');
+            const focusables = section
+              ? Array.from(section.querySelectorAll<HTMLElement>('button:not([disabled])')).filter(
+                  (el) => el.tabIndex >= 0 && el.getBoundingClientRect().width > 0,
+                )
+              : [];
+            const cardFaces = focusables.filter((el) =>
+              el.querySelector('[data-manga-card-title]'),
+            );
+            cardFaces[0]?.focus();
+            const items = Array.from(
+              rail.querySelectorAll<HTMLElement>('[data-slot="rail-item"]'),
+            ).filter((item) => item.getBoundingClientRect().width > 0);
+            const rows = new Set(items.map((item) => Math.round(item.getBoundingClientRect().top)));
+            return {
+              rows: rows.size,
+              itemCount: items.length,
+              cardFaceCount: cardFaces.length,
+              focusLandsInSection: section?.contains(document.activeElement) ?? false,
+              focusLandsOnCard: cardFaces[0]?.contains(document.activeElement) ?? false,
+            };
+          });
+        expect(railShape.rows).toBe(1);
+        expect(railShape.itemCount).toBeGreaterThan(0);
+        expect(railShape.cardFaceCount).toBeGreaterThan(0);
+        expect(railShape.focusLandsInSection).toBe(true);
+        expect(railShape.focusLandsOnCard).toBe(true);
 
-        // Fit measurement (method: span from the first section's top to the last
-        // section's bottom, in document space, divided by the viewport height).
-        // A rail section is one row tall however many items it holds, so the bound
-        // below (288px measured at W3.4 on the 390x844 fixture, plus headroom)
-        // guards the single-row geometry against a wrapped-grid regression.
         const fit = await page.evaluate(() => {
           const sections = Array.from(
             document.querySelectorAll<HTMLElement>('section[aria-labelledby^="discover-section-"]'),
@@ -357,7 +357,9 @@ for (const engine of ENGINES) {
           body: JSON.stringify(fit, null, 2),
           contentType: 'application/json',
         });
-        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(340);
+        // One row of 2:3 covers on a phone measures well under 520px with the section chrome;
+        // the bound guards against rows collapsing or leaking into extra blank rows.
+        for (const height of fit.sectionHeightsPx) expect(height).toBeLessThan(520);
 
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - window.innerWidth,
@@ -428,7 +430,9 @@ for (const engine of ENGINES) {
           .poll(() => new URL(page.url()).searchParams.get('redirect'), { timeout: 20_000 })
           .toBe('/discover');
         await expect(page).toHaveURL(/\/\?signIn=true/);
-        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+        ).toBeVisible({
           timeout: 20_000,
         });
         await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
@@ -532,7 +536,9 @@ for (const engine of ENGINES) {
         await page.goto('/settings/app');
         await page.getByRole('button', { name: 'Sign out' }).click();
         await expect.poll(() => new URL(page.url()).pathname, { timeout: 20_000 }).toBe('/');
-        await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+        await expect(
+          page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+        ).toBeVisible({
           timeout: 20_000,
         });
         await page.waitForTimeout(1_000);
@@ -626,7 +632,10 @@ test('Given a signed-in session at 390px, Then Discover and Search are captured 
     await page.screenshot({ path: testInfo.outputPath('search-390-light.png') });
 
     await page.goto('/theme');
-    await page.getByRole('switch', { name: 'Dark mode' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true })
+      .click();
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
     await page.goto('/discover');

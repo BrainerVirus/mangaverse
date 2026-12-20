@@ -203,7 +203,9 @@ for (const storage of ['empty', 'corrupt', 'blocked'] as const) {
         url.searchParams.get('redirect') === '/library',
       { timeout: 30_000 },
     );
-    await expect(page.getByRole('heading', { name: 'MangaVerse' })).toBeVisible({
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await expectPaintedCanvas(page, DEFAULT_CANVAS, testInfo);
@@ -498,8 +500,8 @@ test('Given an iPhone that is not installed, When the app opens signed in, Then 
   // finish setup on this iPhone profile, then assert the limit it explains.
   await signInOnLanding(page);
   await openOnboarding(page);
-  for (let step = 0; step < 4; step += 1) await clickContinue(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  for (let step = 0; step < 5; step += 1) await clickContinue(page);
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 
   await expect(page.getByText('Add MangaVerse to your Home Screen')).toBeVisible({
@@ -534,8 +536,8 @@ test('Given a browser without OPFS, When two tabs open, Then both use the Indexe
   // setup steps on the IndexedDB fallback.
   await signInOnLanding(tabA);
   await openOnboarding(tabA);
-  for (let step = 0; step < 4; step += 1) await clickContinue(tabA);
-  await tabA.getByRole('button', { name: 'Finish without provider' }).click();
+  for (let step = 0; step < 5; step += 1) await clickContinue(tabA);
+  await tabA.getByRole('button', { name: 'Open Library' }).click();
   await expect(tabA).toHaveURL(/\/library/, { timeout: 20_000 });
   await expect
     .poll(

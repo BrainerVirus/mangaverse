@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   db: { id: 'fake-db' } as unknown,
   dbStatus: 'ready' as string,
   retry: vi.fn<() => void>(),
+  config: null as unknown,
+  gateRequired: false,
 }));
 
 vi.mock('../../../providers/local-db-provider.js', () => ({
@@ -24,18 +26,47 @@ vi.mock('../../../providers/local-db-provider.js', () => ({
   useLocalDbRetry: () => mocks.retry,
 }));
 
-vi.mock('../../sync/components/SyncSettingsSection.js', () => ({
-  SyncSettingsSection: (props: { dbReady: boolean; surface?: string }) => (
-    <output
-      data-testid="sync-section"
+vi.mock('../../sync/config.js', () => ({
+  readSyncConfig: () => mocks.config,
+}));
+
+vi.mock('../../../lib/account-gate.js', () => ({
+  accountGateRequired: () => mocks.gateRequired,
+}));
+
+vi.mock('../../sync/components/SignInGate.js', () => ({
+  SignInGate: (props: {
+    dbReady: boolean;
+    dbFailed?: boolean;
+    autoFocusEmail?: boolean;
+    onRetryDb?: () => void;
+  }) => (
+    <div
+      data-testid="sign-in-gate"
       data-ready={String(props.dbReady)}
-      data-surface={props.surface ?? ''}
-    />
+      data-failed={String(props.dbFailed ?? false)}
+      data-autofocus={String(props.autoFocusEmail ?? false)}
+    >
+      {props.dbFailed ? (
+        <>
+          <p role="alert">Couldn’t open your library to sign in.</p>
+          <button type="button" onClick={props.onRetryDb}>
+            Try again
+          </button>
+        </>
+      ) : props.dbReady ? (
+        <div>Gate form stub</div>
+      ) : (
+        <output>Opening sign-in…</output>
+      )}
+    </div>
   ),
 }));
 
 import { LandingPage } from '../LandingPage.js';
 import { safeInternalPath } from '../paths.js';
+
+const CONFIG = { url: 'https://sync.example', anonKey: 'anon-key' };
 
 function renderLanding(initialEntry: string) {
   const rootRoute = createRootRoute();
@@ -53,13 +84,13 @@ function renderLanding(initialEntry: string) {
     },
     component: LandingPage,
   });
-  const onboardingRoute = createRoute({
+  const libraryRoute = createRoute({
     getParentRoute: () => rootRoute,
-    path: '/onboarding',
-    component: () => <div>Onboarding stub</div>,
+    path: '/library',
+    component: () => <div>Library stub</div>,
   });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([indexRoute, onboardingRoute]),
+    routeTree: rootRoute.addChildren([indexRoute, libraryRoute]),
     history: createMemoryHistory({ initialEntries: [initialEntry] }),
   });
   return render(<RouterProvider router={router} />);
@@ -69,6 +100,8 @@ beforeEach(() => {
   mocks.db = { id: 'fake-db' };
   mocks.dbStatus = 'ready';
   mocks.retry.mockReset();
+  mocks.config = CONFIG;
+  mocks.gateRequired = false;
 });
 
 afterEach(() => {
@@ -76,65 +109,130 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('LandingPage welcome view', () => {
-  it('offers local reading and the invite sign-in path', async () => {
+describe('LandingPage local-first build', () => {
+  it('offers the hero promise, local reading and the invite sign-in path in one action card', async () => {
     renderLanding('/');
 
-    expect(await screen.findByText('MangaVerse')).toBeVisible();
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Your manga shelf, everywhere you read.',
+      }),
+    ).toBeVisible();
     expect(
       screen.getByText(
-        'Read manga, comics and webtoons. Your library stays on this device unless you choose to sync it.',
+        'A calm, local-first reader for manga, comics and webtoons. Sign in to sync, or just start reading.',
       ),
     ).toBeVisible();
-    // Proposal §3.5 Landing: the three value lines under the promise.
-    expect(screen.getByText('Works offline')).toBeVisible();
-    expect(screen.getByText('Private — reading needs no account')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Start reading locally' })).toHaveAttribute(
-      'href',
-      '/onboarding',
-    );
+    expect(screen.getByText('Invite-only preview')).toBeVisible();
+    expect(screen.getByText('Local-first')).toBeInTheDocument();
+    expect(screen.getByText('Optional sync')).toBeInTheDocument();
+    expect(screen.getByText('Private')).toBeInTheDocument();
+    const start = screen.getByRole('link', { name: 'Start reading locally' });
+    expect(start).toHaveAttribute('href', '/library');
+    // Welcome panel actions are a full-width stack of the same lg button shape.
+    expect(start).toHaveClass('w-full', 'min-h-11');
     const signIn = screen.getByRole('link', { name: 'Sign in if invited' });
     expect(signIn.getAttribute('href')).toContain('signIn=true');
-    expect(screen.queryByTestId('sync-section')).toBeNull();
+    expect(signIn).toHaveClass('w-full', 'min-h-11');
+    expect(document.querySelectorAll('[data-landing-panel]')).toHaveLength(1);
+    expect(screen.queryByTestId('sign-in-gate')).toBeNull();
   });
 
-  it('clicking sign-in swaps the welcome actions for the sign-in form', async () => {
-    renderLanding('/');
+  it('keeps the one action Card and the hero in place when sign-in opens, and preserves the redirect', async () => {
+    renderLanding('/?redirect=/reader/abc');
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Sign in if invited' }));
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Your manga shelf, everywhere you read.',
+    });
+    const panel = document.querySelector('[data-landing-panel]');
+    expect(panel).not.toBeNull();
 
-    expect(await screen.findByTestId('sync-section')).toHaveAttribute('data-ready', 'true');
-    expect(screen.getByTestId('sync-section')).toHaveAttribute('data-surface', 'plain');
+    const signIn = screen.getByRole('link', { name: 'Sign in if invited' });
+    expect(signIn.getAttribute('href')).toContain('redirect=%2Freader%2Fabc');
+    fireEvent.click(signIn);
+
+    expect(await screen.findByTestId('sign-in-gate')).toHaveAttribute('data-ready', 'true');
+    expect(screen.getByTestId('sign-in-gate')).toHaveAttribute('data-autofocus', 'true');
+    // Same Card element and same hero heading across the state change.
+    expect(document.querySelector('[data-landing-panel]')).toBe(panel);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Your manga shelf, everywhere you read.' }),
+    ).toBe(heading);
     expect(screen.queryByRole('link', { name: 'Sign in if invited' })).toBeNull();
-  });
-});
-
-describe('LandingPage sign-in view', () => {
-  it('keeps the redirect destination on the way back to welcome', async () => {
-    renderLanding('/?signIn=true&redirect=/reader/abc');
-
-    expect(await screen.findByTestId('sync-section')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Start reading locally' })).toHaveAttribute(
-      'href',
-      '/onboarding',
-    );
+    const continueLocal = screen.getByRole('link', { name: 'Continue without an account' });
+    expect(continueLocal).toHaveAttribute('href', '/library');
+    expect(continueLocal).toHaveClass('w-full');
     const back = screen.getByRole('link', { name: 'Back to welcome' });
     expect(back.getAttribute('href')).toContain('redirect=%2Freader%2Fabc');
     expect(back.getAttribute('href')).not.toContain('signIn');
 
     fireEvent.click(back);
-    await waitFor(() => expect(screen.queryByTestId('sync-section')).toBeNull());
-    expect(screen.getByRole('link', { name: 'Sign in if invited' })).toBeVisible();
-    // The redirect survives the round trip to welcome and back into sign-in.
-    const again = screen.getByRole('link', { name: 'Sign in if invited' });
-    expect(again.getAttribute('href')).toContain('redirect=%2Freader%2Fabc');
+    await waitFor(() => expect(screen.queryByTestId('sign-in-gate')).toBeNull());
+    expect(screen.getByRole('link', { name: 'Sign in if invited' }).getAttribute('href')).toContain(
+      'redirect=%2Freader%2Fabc',
+    );
   });
 
-  it('while the database is still loading, the sign-in form learns it is not ready', async () => {
+  it('explains an unconfigured sync build and offers only local reading, never a dead sign-in', async () => {
+    mocks.config = null;
+    renderLanding('/?signIn=true');
+
+    expect(await screen.findByText(/Sync isn’t configured in this build/)).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Start reading locally' })).toHaveAttribute(
+      'href',
+      '/library',
+    );
+    expect(screen.queryByRole('link', { name: 'Sign in if invited' })).toBeNull();
+    expect(screen.queryByTestId('sign-in-gate')).toBeNull();
+    expect(screen.queryByText('Invite-only preview')).toBeNull();
+  });
+
+  it('keeps the redirect destination on the way back to welcome', async () => {
+    renderLanding('/?signIn=true&redirect=/reader/abc');
+
+    expect(await screen.findByTestId('sign-in-gate')).toBeVisible();
+    const continueLocal = screen.getByRole('link', { name: 'Continue without an account' });
+    expect(continueLocal).toHaveAttribute('href', '/library');
+    expect(continueLocal).toHaveClass('w-full');
+    const back = screen.getByRole('link', { name: 'Back to welcome' });
+    expect(back.getAttribute('href')).toContain('redirect=%2Freader%2Fabc');
+    expect(back.getAttribute('href')).not.toContain('signIn');
+
+    fireEvent.click(back);
+    await waitFor(() => expect(screen.queryByTestId('sign-in-gate')).toBeNull());
+    expect(screen.getByRole('link', { name: 'Sign in if invited' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Sign in if invited' }).getAttribute('href')).toContain(
+      'redirect=%2Freader%2Fabc',
+    );
+  });
+});
+
+describe('LandingPage hosted account gate', () => {
+  beforeEach(() => {
+    mocks.gateRequired = true;
+  });
+
+  it('opens straight into the focused sign-in gate with no dead local-reading button', async () => {
+    renderLanding('/?redirect=/settings/app');
+
+    expect(await screen.findByTestId('sign-in-gate')).toHaveAttribute('data-ready', 'true');
+    expect(screen.getByTestId('sign-in-gate')).toHaveAttribute('data-autofocus', 'false');
+    expect(screen.queryByRole('link', { name: 'Start reading locally' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sign in if invited' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Continue without an account' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Back to welcome' })).toBeNull();
+  });
+
+  it('while the database is loading, shows the skeleton status and never the Sync panel text', async () => {
     mocks.dbStatus = 'loading';
     renderLanding('/?signIn=true');
 
-    expect(await screen.findByTestId('sync-section')).toHaveAttribute('data-ready', 'false');
+    expect(await screen.findByTestId('sign-in-gate')).toHaveAttribute('data-ready', 'false');
+    expect(screen.getByText('Opening sign-in…')).toBeInTheDocument();
+    expect(screen.queryByText(/Sync status loads with your library/)).toBeNull();
+    expect(screen.queryByText(/Sync isn’t configured/)).toBeNull();
   });
 
   it('a failed database shows the retry message instead of the form', async () => {
@@ -144,7 +242,7 @@ describe('LandingPage sign-in view', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Couldn’t open your library to sign in.',
     );
-    expect(screen.queryByTestId('sync-section')).toBeNull();
+    expect(screen.getByTestId('sign-in-gate')).toHaveAttribute('data-failed', 'true');
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.retry).toHaveBeenCalledTimes(1);

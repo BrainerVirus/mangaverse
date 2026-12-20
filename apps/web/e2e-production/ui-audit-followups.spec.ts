@@ -185,7 +185,7 @@ test('Given /search, Then an empty query prompts neutrally and ?q= fills the que
     timeout: 30_000,
   });
   await expect(page.getByText('Search your manga')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('No results found')).toHaveCount(0);
+  await expect(page.getByText('No matches for')).toHaveCount(0);
 
   await page.goto('/search?q=kuro');
   await expect(page.getByLabel('Search manga')).toHaveValue('kuro', { timeout: 30_000 });

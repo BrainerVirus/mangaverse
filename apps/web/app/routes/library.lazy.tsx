@@ -444,6 +444,8 @@ function LibraryRouteContent({
         onRenameSavedView={(id, name) => runSavedView({ type: 'rename', id, name })}
         onDeleteSavedView={(id) => runSavedView({ type: 'delete', id })}
         onBrowse={() => void navigate({ to: '/extensions' })}
+        onGoDiscover={() => void navigate({ to: '/discover' })}
+        onRestoreBackup={() => void navigate({ to: '/backup' })}
         {...retryProp(dbStatus, retryDb)}
       />
       {cardActions.dialogs}

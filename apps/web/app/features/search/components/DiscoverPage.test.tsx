@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   toLibraryEntryId,
   toMangaId,
@@ -14,6 +14,11 @@ import {
   type NetworkCause,
 } from '@app/shared';
 import { DiscoverPage } from './DiscoverPage.js';
+import {
+  DISCOVER_PREVIEW_SIZE,
+  DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT,
+  DISCOVER_SECTION_PAGE_SIZE,
+} from '../discover-sizes.js';
 
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => {};
@@ -65,6 +70,13 @@ function pageData(
       readonly details?: string;
     };
     readonly results?: readonly MangaIdentity[];
+    readonly hasMore?: boolean;
+    readonly isFetchingNextPage?: boolean;
+    readonly nextPageError?: {
+      readonly kind: AppErrorKind;
+      readonly message: string;
+      readonly details?: string;
+    };
   }[],
 ) {
   return {
@@ -99,7 +111,7 @@ function renderPage(props: Partial<Parameters<typeof DiscoverPage>[0]> = {}) {
 }
 
 describe('Discover page composition', () => {
-  it('shows Spotlight from the Trending section and renders section items in a rail', () => {
+  it('shows Spotlight from the Trending section and renders section items in a horizontal rail', () => {
     renderPage({
       data: pageData([
         { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
@@ -107,9 +119,18 @@ describe('Discover page composition', () => {
       ]),
     });
     expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Trending');
-    expect(
-      screen.getByTestId('discover-section-latest').querySelector('[data-rail]'),
-    ).not.toBeNull();
+    const section = screen.getByTestId('discover-section-latest');
+    expect(section).toHaveAttribute('data-discover-section-rail');
+    expect(section.querySelector('[data-rail]')).not.toBeNull();
+    expect(section.querySelector('[data-rail-viewport]')).toHaveClass(
+      'overflow-x-auto',
+      'overscroll-x-contain',
+      'snap-x',
+    );
+    // A one-title section renders exactly one normal rail row, never extra empty rows.
+    expect(section.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(1);
+    expect(section.querySelectorAll('[data-manga-card]')).toHaveLength(1);
+    expect(section.querySelector('.cover-grid-browse-clamp')).toBeNull();
     expect(screen.getByRole('tablist', { name: 'Discover providers' })).toBeInTheDocument();
   });
 
@@ -192,13 +213,191 @@ describe('Discover page composition', () => {
     expect(onResultAction).toHaveBeenCalledWith(MANGA, 'add-to-library');
   });
 
-  it('a loading section holds a rail-shaped skeleton, not a grid', () => {
+  it('a loading section holds the real rail of cards in a loading state', () => {
     renderPage({
       data: pageData([{ id: 'latest', title: 'Latest', status: 'loading', results: [] }]),
     });
     const section = screen.getByRole('region', { name: 'Latest' });
+    // One polite loading status names the provider while the section settles.
+    expect(screen.getAllByTestId('discover-loading-status')).toHaveLength(1);
+    expect(screen.getByTestId('discover-loading-status')).toHaveTextContent(
+      'Loading Discover from Provider',
+    );
+    // The title is real while the cards load.
+    expect(within(section).getByRole('heading', { name: 'Latest' })).toBeInTheDocument();
     expect(section.querySelector('[data-rail]')).not.toBeNull();
-    expect(section.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(4);
+    expect(section.querySelector('[data-rail-viewport]')).toHaveClass(
+      'overflow-x-auto',
+      'overscroll-x-contain',
+    );
+    const rail = within(section).getByTestId('discover-grid-skeleton');
+    // One cell per title the preview asks for, all hidden from assistive technology.
+    const cells = rail.querySelectorAll('[data-manga-card-skeleton]');
+    expect(cells).toHaveLength(DISCOVER_PREVIEW_SIZE);
+    for (const cell of cells) expect(cell).toHaveAttribute('aria-hidden', 'true');
+    expect(rail.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(DISCOVER_PREVIEW_SIZE);
+  });
+
+  it('Given a loaded preview, Then it uses the rail template and item count its loading skeleton did', () => {
+    const results = Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => ({
+      ...MANGA,
+      id: toMangaId(`${MANGA.id}-${index}`),
+      canonicalTitle: `Title ${index}`,
+    }));
+    const { rerender } = renderPage({
+      data: pageData([{ id: 'latest', title: 'Latest', status: 'loading', results: [] }]),
+    });
+    const skeleton = within(screen.getByRole('region', { name: 'Latest' })).getByTestId(
+      'discover-grid-skeleton',
+    );
+    const skeletonRail = skeleton.querySelector('[data-rail]');
+    const skeletonClass = skeletonRail?.className;
+    const skeletonItemClasses = Array.from(
+      skeleton.querySelectorAll('[data-slot="rail-item"]'),
+    ).map((item) => item.className);
+    rerender(
+      <DiscoverPage
+        data={pageData([{ id: 'latest', title: 'Latest', status: 'ok', results }])}
+        selectedProviderId="p"
+        expandedSection={null}
+        isLoading={false}
+        onSelectProvider={() => {}}
+        onOpenManga={() => {}}
+        onSeeAllSection={() => {}}
+        onBackFromSection={() => {}}
+      />,
+    );
+    const loaded = screen.getByTestId('discover-section-latest');
+    const loadedRail = loaded.querySelector('[data-rail]');
+    const loadedItems = loaded.querySelectorAll('[data-slot="rail-item"]');
+    expect(loadedRail?.className).toBe(skeletonClass);
+    expect(loadedItems).toHaveLength(DISCOVER_PREVIEW_SIZE);
+    expect(Array.from(loadedItems).map((item) => item.className)).toEqual(skeletonItemClasses);
+  });
+
+  it('appends rail loading skeletons while the next page loads and keeps loaded titles', () => {
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'ok',
+          results: [MANGA],
+          hasMore: true,
+          isFetchingNextPage: true,
+        },
+      ]),
+      onLoadMoreRailSection: () => {},
+      onRetryRailSection: () => {},
+    });
+    const section = screen.getByTestId('discover-section-latest');
+    expect(section).toHaveAttribute('aria-busy', 'true');
+    expect(section.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(
+      1 + DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT,
+    );
+    expect(section.querySelectorAll('[data-manga-card]')).toHaveLength(1);
+    const skeletons = Array.from(section.querySelectorAll('[data-manga-card-skeleton]'));
+    expect(skeletons).toHaveLength(DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT);
+    for (const skeleton of skeletons) expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('prefetches the next rail page near the end of horizontal scroll, not while far from it', () => {
+    const onLoadMoreRailSection = vi.fn<(sectionId: string) => void>();
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'ok',
+          results: [MANGA],
+          hasMore: true,
+        },
+      ]),
+      onLoadMoreRailSection,
+    });
+    const section = screen.getByTestId('discover-section-latest');
+    const viewport = section.querySelector<HTMLElement>('[data-rail-viewport]');
+    if (viewport === null) throw new Error('rail viewport missing');
+    Object.defineProperty(viewport, 'scrollWidth', { configurable: true, value: 1200 });
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 400 });
+    viewport.scrollLeft = 0;
+    act(() => {
+      viewport.dispatchEvent(new Event('scroll'));
+    });
+    expect(onLoadMoreRailSection).not.toHaveBeenCalled();
+
+    viewport.scrollLeft = 600;
+    act(() => {
+      viewport.dispatchEvent(new Event('scroll'));
+    });
+    expect(onLoadMoreRailSection).toHaveBeenCalledWith('latest');
+  });
+
+  it('keeps loaded rail titles and offers Retry when the next rail page fails', () => {
+    const onRetryRailSection = vi.fn<(sectionId: string) => void>();
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'ok',
+          results: [MANGA],
+          hasMore: true,
+          nextPageError: {
+            kind: 'provider-unavailable',
+            message: 'The next page did not load.',
+          },
+        },
+      ]),
+      onRetryRailSection,
+      renderCheckConnection: (providerId, providerName) => (
+        <span>{`check ${providerId} ${providerName}`}</span>
+      ),
+    });
+    const section = screen.getByTestId('discover-section-latest');
+    expect(within(section).getByText('One')).toBeInTheDocument();
+    expect(within(section).getByTestId('discover-section-load-more-error')).toHaveTextContent(
+      'Couldn’t load more',
+    );
+    expect(within(section).getByText('check p Provider')).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole('button', { name: 'Retry' }));
+    expect(onRetryRailSection).toHaveBeenCalledWith('latest');
+  });
+
+  it('Given the feed is loading, Then each section skeleton is a horizontal rail and one polite status names the provider', () => {
+    const { container } = renderPage({ data: undefined, isLoading: true });
+    const loading = container.querySelector('[data-discover-loading]');
+    const rails = loading?.querySelectorAll('[data-testid="discover-grid-skeleton"]') ?? [];
+    expect(rails).toHaveLength(5);
+    for (const rail of rails) {
+      const items = rail.querySelectorAll('[data-slot="rail-item"]');
+      expect(items).toHaveLength(DISCOVER_PREVIEW_SIZE);
+      expect(rail.querySelector('[data-rail-viewport]')).toHaveClass(
+        'overflow-x-auto',
+        'overscroll-x-contain',
+      );
+    }
+    expect(loading?.querySelectorAll('output')).toHaveLength(1);
+    expect(screen.getByTestId('discover-loading-status')).toHaveTextContent('Loading Discover');
+    // Placeholders are decorative: nothing inside the skeleton sections is focusable or named.
+    expect(
+      loading?.querySelectorAll('[aria-hidden="true"] button, [aria-hidden="true"] a'),
+    ).toHaveLength(0);
+  });
+
+  it('Given an expanded section loading its first page, Then the grid skeleton holds one page', () => {
+    const { container } = renderPage({
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [],
+        isLoading: true,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      },
+    });
+    // One cover cell per title of the first page.
+    expect(container.querySelectorAll('.texture-cover')).toHaveLength(DISCOVER_SECTION_PAGE_SIZE);
   });
 });
 
@@ -760,5 +959,50 @@ describe('DiscoverPage branch coverage', () => {
     });
     fireEvent.click(screen.getByRole('tab', { name: 'Provider Two' }));
     expect(onSelectProvider).toHaveBeenCalledWith('p2');
+  });
+
+  it('Given offline with a loading section, Then one polite note names the need and offers the Library, without an alert', () => {
+    const onOpenLibrary = vi.fn<() => void>();
+    renderPage({
+      offline: true,
+      onOpenLibrary,
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
+        { id: 'latest', title: 'Latest', status: 'loading', results: [] },
+      ]),
+    });
+    const note = screen.getByTestId('discover-offline-note');
+    expect(screen.getByRole('status', { name: '' })).toBe(note);
+    expect(note).toHaveTextContent('Discover needs a connection');
+    // Cached content stays visible next to the note.
+    expect(screen.getByTestId('discover-section-trending')).toBeInTheDocument();
+    fireEvent.click(within(note).getByRole('button', { name: 'Open library' }));
+    expect(onOpenLibrary).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByTestId('discover-offline-note')).toHaveLength(1);
+  });
+
+  it('Given offline and every section failed, Then the offline note replaces the page-level error', () => {
+    renderPage({
+      offline: true,
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'error', results: [] },
+        { id: 'latest', title: 'Latest', status: 'error', results: [] },
+      ]),
+    });
+    expect(screen.getByTestId('discover-offline-note')).toBeInTheDocument();
+    expect(screen.queryByTestId('discover-all-sections-error')).toBeNull();
+    expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
+  });
+
+  it('Given online and every section failed, Then exactly one page-level ErrorState shows, not one per section', () => {
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'error', results: [] },
+        { id: 'latest', title: 'Latest', status: 'error', results: [] },
+      ]),
+    });
+    expect(screen.getAllByTestId('discover-all-sections-error')).toHaveLength(1);
+    expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
+    expect(screen.queryByTestId('discover-offline-note')).toBeNull();
   });
 });

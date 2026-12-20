@@ -1,7 +1,10 @@
 # 10. Web - spec
 
-Status: designed, not scheduled. It starts after the Electron milestones, and gateway work is gated on a
-real-site test the owner has deferred.
+Status: the served web app and invite-only gateway are live (2026-12-19); the web nightly channel
+(`mangaverse-web-nightly`) and explicit production deploy workflow are in place, with the nightly Vercel
+project, GitHub variables and gateway two-origin allowlist configured (2026-12-20) and the scoped
+`VERCEL_TOKEN` secret plus first workflow runs still owner-gated; public launch, offline PWA polish and
+gateway legal review remain future work.
 
 ## Problem
 
@@ -11,19 +14,19 @@ with limits per IP. A page load with no server fails, and storage is limited by 
 
 ## Decisions
 
-| #   | Decision                                                                                                                            | Why                                                                               |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| W1  | Invite-only accounts on Supabase, verified by the gateway.                                                                          | Strangers cannot use the gateway, and a user can be disabled.                     |
-| W2  | Host on Cloudflare: static assets, Worker gateway, Durable Objects, KV, cache. No Vercel or Redis.                                  | Free at small scale; hitting Vercel limits can pause a project for up to 30 days. |
-| W3  | The gateway only fetches and caches. Recipes run on the device.                                                                     | Parsing avoids Workers' 10 ms CPU limit, and recipes stay shared with Electron.   |
-| W4  | Route order per recipe: local data, direct where CORS allows, then gateway.                                                         | Avoids the shared route when it can.                                              |
-| W5  | Only the bundled MangaDex provider runs through the gateway. Community recipes run client-side on direct GETs only and never use the gateway. | The gateway uses a shared IP and the owner's account, so only first-party calls go through it.  |
-| W6  | Metadata may be cached briefly on the gateway. Pages are streamed to the requester and never stored.                                | Reduces traffic without hosting pages (D4).                                       |
-| W7  | Limits: allowlisted hosts, no private addresses, bounded size and time, per-user and per-site rate limits, and a daily budget stop. | The gateway must not become an open proxy.                                        |
-| W8  | SQLite in a Worker with one owning tab; pages as OPFS files. Needs a phone test and ADR.                                            | Same data-host shape as Electron. Hard to reverse on web.                         |
-| W9  | Client-rendered shell with a service worker. Updates ask first.                                                                     | Offline start, with no reader swapped mid-chapter.                                |
-| W10 | Downloads run while the app is open and resume on launch.                                                                           | iOS has no background download APIs.                                              |
-| W11 | No phone bridge, browser extension or App Store wrapper.                                                                            | The owner rejected their setup burden.                                            |
+| #   | Decision                                                                                                                                                                                                                      | Why                                                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| W1  | Invite-only accounts on Supabase, verified by the gateway.                                                                                                                                                                    | Strangers cannot use the gateway, and a user can be disabled.                                                                                        |
+| W2  | Host the static shell and the `/api/auth/*` broker on Vercel Hobby (owner-adopted). The gateway Worker, Durable Objects, KV and cache stay on Cloudflare. No Redis. Cloudflare Pages remains the documented alternative host. | Free at small scale. The shell is static and local-first, so a host change never touches user data. Hobby limits can pause a project; see the guide. |
+| W3  | The gateway only fetches and caches. Recipes run on the device.                                                                                                                                                               | Parsing avoids Workers' 10 ms CPU limit, and recipes stay shared with Electron.                                                                      |
+| W4  | Route order per recipe: local data, direct where CORS allows, then gateway.                                                                                                                                                   | Avoids the shared route when it can.                                                                                                                 |
+| W5  | Only the bundled MangaDex provider runs through the gateway. Community recipes run client-side on direct GETs only and never use the gateway. | The gateway uses a shared IP and the owner's account, so only first-party calls go through it.                                                        |
+| W6  | Metadata may be cached briefly on the gateway. Pages are streamed to the requester and never stored.                                                                                                                          | Reduces traffic without hosting pages (D4).                                                                                                          |
+| W7  | Limits: allowlisted hosts, no private addresses, bounded size and time, per-user and per-site rate limits, and a daily budget stop.                                                                                           | The gateway must not become an open proxy.                                                                                                           |
+| W8  | SQLite in a Worker with one owning tab; pages as OPFS files. Needs a phone test and ADR.                                                                                                                                      | Same data-host shape as Electron. Hard to reverse on web.                                                                                            |
+| W9  | Client-rendered shell with a service worker. Updates ask first.                                                                                                                                                               | Offline start, with no reader swapped mid-chapter.                                                                                                   |
+| W10 | Downloads run while the app is open and resume on launch.                                                                                                                                                                     | iOS has no background download APIs.                                                                                                                 |
+| W11 | No phone bridge, browser extension or App Store wrapper.                                                                                                                                                                      | The owner rejected their setup burden.                                                                                                               |
 
 ### Gate before building the gateway
 
@@ -36,6 +39,31 @@ User-Agent. If most sites refuse, reconsider the website's provider scope before
 Free Workers allow 100,000 requests a day. At about 30 images a chapter, that is roughly 3,000 chapters a
 day. Workers Paid starts at $5 a month. Verify limits again when this starts.
 
+## Vercel hosting (W2)
+
+The served web app is live on Vercel at <https://mangaverse-web.vercel.app> (project `mangaverse-web`, deployed 2026-12-19) with `GATEWAY_URL` pointing at the deployed Cloudflare gateway Worker (`mangaverse-gateway.cpincetti.workers.dev`, `GATEWAY_ORIGIN` allowlisting both `https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app` since the 2026-12-20 redeploy). It is a client-rendered static shell plus a small `/api/auth/*` broker. On Vercel the shell is
+`apps/web/dist/vercel`, the broker is the Node function `api/auth/[action].ts`, and `vercel.json` carries the
+security headers (kept equal to `apps/web/server/security-headers.ts` by `scripts/check-vercel-config.mjs`),
+the SPA rewrite, the `/_serverFn/*` 404 and `git.deploymentEnabled.main = false` (pushes to `main` no longer
+auto-deploy production; PR/branch previews still build). Two channels:
+
+- **Nightly ahead of production:** `.github/workflows/nightly.yml`'s `web-nightly` job deploys `main` HEAD to
+  the separate Vercel project `mangaverse-web-nightly` (<https://mangaverse-web-nightly.vercel.app>) daily at
+  04:17 UTC or on manual `force`, using the prebuilt Vercel CLI flow with a scoped `VERCEL_TOKEN`, a green
+  CI push run on `main`, and post-deploy probes.
+- **Production explicit:** `.github/workflows/web-release.yml` deploys `mangaverse-web` on a release tag
+  (`v*`, excluding nightly tags) or manual `workflow_dispatch` promotion of a verified `main` commit, with
+  the same prebuilt flow, green-CI gate and probes. It never publishes desktop assets.
+
+Both deploy jobs read GitHub Actions variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`,
+`VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` (set) and the `VERCEL_TOKEN` secret
+(owner-gated). The nightly Vercel project (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`) has its Production env
+values and the gateway allowlist both origins; the remaining owner-gated setup step is in
+[docs/vercel-deploy.md](../vercel-deploy.md). The local-first, static-shell and security requirements above are
+unchanged; nothing in the app depends on the host. Setup, cost, environment, previews, rollback and the
+deployment approval flow are in [docs/vercel-deploy.md](../vercel-deploy.md). The Cloudflare Pages path
+(`build:web-static`, `_worker.js`, `wrangler.jsonc`) stays working and tested as the alternative.
+
 ## What happens when something fails
 
 | What fails                       | What still works                               | What the user sees                                   |
@@ -44,6 +72,7 @@ day. Workers Paid starts at $5 a month. Verify limits again when this starts.
 | Daily budget reached             | Everything on the device                       | Online reading resumes at midnight UTC               |
 | Gateway or Cloudflare down       | Everything on the device, and Electron         | "Can't reach the service" with retry                 |
 | Cloudflare account suspended     | Installed apps and local data; Electron        | Redeploy to another host; the gateway stays portable |
+| Vercel project paused or down    | Installed apps, local data and Electron        | Redeploy the same artifact to Cloudflare Pages       |
 | Supabase paused or down          | Existing sessions until expiry, local content  | New logins wait; local use is never blocked          |
 | Provider down                    | Other providers, older cached data             | "Showing saved info" with retry                      |
 | Provider rate limits the gateway | Queued requests, cached data                   | "Busy, trying again shortly"                         |

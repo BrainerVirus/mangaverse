@@ -27,7 +27,12 @@ import {
 } from '../schema.js';
 import { applyPull, drainPending } from './apply.js';
 import { enqueueRecordUpsert, readSyncState, writeSyncState } from './local-state.js';
-import { identityPayload, libraryEntryPayload, categoryPayload } from './payloads.js';
+import {
+  identityPayload,
+  libraryEntryPayload,
+  categoryPayload,
+  themePreferencePayload,
+} from './payloads.js';
 import type {
   OutboxEntry,
   SyncEngineOptions,
@@ -571,12 +576,7 @@ export class SyncEngine {
           : {
               collection,
               recordKey,
-              payload: {
-                id: row.id,
-                presetId: row.presetId,
-                dark: row.dark,
-                updatedAt: row.updatedAt,
-              },
+              payload: themePreferencePayload(row),
             };
       }
       default:

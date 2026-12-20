@@ -1,5 +1,11 @@
 import { expect } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, settledBox, showReaderControls, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  settledBox,
+  showReaderControls,
+  switchToSpanish,
+  test,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -17,8 +23,8 @@ test('Given a phone width, the reader chrome is two bottom rows with 44px target
   await showReaderControls(page);
 
   // §7.6 phone chrome: row 1 is the rail with its counter; row 2 holds the five
-  // 44px controls. The title back pill is a desktop/tablet affordance; on phones
-  // the Chapters control exits, and the hidden-chrome round exit stays top-left.
+  // 44px controls. The title control is a tablet/desktop affordance; on phones
+  // the floating round exit stays top-left while the chrome shows, too.
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
   const controls = [
     toolbar.getByRole('button', { name: 'Previous chapter' }),
@@ -40,6 +46,14 @@ test('Given a phone width, the reader chrome is two bottom rows with 44px target
   expect(Math.max(...buttonCenters) - Math.min(...buttonCenters)).toBeLessThanOrEqual(1);
   expect(bounds[5]!.y).toBeLessThan(bounds[0]!.y);
   await expect(page.getByTestId('reader-phone-page-count')).toBeVisible();
+  await expect(
+    page.getByTestId('reader-exit').getByRole('button', { name: 'Close reader' }),
+  ).toBeVisible();
+  // Symmetric inset plates: the same gap to both screen edges.
+  for (const testId of ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions']) {
+    const plate = await settledBox(page.getByTestId(testId));
+    expect(Math.abs(plate.x - (390 - plate.x - plate.width))).toBeLessThanOrEqual(1);
+  }
   await page.screenshot({ path: testInfo.outputPath('compact-reader-chrome.png') });
 
   const overflow = toolbar.getByRole('button', { name: 'More reader controls' });
@@ -55,7 +69,7 @@ test('Given a phone width, the reader chrome is two bottom rows with 44px target
   await expect(overflow).toBeFocused();
 });
 
-test('Given a tablet width, the back pill keeps the full series and chapter label', async ({
+test('Given a tablet width, the title control shows the series over chapter, page and source', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -71,10 +85,50 @@ test('Given a tablet width, the back pill keeps the full series and chapter labe
   const back = page
     .getByRole('toolbar', { name: 'Reader controls' })
     .getByRole('button', { description: 'Closes the reader' });
-  await expect(back).toHaveAccessibleName(/ · Ch\. 1 - The Summoner$/);
-  await expect(back.getByText(/ · Ch\. 1 - The Summoner$/)).toBeVisible();
-  await expect(back.getByText(/^Ch\. 1 · /)).toBeHidden();
+  await expect(back).toHaveAccessibleName(/^.+ Ch\. 1 · 1 \/ 37 · MangaDex$/);
+  await expect(back.getByText('Ch. 1', { exact: true })).toBeVisible();
+  await expect(back.getByTestId('reader-page-number')).toHaveText('1 / 37');
+  await expect(back.getByTestId('reader-source')).toHaveText('MangaDex');
+  // A plain control on the bar's plate: no nested glass, no chip.
+  await expect(back.locator('xpath=ancestor-or-self::*[@data-glass-tier]')).toHaveCount(0);
   const box = await settledBox(back);
   expect(box.height).toBeGreaterThanOrEqual(44);
-  await page.screenshot({ path: testInfo.outputPath('tablet-reader-back-pill.png') });
+  await page.screenshot({ path: testInfo.outputPath('tablet-reader-title.png') });
+});
+
+test('Given Spanish at 393x852, When the quick settings open, Then the reading mode tiles wrap their full labels without truncation', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 393, height: 852 });
+  await switchToSpanish(page);
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  // The chapter title is provider data and stays as stored.
+  await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.keyboard.press('h');
+  const toolbar = page.getByRole('toolbar', { name: 'Controles del lector' });
+  await expect(toolbar).toBeVisible();
+  await toolbar.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
+  await expect(sheet).toBeVisible();
+  const modeGroup = sheet.getByRole('radiogroup', { name: 'Modo de lectura' });
+  for (const name of ['De derecha a izquierda', 'De izquierda a derecha']) {
+    const radio = modeGroup.getByRole('radio', { name });
+    await expect(radio).toBeVisible();
+    const label = radio.locator('span');
+    await expect(label).toHaveText(name);
+    const metrics = await label.evaluate((element) => ({
+      clientWidth: element.clientWidth,
+      scrollWidth: element.scrollWidth,
+      whiteSpace: getComputedStyle(element).whiteSpace,
+    }));
+    expect(metrics.whiteSpace).toBe('normal');
+    expect(metrics.scrollWidth).toBeLessThanOrEqual(metrics.clientWidth + 1);
+  }
+  await page.screenshot({ path: testInfo.outputPath('spanish-reading-mode.png') });
 });

@@ -79,12 +79,16 @@ export async function showReaderControls(page: Page): Promise<void> {
 }
 
 /**
- * The reader's page counter, whichever breakpoint renders it: the badge in the
- * `md` top bar, or the text beside the phone rail (DESIGN.md §7.6). Exactly one
- * exists at any width, so a locator may assert on the union.
+ * The reader's page counter, whichever surface renders it: the title metadata on
+ * `md` up, the text beside the phone rail, or the quiet hidden-chrome count
+ * (DESIGN.md §7.6). Exactly one exists at any width and chrome state, so a
+ * locator may assert on the union.
  */
 export function readerPageCounter(page: Page): Locator {
-  return page.getByTestId('reader-page-number').or(page.getByTestId('reader-phone-page-count'));
+  return page
+    .getByTestId('reader-page-number')
+    .or(page.getByTestId('reader-phone-page-count'))
+    .or(page.getByTestId('reader-hidden-page-count'));
 }
 
 /**
@@ -161,10 +165,65 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
   });
 }
 
+/**
+ * Settings → App: makes the app content languages exactly `names` (display names such as
+ * `Spanish`) through the shared picker. Switches to Only, adds each name, drops English if it
+ * was only the seed, and commits by leaving the field.
+ */
+export async function setAppContentLanguages(page: Page, names: readonly string[]): Promise<void> {
+  await page.goto('/settings/app');
+  const only = page.getByRole('radio', { name: /Only these languages/ });
+  await expect(only).toBeVisible({ timeout: 30_000 });
+  if (!(await only.isChecked())) await only.click();
+  const input = page.getByRole('combobox', { name: 'Add a language' });
+  await expect(input).toBeVisible();
+  for (const name of names) {
+    await input.click();
+    await page.keyboard.type(name);
+    await page
+      .getByRole('option', { name: new RegExp(name) })
+      .first()
+      .click();
+  }
+  // An open popup makes the page inert; Escape closes it (and commits the draft).
+  await page.keyboard.press('Escape');
+  // Drop every other chip (the English seed, or a previous choice).
+  // (The Sync section has its own "Remove local data" button; chips are "Remove <language>".)
+  const removers = page.getByRole('button', { name: /^Remove (?!local data)/ });
+  for (const label of await removers.evaluateAll((nodes) =>
+    nodes.map((node) => node.getAttribute('aria-label') ?? node.textContent ?? ''),
+  )) {
+    if (!names.some((name) => label === `Remove ${name}`)) {
+      await page.getByRole('button', { name: label, exact: true }).click();
+    }
+  }
+  await page.getByRole('heading', { level: 1, name: 'App settings' }).click();
+  await expect(page.getByRole('button', { name: `Remove ${names[0]}` })).toBeVisible();
+  await waitForPingQuiet(page);
+}
+
 export async function clickContinue(page: Page) {
-  const button = page.getByRole('button', { name: 'Continue', exact: true });
+  const button = page.getByRole('button', { name: /^(Get started|Continue)$/ });
   await expect(button).toBeEnabled({ timeout: 20_000 });
   await button.click();
+}
+
+/**
+ * Completes the required setup flow from the current step (no skip action) and lands on
+ * /library through Ready's Open Library. Works from Welcome through Sources.
+ */
+export async function finishOnboarding(page: Page) {
+  const progress = page.getByRole('progressbar', { name: 'Onboarding progress' });
+  await expect(progress).toBeVisible({ timeout: 20_000 });
+  const current = Number(await progress.getAttribute('aria-valuenow'));
+  for (let step = current; step < 6; step += 1) {
+    await clickContinue(page);
+    await expect(progress).toHaveAttribute('aria-valuenow', String(step + 1));
+  }
+  const openLibrary = page.getByRole('button', { name: 'Open Library' });
+  await expect(openLibrary).toBeEnabled({ timeout: 20_000 });
+  await openLibrary.click();
+  await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 
 /**
@@ -177,7 +236,7 @@ export async function clickContinue(page: Page) {
 export async function openOnboarding(page: Page): Promise<void> {
   await page.goto('/onboarding', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('section[aria-label="Onboarding"]')).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled({
+  await expect(page.getByRole('button', { name: /^(Get started|Continue)$/ })).toBeEnabled({
     timeout: 20_000,
   });
 }
@@ -188,12 +247,13 @@ async function advanceOnboarding(page: Page) {
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
+  await clickContinue(page);
 }
 
 async function finishOnboardingQuick(page: Page) {
   await signInOnLanding(page);
   await advanceOnboarding(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 }
 
@@ -453,7 +513,9 @@ export async function mockSupabaseSignIn(page: Page): Promise<void> {
  * runner has.
  */
 async function waitForGateHandOff(page: Page): Promise<void> {
-  await expect(page.locator('[data-app-shell]')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('[data-app-shell], [data-onboarding-shell]')).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 /**
@@ -469,9 +531,9 @@ export async function signInOnLanding(page: Page, redirect?: string): Promise<vo
       : `?signIn=true&redirect=${encodeURIComponent(redirect)}`;
   await page.goto(`/${search}`);
   await page.getByLabel('Email').fill(E2E_ACCOUNT_EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
+  // Filling the last slot commits the full code, which submits the verify step.
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   await preview.getByRole('button', { name: 'Keep local only' }).click();
@@ -702,7 +764,7 @@ export const test = base.extend<{
     await signInOnLanding(page);
     await advanceOnboarding(page);
     const pingBefore = await currentPing(page);
-    await page.getByRole('button', { name: 'Finish without provider' }).click();
+    await page.getByRole('button', { name: 'Open Library' }).click();
     await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
     // Durability checkpoint: finish-state must be committed before reloading.
     await reloadDurable(page, pingBefore);

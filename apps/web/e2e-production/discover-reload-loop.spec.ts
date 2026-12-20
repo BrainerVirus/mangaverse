@@ -111,9 +111,14 @@ test('Given a settled Discover tab and a second tab that writes, When idle, Then
   await tabB.goto('/settings/app');
   // A theme write changes no preview key (unlike the content-gate setting), so any
   // preview request after it can only come from the change notification.
-  const theme = tabB.getByRole('button', { name: 'Toggle theme' });
+  const theme = tabB.getByRole('button', { name: /^Theme: / });
   await expect(theme).toBeVisible({ timeout: 20_000 });
   await theme.click();
+  const themeMenu = tabB.getByRole('dialog', { name: 'Theme' });
+  await expect(themeMenu).toBeVisible();
+  await themeMenu.getByRole('radio', { name: 'Dark' }).click();
+  await tabB.keyboard.press('Escape');
+  await expect(themeMenu).toBeHidden();
   // The write becomes durable and reaches the owner's change notification. A
   // signed-in session also flushes its own sync bookkeeping after the write, so
   // wait for that commit to land before measuring the idle window.
@@ -171,11 +176,18 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     });
     await tabB.setViewportSize({ width: 1280, height: 800 });
     await tabB.goto('/settings/app');
-    const theme = tabB.getByRole('button', { name: 'Toggle theme' });
+    const theme = tabB.getByRole('button', { name: /^Theme: / });
     await expect(theme).toBeVisible({ timeout: 20_000 });
+    let nextMode: 'Dark' | 'Light' = 'Dark';
     const writeFromTabB = async () => {
       const before = await currentPing(page);
       await theme.click();
+      const menu = tabB.getByRole('dialog', { name: 'Theme' });
+      await expect(menu).toBeVisible();
+      await menu.getByRole('radio', { name: nextMode }).click();
+      nextMode = nextMode === 'Dark' ? 'Light' : 'Dark';
+      await tabB.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
       await expect.poll(() => currentPing(page), { timeout: 20_000 }).not.toBe(before);
     };
     await writeFromTabB();

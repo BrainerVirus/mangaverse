@@ -18,6 +18,29 @@ function manga(
 }
 
 describe('MangaDex mapping branch behavior', () => {
+  it('Given Spanish preferences, When mapping, Then localized alternate titles and descriptions win without changing identity', () => {
+    const entity = manga({
+      title: { en: 'English' },
+      altTitles: [{ 'es-la': 'Latino' }, { es: 'Español' }],
+      description: { en: 'Story', 'es-la': 'Historia' },
+    });
+    expect(toSearchItem(entity, ['es', 'es-la'])).toEqual({
+      providerMangaId: 'manga-1',
+      title: 'Español',
+    });
+    expect(toDetails(entity, ['es-la'])).toMatchObject({
+      providerMangaId: 'manga-1',
+      titles: [{ value: 'Latino' }, { value: 'English' }, { value: 'Español' }],
+      description: 'Historia',
+    });
+    expect(toSearchItem(entity, ['es-419'])).toEqual({
+      providerMangaId: 'manga-1',
+      title: 'Latino',
+    });
+    expect(toDetails(entity, ['es-419']).description).toBe('Historia');
+    expect(toSearchItem(entity, ['fr']).title).toBe('English');
+  });
+
   it('picks localized titles and descriptions with deterministic fallbacks', () => {
     const jaRo = toSearchItem(manga({ title: { 'ja-ro': 'Romaji' } }));
     expect(jaRo.title).toBe('Romaji');

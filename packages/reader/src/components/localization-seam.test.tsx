@@ -160,6 +160,10 @@ function overlaysLabels() {
     markReadAndClose: 'Marcar como leído y cerrar',
     backToChapter: 'Volver al capítulo',
     readNextChapter: 'Leer capítulo siguiente',
+    chapterCompleteEyebrow: (chapterNumber: string) => `CAPÍTULO ${chapterNumber} COMPLETADO`,
+    readChapterNumber: (chapterNumber: string) => `Leer cap. ${chapterNumber}`,
+    pagesRead: (pageCount: number) => `${pageCount} páginas · leído`,
+    nextUp: 'A continuación',
   };
 }
 
@@ -262,11 +266,12 @@ describe('reader component label props', () => {
       <ReaderSettingsSheet
         open
         settings={{ ...getDefaultReaderSettings(), pageLayout: 'smartSpread' }}
+        seriesTitle="Kuro"
         onClose={() => {}}
+        onResetTitleSettings={() => {}}
         labels={{
           close: 'Cerrar',
           settingsTitle: 'Ajustes del lector',
-          settingsDescription: 'Opciones rápidas del título.',
           readingMode: 'Modo de lectura',
           pageLayout: 'Disposición de página',
           fitMode: 'Ajuste de página',
@@ -298,16 +303,34 @@ describe('reader component label props', () => {
           appliesTo: 'Se aplica a',
           scopeTitleHelp: 'Los cambios se aplican solo a este título.',
           scopeGlobalHelp: 'Cambios para todos los títulos.',
+          scopeTitleHelpFor: (title) => `Los cambios se aplican solo a ${title}.`,
           resetTitleSettings: 'Restablecer ajustes del título',
           keyboardShortcuts: 'Atajos de teclado',
+          readingSection: 'Lectura',
+          layoutStripHint: 'La disposición solo se aplica a la lectura por páginas.',
+          backgrounds: {
+            black: 'Negro',
+            stage: 'Escenario',
+            graphite: 'Grafito',
+            paper: 'Papel',
+            white: 'Blanco',
+            custom: 'Personalizado',
+          },
+          done: 'Listo',
         }}
       />,
     );
     expect(screen.getByRole('dialog', { name: 'Ajustes del lector' })).toBeInTheDocument();
-    expect(screen.getByText('Opciones rápidas del título.')).toBeInTheDocument();
     expect(screen.getByText('Elección actual: Doble página inteligente')).toBeInTheDocument();
-    expect(screen.getByText('Se aplica a')).toBeInTheDocument();
-    expect(screen.getByText('Los cambios se aplican solo a este título.')).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Se aplica a' })).toBeInTheDocument();
+    expect(screen.getByText('Los cambios se aplican solo a Kuro.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Lectura' })).toBeInTheDocument();
+    for (const name of ['Negro', 'Escenario', 'Grafito', 'Papel', 'Blanco']) {
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText('Personalizado')).toHaveAttribute('type', 'color');
+    expect(screen.getByRole('button', { name: 'Restablecer ajustes del título' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Listo' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
   });
 
@@ -362,7 +385,9 @@ describe('reader component label props', () => {
     expect(
       screen.getByRole('button', { name: 'Marcar capítulos anteriores como leídos' }),
     ).toBeInTheDocument();
-    const transitionDialog = screen.getByRole('dialog', { name: 'Capítulo completado' });
+    const transitionDialog = screen.getByRole('dialog', {
+      name: '¿Listo para el capítulo siguiente?',
+    });
     expect(transitionDialog).toBeInTheDocument();
     expect(within(transitionDialog).getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('¿Listo para el capítulo siguiente?')).toBeInTheDocument();

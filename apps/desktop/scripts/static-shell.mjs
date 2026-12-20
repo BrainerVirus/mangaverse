@@ -3,6 +3,14 @@ import { createHash } from "node:crypto";
 const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 
 /**
+ * A JSON data block (`type="application/json"`) never executes, so `script-src` does not apply
+ * to it, and giving it a `src` would empty it: pages read its text (the display font preload map).
+ */
+function isDataBlock(attrs) {
+  return /\btype\s*=\s*["']?application\/(?:[\w.+-]*\+)?json/i.test(attrs);
+}
+
+/**
  * The prerendered shell carries TanStack's bootstrap as inline classic scripts, which the
  * production CSP (`script-src 'self'`) refuses. Move each one into a same-origin file and
  * reference it with a classic `src` script in the same place: parsing still blocks on it in
@@ -14,7 +22,7 @@ const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 export function externalizeInlineScripts(html) {
   const scripts = [];
   const output = html.replace(SCRIPT_RE, (tag, attrs, body) => {
-    if (/\bsrc\s*=/i.test(attrs)) return tag;
+    if (/\bsrc\s*=/i.test(attrs) || isDataBlock(attrs)) return tag;
     if (/\btype\s*=\s*["']?module/i.test(attrs)) {
       throw new Error("Inline module scripts are not supported in the static shell");
     }
@@ -31,6 +39,7 @@ export function externalizeInlineScripts(html) {
 /** @param {string} html */
 export function hasInlineScript(html) {
   for (const match of html.matchAll(SCRIPT_RE)) {
+    if (isDataBlock(match[1])) continue;
     if (!/\bsrc\s*=/i.test(match[1]) || match[2].trim() !== "") return true;
   }
   return false;

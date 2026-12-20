@@ -6,7 +6,14 @@ import { TabletRail } from '../components/shell/TabletRail.js';
 import { MobileBottomNav } from '../components/shell/MobileBottomNav.js';
 import { AnimatedRouteOutlet } from '../components/shell/AnimatedRouteOutlet.js';
 import { AppNotices } from '../components/AppNotices.js';
-import { AmbientBackdrop } from '@app/design-system';
+import { AmbientBackdrop, PageHeaderAccessoryProvider } from '@app/design-system';
+import {
+  ConnectivityAnnouncer,
+  ConnectivityChip,
+} from '../components/connectivity/ConnectivityChip.js';
+
+// One stable element: the chip subscribes to connectivity itself, so the provider value never changes.
+const CONNECTIVITY_CHIP = <ConnectivityChip />;
 
 export function AppShellLayout({ children }: { children: React.ReactNode }) {
   const setDeviceLayout = useLayoutStore((s) => s.setDeviceLayout);
@@ -25,10 +32,7 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
   }, [setDeviceLayout]);
 
   return (
-    <div
-      data-app-shell
-      className="relative flex overflow-hidden max-tablet:flex-col max-tablet:overflow-visible"
-    >
+    <div data-app-shell className="relative flex overflow-hidden max-tablet:flex-col">
       <AmbientBackdrop />
       {/* The skip link and the title bar come before the shell, in AppLayout. */}
       {/* DESIGN.md §6: one of the rail, the compact tablet rail and the bottom bar shows per screen class. */}
@@ -36,6 +40,8 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
       <TabletRail />
       {/* `min-w-0` keeps a wide child from widening the shell's flex row; the
           content column then scrolls instead of pushing the page sideways.
+          `relative` keeps absolute descendants (e.g. hidden form inputs)
+          from extending the window's scroll range on phones.
           This column, not the window, is the scroll container, so the router
           restores it on Back through `data-scroll-restoration-id`. The reader
           has its own layout and scroll, so it is never tagged. */}
@@ -44,11 +50,14 @@ export function AppShellLayout({ children }: { children: React.ReactNode }) {
         tabIndex={-1}
         data-app-nav-offset
         data-scroll-restoration-id="app-main"
-        className="scroll-fade-overlay-y min-w-0 flex-1 overflow-auto outline-none"
+        className="scroll-fade-overlay-y relative min-w-0 flex-1 overflow-auto outline-none"
       >
         <AppNotices />
-        <AnimatedRouteOutlet>{children}</AnimatedRouteOutlet>
+        <PageHeaderAccessoryProvider value={CONNECTIVITY_CHIP}>
+          <AnimatedRouteOutlet>{children}</AnimatedRouteOutlet>
+        </PageHeaderAccessoryProvider>
       </main>
+      <ConnectivityAnnouncer />
       <MobileBottomNav />
     </div>
   );

@@ -163,6 +163,11 @@ msgid "activity.turnOff"
 msgstr "Rückblick ausschalten"
 
 #. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "advanced.description"
+msgstr "Werkzeuge zum Anpassen von Themes, Beheben von Problemen und Verschieben von Titeln zwischen Anbietern."
+
+#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "Aktionen wiederherstellen"
@@ -893,11 +898,6 @@ msgstr "Alles ungelesen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.downloadMenu.button"
-msgstr "Herunterladen…"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.downloadMenu.description"
 msgstr "Laden Sie ungelesene Kapitel herunter, um sie offline zu lesen."
 
@@ -1366,6 +1366,39 @@ msgid "command.toggleTheme"
 msgstr "Thema umschalten"
 
 #. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.backOnline"
+msgstr "Wieder online."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offline"
+msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offlineStatus"
+msgstr "Du bist offline. Deine Bibliothek und deine Downloads funktionieren weiterhin."
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.sidebarOffline"
+msgstr "Offline · Bibliothek funktioniert"
+
+#. Chip while queued work runs after the connection returns, with the count.
+#. Chip while queued work runs after the connection returns, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncing"
+msgstr "{pending} werden synchronisiert…"
+
+#. Announced when the connection returns and queued work starts, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncingStatus"
+msgstr "Wieder online. {pending} Änderungen werden synchronisiert."
+
+#. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.clearFilter"
 msgstr "Sprachfilter löschen"
@@ -1629,6 +1662,12 @@ msgstr "Geh zurück"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.label"
 msgstr "Manga-Details"
+
+#. Page progress in the last read fact: current page of total pages.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.lastReadPage"
+msgstr "S. {lastReadPage} / {pageCount}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2467,7 +2506,6 @@ msgid "discover.backToDiscover"
 msgstr "Zurück zum Entdecken"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.browseProviders"
@@ -2524,6 +2562,18 @@ msgstr "Die lokale Bibliothek konnte nicht geöffnet werden. Versuchen Sie es er
 msgid "discover.loadFailed"
 msgstr "Der Feed in Entdecken konnte nicht geladen werden."
 
+#. Polite status while Discover loads, followed by the provider name.
+#. Polite status while Discover loads, followed by the provider name.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatus"
+msgstr "Entdecken wird von {providerName} geladen"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatusGeneric"
+msgstr "Entdecken wird geladen"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.loadMoreFailed"
@@ -2535,12 +2585,6 @@ msgstr "Konnte nicht mehr laden"
 msgid "discover.networkCause"
 msgstr "{summary} · Netzwerk: {networkCause}"
 
-#. Next-card control for one Discover section rail.
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.nextSection"
-msgstr "Weiter {sectionTitle}"
-
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.offline"
@@ -2548,14 +2592,23 @@ msgstr "Du bist offline"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.open"
-msgstr "Offen"
+msgid "discover.offline.body"
+msgstr "Gezeigt wird, was auf diesem Gerät gespeichert ist. Die Aktualisierung startet von selbst, sobald du wieder online bist."
 
-#. Previous-card control for one Discover section rail.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.previousSection"
-msgstr "Vorherige {sectionTitle}"
+msgid "discover.offline.openLibrary"
+msgstr "Bibliothek öffnen"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.offline.title"
+msgstr "Entdecken braucht eine Verbindung"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.open"
+msgstr "Offen"
 
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
@@ -2573,6 +2626,41 @@ msgstr "Anbieter in Entdecken"
 #: app/routes/discover.lazy.tsx
 msgid "discover.rateLimited"
 msgstr "{providerName} schränkt Anfragen ein. Versuchen Sie es in {seconds}s noch einmal."
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.latest"
+msgstr "Neueste"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "Neue spanische Webtoons"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.popular"
+msgstr "Beliebte"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.recent"
+msgstr "Kürzlich hinzugefügt"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "Spanische Webtoons"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.topRated"
+msgstr "Bestbewertet"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "Diesen Monat im Trend"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -4778,6 +4866,16 @@ msgstr "Vorhanden (nicht bestätigt)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.notSupported"
+msgstr "{capability}: nicht unterstützt"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.withRestriction"
+msgstr "{capability}: {restriction}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.installPreview.matureContentBody"
 msgstr "Dieser Anbieter deklariert {list} Inhalte. Inhalte dieses Anbieters sind möglicherweise nicht für alle Leser geeignet."
 
@@ -6165,6 +6263,7 @@ msgstr "Sparen…"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.description"
 msgstr "Laden Sie Personen per E-Mail ein und verwalten Sie deren Zugriff."
 
@@ -6416,6 +6515,7 @@ msgstr "Kein Synchronisierungszugriff"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.title"
 msgstr "Lädt ein"
 
@@ -6436,46 +6536,85 @@ msgstr "Zurück zur Begrüßung"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "Ohne Konto fortfahren"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "Dein Manga-Regal, wo immer du liest."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "Dein Regal bleibt auf deinem Gerät und funktioniert offline."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "Zuerst lokal"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "Keine Werbung, kein Tracking, Quellen nach deiner Wahl."
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "Privat"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "MangaVerse-Highlights"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "Local-first – Ihre Bibliothek bleibt auf diesem Gerät"
+msgid "landing.highlightSyncBody"
+msgstr "Fortschritt und Bibliothek auf allen Geräten."
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "Funktioniert offline"
+msgid "landing.highlightSyncTitle"
+msgstr "Optionale Synchronisierung"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "Vorschau nur mit Einladung"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "Ihre Bibliothek konnte nicht geöffnet werden, um sich anzumelden."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "Anmeldung wird eröffnet…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "Privat – zum Lesen ist kein Account erforderlich"
+msgid "landing.or"
+msgstr "oder"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "Lesen Sie Mangas, Comics und Webtoons. Ihre Bibliothek bleibt auf diesem Gerät, es sei denn, Sie entscheiden sich für die Synchronisierung."
+msgstr "Ein ruhiger Local-First-Reader für Mangas, Comics und Webtoons. Melde dich zum Synchronisieren an oder lies einfach los."
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "Versuchen Sie es erneut"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "Angemeldet. MangaVerse wird geöffnet…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "Melden Sie sich an"
@@ -6489,6 +6628,11 @@ msgstr "Melden Sie sich an, wenn Sie dazu eingeladen werden"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.startLocal"
 msgstr "Beginnen Sie mit dem Lesen vor Ort"
+
+#. js-lingui-explicit-id
+#: app/layouts/AppLayout.tsx
+msgid "layout.skipToContent"
+msgstr "Zum Inhalt springen"
 
 #. Accessible name of the selected-titles actions menu.
 #. js-lingui-explicit-id
@@ -7847,11 +7991,6 @@ msgstr "Koreanisch"
 #: app/i18n/options.ts
 msgid "locale.pt-BR"
 msgstr "Portugiesisch (Brasilien)"
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "Keine Sprachcodes, nicht hinzugefügt: {codes}. Verwenden Sie Codes wie en oder pt-BR."
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -9253,6 +9392,11 @@ msgid "migration.verifying.live"
 msgstr "Anbieterzuordnungen, Kapitel, Lesefortschritt und Downloads werden geprüft."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.allThemes"
+msgstr "Alle Themes…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 msgid "nav.backup"
@@ -9276,7 +9420,6 @@ msgstr "Befehlspalette (⌘K)"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.commands"
 msgstr "Befehle"
 
@@ -9284,6 +9427,11 @@ msgstr "Befehle"
 #: app/components/shell/TabletRail.tsx
 msgid "nav.expandNavigation"
 msgstr "Navigation erweitern"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.expandSidebar"
+msgstr "Seitenleiste erweitern"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
@@ -9296,9 +9444,19 @@ msgid "nav.group.manage"
 msgstr "Verwalten"
 
 #. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.jumpTo"
+msgstr "Springen zu…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {Bibliothek, # neue Veröffentlichung} other {Bibliothek, # neue Veröffentlichungen}}"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.localLibrary"
+msgstr "Lokale Bibliothek · funktioniert offline"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9348,14 +9506,19 @@ msgid "nav.sheet.description"
 msgstr "Jedes Ziel in der App."
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.current"
+msgstr "Theme: {themeName}, {modeLabel}"
+
+#. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
 msgid "nav.theme.dark"
 msgstr "Dunkler Modus"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.darkTooltip"
-msgstr "Dunkler Modus"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.default"
+msgstr "Standard"
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -9363,20 +9526,25 @@ msgid "nav.theme.light"
 msgstr "Lichtmodus"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.lightTooltip"
-msgstr "Lichtmodus"
+#: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "nav.theme.system"
+msgstr "System"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.toggleSidebar"
 msgstr "Seitenleiste umschalten"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.toggleTheme"
-msgstr "Thema umschalten"
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse zeigt keine Werbung. Ein Werbeblocker kann Teile der Website ausblenden. Falls etwas fehlt, deaktiviere ihn nur für diese Website und lade die Seite neu."
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "Hinweis schließen"
 
 #. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
@@ -9720,6 +9888,16 @@ msgstr "Kapitel als ungelesen markieren"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "Seite"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "Fortschritt"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "Kapitelaktionen"
 
@@ -9751,12 +9929,12 @@ msgstr "Doppelt"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "Scrollen"
+msgstr "Streifen"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.single"
-msgstr "Single"
+msgstr "Einzeln"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9767,6 +9945,11 @@ msgstr "Mehr Leserkontrollen"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "Einstellungen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "Ansicht"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9911,6 +10094,11 @@ msgstr "und"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.offline.downloaded"
+msgstr "Heruntergeladen · Offline"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.offline.pageMany"
 msgstr "Offline: Seiten {list} werden nicht lokal gespeichert."
 
@@ -9947,7 +10135,12 @@ msgstr "Dieses Bild verwendet ein Format, das dieses Gerät nicht anzeigen kann.
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.loadFailed"
-msgstr "Seite {pageNumber} konnte nicht geladen werden"
+msgstr "Seite {pageNumber} wurde nicht geladen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "Das Seitenbild konnte nicht geladen werden. Versuchen Sie es erneut."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9991,8 +10184,43 @@ msgstr "Ihre letzten Leseänderungen konnten nicht gespeichert werden."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "Alle Tastenkürzel"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "Gilt für"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "Schwarz"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "Eigene"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "Graphit"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "Papier"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "Bühne"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "Weiß"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10001,8 +10229,13 @@ msgstr "Aktuelle Auswahl: {choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "Schnelle Auswahl für diesen Titel im Reader."
+msgid "reader.settings.done"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "Das Layout gilt für das seitenweise Lesen. Der Streifen zeigt eine Seite nach der anderen."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10022,12 +10255,32 @@ msgstr "Dieser Titel"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "Durch Änderungen werden Ihre Standardeinstellungen für jeden Titel aktualisiert. Titelüberschreibungen gelten weiterhin. Um die Standardeinstellungen zurückzusetzen, öffnen Sie Weitere Einstellungen."
+msgstr "Ändert deine Standardwerte für alle Titel. Titel-Überschreibungen gelten weiterhin."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "Änderungen gelten nur für diesen Titel."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "Änderungen gelten nur für {title}."
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "Tastatur"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "Lesen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "Seite umblättern"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10096,6 +10349,16 @@ msgstr "Zurück zum Kapitel"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "Du bist auf dem neuesten Stand"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "KAPITEL {chapterNumber} ABGESCHLOSSEN"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "Sie haben das letzte verfügbare Kapitel erreicht."
 
@@ -10103,6 +10366,26 @@ msgstr "Sie haben das letzte verfügbare Kapitel erreicht."
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "Als gelesen markieren & schließen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "Als Nächstes"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 Seite · gelesen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} Seiten · gelesen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "Kap. {chapterNumber} lesen"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11232,6 +11515,11 @@ msgstr "Sortierfilter entfernen {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.clear"
+msgstr "Suche löschen"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.clearAll"
 msgstr "Alles löschen"
 
@@ -11255,6 +11543,11 @@ msgstr "Gespeicherte Suche löschen {0}"
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
 msgstr "Durchsuchen Sie Ihre Bibliothek und Ihre aktivierten Anbieter."
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.didYouMean"
+msgstr "Meintest du"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -11449,6 +11742,7 @@ msgstr "Alle Einstellungen"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -11474,24 +11768,6 @@ msgstr "Inhaltssprachen"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
 msgstr "Welche Kapitelübersetzungen angezeigt werden sollen. Ein Anbieter kann dies überschreiben und ein Suchfilter gilt nur für diese Suche."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "Umfang der Inhaltssprache"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "Alle Sprachen"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "Ausgewählte Sprachen"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -11575,6 +11851,7 @@ msgstr "Bewegung"
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 #: app/features/settings/nav-sections.ts
+#: app/routes/advanced.lazy.tsx
 msgid "settings.nav.advanced"
 msgstr "Fortgeschritten"
 
@@ -11656,17 +11933,6 @@ msgid "settings.nav.migrationHint"
 msgstr "Verschieben Sie Titel zwischen Anbietern"
 
 #. js-lingui-explicit-id
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboarding"
-msgstr "Onboarding"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboardingHint"
-msgstr "Wiederholen Sie die Erstkonfiguration"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "Leser"
@@ -11710,12 +11976,8 @@ msgid "settings.nav.storageSummary"
 msgstr "{size}, {count, plural, one {# Titel offline} other {# Titel offline}}"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.support"
-msgstr "Unterstützung"
-
-#. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
+#: app/components/shell/MobileBottomNav.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/settings/nav-sections.ts
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "settings.nav.theme"
@@ -11724,7 +11986,7 @@ msgstr "Thema"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}, dunkel"
+msgstr "{theme} · Dunkel"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11741,12 +12003,12 @@ msgstr "Erstellen Sie benutzerdefinierte Themen"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop, hell"
+msgstr "Hanko Pop · Hell"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}, Licht"
+msgstr "{theme} · Hell"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -11824,13 +12086,41 @@ msgstr " · Verwendet: {used}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allow"
-msgstr "Anstößige Inhalte zulassen"
+msgid "setup.addCommunitySource"
+msgstr "Community-Quelle hinzufügen…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: progress.current
+#. placeholder {1}: progress.total
+#. placeholder {2}: labels[currentStep]
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.announce.step"
+msgstr "Schritt {0} von {1}: {2}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allowHelp"
-msgstr "Wenn diese Option deaktiviert ist, werden nicht jugendfreie Ergebnisse aus der Suche und dem Entdecken herausgefiltert."
+msgid "setup.appearance.dark"
+msgstr "Dunkel"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.light"
+msgstr "Hell"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.system"
+msgstr "System"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceLead"
+msgstr "Wähle ein Theme. Es gilt sofort für die ganze App und lässt sich später in den Einstellungen ändern."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceTitle"
+msgstr "Mach es dir zu eigen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11845,28 +12135,65 @@ msgstr "Zurück"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.codes"
-msgstr "Durch Kommas getrennte Sprachcodes, zum Beispiel en, ja, es."
+msgid "setup.classicThemesNote"
+msgstr "Minimal, Sakura und die anderen klassischen Themes findest du unter Einstellungen → Theme."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages"
+msgstr "Inhaltssprachen"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages.all"
+msgstr "Alle Sprachen"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.allHint"
+msgstr "Alles, was eine Quelle anbietet"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.only"
+msgstr "Nur diese Sprachen"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.onlyHint"
+msgstr "Bis zu {maxLanguages}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.content"
-msgstr "Inhalt"
+msgid "setup.currentTheme"
+msgstr "Aktuell"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.dark"
-msgstr "Dunkles Aussehen"
+msgid "setup.currentThemeTile"
+msgstr "Aktuelles Theme: {currentName}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.darkHelp"
-msgstr "Verwenden Sie dunkle Oberflächen für blendarmes Lesen."
+msgid "setup.customTheme"
+msgstr "Benutzerdefiniertes Theme"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.direction"
-msgstr "Leserichtung"
+msgid "setup.defaultTheme"
+msgstr "Standard"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.edit"
+msgstr "Bearbeiten"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "{label} bearbeiten"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11875,39 +12202,90 @@ msgstr "Onboarding konnte nicht geladen werden"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.finish"
-msgstr "Beenden Sie ohne Anbieter"
+msgid "setup.getStarted"
+msgstr "Loslegen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.firstProvider"
-msgstr "Fügen Sie Ihren ersten Anbieter hinzu"
+msgid "setup.goDiscover"
+msgstr "Zu Entdecken"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.install"
-msgstr "Öffnen Sie die Anbieterinstallation"
+msgid "setup.keepAwake"
+msgstr "Bildschirm eingeschaltet lassen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr "Solange ein Kapitel geöffnet ist"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "Sprache"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageHelp"
-msgstr "Optimieren Sie die Lokalisierung und die Sichtbarkeit ausgereifter Inhalte für Such- und Anbieterergebnisse."
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.add"
+msgstr "Sprache hinzufügen"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.count"
+msgstr "{selectedCount} von {maxLanguages} ausgewählt"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.empty"
+msgstr "Wähle mindestens eine Sprache oder wähle Alle Sprachen."
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr "{matchCount} von {totalLanguages}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
+msgstr "Treffer für „{trimmedQuery}“ · {matchesCount}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.noMatches"
+msgstr "Keine Sprachen passen"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.placeholder"
+msgstr "Sprache hinzufügen…"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.remove"
+msgstr "{label} entfernen"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.showOptions"
+msgstr "Sprachen anzeigen"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.unknown"
+msgstr "„{unknown}“ ist kein gültiger Sprachcode. Wähle eine aus der Liste."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageTitle"
-msgstr "Sprache und Inhalt"
+msgid "setup.languagesLead"
+msgstr "Die Sprache der App und welche Sprachen Entdecken und Suche zeigen sollen."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.layout"
-msgstr "Seitenlayout"
+msgid "setup.languagesTitle"
+msgstr "Sprachen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11931,23 +12309,53 @@ msgstr "Clevere Verbreitung"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.auto"
-msgstr "Automatisch (pro Titel erkennen)"
+msgid "setup.matureContent"
+msgstr "Inhalte für Erwachsene anzeigen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.ltr"
-msgstr "Von links nach rechts"
+msgid "setup.matureContentHelp"
+msgstr "Von der Quelle als 18+ markierte Titel. Standardmäßig aus."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.rtl"
-msgstr "Von rechts nach links (Manga)"
+msgid "setup.modeCard.auto"
+msgstr "Automatisch"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.vertical"
-msgstr "Vertikal (Webtoon)"
+msgid "setup.modeCard.autoHint"
+msgstr "Pro Titel erkennen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.ltr"
+msgstr "Seitenweise · links nach rechts"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.ltrHint"
+msgstr "Comics"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtl"
+msgstr "Seitenweise · rechts nach links"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtlHint"
+msgstr "Manga"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.vertical"
+msgstr "Vertikaler Streifen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.verticalHint"
+msgstr "Webtoons"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11956,28 +12364,23 @@ msgstr "Weiter"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferences"
-msgstr "Inhalt der Sprache &."
+msgid "setup.openLibrary"
+msgstr "Bibliothek öffnen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferred"
-msgstr "Bevorzugte Inhaltssprachen"
+msgid "setup.pageFit"
+msgstr "Seitenanpassung"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preset"
-msgstr "Theme-Voreinstellung"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.presets"
-msgstr "Themenvoreinstellungen"
+msgid "setup.previewRead"
+msgstr "Lesen"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.progress"
 msgstr "Schritt {0} von {1}"
 
@@ -11988,38 +12391,43 @@ msgstr "Onboarding-Fortschritt"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.provider"
-msgstr "Installieren Sie einen Anbieter"
+msgid "setup.readingLead"
+msgstr "Dein Standard für neue Titel. Jeder Titel kann es im Reader überschreiben."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.providersHelp"
-msgstr "Anbieter stellen Katalogsuche und Kapitelquellen bereit. Installieren Sie jetzt eines oder schließen Sie die Einrichtung ab und fügen Sie später Anbieter über Erweiterungen hinzu."
+msgid "setup.readingMode"
+msgstr "Lesemodus"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reading"
-msgstr "Standardwerte lesen"
+msgid "setup.readingSummary.auto"
+msgstr "Automatisch (pro Titel erkennen)"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.readingHelp"
-msgstr "Legen Sie die Standardrichtung und das Seitenlayout fest. Überschreibungen pro Titel bleiben im Reader verfügbar."
+msgid "setup.readingTitle"
+msgstr "Wie liest du?"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyLead"
+msgstr "Das haben wir eingerichtet. Alles lässt sich später in den Einstellungen ändern."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyTitle"
+msgstr "Alles bereit"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.resetTheme"
+msgstr "Auf Hanko Pop zurücksetzen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.retry"
 msgstr "Die lokalen Setup-Daten konnten nicht geladen werden. Versuchen Sie es gleich noch einmal."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.review"
-msgstr "Überprüfen Sie es vor der Installation"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reviewHelp"
-msgstr "Sie prüfen, worauf ein Anbieter zugreifen kann, bevor etwas installiert wird."
 
 #. Accessible name of a theme preset tile; name is the preset name.
 #. js-lingui-explicit-id
@@ -12028,15 +12436,97 @@ msgid "setup.selectPreset"
 msgstr "Wählen Sie das Thema {name}."
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingWelcomeSurface.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.setup"
-msgstr "Einrichtung"
+msgid "setup.sourceBuiltIn"
+msgstr "Integriert"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skip"
-msgstr "Einrichtung überspringen"
+msgid "setup.sourceInstalled"
+msgstr "Installiert"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceLanguagesUnknown"
+msgstr "Sprachliste nicht angegeben"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceReady"
+msgstr "Bereit"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopBody"
+msgstr "Community-Quellen sind in der Desktop-App verfügbar. MangaDex funktioniert überall; Quellen lassen sich später unter Erweiterungen verwalten."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopTitle"
+msgstr "Weitere Quellen in der Desktop-App"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyBody"
+msgstr "Du kannst trotzdem fortfahren und Quellen später unter Erweiterungen aktivieren oder hinzufügen."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyTitle"
+msgstr "Noch keine Quellen aktiviert"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesLead"
+msgstr "Quellen liefern die Titel. MangaVerse bringt eine mit; Weiter funktioniert immer."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesNone"
+msgstr "Noch keine aktiviert"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesTitle"
+msgstr "Quellen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceTrustNote"
+msgstr "Quellen führen Code von Drittanbietern aus. Füge nur solche hinzu, denen du vertraust. Du kannst sie später unter Erweiterungen verwalten."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+msgid "setup.step.appearance"
+msgstr "Darstellung"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.languages"
+msgstr "Sprachen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.reading"
+msgstr "Lesen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+msgid "setup.step.ready"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.sources"
+msgstr "Quellen"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+msgid "setup.step.welcome"
+msgstr "Willkommen"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12045,18 +12535,43 @@ msgstr "Onboarding-Schritte"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.theme"
-msgstr "Thema"
+msgid "setup.summary"
+msgstr "Zusammenfassung der Einrichtung"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeHelp"
-msgstr "Wählen Sie eine Designvorgabe und ein Erscheinungsbild aus. Sie können in den Designeinstellungen weitere Anpassungen vornehmen."
+msgid "setup.tapZones.body"
+msgstr "Tippe auf den Rand, um weiterzublättern, und in die Mitte, um die Bedienelemente zu zeigen. Pfeiltasten und Wischgesten funktionieren ebenfalls."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeTitle"
-msgstr "Wählen Sie Ihren Look"
+msgid "setup.tapZones.menu"
+msgstr "Menü"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.next"
+msgstr "Weiter"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.previous"
+msgstr "Zurück"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleLtr"
+msgstr "Tippzonen (links nach rechts)."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleRtl"
+msgstr "Tippzonen (rechts nach links)."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.themeLabel"
+msgstr "Theme"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingWelcomeSurface.tsx
@@ -12066,8 +12581,8 @@ msgstr "Onboarding"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.welcome"
-msgstr "Willkommen"
+msgid "setup.wizardNav"
+msgstr "Assistent-Navigation"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ShellShortcutsDialog.tsx
@@ -12136,13 +12651,30 @@ msgstr "Verwenden Sie eine andere E-Mail"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "Prüfe deine E-Mails"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "Einmaliger Code"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "E-Mail"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "Code per E-Mail senden"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
+msgid "signin.emailHint"
+msgstr "Nur mit Einladung: Verwende die Adresse, an die deine Einladung ging."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12156,6 +12688,11 @@ msgstr "Es wurden zu viele Anmelde-E-Mails angefordert. Warten Sie bis zu einer 
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "du@beispiel.de"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailRequired"
 msgstr "Geben Sie Ihre E-Mail-Adresse ein."
 
@@ -12166,13 +12703,20 @@ msgstr "Dieser Code ist ungültig oder abgelaufen. Fordern Sie einen neuen Code 
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "Der Code läuft in 10 Minuten ab."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "Anmeldung fehlgeschlagen (HTTP {status})."
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "Geben Sie den 6-stelligen Code aus der E-Mail ein. Es läuft in 10 Minuten ab. Ihre Bibliothek bleibt lokal, bis Sie auswählen, was Sie hochladen möchten."
+#: app/features/sync/components/SignInSkeleton.tsx
+msgid "signin.gateIntro"
+msgstr "Gib die E-Mail-Adresse deiner Einladung ein und wir senden dir einen 6-stelligen Code. Die Synchronisierung ist nur mit Einladung möglich, eine öffentliche Anmeldung gibt es nicht."
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12215,6 +12759,28 @@ msgstr "Senden…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "Wenn diese E-Mail ein Konto hat, ist ein Einmalcode auf dem Weg zu {email}."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr "Prüfe deine Verbindung und versuche es erneut. Es wurde nichts gesendet."
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr "Anmeldedienst nicht erreichbar"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
+msgid "signin.title"
+msgstr "Zur Synchronisierung anmelden"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
+msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12308,12 +12874,12 @@ msgstr "Keine Kapitel verfügbar"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "Beginnen Sie damit, Mangas von einem Anbieter zu Ihrer Bibliothek hinzuzufügen."
+msgstr "Fügen Sie Titel über Entdecken oder Suche hinzu – sie erscheinen hier und sind offline lesbar."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "Ihre Bibliothek ist leer"
+msgstr "Ihr Regal ist leer"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12332,10 +12898,26 @@ msgstr "Kein Anbieter installiert"
 msgid "state.empty.noResults.description"
 msgstr "Versuchen Sie, Ihre Suche anzupassen oder nach anderen Inhalten zu suchen."
 
+#. Empty search heading with the typed query.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.queryTitle"
+msgstr "Keine Treffer für „{queryText}“"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.spelling"
+msgstr "Prüfe die Schreibweise oder versuche eine andere Suche."
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"
 msgstr "Keine Ergebnisse gefunden"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.widen"
+msgstr "Prüfe die Schreibweise oder erweitere die Suche auf alle Quellen."
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12376,6 +12958,7 @@ msgstr "Konnte nicht kopiert werden"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
@@ -12393,13 +12976,113 @@ msgstr "Zurück zur Bibliothek"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "Fehlerdetails kopieren"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.crash.eyebrow"
+msgstr "App-Fehler"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.details"
+msgstr "Technische Details"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.empty.eyebrow"
+msgstr "Noch nichts hier"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.empty.restore"
+msgstr "Backup wiederherstellen"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.error.eyebrow"
+msgstr "Seitenfehler"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "Diese Seite konnte nicht angezeigt werden. Versuchen Sie es erneut."
+msgstr "Diese Seite konnte nicht angezeigt werden. Ihre Bibliothek ist auf diesem Gerät sicher; versuchen Sie es erneut."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.title"
 msgstr "Etwas ist schief gelaufen"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "Hanko-kun, benommen nach einem Absturz"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "Hanko-kun, ein besorgtes Siegel mit dem Stempel 500"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "Hanko-kun mit dem Stempel „Abgelaufen“"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "Hanko-kun mit dem Stempel 404 schaut sich um"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.code"
+msgstr "Code per E-Mail senden"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.description"
+msgstr "Einladungslinks sind 7 Tage gültig. Fordere einen neuen an oder melde dich mit einem Code per E-Mail an."
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.eyebrow"
+msgstr "Anmeldung"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.local"
+msgstr "Ohne Konto fortfahren"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.otherEmail"
+msgstr "Andere E-Mail verwenden"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.title"
+msgstr "Dieser Einladungslink ist abgelaufen"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "Manga-Panels, die von der Seite gerutscht sind"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "Eine Manga-Seite, deren mittleres Panel zerbrochen ist"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "Ein Umschlag-Panel mit dem Stempel „Abgelaufen“"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "Eine Manga-Seite mit fehlendem Panel, markiert mit 404"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12408,14 +13091,70 @@ msgid "status.loadingPage"
 msgstr "Seite wird geladen"
 
 #. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.noResults.eyebrow"
+msgstr "Keine Treffer"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.notFound.description"
 msgstr "Diese Adresse führt nirgendwo in MangaVerse hin."
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.notFound.discover"
+msgstr "Zu Entdecken"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.eyebrow"
+msgstr "Fehler 404"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.search"
+msgstr "Suchen"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.searchLabel"
+msgstr "In deiner Bibliothek suchen"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.notFound.title"
 msgstr "Seite nicht gefunden"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.crash"
+msgstr "Das Maskottchen deines Themas, benommen, neben umgestürzten Panels"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.empty"
+msgstr "Das Maskottchen deines Themas, zufrieden, neben einem leeren Bücherregal"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.error"
+msgstr "Das Maskottchen deines Themas, besorgt, neben einem gesprungenen Panel"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.invite"
+msgstr "Das Haustier deines Themes, besorgt, neben einem als abgelaufen gestempelten Umschlag"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.noresults"
+msgstr "Das Maskottchen deines Themas mit einer Lupe neben einem leeren Panel"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.notfound"
+msgstr "Das Maskottchen deines Themas, neugierig, vor einer zerrissenen 404-Seite"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -12966,6 +13705,7 @@ msgid "sync.last"
 msgstr "Zuletzt synchronisiert"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "Der Synchronisierungsstatus konnte nicht geladen werden. Versuchen Sie es erneut."
@@ -12988,6 +13728,8 @@ msgid "sync.never"
 msgstr "Niemals"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "Die Synchronisierung ist in diesem Build nicht konfiguriert. MangaVerse funktioniert vollständig offline und ohne Konto."
@@ -13065,8 +13807,8 @@ msgstr "Die Bibliothek dieses Geräts hochladen?"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "Hochladen auf {email}"
+msgid "sync.preview.uploadLibrary"
+msgstr "Bibliothek hochladen"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13101,6 +13843,7 @@ msgstr "Lokale Daten entfernen?"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "Versuchen Sie es noch einmal"
@@ -13217,7 +13960,9 @@ msgid "theme.advanced.appearance"
 msgstr "Themenauftritt"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "Dunkel"
 
@@ -13312,7 +14057,9 @@ msgid "theme.advanced.json"
 msgstr "JSON"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "Licht"
 
@@ -13355,6 +14102,34 @@ msgstr "Setzen Sie {token} auf die abgeleitete Farbe zurück"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "Token"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.darkDescription"
+msgstr "Blendarme Flächen für das Lesen bei Nacht"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.lightDescription"
+msgstr "Helle Seiten, dunkle Tinte"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "Farbmodus"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "Hell, dunkel oder dem Gerät folgen."
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.systemDescription"
+msgstr "Folgt der hellen oder dunklen Einstellung deines Geräts"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -13412,7 +14187,7 @@ msgid "theme.editor.cancel"
 msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.theme.lazy.tsx
+#: app/features/theme/theme-preset-copy.ts
 msgid "theme.editor.copyName"
 msgstr "{name} kopieren"
 
@@ -13588,11 +14363,6 @@ msgstr "Die Systemvoreinstellung folgt automatisch Ihren Gerätepräferenzen."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.appearance.toggle"
-msgstr "Schalten Sie dunkle Oberflächen für die ausgewählte Voreinstellung um."
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.builtInThemes"
 msgstr "Integrierte Themen"
 
@@ -13607,6 +14377,7 @@ msgid "theme.gallery.current"
 msgstr "Aktuell"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.custom"
 msgstr "Benutzerdefiniertes Thema"
@@ -13615,11 +14386,6 @@ msgstr "Benutzerdefiniertes Thema"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.customBasedOn"
 msgstr "Benutzerdefiniertes Design · basierend auf {basedOn}"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.darkMode"
-msgstr "Dunkler Modus"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -14098,6 +14864,196 @@ msgid "theme.pair.warningGlass.fix"
 msgstr "Verschiebt den Warnstartwert, bis der Glasstatus 4,5:1 erreicht."
 
 #. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "Thema folgen"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "Jetzt {followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "Das Maskottchen begleitet dich auf Statusseiten, in leeren Zuständen und bei der Einrichtung. Es folgt deinem Thema, solange du keines wählst."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "Themen-Maskottchen"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.description"
+msgstr "Echtes Schwarz, abgestimmt auf OLED-Displays."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.name"
+msgstr "AMOLED-Schwarz"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.description"
+msgstr "Tiefe dunkle Oberflächen mit elektrischem Akzentglühen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.name"
+msgstr "Cyberpunk"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.description"
+msgstr "Zeitungsgrau, tiefe Schwarzwerte und ein einziges Blutrot."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.name"
+msgstr "Gekiga"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.description"
+msgstr "Stempelrot, kräftige Tintenkanten und harte versetzte Schatten."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.name"
+msgstr "Hanko Pop"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.description"
+msgstr "Strenger Kontrast und kräftige Fokuszustände."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.name"
+msgstr "Hoher Kontrast"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.description"
+msgstr "Blaupausen-Grau und -Blau mit einem warnenden Bernstein-Akzent."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.name"
+msgstr "Mecha Draft"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.description"
+msgstr "Ausgewogene helle und dunkle Oberflächen für alltägliches Lesen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.name"
+msgstr "Minimal"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.description"
+msgstr "Ausgewogene dunkle Oberfläche für blendfreies Stöbern."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.name"
+msgstr "Minimal dunkel"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.description"
+msgstr "Ruhige weiße und graue Oberflächen für den Tag."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.name"
+msgstr "Minimal hell"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.description"
+msgstr "Schilder eines Nachtmarkts: Violettschwarz mit Magenta- und Cyanlicht."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.name"
+msgstr "Neon Yatai"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.description"
+msgstr "Warme Weißtöne mit sanften rosa Akzenten."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.name"
+msgstr "Sakura"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.description"
+msgstr "Rosé- und Lavendeltöne mit funkelndem Rasterton."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.name"
+msgstr "Shōjo Bloom"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.description"
+msgstr "Milchglas über Rasterpapier mit pillenförmigen Bedienelementen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.name"
+msgstr "Sumi Glass"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.description"
+msgstr "Ruhige Tusche auf Papier mit Rasterton und einem korallfarbenen Siegel."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.name"
+msgstr "Sumi & Tone"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.description"
+msgstr "Folgt der Hell- oder Dunkel-Einstellung Ihres Geräts."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.name"
+msgstr "System"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.description"
+msgstr "Klare Hierarchie in Schwarz, Weiß und Grau."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.name"
+msgstr "Vercel-Monochrom"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.description"
+msgstr "Sepia-Papiertöne mit blendfreiem Text."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.name"
+msgstr "Warmes Papier"
+
+#. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.accent"
 msgstr "Akzentfüllung"
@@ -14196,6 +15152,66 @@ msgstr "Warnung"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "Vorsicht heißt es."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "Animation"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "Sanftes Wippen und Blinzeln"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "Panels gleiten herein, dann blinzeln die Augen"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "Das Siegel landet mit einem Stauchen"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "Die Illustrationen auf Fehlerseiten wie 404 und der Absturzwiederherstellung. Leere Zustände und die Einrichtung zeigen immer dein Themen-Maskottchen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "Vorschau einer 404-Seite. Bei reduzierter Bewegung bleibt sie ruhig, außerhalb des Bildschirms pausiert sie."
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "Animation wiederholen"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "Ein kräftiges Siegel mit Gesicht über Rasterton"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "Eine zerbrochene Manga-Seite mit einem Augen-Panel in Nahaufnahme"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "Illustrationsstil"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "Das Maskottchen deines Themas spielt jede Seite nach"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "Statusseiten"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts
@@ -14379,13 +15395,8 @@ msgstr "Updates werden von der Desktop-App verwaltet. In einem Browser führen S
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.content"
-msgstr "Sie wählen Sprach- und Inhaltsfilter. Bei Aktivierung können Anbieter nicht jugendfreie Inhalte offenlegen."
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.contentTitle"
-msgstr "Inhaltliche Verantwortung"
+msgid "welcome.editNote"
+msgstr "Jede Auswahl bleibt in den Einstellungen änderbar."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
@@ -14394,38 +15405,38 @@ msgstr "Onboarding-Highlights"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.intro"
-msgstr "Ein ruhiger, lokal ausgerichteter Leser für Mangas, Comics und Webtoons. Ihre Bibliothek befindet sich zuerst auf diesem Gerät."
+msgid "welcome.lead"
+msgstr "Ein Local-First-Lesegerät für Manga, Comics und Webtoons. Deine Bibliothek bleibt auf diesem Gerät und es ist kein Konto nötig."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.local"
-msgstr "Bibliothekseinträge, Fortschritt und Einstellungen bleiben auf Ihrem Gerät. Die optionale Cloud-Synchronisierung kann später erfolgen."
+msgid "welcome.offline"
+msgstr "Downloads und Fortschritt bleiben auf deinem Gerät."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.localTitle"
-msgstr "Local-First-Speicher"
+msgid "welcome.offlineTitle"
+msgstr "Funktioniert offline"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safety"
-msgstr "Anbieter installieren erst, nachdem Sie sie überprüft und bestätigt haben."
+msgid "welcome.private"
+msgstr "Kein Konto, kein Tracking. Synchronisierung ist optional."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safetyTitle"
-msgstr "Verlängerungssicherheit"
+msgid "welcome.privateTitle"
+msgstr "Standardmäßig privat"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skip"
-msgstr "Diese Einrichtung ist optional. Sie können es später in den Einstellungen fortsetzen oder erneut abspielen."
+msgid "welcome.sources"
+msgstr "MangaDex ist integriert; weitere kannst du hinzufügen, wann du magst."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipTitle"
-msgstr "Überspringen Sie jederzeit"
+msgid "welcome.sourcesTitle"
+msgstr "Quellen deiner Wahl"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

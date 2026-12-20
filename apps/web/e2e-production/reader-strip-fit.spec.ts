@@ -49,9 +49,9 @@ async function openSettings(page: Page) {
 
 async function switchToVertical(page: Page) {
   const dialog = await openSettings(page);
-  const vertical = dialog.getByRole('button', { name: 'Strip', exact: true });
+  const vertical = dialog.getByRole('radio', { name: 'Strip', exact: true });
   await vertical.click();
-  await expect(vertical).toHaveAttribute('aria-pressed', 'true');
+  await expect(vertical).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('reader-scroll-view')).toBeVisible({ timeout: 20_000 });
@@ -60,10 +60,10 @@ async function switchToVertical(page: Page) {
 /** Chooses a strip fit in the settings sheet and waits until it is the live value. */
 async function chooseFit(page: Page, name: string) {
   const dialog = await openSettings(page);
-  const button = dialog.getByRole('button', { name, exact: true });
+  const button = dialog.getByRole('radio', { name, exact: true });
   await button.click();
   // The optimistic write must round-trip before the reader re-renders the rows.
-  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(button).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 }

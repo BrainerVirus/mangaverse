@@ -158,6 +158,11 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
     string,
     { readonly at: number; readonly decision: 'allow' | 'revoked' | 'not_invited' }
   >();
+  // Concurrent cache misses for one session share one Supabase verification pair, so a
+  // cold burst (nav, prefetch, reader requests) does not multiply session_state/accounts
+  // round trips. Entries are removed as soon as the shared promise settles, whether the
+  // outcome is positive, negative or a transient failure, so the next caller re-evaluates.
+  const sessionInflight = new Map<string, Promise<AuthOutcome>>();
 
   const unauthenticated = (reason: string): AuthOutcome => ({
     ok: false,
@@ -277,6 +282,25 @@ export function createAuthVerifier(options: CreateAuthVerifierOptions): AuthVeri
       }
     }
 
+    const inflight = sessionInflight.get(key);
+    if (inflight !== undefined) return inflight;
+    const pending = (async () => {
+      try {
+        return await verifySession(key, allowed, token, now);
+      } finally {
+        sessionInflight.delete(key);
+      }
+    })();
+    sessionInflight.set(key, pending);
+    return pending;
+  }
+
+  async function verifySession(
+    key: string,
+    allowed: AuthOutcome,
+    token: string,
+    now: number,
+  ): Promise<AuthOutcome> {
     // Session state first: definitive revocation (and post-cutover
     // registration) is decided server-side from the verified claims this
     // token carries. Any failure to obtain that answer refuses closed.

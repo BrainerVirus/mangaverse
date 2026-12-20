@@ -72,14 +72,17 @@ vi.mock('../../providers/platform-provider.js', () => ({
   usePlatform: () => ({ capabilities: mocks.capabilities }),
 }));
 
+vi.mock('@/features/settings/components/SettingsIndexPage.js', () => ({
+  SettingsIndexPage: (props: Record<string, unknown>) => {
+    mocks.captured = props;
+    return <div data-testid="settings-index">{props.detail as never}</div>;
+  },
+}));
+
 vi.mock('@/features/settings', async (importOriginal) => {
   const actual = await importOriginal<typeof SettingsModule>();
   return {
     ...actual,
-    SettingsIndexPage: (props: Record<string, unknown>) => {
-      mocks.captured = props;
-      return <div data-testid="settings-index">{props.detail as never}</div>;
-    },
     formatReaderSetting: (key: string, value: string) => mocks.formatReaderSetting(key, value),
   };
 });
@@ -154,7 +157,7 @@ describe('/settings route', () => {
     expect(mocks.captured?.currentPath).toBe('/settings');
     expect(mocks.captured?.detail).toBeUndefined();
     const items = sections().flatMap((section) => section.items);
-    expect(items.find((item) => item.to === '/theme')?.value).toBe('ink, dark');
+    expect(items.find((item) => item.to === '/theme')?.value).toBe('ink · Dark');
     expect(items.find((item) => item.to === '/settings/app')?.value).toBe('Locale · en');
     await waitFor(() =>
       expect(
@@ -229,7 +232,7 @@ describe('/settings route', () => {
     renderRoute();
     await waitFor(() => expect(mocks.captured).not.toBeNull());
     const items = sections().flatMap((section) => section.items);
-    expect(items.find((item) => item.to === '/theme')?.value).toBe('paper, light');
+    expect(items.find((item) => item.to === '/theme')?.value).toBe('paper · Light');
     expect(items.find((item) => item.to === '/settings/app')?.value).toBe('Locale · es-419');
     expect(items.find((item) => item.to === '/settings/reader')?.value).toBe(
       'Paged, right-to-left',

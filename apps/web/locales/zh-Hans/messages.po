@@ -163,6 +163,11 @@ msgid "activity.turnOff"
 msgstr "关闭回顾"
 
 #. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "advanced.description"
+msgstr "自定义主题、排查问题和在提供方之间移动作品的工具。"
+
+#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "恢复操作"
@@ -893,11 +898,6 @@ msgstr "全部未读"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.downloadMenu.button"
-msgstr "下载…"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.downloadMenu.description"
 msgstr "下载未读章节以便离线阅读。"
 
@@ -1366,6 +1366,39 @@ msgid "command.toggleTheme"
 msgstr "切换主题"
 
 #. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.backOnline"
+msgstr "已恢复在线。"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offline"
+msgstr "离线"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.offlineStatus"
+msgstr "你已离线。书库和下载仍可使用。"
+
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.sidebarOffline"
+msgstr "离线 · 书库可用"
+
+#. Chip while queued work runs after the connection returns, with the count.
+#. Chip while queued work runs after the connection returns, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncing"
+msgstr "正在同步 {pending} 项…"
+
+#. Announced when the connection returns and queued work starts, with the count.
+#. js-lingui-explicit-id
+#: app/components/connectivity/ConnectivityChip.tsx
+msgid "connectivity.syncingStatus"
+msgstr "已恢复在线。正在同步 {pending} 项更改。"
+
+#. js-lingui-explicit-id
 #: app/components/ContentSelectionNoMatchAlert.tsx
 msgid "contentNoMatch.clearFilter"
 msgstr "清除语言筛选"
@@ -1629,6 +1662,12 @@ msgstr "返回"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.label"
 msgstr "漫画详情"
+
+#. Page progress in the last read fact: current page of total pages.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.lastReadPage"
+msgstr "第 {lastReadPage} / {pageCount} 页"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2467,7 +2506,6 @@ msgid "discover.backToDiscover"
 msgstr "返回发现"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.browseProviders"
@@ -2524,6 +2562,18 @@ msgstr "无法打开本地书库。请重试。"
 msgid "discover.loadFailed"
 msgstr "无法加载发现内容流"
 
+#. Polite status while Discover loads, followed by the provider name.
+#. Polite status while Discover loads, followed by the provider name.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatus"
+msgstr "正在从 {providerName} 加载发现"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.loadingStatusGeneric"
+msgstr "正在加载发现"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.loadMoreFailed"
@@ -2535,12 +2585,6 @@ msgstr "无法加载更多"
 msgid "discover.networkCause"
 msgstr "{summary} · 网络：{networkCause}"
 
-#. Next-card control for one Discover section rail.
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.nextSection"
-msgstr "下一个：{sectionTitle}"
-
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
 msgid "discover.offline"
@@ -2548,14 +2592,23 @@ msgstr "当前处于离线状态"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.open"
-msgstr "打开"
+msgid "discover.offline.body"
+msgstr "正在显示此设备上已保存的内容。恢复在线后会自动刷新。"
 
-#. Previous-card control for one Discover section rail.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
-msgid "discover.previousSection"
-msgstr "上一个：{sectionTitle}"
+msgid "discover.offline.openLibrary"
+msgstr "打开书库"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.offline.title"
+msgstr "发现需要网络连接"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.open"
+msgstr "打开"
 
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
@@ -2573,6 +2626,41 @@ msgstr "发现提供方"
 #: app/routes/discover.lazy.tsx
 msgid "discover.rateLimited"
 msgstr "{providerName} 正在限制请求。请在 {seconds} 秒后重试。"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.latest"
+msgstr "最新"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.newSpanishWebtoons"
+msgstr "新的西班牙语条漫"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.popular"
+msgstr "热门"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.recent"
+msgstr "最近添加"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.spanishWebtoons"
+msgstr "西班牙语条漫"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.topRated"
+msgstr "评分最高"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.section.trending"
+msgstr "本月热门"
 
 #. Accessible name of one section title grid.
 #. js-lingui-explicit-id
@@ -4778,6 +4866,16 @@ msgstr "已提供（未验证）"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.notSupported"
+msgstr "{capability}: 不支持"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.withRestriction"
+msgstr "{capability}: {restriction}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.installPreview.matureContentBody"
 msgstr "此提供方声明了 {list} 内容。此提供方的内容可能不适合所有读者。"
 
@@ -6165,6 +6263,7 @@ msgstr "正在保存…"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.description"
 msgstr "通过邮箱邀请他人并管理其访问权限。"
 
@@ -6416,6 +6515,7 @@ msgstr "无同步访问权限"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.title"
 msgstr "邀请"
 
@@ -6436,46 +6536,85 @@ msgstr "返回欢迎页"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.continueLocal"
+msgstr "不使用账户继续"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.headline"
+msgstr "你的漫画书架，随时随地阅读。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalBody"
+msgstr "书架保存在你的设备上，离线也能使用。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightLocalTitle"
+msgstr "本地优先"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateBody"
+msgstr "无广告、无跟踪，来源由你选择。"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+msgid "landing.highlightPrivateTitle"
+msgstr "私密"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 msgid "landing.highlights"
 msgstr "MangaVerse 亮点"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.localFirst"
-msgstr "本地优先 — 书库保留在此设备上"
+msgid "landing.highlightSyncBody"
+msgstr "跨设备同步阅读进度和书库。"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.offline"
-msgstr "可离线使用"
+msgid "landing.highlightSyncTitle"
+msgstr "可选同步"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
+msgid "landing.inviteBadge"
+msgstr "仅限邀请预览"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.openFailed"
 msgstr "无法打开书库以登录。"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "landing.opening"
 msgstr "正在打开登录…"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
-msgid "landing.private"
-msgstr "私密 — 阅读无需账户"
+msgid "landing.or"
+msgstr "或"
 
 #. js-lingui-explicit-id
 #: app/features/landing/LandingPage.tsx
 msgid "landing.promise"
-msgstr "阅读漫画、美漫和条漫。除非你选择同步，书库会保留在此设备上。"
+msgstr "一款安静、本地优先的漫画、美漫和条漫阅读器。登录即可同步，或者直接开始阅读。"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 msgid "landing.retry"
 msgstr "重试"
 
 #. js-lingui-explicit-id
-#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
+msgid "landing.signedInOpening"
+msgstr "已登录。正在打开 MangaVerse…"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "landing.signIn"
 msgstr "登录"
@@ -6489,6 +6628,11 @@ msgstr "受邀者登录"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.startLocal"
 msgstr "在本地开始阅读"
+
+#. js-lingui-explicit-id
+#: app/layouts/AppLayout.tsx
+msgid "layout.skipToContent"
+msgstr "跳到内容"
 
 #. Accessible name of the selected-titles actions menu.
 #. js-lingui-explicit-id
@@ -7847,11 +7991,6 @@ msgstr "韩语"
 #: app/i18n/options.ts
 msgid "locale.pt-BR"
 msgstr "葡萄牙语（巴西）"
-
-#. js-lingui-explicit-id
-#: app/i18n/options.ts
-msgid "locale.rejected"
-msgstr "这些不是语言代码，未添加：{codes}。请使用 en 或 pt-BR 之类的代码。"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -9253,6 +9392,11 @@ msgid "migration.verifying.live"
 msgstr "正在检查提供方映射、章节、阅读进度和下载。"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.allThemes"
+msgstr "所有主题…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 msgid "nav.backup"
@@ -9276,7 +9420,6 @@ msgstr "命令面板 (⌘K)"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.commands"
 msgstr "命令"
 
@@ -9284,6 +9427,11 @@ msgstr "命令"
 #: app/components/shell/TabletRail.tsx
 msgid "nav.expandNavigation"
 msgstr "展开导航"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.expandSidebar"
+msgstr "展开侧边栏"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
@@ -9296,9 +9444,19 @@ msgid "nav.group.manage"
 msgstr "管理"
 
 #. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.jumpTo"
+msgstr "跳转到…"
+
+#. js-lingui-explicit-id
 #: app/components/shell/release-badge.ts
 msgid "nav.libraryWithUpdates"
 msgstr "{releaseCount, plural, one {书库，# 个新更新} other {书库，# 个新更新}}"
+
+#. js-lingui-explicit-id
+#: app/components/shell/DesktopSidebar.tsx
+msgid "nav.localLibrary"
+msgstr "本地书库 · 离线可用"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -9348,14 +9506,19 @@ msgid "nav.sheet.description"
 msgstr "应用中的每个目的地。"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.current"
+msgstr "主题：{themeName}，{modeLabel}"
+
+#. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
 msgid "nav.theme.dark"
 msgstr "深色模式"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.darkTooltip"
-msgstr "深色模式"
+#: app/components/shell/ThemeMenu.tsx
+msgid "nav.theme.default"
+msgstr "默认"
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -9363,20 +9526,25 @@ msgid "nav.theme.light"
 msgstr "浅色模式"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.theme.lightTooltip"
-msgstr "浅色模式"
+#: app/components/shell/ThemeMenu.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "nav.theme.system"
+msgstr "系统"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
-#: app/components/shell/DesktopSidebar.tsx
 msgid "nav.toggleSidebar"
 msgstr "切换侧边栏"
 
 #. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
-msgid "nav.toggleTheme"
-msgstr "切换主题"
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse 不展示广告。广告拦截器可能会隐藏网站的部分内容。如果内容缺失，请仅为此网站停用广告拦截器，然后重新加载页面。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "关闭提示"
 
 #. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
@@ -9720,6 +9888,16 @@ msgstr "将章节标为未读"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.actions.pageGroup"
+msgstr "页面"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.actions.progressGroup"
+msgstr "进度"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.actions.title"
 msgstr "章节操作"
 
@@ -9751,7 +9929,7 @@ msgstr "双页"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.mode.scroll"
-msgstr "滚动"
+msgstr "条带"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9767,6 +9945,11 @@ msgstr "更多阅读器控件"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.settings"
 msgstr "设置"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.view"
+msgstr "视图"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9911,6 +10094,11 @@ msgstr "和"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.offline.downloaded"
+msgstr "已下载 · 离线"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.offline.pageMany"
 msgstr "离线：页面 {list} 未保存在本地。"
 
@@ -9947,7 +10135,12 @@ msgstr "此图片使用了此设备无法显示的格式。"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.pageImage.loadFailed"
-msgstr "无法加载第 {pageNumber} 页"
+msgstr "第 {pageNumber} 页未能加载"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.pageImage.loadFailedReason"
+msgstr "无法加载页面图片。请重试。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -9991,8 +10184,43 @@ msgstr "最新的阅读更改无法保存。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.settings.allShortcuts"
+msgstr "所有快捷键"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.settings.appliesTo"
 msgstr "适用于"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.black"
+msgstr "黑色"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.custom"
+msgstr "自定义"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.graphite"
+msgstr "石墨"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.paper"
+msgstr "纸张"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.stage"
+msgstr "舞台"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.background.white"
+msgstr "白色"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10001,8 +10229,13 @@ msgstr "当前选择：{choice}"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.settings.description"
-msgstr "此作品的快捷选择，显示在阅读舞台上。"
+msgid "reader.settings.done"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.layoutStripHint"
+msgstr "布局适用于分页阅读。条带模式会连续显示页面。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10022,12 +10255,32 @@ msgstr "此作品"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeGlobalHelp"
-msgstr "更改会更新所有作品的默认值。作品覆盖仍然适用。要重置默认值，请打开更多设置。"
+msgstr "更改所有标题的默认设置。按标题的覆盖设置仍然优先。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.settings.scopeTitleHelp"
 msgstr "更改仅适用于此作品。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.scopeTitleHelpFor"
+msgstr "更改仅适用于{title}。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.keyboard"
+msgstr "键盘"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.section.reading"
+msgstr "阅读"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.settings.turnPage"
+msgstr "翻页"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10096,6 +10349,16 @@ msgstr "返回章节"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.transition.caughtUp"
+msgstr "你已追上最新"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.chapterCompleteEyebrow"
+msgstr "第 {chapterNumber} 章已完成"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.lastChapter"
 msgstr "已到达最后一个可用章节。"
 
@@ -10103,6 +10366,26 @@ msgstr "已到达最后一个可用章节。"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.markReadAndClose"
 msgstr "标为已读并关闭"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.nextUp"
+msgstr "接下来"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.one"
+msgstr "1 页 · 已读"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.pagesRead.other"
+msgstr "{pageCount} 页 · 已读"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.transition.readChapterNumber"
+msgstr "阅读第 {chapterNumber} 章"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -11232,6 +11515,11 @@ msgstr "移除排序筛选 {label}"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
+msgid "search.clear"
+msgstr "清除搜索"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
 msgid "search.clearAll"
 msgstr "清除全部"
 
@@ -11255,6 +11543,11 @@ msgstr "删除已保存的搜索 {0}"
 #: app/features/search/components/SearchPage.tsx
 msgid "search.description"
 msgstr "搜索书库和已启用的提供方。"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "search.didYouMean"
+msgstr "你是不是想找"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
@@ -11449,6 +11742,7 @@ msgstr "所有设置"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 #: app/features/settings/components/AppSettingsPage.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -11474,24 +11768,6 @@ msgstr "内容语言"
 #: app/features/settings/components/AppSettingsPage.tsx
 msgid "settings.contentLanguagesHelp"
 msgstr "要显示哪些章节翻译。提供方可以覆盖此设置，搜索筛选仅适用于该次搜索。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScope"
-msgstr "内容语言范围"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeAll"
-msgstr "所有语言"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-#: app/features/settings/components/AppSettingsPage.tsx
-msgid "settings.contentScopeOnly"
-msgstr "已选语言"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/AppSettingsPage.tsx
@@ -11575,6 +11851,7 @@ msgstr "动态效果"
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 #: app/features/settings/nav-sections.ts
+#: app/routes/advanced.lazy.tsx
 msgid "settings.nav.advanced"
 msgstr "高级"
 
@@ -11656,17 +11933,6 @@ msgid "settings.nav.migrationHint"
 msgstr "在提供方之间移动作品"
 
 #. js-lingui-explicit-id
-#: app/components/shell/nav-items.ts
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboarding"
-msgstr "初始设置"
-
-#. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.onboardingHint"
-msgstr "重播首次设置"
-
-#. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.reader"
 msgstr "阅读器"
@@ -11710,12 +11976,8 @@ msgid "settings.nav.storageSummary"
 msgstr "{size}，{count, plural, one {# 部作品可离线} other {# 部作品可离线}}"
 
 #. js-lingui-explicit-id
-#: app/features/settings/nav-sections.ts
-msgid "settings.nav.support"
-msgstr "支持"
-
-#. js-lingui-explicit-id
-#: app/components/shell/DesktopSidebar.tsx
+#: app/components/shell/MobileBottomNav.tsx
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/settings/nav-sections.ts
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "settings.nav.theme"
@@ -11724,7 +11986,7 @@ msgstr "主题"
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeDark"
-msgstr "{theme}，深色"
+msgstr "{theme} · 深色"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
@@ -11741,12 +12003,12 @@ msgstr "创建自定义主题"
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
 msgid "settings.nav.themeHint"
-msgstr "Hanko Pop，浅色"
+msgstr "Hanko Pop · 浅色"
 
 #. js-lingui-explicit-id
 #: app/routes/settings.lazy.tsx
 msgid "settings.nav.themeLight"
-msgstr "{theme}，浅色"
+msgstr "{theme} · 浅色"
 
 #. js-lingui-explicit-id
 #: app/features/settings/nav-sections.ts
@@ -11824,13 +12086,41 @@ msgstr " · 已用：{used}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allow"
-msgstr "允许露骨内容"
+msgid "setup.addCommunitySource"
+msgstr "添加社区来源…"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: progress.current
+#. placeholder {1}: progress.total
+#. placeholder {2}: labels[currentStep]
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.announce.step"
+msgstr "第 {0} 步，共 {1} 步：{2}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.allowHelp"
-msgstr "禁用时，搜索和发现结果会过滤成人内容。"
+msgid "setup.appearance.dark"
+msgstr "深色"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.light"
+msgstr "浅色"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearance.system"
+msgstr "系统"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceLead"
+msgstr "选择一个主题。它会立即应用到整个应用，之后可在设置中更改。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.appearanceTitle"
+msgstr "打造你的风格"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11845,28 +12135,65 @@ msgstr "返回"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.codes"
-msgstr "用逗号分隔的语言代码，例如 en, ja, es。"
+msgid "setup.classicThemesNote"
+msgstr "Minimal、Sakura 等经典主题位于设置 → 主题。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages"
+msgstr "内容语言"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.contentLanguages.all"
+msgstr "所有语言"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.allHint"
+msgstr "来源提供的全部内容"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.only"
+msgstr "仅这些语言"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.contentLanguages.onlyHint"
+msgstr "最多 {maxLanguages} 种"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.content"
-msgstr "内容"
+msgid "setup.currentTheme"
+msgstr "当前"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.dark"
-msgstr "深色外观"
+msgid "setup.currentThemeTile"
+msgstr "当前主题：{currentName}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.darkHelp"
-msgstr "使用深色表面以减少阅读时的眩光。"
+msgid "setup.customTheme"
+msgstr "自定义主题"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.direction"
-msgstr "阅读方向"
+msgid "setup.defaultTheme"
+msgstr "默认"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.edit"
+msgstr "编辑"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.editLabel"
+msgstr "编辑 {label}"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11875,39 +12202,90 @@ msgstr "无法加载初始设置"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.finish"
-msgstr "不安装提供方完成"
+msgid "setup.getStarted"
+msgstr "开始"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.firstProvider"
-msgstr "添加第一个提供方"
+msgid "setup.goDiscover"
+msgstr "前往发现"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.install"
-msgstr "打开提供方安装"
+msgid "setup.keepAwake"
+msgstr "保持屏幕常亮"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.keepAwakeHint"
+msgstr "打开章节时"
+
+#. js-lingui-explicit-id
 #: app/features/search/components/SearchPage.tsx
 msgid "setup.language"
 msgstr "语言"
 
 #. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageHelp"
-msgstr "调整本地化和搜索及提供方结果的成人内容可见性。"
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.add"
+msgstr "添加语言"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.count"
+msgstr "已选 {selectedCount}/{maxLanguages}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.empty"
+msgstr "请至少选择一种语言，或选择所有语言。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesCount"
+msgstr "{matchCount} / {totalLanguages}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.matchesFor"
+msgstr "匹配“{trimmedQuery}” · {matchesCount}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.noMatches"
+msgstr "没有匹配的语言"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.placeholder"
+msgstr "添加语言…"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.remove"
+msgstr "移除 {label}"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+#: app/components/LocalizedChrome.tsx
+msgid "setup.languages.showOptions"
+msgstr "显示语言"
+
+#. js-lingui-explicit-id
+#: app/components/ContentLanguagesPicker.tsx
+msgid "setup.languages.unknown"
+msgstr "“{unknown}”不是有效的语言代码。请从列表中选择。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.languageTitle"
-msgstr "语言与内容"
+msgid "setup.languagesLead"
+msgstr "应用语言，以及发现和搜索应显示的语言。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.layout"
-msgstr "页面布局"
+msgid "setup.languagesTitle"
+msgstr "语言"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11931,23 +12309,53 @@ msgstr "智能跨页"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.auto"
-msgstr "自动（按作品检测）"
+msgid "setup.matureContent"
+msgstr "显示成人内容"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.ltr"
-msgstr "从左到右"
+msgid "setup.matureContentHelp"
+msgstr "来源标记为 18+ 的标题。默认关闭。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.rtl"
-msgstr "从右到左（漫画）"
+msgid "setup.modeCard.auto"
+msgstr "自动"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.mode.vertical"
-msgstr "纵向（条漫）"
+msgid "setup.modeCard.autoHint"
+msgstr "按作品检测"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.ltr"
+msgstr "分页 · 从左到右"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.ltrHint"
+msgstr "美漫"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtl"
+msgstr "分页 · 从右到左"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.rtlHint"
+msgstr "日漫"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.vertical"
+msgstr "纵向条漫"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.modeCard.verticalHint"
+msgstr "条漫"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -11956,28 +12364,23 @@ msgstr "继续"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferences"
-msgstr "语言与内容"
+msgid "setup.openLibrary"
+msgstr "打开书库"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preferred"
-msgstr "首选内容语言"
+msgid "setup.pageFit"
+msgstr "页面适配"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.preset"
-msgstr "主题预设"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.presets"
-msgstr "主题预设"
+msgid "setup.previewRead"
+msgstr "阅读"
 
 #. js-lingui-explicit-id
 #. placeholder {0}: progress.current
 #. placeholder {1}: progress.total
-#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/onboarding/components/OnboardingChrome.tsx
 msgid "setup.progress"
 msgstr "第 {0} 步，共 {1} 步"
 
@@ -11988,38 +12391,43 @@ msgstr "初始设置进度"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.provider"
-msgstr "安装提供方"
+msgid "setup.readingLead"
+msgstr "新作品的默认设置。任何作品都可在阅读器中覆盖。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.providersHelp"
-msgstr "提供方提供目录搜索和章节来源。现在安装一个，或完成设置后稍后从扩展添加提供方。"
+msgid "setup.readingMode"
+msgstr "阅读模式"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reading"
-msgstr "阅读默认值"
+msgid "setup.readingSummary.auto"
+msgstr "自动（按作品检测）"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.readingHelp"
-msgstr "设置默认方向和页面布局。按作品覆盖仍可在阅读器中使用。"
+msgid "setup.readingTitle"
+msgstr "你如何阅读？"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyLead"
+msgstr "以下是我们已设置的内容。之后均可在设置中更改。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.readyTitle"
+msgstr "一切就绪"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.resetTheme"
+msgstr "重置为 Hanko Pop"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.retry"
 msgstr "本地设置数据加载失败。请稍后重试。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.review"
-msgstr "安装前检查"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.reviewHelp"
-msgstr "在安装任何内容之前，你将检查提供方可以访问什么。"
 
 #. Accessible name of a theme preset tile; name is the preset name.
 #. js-lingui-explicit-id
@@ -12028,15 +12436,97 @@ msgid "setup.selectPreset"
 msgstr "选择 {name} 主题"
 
 #. js-lingui-explicit-id
-#: app/components/OnboardingWelcomeSurface.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.setup"
-msgstr "初始设置"
+msgid "setup.sourceBuiltIn"
+msgstr "内置"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.skip"
-msgstr "跳过设置"
+msgid "setup.sourceInstalled"
+msgstr "已安装"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceLanguagesUnknown"
+msgstr "未声明语言列表"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceReady"
+msgstr "就绪"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopBody"
+msgstr "社区来源在桌面应用中可用。MangaDex 在任何平台上都可使用；之后可在扩展中管理来源。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesDesktopTitle"
+msgstr "更多来源在桌面应用中"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyBody"
+msgstr "你仍可继续，之后在扩展中启用或添加来源。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesEmptyTitle"
+msgstr "尚未启用任何来源"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesLead"
+msgstr "来源是作品内容的出处。MangaVerse 内置一个；继续始终可用。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesNone"
+msgstr "尚未启用"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourcesTitle"
+msgstr "来源"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.sourceTrustNote"
+msgstr "来源会运行第三方代码。只添加你信任的来源。之后可在扩展中管理。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+msgid "setup.step.appearance"
+msgstr "外观"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.languages"
+msgstr "语言"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.reading"
+msgstr "阅读"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+msgid "setup.step.ready"
+msgstr "完成"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.step.sources"
+msgstr "来源"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingChrome.tsx
+msgid "setup.step.welcome"
+msgstr "欢迎"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
@@ -12045,18 +12535,43 @@ msgstr "初始设置步骤"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.theme"
+msgid "setup.summary"
+msgstr "设置摘要"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.body"
+msgstr "点击边缘前进，点击中间显示控件。方向键和滑动同样可用。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.menu"
+msgstr "菜单"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.next"
+msgstr "下一页"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.previous"
+msgstr "上一页"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleLtr"
+msgstr "点击区域（从左到右）。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.tapZones.titleRtl"
+msgstr "点击区域（从右到左）。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+msgid "setup.themeLabel"
 msgstr "主题"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeHelp"
-msgstr "选择主题预设和外观。可以在主题设置中进一步自定义。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.themeTitle"
-msgstr "选择外观"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingWelcomeSurface.tsx
@@ -12066,8 +12581,8 @@ msgstr "初始设置"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
-msgid "setup.welcome"
-msgstr "欢迎"
+msgid "setup.wizardNav"
+msgstr "向导导航"
 
 #. js-lingui-explicit-id
 #: app/components/shell/ShellShortcutsDialog.tsx
@@ -12136,13 +12651,30 @@ msgstr "使用其他邮箱"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.checkEmailTitle"
+msgstr "查看你的邮箱"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.code"
 msgstr "一次性验证码"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
 msgid "signin.email"
 msgstr "邮箱"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailCode"
+msgstr "通过邮件发送验证码"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
+msgid "signin.emailHint"
+msgstr "仅限邀请：请使用收到邀请的邮箱地址。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12156,6 +12688,11 @@ msgstr "请求的登录邮件过多。请等待最多一小时后再试。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.emailPlaceholder"
+msgstr "you@example.com"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.emailRequired"
 msgstr "请输入邮箱地址。"
 
@@ -12166,13 +12703,20 @@ msgstr "该验证码无效或已过期。请请求新的验证码。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
+msgid "signin.expires"
+msgstr "验证码 10 分钟内有效。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
 msgid "signin.failed"
 msgstr "登录失败（HTTP {status}）。"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
 #: app/features/sync/components/SignInForm.tsx
-msgid "signin.instructions"
-msgstr "输入邮件中的 6 位验证码。验证码在 10 分钟后过期。在你选择上传内容之前，书库会保持在本地。"
+#: app/features/sync/components/SignInSkeleton.tsx
+msgid "signin.gateIntro"
+msgstr "输入你的邀请邮箱，我们会发送 6 位验证码。同步仅限邀请，没有公开注册。"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12215,6 +12759,28 @@ msgstr "正在发送…"
 #: app/features/sync/components/SignInForm.tsx
 msgid "signin.sent"
 msgstr "如果该邮箱有账户，一次性验证码正在发送到 {email}。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownBody"
+msgstr "请检查网络连接，然后重试。未发送任何内容。"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.serviceDownTitle"
+msgstr "无法连接到登录服务"
+
+#. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInForm.tsx
+#: app/features/sync/components/SignInSkeleton.tsx
+msgid "signin.title"
+msgstr "登录以同步"
+
+#. js-lingui-explicit-id
+#: app/features/sync/components/SignInForm.tsx
+msgid "signin.tryAgain"
+msgstr "重试"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SignInForm.tsx
@@ -12308,12 +12874,12 @@ msgstr "没有可用章节"
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.description"
-msgstr "从提供方向书库添加漫画开始。"
+msgstr "从发现或搜索中添加作品，它们会保存在这里，可离线阅读。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noLibrary.title"
-msgstr "书库为空"
+msgstr "你的书架是空的"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12332,10 +12898,26 @@ msgstr "未安装提供方"
 msgid "state.empty.noResults.description"
 msgstr "请尝试调整搜索或浏览其他内容。"
 
+#. Empty search heading with the typed query.
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.queryTitle"
+msgstr "没有与“{queryText}”匹配的内容"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.spelling"
+msgstr "请检查拼写，或尝试其他搜索。"
+
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
 msgid "state.empty.noResults.title"
 msgstr "未找到结果"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/SearchPage.tsx
+msgid "state.empty.noResults.widen"
+msgstr "请检查拼写，或将搜索范围扩大到所有来源。"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
@@ -12376,6 +12958,7 @@ msgstr "无法复制"
 
 #. js-lingui-explicit-id
 #: app/components/LocalizedStates.tsx
+#: app/components/StatusPages.tsx
 #: app/features/extensions/extensions-labels.ts
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/features/invites/components/RevokeDialog.tsx
@@ -12393,13 +12976,113 @@ msgstr "返回书库"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+msgid "status.copyDetails"
+msgstr "复制错误详情"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.crash.eyebrow"
+msgstr "应用错误"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.details"
+msgstr "技术详情"
+
+#. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.empty.eyebrow"
+msgstr "这里还没有内容"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.empty.restore"
+msgstr "恢复备份"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.error.eyebrow"
+msgstr "页面错误"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.error.fallback"
-msgstr "无法显示此页面。请重试。"
+msgstr "无法显示此页面。你的书库在此设备上是安全的，请重试。"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.error.title"
 msgstr "出现错误"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.crash"
+msgstr "崩溃后晕头转向的判子君"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.error"
+msgstr "盖着500印章、满脸担忧的判子君"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.invite"
+msgstr "盖着“已过期”印章的判子君"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.hanko.notfound"
+msgstr "盖着404印章、四处张望的判子君"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.code"
+msgstr "给我发送验证码"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.description"
+msgstr "邀请链接有效期为 7 天。请请求新的链接，或使用发送到您邮箱的验证码登录。"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.eyebrow"
+msgstr "登录"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.local"
+msgstr "不登录继续"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.otherEmail"
+msgstr "使用其他邮箱"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.invite.title"
+msgstr "此邀请链接已过期"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.crash"
+msgstr "从页面上震落的漫画分格"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.error"
+msgstr "中间分格裂开的漫画页"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.invite"
+msgstr "盖着“已过期”印章的信封分格"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.koma.notfound"
+msgstr "缺了一格、标着404的漫画页"
 
 #. js-lingui-explicit-id
 #: app/components/OnboardingGate.tsx
@@ -12408,14 +13091,70 @@ msgid "status.loadingPage"
 msgstr "正在加载页面"
 
 #. js-lingui-explicit-id
+#: app/components/LocalizedStates.tsx
+msgid "status.noResults.eyebrow"
+msgstr "没有匹配项"
+
+#. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
 msgid "status.notFound.description"
 msgstr "此地址在 MangaVerse 中没有任何指向。"
 
 #. js-lingui-explicit-id
 #: app/components/StatusPages.tsx
+#: app/features/library/components/LibraryPage.tsx
+msgid "status.notFound.discover"
+msgstr "前往发现"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.eyebrow"
+msgstr "错误 404"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.search"
+msgstr "搜索"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
+msgid "status.notFound.searchLabel"
+msgstr "搜索你的书库"
+
+#. js-lingui-explicit-id
+#: app/components/StatusPages.tsx
 msgid "status.notFound.title"
 msgstr "未找到页面"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.crash"
+msgstr "主题吉祥物晕头转向，旁边是倒下的分格"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.empty"
+msgstr "主题吉祥物心满意足，旁边是空书架"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.error"
+msgstr "主题吉祥物面带担忧，旁边是裂开的分格"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.invite"
+msgstr "你的主题宠物正担心地待在一封盖有已过期印章的信封旁"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.noresults"
+msgstr "主题吉祥物拿着放大镜，旁边是空白分格"
+
+#. js-lingui-explicit-id
+#: app/lib/status-art-labels.ts
+msgid "status.pet.notfound"
+msgstr "主题吉祥物好奇地看着撕破的 404 页面"
 
 #. js-lingui-explicit-id
 #: app/features/storage/components/StoragePage.tsx
@@ -12966,6 +13705,7 @@ msgid "sync.last"
 msgstr "上次同步"
 
 #. js-lingui-explicit-id
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.loadError"
 msgstr "无法加载同步状态。请重试。"
@@ -12988,6 +13728,8 @@ msgid "sync.never"
 msgstr "从不"
 
 #. js-lingui-explicit-id
+#: app/features/landing/LandingPage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.notConfigured"
 msgstr "此版本未配置同步。MangaVerse 在没有账户的情况下完全离线运行。"
@@ -13065,8 +13807,8 @@ msgstr "上传此设备的书库？"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/UploadPreviewDialog.tsx
-msgid "sync.preview.upload"
-msgstr "上传到 {email}"
+msgid "sync.preview.uploadLibrary"
+msgstr "上传书库"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
@@ -13101,6 +13843,7 @@ msgstr "移除本地数据？"
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
 #: app/features/storage/components/StoragePage.tsx
+#: app/features/sync/components/SignInGate.tsx
 #: app/features/sync/components/SyncSettingsSection.tsx
 msgid "sync.retry"
 msgstr "重试"
@@ -13217,7 +13960,9 @@ msgid "theme.advanced.appearance"
 msgstr "主题外观"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.dark"
 msgstr "深色"
 
@@ -13312,7 +14057,9 @@ msgid "theme.advanced.json"
 msgstr "JSON"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.advanced.light"
 msgstr "浅色"
 
@@ -13355,6 +14102,34 @@ msgstr "将 {token} 重置为派生颜色"
 #: app/features/theme/components/ThemeAdvancedEditor.tsx
 msgid "theme.advanced.tokens"
 msgstr "令牌"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.darkDescription"
+msgstr "夜间阅读的低眩光界面"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.lightDescription"
+msgstr "明亮页面，深色文字"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.mode"
+msgstr "颜色模式"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.modeHelp"
+msgstr "浅色、深色，或跟随设备。"
+
+#. js-lingui-explicit-id
+#: app/features/onboarding/components/OnboardingPage.tsx
+#: app/features/theme/components/ThemeCustomizationPage.tsx
+msgid "theme.appearance.systemDescription"
+msgstr "跟随设备的浅色或深色设置"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
@@ -13412,7 +14187,7 @@ msgid "theme.editor.cancel"
 msgstr "取消"
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.theme.lazy.tsx
+#: app/features/theme/theme-preset-copy.ts
 msgid "theme.editor.copyName"
 msgstr "{name} 副本"
 
@@ -13588,11 +14363,6 @@ msgstr "系统预设会自动跟随你的设备偏好。"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.appearance.toggle"
-msgstr "为所选预设切换深色表面。"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.builtInThemes"
 msgstr "内置主题"
 
@@ -13607,6 +14377,7 @@ msgid "theme.gallery.current"
 msgstr "当前"
 
 #. js-lingui-explicit-id
+#: app/components/shell/ThemeMenu.tsx
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.custom"
 msgstr "自定义主题"
@@ -13615,11 +14386,6 @@ msgstr "自定义主题"
 #: app/features/theme/components/ThemeCustomizationPage.tsx
 msgid "theme.gallery.customBasedOn"
 msgstr "自定义主题 · 基于 {basedOn}"
-
-#. js-lingui-explicit-id
-#: app/features/theme/components/ThemeCustomizationPage.tsx
-msgid "theme.gallery.darkMode"
-msgstr "深色模式"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeCustomizationPage.tsx
@@ -14098,6 +14864,196 @@ msgid "theme.pair.warningGlass.fix"
 msgstr "移动警告种子直到玻璃状态达到 4.5:1。"
 
 #. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.auto"
+msgstr "跟随主题"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.autoHint"
+msgstr "当前为{followedName}"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.description"
+msgstr "吉祥物会在状态页、空状态和初始设置中陪伴你。除非你自己选择，否则它会跟随主题。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemePetPicker.tsx
+msgid "theme.pet.title"
+msgstr "主题吉祥物"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.description"
+msgstr "为 OLED 屏幕调校的纯黑表面。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.name"
+msgstr "AMOLED 黑色"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.description"
+msgstr "深沉暗色表面配电光强调色。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.name"
+msgstr "Cyberpunk"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.description"
+msgstr "新闻纸灰、厚重黑墨与唯一的血红色。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.name"
+msgstr "Gekiga"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.description"
+msgstr "印章红、粗重墨边与硬朗的偏移阴影。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.name"
+msgstr "Hanko Pop"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.description"
+msgstr "严格对比与强烈焦点状态。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.name"
+msgstr "高对比度"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.description"
+msgstr "蓝图灰蓝，配警示琥珀色主色。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.name"
+msgstr "Mecha Draft"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.description"
+msgstr "明暗表面均衡，适合日常阅读。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.name"
+msgstr "极简"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.description"
+msgstr "均衡的深色界面，浏览不刺眼。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.name"
+msgstr "极简深色"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.description"
+msgstr "安静的白灰表面，适合白天使用。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.name"
+msgstr "极简浅色"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.description"
+msgstr "夜市招牌：紫黑底色配洋红与青色灯光。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.name"
+msgstr "Neon Yatai"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.description"
+msgstr "暖白底色配柔和粉色点缀。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.name"
+msgstr "Sakura"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.description"
+msgstr "玫瑰与薰衣草色调，配闪烁网点。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.name"
+msgstr "Shōjo Bloom"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.description"
+msgstr "网点纸上的磨砂玻璃，配胶囊形控件。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.name"
+msgstr "Sumi Glass"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.description"
+msgstr "纸上的静谧墨色，配网点与珊瑚色印章。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.name"
+msgstr "Sumi & Tone"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.description"
+msgstr "跟随设备的浅色或深色偏好。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.name"
+msgstr "系统"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.description"
+msgstr "黑、白、灰层次分明。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.name"
+msgstr "Vercel 单色"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.description"
+msgstr "低眩光文字的棕褐色纸张色调。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.name"
+msgstr "暖纸"
+
+#. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.accent"
 msgstr "强调色填充"
@@ -14196,6 +15152,66 @@ msgstr "警告"
 #: app/features/theme/components/theme-guided.ts
 msgid "theme.seed.warning.description"
 msgstr "警示状态。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.label"
+msgstr "动画"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.peekHint"
+msgstr "轻轻摇晃并眨眼"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.slideHint"
+msgstr "分格滑入，然后眼睛眨一下"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.animation.stampHint"
+msgstr "印章压扁着落下"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.description"
+msgstr "404 和崩溃恢复等错误页面上的插画。空状态和初始设置始终使用你的主题宠物。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.preview"
+msgstr "404 页面预览。开启减少动态效果时保持静止，离开屏幕时暂停。"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.replay"
+msgstr "重播动画"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.hankoHint"
+msgstr "网点背景上带脸的醒目印章"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.komaHint"
+msgstr "带有眼睛特写分格的破损漫画页"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.label"
+msgstr "插画风格"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.style.petsHint"
+msgstr "你的主题宠物会演绎每个页面"
+
+#. js-lingui-explicit-id
+#: app/features/theme/components/ThemeStatusStylePicker.tsx
+msgid "theme.status.title"
+msgstr "状态页面"
 
 #. js-lingui-explicit-id
 #: app/features/updates/describe-update.ts
@@ -14379,13 +15395,8 @@ msgstr "更新由桌面应用处理。在浏览器中始终运行当前版本。
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.content"
-msgstr "你选择语言和内容筛选器。启用后提供方可能提供成人内容。"
-
-#. js-lingui-explicit-id
-#: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.contentTitle"
-msgstr "内容责任"
+msgid "welcome.editNote"
+msgstr "所有选择都可在设置中修改。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
@@ -14394,38 +15405,38 @@ msgstr "初始设置亮点"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.intro"
-msgstr "为漫画、美漫和条漫打造的安静、本地优先阅读器。你的书库首先存在于此设备上。"
+msgid "welcome.lead"
+msgstr "本地优先的漫画、美漫和条漫阅读器。你的书库保存在此设备上，无需账户。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.local"
-msgstr "书库条目、进度和设置保留在你的设备上。可选的云同步可能会在之后提供。"
+msgid "welcome.offline"
+msgstr "下载和进度保存在你的设备上。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.localTitle"
-msgstr "本地优先存储"
+msgid "welcome.offlineTitle"
+msgstr "离线可用"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safety"
-msgstr "提供方仅在你检查并确认后安装。"
+msgid "welcome.private"
+msgstr "无需账户，不追踪。同步为可选项。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.safetyTitle"
-msgstr "扩展安全"
+msgid "welcome.privateTitle"
+msgstr "默认私密"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skip"
-msgstr "此设置是可选的。你之后可以从设置中恢复或重播。"
+msgid "welcome.sources"
+msgstr "MangaDex 已内置；准备好后可添加其他来源。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx
-msgid "welcome.skipTitle"
-msgstr "随时跳过"
+msgid "welcome.sourcesTitle"
+msgstr "由你选择来源"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/WelcomeStep.tsx

@@ -14,8 +14,10 @@ import {
   getDefaultThemeSettings,
   isCustomThemeId,
   resolveThemeAppearance,
+  resolveThemeDisplayFont,
   validateThemeSettings,
 } from '@/features/theme';
+import { loadDisplayFont } from '@app/design-system/fonts';
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 
 type Theme = 'light' | 'dark';
@@ -65,18 +67,49 @@ function parseStoredSettings(themeId: string | null, dark: string | null): Theme
   return result.ok ? result.value : null;
 }
 
+function parseStoredOptionalFields(
+  rawAppearance: string | null,
+  rawPet: string | null,
+  rawStatusStyle: string | null,
+  rawStatusAnimation: string | null,
+) {
+  const parsed = validateThemeSettings({
+    themeId: DEFAULT_THEME_ID,
+    dark: false,
+    ...(rawAppearance !== null ? { appearance: rawAppearance } : {}),
+    ...(rawPet !== null ? { pet: rawPet } : {}),
+    ...(rawStatusStyle !== null ? { statusStyle: rawStatusStyle } : {}),
+    ...(rawStatusAnimation !== null ? { statusAnimation: rawStatusAnimation } : {}),
+  });
+  if (!parsed.ok) return {};
+  return {
+    ...(parsed.value.appearance !== undefined ? { appearance: parsed.value.appearance } : {}),
+    ...(parsed.value.pet !== undefined ? { pet: parsed.value.pet } : {}),
+    ...(parsed.value.statusStyle !== undefined ? { statusStyle: parsed.value.statusStyle } : {}),
+    ...(parsed.value.statusAnimation !== undefined
+      ? { statusAnimation: parsed.value.statusAnimation }
+      : {}),
+  };
+}
+
 function readStoredThemeSettings(): ThemeSettings | null {
   if (typeof window === 'undefined') {
     return null;
   }
 
   try {
+    const extra = parseStoredOptionalFields(
+      localStorage.getItem('theme-appearance'),
+      localStorage.getItem('theme-pet'),
+      localStorage.getItem('theme-status-style'),
+      localStorage.getItem('theme-status-animation'),
+    );
     const stored = parseStoredSettings(
       localStorage.getItem(THEME_ID_KEY),
       localStorage.getItem(THEME_DARK_KEY),
     );
     if (stored !== null) {
-      return stored;
+      return { ...stored, ...extra };
     }
 
     const migrated = parseStoredSettings(
@@ -86,8 +119,8 @@ function readStoredThemeSettings(): ThemeSettings | null {
     if (migrated === null) {
       return null;
     }
-    persistThemeLocally(migrated);
-    return migrated;
+    persistThemeLocally({ ...migrated, ...extra });
+    return { ...migrated, ...extra };
   } catch {
     // Ignore storage failures in private browsing.
   }
@@ -100,11 +133,31 @@ function persistThemeLocally(settings: ThemeSettings): void {
     localStorage.setItem(THEME_ID_KEY, settings.themeId);
     localStorage.setItem(THEME_DARK_KEY, String(settings.dark));
     localStorage.setItem(THEME_APPEARANCE_KEY, resolveThemeAppearance(settings));
+    if (settings.appearance !== undefined)
+      localStorage.setItem('theme-appearance', settings.appearance);
+    else localStorage.removeItem('theme-appearance');
+    if (settings.pet !== undefined) localStorage.setItem('theme-pet', settings.pet);
+    else localStorage.removeItem('theme-pet');
+    if (settings.statusStyle !== undefined)
+      localStorage.setItem('theme-status-style', settings.statusStyle);
+    else localStorage.removeItem('theme-status-style');
+    if (settings.statusAnimation !== undefined)
+      localStorage.setItem('theme-status-animation', settings.statusAnimation);
+    else localStorage.removeItem('theme-status-animation');
     localStorage.removeItem(LEGACY_THEME_ID_KEY);
     localStorage.removeItem(LEGACY_THEME_DARK_KEY);
   } catch {
     // Ignore storage failures.
   }
+}
+
+// The saved theme's display face starts loading when this module evaluates, not after the
+// hydration effect below: a face that arrives after the first heading paints swaps in under it
+// and moves the text. No React state is read, so the server markup cannot mismatch.
+if (typeof window !== 'undefined') {
+  void loadDisplayFont(
+    resolveThemeDisplayFont((readStoredThemeSettings() ?? getDefaultThemeSettings()).themeId).id,
+  );
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -183,14 +236,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       previous !== null &&
       previous.definition === appliedTheme.definition &&
       previous.settings.themeId === appliedTheme.settings.themeId &&
-      previous.settings.dark === appliedTheme.settings.dark;
+      previous.settings.dark === appliedTheme.settings.dark &&
+      previous.settings.appearance === appliedTheme.settings.appearance &&
+      previous.settings.pet === appliedTheme.settings.pet &&
+      previous.settings.statusStyle === appliedTheme.settings.statusStyle &&
+      previous.settings.statusAnimation === appliedTheme.settings.statusAnimation;
     if (!alreadyApplied && !awaitingDefinition) {
       applyThemeToRoot(document.documentElement, appliedTheme.settings, appliedTheme.definition);
       appliedRef.current = appliedTheme;
+      // Lazy-load only the active theme's display face CSS (local fontsource assets).
+      void loadDisplayFont(resolveThemeDisplayFont(appliedTheme.settings.themeId).id);
     }
     persistThemeLocally(settings);
 
-    if (settings.themeId !== 'system') {
+    if (settings.themeId !== 'system' && settings.appearance !== 'system') {
       return;
     }
 
@@ -212,8 +271,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       theme,
       setTheme: (nextTheme) => {
+        const { appearance: _appearance, ...rest } = settings;
         updateSettings({
-          ...settings,
+          ...rest,
           themeId: settings.themeId === 'system' ? DEFAULT_THEME_ID : settings.themeId,
           dark: nextTheme === 'dark',
         });

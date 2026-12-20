@@ -145,7 +145,12 @@ test.describe('themed scrollbars', () => {
 
     // Toggling the real theme must repaint the bar: no fixed grey survives.
     const lightColor = report.htmlScrollbarColor;
-    await page.getByRole('button', { name: 'Toggle theme', exact: true }).click();
+    await page.getByRole('button', { name: /^Theme: / }).click();
+    const themeMenu = page.getByRole('dialog', { name: 'Theme' });
+    await expect(themeMenu).toBeVisible();
+    await themeMenu.getByRole('radio', { name: 'Dark' }).click();
+    await page.keyboard.press('Escape');
+    await expect(themeMenu).toBeHidden();
     const dark = await readScrollReport(page);
     expect(dark.htmlScrollbarColor, 'light and dark resolve different thumbs').not.toBe(lightColor);
     expectThemedScrollbar(dark.htmlScrollbarWidth, dark.htmlScrollbarColor);

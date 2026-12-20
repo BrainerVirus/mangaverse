@@ -7,8 +7,7 @@ import {
   type ReaderBackPillLabels,
 } from '../ui/reader-back-pill.js';
 import {
-  compactReadingLabel,
-  readingLabel,
+  chapterNumberLabel,
   DEFAULT_CHAPTER_NUMBER_LABEL,
   type ChapterNumberLabel,
 } from '../ui/reading-label.js';
@@ -139,26 +138,30 @@ export function ReaderStageHeader({
   readonly labels?: Partial<ReaderStageHeaderLabels> | undefined;
 }) {
   const copy = withLabelDefaults(DEFAULT_READER_STAGE_HEADER_LABELS, labels);
-  const label = readingLabel(seriesTitle, title);
+  const hasSeries = seriesTitle !== undefined && seriesTitle !== '';
+  const hasTitle = title !== undefined && title !== '';
+  const label = hasSeries ? seriesTitle : hasTitle ? title : undefined;
+  // The same series-over-chapter two-line control the chrome title uses: the chapter metadata is
+  // the parsed chapter number when the title names one, else the full chapter title.
+  const meta =
+    hasSeries && hasTitle ? (chapterNumberLabel(title, copy.chapterNumber) ?? title) : '';
+  const accessibleLabel = [label, meta]
+    .filter((part) => part !== undefined && part !== '')
+    .join(' ');
   if (label === undefined && onClose === undefined) return null;
   return (
     <div
       data-testid="reader-stage-header"
       className={
         absolute
-          ? 'safe-area-x safe-area-top absolute inset-x-0 top-0 z-10 flex items-center pb-3'
-          : 'safe-area-x safe-area-top flex items-center pb-3'
+          ? 'safe-area-x safe-area-top absolute inset-x-0 top-0 z-10 mt-1.5 flex items-center pb-3'
+          : 'safe-area-x safe-area-top mt-1.5 flex items-center pb-3'
       }
     >
       {onClose === undefined ? (
-        <span className="min-w-0 truncate text-sm font-medium text-white">{label}</span>
+        <span className="min-w-0 truncate text-white">{accessibleLabel}</span>
       ) : (
-        <ReaderBackPill
-          label={label}
-          compactLabel={compactReadingLabel(seriesTitle, title, copy.chapterNumber)}
-          onClick={onClose}
-          labels={copy}
-        />
+        <ReaderBackPill label={label ?? ''} meta={meta} onClick={onClose} labels={copy} />
       )}
     </div>
   );

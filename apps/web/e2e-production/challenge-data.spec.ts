@@ -93,15 +93,17 @@ test('Given a persisted profile, When the whole browser restarts, Then onboardin
     const page = first.pages()[0] ?? (await first.newPage());
     await signInOnLanding(page);
     await openOnboarding(page);
-    for (let step = 0; step < 4; step += 1) {
-      const next = page.getByRole('button', { name: 'Continue', exact: true });
+    for (let step = 0; step < 5; step += 1) {
+      const next = page.getByRole('button', { name: /^(Get started|Continue)$/ });
       await expect(next).toBeEnabled({ timeout: 20_000 });
       await next.click();
     }
-    await page.getByRole('button', { name: 'Finish without provider' }).click();
+    await page.getByRole('button', { name: 'Open Library' }).click();
     await expect(page).toHaveURL(/\/library$/, { timeout: 30_000 });
 
-    const dark = page.getByRole('switch', { name: 'Dark mode' });
+    const dark = page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: 'Dark', exact: true });
     await page.goto('/theme');
     await expect(dark).toBeVisible({ timeout: 30_000 });
     if ((await dark.getAttribute('aria-checked')) !== 'true') await dark.click();
@@ -126,7 +128,7 @@ test('Given a persisted profile, When the whole browser restarts, Then onboardin
     await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(page.getByRole('heading', { name: 'Your library is empty' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: 'Your shelf is empty' })).toBeVisible({
       timeout: 30_000,
     });
     await expect(page.locator('html')).toHaveClass(/\bdark\b/);

@@ -31,16 +31,12 @@ test('Given the onboarding theme step, When Dark is toggled and the page reloads
   await openOnboarding(page);
   await clickContinue(page);
 
-  const darkToggle = page.getByRole('switch', { name: 'Dark appearance' });
-  await darkToggle.click();
+  const darkOption = page.getByRole('radio', { name: 'Dark' });
+  await darkOption.click();
   await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
-  // The saving indicator clears only when the theme write's own flush settles,
-  // so the reload below fires straight after a committed snapshot.
-  await expect(darkToggle).toBeEnabled();
-
   await reloadDurable(page);
-  await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled({
+  await expect(page.getByRole('button', { name: /^(Get started|Continue)$/ })).toBeEnabled({
     timeout: 20_000,
   });
   // The settings row hydrates a beat after load; a stale row would flip the
@@ -58,12 +54,13 @@ test('Given a quiescent session, When onboarding finishes, Then the write is dur
   await clickContinue(page);
   await clickContinue(page);
   await clickContinue(page);
+  await clickContinue(page);
 
   // Let every prior debounced write settle so the only pending write is the finish.
   await waitForPingQuiet(page);
 
   const pingBefore = await currentPing(page);
-  await page.getByRole('button', { name: 'Finish without provider' }).click();
+  await page.getByRole('button', { name: 'Open Library' }).click();
   await expect(page).toHaveURL(/\/library/, { timeout: 20_000 });
 
   // Navigation must not happen until the finish write committed its snapshot.

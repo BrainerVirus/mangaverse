@@ -10,8 +10,10 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 import type { VirtualItem } from '@tanstack/react-virtual';
 import {
+  ArrowUpDown,
   Check,
   CheckCheck,
   Download,
@@ -37,6 +39,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  Tooltip,
   cn,
   useStateReducer,
 } from '@app/design-system';
@@ -91,6 +94,12 @@ export interface MangaChapterListProps {
   onSetChapterRead?: (chapterId: ChapterId, read: boolean) => Promise<void> | void;
   onMarkPreviousRead?: (chapterId: ChapterId) => Promise<void> | void;
   onDownloadCommand?: (chapterId: ChapterId, command: DownloadCommand) => void;
+  /**
+   * Where the filter / sort / download row renders. `undefined` keeps it inline above the list;
+   * an element portals it there (the detail page's sticky tab bar); `null` waits for that
+   * element to mount.
+   */
+  readonly controlsSlot?: HTMLElement | null | undefined;
 }
 
 interface ChapterListRow {
@@ -514,7 +523,7 @@ function ChapterRowContent({
             {chapter.language !== undefined && chapter.language !== 'und' ? (
               <Badge
                 as="span"
-                variant="outline"
+                variant="soft"
                 title={t({ id: 'chapters.contentLanguage', message: 'Content language' })}
               >
                 {chapter.language}
@@ -525,7 +534,7 @@ function ChapterRowContent({
               <time dateTime={chapter.publishedAt}>{chapterDateLabel(chapter.publishedAt)}</time>
             ) : null}
             {/* Read state is a word (and a check when read), never only a fill change. */}
-            <Badge as="span" variant={isRead ? 'secondary' : 'outline'}>
+            <Badge as="span" variant={isRead ? 'secondary' : 'soft'}>
               {isRead ? <Check aria-hidden className="me-1 size-3" /> : null}
               {isRead
                 ? t({ id: 'chapters.read', message: 'Read' })
@@ -913,6 +922,7 @@ function LocalizedMangaChapterList({
   onSetChapterRead,
   onMarkPreviousRead,
   onDownloadCommand,
+  controlsSlot,
 }: MangaChapterListProps) {
   const { t, i18n } = useLingui();
   const [sort, setSort] = useStateReducer<ChapterSort, ChapterSort>((_, next) => next, 'number');
@@ -1109,24 +1119,34 @@ function LocalizedMangaChapterList({
     for (const { chapter, command } of targets) onDownloadCommand(chapter.id, command);
   }
 
+  const toolbar = (
+    <ChapterListControls
+      filter={filter}
+      sort={sort}
+      onFilterChange={applyFilter}
+      onSortChange={applySort}
+      downloadMenuItems={downloadMenuItems}
+      onDownloadMenuAction={runDownloadMenuAction}
+    />
+  );
+  const controls =
+    controlsSlot === undefined || controlsSlot === null
+      ? toolbar
+      : createPortal(toolbar, controlsSlot);
+
   return (
     <section
       aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
       className="flex flex-col gap-4"
     >
-      <ChapterListToolbar
+      <ChapterSummaryLine
         languageNotice={languageNotice}
         isLoading={isLoading}
         unreadCount={unreadCount}
         chapterCount={mappingChapters.length}
         {...(lastReadChapter === undefined ? {} : { lastReadTitle: lastReadChapter.title })}
-        filter={filter}
-        sort={sort}
-        onFilterChange={applyFilter}
-        onSortChange={applySort}
-        downloadMenuItems={downloadMenuItems}
-        onDownloadMenuAction={runDownloadMenuAction}
       />
+      {controlsSlot === null ? null : controls}
 
       {error !== undefined ? (
         <p role="alert" className="text-sm text-destructive">
@@ -1165,12 +1185,35 @@ function LocalizedMangaChapterList({
   );
 }
 
-function ChapterListToolbar({
+function ChapterSummaryLine({
   languageNotice,
   isLoading,
   unreadCount,
   chapterCount,
   lastReadTitle,
+}: {
+  readonly languageNotice: LanguageNotice | undefined;
+  readonly isLoading: boolean;
+  readonly unreadCount: number;
+  readonly chapterCount: number;
+  readonly lastReadTitle?: string;
+}) {
+  const { t, i18n } = useLingui();
+  return (
+    <p className="type-meta text-muted-foreground" data-testid="chapter-summary">
+      {languageNotice?.summary ?? chapterSummaryText(isLoading, unreadCount, chapterCount, i18n)}
+      {lastReadTitle === undefined
+        ? null
+        : ` · ${t({ id: 'chapters.lastRead', message: `Last read: ${lastReadTitle}` })}`}
+    </p>
+  );
+}
+
+/**
+ * One non-wrapping row of matched controls (36px; 44px on coarse pointers): the filter
+ * segments, the sort select (icon only on a phone) and the icon-only Download menu.
+ */
+function ChapterListControls({
   filter,
   sort,
   onFilterChange,
@@ -1178,11 +1221,6 @@ function ChapterListToolbar({
   downloadMenuItems,
   onDownloadMenuAction,
 }: {
-  readonly languageNotice: LanguageNotice | undefined;
-  readonly isLoading: boolean;
-  readonly unreadCount: number;
-  readonly chapterCount: number;
-  readonly lastReadTitle?: string;
   readonly filter: ChapterFilter;
   readonly sort: ChapterSort;
   readonly onFilterChange: (filter: ChapterFilter) => void;
@@ -1190,7 +1228,7 @@ function ChapterListToolbar({
   readonly downloadMenuItems: readonly ActionMenuEntry[];
   readonly onDownloadMenuAction: (action: string) => void;
 }) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const sortOptions: readonly { value: ChapterSort; label: string }[] = [
     { value: 'number', label: t({ id: 'chapters.sort.number', message: 'Number' }) },
     { value: 'latest', label: t({ id: 'chapters.sort.latest', message: 'Latest' }) },
@@ -1201,45 +1239,45 @@ function ChapterListToolbar({
     { value: 'unread', label: t({ id: 'chapters.filter.unread', message: 'Unread' }) },
     { value: 'read', label: t({ id: 'chapters.filter.read', message: 'Read' }) },
   ];
+  const downloadLabel = t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' });
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 className="type-heading">{t({ id: 'chapters.title', message: 'Chapters' })}</h2>
-        <p className="text-sm text-muted-foreground" data-testid="chapter-summary">
-          {languageNotice?.summary ??
-            chapterSummaryText(isLoading, unreadCount, chapterCount, i18n)}
-          {lastReadTitle === undefined
-            ? null
-            : ` · ${t({ id: 'chapters.lastRead', message: `Last read: ${lastReadTitle}` })}`}
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
+    // `relative` scopes the sort Select's hidden textarea to this row, so it cannot anchor to
+    // the shell and extend document scroll when the controls sit below the fold on a phone.
+    <div data-chapter-controls="" className="relative flex flex-nowrap items-center gap-2 py-2">
+      <div className="min-w-0 flex-1 @2xl:max-w-64">
         <SegmentedControl
           label={t({ id: 'chapters.filterLabel', message: 'Filter chapters' })}
           value={filter}
           options={filterOptions}
           onChange={onFilterChange}
+          size="sm"
+          fill
         />
-        <Select value={sort} onValueChange={(value) => onSortChange(value as ChapterSort)}>
-          <SelectTrigger
-            aria-label={t({ id: 'chapters.sortLabel', message: 'Sort chapters' })}
-            className="w-36"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {sortOptions.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {downloadMenuItems.length > 0 ? (
+      </div>
+      <Select value={sort} onValueChange={(value) => onSortChange(value as ChapterSort)}>
+        <SelectTrigger
+          size="sm"
+          aria-label={t({ id: 'chapters.sortLabel', message: 'Sort chapters' })}
+          className="w-auto shrink-0 @2xl:min-w-36"
+        >
+          <div className="flex items-center gap-2">
+            <ArrowUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <SelectValue className="sr-only @2xl:not-sr-only" />
+          </div>
+        </SelectTrigger>
+        <SelectContent>
+          {sortOptions.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {downloadMenuItems.length > 0 ? (
+        <Tooltip content={downloadLabel} side="bottom">
           <ActionMenu
             items={downloadMenuItems}
-            label={t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' })}
+            label={downloadLabel}
             description={t({
               id: 'chapters.downloadMenu.description',
               message: 'Download unread chapters for offline reading.',
@@ -1249,16 +1287,16 @@ function ChapterListToolbar({
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
-                aria-label={t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' })}
+                size="icon"
+                className="size-9 shrink-0"
+                aria-label={downloadLabel}
               >
                 <Download aria-hidden className="size-4" />
-                {t({ id: 'chapters.downloadMenu.button', message: 'Download…' })}
               </Button>
             }
           />
-        ) : null}
-      </div>
+        </Tooltip>
+      ) : null}
     </div>
   );
 }

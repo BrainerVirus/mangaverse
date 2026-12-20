@@ -16,7 +16,8 @@ import { SearchPage } from '@/features/search/components/SearchPage';
 import { UpdatesPage } from '@/features/updates';
 import { InvitesPanel } from '@/features/invites/components/InvitesPanel';
 import { NotFoundPage } from '@/components/StatusPages';
-import { ThemeCustomizationPage, getBuiltInThemeDefinition } from '@/features/theme';
+import { getBuiltInThemeDefinition } from '@/features/theme';
+import { ThemeCustomizationPage } from '@/features/theme/components/ThemeCustomizationPage.js';
 import { DesignSystemPage } from '@/components/design-system/DesignSystemPage';
 import { ThemeProvider } from '@/providers/theme-provider.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
@@ -68,8 +69,8 @@ describe('Spanish batch 6 render probes', () => {
     expect(within(nav).getByRole('list', { name: 'Explorar' })).toBeVisible();
     expect(within(nav).getByRole('list', { name: 'Gestionar' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Contraer barra lateral' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Abrir paleta de comandos' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Cambiar tema' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Saltar a…/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Tema: Hanko Pop, Claro' })).toBeVisible();
   });
 
   it('renders the search surface, filters and active chips from the Spanish catalog', async () => {
@@ -188,7 +189,7 @@ describe('Spanish batch 6 render probes', () => {
     expect(within(reader).getByRole('button', { name: 'Eliminar' })).toBeVisible();
   });
 
-  it('renders the theme gallery chrome from the Spanish catalog while theme names stay as data', async () => {
+  it('renders the theme gallery chrome from the Spanish catalog while custom theme names stay as data', async () => {
     await activateLocale('es');
     const settings: ThemeSettings = { themeId: 'default', dark: false };
     const custom: ThemeDefinition = {
@@ -203,6 +204,7 @@ describe('Spanish batch 6 render probes', () => {
         isLoading={false}
         isError={false}
         customThemes={[custom]}
+        onDuplicatePreset={() => {}}
         onChange={() => {}}
       />,
     );
@@ -211,10 +213,22 @@ describe('Spanish batch 6 render probes', () => {
     expect(screen.getByRole('heading', { name: 'Tema' })).toBeVisible();
     expect(screen.getByText('Temas integrados')).toBeVisible();
     expect(screen.getByText('Tus temas')).toBeVisible();
-    expect(screen.getByRole('switch', { name: 'Modo oscuro' })).toBeVisible();
+    expect(screen.getByRole('radiogroup', { name: 'Modo de color' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: 'Oscuro' })).toHaveTextContent('Oscuro');
+    expect(screen.queryByRole('switch', { name: 'Modo oscuro' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Seleccionar el tema My Sakura' })).toBeVisible();
     expect(screen.getByText('Tema personalizado · basado en sakura')).toBeVisible();
     expect(screen.getByText('Actual')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Seleccionar el tema Mínimo' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Seleccionar el tema Sistema' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Duplicar el tema Mínimo' })).toBeVisible();
+    expect(
+      screen.getByText('Superficies claras y oscuras equilibradas para la lectura diaria.'),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Sigue la preferencia de claro u oscuro de tu dispositivo.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Select Minimal theme' })).toBeNull();
   });
 
   it('renders the not-found status surface and the design system page from the Spanish catalog', async () => {

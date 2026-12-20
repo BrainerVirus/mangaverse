@@ -114,7 +114,10 @@ export default defineConfig({
     // auto-scan that directory, so the plugin is registered explicitly (#515).
     nitro(
       staticShell
-        ? { output: { dir: 'dist/static-shell' } }
+        ? // Pinned: Nitro auto-selects its `vercel` preset when the host sets VERCEL=1, which
+          // writes `.vercel/output` instead of `dist/static-shell/public` and breaks every
+          // step after the build. The shell is only prerendered here; no host preset applies.
+          { preset: 'node-server', output: { dir: 'dist/static-shell' } }
         : {
             compressPublicAssets: { gzip: true, brotli: true },
             plugins: [

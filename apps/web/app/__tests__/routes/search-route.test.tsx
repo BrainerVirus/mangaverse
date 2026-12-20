@@ -298,7 +298,7 @@ describe('/search route', () => {
     remount();
 
     await vi.waitFor(() => expect(container.textContent).toContain('Search your manga'));
-    expect(container.textContent).not.toContain('No results found');
+    expect(container.textContent).not.toContain('No matches for');
   });
 
   it('Given ?q= in the URL, When the page opens, Then the query is filled in and searched', async () => {
@@ -399,7 +399,7 @@ describe('/search route', () => {
 
     await vi.waitFor(() => expect(buttonByText('Local berserk')).toBeDefined());
     await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching providers…'));
-    expect(container.textContent).not.toContain('No results found');
+    expect(container.textContent).not.toContain('No matches for');
 
     await act(async () => {
       resolveProvider([makeIdentity('LOCAL BERSERK'), makeIdentity('Provider Series')]);
@@ -425,7 +425,7 @@ describe('/search route', () => {
     expect(buttonByText('Local berserk')).toBeDefined();
     expect(buttonByText('Retry')).toBeDefined();
     expect(container.textContent).not.toContain('Could not load search');
-    expect(container.textContent).not.toContain('No results found');
+    expect(container.textContent).not.toContain('No matches for');
   });
 
   it('Given no local matches and a provider failure, Then a distinct provider-unavailable state offers Retry', async () => {
@@ -438,7 +438,7 @@ describe('/search route', () => {
 
     await vi.waitFor(() => expect(container.textContent).toContain('Provider search unavailable'));
     expect(buttonByText('Retry')).toBeDefined();
-    expect(container.textContent).not.toContain('No results found');
+    expect(container.textContent).not.toContain('No matches for');
     expect(container.textContent).not.toContain('Could not load search');
   });
 
@@ -451,7 +451,7 @@ describe('/search route', () => {
 
     await act(async () => setQuery('berserk'));
 
-    await vi.waitFor(() => expect(container.textContent).toContain('No results found'));
+    await vi.waitFor(() => expect(container.textContent).toContain('No matches for “berserk”'));
     expect(container.textContent).not.toContain('Provider search unavailable');
     expect(container.textContent).not.toContain('Searching providers…');
     expect(buttonByText('Retry')).toBeUndefined();
@@ -487,14 +487,14 @@ describe('/search route', () => {
     await act(async () => setQuery('berserk'));
 
     await vi.waitFor(() => expect(providerStatus()?.textContent).toContain('Searching providers…'));
-    expect(container.textContent).not.toContain('No results found');
+    expect(container.textContent).not.toContain('No matches for');
     expect(container.textContent).not.toContain('Provider search unavailable');
 
     await act(async () => {
       resolveProvider([]);
     });
 
-    await vi.waitFor(() => expect(container.textContent).toContain('No results found'));
+    await vi.waitFor(() => expect(container.textContent).toContain('No matches for “berserk”'));
   });
 
   it('Given a failed provider search with no local matches, When Retry runs, Then only the provider refetches', async () => {

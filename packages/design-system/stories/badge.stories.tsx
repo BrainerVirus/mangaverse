@@ -16,6 +16,7 @@ const VARIANTS: Record<BadgeVariant, true> = {
   default: true,
   outline: true,
   secondary: true,
+  soft: true,
   destructive: true,
   success: true,
   caution: true,

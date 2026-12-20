@@ -160,6 +160,9 @@ async function tapOutside(page: Page) {
     const clear = (x: number, y: number): boolean => {
       const element = document.elementFromPoint(x, y);
       if (element === null) return false;
+      // Tap a content descendant, not the scroller or the page section: a touch on the
+      // section's own padding does not produce the outside-press dismissal in Chromium.
+      if (element === main || element.tagName === 'SECTION') return false;
       if (popup.contains(element) || trigger?.contains(element) === true) return false;
       if (element.closest(blocked) !== null) return false;
       return element.closest('main#main-content') === main;
@@ -330,18 +333,17 @@ async function openSearchFilters(page: Page) {
   await page.waitForTimeout(800);
 }
 
-async function openReadingStep(page: Page) {
+async function openOnboardingSelect(page: Page, name: 'Page fit' | 'App language') {
   // The account gate (owner decision 6d1280f9) turns a signed-out /onboarding
   // into the landing, so the select matrix signs in first and then walks the
-  // signed-in setup; each case still pins one engine and one phone.
+  // signed-in Focused Flow; each case still pins one engine and one phone.
   await signInOnLanding(page);
   await openOnboarding(page);
-  const direction = page.getByRole('combobox', { name: 'Reading direction' });
-  // Welcome, then theme, then the reading defaults.
+  // Welcome, then Appearance, then Reading (Page fit) or Languages (App language).
   await clickContinue(page);
   await clickContinue(page);
-  await expect(direction).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('combobox', { name: 'Page layout' })).toBeVisible();
+  if (name === 'App language') await clickContinue(page);
+  await expect(page.getByRole('combobox', { name })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(500);
 }
 
@@ -398,12 +400,12 @@ for (const { name: engineName, engine } of ENGINES) {
       }
     }
 
-    for (const name of ['Reading direction', 'Page layout']) {
+    for (const name of ['Page fit', 'App language'] as const) {
       for (const [how, dismiss] of DISMISSALS) {
         engineTest(
           `Given the onboarding ${name} select open, When it is closed by ${how}, Then it exits once with no reopen frame and the next tap opens it once`,
           async ({ page }, testInfo) => {
-            await openReadingStep(page);
+            await openOnboardingSelect(page, name);
             const { frames } = await closeOnce(page, name, dismiss);
             await testInfo.attach('close-frames.json', {
               body: JSON.stringify(frames, null, 1),

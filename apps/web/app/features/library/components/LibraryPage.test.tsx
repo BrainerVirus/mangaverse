@@ -593,7 +593,8 @@ describe('LibraryPage branch coverage', () => {
 
   it('handles empty library actions and filter clearing', async () => {
     const user = userEvent.setup({ delay: null });
-    const onBrowse = vi.fn<(...args: any[]) => any>();
+    const onGoDiscover = vi.fn<(...args: any[]) => any>();
+    const onRestoreBackup = vi.fn<(...args: any[]) => any>();
     const onViewStateChange = vi.fn<(...args: any[]) => any>();
     const { unmount } = render(
       <LibraryPage
@@ -603,11 +604,18 @@ describe('LibraryPage branch coverage', () => {
         viewState={DEFAULT_LIBRARY_VIEW_STATE}
         onViewStateChange={onViewStateChange}
         onOpenManga={() => {}}
-        onBrowse={onBrowse}
+        onGoDiscover={onGoDiscover}
+        onRestoreBackup={onRestoreBackup}
       />,
     );
-    await user.click(await screen.findByRole('button', { name: 'Browse providers' }));
-    expect(onBrowse).toHaveBeenCalled();
+    // The book's two outward actions: Go to Discover (primary with its compass) and Restore a backup.
+    expect(screen.queryByRole('button', { name: 'Browse providers' })).toBeNull();
+    const discover = await screen.findByRole('button', { name: 'Go to Discover' });
+    expect(discover.querySelector('svg')).not.toBeNull();
+    await user.click(discover);
+    expect(onGoDiscover).toHaveBeenCalled();
+    await user.click(await screen.findByRole('button', { name: 'Restore a backup' }));
+    expect(onRestoreBackup).toHaveBeenCalled();
     unmount();
 
     const viewState = { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { favoritesOnly: true } };

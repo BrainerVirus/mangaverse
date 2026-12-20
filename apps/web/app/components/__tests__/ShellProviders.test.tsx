@@ -324,9 +324,12 @@ describe('ShellProviders', () => {
       return event;
     };
 
+    // The fresh-profile fallback is the chromeless onboarding layout (no sidebar),
+    // so Mod+B has nothing to toggle there; the palette still owns the shortcut while open.
+    const sidebarBefore = useLayoutStore.getState().sidebarOpen;
     const outside = await dispatchBodyKey('b', { ctrlKey: true });
-    expect(outside.defaultPrevented).toBe(true);
-    expect(useLayoutStore.getState().sidebarOpen).toBe(false);
+    expect(outside.defaultPrevented).toBe(false);
+    expect(useLayoutStore.getState().sidebarOpen).toBe(sidebarBefore);
     act(() => {
       useLayoutStore.setState({ sidebarOpen: true });
     });

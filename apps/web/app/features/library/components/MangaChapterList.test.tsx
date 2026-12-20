@@ -278,6 +278,16 @@ describe('MangaChapterList', () => {
     expect(order).toEqual(['Chapter 2', 'Chapter 3', 'Chapter 1']);
   });
 
+  it('scopes the chapter controls row as positioned so its sort Select cannot stretch document scroll', () => {
+    render(
+      <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
+    );
+
+    expect(screen.getByLabelText('Sort chapters').closest('[data-chapter-controls]')).toHaveClass(
+      'relative',
+    );
+  });
+
   it('marks one chapter read/unread and earlier chapters read', () => {
     const onSetChapterRead = vi.fn<(chapterId: unknown, read: boolean) => void>();
     const onMarkPreviousRead = vi.fn<(chapterId: unknown) => void>();
@@ -740,5 +750,40 @@ describe('MangaChapterList branch coverage', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryLoad).toHaveBeenCalled();
+  });
+
+  it('Given a controls slot, Then the toolbar portals into it and leaves the summary in the chapter list', () => {
+    const slot = document.createElement('div');
+    document.body.appendChild(slot);
+    try {
+      render(
+        <MangaChapterList
+          chapters={chapters}
+          mappingId={MAPPING_ID}
+          onOpenChapter={() => {}}
+          controlsSlot={slot}
+        />,
+      );
+      const section = screen.getByRole('region', { name: 'Chapters' });
+      expect(within(section).getByTestId('chapter-summary')).toBeInTheDocument();
+      expect(within(section).queryByRole('radiogroup', { name: 'Filter chapters' })).toBeNull();
+      expect(within(slot).getByRole('radiogroup', { name: 'Filter chapters' })).toBeInTheDocument();
+      expect(within(slot).getByLabelText('Sort chapters')).toBeInTheDocument();
+    } finally {
+      slot.remove();
+    }
+  });
+
+  it('Given a null controls slot, Then the toolbar waits for the slot to mount', () => {
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+        controlsSlot={null}
+      />,
+    );
+    expect(screen.getByTestId('chapter-summary')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Filter chapters' })).toBeNull();
   });
 });

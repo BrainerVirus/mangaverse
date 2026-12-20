@@ -183,9 +183,8 @@ async function addOneTitle(page: Page): Promise<void> {
 
 async function openPreview(page: Page) {
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
   return preview;
@@ -195,7 +194,7 @@ async function signIn(page: Page): Promise<void> {
   const preview = await openPreview(page);
   await expect(preview.getByText('Titles')).toBeVisible();
   await expect(preview.getByText('Library entries')).toBeVisible();
-  await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
+  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
@@ -323,19 +322,34 @@ test('Given an account with a long address on a phone, When the upload preview o
 
   await page.goto('/?signIn=true');
   await page.getByLabel('Email').fill(longEmail);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
 
   const preview = page.getByRole('dialog', { name: /Upload this device’s library/ });
   await expect(preview).toBeVisible({ timeout: 20_000 });
-  // The full address stays in the action's name even where the label truncates.
-  const upload = preview.getByRole('button', { name: `Upload to ${longEmail}` });
-  await expect(upload).toBeVisible();
+  // The full address wraps inside the description; the action keeps its short label.
+  const description = preview.getByText(/These rows will be added to/);
+  await expect(description).toContainText(longEmail);
+  await expect(description).toHaveClass(/wrap-anywhere/);
+  const descriptionFits = await description.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth + 1,
+  );
+  expect(descriptionFits).toBe(true);
   const box = await preview.boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  const upload = preview.getByRole('button', { name: 'Upload library', exact: true });
+  await expect(upload).toBeVisible();
+  const footer = preview.locator('[data-slot="dialog-footer"]');
+  const buttons = footer.getByRole('button');
+  await expect(buttons).toHaveCount(3);
+  const footerBoxes = await buttons.evaluateAll((elements) =>
+    elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return { top: rect.top, left: rect.left, right: rect.right, width: rect.width };
+    }),
+  );
   const overflow = await preview
     .getByRole('button')
     .evaluateAll((buttons) =>
@@ -344,6 +358,15 @@ test('Given an account with a long address on a phone, When the upload preview o
         .map((button) => button.textContent),
     );
   expect(overflow).toEqual([]);
+  // Footer buttons stay inset 24px from the dialog panel on every width.
+  for (const rect of footerBoxes) {
+    expect(rect.left).toBeGreaterThanOrEqual(box!.x + 23);
+    expect(rect.right).toBeLessThanOrEqual(box!.x + box!.width - 23);
+  }
+  // Phone column-reverse puts the primary action on top: Upload, Keep local only, Cancel.
+  const [cancelBox, keepBox, uploadBox] = footerBoxes;
+  expect(uploadBox!.top).toBeLessThan(keepBox!.top);
+  expect(keepBox!.top).toBeLessThan(cancelBox!.top);
   const refreshCookies = async () =>
     (await page.context().cookies()).filter((cookie) => cookie.name.startsWith('__Host-mv-'));
   expect(await refreshCookies()).toHaveLength(1);
@@ -385,12 +408,11 @@ async function expectLanding(page: Page): Promise<void> {
  */
 async function signInOnLanding(page: Page, dialog = /Upload this device’s library/): Promise<void> {
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByRole('button', { name: 'Send code', exact: true }).click();
+  await page.getByRole('button', { name: 'Email me a code', exact: true }).click();
   await page.getByLabel('One-time code').fill('123456');
-  await page.getByRole('button', { name: 'Verify code', exact: true }).click();
   const preview = page.getByRole('dialog', { name: dialog });
   await expect(preview).toBeVisible({ timeout: 20_000 });
-  await preview.getByRole('button', { name: `Upload to ${EMAIL}` }).click();
+  await preview.getByRole('button', { name: 'Upload library', exact: true }).click();
   await expect(preview).toBeHidden({ timeout: 20_000 });
 }
 
@@ -502,7 +524,7 @@ test('Given a chapter open during a refresh outage, When the network returns, Th
   // Still signed in on this device: the account view, not the sign-in form.
   await page.goto('/settings/app');
   await expect(page.getByText(EMAIL).first()).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByRole('button', { name: 'Send code', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Email me a code', exact: true })).toHaveCount(0);
 });
 
 test('Given a reader open in one tab, When another tab signs out and a different account signs in here, Then the reading route is never handed over', async ({

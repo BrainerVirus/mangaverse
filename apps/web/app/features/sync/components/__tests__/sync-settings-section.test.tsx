@@ -126,8 +126,8 @@ async function requestCode(email = 'reader@example.test') {
 
 async function verifyCode(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByLabelText('One-time code'));
+  // Pasting a full code commits it: the single-flight form submits on value commit.
   await user.paste('123456');
-  await user.click(screen.getByRole('button', { name: 'Verify code' }));
 }
 
 beforeEach(() => {
@@ -250,7 +250,7 @@ describe('SyncSettingsSection sign-in flow', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveAccessibleName(/Upload this device’s library/);
-    fireEvent.click(screen.getByRole('button', { name: /Upload to reader@example.test/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upload library' }));
 
     await waitFor(() =>
       expect(mocks.completeSignIn).toHaveBeenCalledWith(DB, CONFIG, PENDING, 'upload'),
@@ -332,6 +332,22 @@ describe('SyncSettingsSection signed-in panel', () => {
     expect(await screen.findByText('reader@example.test')).toBeVisible();
     expect(screen.getByText('Just now')).toBeVisible();
     expect(screen.getByText('3 changes waiting')).toBeVisible();
+  });
+
+  it('stacks the status panel and signed-in devices panel with the 16px section rhythm', async () => {
+    renderSection();
+    await screen.findByRole('button', { name: 'Sync now' });
+
+    const heading = screen.getByRole('heading', { name: 'Signed-in devices' });
+    const body = heading.closest('[data-slot="sync-body"]');
+    expect(body).toHaveClass('flex', 'flex-col', 'gap-4');
+    const statusRoot = screen
+      .getByRole('button', { name: 'Sync now' })
+      .closest('div.flex.flex-col.gap-3');
+    const devicesRoot = heading.closest('div.flex.flex-col.gap-3');
+    expect(statusRoot?.parentElement).toBe(body);
+    expect(devicesRoot?.parentElement).toBe(body);
+    expect(statusRoot).not.toBe(devicesRoot);
   });
 
   it('sync now reports uploaded and downloaded counts', async () => {

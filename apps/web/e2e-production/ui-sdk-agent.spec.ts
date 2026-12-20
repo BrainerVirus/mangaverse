@@ -248,8 +248,8 @@ test('Given the reader quick panel, When an agent picks a reading mode, Then the
   };
 
   const quick = await openQuick();
-  const leftToRight = quick.getByRole('button', { name: 'Left to right', exact: true });
-  await expect(leftToRight).toHaveAttribute('aria-pressed', 'false');
+  const leftToRight = quick.getByRole('radio', { name: 'Left to right', exact: true });
+  await expect(leftToRight).toHaveAttribute('aria-checked', 'false');
   await expect.poll(() => page.evaluate(() => globalThis.mangaverseAgent !== undefined)).toBe(true);
 
   const snapshot = await page.evaluate(() => {
@@ -262,10 +262,10 @@ test('Given the reader quick panel, When an agent picks a reading mode, Then the
   const result = await page.evaluate(async () => {
     const agent = globalThis.mangaverseAgent;
     if (agent === undefined) throw new Error('UI SDK agent bridge is not available');
-    return agent.act({ steps: [{ ref: 'Reading mode', action: 'toggle', args: ['ltr'] }] });
+    return agent.act({ steps: [{ ref: 'Reading mode', action: 'setValue', args: ['ltr'] }] });
   });
   expect(result.ok).toBe(true);
-  await expect(leftToRight).toHaveAttribute('aria-pressed', 'true');
+  await expect(leftToRight).toHaveAttribute('aria-checked', 'true');
   await waitForPingQuiet(page);
 
   // The choice is the same one a click writes: it survives a reload.
@@ -273,16 +273,17 @@ test('Given the reader quick panel, When an agent picks a reading mode, Then the
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
   const reloaded = await openQuick();
-  await expect(
-    reloaded.getByRole('button', { name: 'Left to right', exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(reloaded.getByRole('radio', { name: 'Left to right', exact: true })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
 
   // And the same control responds to the pointer path.
   const auto = reloaded
-    .getByRole('group', { name: 'Reading mode' })
-    .getByRole('button', { name: 'Auto', exact: true });
+    .getByRole('radiogroup', { name: 'Reading mode' })
+    .getByRole('radio', { name: 'Auto', exact: true });
   await auto.click();
-  await expect(auto).toHaveAttribute('aria-pressed', 'true');
+  await expect(auto).toHaveAttribute('aria-checked', 'true');
 });
 test('Given app settings, When an agent sets the Local cache limit input, Then it saves like typing', async ({
   page,

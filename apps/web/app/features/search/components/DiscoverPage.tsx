@@ -1,6 +1,6 @@
 import { useRef, type ReactNode, type Ref } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, CloudOff } from 'lucide-react';
 import {
   Alert,
   AlertDescription,
@@ -31,6 +31,7 @@ import {
 import { RailControls, TabsList } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
+import { MangaCardSkeleton } from '@/components/manga/manga-card.js';
 import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -44,6 +45,12 @@ import type {
   MangaIdentity,
   NetworkCause,
 } from '@app/shared';
+import {
+  DISCOVER_PREVIEW_SIZE,
+  DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT,
+  DISCOVER_RAIL_PREFETCH_PX,
+  DISCOVER_SECTION_PAGE_SIZE,
+} from '../discover-sizes.js';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
@@ -89,6 +96,12 @@ export interface DiscoverSection {
   /** Omitted by callers that only have results: `ok` when non-empty, else `empty`. */
   readonly status?: DiscoverSectionStatus;
   readonly error?: DiscoverSectionFailure;
+  /** More titles can be fetched for this rail's next horizontal page. */
+  readonly hasMore?: boolean;
+  /** The rail's next page is in flight; loaded results and skeleton placeholders stay. */
+  readonly isFetchingNextPage?: boolean;
+  /** The rail's next page failed; loaded results stay and a Retry is offered. */
+  readonly nextPageError?: DiscoverSectionFailure;
 }
 
 export interface DiscoverProviderFeed {
@@ -153,10 +166,21 @@ export interface DiscoverPageProps {
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection?: () => void;
+  /** Loads the next horizontal page of one preview rail, when it has more titles. */
+  onLoadMoreRailSection?: (sectionId: string) => void;
+  /** Retries a failed next rail page, keeping the titles already loaded. */
+  onRetryRailSection?: (sectionId: string) => void;
   onRetrySection?: (sectionId: string) => void;
   onRetryExpandedSection?: () => void;
   onRetrySettings?: () => void;
   onBrowseProviders?: () => void;
+  /**
+   * The committed (debounced) connection is offline. Discover then says so in place, only where
+   * the network is needed, keeps whatever is cached and offers the Library instead.
+   */
+  readonly offline?: boolean;
+  /** The local fallback while offline: the Library works without a connection. */
+  onOpenLibrary?: () => void;
   onRetry?: () => void;
   /** Writes the redacted failure line; false when the clipboard refused. */
   onCopyDetails?: (text: string) => Promise<boolean>;
@@ -218,6 +242,18 @@ function SectionFailureActions({
   );
 }
 
+function railViewportFromTarget(target: EventTarget): HTMLElement | null {
+  if (!(target instanceof HTMLElement)) return null;
+  if (target.matches('[data-rail-viewport]')) return target;
+  return target.closest('[data-rail-viewport]');
+}
+
+function isNearRailEnd(viewport: HTMLElement): boolean {
+  const max = viewport.scrollWidth - viewport.clientWidth;
+  const offset = Math.abs(viewport.scrollLeft);
+  return max - offset <= DISCOVER_RAIL_PREFETCH_PX;
+}
+
 function DiscoverSectionPreview({
   section,
   providerId,
@@ -225,6 +261,8 @@ function DiscoverSectionPreview({
   onOpenManga,
   onSeeAll,
   onRetry,
+  onLoadMore,
+  onRetryNextPage,
   onCopyDetails,
   renderCheckConnection,
   onResultAction,
@@ -236,6 +274,8 @@ function DiscoverSectionPreview({
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
+  onLoadMore: (() => void) | undefined;
+  onRetryNextPage: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -243,8 +283,8 @@ function DiscoverSectionPreview({
 }) {
   const { t } = useLingui();
   const status = section.status ?? (section.results.length > 0 ? 'ok' : 'empty');
-  const railController = useRailController();
   const sectionTitle = section.title;
+  const railController = useRailController();
   // The cards take the skeleton's slots at full opacity: a reveal from nothing left a frame where
   // neither the skeleton nor the cards painted, and the page background flashed through on phones.
 
@@ -265,19 +305,7 @@ function DiscoverSectionPreview({
               >
                 {t({ id: 'discover.seeAll', message: 'See all' })}
               </Button>
-              <RailControls
-                controller={railController}
-                previousLabel={t({
-                  id: 'discover.previousSection',
-                  comment: 'Previous-card control for one Discover section rail.',
-                  message: `Previous ${sectionTitle}`,
-                })}
-                nextLabel={t({
-                  id: 'discover.nextSection',
-                  comment: 'Next-card control for one Discover section rail.',
-                  message: `Next ${sectionTitle}`,
-                })}
-              />
+              <RailControls controller={railController} />
             </>
           ) : undefined
         }
@@ -285,16 +313,7 @@ function DiscoverSectionPreview({
 
       {status === 'loading' ? (
         <div aria-busy="true">
-          <Rail size="cover-md">
-            {Array.from({ length: 4 }, (_, index) => (
-              <RailItem key={index}>
-                <div className="flex flex-col gap-2" aria-hidden="true">
-                  <Skeleton className="aspect-3/4 w-full" />
-                  <Skeleton className="h-4 w-4/5" />
-                </div>
-              </RailItem>
-            ))}
-          </Rail>
+          <DiscoverRailSkeleton />
         </div>
       ) : null}
 
@@ -348,7 +367,12 @@ function DiscoverSectionPreview({
         <DiscoverSectionRail
           section={section}
           controller={railController}
+          providerId={providerId}
+          providerName={providerName}
           onOpenManga={onOpenManga}
+          onLoadMore={onLoadMore}
+          onRetryNextPage={onRetryNextPage}
+          renderCheckConnection={renderCheckConnection}
           {...(onResultAction === undefined ? {} : { onResultAction })}
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
         />
@@ -357,36 +381,116 @@ function DiscoverSectionPreview({
   );
 }
 
+/**
+ * Reserves a two-line title box inside every rail card (and its skeleton), so a one-line or
+ * two-line title never changes the rail height when the loading skeleton is replaced by results.
+ */
+const RAIL_CARD_TITLE_RESERVE_CLASSES = '[&_.type-label]:min-h-7';
+
+/**
+ * A section while its preview loads: the same one-row rail geometry it will be replaced by,
+ * filled with MangaCardSkeleton cards in the same cover slots, so the page does not move.
+ */
+function DiscoverRailSkeleton() {
+  return (
+    <div data-testid="discover-grid-skeleton" aria-hidden="true">
+      <Rail size="cover-md">
+        {Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => (
+          <RailItem key={index}>
+            <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
+              <MangaCardSkeleton />
+            </div>
+          </RailItem>
+        ))}
+      </Rail>
+    </div>
+  );
+}
+
+/** A loaded section: one horizontal row of real rail cards with lazy next-page loading. */
 function DiscoverSectionRail({
   section,
   controller,
+  providerId,
+  providerName,
   onOpenManga,
+  onLoadMore,
+  onRetryNextPage,
+  renderCheckConnection,
   onResultAction,
   libraryMangaIds,
 }: {
   section: DiscoverSection;
   controller: ReturnType<typeof useRailController>;
+  providerId: string;
+  providerName: string;
   onOpenManga: (mangaId: MangaId) => void;
+  onLoadMore: (() => void) | undefined;
+  onRetryNextPage: (() => void) | undefined;
+  renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  const isFetchingNextPage = section.isFetchingNextPage === true;
+  const canLoadMore =
+    section.hasMore === true &&
+    !isFetchingNextPage &&
+    section.nextPageError === undefined &&
+    section.results.length > 0 &&
+    onLoadMore !== undefined;
+
+  const maybeLoadMore = (target: EventTarget) => {
+    if (!canLoadMore || onLoadMore === undefined) return;
+    const viewport = railViewportFromTarget(target);
+    if (viewport === null || !isNearRailEnd(viewport)) return;
+    onLoadMore();
+  };
+
   return (
-    <div data-testid={`discover-section-${section.id}`}>
+    <div
+      data-testid={`discover-section-${section.id}`}
+      data-discover-section-rail=""
+      aria-busy={isFetchingNextPage || undefined}
+      onScrollCapture={(event) => maybeLoadMore(event.target)}
+      onFocusCapture={(event) => maybeLoadMore(event.target)}
+    >
       <Rail controller={controller} size="cover-md" labelledBy={`discover-section-${section.id}`}>
-        {section.results.slice(0, 12).map((manga) => (
+        {section.results.map((manga) => (
           <RailItem key={manga.id}>
-            <ResultCard
-              manga={manga}
-              density="rail"
-              onOpen={() => onOpenManga(manga.id)}
-              inLibrary={libraryMangaIds?.has(manga.id) ?? false}
-              {...(onResultAction === undefined
-                ? {}
-                : { onAction: (action: string) => onResultAction(manga, action) })}
-            />
+            <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
+              <ResultCard
+                manga={manga}
+                sourceLabel={providerName}
+                onOpen={() => onOpenManga(manga.id)}
+                inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+                {...(onResultAction === undefined
+                  ? {}
+                  : { onAction: (action: string) => onResultAction(manga, action) })}
+              />
+            </div>
           </RailItem>
         ))}
+        {isFetchingNextPage
+          ? Array.from({ length: DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT }, (_, index) => (
+              <RailItem key={`loading-${index}`} aria-hidden="true">
+                <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
+                  <MangaCardSkeleton />
+                </div>
+              </RailItem>
+            ))
+          : null}
       </Rail>
+      {section.nextPageError !== undefined ? (
+        <div className="mt-3">
+          <LoadMoreFailure
+            message={section.nextPageError.message}
+            onRetry={() => onRetryNextPage?.()}
+            providerId={providerId}
+            providerName={providerName}
+            {...(renderCheckConnection !== undefined ? { renderCheckConnection } : {})}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -413,8 +517,8 @@ function DiscoverSpotlight({
       {/* Proposal §3.5: the hero texture sits in the card's top band only, never under text
           (the cover and copy start below it: pt-4 plus mt-3 clears the 28px band). */}
       <div aria-hidden="true" className="texture-hero absolute inset-x-0 top-0 h-7" />
-      <CardContent className="relative flex items-start gap-3 pt-4">
-        <div className="mt-3 aspect-3/4 w-30 shrink-0 overflow-hidden rounded-control bg-muted">
+      <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
+        <div className="mt-3 aspect-2/3 w-30 shrink-0 overflow-hidden rounded-control bg-muted">
           {coverUrl !== undefined ? (
             <CachedCoverImage
               providerId={
@@ -702,7 +806,7 @@ function ExpandedResults({
 
   if (state.results.length === 0) {
     return state.isLoading ? (
-      <LoadingState type="grid" count={12} />
+      <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
     ) : (
       <EmptyState type="no-results" />
     );
@@ -725,7 +829,9 @@ function ExpandedResults({
         {...(onResultAction === undefined ? {} : { onResultAction })}
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
-      {state.isFetchingNextPage ? <LoadingState type="grid" count={6} /> : null}
+      {state.isFetchingNextPage ? (
+        <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
+      ) : null}
       {state.nextPageError !== undefined ? (
         <LoadMoreFailure
           message={state.nextPageError.message}
@@ -787,41 +893,102 @@ function LoadMoreFailure({
  * geometry it will be replaced by (proposal §3.5, M2 settle), so the loaded page does not jump.
  * Three section skeletons stand in for the provider's sections; the rest is below the fold.
  */
-function DiscoverLoading() {
+/** The Spotlight's loading frame: same card, cover and text rhythm it will replace. */
+function DiscoverSpotlightSkeleton() {
+  return (
+    <Card aria-hidden="true" className="relative overflow-hidden">
+      <div className="texture-hero absolute inset-x-0 top-0 h-7" />
+      <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
+        <Skeleton className="mt-3 aspect-2/3 w-30 shrink-0" />
+        <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-7 w-3/4" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-5/6" />
+          <Skeleton className="mt-auto h-9 w-40" />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DiscoverLoading({
+  providerName,
+  offline = false,
+}: {
+  readonly providerName?: string | undefined;
+  readonly offline?: boolean;
+}) {
+  const { t } = useLingui();
   return (
     <div className="flex flex-col gap-4" aria-busy="true" data-discover-loading>
+      {/* One polite status per page; every placeholder below is aria-hidden. While offline the
+          in-context connectivity note is the one live region, so the loading status stays quiet. */}
+      {offline ? null : (
+        <output className="sr-only" data-testid="discover-loading-status">
+          {providerName === undefined
+            ? t({ id: 'discover.loadingStatusGeneric', message: 'Loading Discover' })
+            : t({
+                id: 'discover.loadingStatus',
+                comment: 'Polite status while Discover loads, followed by the provider name.',
+                message: `Loading Discover from ${providerName}`,
+              })}
+        </output>
+      )}
       <Skeleton className="h-11 w-48 max-w-full" />
-      <Card aria-hidden="true" className="relative overflow-hidden">
-        <div className="texture-hero absolute inset-x-0 top-0 h-7" />
-        <CardContent className="relative flex items-start gap-3 pt-4">
-          <Skeleton className="mt-3 aspect-3/4 w-30 shrink-0" />
-          <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-7 w-3/4" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-5/6" />
-            <Skeleton className="mt-auto h-9 w-40" />
-          </div>
-        </CardContent>
-      </Card>
       <div className="flex flex-col gap-6" aria-hidden="true">
-        {Array.from({ length: 3 }, (_, sectionIndex) => (
+        <DiscoverSpotlightSkeleton />
+        {Array.from({ length: 5 }, (_, sectionIndex) => (
           <div key={sectionIndex} className="flex flex-col gap-3">
             <SectionHeaderSkeleton action />
-            <Rail size="cover-md">
-              {Array.from({ length: 4 }, (_, index) => (
-                <RailItem key={index}>
-                  <div className="flex flex-col gap-2">
-                    <Skeleton className="aspect-3/4 w-full" />
-                    <Skeleton className="h-4 w-4/5" />
-                  </div>
-                </RailItem>
-              ))}
-            </Rail>
+            <DiscoverRailSkeleton />
           </div>
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * The in-context offline message (Offline & connection, Option C): a polite status where a
+ * network action was attempted, never a page. Cached sections stay; refreshing is already queued
+ * behind the connection and runs by itself when it returns.
+ */
+function DiscoverOfflineNote({
+  onOpenLibrary,
+}: {
+  readonly onOpenLibrary: (() => void) | undefined;
+}) {
+  const { t } = useLingui();
+  return (
+    <output className="block" data-testid="discover-offline-note" data-connectivity-note="">
+      <Alert>
+        <CloudOff aria-hidden />
+        <AlertTitle>
+          {t({ id: 'discover.offline.title', message: 'Discover needs a connection' })}
+        </AlertTitle>
+        <AlertDescription>
+          <p>
+            {t({
+              id: 'discover.offline.body',
+              message:
+                'Showing what is saved on this device. Refreshing runs by itself when you are back online.',
+            })}
+          </p>
+          {onOpenLibrary !== undefined ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              onClick={onOpenLibrary}
+            >
+              {t({ id: 'discover.offline.openLibrary', message: 'Open library' })}
+            </Button>
+          ) : null}
+        </AlertDescription>
+      </Alert>
+    </output>
   );
 }
 
@@ -833,6 +1000,7 @@ export function DiscoverPage(props: DiscoverPageProps) {
   );
 }
 
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: discover-page-surface: the route wires optional offline, session, provider, failure, settings and expanded-section surfaces; the branch count is composition, not logic to split.
 function LocalizedDiscoverPage({
   data,
   selectedProviderId,
@@ -854,10 +1022,14 @@ function LocalizedDiscoverPage({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onRetrySettings,
   onBrowseProviders,
+  offline = false,
+  onOpenLibrary,
   onRetry,
   onCopyDetails,
   renderCheckConnection,
@@ -914,13 +1086,15 @@ function LocalizedDiscoverPage({
             {sessionGated ? (
               <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
             ) : sessionPending ? (
-              <DiscoverLoading />
+              <DiscoverLoading providerName={activeProvider?.providerName} offline={offline} />
             ) : (
               <>
                 <DiscoverLoadingSurface
                   isLoading={isLoading}
                   isExpandedView={isExpandedView}
                   failure={failure}
+                  providerName={activeProvider?.providerName}
+                  offline={offline}
                 />
                 <DiscoverFailureSurface
                   failure={failure}
@@ -932,6 +1106,9 @@ function LocalizedDiscoverPage({
                   activeProviderName={activeProvider?.providerName}
                   renderCheckConnection={renderCheckConnection}
                 />
+                {offline && failure === undefined && !isExpandedView ? (
+                  <DiscoverOfflineNote onOpenLibrary={onOpenLibrary} />
+                ) : null}
                 <DiscoverSettingsSurface
                   settingsFailure={settingsFailure}
                   onRetrySettings={onRetrySettings}
@@ -956,10 +1133,13 @@ function LocalizedDiscoverPage({
                   onSeeAllSection={onSeeAllSection}
                   onBackFromSection={onBackFromSection}
                   onLoadMoreSection={onLoadMoreSection}
+                  onLoadMoreRailSection={onLoadMoreRailSection}
+                  onRetryRailSection={onRetryRailSection}
                   onRetrySection={onRetrySection}
                   onRetryExpandedSection={onRetryExpandedSection}
                   onCopyDetails={onCopyDetails}
                   renderCheckConnection={renderCheckConnection}
+                  offline={offline}
                 />
               </>
             )}
@@ -979,13 +1159,17 @@ function DiscoverLoadingSurface({
   isLoading,
   isExpandedView,
   failure,
+  providerName,
+  offline,
 }: {
   isLoading: boolean;
   isExpandedView: boolean;
   failure: DiscoverPageFailure | undefined;
+  providerName: string | undefined;
+  offline: boolean;
 }) {
   if (!isLoading || isExpandedView || failure !== undefined) return null;
-  return <DiscoverLoading />;
+  return <DiscoverLoading providerName={providerName} offline={offline} />;
 }
 
 function DiscoverFailureSurface({
@@ -1112,12 +1296,16 @@ function DiscoverBrowserSurface({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
   renderCheckConnection,
+  offline,
 }: {
   browserRef: Ref<HTMLDivElement>;
+  offline: boolean;
   failure: DiscoverPageFailure | undefined;
   providers: readonly DiscoverProviderFeed[];
   activeProvider: DiscoverProviderFeed | undefined;
@@ -1132,6 +1320,8 @@ function DiscoverBrowserSurface({
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -1141,6 +1331,7 @@ function DiscoverBrowserSurface({
   return (
     <DiscoverProviderBrowser
       browserRef={browserRef}
+      offline={offline}
       providers={providers}
       activeProvider={activeProvider}
       isExpandedView={isExpandedView}
@@ -1152,6 +1343,8 @@ function DiscoverBrowserSurface({
       onSeeAllSection={onSeeAllSection}
       onBackFromSection={onBackFromSection}
       onLoadMoreSection={onLoadMoreSection}
+      onLoadMoreRailSection={onLoadMoreRailSection}
+      onRetryRailSection={onRetryRailSection}
       onRetrySection={onRetrySection}
       onRetryExpandedSection={onRetryExpandedSection}
       onCopyDetails={onCopyDetails}
@@ -1171,39 +1364,83 @@ function sharedSectionFailureValue<T>(
   return rest.every((section) => pick(section) === value) ? value : undefined;
 }
 
-/** The healthy panel: the Spotlight over one rail per section. */
-function DiscoverRailSections({
+/** The Spotlight slot: a loading frame while Trending settles, then the real Spotlight. */
+function DiscoverSpotlightSlot({
   provider,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
-  onSeeAllSection,
-  onRetrySection,
-  onCopyDetails,
-  renderCheckConnection,
 }: {
   provider: DiscoverProviderFeed;
   onOpenManga: (mangaId: MangaId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
+}) {
+  const { t } = useLingui();
+  const trendingSection = provider.sections.find((section) => section.id === 'trending');
+  const spotlightManga = trendingSection?.results[0];
+  if (
+    spotlightManga === undefined &&
+    (trendingSection === undefined || trendingSection.status === 'loading')
+  ) {
+    return <DiscoverSpotlightSkeleton />;
+  }
+  return (
+    <DiscoverSpotlight
+      manga={spotlightManga}
+      sectionTitle={trendingSection?.title ?? t({ id: 'discover.trending', message: 'Trending' })}
+      onOpenManga={onOpenManga}
+      {...(onResultAction === undefined ? {} : { onResultAction })}
+      inLibrary={spotlightManga !== undefined && (libraryMangaIds?.has(spotlightManga.id) ?? false)}
+    />
+  );
+}
+
+/** The healthy panel: the Spotlight over one rail per section. */
+function DiscoverRailSections({
+  provider,
+  offline,
+  onOpenManga,
+  onResultAction,
+  libraryMangaIds,
+  onSeeAllSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
+  onRetrySection,
+  onCopyDetails,
+  renderCheckConnection,
+}: {
+  provider: DiscoverProviderFeed;
+  offline: boolean;
+  onOpenManga: (mangaId: MangaId) => void;
+  onResultAction?: (manga: MangaIdentity, action: string) => void;
+  libraryMangaIds?: ReadonlySet<MangaId>;
   onSeeAllSection: (providerId: string, sectionId: string) => void;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   const { t } = useLingui();
-  const trendingSection = provider.sections.find((section) => section.id === 'trending');
-  const spotlightManga = trendingSection?.results[0];
+  const providerName = provider.providerName;
+  const hasLoadingSection = provider.sections.some((section) => section.status === 'loading');
   return (
     <>
-      <DiscoverSpotlight
-        manga={spotlightManga}
-        sectionTitle={trendingSection?.title ?? t({ id: 'discover.trending', message: 'Trending' })}
+      {hasLoadingSection && !offline ? (
+        <output className="sr-only" data-testid="discover-loading-status">
+          {t({
+            id: 'discover.loadingStatus',
+            comment: 'Polite status while Discover loads, followed by the provider name.',
+            message: `Loading Discover from ${providerName}`,
+          })}
+        </output>
+      ) : null}
+      <DiscoverSpotlightSlot
+        provider={provider}
         onOpenManga={onOpenManga}
         {...(onResultAction === undefined ? {} : { onResultAction })}
-        inLibrary={
-          spotlightManga !== undefined && (libraryMangaIds?.has(spotlightManga.id) ?? false)
-        }
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
       {provider.sections.map((section) => (
         <DiscoverSectionPreview
@@ -1216,6 +1453,14 @@ function DiscoverRailSections({
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
           onSeeAll={() => onSeeAllSection(provider.providerId, section.id)}
           onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
+          onLoadMore={
+            onLoadMoreRailSection === undefined
+              ? undefined
+              : () => onLoadMoreRailSection(section.id)
+          }
+          onRetryNextPage={
+            onRetryRailSection === undefined ? undefined : () => onRetryRailSection(section.id)
+          }
           onCopyDetails={onCopyDetails}
           renderCheckConnection={renderCheckConnection}
         />
@@ -1327,6 +1572,7 @@ function failedSectionsOf(
 }
 
 /** The panel under the tabs: the expanded section, the all-fail page error, or the rails. */
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: discover-provider-panel: presentational choice among expanded, offline, all-failed and grid states with optional handler props.
 function DiscoverProviderPanel({
   provider,
   isExpandedView,
@@ -1338,11 +1584,15 @@ function DiscoverProviderPanel({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
   renderCheckConnection,
+  offline,
 }: {
+  offline: boolean;
   provider: DiscoverProviderFeed;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
@@ -1353,6 +1603,8 @@ function DiscoverProviderPanel({
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -1376,6 +1628,8 @@ function DiscoverProviderPanel({
     );
   }
   if (failedSections.length > 0) {
+    // Offline, every section failing is not an error: the page-level offline note already says so.
+    if (offline) return null;
     return (
       <DiscoverAllSectionsFailurePanel
         provider={provider}
@@ -1389,10 +1643,13 @@ function DiscoverProviderPanel({
   return (
     <DiscoverRailSections
       provider={provider}
+      offline={offline}
       onOpenManga={onOpenManga}
       {...(onResultAction === undefined ? {} : { onResultAction })}
       {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       onSeeAllSection={onSeeAllSection}
+      onLoadMoreRailSection={onLoadMoreRailSection}
+      onRetryRailSection={onRetryRailSection}
       onRetrySection={onRetrySection}
       onCopyDetails={onCopyDetails}
       renderCheckConnection={renderCheckConnection}
@@ -1418,12 +1675,17 @@ function DiscoverProviderBrowser({
   onSeeAllSection,
   onBackFromSection,
   onLoadMoreSection,
+  onLoadMoreRailSection,
+  onRetryRailSection,
   onRetrySection,
   onRetryExpandedSection,
   onCopyDetails,
   renderCheckConnection,
+  offline,
 }: {
   browserRef: Ref<HTMLDivElement>;
+  /** Offline with every section failed: the page-level offline note speaks, not an error. */
+  offline: boolean;
   providers: readonly DiscoverProviderFeed[];
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
@@ -1437,6 +1699,8 @@ function DiscoverProviderBrowser({
   onSeeAllSection: (providerId: string, sectionId: string) => void;
   onBackFromSection: () => void;
   onLoadMoreSection: (() => void) | undefined;
+  onLoadMoreRailSection: ((sectionId: string) => void) | undefined;
+  onRetryRailSection: ((sectionId: string) => void) | undefined;
   onRetrySection: ((sectionId: string) => void) | undefined;
   onRetryExpandedSection: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -1456,12 +1720,15 @@ function DiscoverProviderBrowser({
               isExpandedView={isExpandedView}
               expandedSectionState={expandedSectionState}
               failedSections={failedSectionsOf(activeProvider, isExpandedView)}
+              offline={offline}
               onOpenManga={onOpenManga}
               {...(onResultAction === undefined ? {} : { onResultAction })}
               {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
               onSeeAllSection={onSeeAllSection}
               onBackFromSection={onBackFromSection}
               onLoadMoreSection={onLoadMoreSection}
+              onLoadMoreRailSection={onLoadMoreRailSection}
+              onRetryRailSection={onRetryRailSection}
               onRetrySection={onRetrySection}
               onRetryExpandedSection={onRetryExpandedSection}
               onCopyDetails={onCopyDetails}

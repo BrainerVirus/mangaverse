@@ -2,17 +2,19 @@
 
 [![CI](https://github.com/BrainerVirus/mangaverse/actions/workflows/ci.yml/badge.svg)](https://github.com/BrainerVirus/mangaverse/actions/workflows/ci.yml)
 
-A local-first manga, comic and webtoon reader. The Electron desktop app is being built first as the complete product; an invite-only website follows. Your library, reading progress and settings live on your device, with optional sync of metadata between devices planned. MangaDex is the first built-in source; a provider SDK and extension packages make more possible.
+A local-first manga, comic and webtoon reader. The Electron desktop app is being built first as the complete product; an invite-only website follows. Your library, reading progress and settings live on your device, with optional invite-only sync of metadata between devices. MangaDex is the first built-in source; a provider SDK and extension packages make more possible.
 
 ## Status
 
-Early development, in the middle of an overhaul. The current web app works end-to-end locally on a `localhost` origin:
+Current preview: **v0.1.0**. The Electron desktop app and the web app work end-to-end locally:
 
-- onboarding → provider search and discover → library → reader
-- reader: single, double and webtoon modes; zoom and pan; keyboard, wheel and tap navigation; resume after reload; cached chapters reopen offline
+- required Focused Flow onboarding → provider search and discover → library → detail → reader
+- reader: Split Plates chrome and stage settings sheet; single, double and strip/webtoon modes; zoom and pan; keyboard, wheel and tap navigation; resume after reload; cached chapters reopen offline
+- seven themes with their own display fonts, pets and status-page art (Sumi & the Theme Pets, Broken Koma, Hanko-kun Seal) and three animation concepts
+- optional invite-only sync; quiet offline states; exact-geometry Discover loading; backup/restore and migration tools
 - multi-tab: concurrent tabs converge without a lockout screen
 
-Work now follows [the overhaul roadmap](docs/overhaul/roadmap.md), starting with a foundation milestone and then the Electron runtime.
+The hosted web build is live at [mangaverse-web.vercel.app](https://mangaverse-web.vercel.app) (Vercel; production deploys only on a release tag or manual promotion, and nightly builds deploy `main` to `mangaverse-web-nightly.vercel.app` once the scoped `VERCEL_TOKEN` secret is added; provider fetching runs through the deployed Cloudflare gateway, and a custom domain is owner-gated). Work follows [the overhaul roadmap](docs/overhaul/roadmap.md); the current state is in [docs/overhaul/handoff.md](docs/overhaul/handoff.md).
 
 ## Stack
 

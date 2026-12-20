@@ -1,5 +1,7 @@
 // @app/design-system
 export { cn } from './lib/cn.js';
+export { DISPLAY_FONT_IDS, DISPLAY_FONT_SOURCES, loadDisplayFont } from './fonts/display-fonts.js';
+export type { DisplayFontId } from './fonts/display-fonts.js';
 export { detectApplePlatform } from './lib/keyboard-shortcut.js';
 export { useStateReducer } from './hooks/use-state-reducer.js';
 export { useFocusTrap } from './hooks/use-focus-trap.js';
@@ -30,8 +32,13 @@ export {
 export type { DialogPresentation, DialogSize } from './components/ui/dialog.js';
 export {
   Sheet,
+  SheetClose,
+  SheetSection,
+  SheetLabel,
   SheetContent,
   SheetHeader,
+  SheetBody,
+  SheetFooter,
   SheetTitle,
   SheetDescription,
 } from './components/ui/sheet.js';
@@ -80,6 +87,7 @@ export {
   SelectContent,
   SelectItem,
 } from './components/ui/select.js';
+export type { SelectTriggerProps } from './components/ui/select.js';
 export { Slider } from './components/ui/slider.js';
 export { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs.js';
 export type { ScrollTabsOverflowState } from './components/ui/tabs.js';
@@ -96,6 +104,7 @@ export type {
 } from './components/section-header.js';
 export { Alert, AlertTitle, AlertDescription } from './components/ui/alert.js';
 export { Separator } from './components/ui/separator.js';
+export type { SeparatorProps } from './components/ui/separator.js';
 export { Tooltip } from './components/ui/tooltip.js';
 export { PanelSketch } from './components/panel-sketch.js';
 export type { PanelSketchProps } from './components/panel-sketch.js';
@@ -128,12 +137,18 @@ export { GlassPanel } from './components/glass-panel.js';
 export type { GlassPanelProps } from './components/glass-panel.js';
 export { AmbientBackdrop } from './components/ambient-backdrop.js';
 export { CoverGlow } from './components/cover-glow.js';
+export { CoverPlaceholder } from './components/cover-placeholder.js';
+export { ThemePet } from './components/theme-pet.js';
+export type { ThemePetMood, ThemePetProps, ThemePetScene } from './components/theme-pet.js';
+export { THEME_PET_IDS, THEME_PET_BY_THEME, resolveThemePet } from '@app/shared';
+export type { ThemePetId } from '@app/shared';
+export type { CoverPlaceholderProps } from './components/cover-placeholder.js';
 export type { CoverGlowProps } from './components/cover-glow.js';
 export { resolveGlassProfile } from './lib/glass-profile.js';
 export type { GlassProfileInput } from './lib/glass-profile.js';
 
 export { PageContainer } from './components/page-container.js';
-export { PageHeader } from './components/page-header.js';
+export { PageHeader, PageHeaderAccessoryProvider } from './components/page-header.js';
 
 export { EmptyState } from './components/empty-state.js';
 export { DividedList, DividedRow } from './components/divided-list.js';
@@ -141,9 +156,12 @@ export { EmptyNote } from './components/empty-note.js';
 export { ExpandableText } from './components/expandable-text.js';
 export { ListRow } from './components/list-row.js';
 export { StateFrame } from './components/state-frame.js';
+export { StatusPage } from './components/status-page.js';
+export type { StatusPageProps } from './components/status-page.js';
 export { LoadingState } from './components/loading-state.js';
 export {
   BROWSE_GRID_CLASSES,
+  BROWSE_PREVIEW_GRID_CLASSES,
   BROWSE_ROW_GRID_CLASSES,
   BROWSE_SKELETON_GRID_CLASSES,
   RELATED_GRID_CLASSES,
@@ -156,6 +174,7 @@ export { ErrorState } from './components/error-state.js';
 export { Toaster, notify } from './components/toast.js';
 export { SettingsSection } from './components/settings-section.js';
 export { ThemeOption } from './components/theme-option.js';
+export { AppearanceOption, AppearanceSelector } from './components/appearance-option.js';
 export { SegmentedControl } from './components/segmented-control.js';
 export { ThemePreview } from './components/theme-preview.js';
 
@@ -176,6 +195,12 @@ export type {
 export type { NotifyFailureInput } from './components/toast.js';
 export type { SettingsSectionProps } from './components/settings-section.js';
 export type { ThemeOptionProps } from './components/theme-option.js';
+export type {
+  AppearanceMode,
+  AppearanceOptionDefinition,
+  AppearanceOptionProps,
+  AppearanceSelectorProps,
+} from './components/appearance-option.js';
 export type {
   SegmentedControlOption,
   SegmentedControlProps,

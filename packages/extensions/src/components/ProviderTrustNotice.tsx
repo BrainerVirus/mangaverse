@@ -58,7 +58,7 @@ export function ProviderTrustBadge({
   }
   if (trust.trustClass === 'official-bundled') {
     return (
-      <Badge variant="secondary" data-testid="provider-trust-badge">
+      <Badge variant="soft" data-testid="provider-trust-badge">
         {copy.builtIn}
       </Badge>
     );

@@ -203,27 +203,40 @@ test('the reader top controls start below the title bar, and at the window edge 
   const surface = await box(page, '[data-testid="reader-surface"]');
   expect(surface.top).toBe(titleBar.bottom);
   // The chrome slides in; measure where it settles. The toolbar starts at the title bar,
-  // and its one-row content keeps the 12px `safe-area-top` padding inside that layer.
+  // and its top plate keeps the 12px `safe-area-top` padding inside that layer while the
+  // row's 6px top padding puts the title control on the same 18px anchor as the pending pill
+  // and round exit.
   const topRow = () => box(page, '[data-reader-chrome-row="top"]');
   await expect.poll(async () => (await topRow()).top).toBe(titleBar.bottom + 12);
   expect((await topRow()).bottom).toBeLessThanOrEqual(surface.top + CHROME_TOP_INSET);
-  // The progress rail below that row reaches past the inset (as it always did on the web and in
-  // fullscreen), but the chrome is a layer above the surface: every point of it hits the chrome,
-  // so no tap there reaches a page zone.
+  // The toolbar spans the stage and passes pointers through; its two plates take them. The top
+  // plate hugs the title bar, the bottom plate the window's bottom edge, and every point of both
+  // hits the chrome, so no tap there reaches a page zone.
   const toolbar = await box(page, '[role="toolbar"][aria-label="Reader controls"]');
   expect(toolbar.top).toBe(titleBar.bottom);
-  const hits = await page.evaluate((chrome) => {
-    const points: [number, number][] = [];
-    for (const x of [0.05, 0.5, 0.95]) {
-      for (const y of [0.1, 0.5, 0.9]) {
-        points.push([window.innerWidth * x, chrome.top + (chrome.bottom - chrome.top) * y]);
+  const hitsOn = async (testId: string) => {
+    const plate = await box(page, `[data-testid="${testId}"]`);
+    return page.evaluate((chrome) => {
+      const points: [number, number][] = [];
+      for (const x of [0.05, 0.5, 0.95]) {
+        for (const y of [0.1, 0.5, 0.9]) {
+          points.push([
+            chrome.left + (chrome.right - chrome.left) * x,
+            chrome.top + (chrome.bottom - chrome.top) * y,
+          ]);
+        }
       }
-    }
-    return points.map(
-      ([x, y]) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
-    );
-  }, toolbar);
-  expect(hits.every(Boolean)).toBe(true);
+      return points.map(
+        ([x, y]) => document.elementFromPoint(x, y)?.closest('[role="toolbar"]') !== null,
+      );
+    }, plate);
+  };
+  expect((await hitsOn('reader-chrome-plate-top')).every(Boolean)).toBe(true);
+  expect((await hitsOn('reader-chrome-plate-bottom')).every(Boolean)).toBe(true);
+  const bottomPlate = await box(page, '[data-testid="reader-chrome-plate-bottom"]');
+  const windowHeight = await page.evaluate(() => window.innerHeight);
+  expect(windowHeight - bottomPlate.bottom).toBeLessThanOrEqual(16);
+  expect(bottomPlate.top).toBeGreaterThan((await topRow()).bottom);
 
   // One anchor: the chrome's back pill is exactly where the pending pill and the round exit were,
   // so toggling the chrome never moves it.

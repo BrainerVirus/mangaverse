@@ -10,7 +10,11 @@ export interface MangadexSectionDefinition {
     | 'browsePopular'
     | 'browseTrending'
     | 'browseRecent'
-    | 'browseTopRated';
+    | 'browseTopRated'
+    | 'browseSpanishWebtoons'
+    | 'browseNewSpanishWebtoons';
+  /** Base language the section is curated for; absent means every selection. */
+  readonly requiresLanguage?: string;
 }
 
 /** Only sections the provider's declared capabilities can serve. */
@@ -44,5 +48,19 @@ export const MANGADEX_SECTION_DEFINITIONS: readonly MangadexSectionDefinition[] 
     title: 'Top rated',
     capability: 'discovery.browse',
     browse: 'browseTopRated',
+  },
+  {
+    id: 'spanish-webtoons',
+    title: 'Spanish webtoons',
+    capability: 'discovery.browse',
+    browse: 'browseSpanishWebtoons',
+    requiresLanguage: 'es',
+  },
+  {
+    id: 'spanish-webtoons-new',
+    title: 'New Spanish webtoons',
+    capability: 'discovery.browse',
+    browse: 'browseNewSpanishWebtoons',
+    requiresLanguage: 'es',
   },
 ];

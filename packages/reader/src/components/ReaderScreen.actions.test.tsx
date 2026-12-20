@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act } from 'react';
 import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
@@ -218,6 +218,36 @@ describe('ReaderScreen chapter actions', () => {
     cleanup(root, container);
   });
 
+  it('Given a failing action, When it is reported, Then the failure tone stays for six seconds', async () => {
+    vi.useFakeTimers();
+    const onMarkPreviousRead = vi.fn<() => Promise<void>>(async () => {
+      throw new Error('write rejected');
+    });
+    const { root, container } = renderScreen({ onMarkPreviousRead });
+    try {
+      act(() => buttonNamed(document, 'More reader controls').click());
+      await act(async () => {
+        buttonNamed(document, 'Mark previous chapters read').click();
+        await Promise.resolve();
+      });
+      const pill = container.querySelector('[data-testid="reader-status-pill"]');
+      expect(pill?.getAttribute('data-tone')).toBe('error');
+
+      act(() => {
+        vi.advanceTimersByTime(5_999);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+    } finally {
+      act(() => root.unmount());
+      container.remove();
+      vi.useRealTimers();
+    }
+  });
+
   it('Given a provider name, When the reading surface renders, Then the chrome receives attribution', () => {
     const { root, container } = renderScreen();
     expect(container.querySelector('[data-testid="reader-source"]')?.textContent).toBe('MangaDex');
@@ -290,12 +320,12 @@ describe('ReaderScreen chapter end', () => {
     pressKey('End');
     expect(shownPage(container)).toBe('5');
     pressKey('ArrowRight');
-    expect(dialogText()).toContain('Chapter complete');
+    expect(dialogText()).toContain('CHAPTER 1 COMPLETE');
 
     act(() => buttonNamed(document, 'Back to chapter').click());
     expect(hasDialog()).toBe(false);
     act(() => buttonNamed(document, 'Next page').click());
-    expect(dialogText()).toContain('Chapter complete');
+    expect(dialogText()).toContain('CHAPTER 1 COMPLETE');
     cleanup(root, container);
   });
 
@@ -329,9 +359,32 @@ describe('ReaderScreen strip next-chapter threshold', () => {
   // Five 800x1200 pages end at 6000; the default 25% threshold is 25px past the end.
   const PAST_THRESHOLD = 6000 - STRIP_VIEWPORT + 25;
 
+  // The strip's scroll handler defers to requestAnimationFrame. Queue frames ourselves
+  // and drain them inside act so the test never depends on jsdom's frame timer firing
+  // under CI load.
+  let pendingFrames: FrameRequestCallback[] = [];
+  let rafSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     document.body.innerHTML = '';
+    pendingFrames = [];
+    rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      pendingFrames.push(callback);
+      return pendingFrames.length;
+    });
   });
+
+  afterEach(() => {
+    rafSpy.mockRestore();
+  });
+
+  function flushAnimationFrames() {
+    for (let round = 0; round < 4 && pendingFrames.length > 0; round += 1) {
+      const queued = pendingFrames;
+      pendingFrames = [];
+      for (const callback of queued) callback(performance.now());
+    }
+  }
 
   function renderStrip(overrides: Partial<ReaderSettings> = {}) {
     const mounted = renderScreen({ data: buildData({ readingMode: 'vertical', ...overrides }) });
@@ -347,14 +400,15 @@ describe('ReaderScreen strip next-chapter threshold', () => {
     act(() => {
       strip.scrollTop = scrollTop;
       strip.dispatchEvent(new Event('scroll', { bubbles: true }));
+      flushAnimationFrames();
     });
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 32));
+      await Promise.resolve();
     });
   }
 
   const chapterCompleteShown = () =>
-    dialogs().some((dialog) => dialog.textContent?.includes('Chapter complete'));
+    dialogs().some((dialog) => dialog.textContent?.includes('CHAPTER 1 COMPLETE'));
 
   it('Given the transition screen on, When the strip scrolls past the threshold, Then the chapter transition opens', async () => {
     const { root, container, strip } = renderStrip();

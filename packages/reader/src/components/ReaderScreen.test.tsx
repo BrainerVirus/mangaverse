@@ -213,6 +213,43 @@ describe('ReaderScreen provider page hydration', () => {
     }
   });
 
+  it('Given series and chapter titles while hydrating or failed, Then the back pill is the two-line series-over-chapter control', () => {
+    const base = buildEmptyData();
+    const data = {
+      ...base,
+      seriesTitle: 'Kuro no Shoukanshi',
+      chapter: { ...base.chapter, title: 'Ch. 1 - The Summoner' },
+    };
+    for (const [isHydrating, isHydrationError] of [
+      [true, false],
+      [false, true],
+    ] as const) {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      act(() => {
+        root.render(
+          <ReaderScreen
+            data={data}
+            isLoading={false}
+            isError={false}
+            isHydrating={isHydrating}
+            isHydrationError={isHydrationError}
+            chromeVisible={false}
+            onToggleChrome={() => {}}
+            onClose={() => {}}
+          />,
+        );
+      });
+      const pill = container.querySelector('[data-variant="pill"]');
+      expect(pill?.textContent).toContain('Kuro no Shoukanshi');
+      expect(pill?.textContent).toContain('Ch. 1');
+      expect(pill?.textContent).not.toContain('Ch. 1 · Kuro no Shoukanshi');
+      act(() => root.unmount());
+      container.remove();
+    }
+  });
+
   it('Given provider hydration failed, When rendered, Then the local title stays and a retryable error appears', () => {
     const onRetry = vi.fn<() => void>();
     const container = document.createElement('div');
@@ -235,10 +272,16 @@ describe('ReaderScreen provider page hydration', () => {
     const error = container.querySelector('[data-testid="reader-hydration-error"]');
     expect(error?.textContent).toContain('Chapter 1');
     expect(error?.textContent).toContain('Could not load chapter');
+    // The chapter error alert is a stage panel, never the app theme's destructive alert.
+    const alert = error?.querySelector('[role="alert"]');
+    expect(alert).not.toBeNull();
+    expect(alert?.className).toContain('text-stage-foreground');
+    expect(alert?.innerHTML).not.toMatch(/bg-destructive|bg-background|text-destructive/);
     const retry = [...container.querySelectorAll('button')].find((button) =>
       (button.textContent ?? '').includes('Retry'),
     );
     expect(retry).toBeDefined();
+    expect(retry?.className).toContain('bg-stage-selected');
     act(() => {
       retry?.click();
     });
@@ -344,6 +387,9 @@ describe('ReaderScreen offline state', () => {
     await act(async () => {});
 
     expect(container.querySelector('[data-testid="reader-offline-note"]')).toBeNull();
+    expect(container.querySelector('[data-testid="reader-offline-metadata"]')?.textContent).toBe(
+      'Downloaded · Offline',
+    );
 
     act(() => {
       root.unmount();
@@ -371,7 +417,7 @@ describe('ReaderScreen close and chapter transition', () => {
     pressKey('ArrowRight');
 
     const dialog = document.querySelector('[role="dialog"]');
-    expect(dialog?.textContent).toContain('Chapter complete');
+    expect(dialog?.textContent).toContain('CHAPTER 1 COMPLETE');
     act(() => buttonNamed(document, 'Read next chapter')?.click());
     expect(onNextChapter).toHaveBeenCalledTimes(1);
 

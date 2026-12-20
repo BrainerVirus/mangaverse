@@ -3,6 +3,10 @@ import {
   createAppError,
   err,
   isCustomThemeId,
+  isThemeAppearancePreference,
+  normalizeStatusAnimation,
+  normalizeStatusStyle,
+  normalizeThemePetPreference,
   ok,
   type AppResult,
   type ThemeSettings,
@@ -56,5 +60,20 @@ export function validateThemeSettings(input: unknown): AppResult<ThemeSettings> 
     );
   }
 
-  return ok({ themeId, dark });
+  // Optional fields are normalized independently and tolerantly, like the backup path:
+  // an invalid appearance is dropped without discarding a valid pet (and vice versa).
+  const rawAppearance = record['appearance'];
+  const appearance = isThemeAppearancePreference(rawAppearance) ? rawAppearance : undefined;
+  const pet = normalizeThemePetPreference(record['pet']);
+  const statusStyle = normalizeStatusStyle(record['statusStyle']);
+  const statusAnimation = normalizeStatusAnimation(record['statusAnimation']);
+
+  return ok({
+    themeId,
+    dark,
+    ...(appearance !== undefined ? { appearance } : {}),
+    ...(pet !== undefined ? { pet } : {}),
+    ...(statusStyle !== undefined ? { statusStyle } : {}),
+    ...(statusAnimation !== undefined ? { statusAnimation } : {}),
+  });
 }

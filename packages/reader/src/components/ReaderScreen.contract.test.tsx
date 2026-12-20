@@ -146,14 +146,14 @@ describe('ReaderScreen shell contract', () => {
 
     const toolbar = view.querySelector('[role="toolbar"]');
     expect(toolbar).not.toBeNull();
-    const pressed = ['Single', 'Double', 'Scroll'].map((name) => ({
+    const pressed = ['Single', 'Double', 'Strip'].map((name) => ({
       name,
       value: buttonNamed(toolbar!, name).getAttribute('aria-pressed'),
     }));
     expect(pressed).toEqual([
       { name: 'Single', value: 'true' },
       { name: 'Double', value: 'false' },
-      { name: 'Scroll', value: 'false' },
+      { name: 'Strip', value: 'false' },
     ]);
 
     act(() => buttonNamed(toolbar!, 'Double').click());
@@ -175,9 +175,10 @@ describe('ReaderScreen shell contract', () => {
       close!.click();
     });
 
-    // The defect: the popup is gone in the same commit, so no exit frame paints.
+    // The defect: the popup is gone in the same commit, so no exit frame paints. The reader sheet
+    // fades with opacity only, so the live element is still mounted and fading out.
     expect(document.querySelector('[role="dialog"][aria-label="Reader settings"]')).not.toBeNull();
-    await vi.waitFor(() => expect(dialog!.style.transform).toContain('translate'), {
+    await vi.waitFor(() => expect(Number(dialog!.style.opacity)).toBeLessThan(1), {
       timeout: 1_000,
     });
 

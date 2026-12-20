@@ -39,13 +39,32 @@ interface OTPInputProps {
 }
 
 const slotClassName = cn(
-  'relative flex size-11 items-center justify-center rounded-control edge bg-surface font-mono text-lg text-foreground transition-colors motion-reduce:transition-none',
-  'data-filled:border-muted-foreground',
-  'data-active:border-ring data-active:ring-2 data-active:ring-ring',
-  'group-data-complete/otp:border-primary',
+  // Container-query sized: the six slots share the field's inline size equally and keep
+  // a 5:6 portrait shape, capped at 64px, so they never wrap at a narrow card (~280px).
+  'relative flex aspect-5/6 max-h-16 min-w-0 items-center justify-center rounded-control edge bg-surface font-mono text-lg transition-colors @xs:text-xl @sm:text-2xl motion-reduce:transition-none',
+  'data-active:ring-2',
   'data-disabled:opacity-50',
   // The fake caret: the real one is hidden under the slots.
   'data-fake-caret:after:absolute data-fake-caret:after:h-5 data-fake-caret:after:w-px data-fake-caret:after:bg-foreground',
+);
+
+// The normal slot states, kept out of the invalid branch: two same-specificity utilities for
+// the same property resolve by CSS order, not class-list order, so an invalid slot must not
+// carry both the normal and destructive state colours.
+const slotStatesClassName = cn(
+  'text-foreground',
+  'data-filled:border-muted-foreground',
+  'data-active:border-ring data-active:ring-ring',
+  'group-data-complete/otp:border-primary',
+);
+
+// A rejected code stays destructive in every slot state: filled, active and complete.
+const invalidSlotClassName = cn(
+  'text-destructive',
+  'border-destructive data-invalid:border-destructive',
+  'data-filled:border-destructive',
+  'data-active:border-destructive data-active:ring-destructive',
+  'group-data-complete/otp:border-destructive',
 );
 
 /** Slot indexes cut into runs of `size`, so a separator can sit between them. */
@@ -92,7 +111,10 @@ function OTPInput({
       {...(invalid ? { 'aria-invalid': true } : {})}
       onValueChange={(next) => onValueChange?.(next)}
       onValueCommit={(next) => onValueCommit?.(next)}
-      className={cn('group/otp flex max-w-full flex-wrap items-center gap-2', className)}
+      className={cn(
+        'group/otp @container flex w-full max-w-full items-center gap-1 @xs:gap-1.5 @sm:gap-2',
+        className,
+      )}
     >
       {groups.map((group, groupIndex) => (
         <React.Fragment key={group[0]}>
@@ -101,12 +123,17 @@ function OTPInput({
               <span aria-hidden="true">-</span>
             </OTPInputSeparator>
           ) : null}
-          <OTPInputGroup className="flex items-center gap-2">
+          <OTPInputGroup className="grid min-w-0 flex-1 grid-flow-col auto-cols-fr gap-1 @xs:gap-1.5 @sm:gap-2">
             {group.map((index) => (
               <OTPInputSlot
                 key={index}
                 index={index}
-                className={cn(slotClassName, caret, invalid && 'border-destructive')}
+                data-invalid={invalid ? 'true' : undefined}
+                className={cn(
+                  slotClassName,
+                  caret,
+                  invalid ? invalidSlotClassName : slotStatesClassName,
+                )}
               />
             ))}
           </OTPInputGroup>

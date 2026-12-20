@@ -13,7 +13,7 @@ import type {
   ProviderTag,
 } from '@app/extensions-sdk';
 
-import { mangadexCanonicalLanguage } from './language-aliases.js';
+import { mangadexCanonicalLanguage, mangadexWireLanguage } from './language-aliases.js';
 import type { MdAtHome, MdChapterEntity, MdMangaEntity } from './schemas.js';
 
 const COVER_BASE = 'https://uploads.mangadex.org/covers';
@@ -22,15 +22,50 @@ function pickFirst(map: Readonly<Record<string, string>>): string {
   return map['en'] ?? map['ja-ro'] ?? map['ja'] ?? Object.values(map)[0] ?? '';
 }
 
-function pickLocalized(map: Readonly<Record<string, string>>): string {
-  return pickFirst(map) || 'Untitled';
+/**
+ * MangaDex locale maps are keyed by wire codes (`es-la`, `pt-br`, …). Callers
+ * may hold canonical tags (`es-419`, `pt-BR`), so match each requested tag
+ * through the same alias map the request layer uses.
+ */
+function matchedEntry(
+  map: Readonly<Record<string, string>>,
+  wireLocale: string,
+): { readonly locale: string; readonly value: string } | undefined {
+  for (const [locale, raw] of Object.entries(map)) {
+    if (locale.toLowerCase() !== wireLocale) continue;
+    const value = raw.trim();
+    if (value.length > 0) return { locale, value };
+  }
+  return undefined;
+}
+
+function preferredTitle(
+  manga: MdMangaEntity,
+  languages: readonly string[],
+): { readonly locale: string; readonly value: string } | undefined {
+  const { title, altTitles } = manga.attributes;
+  for (const language of languages) {
+    const wireLocale = mangadexWireLanguage(language).toLowerCase();
+    const canonical = matchedEntry(title, wireLocale);
+    if (canonical !== undefined) return canonical;
+    for (const alt of altTitles ?? []) {
+      const localized = matchedEntry(alt, wireLocale);
+      if (localized !== undefined) return localized;
+    }
+  }
+  return undefined;
 }
 
 function pickLocalizedOptional(
   value: Readonly<Record<string, string>> | string | undefined,
+  languages: readonly string[] = [],
 ): string | undefined {
   if (value === undefined) return undefined;
   if (typeof value === 'string') return value.length > 0 ? value : undefined;
+  for (const language of languages) {
+    const match = matchedEntry(value, mangadexWireLanguage(language).toLowerCase());
+    if (match !== undefined) return match.value;
+  }
   const picked = pickFirst(value);
   return picked.length > 0 ? picked : undefined;
 }
@@ -56,16 +91,20 @@ function mapContentRating(raw: string | undefined): ContentRating {
   }
 }
 
-export function toSearchItem(manga: MdMangaEntity): ProviderSearchResultItem {
+export function toSearchItem(
+  manga: MdMangaEntity,
+  languages: readonly string[] = [],
+): ProviderSearchResultItem {
   const coverUrl = resolveCoverUrl(manga);
   return {
     providerMangaId: toProviderMangaId(manga.id),
-    title: pickLocalized(manga.attributes.title),
+    title:
+      preferredTitle(manga, languages)?.value ?? (pickFirst(manga.attributes.title) || 'Untitled'),
     ...(coverUrl !== undefined ? { coverUrl } : {}),
   };
 }
 
-function toTitles(manga: MdMangaEntity): readonly MangaTitle[] {
+function toTitles(manga: MdMangaEntity, languages: readonly string[]): readonly MangaTitle[] {
   const titles: MangaTitle[] = [];
   const seen = new Set<string>();
   const push = (locale: string, value: string) => {
@@ -75,6 +114,8 @@ function toTitles(manga: MdMangaEntity): readonly MangaTitle[] {
     titles.push({ value: trimmed, locale });
   };
 
+  const preferred = preferredTitle(manga, languages);
+  if (preferred !== undefined) push(preferred.locale, preferred.value);
   for (const [locale, value] of Object.entries(manga.attributes.title)) {
     push(locale, value);
   }
@@ -98,13 +139,16 @@ function toProviderTags(manga: MdMangaEntity): readonly ProviderTag[] {
   return tags;
 }
 
-export function toDetails(manga: MdMangaEntity): ProviderDetails {
-  const description = pickLocalizedOptional(manga.attributes.description);
+export function toDetails(
+  manga: MdMangaEntity,
+  languages: readonly string[] = [],
+): ProviderDetails {
+  const description = pickLocalizedOptional(manga.attributes.description, languages);
   const coverUrl = resolveCoverUrl(manga);
   const tags = toProviderTags(manga);
   return {
     providerMangaId: toProviderMangaId(manga.id),
-    titles: toTitles(manga),
+    titles: toTitles(manga, languages),
     ...(description !== undefined ? { description } : {}),
     ...(coverUrl !== undefined ? { coverUrl } : {}),
     contentRating: mapContentRating(manga.attributes.contentRating),

@@ -180,7 +180,7 @@ describe('SettingRow', () => {
     expect(onCheckedChange).toHaveBeenCalledWith(true);
   });
 
-  it('reads its container width: stacked below @md, inline from it, at least 56px tall', () => {
+  it('keeps the control inline beside the label at every width, wrapping only when it cannot fit, at least 56px tall', () => {
     render(
       <SettingRow label="Reading mode">
         <Input />
@@ -189,7 +189,14 @@ describe('SettingRow', () => {
     const root = document.querySelector('[data-setting-row]');
     expect(root).toHaveClass('@container');
     const layout = root?.firstElementChild;
-    expect(layout).toHaveClass('min-h-14', 'flex-col', '@md:flex-row');
+    expect(layout).toHaveClass(
+      'min-h-14',
+      'flex-wrap',
+      'items-center',
+      'justify-between',
+      'gap-x-4',
+    );
+    expect(layout).not.toHaveClass('flex-col');
     expect(root?.className).not.toMatch(/\b(border|bg-|shadow)/);
   });
 

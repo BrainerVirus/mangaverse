@@ -3,12 +3,18 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getDefaultAppSettings, type AppSettings } from '@app/shared';
 import { activateLocale } from '@/i18n/runtime';
 
 import { AppSettingsPage } from './AppSettingsPage.js';
+
+// UI SDK's radio presence reads getAnimations(); jsdom has no Web Animations.
+Object.defineProperty(Element.prototype, 'getAnimations', {
+  configurable: true,
+  value: () => [],
+});
 
 afterEach(async () => {
   cleanup();
@@ -18,273 +24,115 @@ afterEach(async () => {
 function renderPage(settings: AppSettings = withLanguages(['en'])) {
   const onChange = vi.fn<(next: AppSettings) => void>();
   const onInteractionEnd = vi.fn<() => void>();
-  const view = render(
+  const page = (next: AppSettings) => (
     <>
       <AppSettingsPage
-        settings={settings}
+        settings={next}
         isLoading={false}
         isError={false}
         onChange={onChange}
         onInteractionEnd={onInteractionEnd}
       />
       <button type="button">Elsewhere</button>
-    </>,
+    </>
   );
-  return {
-    onChange,
-    onInteractionEnd,
-    rerender: (next: AppSettings) =>
-      view.rerender(
-        <>
-          <AppSettingsPage
-            settings={next}
-            isLoading={false}
-            isError={false}
-            onChange={onChange}
-            onInteractionEnd={onInteractionEnd}
-          />
-          <button type="button">Elsewhere</button>
-        </>,
-      ),
-    editor: screen.getByRole('textbox', { name: 'Content languages' }),
-  };
+  const view = render(page(settings));
+  return { onChange, onInteractionEnd, rerender: (next: AppSettings) => view.rerender(page(next)) };
 }
 
 function withLanguages(tags: string[]): AppSettings {
   return { ...getDefaultAppSettings(), contentLanguages: { kind: 'only', tags } };
 }
 
-function chips(): string[] {
-  return [...document.querySelectorAll('[data-slot="token-input-token"]')].map(
-    (chip) => chip.textContent,
-  );
-}
-
-/** jsdom has no layout to place the caret after the chips, so place it directly. */
-function caretAtEnd(element: HTMLElement) {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  range.collapse(false);
-  const selection = document.getSelection();
-  selection?.removeAllRanges();
-  selection?.addRange(range);
-  fireEvent(document, new Event('selectionchange'));
-}
-
-/** A chip's remove control; the editor's children are presentational to the role tree. */
-function removeControl(label: string): HTMLElement {
-  const control = document.querySelector(
-    `[data-slot="token-input-token-remove"][title="Remove ${label}"]`,
-  );
-  if (!(control instanceof HTMLElement)) throw new Error(`no remove control for ${label}`);
-  return control;
-}
-
-async function focusAtEnd(user: ReturnType<typeof userEvent.setup>, editor: HTMLElement) {
-  await user.click(editor);
-  caretAtEnd(editor);
-}
-
 describe('AppSettingsPage content languages', () => {
-  it('shows the saved list as removable chips', () => {
+  it('uses the shared picker: All / Only cards and a chip combobox, no free-text token input', () => {
     renderPage(withLanguages(['en', 'ja']));
 
-    expect(chips()).toEqual(['en', 'ja']);
-    expect(removeControl('ja')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Only these languages/ })).toBeChecked();
+    expect(screen.getByRole('combobox', { name: 'Add a language' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove English' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Japanese' })).toBeInTheDocument();
+    expect(screen.getByText('2 of 32 selected')).toBeInTheDocument();
+    expect(document.querySelector('[data-slot="token-input-token"]')).toBeNull();
   });
 
-  it('keeps chips made by a typed comma as a draft instead of saving every separator', async () => {
+  it('adds a language to the draft and commits once on blur, not per chip', async () => {
     const user = userEvent.setup();
-    const { editor, onChange, onInteractionEnd } = renderPage();
+    const { onChange, onInteractionEnd } = renderPage();
 
-    await focusAtEnd(user, editor);
-    await user.keyboard('ja,ko,');
-
-    expect(chips()).toEqual(['en', 'ja', 'ko']);
+    await user.click(screen.getByRole('combobox', { name: 'Add a language' }));
+    await user.keyboard('Japanese');
+    await user.click(await screen.findByRole('option', { name: /Japanese/ }));
     expect(onChange).not.toHaveBeenCalled();
-    expect(onInteractionEnd).not.toHaveBeenCalled();
-    expect(editor).toHaveFocus();
-  });
-
-  it('commits the draft on Enter once and ends the interaction', async () => {
-    const user = userEvent.setup();
-    const { editor, onChange, onInteractionEnd } = renderPage();
-
-    await focusAtEnd(user, editor);
-    await user.keyboard('ja,ko{Enter}');
-
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'ko'] } }),
-    );
-    expect(onInteractionEnd).toHaveBeenCalledTimes(1);
-    expect(chips()).toEqual(['en', 'ja', 'ko']);
-  });
-
-  it('commits a pasted list on blur', async () => {
-    const user = userEvent.setup();
-    const { editor, onChange } = renderPage();
-
-    await focusAtEnd(user, editor);
-    await user.paste('ja, pt-BR');
-    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Remove Japanese' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
-
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'pt-BR'] } }),
-    );
-  });
-
-  it('commits the typed draft with the chips once when the field is left mid-word', async () => {
-    const user = userEvent.setup();
-    const { editor, onChange, onInteractionEnd } = renderPage();
-
-    await focusAtEnd(user, editor);
-    await user.keyboard('ja,es');
-    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
-
-    expect(chips()).toEqual(['en', 'ja', 'es']);
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja', 'es'] } }),
-    );
+    expect(onChange.mock.calls[0]?.[0].contentLanguages).toEqual({
+      kind: 'only',
+      tags: ['en', 'ja'],
+    });
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
   });
 
-  it('announces an invalid code instead of saving it, and keeps the valid list', async () => {
+  it('blocks an empty Only list with the inline error and saves nothing', async () => {
     const user = userEvent.setup();
-    const { editor, onChange, onInteractionEnd } = renderPage();
+    const { onChange } = renderPage();
 
-    await focusAtEnd(user, editor);
-    // `zzz` would be a legal three-letter language code; this shape is not.
-    await user.keyboard('zz9{Enter}');
-
-    expect(chips()).toEqual(['en']);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(onInteractionEnd).toHaveBeenCalled();
-    expect(
-      screen
-        .getAllByRole('status')
-        .find((status) => status.textContent?.includes('Not language codes')),
-    ).toHaveTextContent('Not language codes, not added: zz9. Use codes like en or pt-BR.');
-    expect(editor).toHaveAttribute('aria-invalid', 'true');
-  });
-
-  it('restores the saved list when every chip is removed and the field is left', async () => {
-    const user = userEvent.setup();
-    const { editor, onChange } = renderPage(withLanguages(['en', 'ja']));
-
-    await focusAtEnd(user, editor);
-    await user.keyboard('{Backspace}{Backspace}');
-    expect(chips()).toEqual([]);
-    expect(onChange).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
-
-    expect(chips()).toEqual(['en', 'ja']);
-    expect(onChange).not.toHaveBeenCalled();
-  });
-
-  it('saves a chip removed while editing with the next blur, not on the click', async () => {
-    const user = userEvent.setup();
-    const { editor, onChange } = renderPage(withLanguages(['en', 'ja']));
-
-    await focusAtEnd(user, editor);
-    await user.click(removeControl('en'));
-    expect(chips()).toEqual(['ja']);
-    expect(onChange).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
-
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['ja'] } }),
+    await user.click(screen.getByRole('button', { name: 'Remove English' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose at least one language, or pick All languages.',
     );
+    expect(screen.getByRole('combobox', { name: 'Add a language' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
+    expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('saves a chip removed without focusing the field at once, since no blur follows', async () => {
+  it('announces unknown typed text instead of saving it', async () => {
     const user = userEvent.setup();
-    const { editor, onChange, onInteractionEnd } = renderPage(withLanguages(['en', 'ja']));
+    const { onChange } = renderPage();
 
-    await user.click(removeControl('en'));
+    const input = screen.getByRole('combobox', { name: 'Add a language' });
+    await user.click(input);
+    await user.keyboard('zzzz{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent("isn't a valid language code");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Remove English' })).toBeInTheDocument();
+  });
 
-    expect(editor).not.toHaveFocus();
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['ja'] } }),
-    );
+  it('switches the atomic value to all languages and back to a seeded list at once', async () => {
+    const user = userEvent.setup();
+    const { onChange, onInteractionEnd, rerender } = renderPage(withLanguages(['ja', 'fr']));
+
+    await user.click(screen.getByRole('radio', { name: /All languages/ }));
+    expect(onChange.mock.calls[0]?.[0].contentLanguages).toEqual({ kind: 'all' });
     expect(onInteractionEnd).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not save when the committed list is unchanged', async () => {
-    const user = userEvent.setup();
-    const { editor, onChange, onInteractionEnd } = renderPage();
-
-    await user.click(editor);
-    await user.click(screen.getByRole('button', { name: 'Elsewhere' }));
-
-    expect(onChange).not.toHaveBeenCalled();
-    expect(onInteractionEnd).toHaveBeenCalled();
-  });
-
-  it('does not commit on Enter while an input method is composing', async () => {
-    const user = userEvent.setup();
-    const { editor, onChange } = renderPage();
-
-    await focusAtEnd(user, editor);
-    await user.keyboard('ja');
-    fireEvent.compositionStart(editor);
-    fireEvent.keyDown(editor, { key: 'Enter', isComposing: true, keyCode: 229 });
-
-    expect(chips()).toEqual(['en']);
-    expect(onChange).not.toHaveBeenCalled();
-
-    fireEvent.compositionEnd(editor);
-    await user.keyboard('{Enter}');
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en', 'ja'] } }),
-    );
-  });
-
-  it('switches the atomic value to all languages and back to a list', async () => {
-    const user = userEvent.setup();
-    const { onChange, onInteractionEnd, rerender } = renderPage();
-
-    await user.click(screen.getByRole('combobox', { name: 'Content language scope' }));
-    await user.click(await screen.findByRole('option', { name: 'All languages' }));
-
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'all' } }),
-    );
-    expect(onInteractionEnd).toHaveBeenCalledTimes(1);
-
     rerender({ ...getDefaultAppSettings(), contentLanguages: { kind: 'all' } });
-    expect(screen.queryByRole('textbox', { name: 'Content languages' })).not.toBeInTheDocument();
-    // A fresh profile starts on all languages, not an implicit English list.
-    expect(getDefaultAppSettings().contentLanguages).toEqual({ kind: 'all' });
+    expect(screen.queryByRole('combobox', { name: 'Add a language' })).toBeNull();
 
-    onChange.mockClear();
-    await user.click(screen.getByRole('combobox', { name: 'Content language scope' }));
-    await user.click(await screen.findByRole('option', { name: 'Selected languages' }));
-
-    expect(onChange).toHaveBeenCalledWith(
-      expect.objectContaining({ contentLanguages: { kind: 'only', tags: ['en'] } }),
-    );
+    await user.click(screen.getByRole('radio', { name: /Only these languages/ }));
+    expect(onChange.mock.calls[1]?.[0].contentLanguages).toEqual({ kind: 'only', tags: ['en'] });
+    expect(onInteractionEnd).toHaveBeenCalledTimes(2);
   });
 
   it('shows a list saved from elsewhere in place of a stale draft', async () => {
     const user = userEvent.setup();
-    const { editor, rerender } = renderPage();
+    const { rerender } = renderPage();
 
-    await focusAtEnd(user, editor);
-    await user.keyboard('ja,');
-    expect(chips()).toEqual(['en', 'ja']);
+    await user.click(screen.getByRole('button', { name: 'Remove English' }));
+    rerender(withLanguages(['de']));
 
-    rerender(withLanguages(['fr']));
+    expect(screen.getByRole('button', { name: 'Remove German' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 
-    expect(chips()).toEqual(['fr']);
+  it('keeps a stored valid tag outside the common list visible and removable', () => {
+    renderPage(withLanguages(['en', 'eo']));
+
+    expect(screen.getByRole('button', { name: 'Remove eo' })).toBeInTheDocument();
   });
 });
 

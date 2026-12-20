@@ -3,13 +3,21 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { chromeShow } from '@app/design-system/motion';
 import { ReaderChrome } from './index.js';
+import {
+  READER_CHROME_INSETS,
+  READER_PHONE_CHROME_INSETS,
+  resolveReaderChromeInsets,
+} from '../core/page-fit.js';
+
+const motion = vi.hoisted(() => ({ reduced: false }));
 
 vi.mock('@app/design-system/motion', async () => {
   const actual = await vi.importActual('@app/design-system/motion');
   return {
     ...actual,
-    useReducedMotion: () => false,
+    useReducedMotion: () => motion.reduced,
     chromeShow: vi.fn<(...args: unknown[]) => unknown>(),
     chromeHide: vi.fn<(...args: unknown[]) => unknown>(),
   };
@@ -31,6 +39,21 @@ describe('ReaderChrome', () => {
     const { container } = render(<ReaderChrome visible={false} currentPage={1} totalPages={3} />);
     expect(container.querySelector('[role="toolbar"]')).toHaveAttribute('inert');
   });
+
+  it('Given hidden chrome, Then a quiet aria-hidden page count stays without a duplicate when shown', () => {
+    const { rerender, container } = render(
+      <ReaderChrome visible={false} currentPage={3} totalPages={20} />,
+    );
+    const count = container.querySelector('[data-testid="reader-hidden-page-count"]');
+    expect(count).toHaveTextContent('3 / 20');
+    expect(count).toHaveAttribute('aria-hidden', 'true');
+    rerender(<ReaderChrome visible={true} currentPage={3} totalPages={20} />);
+    expect(container.querySelector('[data-testid="reader-hidden-page-count"]')).toBeNull();
+    rerender(
+      <ReaderChrome visible={false} currentPage={3} totalPages={20} showPageNumber={false} />,
+    );
+    expect(container.querySelector('[data-testid="reader-hidden-page-count"]')).toBeNull();
+  });
   beforeEach(() => {
     cleanup();
     vi.clearAllMocks();
@@ -44,27 +67,92 @@ describe('ReaderChrome', () => {
     expect(toolbar?.className).not.toMatch(/(^|\s)(top-|inset-0|inset-y-)/);
   });
 
-  it('Given a way out, When the chrome renders, Then the back pill carries series and chapter in place of the separate title', async () => {
+  it('Given a way out, When the chrome renders, Then the title is a plain bar control with series over chapter, page and source', async () => {
     const onClose = vi.fn<() => void>();
-    render(
+    const { container } = render(
       <ReaderChrome
         visible={true}
         seriesTitle="Kuro no Shoukanshi"
         chapterTitle="Ch. 1 - The Summoner"
-        currentPage={1}
-        totalPages={3}
+        sourceName="MangaDex"
+        currentPage={3}
+        totalPages={28}
         onClose={onClose}
       />,
     );
     const back = screen.getByRole('button', { description: 'Closes the reader' });
-    expect(back).toHaveAttribute('data-variant', 'pill');
-    // Phones show the chapter first; the full label from `sm` up (only one is displayed).
-    expect(back).toContainElement(screen.getByText('Ch. 1 · Kuro no Shoukanshi'));
-    // Top of the row, where the pending header and the hidden-chrome exit put the pill too.
-    expect(back.closest('[class~="md:self-start"]')).not.toBeNull();
-    expect(screen.getAllByText('Kuro no Shoukanshi · Ch. 1 - The Summoner')).toHaveLength(1);
+    // Named by its visible text (WCAG 2.5.3): the series, then the metadata line.
+    expect(back).toHaveAccessibleName('Kuro no Shoukanshi Ch. 1 · 3 / 28 · MangaDex');
+    expect(back).toHaveAttribute('data-reader-title');
+    // A plain control on the bar's plate: no glass of its own, no bordered chip or badge.
+    expect(back.closest('[data-glass-tier]')).toBeNull();
+    expect(back.querySelector('[data-glass-tier], [data-slot="badge"]')).toBeNull();
+    expect(back.className).not.toMatch(/(^|\s)border(\s|$)/);
+    expect(container.querySelector('[data-slot="badge"]')).toBeNull();
     await userEvent.click(back);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given the md+ chrome, Then one stage plate per bar sits behind its own row, the two never fuse, and none nests', () => {
+    const { container } = render(
+      <ReaderChrome
+        visible={true}
+        seriesTitle="Kuro"
+        chapterTitle="Ch. 1"
+        currentPage={5}
+        totalPages={10}
+        mode="single"
+        onModeChange={vi.fn<(mode: unknown) => void>()}
+        onOpenChapterActions={vi.fn<() => void>()}
+        onToggleFullscreen={vi.fn<() => void>()}
+        onOpenShortcuts={vi.fn<() => void>()}
+        onClose={vi.fn<() => void>()}
+      />,
+    );
+    const top = container.querySelector('[data-testid="reader-chrome-plate-top"]')!;
+    const bottom = container.querySelector('[data-testid="reader-chrome-plate-bottom"]')!;
+    expect(container.querySelector('[data-testid="reader-chrome-stage"]')).toBeNull();
+    // Two separate plates, neither inside the other, both inside the one toolbar.
+    expect(top.contains(bottom)).toBe(false);
+    expect(bottom.contains(top)).toBe(false);
+    const toolbar = screen.getByRole('toolbar', { name: 'Reader controls', hidden: true });
+    expect(toolbar.contains(top) && toolbar.contains(bottom)).toBe(true);
+    for (const plate of [top, bottom]) {
+      const glass = plate.querySelectorAll('[data-glass-tier]');
+      expect(glass).toHaveLength(1);
+      expect(glass[0]).toHaveAttribute('data-glass-tier', 'stage');
+      expect(glass[0]).toHaveAttribute('aria-hidden', 'true');
+      // The plate is a backdrop beside the controls, never their ancestor.
+      for (const button of plate.querySelectorAll('button')) {
+        expect(button.closest('[data-glass-tier]')).toBeNull();
+      }
+    }
+    // Both plates bleed 4px past their row so a hover fill never touches their rounded edge; the
+    // top plate starts at its row's outer top edge (the book's 12px top offset).
+    const topGlass = top.querySelector('[data-glass-tier]');
+    const bottomGlass = bottom.querySelector('[data-glass-tier]');
+    expect(topGlass).toHaveClass('rounded-glass', 'absolute', 'top-0', '-inset-x-1', '-bottom-1');
+    expect(bottomGlass).toHaveClass('rounded-glass', 'absolute', '-inset-1');
+    // The top row (title, view toggle, settings...) sits on the top plate, the rail row on the
+    // bottom plate; no horizontal hairline joins them (only the vertical one inside the top row).
+    const topRow = top.querySelector('[data-reader-chrome-row="top"]');
+    expect(topRow).not.toBeNull();
+    // The plate starts 12px below the stage top (`safe-area-top`) and the row keeps 6px vertical
+    // padding inside it, so a control's hover fill and 4px focus ring stay clear of its top edge.
+    expect(top.parentElement).toHaveClass('safe-area-x', 'safe-area-top');
+    expect(topRow).toHaveClass('py-1.5');
+    expect(top.querySelector('[data-reader-chrome-row="rail"]')).toBeNull();
+    expect(bottom.querySelector('[data-reader-chrome-row="rail"]')).not.toBeNull();
+    expect(bottom.querySelector('[data-reader-chrome-row="top"]')).toBeNull();
+    const divider = container.querySelector('hr');
+    expect(divider).not.toBeNull();
+    expect(divider).toHaveClass('bg-stage-foreground/18');
+    // The toolbar passes pointers through the stage; only the plates take them.
+    expect(toolbar).toHaveClass('md:pointer-events-none');
+    // No gradient band, no trough, no morphing highlight.
+    expect(container.querySelector('[data-testid="reader-chrome-gradient"]')).toBeNull();
+    expect(container.querySelector('[data-testid="reader-mode-highlight"]')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/bg-gradient|from-black|via-black/);
   });
 
   it('displays chapter title when provided', () => {
@@ -95,6 +183,28 @@ describe('ReaderChrome', () => {
     expect(screen.getByTestId('reader-source')).toHaveAttribute('title', 'MangaDex');
   });
 
+  it('Given a fully downloaded chapter offline, When the chrome is visible, Then the metadata says Downloaded · Offline', () => {
+    render(
+      <ReaderChrome
+        visible={true}
+        chapterTitle="Chapter 1"
+        sourceName="MangaDex"
+        offline
+        currentPage={1}
+        totalPages={10}
+      />,
+    );
+
+    expect(screen.getByTestId('reader-offline-metadata')).toHaveTextContent('Downloaded · Offline');
+  });
+
+  it('Given a partial or online chapter, Then no offline metadata renders', () => {
+    render(
+      <ReaderChrome visible={true} chapterTitle="Chapter 1" currentPage={1} totalPages={10} />,
+    );
+    expect(screen.queryByTestId('reader-offline-metadata')).toBeNull();
+  });
+
   it('Given chapter actions, When the menu button is clicked, Then the handler runs', async () => {
     const user = userEvent.setup();
     const onOpenChapterActions = vi.fn<() => void>();
@@ -111,10 +221,10 @@ describe('ReaderChrome', () => {
     expect(onOpenChapterActions).toHaveBeenCalledTimes(1);
   });
 
-  it('displays page badge with correct format', () => {
+  it('displays the page counter in the title metadata', () => {
     render(<ReaderChrome visible={true} currentPage={3} totalPages={20} />);
 
-    // Exactly one counter exists per breakpoint: the badge here (jsdom is not a
+    // Exactly one counter exists per layout: the title metadata here (jsdom is not a
     // phone viewport), the rail counter on phones.
     expect(screen.getByTestId('reader-page-number')).toHaveTextContent('3 / 20');
     expect(screen.queryByTestId('reader-phone-page-count')).not.toBeInTheDocument();
@@ -206,9 +316,12 @@ describe('ReaderChrome', () => {
       />,
     );
 
-    expect(screen.getByText('Single')).toBeInTheDocument();
-    expect(screen.getByText('Double')).toBeInTheDocument();
-    expect(screen.getByText('Scroll')).toBeInTheDocument();
+    for (const name of ['Single', 'Double', 'Strip']) {
+      const item = screen.getByRole('button', { name });
+      // Icon on tablets, icon and label from `desktop` (1100px).
+      expect(item.querySelector('svg')).not.toBeNull();
+      expect(screen.getByText(name, { selector: 'span' })).toHaveClass('hidden', 'desktop:inline');
+    }
   });
 
   it('Given a mode, When the switch renders, Then exactly one option is pressed for assistive tech', () => {
@@ -222,10 +335,15 @@ describe('ReaderChrome', () => {
       />,
     );
 
-    expect(screen.getByRole('group', { name: 'Page layout' })).toBeInTheDocument();
-    expect(screen.getByText('Single')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText('Double')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('Scroll')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('group', { name: 'View' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Single' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Double' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Strip' })).toHaveAttribute('aria-pressed', 'false');
+    // The pressed item is a brighter plate fill on the same flat button: no trough, no pill.
+    expect(screen.getByRole('button', { name: 'Double' }).className).toContain(
+      'data-[pressed]:bg-stage-foreground/20',
+    );
+    expect(screen.getByRole('group', { name: 'View' }).closest('[data-glass-tier]')).toBeNull();
   });
 
   it('calls onModeChange when mode button is clicked', async () => {
@@ -242,8 +360,10 @@ describe('ReaderChrome', () => {
       />,
     );
 
-    await user.click(screen.getByText('Double'));
+    await user.click(screen.getByRole('button', { name: 'Double' }));
     expect(onModeChange).toHaveBeenCalledWith('double');
+    await user.click(screen.getByRole('button', { name: 'Strip' }));
+    expect(onModeChange).toHaveBeenLastCalledWith('scroll');
   });
 
   it('fills the rail proportionally to the current page', () => {
@@ -255,61 +375,89 @@ describe('ReaderChrome', () => {
     ).toBe('0.4444444444444444');
   });
 
-  it('floats a stage plate under each control row and keeps the thin mode pill', () => {
+  it('Given a phone, Then the chrome is two symmetric inset plates: the rail with its counter, then five 44px controls', () => {
     const { container } = render(
       <ReaderChrome
         visible={true}
         currentPage={5}
         totalPages={10}
+        phoneLayout
         mode="single"
         onModeChange={vi.fn<(mode: unknown) => void>()}
+        onOpenChapterActions={vi.fn<() => void>()}
       />,
     );
 
-    // The gradient rises from the phone's bottom chrome and falls from the `md` top bars.
-    expect(container.querySelector('[data-testid="reader-chrome-gradient"]')).toHaveClass(
-      'bg-gradient-to-t',
-      'md:bg-gradient-to-b',
-      'from-black/85',
-      'to-transparent',
-    );
-
-    // Phones carry two bottom rows, each on its own inset plate (§7.6); `md` up splits
-    // the top bar and the rail row into two plates of their own.
-    for (const testId of [
-      'reader-chrome-plate-phone-rail',
-      'reader-chrome-plate-phone-actions',
-      'reader-chrome-stage',
-    ]) {
-      const plate = container.querySelector(`[data-testid="${testId}"]`);
-      expect(plate).toHaveAttribute('aria-hidden', 'true');
-      const surface = plate?.querySelector('[data-glass-tier]');
-      expect(surface).toHaveAttribute('data-glass-tier', 'stage');
-      expect(surface).toHaveClass('rounded-glass');
+    const rail = container.querySelector('[data-testid="reader-chrome-plate-phone-rail"]')!;
+    const actions = container.querySelector('[data-testid="reader-chrome-plate-phone-actions"]')!;
+    for (const plate of [rail, actions]) {
+      const glass = plate.querySelectorAll('[data-glass-tier]');
+      expect(glass).toHaveLength(1);
+      expect(glass[0]).toHaveAttribute('data-glass-tier', 'stage');
+      expect(glass[0]).toHaveClass('rounded-glass');
     }
-    const rail = container.querySelector('[data-testid="reader-chrome-plate-rail"]');
-    const railSurface = rail?.querySelector('[data-glass-tier]');
-    expect(railSurface).toHaveAttribute('data-glass-tier', 'stage');
-    expect(railSurface).toHaveClass('rounded-glass');
+    expect(rail.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rail.querySelector('[role="slider"]')).not.toBeNull();
+    expect(
+      [...actions.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Previous chapter', 'Settings', 'Chapters', 'More reader controls', 'Next chapter']);
+    for (const button of actions.querySelectorAll('button')) expect(button).toHaveClass('size-11');
+    // Symmetric insets: the old trailing `pr-3` offset is gone.
+    expect(container.innerHTML).not.toMatch(/(^|\s)pr-3(\s|")/);
+    // The `md` bar, its view toggle and the mouse page-turn buttons are not rendered here.
+    expect(container.querySelector('[data-testid="reader-chrome-plate-top"]')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
+    expect(container.querySelector('[data-reader-title]')).toBeNull();
+  });
 
-    // The plates are section plates, not the old full-bleed band. The desktop top plate pads
-    // upward and to the right so its content keeps the pending-header anchor while the plate
-    // still reads as a floating surface.
-    expect(container.querySelector('[data-testid="reader-chrome-stage"]')).toHaveClass(
-      'absolute',
-      '-top-1.5',
-      'inset-x-0',
-      'bottom-0',
-      'hidden',
-      'md:block',
-    );
-    for (const testId of ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions']) {
-      expect(container.querySelector(`[data-testid="${testId}"]`)).toHaveClass('md:hidden');
+  it('Given the chrome layouts, Then the reading insets stay the fixed 390 and 1280 geometry', () => {
+    // The redesign repaints the chrome only: the fit and tap-zone insets are unchanged.
+    expect(resolveReaderChromeInsets(390)).toEqual({ top: 64, right: 0, bottom: 112, left: 0 });
+    expect(resolveReaderChromeInsets(1280)).toEqual({ top: 96, right: 0, bottom: 48, left: 0 });
+    expect(resolveReaderChromeInsets(390)).toBe(READER_PHONE_CHROME_INSETS);
+    expect(resolveReaderChromeInsets(1280)).toBe(READER_CHROME_INSETS);
+  });
+
+  it('Given the stage chrome, Then it paints from stage tokens only, with a .96 press', () => {
+    for (const phoneLayout of [false, true]) {
+      const { container, unmount } = render(
+        <ReaderChrome
+          visible={true}
+          currentPage={5}
+          totalPages={10}
+          phoneLayout={phoneLayout}
+          mode="single"
+          onModeChange={vi.fn<(mode: unknown) => void>()}
+          onClose={vi.fn<() => void>()}
+          seriesTitle="Kuro"
+        />,
+      );
+      const html = container.innerHTML;
+      expect(html).not.toMatch(/(bg|text|border|ring|from|via|to)-(black|white)\b/);
+      expect(html).not.toMatch(/(bg|text|border)-\[#/);
+      expect(html).not.toMatch(/(bg|text)-(primary|foreground|muted-foreground)\b/);
+      expect(html).not.toContain('active:scale-95');
+      for (const button of container.querySelectorAll('button')) {
+        expect(button.className).toContain('active:scale-96');
+        expect(button.className).not.toMatch(/translate/);
+      }
+      unmount();
     }
-    expect(container.querySelector('[data-testid="reader-mode-switcher"]')).toHaveAttribute(
-      'data-glass-tier',
-      'thin',
-    );
+  });
+
+  it('Given reduced motion, When the chrome shows, Then it lands at once (zero duration)', () => {
+    motion.reduced = true;
+    try {
+      const { rerender } = render(<ReaderChrome visible={false} currentPage={1} totalPages={3} />);
+      rerender(<ReaderChrome visible={true} currentPage={1} totalPages={3} />);
+      expect(chromeShow).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ duration: 0 }),
+      );
+    } finally {
+      motion.reduced = false;
+    }
   });
 
   it('Given phone chapter controls, When clicked, Then chapter navigation and the chapters exit run', async () => {

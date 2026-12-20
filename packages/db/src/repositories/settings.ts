@@ -16,6 +16,10 @@ import {
   type ReaderSettings,
   type ReaderSettingsOverride,
   type ThemeSettings,
+  isThemeAppearancePreference,
+  normalizeStatusAnimation,
+  normalizeStatusStyle,
+  normalizeThemePetPreference,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import { appSettings, providerSettings, readerPreferences, themePreferences } from '../schema.js';
@@ -25,7 +29,12 @@ import {
   enqueueProviderSettingField,
   enqueueRecordDelete,
   enqueueRecordUpsert,
+  getSyncSession,
 } from '../sync/local-state.js';
+import {
+  readAccountOnboardingCompleted,
+  writeAccountOnboardingCompleted,
+} from '../sync/onboarding.js';
 import {
   changedShareableAppSettingFields,
   changedShareableProviderSettingFields,
@@ -204,7 +213,25 @@ export async function getThemeSettings(db: AppDrizzleDb): Promise<ThemeSettings>
   // No row is a fresh install: boot into the default theme, Hanko Pop (DESIGN.md §2.6).
   if (row === undefined) return { themeId: 'hanko-pop', dark: false };
   // Rows written before the themeId migration hold a built-in preset id; both are ids.
-  return { themeId: row.presetId, dark: row.dark };
+  return themeSettingsFromRow(row);
+}
+
+type ThemePreferenceRow = typeof themePreferences.$inferSelect;
+
+/** Tolerant read: an unknown stored appearance or pet reads as unset / `auto`. */
+export function themeSettingsFromRow(row: ThemePreferenceRow): ThemeSettings {
+  const appearance = isThemeAppearancePreference(row.appearance) ? row.appearance : undefined;
+  const pet = normalizeThemePetPreference(row.pet);
+  const statusStyle = normalizeStatusStyle(row.statusStyle);
+  const statusAnimation = normalizeStatusAnimation(row.statusAnimation);
+  return {
+    themeId: row.presetId,
+    dark: row.dark,
+    ...(appearance !== undefined ? { appearance } : {}),
+    ...(pet !== undefined ? { pet } : {}),
+    ...(statusStyle !== undefined ? { statusStyle } : {}),
+    ...(statusAnimation !== undefined ? { statusAnimation } : {}),
+  };
 }
 
 export async function upsertThemeSettings(
@@ -218,11 +245,23 @@ export async function upsertThemeSettings(
         id: GLOBAL_THEME_ID,
         presetId: settings.themeId,
         dark: settings.dark,
+        appearance: settings.appearance ?? null,
+        pet: settings.pet ?? null,
+        statusStyle: settings.statusStyle ?? null,
+        statusAnimation: settings.statusAnimation ?? null,
         updatedAt: now,
       })
       .onConflictDoUpdate({
         target: themePreferences.id,
-        set: { presetId: settings.themeId, dark: settings.dark, updatedAt: now },
+        set: {
+          presetId: settings.themeId,
+          dark: settings.dark,
+          appearance: settings.appearance ?? null,
+          pet: settings.pet ?? null,
+          statusStyle: settings.statusStyle ?? null,
+          statusAnimation: settings.statusAnimation ?? null,
+          updatedAt: now,
+        },
       })
       .run();
     enqueueThemePreference(tx, GLOBAL_THEME_ID);
@@ -297,6 +336,27 @@ export async function upsertAppSetting(
       .run();
     enqueueAppSettingField(tx, key, value);
   });
+}
+
+/**
+ * Whether the signed-in account has completed onboarding, from its synced per-account
+ * record. False when signed out or no completion was pulled/recorded yet.
+ */
+export async function getOnboardingCompleted(db: AppDrizzleDb): Promise<boolean> {
+  const session = getSyncSession(db);
+  if (session === undefined) return false;
+  return readAccountOnboardingCompleted(db, session.accountId);
+}
+
+/**
+ * Records onboarding completion for the signed-in account locally and enqueues the
+ * shareable field for sync. A signed-out guest has no account record: its completion
+ * stays in the local `onboarding` row and transfers on the first sign-in.
+ */
+export async function markOnboardingCompleted(db: AppDrizzleDb, now = Date.now()): Promise<void> {
+  const session = getSyncSession(db);
+  if (session === undefined) return;
+  writeAccountOnboardingCompleted(db, session.accountId, now, true);
 }
 
 export async function deleteAppSetting(db: AppDrizzleDb, key: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { useLocaleOptions, useRejectedLanguages } from '@/i18n/options';
+import { useLocaleOptions } from '@/i18n/options';
 import { useRef, type ReactNode } from 'react';
 import {
   DividedList,
@@ -21,17 +21,18 @@ import {
   Switch,
   useStateReducer,
 } from '@app/design-system';
-import { SaveStatus, TokenInput, Select } from '@/components/LocalizedChrome';
+import { SaveStatus, Select } from '@/components/LocalizedChrome';
 import { ErrorState } from '@/components/LocalizedStates';
 import {
   MAX_IMAGE_CACHE_LIMIT_BYTES,
   MIN_IMAGE_CACHE_LIMIT_BYTES,
-  normalizeLanguageTag,
   type AppSettings,
   type ContentSelection,
 } from '@app/shared';
 import { bytesToMegabytes, formatCacheBytes, megabytesToBytes } from '@app/cache';
 import type { PlatformDnsState } from '@app/platform';
+import { ContentLanguagesPicker } from '@/components/ContentLanguagesPicker';
+import { contentSelectionToDraft, type ContentLanguagesDraft } from '@/lib/content-languages.js';
 import { DnsSettingsSection } from './DnsSettingsSection.js';
 
 export interface AppSettingsPageProps {
@@ -105,128 +106,58 @@ function ToggleSaveStatus({
 
 const EDITOR_ID = 'content-languages';
 
-/** A single canonical language code (`en`, `es-419`), or null so the field announces it. */
-function normalizeLanguage(fragment: string): string | null {
-  return normalizeLanguageTag(fragment) ?? null;
-}
-
-function isFocused(id: string): boolean {
-  return document.activeElement?.id === id;
-}
-
-interface LanguagesDraft {
-  /** The saved list this draft was made against. */
+interface LanguagesDraftState {
+  /** The saved selection this draft was made against, as a stable key. */
   readonly base: string;
-  /** Chips not yet committed, or null to show the saved list. */
-  readonly items: readonly string[] | null;
-  /** The list last handed to onChange, until it comes back as the saved one. */
-  readonly sent: string | null;
+  /** The uncommitted edit, or null to show the saved selection. */
+  readonly draft: ContentLanguagesDraft | null;
 }
 
 /**
- * Chips are a draft until blur or Enter: a typed separator makes a chip but does
- * not save, so typing never churns the settings write. Removing a chip commits
- * with the next blur or Enter. An empty list reverts to the saved one.
- *
- * The choice itself is one atomic value: `all`, or this explicit list. A
- * provider override or a temporary search filter is applied on top, never
- * written back here.
+ * The shared content-language picker, drafted here: a chip or mode change edits the draft;
+ * the picker commits on a mode switch, closing the combobox, or leaving the field, and an
+ * empty `only` list never commits (it shows its inline error and the saved list stays).
+ * The choice is one atomic value, `all` or this explicit list; a provider override or a
+ * temporary search filter is applied on top, never written back here.
  */
 function ContentLanguagesField({
-  labelId,
   selection,
   onChange,
   onInteractionEnd,
 }: {
-  labelId: string;
   selection: ContentSelection;
   onChange: (next: ContentSelection) => void;
   onInteractionEnd: (() => void) | undefined;
 }) {
-  const { t } = useLingui();
-  const rejectedLanguages = useRejectedLanguages();
-  const languages = selection.kind === 'only' ? selection.tags : [];
-  const committed = languages.join(', ');
-  const [draft, setDraft] = useStateReducer(
-    (_previous: LanguagesDraft, next: LanguagesDraft) => next,
-    { base: committed, items: null, sent: null },
+  const saved = contentSelectionToDraft(selection);
+  const savedKey = saved.kind === 'all' ? 'all' : `only:${saved.tags.join(',')}`;
+  const [state, setState] = useStateReducer(
+    (_previous: LanguagesDraftState, next: LanguagesDraftState) => next,
+    { base: savedKey, draft: null },
   );
-  if (draft.base !== committed) {
-    // Our own save coming back keeps any edit made since; anything else resets.
-    setDraft(
-      draft.sent === committed
-        ? { base: committed, items: draft.items, sent: null }
-        : { base: committed, items: null, sent: null },
-    );
-  }
-  const shown =
-    selection.kind === 'only' && draft.base === committed && draft.items !== null
-      ? draft.items
-      : languages;
-  // The editor reports its chips and then commits in one event, before a re-render.
-  const latest = useRef<readonly string[] | null>(null);
-
-  const commit = (next: readonly string[]) => {
-    latest.current = null;
-    if (next.length === 0) {
-      setDraft({ base: committed, items: null, sent: draft.sent });
-    } else if (next.join(', ') !== committed) {
-      setDraft({ base: committed, items: next, sent: next.join(', ') });
-      onChange({ kind: 'only', tags: next });
-    }
-    onInteractionEnd?.();
-  };
+  if (state.base !== savedKey) setState({ base: savedKey, draft: null });
+  // The picker commits on close, chip blur and input blur in one gesture: send a value once.
+  const sentKey = useRef<string | null>(null);
+  const shown = state.base === savedKey && state.draft !== null ? state.draft : saved;
 
   return (
-    <div className="grid gap-3">
-      <Select
-        value={selection.kind}
-        onValueChange={(kind) => {
-          if (kind === selection.kind) return;
-          onChange(kind === 'all' ? { kind: 'all' } : { kind: 'only', tags: ['en'] });
+    <ContentLanguagesPicker
+      value={shown}
+      idPrefix={EDITOR_ID}
+      flat
+      onValueChange={(draft) => {
+        sentKey.current = null;
+        setState({ base: savedKey, draft });
+      }}
+      onCommit={(next) => {
+        const nextKey = next.kind === 'all' ? 'all' : `only:${next.tags.join(',')}`;
+        if (nextKey !== savedKey && nextKey !== sentKey.current) {
+          sentKey.current = nextKey;
+          onChange(next.kind === 'all' ? { kind: 'all' } : { kind: 'only', tags: next.tags });
           onInteractionEnd?.();
-        }}
-      >
-        <SelectTrigger
-          id="content-language-mode"
-          aria-label={t({ id: 'settings.contentScope', message: `Content language scope` })}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectItem value="only">
-              {t({ id: 'settings.contentScopeOnly', message: `Selected languages` })}
-            </SelectItem>
-            <SelectItem value="all">
-              {t({ id: 'settings.contentScopeAll', message: `All languages` })}
-            </SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      {selection.kind === 'only' ? (
-        <TokenInput
-          id={EDITOR_ID}
-          aria-labelledby={labelId}
-          placeholder="en, ja"
-          value={shown}
-          normalize={normalizeLanguage}
-          describeRejected={rejectedLanguages}
-          onValueChange={(next) => {
-            latest.current = next;
-            setDraft({ base: committed, items: next, sent: draft.sent });
-            // A chip removed without focusing the field gets no blur to commit it. A
-            // blur also lands here, then commits itself: defer, and skip if it did.
-            if (!isFocused(EDITOR_ID)) {
-              queueMicrotask(() => {
-                if (latest.current === next) commit(next);
-              });
-            }
-          }}
-          onCommit={() => commit(latest.current ?? shown)}
-        />
-      ) : null}
-    </div>
+        }
+      }}
+    />
   );
 }
 
@@ -448,7 +379,6 @@ function LocalizedAppSettingsPage({
                 {t({ id: 'settings.contentLanguages', message: `Content languages` })}
               </Label>
               <ContentLanguagesField
-                labelId="content-languages-label"
                 selection={settings.contentLanguages}
                 onChange={(contentLanguages) => update({ contentLanguages })}
                 onInteractionEnd={onInteractionEnd}

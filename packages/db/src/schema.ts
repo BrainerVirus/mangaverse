@@ -22,6 +22,14 @@ export const themePreferences = sqliteTable('theme_preferences', {
   /** Stores the selected themeId; built-in preset ids were carried over unchanged. */
   presetId: text('preset_id').notNull(),
   dark: integer('dark', { mode: 'boolean' }).notNull(),
+  /** `light` | `dark` | `system`; null follows the `dark` flag. Unknown values read as unset. */
+  appearance: text('appearance'),
+  /** `auto` or a theme pet id; null (or an unknown value) follows the active theme. */
+  pet: text('pet'),
+  /** `theme-pets` | `broken-koma` | `hanko-kun`; null (or unknown) is Sumi & the Theme Pets. */
+  statusStyle: text('status_style'),
+  /** `peek-blink` | `panel-slide` | `stamp-impact`; null (or unknown) is Peek & Blink. */
+  statusAnimation: text('status_animation'),
   updatedAt: text('updated_at'),
 });
 

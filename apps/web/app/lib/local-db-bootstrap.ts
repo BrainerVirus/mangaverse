@@ -91,6 +91,12 @@ const LIBRARY_VIEWS_MIGRATION_HASH =
 const RELEASE_EVENTS_MIGRATION_HASH =
   '625463eb2e27f1737b7d6cbb0ea8b84540db49c57e8215f8272e6c2966116e54';
 
+const THEME_APPEARANCE_PET_MIGRATION_HASH =
+  'e694101a52e551e6ec2decf82da1ac0109a37d750b91c935d18b7f1253ecc521';
+
+const THEME_STATUS_STYLE_MIGRATION_HASH =
+  'a8ba9f55afd23d949a4d2022e41a513595814f17329535e72290ec623a16397d';
+
 export interface BundledMigrations {
   readonly journal: BundledMigrationJournal;
   readonly files: readonly BundledMigrationFile[];
@@ -116,6 +122,8 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     { default: chapterPageLocatorExpiryMigrationSql },
     { default: libraryViewsMigrationSql },
     { default: releaseEventsMigrationSql },
+    { default: themeAppearancePetMigrationSql },
+    { default: themeStatusStyleMigrationSql },
     { default: migrationJournal },
   ] = await Promise.all([
     import('@app/db/migrations/0000_initial.sql?raw'),
@@ -135,6 +143,8 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     import('@app/db/migrations/0014_chapter_page_locator_expiry.sql?raw'),
     import('@app/db/migrations/0015_library_views.sql?raw'),
     import('@app/db/migrations/0016_release_events.sql?raw'),
+    import('@app/db/migrations/0017_theme_appearance_pet.sql?raw'),
+    import('@app/db/migrations/0018_theme_status_style.sql?raw'),
     import('@app/db/migrations/meta/_journal.json'),
   ]);
 
@@ -209,6 +219,16 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
         tag: '0016_release_events',
         sql: releaseEventsMigrationSql,
         hash: RELEASE_EVENTS_MIGRATION_HASH,
+      },
+      {
+        tag: '0017_theme_appearance_pet',
+        sql: themeAppearancePetMigrationSql,
+        hash: THEME_APPEARANCE_PET_MIGRATION_HASH,
+      },
+      {
+        tag: '0018_theme_status_style',
+        sql: themeStatusStyleMigrationSql,
+        hash: THEME_STATUS_STYLE_MIGRATION_HASH,
       },
     ],
   };

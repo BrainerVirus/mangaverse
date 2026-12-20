@@ -126,6 +126,63 @@ describe('MangaDetailPage', () => {
     expect(frame.style.visibility).not.toBe('hidden');
   });
 
+  it('Given a hero, Then the heading leads the DOM and reading order, before the cover and actions', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ chapters: [chapter('c-1', 1, 'map-1')] })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const heading = screen.getByRole('heading', { level: 1, name: 'Kuro no Shoukanshi' });
+    const header = container.querySelector<HTMLElement>('[data-detail-header]')!;
+    // The grid places the title beside the cover, so the DOM can lead with it at every width.
+    expect(header.firstElementChild).toContainElement(heading);
+    for (const later of [
+      container.querySelector('[data-detail-cover]'),
+      container.querySelector('[data-detail-actions]'),
+    ]) {
+      expect(later).not.toBeNull();
+      expect(heading.compareDocumentPosition(later!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+  });
+
+  it('Given a source whose name has not resolved yet, Then its line keeps its height so the title does not drop later', () => {
+    const base = makeDetail();
+    const data = makeDetail({
+      manga: {
+        ...base.manga,
+        status: 'unknown',
+        providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+      },
+      chapters: [chapter('c-1', 1, 'map-1')],
+    });
+    const props = { mangaId: MANGA_ID, data, isLoading: false, isError: false } as const;
+    const { container, rerender } = render(
+      <MangaDetailPage {...props} providerLabels={{}} onOpenChapter={() => {}} />,
+    );
+
+    const reserved = container.querySelector<HTMLElement>('[data-detail-summary] > p');
+    expect(reserved).not.toBeNull();
+    expect(reserved?.textContent).toBe('');
+    expect(reserved?.className).toContain('min-h-lh');
+
+    rerender(
+      <MangaDetailPage
+        {...props}
+        providerLabels={{ mangadex: 'MangaDex' }}
+        onOpenChapter={() => {}}
+      />,
+    );
+    // The same line, now filled in: nothing was inserted above the title.
+    expect(container.querySelector('[data-detail-summary] > p')).toBe(reserved);
+    expect(reserved?.textContent).toBe('MangaDex');
+  });
+
   it('Given a provider id and no status, Then the source name shows and no raw token does', () => {
     const base = makeDetail();
     const data = makeDetail({
@@ -398,6 +455,24 @@ describe('MangaDetailPage', () => {
     await user.click(screen.getByRole('option', { name: 'Completed' }));
 
     expect(onStatusChange).toHaveBeenCalledWith('completed');
+  });
+
+  it('Given a library title on About, Then the status picker is a positioned wrapper inside the page scroller', () => {
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ libraryEntry: { ...inLibrary, status: 'planned' } })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+        onStatusChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    // The Select's hidden textarea anchors to its nearest positioned ancestor. Without one here
+    // it anchors to the shell and extends document scroll once the picker sits below the fold.
+    expect(screen.getByText('Reading status').parentElement).toHaveClass('relative');
   });
 
   it('Given a failing category write, Then the editor stays open and shows user-safe copy', async () => {
@@ -831,6 +906,102 @@ describe('MangaDetailPage', () => {
     expect(screen.queryByRole('region', { name: 'Continue reading' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Start reading' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start reading · Ch. 1' })).toBeNull();
+  });
+
+  it('Given a loaded hero, Then it sits on the canvas with a page-level Back and no summary plate', () => {
+    const onBack = vi.fn<() => void>();
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({
+          manga: {
+            ...makeDetail().manga,
+            alternativeTitles: [{ value: 'Alt One' }, { value: 'Alt Two' }],
+          },
+          chapters: [chapter('c-1', 1, 'map-1')],
+        })}
+        isLoading={false}
+        isError={false}
+        onBack={onBack}
+        onOpenChapter={() => {}}
+      />,
+    );
+    expect(container.querySelector('[data-detail-summary-plate]')).toBeNull();
+    const summary = container.querySelector<HTMLElement>('[data-detail-summary]');
+    expect(summary).not.toBeNull();
+    expect(summary?.className).not.toMatch(/\bbg-(background|card|muted)\b/);
+    const back = screen.getByRole('button', { name: 'Back' });
+    expect(summary).not.toContainElement(back);
+    expect(summary).not.toHaveAttribute('data-detail-summary-plate');
+    // Alternative titles are clamped to two lines with the full text on hover.
+    const alt = screen.getByText('Alt One · Alt Two');
+    expect(alt.className).toContain('line-clamp-2');
+    expect(alt).toHaveAttribute('title', 'Alt One · Alt Two');
+    fireEvent.click(back);
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('Given a title without a cover, Then the cover column keeps the 2:3 placeholder geometry and no glow', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail()}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const cover = container.querySelector('[data-detail-cover]');
+    expect(cover?.querySelector('[data-slot="cover-placeholder"]')).not.toBeNull();
+    expect(container.querySelector('[data-cover-glow]')).toBeNull();
+  });
+
+  it('Given the section tabs, Then they are trackless line tabs with one stuck-only glass surface', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ chapters: [chapter('c-1', 1, 'map-1')] })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const tablist = screen.getByRole('tablist', { name: 'Manga details' });
+    expect(tablist.className).toContain('border-b');
+    expect(tablist.className).toContain('bg-transparent');
+    const bar = container.querySelector('[data-detail-tabs-bar]');
+    expect(bar).not.toHaveAttribute('data-stuck');
+    expect(container.querySelector('[data-detail-tabs-sentinel]')).not.toBeNull();
+    const surface = container.querySelector('[data-detail-stuck-surface]');
+    expect(surface?.className).toContain('opacity-0');
+    expect(surface?.className).toContain('motion-reduce:transition-none');
+    expect(surface?.querySelectorAll('[data-glass-tier]')).toHaveLength(1);
+  });
+
+  it('Given chapters, Then the toolbar has no repeated heading and one non-wrapping row of matched controls', () => {
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({
+          chapters: [chapter('c-1', 1, 'map-1')],
+          manga: {
+            ...makeDetail().manga,
+            providerMappings: [mapping('map-1', 'mangadex', 'remote-1')],
+          },
+        })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+        onDownloadCommand={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('heading', { level: 2, name: 'Chapters' })).toBeNull();
+    const controls = document.querySelector<HTMLElement>('[data-chapter-controls]');
+    expect(controls?.className).toContain('flex-nowrap');
+    const filter = screen.getByRole('radiogroup', { name: 'Filter chapters' });
+    expect(within(filter).getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getByLabelText('Sort chapters')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download chapters' })).toBeInTheDocument();
   });
 });
 

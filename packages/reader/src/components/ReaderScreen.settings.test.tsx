@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, afterEach, beforeEach } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, useState } from 'react';
 import {
@@ -70,6 +70,7 @@ type Change = { readonly patch: Partial<ReaderSettings>; readonly scope: ReaderS
 function buildData(
   global: Partial<ReaderSettings>,
   titleOverrides: ReaderSettingsOverride = {},
+  chapterId = 'chapter-1',
 ): ReaderPageData {
   const globalSettings = { ...getDefaultReaderSettings(), ...global };
   const settings = { ...globalSettings, ...titleOverrides };
@@ -79,9 +80,9 @@ function buildData(
     image: { url: `https://example.com/${index}.jpg` },
   }));
   return {
-    chapter: { id: 'chapter-1', mangaId: 'manga-1', title: 'Chapter 1', pages, pageCount: 5 },
+    chapter: { id: chapterId, mangaId: 'manga-1', title: 'Chapter 1', pages, pageCount: 5 },
     mangaId: 'manga-1' as ReaderPageData['mangaId'],
-    chapterId: 'chapter-1' as ReaderPageData['chapterId'],
+    chapterId: chapterId as ReaderPageData['chapterId'],
     providerId: 'mangadex',
     initialPageIndex: 0,
     settings,
@@ -122,6 +123,37 @@ function Harness({
   );
 }
 
+/** Plays the route's part while a chapter switch replaces the open chapter. */
+function ChapterHarness() {
+  const [data, setData] = useState<ReaderPageData>(() => buildData({ readingMode: 'rtl' }));
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          setData((current) =>
+            current.chapter.id === 'chapter-1'
+              ? buildData({ readingMode: 'rtl' }, {}, 'chapter-2')
+              : buildData({ readingMode: 'rtl' }),
+          )
+        }
+      >
+        Toggle chapter
+      </button>
+      <ReaderScreen
+        data={data}
+        isLoading={false}
+        isError={false}
+        chromeVisible
+        onToggleChrome={() => {}}
+        onChangeSettings={(patch, scope) =>
+          setData((current) => applyReaderSettingsChange(current, patch, scope))
+        }
+      />
+    </>
+  );
+}
+
 function renderReader(initial: ReaderPageData): {
   root: Root;
   container: HTMLElement;
@@ -137,9 +169,11 @@ function renderReader(initial: ReaderPageData): {
   return { root, container, changes, resets };
 }
 
-/** A labelled choice group: a fieldset named by its legend. */
+/** A labelled choice group: a toggle group, a radio group, or a fieldset named by its legend. */
 function group(container: ParentNode, label: string): HTMLElement {
-  const element = [...container.querySelectorAll('[role="group"], fieldset')].find((candidate) => {
+  const element = [
+    ...container.querySelectorAll('[role="group"], [role="radiogroup"], fieldset'),
+  ].find((candidate) => {
     if (candidate.getAttribute('aria-label') === label) return true;
     const labelledBy = candidate.getAttribute('aria-labelledby');
     if (
@@ -154,13 +188,30 @@ function group(container: ParentNode, label: string): HTMLElement {
   return element;
 }
 
+/** A button or radio by its name: its text, its `aria-label`, or the label that wraps it. */
 function buttonNamed(scope: ParentNode, name: string): HTMLButtonElement {
   const button = [...scope.querySelectorAll('button')].find(
     (element) =>
-      element.textContent?.trim() === name || element.getAttribute('aria-label') === name,
+      element.textContent?.trim() === name ||
+      element.getAttribute('aria-label') === name ||
+      (element.getAttribute('role') === 'radio' &&
+        element.closest('label')?.textContent?.trim() === name),
   );
   if (!(button instanceof HTMLButtonElement)) throw new Error(`Missing button: ${name}`);
   return button;
+}
+
+/** Whether a toggle (`aria-pressed`) or a radio (`aria-checked`) is on. */
+function isOn(element: HTMLElement): boolean {
+  return (
+    element.getAttribute('aria-pressed') === 'true' ||
+    element.getAttribute('aria-checked') === 'true'
+  );
+}
+
+/** The reader chrome toolbar (the sheet also offers a "Strip" choice). */
+function chrome(): HTMLElement {
+  return document.querySelector<HTMLElement>('[role="toolbar"]')!;
 }
 
 function click(element: HTMLElement) {
@@ -199,10 +250,10 @@ function chromeMode(): string | undefined {
   const button = document.querySelector<HTMLElement>(
     '[data-testid="reader-mode-switcher"] button[aria-pressed="true"]',
   );
-  const label = button?.textContent?.trim();
+  const label = button?.getAttribute('aria-label');
   if (label === 'Single') return 'single';
   if (label === 'Double') return 'double';
-  if (label === 'Scroll') return 'scroll';
+  if (label === 'Strip') return 'scroll';
   return undefined;
 }
 
@@ -215,7 +266,7 @@ describe('ReaderScreen settings', () => {
     it('Given RTL paged reading, When the chrome goes to the strip and back to single, Then RTL returns and the transition is announced', () => {
       const { root, container, changes } = renderReader(buildData({ readingMode: 'rtl' }));
 
-      click(buttonNamed(document, 'Scroll'));
+      click(buttonNamed(chrome(), 'Strip'));
       expect(chromeMode()).toBe('scroll');
       click(buttonNamed(document, 'Single'));
 
@@ -227,13 +278,13 @@ describe('ReaderScreen settings', () => {
       act(() => root.unmount());
     });
 
-    it('Given RTL paged reading, When the sheet picks the strip and then a page layout, Then RTL returns', () => {
+    it('Given RTL paged reading, When the sheet picks the strip and the view toggle then a page layout, Then RTL returns', () => {
       const { root, changes } = renderReader(buildData({ readingMode: 'rtl' }));
 
       click(buttonNamed(document, 'Settings'));
-      const dialog = document.querySelector('[role="dialog"]')!;
       click(buttonNamed(group(document, 'Reading mode'), 'Strip'));
-      click(buttonNamed(group(dialog, 'Page layout'), 'Double page'));
+      click(buttonNamed(document, 'Done'));
+      click(buttonNamed(chrome(), 'Double'));
 
       expect(changes.at(-1)?.patch).toEqual({ pageLayout: 'double', readingMode: 'rtl' });
       act(() => root.unmount());
@@ -261,7 +312,7 @@ describe('ReaderScreen settings', () => {
       act(() => root.unmount());
     });
 
-    it('Given a strip, When Auto layout is chosen, Then the strip stays and no direction is written', () => {
+    it('Given a strip, When the disabled Layout is clicked in the sheet, Then the strip stays and nothing is written', () => {
       const { root, changes } = renderReader(
         buildData({ readingMode: 'rtl', pageLayout: 'single' }, { readingMode: 'vertical' }),
       );
@@ -270,7 +321,8 @@ describe('ReaderScreen settings', () => {
       const dialog = document.querySelector('[role="dialog"]')!;
       click(buttonNamed(group(dialog, 'Page layout'), 'Auto'));
 
-      expect(changes.at(-1)?.patch).toEqual({ pageLayout: 'auto' });
+      expect(changes).toEqual([]);
+      expect(chromeMode()).toBe('scroll');
       act(() => root.unmount());
     });
 
@@ -320,8 +372,8 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       const scope = group(document, 'Applies to');
-      expect(buttonNamed(scope, 'This title').getAttribute('aria-pressed')).toBe('true');
-      expect(buttonNamed(scope, 'All titles').getAttribute('aria-pressed')).toBe('false');
+      expect(isOn(buttonNamed(scope, 'This title'))).toBe(true);
+      expect(isOn(buttonNamed(scope, 'All titles'))).toBe(false);
       click(buttonNamed(group(document, 'Page fit'), 'Fit width'));
 
       expect(changes.at(-1)).toEqual({ patch: { fitMode: 'width' }, scope: 'title' });
@@ -333,7 +385,7 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       const leftToRight = buttonNamed(group(document, 'Reading mode'), 'Left to right');
-      expect(leftToRight.getAttribute('aria-pressed')).toBe('true');
+      expect(isOn(leftToRight)).toBe(true);
       click(leftToRight);
 
       expect(changes).toEqual([]);
@@ -345,30 +397,28 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
-      expect(document.body.textContent).toContain('Changes update your defaults for every title.');
+      expect(document.body.textContent).toContain('Changes your defaults for every title.');
       click(buttonNamed(group(document, 'Reading mode'), 'Right to left'));
       expect(changes.at(-1)).toEqual({ patch: { readingMode: 'rtl' }, scope: 'global' });
 
       click(buttonNamed(document, 'Close'));
       click(buttonNamed(document, 'Settings'));
 
-      expect(
-        buttonNamed(group(document, 'Applies to'), 'This title').getAttribute('aria-pressed'),
-      ).toBe('true');
+      expect(isOn(buttonNamed(group(document, 'Applies to'), 'This title'))).toBe(true);
       click(buttonNamed(group(document, 'Page fit'), 'Fit height'));
       expect(changes.at(-1)).toEqual({ patch: { fitMode: 'height' }, scope: 'title' });
       act(() => root.unmount());
     });
 
-    it('Given the default scope, When the strip gap and background change, Then both apply to this title', () => {
-      const { root, changes } = renderReader(buildData({}));
+    it('Given the default scope in the strip, When the strip gap and background change, Then both apply to this title', () => {
+      const { root, changes } = renderReader(buildData({ readingMode: 'vertical' }));
 
       click(buttonNamed(document, 'Settings'));
       const gap = inputLabelled(document, 'Strip gap');
       expect(gap.getAttribute('max')).toBe('64');
       expect(gap.getAttribute('aria-valuetext')).toBe('0px');
       stepSlider(gap, 'PageUp');
-      typeInto(inputLabelled(document, 'Background color'), '#223344');
+      typeInto(inputLabelled(document, 'Custom'), '#223344');
 
       expect(changes.slice(-2)).toEqual([
         { patch: { verticalGapPx: 10 }, scope: 'title' },
@@ -378,18 +428,49 @@ describe('ReaderScreen settings', () => {
       act(() => root.unmount());
     });
 
-    it('Given All titles, When the strip gap and background change, Then both are written globally', () => {
-      const { root, changes } = renderReader(buildData({}));
+    it('Given All titles in the strip, When the strip gap and a background swatch change, Then both are written globally', () => {
+      const { root, changes } = renderReader(buildData({ readingMode: 'vertical' }));
 
       click(buttonNamed(document, 'Settings'));
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
       stepSlider(inputLabelled(document, 'Strip gap'), 'End');
-      typeInto(inputLabelled(document, 'Background color'), '#ffffff');
+      const white = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
+        (input) => input.closest('label')?.textContent === 'White',
+      )!;
+      click(white);
 
       expect(changes.slice(-2)).toEqual([
         { patch: { verticalGapPx: 64 }, scope: 'global' },
         { patch: { backgroundColor: '#ffffff' }, scope: 'global' },
       ]);
+      act(() => root.unmount());
+    });
+
+    it('Given paged reading, When the quick panel opens, Then the strip gap is not offered and Layout is enabled', () => {
+      const { root } = renderReader(buildData({ readingMode: 'rtl' }));
+
+      click(buttonNamed(document, 'Settings'));
+      const dialog = document.querySelector('[role="dialog"]')!;
+      expect(dialog.textContent).not.toContain('Strip gap');
+      expect(group(dialog, 'Page layout').hasAttribute('aria-disabled')).toBe(false);
+      expect(dialog.textContent).not.toContain('Layout applies to paged reading.');
+      act(() => root.unmount());
+    });
+
+    it('Given the strip, When the quick panel opens, Then Layout is disabled with its reason', () => {
+      const { root } = renderReader(buildData({ readingMode: 'vertical' }));
+
+      click(buttonNamed(document, 'Settings'));
+      const dialog = document.querySelector('[role="dialog"]')!;
+      const layout = group(dialog, 'Page layout');
+      expect(
+        [...layout.querySelectorAll('button')].every(
+          (button) => button.disabled || button.hasAttribute('data-disabled'),
+        ),
+      ).toBe(true);
+      expect(dialog.textContent).toContain(
+        'Layout applies to paged reading. The strip shows one page after another.',
+      );
       act(() => root.unmount());
     });
 
@@ -400,26 +481,28 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       const dialog = document.querySelector('[role="dialog"]')!;
+      // The scope comes first and governs every section after it.
       expect(
-        [...dialog.querySelectorAll('[role="group"]:not([data-slot="slider"])')].map((element) => {
-          const labelledBy = element.getAttribute('aria-labelledby');
-          return labelledBy === null
-            ? element.getAttribute('aria-label')
-            : document.getElementById(labelledBy)?.textContent;
-        }),
-      ).toEqual(['Reading mode', 'Page layout', 'Page fit', 'Applies to']);
+        [...dialog.querySelectorAll('[role="radiogroup"]')].map((element) =>
+          element.getAttribute('aria-label'),
+        ),
+      ).toEqual(['Applies to', 'Reading mode', 'Page layout', 'Page fit', 'Background color']);
+      expect([...dialog.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual([
+        'Reading',
+        'Page fit',
+        'Background color',
+        'Keyboard',
+      ]);
       expect(group(dialog, 'Page layout').parentElement?.textContent).toContain(
         'Current choice: Smart spread',
       );
       expect(
-        [...group(dialog, 'Page layout').querySelectorAll('button')].map((el) => el.textContent),
-      ).toEqual(['Auto', 'Single page', 'Double page']);
-      expect(
-        buttonNamed(group(document, 'Reading mode'), 'Auto').getAttribute('aria-pressed'),
-      ).toBe('true');
-      expect(buttonNamed(group(document, 'Page fit'), 'Auto').getAttribute('aria-pressed')).toBe(
-        'true',
-      );
+        [...group(dialog, 'Page layout').querySelectorAll('[role="radio"]')].map(
+          (el) => el.textContent,
+        ),
+      ).toEqual(['Auto', 'Single', 'Double']);
+      expect(isOn(buttonNamed(group(document, 'Reading mode'), 'Auto'))).toBe(true);
+      expect(isOn(buttonNamed(group(document, 'Page fit'), 'Auto'))).toBe(true);
       expect(dialog.querySelector('a')?.getAttribute('href')).toBe(
         '/settings/reader?title=manga-1',
       );
@@ -433,24 +516,17 @@ describe('ReaderScreen settings', () => {
       );
 
       click(buttonNamed(document, 'Settings'));
-      expect(
-        buttonNamed(group(document, 'Page fit'), 'Original size').getAttribute('aria-pressed'),
-      ).toBe('true');
+      expect(isOn(buttonNamed(group(document, 'Page fit'), 'Original size'))).toBe(true);
       click(buttonNamed(document, 'Reset title settings'));
 
       expect(resets).toEqual(['title']);
-      expect(
-        buttonNamed(group(document, 'Page fit'), 'Fit screen').getAttribute('aria-pressed'),
-      ).toBe('true');
-      expect(inputLabelled(document, 'Strip gap').getAttribute('aria-valuetext')).toBe('0px');
+      expect(isOn(buttonNamed(group(document, 'Page fit'), 'Fit screen'))).toBe(true);
       expect(document.querySelector('[data-testid="reader-status"]')?.textContent).toBe(
         'This title now uses your default settings.',
       );
       // The defaults row was never written and still shows its own value.
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
-      expect(
-        buttonNamed(group(document, 'Page fit'), 'Fit screen').getAttribute('aria-pressed'),
-      ).toBe('true');
+      expect(isOn(buttonNamed(group(document, 'Page fit'), 'Fit screen'))).toBe(true);
       expect(resets).toEqual(['title']);
       expect(changes).toEqual([]);
       act(() => root.unmount());
@@ -470,7 +546,7 @@ describe('ReaderScreen settings', () => {
         ),
       ).toEqual([]);
       expect(dialog.textContent).toContain(
-        'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.',
+        'Changes your defaults for every title. Title overrides still win.',
       );
       expect(dialog.querySelector('a')?.textContent).toBe('More settings');
       act(() => root.unmount());
@@ -481,9 +557,82 @@ describe('ReaderScreen settings', () => {
 
       click(buttonNamed(document, 'Settings'));
       const fit = group(document, 'Page fit');
-      expect(buttonNamed(fit, 'Original size').getAttribute('aria-pressed')).toBe('true');
+      expect(isOn(buttonNamed(fit, 'Original size'))).toBe(true);
       click(buttonNamed(group(document, 'Applies to'), 'All titles'));
-      expect(buttonNamed(fit, 'Fit screen').getAttribute('aria-pressed')).toBe('true');
+      expect(isOn(buttonNamed(fit, 'Fit screen'))).toBe(true);
+      act(() => root.unmount());
+    });
+  });
+
+  describe('transient status', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('Given a layout status, When the timeout elapses, Then the pill disappears and the live region stays', () => {
+      vi.useFakeTimers();
+      const { root, container } = renderReader(buildData({ readingMode: 'rtl' }));
+
+      click(buttonNamed(chrome(), 'Strip'));
+      click(buttonNamed(document, 'Single'));
+      const live = container.querySelector<HTMLElement>('[data-testid="reader-status"]');
+      expect(live?.getAttribute('aria-live')).toBe('polite');
+      expect(live?.textContent).toContain('right to left');
+      expect(live?.querySelector('[data-testid="reader-status-pill"]')).not.toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(4_000);
+      });
+      expect(live?.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+      expect(live?.textContent).toBe('');
+      expect(container.querySelector('[data-testid="reader-status"]')).toBe(live);
+      act(() => root.unmount());
+    });
+
+    it('Given a status is showing, When the same status arrives again, Then the timer restarts and the pill remounts', () => {
+      vi.useFakeTimers();
+      const { root, container } = renderReader(buildData({ readingMode: 'rtl' }));
+
+      click(buttonNamed(chrome(), 'Strip'));
+      click(buttonNamed(document, 'Single'));
+      const firstPill = container.querySelector('[data-testid="reader-status-pill"]');
+      expect(firstPill).not.toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(3_000);
+      });
+      click(buttonNamed(chrome(), 'Strip'));
+      click(buttonNamed(document, 'Single'));
+      const secondPill = container.querySelector('[data-testid="reader-status-pill"]');
+      expect(secondPill).not.toBeNull();
+      expect(secondPill).not.toBe(firstPill);
+
+      act(() => {
+        vi.advanceTimersByTime(3_999);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).not.toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+      act(() => root.unmount());
+    });
+
+    it('Given a layout status, When the chapter changes, Then the status clears', () => {
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      const root = createRoot(container);
+      act(() => root.render(<ChapterHarness />));
+
+      click(buttonNamed(chrome(), 'Strip'));
+      click(buttonNamed(document, 'Single'));
+      expect(container.querySelector('[data-testid="reader-status"]')?.textContent).toContain(
+        'right to left',
+      );
+
+      click(buttonNamed(document, 'Toggle chapter'));
+      expect(container.querySelector('[data-testid="reader-status-pill"]')).toBeNull();
+      expect(container.querySelector('[data-testid="reader-status"]')?.textContent).toBe('');
       act(() => root.unmount());
     });
   });

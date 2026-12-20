@@ -123,6 +123,28 @@ describe('ReaderSettingsPage', () => {
     expect(onInteractionEnd).toHaveBeenCalledOnce();
   });
 
+  it('Given the background color picker, When the colour changes and the field blurs, Then it updates the draft and commits once', () => {
+    const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
+    const onInteractionEnd = vi.fn<() => void>();
+    render(
+      <ReaderSettingsPage
+        settings={getDefaultReaderSettings()}
+        isLoading={false}
+        isError={false}
+        onChange={onChange}
+        onInteractionEnd={onInteractionEnd}
+      />,
+    );
+    const color = screen.getByLabelText('Background color');
+    expect(color).toHaveAttribute('type', 'color');
+    expect(color).toHaveValue('#000000');
+    fireEvent.change(color, { target: { value: '#2a2a2c' } });
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ backgroundColor: '#2a2a2c' });
+    expect(onInteractionEnd).not.toHaveBeenCalled();
+    fireEvent.blur(color);
+    expect(onInteractionEnd).toHaveBeenCalledOnce();
+  });
+
   it('Given the strip gap, When the focused slider steps, Then it updates and commits only that setting', () => {
     const onChange = vi.fn<(patch: Partial<ReaderSettings>) => void>();
     const onInteractionEnd = vi.fn<() => void>();

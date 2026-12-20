@@ -34,6 +34,80 @@
     format("woff2-variations");
 }
 
+/* Display faces (DESIGN.md §4): declare each theme's latin @font-face in the base stylesheet, so
+   the preload `theme-boot.js` starts for the saved theme can back the first paint. The browser
+   still downloads a family only when the active theme actually paints with it; display-fonts.ts
+   requests that face by name rather than importing a full fontsource subset CSS chunk. */
+@font-face {
+  font-family: "Dela Gothic One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Shippori Mincho";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("@fontsource/shippori-mincho/files/shippori-mincho-latin-600-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Cormorant Garamond Variable";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2")
+    format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Anton";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/anton/files/anton-latin-400-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Zen Maru Gothic";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-700-normal.woff2")
+    format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Chakra Petch";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -75,6 +149,7 @@
   --color-stage-selected: var(--stage-selected);
   --color-stage-selected-foreground: var(--stage-selected-foreground);
   --color-stage-ink: var(--stage-ink);
+  --color-stage-tile: var(--stage-tile);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
@@ -101,6 +176,13 @@
   --radius-btn: 0.875rem;
   --radius-badge: 9999px;
   --radius-glass: 1.5rem;
+  /* DESIGN.md §7.6 — the reader stage is theme-independent, so its radii are fixed: the inset side
+     sheet, the phone sheet's rounded top and the chrome plates. */
+  --radius-stage-sheet: 1.25rem;
+  --radius-stage-sheet-top: 1.375rem;
+  --radius-stage-plate: 1.5rem;
+  --radius-stage-tile: 0.75rem;
+  --radius-stage-key: 0.4375rem;
   /* The small control radius: a 20px checkbox on a 14px `--radius-control` reads as a circle
      (a radio). Derived from the theme's control radius and capped at 6px, so square themes keep
      their own corner (Sumi & Tone 4px) and every other theme gets a 6px box. */
@@ -127,6 +209,9 @@
   --transition-duration-press: 60ms;
   --transition-duration-micro: 90ms;
   --transition-duration-quick: 140ms;
+  /* Popup presence (owner control performance): ~120ms open, ~80ms exit, opacity+transform only. */
+  --transition-duration-popup-in: 120ms;
+  --transition-duration-popup-out: 80ms;
   --transition-duration-standard: 220ms;
   --transition-duration-expressive: 360ms;
   --transition-duration-cinematic: 520ms;
@@ -137,6 +222,11 @@
   --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
+/* A loading Discover card pulses on opacity only, a little quieter than the 2s default. */
+[data-manga-card-skeleton] .animate-pulse {
+  animation-duration: 1.6s;
+}
+
 /* UX W2.2: cover columns are named roles, measured from their content container. The same
    thresholds control tracks and placeholder cells, so pending and loaded states cannot disagree.
    Phone tracks use 148px covers; tablet/desktop tracks use 168px covers (DESIGN.md §6). The two
@@ -144,6 +234,7 @@
    phone step's shown cells can never leak into a tablet container: each step also re-hides the
    cells past its own count, keeping CSS identical to `getCoverGridColumnCount` at every width. */
 @layer utilities {
+  .cover-grid-browse-clamp > :nth-child(n + 3),
   .cover-grid-browse-skeleton > :nth-child(n + 3),
   .cover-grid-related-skeleton > :nth-child(n + 3),
   .cover-grid-browse-row > :nth-child(n + 2) {
@@ -160,11 +251,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-related-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-row > :nth-child(n + 2):nth-child(-n + 2) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5),
       .cover-grid-browse-skeleton > :nth-child(n + 5),
       .cover-grid-related-skeleton > :nth-child(n + 5),
       .cover-grid-browse-row > :nth-child(n + 3) {
@@ -176,11 +269,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-related-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-row > :nth-child(n + 3):nth-child(-n + 3) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7),
       .cover-grid-browse-skeleton > :nth-child(n + 7),
       .cover-grid-related-skeleton > :nth-child(n + 7),
       .cover-grid-browse-row > :nth-child(n + 4) {
@@ -192,11 +287,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-related-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-row > :nth-child(n + 4):nth-child(-n + 4) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9),
       .cover-grid-browse-skeleton > :nth-child(n + 9),
       .cover-grid-related-skeleton > :nth-child(n + 9),
       .cover-grid-browse-row > :nth-child(n + 5) {
@@ -208,11 +305,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-related-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-row > :nth-child(n + 5):nth-child(-n + 5) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11),
       .cover-grid-browse-skeleton > :nth-child(n + 11),
       .cover-grid-related-skeleton > :nth-child(n + 11),
       .cover-grid-browse-row > :nth-child(n + 6) {
@@ -224,11 +323,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(6, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-related-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-row > :nth-child(n + 6):nth-child(-n + 6) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13),
       .cover-grid-browse-skeleton > :nth-child(n + 13),
       .cover-grid-related-skeleton > :nth-child(n + 13),
       .cover-grid-browse-row > :nth-child(n + 7) {
@@ -239,10 +340,12 @@
       .cover-grid-browse {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15),
       .cover-grid-browse-skeleton > :nth-child(n + 15),
       .cover-grid-browse-row > :nth-child(n + 8) {
         display: none;
@@ -252,6 +355,7 @@
       .cover-grid-browse {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-row > :nth-child(8) {
         display: block;
@@ -267,6 +371,7 @@
     .cover-grid-related {
       grid-template-columns: repeat(1, minmax(0, 1fr));
     }
+    .cover-grid-browse-clamp > :nth-child(n + 3),
     .cover-grid-browse-skeleton > :nth-child(n + 3),
     .cover-grid-related-skeleton > :nth-child(n + 3),
     .cover-grid-browse-row > :nth-child(n + 2) {
@@ -277,11 +382,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-related-skeleton > :nth-child(n + 3):nth-child(-n + 4),
       .cover-grid-browse-row > :nth-child(n + 2):nth-child(-n + 2) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5),
       .cover-grid-browse-skeleton > :nth-child(n + 5),
       .cover-grid-related-skeleton > :nth-child(n + 5),
       .cover-grid-browse-row > :nth-child(n + 3) {
@@ -293,11 +400,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-related-skeleton > :nth-child(n + 5):nth-child(-n + 6),
       .cover-grid-browse-row > :nth-child(n + 3):nth-child(-n + 3) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7),
       .cover-grid-browse-skeleton > :nth-child(n + 7),
       .cover-grid-related-skeleton > :nth-child(n + 7),
       .cover-grid-browse-row > :nth-child(n + 4) {
@@ -309,11 +418,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-related-skeleton > :nth-child(n + 7):nth-child(-n + 8),
       .cover-grid-browse-row > :nth-child(n + 4):nth-child(-n + 4) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9),
       .cover-grid-browse-skeleton > :nth-child(n + 9),
       .cover-grid-related-skeleton > :nth-child(n + 9),
       .cover-grid-browse-row > :nth-child(n + 5) {
@@ -325,11 +436,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(5, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-related-skeleton > :nth-child(n + 9):nth-child(-n + 10),
       .cover-grid-browse-row > :nth-child(n + 5):nth-child(-n + 5) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11),
       .cover-grid-browse-skeleton > :nth-child(n + 11),
       .cover-grid-related-skeleton > :nth-child(n + 11),
       .cover-grid-browse-row > :nth-child(n + 6) {
@@ -341,11 +454,13 @@
       .cover-grid-related {
         grid-template-columns: repeat(6, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-related-skeleton > :nth-child(n + 11):nth-child(-n + 12),
       .cover-grid-browse-row > :nth-child(n + 6):nth-child(-n + 6) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13),
       .cover-grid-browse-skeleton > :nth-child(n + 13),
       .cover-grid-related-skeleton > :nth-child(n + 13),
       .cover-grid-browse-row > :nth-child(n + 7) {
@@ -356,10 +471,12 @@
       .cover-grid-browse {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15),
       .cover-grid-browse-skeleton > :nth-child(n + 15),
       .cover-grid-browse-row > :nth-child(n + 8) {
         display: none;
@@ -369,6 +486,7 @@
       .cover-grid-browse {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
+      .cover-grid-browse-clamp > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-row > :nth-child(8) {
         display: block;
@@ -394,8 +512,22 @@
   }
 }
 
+/* Neon Yatai: soft primary glow on the wordmark and display headings in dark mode only. */
+:root.dark[data-display-glow="on"] :is(.type-display-xl, .type-display-lg, .type-wordmark) {
+  text-shadow: 0 0 22px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
 :root,
 .light {
+  /* Redesign foundation — display typography defaults (Inter fallback before the theme layer
+     paints its own tokens). Body/UI text stays on --font-family-sans (Inter). */
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display-weight: 600;
+  --font-display-tracking: -0.02em;
+  --font-wordmark-tracking: -0.02em;
+  --font-wordmark-case: none;
+  --font-display-scale: 1;
+  --font-eyebrow: var(--font-family-sans);
   /* DESIGN.md §3 — the first paint is the default theme, Hanko Pop (`hanko-pop`); the theme
      layer repaints every role below and the geometry/material set on the root after hydration. */
   --background: #fff6e5;
@@ -437,6 +569,11 @@
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #121010;
   --edge-width: 3px;
+  /* DESIGN.md "Scroll edges" — the scroll-edge cast shadow (Option A): neutral black in both
+     modes so no page background is ever painted over content. The darker mode carries a
+     stronger cast (20% light / 40% dark). */
+  --scroll-fade-top-color: rgb(0 0 0 / 0.2);
+  --scroll-fade-bottom-color: rgb(0 0 0 / 0.2);
 
   /* DESIGN.md §2.1 — the app glass tiers (the stage tier is below and never themed). Hanko Pop
      is a flat theme, so its glass is an opaque surface; a frosted theme paints its own tint. */
@@ -499,12 +636,33 @@
   --glass-depth-shade-stage: rgb(0 0 0 / 0.5);
   --glass-depth-caustic-stage: rgb(126 146 255 / 0.05);
   --stage-foreground: #ffffff;
+  --stage-sheet: rgb(16 16 18 / 0.94);
+  --stage-sheet-opaque: rgb(16 16 18 / 1);
+  --stage-tile: rgb(255 255 255 / 0.07);
   --stage-muted-foreground: rgb(255 255 255 / 0.7);
   --stage-selected: #ffffff;
   --stage-selected-foreground: #000000;
   /* Ink drawn on the reading stage itself (the page-placeholder sketch). The stage colour is the
      reader's own setting, so the stage marks itself light or dark and the ink follows. */
   --stage-ink: var(--stage-foreground);
+  /* The landing cover strip's illustrated covers (DESIGN.md §7.5). Cover art is its own world,
+     like the reading stage, so each cover keeps a fixed ink, accent and title colour that stay
+     legible in every theme; the blade stripe and the burst take the theme's own accent, and
+     the theme's cover texture lays its halftone over all five. */
+  --art-blade-ink: #1f1b2e;
+  --art-blade-paper: #f6efe2;
+  --art-moon-ink: #2c3d5a;
+  --art-moon-glow: #f4d78a;
+  --art-moon-paper: #fff6df;
+  --art-burst-ink: #3a1530;
+  --art-burst-paper: #ffd3e2;
+  --art-burst-ray: #ff6fa0;
+  --art-wave-ink: #0f3b4c;
+  --art-wave-glow: #7fd3d8;
+  --art-wave-paper: #effcfb;
+  --art-sun-ink: #3b2a1e;
+  --art-sun-glow: #ff9b3d;
+  --art-sun-paper: #fff1df;
 }
 
 [data-stage-tone="light"] {
@@ -633,6 +791,13 @@
 }
 
 .dark {
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display-weight: 600;
+  --font-display-tracking: -0.02em;
+  --font-wordmark-tracking: -0.02em;
+  --font-wordmark-case: none;
+  --font-display-scale: 1;
+  --font-eyebrow: var(--font-family-sans);
   --background: #16110e;
   --foreground: #fff3e0;
   --muted: #2d251f;
@@ -670,6 +835,8 @@
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #a39886;
   --edge-width: 3px;
+  --scroll-fade-top-color: rgb(0 0 0 / 0.4);
+  --scroll-fade-bottom-color: rgb(0 0 0 / 0.4);
 
   --glass-thin: rgb(33 26 22 / 1);
   --glass-regular: rgb(33 26 22 / 1);
@@ -791,7 +958,8 @@
     --title-bar-height: 32px;
   }
 
-  [data-app-shell] {
+  [data-app-shell],
+  [data-onboarding-shell] {
     height: 100vh;
     height: 100svh;
     padding-block-start: calc(env(safe-area-inset-top) + var(--title-bar-height));
@@ -931,31 +1099,89 @@
 }
 
 @utility type-display-xl {
-  font-size: clamp(34px, calc(3vw + 16px), 48px);
-  font-weight: 600;
-  letter-spacing: -0.022em;
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: calc(clamp(34px, calc(3vw + 16px), 48px) * var(--font-display-scale, 1));
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.022em);
   line-height: 1.05;
 }
 
 @utility type-display-lg {
-  font-size: clamp(28px, calc(2vw + 14px), 36px);
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: calc(clamp(28px, calc(2vw + 14px), 36px) * var(--font-display-scale, 1));
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.02em);
   line-height: 1.1;
 }
 
 @utility type-title {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
   font-size: 24px;
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.015em);
+  line-height: 1.2;
+}
+
+/* §7.6 — the stage sheet's control text: tile and row labels (13/600) and section headings
+   (12/700, spaced caps). Inter, whatever the theme. */
+@utility type-stage-label {
+  font-family: var(--font-family-sans);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@utility type-stage-heading {
+  font-family: var(--font-family-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* §7.6 — stage sheets and dialogs keep Inter on the theme-independent stage. */
+@utility type-stage-title {
+  font-family: var(--font-family-sans);
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.015em;
   line-height: 1.2;
 }
 
-@utility type-heading {
-  font-size: 18px;
+/* §7.6 — the chrome's 15/600 series title and a stage failure's title. */
+@utility type-stage-chrome-title {
+  font-family: var(--font-family-sans);
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+@utility type-heading {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: 18px;
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.01em);
   line-height: 1.3;
+}
+
+/* Wordmark face/case tokens (owner decision: display faces for wordmark + headings). */
+@utility type-wordmark {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-wordmark-tracking, -0.02em);
+  text-transform: var(--font-wordmark-case, none);
+  line-height: 1.05;
+}
+
+/* 11px eyebrows stay Inter except Mecha Draft's JetBrains Mono. */
+@utility type-eyebrow {
+  font-family: var(--font-eyebrow, var(--font-family-sans));
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
 @utility type-body {
@@ -977,6 +1203,13 @@
   font-weight: 500;
   letter-spacing: -0.006em;
   line-height: 1;
+}
+
+/* `type-stage-label` is declared before `type-label`, while SegmentedControl stage items
+   carry both classes; keep the stage tile label's 13/600 (DESIGN.md §7.5). */
+.type-stage-label {
+  font-size: 13px;
+  font-weight: 600;
 }
 
 @utility type-meta {
@@ -1017,6 +1250,22 @@
   background-size: var(--texture-cover-size);
 }
 
+/* §7.6 — a stage popup (tooltip, dialog): a 1px white/10 hairline and one fixed shadow, never the
+   theme's edge or elevation. */
+@utility stage-popup {
+  border: 1px solid rgb(255 255 255 / 0.1);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.4);
+}
+
+/* §7.6 — the reader sheet's own stage fill: nearly solid, no sheen, never the plates' .78. */
+@utility stage-sheet-fill {
+  --glass-plate: var(--stage-tile);
+  background-color: var(--stage-sheet);
+  background-image: none;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
 @utility edge {
   border-style: solid;
   border-width: var(--edge-width);
@@ -1037,6 +1286,60 @@
 
 @utility theme-preview-border {
   border-color: var(--theme-preview-border);
+}
+
+/* Selection patterns (DESIGN.md §7.4): the Inner Seal tile and the Appearance radio rows.
+   Both draw inside their own box so selecting never changes a control's width or height. */
+@utility theme-option-selected {
+  background-color: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+
+@utility selection-tint {
+  background-color: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+
+@utility option-seal {
+  border: 1.5px solid var(--edge);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.22);
+}
+
+@utility appearance-radio {
+  border: 1.5px solid var(--muted-foreground);
+}
+
+@utility appearance-radio-selected {
+  border-color: var(--edge);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+@utility swatch-fill-light {
+  background-color: var(--swatch-light-bg);
+}
+
+@utility swatch-fill-dark {
+  background-color: var(--swatch-dark-bg);
+}
+
+@utility swatch-bar-light {
+  background-color: var(--swatch-light-fg);
+}
+
+@utility swatch-bar-dark {
+  background-color: var(--swatch-dark-fg);
+}
+
+@utility swatch-pill-light {
+  background-color: var(--swatch-light-primary);
+}
+
+@utility swatch-pill-dark {
+  background-color: var(--swatch-dark-primary);
+}
+
+@utility swatch-split-dark {
+  clip-path: polygon(58% 0, 100% 0, 100% 100%, 42% 100%);
 }
 
 @utility select-popup-max {
@@ -1074,11 +1377,18 @@
   box-shadow: inset 0 0 0 1px var(--ring);
 }
 
+@utility slider-track-stage {
+  background-color: color-mix(in srgb, var(--stage-foreground) 22%, transparent);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+}
+
 /* The command palette sits 12vh below the top edge. A position, not padding:
    the top-layer dialog box must end where the panel does, so a press above
    the panel lands on the scrim and closes it. */
 @utility palette-inset {
   top: 12vh;
+  /* Let the results list shrink on short screens, clear of the home indicator. */
+  max-height: calc(100dvh - 12vh - max(1rem, env(safe-area-inset-bottom)));
 }
 
 @utility keycap-text {
@@ -1421,7 +1731,8 @@
 /* The cover glow shares the wash's resolution: it is off until the profile is full and stays off
    under the low-end profile or reduced transparency. */
 :root:not([data-glass="full"]) [data-cover-glow],
-:is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow] {
+:is([data-glass="cheap"], [data-transparency="solid"]) [data-cover-glow],
+:root[data-theme-cover-glow="off"] [data-cover-glow] {
   display: none;
 }
 
@@ -1491,6 +1802,22 @@
   }
 }
 
+/* §7.6 — the reader sheet's fill goes solid with every opaque resolution, and under reduced
+   motion. Unlayered, like the tier rules above. */
+:is([data-glass="cheap"], [data-transparency="solid"]) .stage-sheet-fill {
+  background-color: var(--stage-sheet-opaque);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-reduced-motion: reduce) {
+  .stage-sheet-fill {
+    background-color: var(--stage-sheet-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
 /* §2.5 — the tone a glass layer resolves to when it cannot blur. `raised` is the explicit
    "one layer up" surface; `reader` is the stage's black plate. */
 [data-glass-tone="raised"] {
@@ -1499,6 +1826,10 @@
 
 [data-glass-tone="reader"] {
   --glass-opaque: rgb(0 0 0 / 0.88);
+}
+
+[data-glass-tone="reader"][data-glass-tier="stage"].rounded-glass {
+  border-radius: var(--radius-stage-plate);
 }
 @utility reader-stage-background {
   background-color: var(--reader-stage-color, var(--reader-background));
@@ -1569,10 +1900,13 @@
 
 /* The page-column form of the same fade. A mask fades everything under it, including sticky
    chrome (the notices pinned to the top of the column, the onboarding footer), so the page
-   column draws the fade as two sticky overlays in the page colour instead: they sit above the
-   content (z-index 1) and below any sticky chrome (z-index 10 and up), and their opacity follows
-   the same scroll position. The overlays are transparent when the column does not overflow.
-   `--scroll-fade-color` is the surface behind the scroller (the page background by default). */
+   column draws the fade as two sticky overlays: they sit above the content (z-index 1) and
+   below any sticky chrome (z-index 10 and up), and their opacity follows the same scroll
+   position. The overlays are transparent when the column does not overflow. Both edges are
+   neutral black cast shadows in both modes (Option A): a 24px fade with a four-stop eased
+   falloff, symmetric top and bottom on every screen class. The page column already reserves
+   the phone bottom bar with `data-app-nav-offset` padding-bottom, so the sticky bottom
+   overlay clamps above the bar without reserving the bar height a second time. */
 @keyframes scroll-fade-overlay-in {
   from {
     opacity: 0;
@@ -1599,7 +1933,7 @@
       display: block;
       position: sticky;
       z-index: 1;
-      height: var(--scroll-fade-size, 2rem);
+      --fade: 1.5rem;
       pointer-events: none;
       opacity: 0;
       animation-timing-function: linear;
@@ -1608,14 +1942,17 @@
     }
     &::before {
       top: 0;
-      margin-bottom: calc(var(--scroll-fade-size, 2rem) * -1);
+      height: var(--fade);
+      margin-bottom: calc(var(--fade) * -1);
       background: linear-gradient(
         to bottom,
-        var(--scroll-fade-color, var(--background)),
-        transparent
+        var(--scroll-fade-top-color) 0,
+        color-mix(in srgb, var(--scroll-fade-top-color) 64%, transparent) 25%,
+        color-mix(in srgb, var(--scroll-fade-top-color) 24%, transparent) 58%,
+        transparent 100%
       );
       animation-name: scroll-fade-overlay-in;
-      animation-range: 0 var(--scroll-fade-size, 2rem);
+      animation-range: 0 var(--fade);
     }
     /* A page whose own bottom chrome is sticky (a footer bar) marks it `data-no-bottom-fade`:
        the route outlet is a stacking context of its own, so chrome inside it cannot be raised
@@ -1625,10 +1962,17 @@
     }
     &::after {
       bottom: 0;
-      margin-top: calc(var(--scroll-fade-size, 2rem) * -1);
-      background: linear-gradient(to top, var(--scroll-fade-color, var(--background)), transparent);
+      height: var(--fade);
+      margin-top: calc(var(--fade) * -1);
+      background: linear-gradient(
+        to top,
+        var(--scroll-fade-bottom-color) 0,
+        color-mix(in srgb, var(--scroll-fade-bottom-color) 64%, transparent) 25%,
+        color-mix(in srgb, var(--scroll-fade-bottom-color) 24%, transparent) 58%,
+        transparent 100%
+      );
       animation-name: scroll-fade-overlay-out;
-      animation-range: calc(100% - var(--scroll-fade-size, 2rem)) 100%;
+      animation-range: calc(100% - var(--fade)) 100%;
     }
   }
 }
@@ -1744,6 +2088,8 @@
     --transition-duration-press: 0ms;
     --transition-duration-micro: 0ms;
     --transition-duration-quick: 0ms;
+    --transition-duration-popup-in: 0ms;
+    --transition-duration-popup-out: 0ms;
     --transition-duration-standard: 0ms;
     --transition-duration-expressive: 0ms;
     --transition-duration-cinematic: 0ms;
@@ -1774,4 +2120,637 @@
 [data-theme-switching] *::after {
   transition-duration: 0s !important;
   transition-delay: 0s !important;
+}
+
+/* ── Theme pets (Sumi & the Theme Pets) ───────────────────────────────────────────────
+   Inline SVG art from ThemePet paints with theme tokens only (ink, paper, primary,
+   on-primary, edge), so every pet repaints in light and dark. Motion concept 1
+   (Peek & Blink) uses transform/opacity only, is static under reduced motion, and
+   pauses when the consumer marks the svg offscreen (`data-paused="true"`). */
+[data-slot="theme-pet"] {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  /* The art is clipped to its viewBox, as in the approved illustration book: decorative burst
+     lines never escape the art box into the eyebrow or heading copy. */
+  overflow: hidden;
+}
+[data-slot="theme-pet"][data-size="280"] {
+  width: 280px;
+}
+[data-slot="theme-pet"][data-size="340"] {
+  width: 340px;
+}
+[data-slot="theme-pet"][data-size="380"] {
+  width: 380px;
+}
+[data-slot="theme-pet"] .f-ink {
+  fill: var(--foreground);
+}
+[data-slot="theme-pet"] .f-paper {
+  fill: var(--surface);
+}
+[data-slot="theme-pet"] .f-acc {
+  fill: var(--primary);
+}
+[data-slot="theme-pet"] .f-onacc {
+  fill: var(--primary-foreground);
+}
+[data-slot="theme-pet"] .s-ink {
+  stroke: var(--foreground);
+}
+[data-slot="theme-pet"] .s-paper {
+  stroke: var(--surface);
+}
+[data-slot="theme-pet"] .s-edge {
+  stroke: var(--edge);
+}
+[data-slot="theme-pet"] .s-onacc {
+  stroke: var(--primary-foreground);
+}
+[data-slot="theme-pet"] .s-acc {
+  stroke: var(--primary);
+}
+[data-slot="theme-pet"] .sfx {
+  font-family: "Arial Black", Impact, Inter, system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+[data-slot="theme-pet"] .il-fig,
+[data-slot="theme-pet"] .il-eye,
+[data-slot="theme-pet"] .il-balloon,
+[data-slot="theme-pet"] .il-drop,
+[data-slot="theme-pet"] .il-panel,
+[data-slot="theme-pet"] .il-stamp,
+[data-slot="theme-pet"] .il-lines {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes pet-bob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes pet-blink {
+  0%,
+  44%,
+  50%,
+  100% {
+    transform: scaleY(1);
+  }
+  47% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes pet-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-drift {
+  0% {
+    transform: translateY(0);
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+@keyframes pet-drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-sweep {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.7) rotate(-14deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pet-squash {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(1.06, 0.9);
+  }
+  60% {
+    transform: scale(0.97, 1.04);
+  }
+}
+/* Animation concepts (Settings → Theme → Status animation) drive the same role hooks on every
+   illustration style. Transform and opacity only. 1 Peek & Blink: the figure bobs, the eyes
+   blink, the balloon pops, the drops drift. 2 Panel Slide: the panels slide in one by one, the
+   burst lines sweep, the balloon and seal pop, the eyes blink once. 3 Stamp Impact: the seal
+   lands, the burst lines flash, the figure squashes, the balloon pops. */
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-fig {
+  animation: pet-bob 3.2s ease-in-out infinite;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-eye {
+  animation: pet-blink 4.6s ease-in-out infinite;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-balloon {
+  animation: pet-pop 0.36s cubic-bezier(0.34, 1.4, 0.64, 1) 0.35s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="peek-blink"] .il-drop {
+  animation: pet-drift 4.8s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 1.3s);
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-panel {
+  animation: pet-drop-in 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-lines {
+  animation: pet-sweep 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-balloon {
+  animation: pet-pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) 0.32s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-stamp {
+  animation: pet-pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) 0.4s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="panel-slide"] .il-eye {
+  animation: pet-blink 1.2s ease-in-out 0.6s 1;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-stamp {
+  animation: pet-stamp 0.46s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-lines {
+  animation: pet-burst 0.4s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-fig {
+  animation: pet-squash 0.42s ease-out 0.5s both;
+}
+[data-slot="theme-pet"][data-motion="play"][data-anim="stamp-impact"] .il-balloon {
+  animation: pet-pop 0.3s cubic-bezier(0.34, 1.4, 0.64, 1) 0.62s both;
+}
+[data-slot="theme-pet"][data-paused="true"] *,
+[data-slot="theme-pet"][data-motion="still"] * {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="theme-pet"] * {
+    animation: none !important;
+  }
+}
+:root[data-motion="reduce"] [data-slot="theme-pet"] * {
+  animation: none !important;
+}
+
+/* Offline & connection (Quiet Indicator + In-context): the chip and the sidebar line fade and
+   rise 8px in 140ms (`--transition-duration-quick`, which resolves to 0ms under reduced motion,
+   so they show and hide instantly). Opacity and transform only; they never move other content. */
+[data-slot="connectivity-chip"],
+[data-slot="connectivity-sidebar"],
+[data-connectivity-note] {
+  animation: connectivity-in var(--transition-duration-quick) var(--ease-settle) both;
+}
+@keyframes connectivity-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+/* Status pages (Sumi & the Theme Pets, owner-approved Option A). One centred column: the
+   theme pet at 280px (phone), 340px (tablet) or 380px (desktop), a code eyebrow, the h1, the
+   reason and the recovery actions. Actions stack full width on phones (44px coarse targets)
+   and sit in a centred row from 600px. A compact page (an empty state inside a page that has
+   its own header) shrinks the art. Theme tokens only; motion lives in the pet, not here. */
+[data-slot="status-page"] {
+  width: 100%;
+  max-width: 40rem;
+  margin-inline: auto;
+  padding: 2rem 1rem 2.5rem;
+}
+[data-slot="status-page"][data-size="compact"] {
+  padding-block: 1rem 1.5rem;
+}
+[data-slot="status-page-art"] {
+  /* Full content width, so the SVG's min(100%, 280/340/380px) resolves against the page column
+     instead of shrinking to the SVG's intrinsic 300px width. */
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  justify-content: center;
+}
+[data-slot="status-page-art"] [data-slot="theme-pet"] {
+  width: min(100%, 280px);
+  margin-inline: auto;
+}
+[data-slot="status-page"] [data-slot="status-page-copy"] > p {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+[data-slot="status-page-actions"] {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+[data-slot="status-page-actions"] > * {
+  width: 100%;
+}
+@media (width >= 37.5rem) {
+  [data-slot="status-page"] {
+    padding-top: 3.5rem;
+  }
+  [data-slot="status-page"][data-size="compact"] {
+    padding-top: 1.5rem;
+  }
+  [data-slot="status-page-art"] [data-slot="theme-pet"] {
+    width: min(100%, 340px);
+  }
+  [data-slot="status-page-actions"] {
+    flex-flow: row wrap;
+    justify-content: center;
+  }
+  [data-slot="status-page-actions"] > * {
+    width: auto;
+  }
+}
+@media (width >= 68.75rem) {
+  [data-slot="status-page"] {
+    padding-top: 4.5rem;
+  }
+  [data-slot="status-page"][data-size="compact"] {
+    padding-top: 1.5rem;
+  }
+  [data-slot="status-page-art"] [data-slot="theme-pet"] {
+    width: min(100%, 380px);
+  }
+}
+
+/* Alternate status styles (error pages only; a compact empty state is always the pet).
+   Broken Koma: text aligns to the start, and from 840px the art takes the left column with the
+   copy and actions in the right. Hanko-kun Seal: a smaller seal, the eyebrow as a primary badge,
+   a larger display heading and the theme's hero texture fading in behind the art. */
+[data-slot="status-page"][data-art-style="broken-koma"] {
+  align-items: flex-start;
+  text-align: start;
+  max-width: 65rem;
+}
+[data-slot="status-page"][data-art-style="broken-koma"] [data-slot="status-page-copy"] {
+  align-items: flex-start;
+}
+[data-slot="status-page"][data-art-style="broken-koma"] [data-slot="status-page-actions"] {
+  justify-content: flex-start;
+}
+[data-slot="status-page"][data-art-style="broken-koma"] [data-slot="status-page-art"] {
+  align-self: center;
+  width: min(100%, 26.25rem);
+}
+[data-slot="status-page"][data-art-style="broken-koma"]
+  [data-slot="status-page-art"]
+  [data-slot="theme-pet"] {
+  width: 100%;
+}
+@media (width >= 52.5rem) {
+  [data-slot="status-page"][data-art-style="broken-koma"] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3rem;
+    row-gap: 1.125rem;
+    align-content: center;
+    align-items: start;
+    padding-top: 4rem;
+  }
+  [data-slot="status-page"][data-art-style="broken-koma"] > :not([data-slot="status-page-art"]) {
+    grid-column: 2;
+  }
+  [data-slot="status-page"][data-art-style="broken-koma"] > [data-slot="status-page-art"] {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    width: 100%;
+    max-width: none;
+  }
+}
+[data-slot="status-page"][data-art-style="hanko-kun"] {
+  position: relative;
+  isolation: isolate;
+  gap: 0.875rem;
+}
+[data-slot="status-page"][data-art-style="hanko-kun"]
+  [data-slot="status-page-art"]
+  [data-slot="theme-pet"] {
+  width: min(100%, 240px);
+}
+@media (width >= 37.5rem) {
+  [data-slot="status-page"][data-art-style="hanko-kun"]
+    [data-slot="status-page-art"]
+    [data-slot="theme-pet"] {
+    width: min(100%, 280px);
+  }
+}
+[data-slot="status-page"][data-art-style="hanko-kun"] [data-slot="status-page-eyebrow"] {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-badge);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+[data-slot="status-page"][data-art-style="hanko-kun"] [data-slot="status-page-copy"] > h1,
+[data-slot="status-page"][data-art-style="hanko-kun"] [data-slot="status-page-copy"] > h2 {
+  font-size: clamp(2.125rem, calc(3vw + 1rem), 3rem);
+  line-height: 1.05;
+  letter-spacing: -0.022em;
+}
+[data-slot="status-page-texture"] {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: -1;
+  height: 13.75rem;
+  pointer-events: none;
+  background-image: var(--texture-hero);
+  background-size: var(--texture-hero-size);
+  opacity: 0.9;
+  /* Fade out downwards and into both sides, so the band never shows a hard edge. */
+  mask-image:
+    linear-gradient(#000, transparent),
+    linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+  mask-composite: intersect;
+}
+
+/* App navigation — Ink Spine (App navigation Option A, 2026-12-18).
+   The expanded sidebar is the theme canvas with the canvas texture; the active destination is a
+   raised paper tab with the theme edge, elevation-2, a primary icon seal and a 5px primary spine
+   on the window edge. The desktop collapsed rail and tablet rail share the primary seal. All
+   values come from theme tokens; only the fixed menu swatch previews below carry literal colours
+   from the theme presets (they preview themes that are not active). */
+[data-ink-spine] {
+  background-color: var(--sidebar);
+  color: var(--sidebar-foreground);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--texture-canvas);
+  background-size: var(--texture-canvas-size);
+  opacity: 0.9;
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"] > nav {
+  z-index: 1;
+}
+
+[data-ink-spine="sidebar"] [data-nav-item] {
+  transition-property: background-color, color, transform;
+  transition-duration: 140ms, 140ms, 90ms;
+  transition-timing-function: ease;
+}
+
+[data-ink-spine="sidebar"] [data-nav-item]:active {
+  transform: scale(0.98);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"] [data-nav-item][aria-current="page"] {
+  outline: var(--edge-width) solid var(--edge);
+  outline-offset: calc(var(--edge-width) * -1);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"]
+  [data-nav-item][aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 8px;
+  bottom: 8px;
+  width: 5px;
+  border-radius: 0 4px 4px 0;
+  background-color: var(--primary);
+  box-shadow: inset -1px 0 0 var(--edge);
+}
+
+[data-ink-spine="sidebar"] [data-nav-item][aria-current="page"] [data-nav-icon] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  outline: var(--edge-width) solid var(--edge);
+  outline-offset: calc(var(--edge-width) * -1);
+  box-shadow: var(--elevation-1);
+}
+
+[data-ink-spine="sidebar"][data-ink-spine-expanded="true"]
+  [data-nav-item][aria-current="page"]
+  [data-nav-icon] {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ink-spine="sidebar"] [data-nav-item] {
+    transition: none;
+  }
+}
+:root[data-motion="reduce"] [data-ink-spine="sidebar"] [data-nav-item] {
+  transition: none;
+}
+
+/* Theme swatches: three overlapping dots (canvas, primary, ink). Live swatches follow the active
+   theme tokens; named menu swatches preview each built-in theme's light tokens. */
+[data-swatch-live],
+[data-theme-swatch] {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+[data-swatch-dot] {
+  width: 14px;
+  height: 14px;
+  margin-left: -5px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--swatch-edge, var(--edge));
+  background-color: var(--swatch-bg, var(--background));
+}
+
+[data-swatch-dot]:first-child {
+  margin-left: 0;
+}
+
+[data-swatch-dot]:nth-child(2) {
+  background-color: var(--swatch-primary, var(--primary));
+}
+
+[data-swatch-dot]:nth-child(3) {
+  background-color: var(--swatch-fg, var(--foreground));
+}
+
+[data-theme-swatch="hanko-pop"] {
+  --swatch-bg: #fff6e5;
+  --swatch-primary: #c8261b;
+  --swatch-fg: #121010;
+  --swatch-edge: #121010;
+}
+[data-theme-swatch="sumi-tone"] {
+  --swatch-bg: #f7f1e6;
+  --swatch-primary: #ff5a3c;
+  --swatch-fg: #1d1a17;
+  --swatch-edge: #1d1a17;
+}
+[data-theme-swatch="sumi-glass"] {
+  --swatch-bg: #f4eee4;
+  --swatch-primary: #ff5a3c;
+  --swatch-fg: #1c1916;
+  --swatch-edge: #847a6f;
+}
+[data-theme-swatch="gekiga"] {
+  --swatch-bg: #ecebe7;
+  --swatch-primary: #b0141c;
+  --swatch-fg: #111111;
+  --swatch-edge: #111111;
+}
+[data-theme-swatch="shojo-bloom"] {
+  --swatch-bg: #fff6f9;
+  --swatch-primary: #ff8fb8;
+  --swatch-fg: #3b1d33;
+  --swatch-edge: #a26d8b;
+}
+[data-theme-swatch="neon-yatai"] {
+  --swatch-bg: #f4f2fa;
+  --swatch-primary: #ff3ea5;
+  --swatch-fg: #15122b;
+  --swatch-edge: #7a74a3;
+}
+[data-theme-swatch="mecha-draft"] {
+  --swatch-bg: #eef2f5;
+  --swatch-primary: #ffb21a;
+  --swatch-fg: #0f1a24;
+  --swatch-edge: #5b6b7e;
+}
+
+/* Theme names in the theme menu carry each theme's display face (fallback stacks before the
+   lazy display font for that theme loads). */
+[data-theme-name="hanko-pop"] {
+  font-family: "Dela Gothic One", "Arial Black", Inter, system-ui, sans-serif;
+  font-weight: 400;
+}
+[data-theme-name="sumi-tone"] {
+  font-family: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  font-weight: 600;
+}
+[data-theme-name="sumi-glass"] {
+  font-family:
+    "Cormorant Garamond Variable", "Cormorant Garamond", "Iowan Old Style", Georgia, serif;
+  font-weight: 500;
+}
+[data-theme-name="gekiga"] {
+  font-family: "Anton", Impact, "Arial Narrow Bold", sans-serif;
+  font-weight: 400;
+}
+[data-theme-name="shojo-bloom"] {
+  font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", ui-rounded, Inter, sans-serif;
+  font-weight: 700;
+}
+[data-theme-name="neon-yatai"] {
+  font-family: "Chakra Petch", Bahnschrift, "DIN Condensed", "Arial Narrow", sans-serif;
+  font-weight: 700;
+}
+[data-theme-name="mecha-draft"] {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+}
+
+/* Ink Spine type hooks: the wordmark face and the section-label eyebrow face, kept as data
+   hooks so the theme tokens (display face, wordmark case/tracking, Mecha mono eyebrow) apply
+   without adding new Tailwind utilities. */
+[data-wordmark] {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-wordmark-tracking, -0.02em);
+  text-transform: var(--font-wordmark-case, none);
+  line-height: 1.05;
+}
+
+[data-nav-group] {
+  font-family: var(--font-eyebrow, var(--font-family-sans));
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+}
+
+/* DESIGN.md §7.6 — reader quick settings. On md+ the side sheet is an inset plate
+   (12px from the top above the desktop title bar, inline-end and bottom) with a full glass
+   radius; the phone bottom sheet takes its content's height up to 85svh (the body scrolls
+   past that) with a rounded top. The background swatches paint the reader's fixed stage
+   colours from static CSS, so the tiles need no inline style. The stage is
+   theme-independent, so these literals never follow the app theme. */
+[data-reader-settings-side="bottom"],
+[data-reader-actions-side="bottom"] {
+  max-height: 85svh;
+}
+
+@media (width >= 48rem) {
+  [data-reader-settings-side="right"] {
+    top: calc(var(--title-bar-height) + 0.75rem);
+    right: 0.75rem;
+    bottom: 0.75rem;
+    height: auto;
+  }
+}
+
+[data-reader-swatch="black"] {
+  background-color: #000000;
+}
+[data-reader-swatch="stage"] {
+  background-color: #0c0b0a;
+}
+[data-reader-swatch="graphite"] {
+  background-color: #2a2a2c;
+}
+[data-reader-swatch="paper"] {
+  background-color: #efe9dd;
+}
+[data-reader-swatch="white"] {
+  background-color: #ffffff;
+}
+[data-reader-swatch="custom"] {
+  background-image: conic-gradient(#ff5a47, #ffd23f, #4ade80, #58a6ff, #c084fc, #ff5a47);
 }

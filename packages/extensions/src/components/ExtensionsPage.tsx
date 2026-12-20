@@ -178,10 +178,10 @@ export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
 
 function healthBadgeVariant(
   health: ExtensionsPageData['providers'][number]['health'],
-): 'default' | 'secondary' | 'destructive' | 'outline' {
+): 'soft' | 'destructive' | 'outline' {
   if (health === 'broken') return 'destructive';
   if (health === 'degraded') return 'outline';
-  return 'secondary';
+  return 'soft';
 }
 
 function WarningAlert({ title, warnings }: { title: string; warnings: readonly string[] }) {
@@ -253,11 +253,11 @@ function ProviderNavigation({
             padding="none"
             {...(selectedProviderId === provider.id ? { 'data-current': '' } : {})}
           >
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex w-full min-w-0 flex-1 items-center gap-2">
               <button
                 type="button"
                 aria-current={selectedProviderId === provider.id ? 'page' : undefined}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => onOpenProvider(provider.id)}
               >
                 <Puzzle aria-hidden className="size-5 shrink-0 text-muted-foreground" />
@@ -269,7 +269,7 @@ function ProviderNavigation({
                     {provider.recipeWebBlocked ? ` · ${labels.unavailableOnWebSuffix}` : ''}
                   </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
                   <Badge variant={healthBadgeVariant(provider.health)}>
                     {labels.health[provider.health]}
                   </Badge>
@@ -321,7 +321,7 @@ function ExtensionsProviderDetail({
             </CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge variant={provider.enabled ? 'default' : 'outline'}>
+            <Badge variant={provider.enabled ? 'soft' : 'outline'}>
               {provider.enabled ? labels.enabled : labels.disabled}
             </Badge>
             <Badge variant={healthBadgeVariant(provider.health)}>

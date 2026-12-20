@@ -8,6 +8,7 @@ import {
   READER_FIT_DESCRIPTORS,
   READER_LAYOUT_DESCRIPTORS,
   READER_MODE_DESCRIPTORS,
+  READER_SETTING_DESCRIPTION_DESCRIPTORS,
   READER_SETTING_LABEL_DESCRIPTORS,
 } from '@/features/settings/reader-vocabulary';
 
@@ -50,16 +51,13 @@ const READER_COPY = {
   chromeMaximize: msg({ id: 'reader.chrome.maximize', message: 'Maximize' }),
   modeSingle: msg({ id: 'reader.chrome.mode.single', message: 'Single' }),
   modeDouble: msg({ id: 'reader.chrome.mode.double', message: 'Double' }),
-  modeScroll: msg({ id: 'reader.chrome.mode.scroll', message: 'Scroll' }),
+  modeScroll: msg({ id: 'reader.chrome.mode.scroll', message: 'Strip' }),
+  chromeView: msg({ id: 'reader.chrome.view', message: 'View' }),
   closeReader: msg({ id: 'reader.closeReader', message: 'Close reader' }),
   closesReader: msg({ id: 'reader.closesReader', message: 'Closes the reader' }),
   progressSlider: msg({ id: 'reader.progress.slider', message: 'Page slider' }),
   pendingLoading: msg({ id: 'reader.pending.loading', message: 'Loading chapter…' }),
   pendingHydrating: msg({ id: 'reader.pending.hydrating', message: 'Loading chapter pages…' }),
-  settingsDescription: msg({
-    id: 'reader.settings.description',
-    message: 'Quick choices for this title, on the reading stage.',
-  }),
   scopeTitle: msg({ id: 'reader.settings.scope.title', message: 'This title' }),
   scopeGlobal: msg({ id: 'reader.settings.scope.global', message: 'All titles' }),
   appliesTo: msg({ id: 'reader.settings.appliesTo', message: 'Applies to' }),
@@ -69,13 +67,27 @@ const READER_COPY = {
   }),
   scopeGlobalHelp: msg({
     id: 'reader.settings.scopeGlobalHelp',
-    message:
-      'Changes update your defaults for every title. Title overrides still apply. To reset the defaults, open More settings.',
+    message: 'Changes your defaults for every title. Title overrides still win.',
   }),
   resetTitleSettings: msg({
     id: 'reader.settings.resetTitleSettings',
     message: 'Reset title settings',
   }),
+  readingSection: msg({ id: 'reader.settings.section.reading', message: 'Reading' }),
+  keyboardSection: msg({ id: 'reader.settings.section.keyboard', message: 'Keyboard' }),
+  turnPage: msg({ id: 'reader.settings.turnPage', message: 'Turn page' }),
+  allShortcuts: msg({ id: 'reader.settings.allShortcuts', message: 'All shortcuts' }),
+  layoutStripHint: msg({
+    id: 'reader.settings.layoutStripHint',
+    message: 'Layout applies to paged reading. The strip shows one page after another.',
+  }),
+  backgroundBlack: msg({ id: 'reader.settings.background.black', message: 'Black' }),
+  backgroundStage: msg({ id: 'reader.settings.background.stage', message: 'Stage' }),
+  backgroundGraphite: msg({ id: 'reader.settings.background.graphite', message: 'Graphite' }),
+  backgroundPaper: msg({ id: 'reader.settings.background.paper', message: 'Paper' }),
+  backgroundWhite: msg({ id: 'reader.settings.background.white', message: 'White' }),
+  backgroundCustom: msg({ id: 'reader.settings.background.custom', message: 'Custom' }),
+  settingsDone: msg({ id: 'reader.settings.done', message: 'Done' }),
   diagnosticsTitle: msg({ id: 'reader.diagnostics.title', message: 'Reader diagnostics' }),
   diagnosticsDescription: msg({
     id: 'reader.diagnostics.description',
@@ -127,6 +139,9 @@ const READER_COPY = {
     message: 'Mark previous chapters read',
   }),
   cancel: msg({ id: 'reader.actions.cancel', message: 'Cancel' }),
+  pageGroup: msg({ id: 'reader.actions.pageGroup', message: 'Page' }),
+  progressGroup: msg({ id: 'reader.actions.progressGroup', message: 'Progress' }),
+  caughtUp: msg({ id: 'reader.transition.caughtUp', message: 'You’re caught up' }),
   chapterComplete: msg({ id: 'reader.transition.title', message: 'Chapter complete' }),
   readyForNextChapter: msg({
     id: 'reader.transition.ready',
@@ -145,6 +160,11 @@ const READER_COPY = {
     id: 'reader.transition.readNextChapter',
     message: 'Read next chapter',
   }),
+  loadFailedReason: msg({
+    id: 'reader.pageImage.loadFailedReason',
+    message: 'The page image could not be loaded. Try again.',
+  }),
+  nextUp: msg({ id: 'reader.transition.nextUp', message: 'Next up' }),
   errorLoadTitle: msg({ id: 'reader.gate.error.title', message: 'Could not load chapter' }),
   errorLoadLocalMessage: msg({
     id: 'reader.gate.error.localMessage',
@@ -200,6 +220,10 @@ const READER_COPY = {
     message: "This image doesn't match the type its source declared.",
   }),
   offlineAnd: msg({ id: 'reader.offline.and', message: 'and' }),
+  offlineDownloaded: msg({
+    id: 'reader.offline.downloaded',
+    message: 'Downloaded · Offline',
+  }),
 } as const satisfies Record<string, MessageDescriptor>;
 
 const FORMAT_FAILURE_DESCRIPTORS: Readonly<Record<PageImageFormatFailureCode, MessageDescriptor>> =
@@ -243,6 +267,7 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     nextChapter: shortcutActions.nextChapter,
     previousPage: shortcutActions.prevPage,
     nextPage: shortcutActions.nextPage,
+    view: t(READER_COPY.chromeView),
     pageLayout: t(READER_SETTING_LABEL_DESCRIPTORS.pageLayout),
     modes: {
       single: t(READER_COPY.modeSingle),
@@ -260,11 +285,11 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     pendingHydrating: t(READER_COPY.pendingHydrating),
     close: t(CLOSE),
     settingsTitle: t(READER_SETTINGS_TITLE),
-    settingsDescription: t(READER_COPY.settingsDescription),
     readingMode: t(READER_SETTING_LABEL_DESCRIPTORS.readingMode),
     fitMode: t(READER_SETTING_LABEL_DESCRIPTORS.fitMode),
     stripGap: t(READER_SETTING_LABEL_DESCRIPTORS.verticalGapPx),
     backgroundColor: t(READER_SETTING_LABEL_DESCRIPTORS.backgroundColor),
+    backgroundColorHint: t(READER_SETTING_DESCRIPTION_DESCRIPTORS.backgroundColor),
     readingModes: {
       auto: t(READER_MODE_DESCRIPTORS.auto),
       rtl: t(READER_MODE_DESCRIPTORS.rtl),
@@ -290,7 +315,33 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     scopeTitle: t(READER_COPY.scopeTitle),
     scopeGlobal: t(READER_COPY.scopeGlobal),
     appliesTo: t(READER_COPY.appliesTo),
+    layoutTiles: {
+      auto: t(READER_LAYOUT_DESCRIPTORS.auto),
+      single: t(READER_COPY.modeSingle),
+      double: t(READER_COPY.modeDouble),
+    },
+    keyboardSection: t(READER_COPY.keyboardSection),
+    turnPage: t(READER_COPY.turnPage),
+    allShortcuts: t(READER_COPY.allShortcuts),
     scopeTitleHelp: t(READER_COPY.scopeTitleHelp),
+    scopeTitleHelpFor: (title) =>
+      i18n._(
+        msg({
+          id: 'reader.settings.scopeTitleHelpFor',
+          message: `Changes apply to ${title} only.`,
+        }),
+      ),
+    readingSection: t(READER_COPY.readingSection),
+    layoutStripHint: t(READER_COPY.layoutStripHint),
+    backgrounds: {
+      black: t(READER_COPY.backgroundBlack),
+      stage: t(READER_COPY.backgroundStage),
+      graphite: t(READER_COPY.backgroundGraphite),
+      paper: t(READER_COPY.backgroundPaper),
+      white: t(READER_COPY.backgroundWhite),
+      custom: t(READER_COPY.backgroundCustom),
+    },
+    done: t(READER_COPY.settingsDone),
     scopeGlobalHelp: t(READER_COPY.scopeGlobalHelp),
     resetTitleSettings: t(READER_COPY.resetTitleSettings),
     diagnosticsTitle: t(READER_COPY.diagnosticsTitle),
@@ -334,12 +385,39 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
     markChapterUnread: t(READER_COPY.markChapterUnread),
     markPreviousChaptersRead: t(READER_COPY.markPreviousChaptersRead),
     cancel: t(READER_COPY.cancel),
+    pageGroup: t(READER_COPY.pageGroup),
+    progressGroup: t(READER_COPY.progressGroup),
+    caughtUp: t(READER_COPY.caughtUp),
     chapterComplete: t(READER_COPY.chapterComplete),
     readyForNextChapter: t(READER_COPY.readyForNextChapter),
     lastAvailableChapter: t(READER_COPY.lastAvailableChapter),
     markReadAndClose: t(READER_COPY.markReadAndClose),
     backToChapter: t(READER_COPY.backToChapter),
     readNextChapter: t(READER_COPY.readNextChapter),
+    chapterCompleteEyebrow: (chapterNumber) =>
+      i18n._(
+        msg({
+          id: 'reader.transition.chapterCompleteEyebrow',
+          message: `CHAPTER ${chapterNumber} COMPLETE`,
+        }),
+      ),
+    readChapterNumber: (chapterNumber) =>
+      i18n._(
+        msg({
+          id: 'reader.transition.readChapterNumber',
+          message: `Read Ch. ${chapterNumber}`,
+        }),
+      ),
+    pagesRead: (pageCount) =>
+      pageCount === 1
+        ? i18n._(msg({ id: 'reader.transition.pagesRead.one', message: '1 page · read' }))
+        : i18n._(
+            msg({
+              id: 'reader.transition.pagesRead.other',
+              message: `${pageCount} pages · read`,
+            }),
+          ),
+    nextUp: t(READER_COPY.nextUp),
     errorLoadTitle: t(READER_COPY.errorLoadTitle),
     errorLoadLocalMessage: t(READER_COPY.errorLoadLocalMessage),
     errorHydrationMessage: t(READER_COPY.errorHydrationMessage),
@@ -364,6 +442,7 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
         }),
       ),
     resetTitleSettingsStatus: t(READER_COPY.resetTitleSettingsStatus),
+    offlineDownloaded: t(READER_COPY.offlineDownloaded),
     offlinePages: (missingPages) => {
       if (missingPages.length === 0) return '';
       const list = formatList(missingPages);
@@ -385,9 +464,10 @@ export function readerScreenLabels(i18n: I18n): ReaderScreenLabels {
       i18n._(
         msg({
           id: 'reader.pageImage.loadFailed',
-          message: `Could not load page ${pageNumber}`,
+          message: `Page ${pageNumber} didn't load`,
         }),
       ),
+    loadFailedReason: t(READER_COPY.loadFailedReason),
     retry: t(RETRY),
     skipPage: t(READER_COPY.skipPage),
     back: t(READER_COPY.pageBack),

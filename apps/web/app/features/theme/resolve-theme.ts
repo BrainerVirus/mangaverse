@@ -1,8 +1,8 @@
-import type { ThemeDefinition, ThemeSettings } from '@app/shared';
+import type { ThemeDefinition, ThemePetId, ThemeSettings } from '@app/shared';
 
 import { getBuiltInThemeDefinition } from './built-in-themes.js';
 import { buildThemeCssVariablesForDefinition } from './derive.js';
-import type { ThemeColorTokens } from './presets.js';
+import { resolveThemePresetPet, type ThemeColorTokens } from './presets.js';
 import type { ThemeAppearance } from './tokens.js';
 
 export type { ThemeAppearance } from './tokens.js';
@@ -15,6 +15,12 @@ export function readSystemPrefersDark(): boolean {
 }
 
 export function resolveEffectiveDark(settings: ThemeSettings): boolean {
+  if (settings.appearance === 'system') {
+    return readSystemPrefersDark();
+  }
+  if (settings.appearance === 'light') return false;
+  if (settings.appearance === 'dark') return true;
+
   if (settings.themeId === 'system') {
     return readSystemPrefersDark();
   }
@@ -32,6 +38,16 @@ export function resolveEffectiveDark(settings: ThemeSettings): boolean {
 
 export function resolveThemeAppearance(settings: ThemeSettings): ThemeAppearance {
   return resolveEffectiveDark(settings) ? 'dark' : 'light';
+}
+
+/**
+ * The pet shown for these settings: a pinned override wins; `auto` (or absent)
+ * follows the active theme's preset; unknown/classic/custom themes fall back to Sumi.
+ */
+export function resolveThemePet(settings: ThemeSettings): ThemePetId {
+  const override = settings.pet;
+  if (override !== undefined && override !== 'auto') return override;
+  return resolveThemePresetPet(settings.themeId);
 }
 
 /**

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CoverCacheProvider } from '@app/cache';
-import { createAppPlatformAdapter } from '@/features/diagnostics/index.js';
+import { createAppPlatformAdapter } from '@/features/diagnostics/create-app-platform-adapter.js';
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { DEFAULT_IMAGE_CACHE_LIMIT_BYTES } from '@app/shared';
 

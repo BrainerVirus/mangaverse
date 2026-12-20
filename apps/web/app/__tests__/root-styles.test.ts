@@ -13,6 +13,14 @@ describe('root route styles', () => {
     expect(source).toContain('@app/design-system/styles/globals.css');
   });
 
+  it('opts out of browser auto-translation so translated DOM rewrites cannot crash React', () => {
+    const rootRoutePath = join(testDir, '../routes/__root.tsx');
+    const source = readFileSync(rootRoutePath, 'utf8');
+
+    expect(source).toContain("{ name: 'google', content: 'notranslate' }");
+    expect(source).toContain('translate="no"');
+  });
+
   it('sources monorepo templates from design-system globals.css', () => {
     const workspaceRoot = join(testDir, '../../../..');
     const globalsPath = join(workspaceRoot, 'packages/design-system/src/styles/globals.css');

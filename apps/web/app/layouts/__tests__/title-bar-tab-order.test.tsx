@@ -6,6 +6,7 @@ import { act, cleanup, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { ok } from '@app/shared';
 import type { DesktopPlatformBridge, PlatformUpdateState } from '@app/platform';
+import { activateLocale } from '@/i18n/runtime';
 
 const router = vi.hoisted(() => ({
   routeIds: ['__root__', '/library'] as string[],
@@ -58,8 +59,9 @@ function installBridge() {
     bridge as unknown as DesktopPlatformBridge;
 }
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  await activateLocale('en');
   router.routeIds = ['__root__', '/library'];
   router.pathname = '/library';
   delete (window as { mangaversePlatform?: unknown }).mangaversePlatform;
@@ -125,6 +127,17 @@ describe('the title bar in the Tab order', () => {
     );
     expect(container.querySelector('[data-title-bar]')).toBeNull();
     expect(stops(container)[0]).toBe('Skip to content');
+  });
+
+  it('Given Spanish, Then the skip link uses the catalog copy', async () => {
+    await activateLocale('es');
+    const { container } = render(
+      <AppLayout>
+        <button type="button">Page action</button>
+      </AppLayout>,
+    );
+    expect(stops(container)[0]).toBe('Saltar al contenido');
+    expect(container.textContent).not.toContain('Skip to content');
   });
 });
 

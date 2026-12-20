@@ -164,7 +164,7 @@ test('Given the palette opened from the sidebar, When it is driven by keyboard a
     .poll(() => main.evaluate((element) => element.scrollHeight > element.clientHeight))
     .toBe(true);
 
-  const opener = page.getByRole('button', { name: 'Open command palette' });
+  const opener = page.getByRole('button', { name: /Jump to/ });
   await opener.click();
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   await expect(palette).toBeVisible();
@@ -453,7 +453,7 @@ test('Given the palette is open, When an agent searches and runs a command, Then
     );
   await expect.poll(agentReady).toBe(true);
 
-  const opener = page.getByRole('button', { name: 'Open command palette' });
+  const opener = page.getByRole('button', { name: /Jump to/ });
   await opener.click();
   const palette = page.getByRole('dialog', { name: 'Command palette' });
   await expect(palette).toBeVisible();
@@ -538,7 +538,7 @@ test('Given the shell, When ? is pressed, Then the keyboard shortcuts dialog ope
   page,
   quickOnboarding,
 }) => {
-  const opener = page.getByRole('button', { name: 'Open command palette' });
+  const opener = page.getByRole('button', { name: /Jump to/ });
   await opener.focus();
   await page.keyboard.press('?');
   const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });

@@ -385,6 +385,8 @@ interface ComboboxContentProps extends React.HTMLAttributes<HTMLDivElement> {
   readonly collisionPadding?: number | undefined;
   /** Shown, and announced, while nothing matches the query. */
   readonly emptyMessage?: React.ReactNode;
+  /** A muted heading line above the list, e.g. the current match count and query. */
+  readonly header?: React.ReactNode;
 }
 
 /**
@@ -401,6 +403,7 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
       sideOffset = 4,
       collisionPadding = 8,
       emptyMessage = 'No matches',
+      header,
       className,
       children,
       ...props
@@ -422,6 +425,14 @@ const ComboboxContent = React.forwardRef<HTMLDivElement, ComboboxContentProps>(
           className,
         )}
       >
+        {header === undefined || header === null || header === false ? null : (
+          <p
+            data-slot="combobox-header"
+            className="border-b border-border px-3 py-2 type-eyebrow text-muted-foreground"
+          >
+            {header}
+          </p>
+        )}
         <UiSdkComboboxEmpty className="px-3 py-4 text-center type-meta text-muted-foreground empty:hidden">
           {emptyMessage}
         </UiSdkComboboxEmpty>

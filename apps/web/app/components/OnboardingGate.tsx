@@ -13,39 +13,14 @@ import { readSyncConfig } from '@/features/sync/config.js';
 import { syncQueryKeys } from '@/features/sync/query-keys.js';
 import { loadSyncOverview, type SyncOverview } from '@/features/sync/status.js';
 
-import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
+import { accountGateRequired } from '../lib/account-gate.js';
 import { localDataProbe } from '../lib/local-data-probe.js';
 import { rememberAccountResumeTarget, takeAccountResumeTarget } from '../lib/account-resume.js';
 import { writeOnboardingCookie, type OnboardingCookie } from '../lib/onboarding-cookie.js';
 import { subscribeSyncSessionChanged } from '../lib/sync-session-signal.js';
+import { waitForSyncPassSettled } from '../lib/sync-pass-status.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
-
-/**
- * The static SPA build is used twice: for the Electron renderer, where the `done` routing
- * hint is baked in, and for the served web artifact (`MANGAVERSE_WEB_STATIC=1`), where the
- * web account gate must win the first paint. `MANGAVERSE_STATIC_SHELL` is set for both;
- * `MANGAVERSE_WEB_STATIC` only for the web one. Neither exists in the browser, where the
- * preload bridge identifies the Electron renderer once it runs.
- */
-const BUILD_ENV = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-  ?.env;
-const STATIC_SHELL_PRERENDER =
-  BUILD_ENV?.MANGAVERSE_STATIC_SHELL === '1' && BUILD_ENV?.MANGAVERSE_WEB_STATIC !== '1';
-
-/** The document-level bridge the Electron preload installs before the app boots. */
-function isDesktopShell(): boolean {
-  return STATIC_SHELL_PRERENDER || hasDesktopBridge();
-}
-
-/**
- * The account gate is a web rule: Electron keeps its account-free app. A build
- * without sync configured has no sign-in path at all, so gating it would only
- * brick the app; such builds keep the previous local-only onboarding routing.
- */
-function accountGateRequired(): boolean {
-  return !isDesktopShell() && readSyncConfig() !== null;
-}
 
 /**
  * The router's own pending markup (`defaultPendingComponent` in router.tsx), standalone:
@@ -92,6 +67,8 @@ interface GateDecision {
   readonly dbFinished: boolean;
   readonly isLandingRoute: boolean;
   readonly isOnboardingRoute: boolean;
+  /** A signed-in local profile awaits the first remote completion pull before routing. */
+  readonly onboardingCheckPending: boolean;
   readonly offerLanding: boolean;
   readonly pathname: string;
   readonly probeFresh: boolean;
@@ -108,6 +85,7 @@ interface GateInputs {
   readonly initialCookie: OnboardingCookie | null;
   readonly isLandingRoute: boolean;
   readonly isOnboardingRoute: boolean;
+  readonly onboardingCheckPending: boolean;
   readonly pathname: string;
   readonly probeFresh: boolean;
   readonly redirectTarget: string | null;
@@ -133,6 +111,7 @@ function decideGate(input: GateInputs): GateDecision {
     dbFinished: input.dbFinished,
     isLandingRoute: input.isLandingRoute,
     isOnboardingRoute: input.isOnboardingRoute,
+    onboardingCheckPending: input.onboardingCheckPending,
     offerLanding: input.isLandingRoute && !signedIn,
     pathname: input.pathname,
     probeFresh: input.probeFresh,
@@ -151,6 +130,7 @@ interface AccountGateRouting {
   readonly dbFinished: boolean;
   readonly isLandingRoute: boolean;
   readonly isOnboardingRoute: boolean;
+  readonly onboardingCheckPending: boolean;
   readonly navigate: GateNavigate;
   readonly pathname: string;
   readonly redirectTarget: string | null;
@@ -214,6 +194,9 @@ function routeAccountGate(state: AccountGateRouting): void {
     return;
   }
   if (!state.signedIn) return;
+  // A fresh tab/browser with a signed-in session must read the account's remote completion
+  // before this gate routes it, so setup never flashes for an onboarded account.
+  if (state.onboardingCheckPending) return;
 
   if (state.isLandingRoute) {
     if (!state.dbAnswered || state.leftLandingRef.current) return;
@@ -297,9 +280,11 @@ function useGateDecision(landing: ReactNode, initialCookie: OnboardingCookie | n
   const location = useLocation();
   const db = useLocalDb();
   const dbStatus = useLocalDbStatus();
+  const queryClient = useQueryClient();
   const isLandingRoute = landing !== undefined;
   const isOnboardingRoute = !isLandingRoute && location.pathname.startsWith('/onboarding');
   const dbReady = dbStatus === 'ready' && db !== null;
+  const accountGate = accountGateRequired();
 
   const onboardingQuery = useQuery({
     queryKey: onboardingQueryKeys.state(),
@@ -324,18 +309,40 @@ function useGateDecision(landing: ReactNode, initialCookie: OnboardingCookie | n
     enabled: dbReady,
   });
 
+  const session = sessionQuery.data;
+  const signedIn = session?.signedIn === true;
+  const dbFinished = dbAnswered && isOnboardingFinished(onboardingQuery.data);
+  // A signed-in profile whose local row is unfinished waits for the account's first sync
+  // pull, then rereads the onboarding row: remote completion wins before any setup route
+  // or welcome frame (bounded so offline/failed sync falls back to local onboarding).
+  const onboardingCheckQuery = useQuery({
+    queryKey: syncQueryKeys.onboardingCheck(session?.accountId ?? null),
+    queryFn: async () => {
+      await waitForSyncPassSettled();
+      const fresh = await fetchOnboardingState(db!);
+      queryClient.setQueryData(onboardingQueryKeys.state(), fresh);
+      return true;
+    },
+    enabled: accountGate && dbReady && dbAnswered && signedIn && !dbFinished,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const onboardingCheckPending =
+    accountGate && signedIn && dbAnswered && !dbFinished && onboardingCheckQuery.data !== true;
+
   return decideGate({
-    accountGate: accountGateRequired(),
+    accountGate,
     dbAnswered,
     dbError: dbStatus === 'error',
-    dbFinished: dbAnswered && isOnboardingFinished(onboardingQuery.data),
+    dbFinished,
     initialCookie,
     isLandingRoute,
     isOnboardingRoute,
+    onboardingCheckPending,
     pathname: location.pathname,
     probeFresh: localDataQuery.data === false,
     redirectTarget: redirectTargetOf(location.search),
-    session: sessionQuery.data,
+    session,
   });
 }
 
@@ -348,8 +355,7 @@ function useGateRouting(decision: GateDecision): void {
   // can read "fresh" while the database turns out finished (Electron's native
   // file, a browser that cannot enumerate OPFS/IndexedDB); when the database
   // answers finished, a probe-caused detour is undone instead of stranding an
-  // onboarded user in setup. An intentional onboarding visit (replay from
-  // Settings) has no entry here and is never bounced out.
+  // onboarded user in setup. A direct /onboarding visit has no entry here.
   const probeRedirectFromRef = useRef<string | null>(null);
 
   // Once the database has answered finished this session, a later unfinished
@@ -396,6 +402,8 @@ function useGateRouting(decision: GateDecision): void {
     // the private routes here instead of waiting for this tab's next pass.
     const unsubscribeSession = subscribeSyncSessionChanged(() => {
       void queryClient.invalidateQueries({ queryKey: syncQueryKeys.overview() });
+      // A sign-in pass (or another tab's change) may have pulled the account completion.
+      void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.all });
     });
 
     if (decision.accountGate) {
@@ -407,6 +415,7 @@ function useGateRouting(decision: GateDecision): void {
         dbFinished: decision.dbFinished,
         isLandingRoute: decision.isLandingRoute,
         isOnboardingRoute: decision.isOnboardingRoute,
+        onboardingCheckPending: decision.onboardingCheckPending,
         navigate,
         pathname: decision.pathname,
         redirectTarget: decision.redirectTarget,
@@ -438,6 +447,7 @@ function useGateRouting(decision: GateDecision): void {
     decision.dbFinished,
     decision.isLandingRoute,
     decision.isOnboardingRoute,
+    decision.onboardingCheckPending,
     decision.lastAccountId,
     decision.offerLanding,
     decision.pathname,
@@ -461,7 +471,11 @@ export function OnboardingGate({
   if (decision.accountGate) {
     // Signed-in visitors get the app; everyone else gets the landing (the entry) or
     // the bare loading surface (a deep link, until the redirect to the landing runs).
-    return decision.signedIn ? <>{children}</> : (landing ?? <LoadingSurface />);
+    // While the account's first remote completion check is pending, keep the landing
+    // (web entry) or the loading surface so neither setup nor app content flashes.
+    if (!decision.signedIn) return landing ?? <LoadingSurface />;
+    if (decision.onboardingCheckPending) return landing ?? <LoadingSurface />;
+    return <>{children}</>;
   }
 
   return decision.showWelcome ? (decision.offerLanding ? landing : fallback) : children;

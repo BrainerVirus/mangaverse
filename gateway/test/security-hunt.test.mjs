@@ -355,10 +355,21 @@ test("GW-HTTP-02 CORS: the allowed origin is never reflected from the request", 
   assert.equal(response.headers.get("access-control-allow-credentials"), null);
 });
 
-test("GW-HTTP-03 GATEWAY_ORIGIN pins CORS to one origin", async () => {
+test("GW-HTTP-03 GATEWAY_ORIGIN pins CORS to one exact origin", async () => {
   const harness = await createHarness({ env: { GATEWAY_ORIGIN: "https://app.example" } });
-  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
-  assert.equal(response.headers.get("access-control-allow-origin"), "https://app.example");
+  const allowed = await harness.gateway.handle(
+    targetRequest(MANGADEX, harness.token, { headers: { origin: "https://app.example" } }),
+  );
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "https://app.example");
+  assert.equal(allowed.headers.get("vary"), "Origin");
+  assert.equal(allowed.headers.get("access-control-allow-credentials"), null);
+  const unlisted = await harness.gateway.handle(
+    targetRequest(MANGADEX, harness.token, { headers: { origin: "https://evil.example" } }),
+  );
+  assert.equal(unlisted.headers.get("access-control-allow-origin"), null);
+  assert.equal(unlisted.headers.get("vary"), "Origin");
+  const originless = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(originless.headers.get("access-control-allow-origin"), null);
 });
 
 test("GW-HTTP-04 upstream Set-Cookie and arbitrary headers are not passed through", async () => {

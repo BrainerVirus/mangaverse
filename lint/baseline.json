@@ -20,9 +20,6 @@
   "apps/web/app/components/shell/CommandPalette.tsx": {
     "no-use-state": 1
   },
-  "apps/web/app/components/shell/DesktopSidebar.tsx": {
-    "no-use-state": 1
-  },
   "apps/web/app/components/shell/MobileBottomNav.tsx": {
     "no-use-state": 1
   },
@@ -262,7 +259,7 @@
   },
   "packages/reader/src/components/ReaderScreen.tsx": {
     "no-try-catch": 1,
-    "no-use-state": 4
+    "no-use-state": 3
   },
   "packages/reader/src/components/use-chapter-cache.ts": {
     "no-use-state": 1

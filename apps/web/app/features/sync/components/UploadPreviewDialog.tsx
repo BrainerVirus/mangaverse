@@ -1,6 +1,9 @@
+import { CircleAlert } from 'lucide-react';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
+  Alert,
+  AlertDescription,
   Button,
   Dialog,
   DialogDescription,
@@ -91,7 +94,7 @@ function LocalizedUploadPreviewDialog({
               ? t({ id: 'sync.preview.otherTitle', message: `Sign in with a different account` })
               : t({ id: 'sync.preview.title', message: `Upload this device’s library?` })}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="wrap-anywhere">
             {secondAccount
               ? t({
                   id: 'sync.preview.other',
@@ -116,41 +119,41 @@ function LocalizedUploadPreviewDialog({
         ) : null}
 
         {error !== null ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
+          <Alert variant="destructive" density="compact" role="alert">
+            <CircleAlert aria-hidden="true" />
+            <AlertDescription className="wrap-anywhere">{error}</AlertDescription>
+          </Alert>
         ) : null}
 
-        {/* The upload label carries the account's address, which can be any length. Inline-size
-            containment keeps it from setting the dialog's minimum width (an unbreakable label
-            pushed the whole dialog, body text included, past a phone's edges); the footer takes
-            the width the header gives it and the address truncates inside the button. */}
+        {/* The footer keeps DS DialogFooter's wrap/shrink contract; its wrapper holds inline-size
+            containment so the footer buttons stay inside the panel's 24px inset and wrap rather
+            than widen the dialog, even for a very long address in the description above. */}
         <div className="contain-inline-size">
-          <DialogFooter>
+          <DialogFooter className="sm:justify-between">
             <Button variant="ghost" disabled={isSubmitting} onClick={onCancel}>
               {t({ id: 'sync.cancel', message: `Cancel` })}
             </Button>
-            <Button variant="outline" disabled={isSubmitting} onClick={() => onChoose('keep')}>
-              {secondAccount
-                ? t({ id: 'sync.preview.keepUnsynced', message: `Keep unsynced` })
-                : t({ id: 'sync.preview.keepLocal', message: `Keep local only` })}
-            </Button>
-            {secondAccount ? (
-              <Button
-                variant="destructive"
-                disabled={isSubmitting}
-                onClick={() => onChoose('remove-previous')}
-              >
-                {t({ id: 'sync.remove', message: `Remove local data` })}
+            <div className="flex min-w-0 flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+              <Button variant="secondary" disabled={isSubmitting} onClick={() => onChoose('keep')}>
+                {secondAccount
+                  ? t({ id: 'sync.preview.keepUnsynced', message: `Keep unsynced` })
+                  : t({ id: 'sync.preview.keepLocal', message: `Keep local only` })}
               </Button>
-            ) : null}
-            <Button disabled={isSubmitting} onClick={() => onChoose('upload')}>
-              <span className="min-w-0 truncate">
+              {secondAccount ? (
+                <Button
+                  variant="destructive"
+                  disabled={isSubmitting}
+                  onClick={() => onChoose('remove-previous')}
+                >
+                  {t({ id: 'sync.remove', message: `Remove local data` })}
+                </Button>
+              ) : null}
+              <Button disabled={isSubmitting} onClick={() => onChoose('upload')}>
                 {isSubmitting
                   ? t({ id: 'sync.preview.connecting', message: `Connecting…` })
-                  : t({ id: 'sync.preview.upload', message: `Upload to ${email}` })}
-              </span>
-            </Button>
+                  : t({ id: 'sync.preview.uploadLibrary', message: `Upload library` })}
+              </Button>
+            </div>
           </DialogFooter>
         </div>
       </DialogContent>

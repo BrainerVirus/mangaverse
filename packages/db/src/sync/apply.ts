@@ -9,6 +9,10 @@ import {
   orderForApply,
   providerMappingKey,
   getDefaultAppSettings,
+  isThemeAppearancePreference,
+  normalizeStatusAnimation,
+  normalizeStatusStyle,
+  normalizeThemePetPreference,
   toMangaId,
   validateAppSettings,
   type SyncCollection,
@@ -699,9 +703,19 @@ function upsertThemePreference(db: AppDrizzleDb, payload: Payload): void {
   const presetId = str(payload, 'presetId') ?? 'hanko-pop';
   const dark = bool(payload, 'dark');
   const updatedAt = nullableStr(payload, 'updatedAt');
+  // The row is the full state: a payload without them (an older device, or both unset)
+  // stores null, and unknown values read as unset.
+  const rawAppearance = str(payload, 'appearance');
+  const appearance = isThemeAppearancePreference(rawAppearance) ? rawAppearance : null;
+  const pet = normalizeThemePetPreference(str(payload, 'pet')) ?? null;
+  const statusStyle = normalizeStatusStyle(str(payload, 'statusStyle')) ?? null;
+  const statusAnimation = normalizeStatusAnimation(str(payload, 'statusAnimation')) ?? null;
   db.insert(themePreferences)
-    .values({ id, presetId, dark, updatedAt })
-    .onConflictDoUpdate({ target: themePreferences.id, set: { presetId, dark, updatedAt } })
+    .values({ id, presetId, dark, appearance, pet, statusStyle, statusAnimation, updatedAt })
+    .onConflictDoUpdate({
+      target: themePreferences.id,
+      set: { presetId, dark, appearance, pet, statusStyle, statusAnimation, updatedAt },
+    })
     .run();
 }
 

@@ -123,14 +123,14 @@ export const Default: Story = {
 };
 
 /**
- * The same row in a 320px and a 640px container. Below the `@md` container width (28rem) the
- * control stacks under the label; from it, label and control share one line. The viewport is the
- * same for both, so this is the container, not a media query, at work.
+ * The same row in a 224px (narrow) and 640px container. The label and control share one line
+ * when they fit; in a container too narrow for the label's basis, status and control, the
+ * control wraps beneath the label while the row keeps its row direction.
  */
 export const ContainerStacking: Story = {
   render: () => (
     <div className="flex flex-col gap-6">
-      {(['w-80', 'w-160'] as const).map((width) => (
+      {(['w-56', 'w-160'] as const).map((width) => (
         <div key={width} className={width} data-testid={width}>
           <SettingRow
             label="Show page numbers"
@@ -147,11 +147,8 @@ export const ContainerStacking: Story = {
     const canvas = within(canvasElement);
     const layoutOf = (id: string) =>
       present(canvas.getByTestId(id).querySelector('[data-setting-row] > div'));
-    const narrow = layoutOf('w-80');
+    const narrow = layoutOf('w-56');
     const wide = layoutOf('w-160');
-    await expect(getComputedStyle(narrow).flexDirection).toBe('column');
-    await expect(getComputedStyle(wide).flexDirection).toBe('row');
-    // Stacked: the control sits below the label. Inline: beside it, at the inline end.
     const [narrowLabel, narrowControl] = [narrow.children[0], narrow.children[1]].map((el) =>
       present(el).getBoundingClientRect(),
     );

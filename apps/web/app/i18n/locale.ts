@@ -83,7 +83,8 @@ function matchLocaleTag(tag: string): SupportedLocale | undefined {
 }
 
 export function cookieLocale(value: string | undefined): Locale {
-  if (value === undefined) return 'en';
+  // A cookie read that went through a transport can hand back anything; never throw on it.
+  if (typeof value !== 'string') return 'en';
   return CANONICAL_BY_LOWER.get(value.trim().toLowerCase()) ?? 'en';
 }
 

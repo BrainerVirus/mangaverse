@@ -26,8 +26,21 @@ describe('OTPInput', () => {
     expect(input).toHaveAttribute('inputmode', 'numeric');
     expect(input).toHaveAttribute('maxlength', '6');
     expect(slots(container)).toHaveLength(6);
-    // 44px targets on every slot.
-    for (const slot of slots(container)) expect(slot).toHaveClass('size-11');
+    // Container-query sized: the six slots share the field width equally in one row,
+    // capped in height, so they never wrap on a narrow card.
+    for (const slot of slots(container)) {
+      expect(slot).toHaveClass('aspect-5/6', 'max-h-16', 'min-w-0', '@xs:text-xl', '@sm:text-2xl');
+      expect(slot).not.toHaveClass('size-10', 'shrink-0');
+    }
+    const root = container.querySelector('[data-slot="otp-input"]');
+    expect(root).toHaveClass('@container', 'w-full', 'gap-1', '@xs:gap-1.5', '@sm:gap-2');
+    expect(root).not.toHaveClass('flex-wrap');
+    expect(container.querySelector('[data-slot="otp-input-group"]')).toHaveClass(
+      'grid',
+      'flex-1',
+      'grid-flow-col',
+      'auto-cols-fr',
+    );
   });
 
   it('draws each slot with the shared field surface, not the quiet hairline', () => {
@@ -141,7 +154,16 @@ describe('OTPInput', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAttribute('aria-describedby', 'code-error');
-    for (const slot of slots(container)) expect(slot).toHaveClass('border-destructive');
+    for (const slot of slots(container)) {
+      expect(slot).toHaveClass('border-destructive');
+      // A rejected slot carries only destructive state styles, never the normal filled/active/
+      // complete colours (the two same-specificity utilities would otherwise resolve by CSS order).
+      expect(slot).toHaveClass('data-filled:border-destructive');
+      expect(slot).toHaveClass('data-active:border-destructive');
+      expect(slot).toHaveClass('group-data-complete/otp:border-destructive');
+      expect(slot).not.toHaveClass('data-filled:border-muted-foreground');
+      expect(slot).not.toHaveClass('text-foreground');
+    }
   });
 
   it('drops the caret blink when the in-app reduced motion preference is on', () => {

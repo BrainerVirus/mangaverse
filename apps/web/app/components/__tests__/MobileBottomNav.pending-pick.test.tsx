@@ -21,6 +21,11 @@ const onFailure =
     (error: unknown, input: { source: string; feedback?: unknown; onRetry?: () => void }) => void
   >();
 
+Object.defineProperty(globalThis, 'localStorage', {
+  value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  writable: true,
+});
+
 vi.mock('../../lib/app-feedback.js', () => ({ feedback: { onFailure } }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -44,6 +49,12 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@app/design-system', () => ({
   GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Popover: ({ children }: { children: ReactNode }) => (
+    <>{Array.isArray(children) ? children[0] : children}</>
+  ),
+  PopoverTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
+  PopoverContent: () => null,
+  PopoverClose: ({ children }: { children: ReactNode }) => <>{children}</>,
   // Always rendered, so a second pick can land while the sheet is "closing".
   Sheet: ({
     children,
@@ -65,11 +76,14 @@ vi.mock('@app/design-system', () => ({
 }));
 
 const { MobileBottomNav } = await import('../shell/MobileBottomNav.js');
+const { ThemeProvider } = await import('@/providers/theme-provider.js');
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const renderNav = () =>
   render(
     <QueryClientProvider client={queryClient}>
-      <MobileBottomNav />
+      <ThemeProvider>
+        <MobileBottomNav />
+      </ThemeProvider>
     </QueryClientProvider>,
   );
 

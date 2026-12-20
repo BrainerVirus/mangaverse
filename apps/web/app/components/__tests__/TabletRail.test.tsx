@@ -7,9 +7,9 @@ import { ThemeProvider } from '@/providers/theme-provider.js';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 /**
- * DESIGN.md §6 tablet class: the 72px compact rail and its full-navigation overlay sheet. The
- * screen-class gating is CSS (`tablet:flex desktop:hidden`), proven at real widths by the
- * production E2E (`shell-layout.spec.ts`); this pins the rail's content and the sheet's flow.
+ * DESIGN.md §6 tablet class: the 84px compact Ink Spine rail and its full-navigation overlay
+ * sheet. The screen-class gating is CSS (`tablet:flex desktop:hidden`), proven at real widths by
+ * the production E2E (`shell-layout.spec.ts`); this pins the rail's content and the sheet's flow.
  */
 const router = { state: { location: { pathname: '/library' } } };
 const navigate = vi.fn<(options: { to: string }) => Promise<void>>(() => Promise.resolve());
@@ -43,6 +43,12 @@ vi.mock('@app/design-system', () => ({
     <kbd>{keys ?? children}</kbd>
   ),
   Tooltip: ({ children }: { children: ReactNode }) => <>{children}</>,
+  Popover: ({ children }: { children: ReactNode }) => (
+    <>{Array.isArray(children) ? children[0] : children}</>
+  ),
+  PopoverTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
+  PopoverContent: () => null,
+  PopoverClose: ({ children }: { children: ReactNode }) => <>{children}</>,
   Sheet: ({
     children,
     open,
@@ -81,7 +87,7 @@ function renderRail() {
 
 describe('TabletRail', () => {
   beforeEach(() => {
-    useLayoutStore.setState({ sidebarOpen: true, navSheetOpen: false });
+    useLayoutStore.setState({ sidebarOpen: true, navSheetOpen: false, deviceLayout: 'tablet' });
     useCommandPaletteStore.setState({ isOpen: false });
     router.state.location.pathname = '/library';
     navigate.mockClear();
@@ -91,10 +97,11 @@ describe('TabletRail', () => {
     cleanup();
   });
 
-  it('Given the tablet class, Then the rail shows only between 600px and 1099px', () => {
+  it('Given the tablet class, Then the 84px Ink Spine rail shows only between 600px and 1099px', () => {
     const { container } = renderRail();
     const rail = container.querySelector('[data-tablet-rail]');
-    expect(rail).toHaveClass('hidden', 'tablet:flex', 'desktop:hidden', 'w-18');
+    expect(rail).toHaveClass('hidden', 'tablet:flex', 'desktop:hidden', 'w-21');
+    expect(rail).toHaveAttribute('data-ink-spine', 'rail');
   });
 
   it('Given the rail, Then every sidebar destination is a labelled link in order and the current one is marked', () => {
@@ -119,6 +126,11 @@ describe('TabletRail', () => {
     renderRail();
     fireEvent.click(screen.getByRole('button', { name: 'Open command palette' }));
     expect(useCommandPaletteStore.getState().isOpen).toBe(true);
+  });
+
+  it('Given the theme button, Then it shows the active theme in its accessible name', () => {
+    renderRail();
+    expect(screen.getByRole('button', { name: 'Theme: Hanko Pop, Light' })).toBeVisible();
   });
 
   it('Given Expand, When pressed, Then the full navigation opens as an overlay and a pick routes once it has closed', () => {

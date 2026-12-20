@@ -2,10 +2,11 @@ import type { AppResult } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
 import { z } from 'zod';
 
-import { ONBOARDING_STEP_IDS } from './constants.js';
+import { LEGACY_ONBOARDING_STEP_IDS, ONBOARDING_STEP_IDS } from './constants.js';
 import type { OnboardingState, OnboardingStatus, OnboardingStepId } from './types.js';
 
 const STEP_SET = new Set<string>(ONBOARDING_STEP_IDS);
+const LEGACY_STEP_MAP: Readonly<Record<string, OnboardingStepId>> = LEGACY_ONBOARDING_STEP_IDS;
 const STATUS_SET = new Set<OnboardingStatus>([
   'not_started',
   'in_progress',
@@ -17,6 +18,13 @@ const ISO_TIMESTAMP = z.iso.datetime();
 
 function isIsoTimestamp(value: string): boolean {
   return ISO_TIMESTAMP.safeParse(value).success;
+}
+
+/** Maps a stored step id (including a legacy id) to a current step, or undefined when invalid. */
+function resolveStep(value: unknown): OnboardingStepId | undefined {
+  if (typeof value !== 'string') return undefined;
+  if (STEP_SET.has(value)) return value as OnboardingStepId;
+  return LEGACY_STEP_MAP[value];
 }
 
 export function getDefaultOnboardingState(): OnboardingState {
@@ -45,23 +53,30 @@ export function validateOnboardingState(input: unknown): AppResult<OnboardingSta
     );
   }
 
-  const currentStep = record['currentStep'];
-  if (typeof currentStep !== 'string' || !STEP_SET.has(currentStep)) {
+  const currentStep = resolveStep(record['currentStep']);
+  if (currentStep === undefined) {
     return err(createAppError({ code: 'onboarding.invalid', message: 'Invalid onboarding step.' }));
   }
 
-  const completedSteps = record['completedSteps'];
-  if (!Array.isArray(completedSteps)) {
+  const rawCompleted = record['completedSteps'];
+  if (!Array.isArray(rawCompleted)) {
     return err(
       createAppError({ code: 'onboarding.invalid', message: 'completedSteps must be an array.' }),
     );
   }
 
-  for (const step of completedSteps) {
-    if (typeof step !== 'string' || !STEP_SET.has(step)) {
+  const completedSteps: OnboardingStepId[] = [];
+  const seenCompleted = new Set<OnboardingStepId>();
+  for (const step of rawCompleted) {
+    const resolved = resolveStep(step);
+    if (resolved === undefined) {
       return err(
         createAppError({ code: 'onboarding.invalid', message: 'Invalid completed step.' }),
       );
+    }
+    if (!seenCompleted.has(resolved)) {
+      seenCompleted.add(resolved);
+      completedSteps.push(resolved);
     }
   }
 
@@ -100,8 +115,8 @@ export function validateOnboardingState(input: unknown): AppResult<OnboardingSta
 
   return ok({
     status: status as OnboardingStatus,
-    currentStep: currentStep as OnboardingStepId,
-    completedSteps: completedSteps as readonly OnboardingStepId[],
+    currentStep,
+    completedSteps,
     ...(typeof startedAt === 'string' ? { startedAt } : {}),
     ...(typeof completedAt === 'string' ? { completedAt } : {}),
     ...(typeof skippedAt === 'string' ? { skippedAt } : {}),
@@ -143,15 +158,6 @@ export function startOnboarding(
   };
 }
 
-function replayOnboarding(now = new Date().toISOString()): OnboardingState {
-  return {
-    status: 'in_progress',
-    currentStep: 'welcome',
-    completedSteps: [],
-    startedAt: now,
-  };
-}
-
 export function advanceOnboardingStep(
   state: OnboardingState,
   now = new Date().toISOString(),
@@ -190,15 +196,13 @@ export function retreatOnboardingStep(state: OnboardingState): OnboardingState {
   };
 }
 
-export function skipOnboarding(
+/** Moves to a named step (Ready's Edit links), keeping the persisted completion history. */
+export function goToOnboardingStep(
   state: OnboardingState,
-  now = new Date().toISOString(),
+  step: OnboardingStepId,
 ): OnboardingState {
-  return {
-    ...startOnboarding(state, now),
-    status: 'skipped',
-    skippedAt: now,
-  };
+  const active = startOnboarding(state);
+  return { ...active, currentStep: step };
 }
 
 export function completeOnboarding(
@@ -213,15 +217,19 @@ export function completeOnboarding(
   return {
     ...active,
     status: 'completed',
-    currentStep: 'provider',
+    currentStep: 'ready',
     completedSteps,
     completedAt: now,
   };
 }
 
+/**
+ * The state the route works on. A finished profile stays finished: `/onboarding`
+ * is never replayed, and the route redirects it to the library.
+ */
 export function resolveOnboardingEntryState(state: OnboardingState): OnboardingState {
   if (isOnboardingFinished(state)) {
-    return replayOnboarding();
+    return state;
   }
 
   if (state.status === 'not_started') {

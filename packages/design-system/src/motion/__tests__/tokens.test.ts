@@ -36,7 +36,6 @@ describe('DURATION tokens', () => {
 
   it('should have the documented reader timings', () => {
     expect(DURATION.readerRail).toBe(180);
-    expect(DURATION.readerModePill).toBe(280);
   });
 
   it('should export DurationKey type', () => {
@@ -70,8 +69,7 @@ describe('EASING tokens', () => {
     expect(EASING.scrollLinked).toBe('none');
   });
 
-  it('should have the reader mode GSAP ease and rail CSS curve', () => {
-    expect(EASING.readerModePill).toBe('power3.out');
+  it('should have the reader rail CSS curve', () => {
     expect(CSS_EASING.readerRail).toBe('cubic-bezier(0.22, 1, 0.36, 1)');
   });
 });

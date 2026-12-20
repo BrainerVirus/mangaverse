@@ -135,6 +135,8 @@ describe('RadioCard', () => {
       'shadow-sm',
       'has-data-checked:bg-primary-soft',
       'has-data-checked:shadow-md',
+      'has-data-checked:ring-2',
+      'has-data-checked:ring-primary',
       'not-has-data-disabled:pointer-fine:hover:shadow-md',
     );
     expect(card).not.toHaveClass('border-border');

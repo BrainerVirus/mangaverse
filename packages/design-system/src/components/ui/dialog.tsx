@@ -683,10 +683,17 @@ const DialogContent = React.forwardRef<HTMLDivElement, DialogContentProps>(
         {/* §2.6: the theme's edge is the surface's boundary, so it replaces the glass hairline. */}
         <GlassSurface
           level={reader ? 'stage' : 'thick'}
-          {...(reader ? { tone: 'reader' as const, elevation: 4 as const } : {})}
+          {...(reader ? { tone: 'reader' as const, elevation: 0 as const } : {})}
           edge={false}
           {...resolved.surfaceProps}
-          className={cn(resolved.layout.surface, className, reader && 'text-stage-foreground')}
+          className={cn(
+            // §7.6: a reader dialog wears the stage hairline and shadow, never the theme's edge.
+            reader
+              ? resolved.layout.surface.replace(/(^| )edge( |$)/, '$1stage-popup$2')
+              : resolved.layout.surface,
+            className,
+            reader && 'text-stage-foreground',
+          )}
         >
           {/* §2.6: textures never paint the reader stage. */}
           {reader ? null : <OverlayTexture />}
@@ -769,7 +776,10 @@ const DialogFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
     <div
       ref={ref}
       data-slot="dialog-footer"
-      className={cn('flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)}
+      className={cn(
+        'flex shrink-0 flex-col-reverse gap-2 contain-inline-size *:min-w-0 [&_button]:h-auto [&_button]:min-h-10 [&_button]:max-w-full [&_button]:min-w-0 [&_button]:whitespace-normal [&_button]:py-2 sm:flex-row sm:flex-wrap sm:justify-end',
+        className,
+      )}
       {...props}
     />
   ),
@@ -777,9 +787,16 @@ const DialogFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLD
 DialogFooter.displayName = 'DialogFooter';
 
 const DialogTitle = React.forwardRef<HTMLHeadingElement, BehaviorDialogTitleProps>(
-  ({ className, ...props }, ref) => (
-    <BehaviorDialogTitle ref={ref} className={cn('type-title', className)} {...props} />
-  ),
+  ({ className, ...props }, ref) => {
+    const { reader } = React.use(DialogSurfaceContext);
+    return (
+      <BehaviorDialogTitle
+        ref={ref}
+        className={cn(reader ? 'type-stage-title' : 'type-title', className)}
+        {...props}
+      />
+    );
+  },
 );
 DialogTitle.displayName = 'DialogTitle';
 

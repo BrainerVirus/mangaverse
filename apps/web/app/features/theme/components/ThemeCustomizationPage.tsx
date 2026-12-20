@@ -7,23 +7,25 @@ import {
   Badge,
   Button,
   LoadingState,
-  DividedList,
   SettingsSection,
-  SettingRow,
-  Switch,
+  AppearanceSelector,
   ThemeOption,
   ThemePreview,
   PageContainer,
   PageHeader,
+  type ThemeDefinition as PreviewThemeDefinition,
 } from '@app/design-system';
 import { ErrorState } from '@/components/LocalizedStates';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import type { ThemeDefinition, ThemeSettings } from '@app/shared';
+import type { ThemeAppearancePreference, ThemeDefinition, ThemeSettings } from '@app/shared';
 
 import { THEME_PRESETS } from '../presets.js';
+import { themePresetDescription, themePresetName } from '../theme-preset-copy.js';
 import { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from '../preview.js';
-import { resolveEffectiveDark } from '../resolve-theme.js';
+import { resolveEffectiveDark, resolveThemeAppearance } from '../resolve-theme.js';
 import { ConfirmDeleteThemeDialog } from './ConfirmDeleteThemeDialog.js';
+import { ThemePetPicker } from './ThemePetPicker.js';
+import { ThemeStatusStylePicker } from './ThemeStatusStylePicker.js';
 
 const NO_THEMES: readonly ThemeDefinition[] = [];
 
@@ -49,19 +51,19 @@ export interface ThemeCustomizationPageProps {
 }
 
 /**
- * The selected theme says so in words, not only with the option's ring. A span badge: the tile
- * is a `<button>`, which only takes phrasing content.
+ * The selected theme says so in words as well as with the Inner Seal check. A span badge:
+ * the tile is a `<button>`, which only takes phrasing content.
  */
 function CurrentMark() {
   const { t } = useLingui();
   return (
-    <Badge as="span" size="meta" variant="outline">
+    <Badge as="span" size="meta" variant="outline" className="h-7 self-start">
       {t({ id: 'theme.gallery.current', message: 'Current' })}
     </Badge>
   );
 }
 
-/** The tile's name and description lines, as spans: the tile is a `<button>`. */
+/** The tile's name, reserved Current slot and description lines, as spans: the tile is a `<button>`. */
 function ThemeTileText({
   name,
   selected,
@@ -72,14 +74,16 @@ function ThemeTileText({
   description: string;
 }) {
   return (
-    <span className="block px-1">
+    <span className="flex flex-col gap-1">
       <span
         data-theme-tile-name=""
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-foreground"
+        className="flex items-center text-sm font-medium text-foreground"
       >
         {name}
-        {selected ? <CurrentMark /> : null}
       </span>
+      {/* Fixed-height slot: the badge border follows the theme edge width, so both the badge
+          and the empty placeholder keep the same 28px row and every tile's box identical. */}
+      {selected ? <CurrentMark /> : <span aria-hidden="true" className="block h-7" />}
       <span className="block text-sm text-muted-foreground">{description}</span>
     </span>
   );
@@ -108,7 +112,10 @@ function ThemePresetCard({
   onDuplicate?: () => void;
 }) {
   const { t } = useLingui();
-  const preview = toThemePreviewDefinitionForPreset(presetId, previewDark);
+  const preview = {
+    ...toThemePreviewDefinitionForPreset(presetId, previewDark),
+    name,
+  };
 
   return (
     <ThemeOption
@@ -118,7 +125,7 @@ function ThemePresetCard({
       onSelect={onSelect}
       actions={
         onDuplicate === undefined ? undefined : (
-          <div className="px-1">
+          <div>
             <Button
               variant="outline"
               size="sm"
@@ -173,7 +180,7 @@ function CustomThemeCard({
       label={t({ id: 'theme.gallery.select', message: `Select ${name} theme` })}
       onSelect={onSelect}
       actions={
-        <div className="flex gap-2 px-1">
+        <div className="flex gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -302,17 +309,19 @@ function CustomThemesSection({
 
 function AppearanceSection({
   settings,
-  previewDark,
   usesSystemAppearance,
   appearanceLocked,
   isSaving,
+  lightTheme,
+  darkTheme,
   onChange,
 }: {
   settings: ThemeSettings;
-  previewDark: boolean;
   usesSystemAppearance: boolean;
   appearanceLocked: boolean;
   isSaving: boolean;
+  lightTheme: PreviewThemeDefinition;
+  darkTheme: PreviewThemeDefinition;
   onChange: (next: ThemeSettings) => void;
 }) {
   const { t } = useLingui();
@@ -327,28 +336,66 @@ function AppearanceSection({
           message: 'This preset uses a fixed appearance mode.',
         })
       : t({
-          id: 'theme.gallery.appearance.toggle',
-          message: 'Toggle dark surfaces for the selected preset.',
+          id: 'theme.appearance.modeHelp',
+          message: 'Light, dark, or follow your device.',
         });
-  // Instant toggle: it applies on tap and persists in the background, so it carries no
-  // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles).
+  const appearance: ThemeAppearancePreference =
+    settings.appearance ?? resolveThemeAppearance(settings);
+  const appearanceDisabled = isSaving || usesSystemAppearance || appearanceLocked;
+  const colorModeLabel = t({ id: 'theme.appearance.mode', message: 'Color mode' });
+  // Instant controls: they apply on tap and persist in the background, so they carry no
+  // SaveStatus — a pending persist must not flash "Saving…" (same rule as app toggles). The
+  // Color mode control is the single Light / Dark / System choice; there is no duplicate
+  // Dark mode switch.
   return (
     <SettingsSection title={t({ id: 'settings.appearance', message: 'Appearance' })}>
-      <DividedList>
-        <SettingRow
-          as="li"
-          label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
-          description={description}
-        >
-          <Switch
-            id="theme-dark-mode"
-            checked={previewDark}
-            disabled={isSaving || usesSystemAppearance || appearanceLocked}
-            aria-label={t({ id: 'theme.gallery.darkMode', message: 'Dark mode' })}
-            onClick={() => onChange({ ...settings, dark: !settings.dark })}
-          />
-        </SettingRow>
-      </DividedList>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="type-label text-foreground">{colorModeLabel}</span>
+          <p className="type-meta text-muted-foreground">{description}</p>
+        </div>
+        <AppearanceSelector
+          label={colorModeLabel}
+          value={appearance}
+          disabled={appearanceDisabled}
+          framed={false}
+          lightTheme={lightTheme}
+          darkTheme={darkTheme}
+          options={[
+            {
+              value: 'light',
+              label: t({ id: 'theme.advanced.light', message: 'Light' }),
+              description: t({
+                id: 'theme.appearance.lightDescription',
+                message: 'Bright pages, dark ink',
+              }),
+            },
+            {
+              value: 'dark',
+              label: t({ id: 'theme.advanced.dark', message: 'Dark' }),
+              description: t({
+                id: 'theme.appearance.darkDescription',
+                message: 'Low-glare surfaces for night reading',
+              }),
+            },
+            {
+              value: 'system',
+              label: t({ id: 'nav.theme.system', message: 'System' }),
+              description: t({
+                id: 'theme.appearance.systemDescription',
+                message: "Follows your device's light or dark setting",
+              }),
+            },
+          ]}
+          onChange={(next) =>
+            onChange({
+              ...settings,
+              appearance: next,
+              ...(next === 'system' ? {} : { dark: next === 'dark' }),
+            })
+          }
+        />
+      </div>
     </SettingsSection>
   );
 }
@@ -415,7 +462,7 @@ function LocalizedThemeCustomizationPage({
   onDeleteCustomTheme,
   onRetryCustomThemes,
 }: ThemeCustomizationPageProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const [pendingDelete, setPendingDelete] = useState<ThemeDefinition | null>(null);
   const title = t({ id: 'settings.nav.theme', message: 'Theme' });
 
@@ -456,6 +503,17 @@ function LocalizedThemeCustomizationPage({
     settings.themeId === 'minimal-light' ||
     settings.themeId === 'minimal-dark' ||
     settings.themeId === 'amoled-black';
+  const selectedCustomTheme = customThemes.find((theme) => theme.id === settings.themeId);
+  const appearanceLightTheme = toThemePreviewDefinitionForPreset(
+    settings.themeId,
+    false,
+    selectedCustomTheme,
+  );
+  const appearanceDarkTheme = toThemePreviewDefinitionForPreset(
+    settings.themeId,
+    true,
+    selectedCustomTheme,
+  );
 
   return (
     <PageContainer variant="read" className="max-w-5xl">
@@ -482,12 +540,17 @@ function LocalizedThemeCustomizationPage({
 
         <AppearanceSection
           settings={settings}
-          previewDark={previewDark}
           usesSystemAppearance={usesSystemAppearance}
           appearanceLocked={appearanceLocked}
           isSaving={isSaving}
+          lightTheme={appearanceLightTheme}
+          darkTheme={appearanceDarkTheme}
           onChange={onChange}
         />
+
+        <ThemePetPicker settings={settings} disabled={isSaving} onChange={onChange} />
+
+        <ThemeStatusStylePicker settings={settings} disabled={isSaving} onChange={onChange} />
 
         <ThemeSection
           title={t({ id: 'theme.gallery.builtInThemes', message: 'Built-in themes' })}
@@ -501,8 +564,8 @@ function LocalizedThemeCustomizationPage({
               <ThemePresetCard
                 key={preset.id}
                 presetId={preset.id}
-                name={preset.name}
-                description={preset.description}
+                name={themePresetName(preset.id, i18n, preset.name)}
+                description={themePresetDescription(preset.id, i18n, preset.description)}
                 selected={settings.themeId === preset.id}
                 previewDark={
                   preset.id === 'minimal-light'

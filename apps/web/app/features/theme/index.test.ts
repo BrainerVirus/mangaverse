@@ -15,7 +15,6 @@ import {
   isThemePresetId,
   saveThemeDefinition,
   saveThemeSettings,
-  ThemeCustomizationPage,
   THEME_PRESETS,
   THEME_PRESET_IDS,
   toThemePreviewDefinition,
@@ -43,7 +42,7 @@ describe('theme exports', () => {
   it('exports the theme feature surface', () => {
     expect(fetchThemeSettings).toBeTypeOf('function');
     expect(saveThemeSettings).toBeTypeOf('function');
-    expect(ThemeCustomizationPage).toBeTypeOf('function');
+    expect(applyThemeToRoot).toBeTypeOf('function');
     expect(THEME_PRESETS.length).toBeGreaterThan(0);
     expect(getDefaultThemeSettings()).toEqual({ themeId: 'hanko-pop', dark: false });
     expect(validateThemeSettings({ themeId: 'default', dark: false }).ok).toBe(true);

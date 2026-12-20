@@ -9,7 +9,7 @@ import {
 
 for (const { width, height } of [
   { width: 390, height: 844 },
-  { width: 768, height: 1024 },
+  { width: 834, height: 1112 },
   { width: 1440, height: 900 },
 ]) {
   for (const scheme of ['light', 'dark'] as const) {
@@ -48,16 +48,17 @@ for (const { width, height } of [
 
         await trigger.click();
         const quick = page.getByRole('dialog', { name: 'Reader settings' });
-        await expect(
-          quick.getByRole('button', { name: 'This title', pressed: true }),
-        ).toBeVisible();
+        await expect(quick.getByRole('radio', { name: 'This title', checked: true })).toBeVisible();
         await settledBox(quick);
+        await expect(quick).toHaveCSS('opacity', '1');
+        await expect(quick.locator('[data-sheet-surface="reader"]')).toHaveCSS(
+          'background-color',
+          motion === 'reduce' ? 'rgb(16, 16, 18)' : /rgba?\(16, 16, 18(, 0\.94)?\)/,
+        );
         await page.screenshot({ path: testInfo.outputPath('quick-settings.png') });
-        const sheetGap = quick.getByRole('slider', { name: 'Strip gap', exact: true });
-        await expect(sheetGap).toHaveAttribute('aria-valuetext', '0px');
-        await sheetGap
-          .locator('xpath=ancestor::*[@data-slot="slider"]')
-          .screenshot({ path: testInfo.outputPath('quick-strip-gap.png') });
+        // Paged reading: the strip gap is offered only while the strip shows (Split Plates).
+        await expect(quick.getByRole('slider', { name: 'Strip gap', exact: true })).toHaveCount(0);
+        await expect(quick.getByRole('radiogroup', { name: 'Background color' })).toBeVisible();
         await quick.getByRole('link', { name: 'More settings' }).click();
 
         await expect(

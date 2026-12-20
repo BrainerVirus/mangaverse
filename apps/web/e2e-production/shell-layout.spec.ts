@@ -1,6 +1,14 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, seedLibrary, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  clickContinue,
+  openCommandPalette,
+  openOnboarding,
+  seedLibrary,
+  signInOnLanding,
+  test,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -96,9 +104,110 @@ for (const width of [320, 390, 768, 1440]) {
 }
 
 test.describe('touch layout', () => {
-  // Mobile emulation is what turns `(pointer: coarse)` on in Chromium; the test
-  // proves the media query below before measuring.
+  // Mobile emulation is what turns `(pointer: coarse)` on in Chromium.
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('Given phone portrait and landscape settings pages, Then only main scrolls and the window keeps the shell fixed', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const viewport of [
+      { width: 393, height: 852 },
+      { width: 852, height: 393 },
+    ]) {
+      await page.setViewportSize(viewport);
+      for (const path of ['/settings/app', '/settings/reader', '/theme']) {
+        await page.goto(path);
+        await expect(page.locator('main#main-content')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+
+        const geometry = await page.locator('main#main-content').evaluate((main) => {
+          main.scrollTop = main.scrollHeight;
+          window.scrollTo(0, 400);
+          return {
+            docHeight: document.documentElement.scrollHeight,
+            windowScroll: window.scrollY,
+            mainScroll: main.scrollTop,
+            navBottom: document.querySelector('[data-mobile-bottom-nav]')?.getBoundingClientRect()
+              .bottom,
+          };
+        });
+
+        expect(geometry.docHeight, path).toBe(viewport.height);
+        expect(geometry.windowScroll, path).toBe(0);
+        expect(geometry.mainScroll, path).toBeGreaterThan(0);
+        if (viewport.width === 393) expect(geometry.navBottom).toBe(viewport.height);
+        expect(await horizontalOverflow(page)).toEqual({ document: 0, main: 0 });
+      }
+    }
+  });
+
+  test('Given a short landscape viewport, When the command palette opens, Then its panel stays inside the viewport and only its list scrolls', async ({
+    page,
+    quickOnboarding,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 852, height: 393 });
+    await page.goto('/library');
+    await expect(page.getByRole('heading', { level: 1, name: 'Library' })).toBeVisible({
+      timeout: 30_000,
+    });
+    const palette = await openCommandPalette(page);
+    await expect(palette).toBeInViewport({ ratio: 1 });
+    const scroll = await palette.getByRole('listbox').evaluate((list) => {
+      list.scrollTop = list.scrollHeight;
+      return list.scrollTop;
+    });
+    expect(scroll).toBeGreaterThan(0);
+  });
+
+  for (const viewport of [
+    { width: 393, height: 852 },
+    { width: 852, height: 393 },
+  ]) {
+    test(`Given the onboarding steps at ${viewport.width}x${viewport.height}, Then the footer stays anchored and only the scroller moves`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await signInOnLanding(page);
+      await openOnboarding(page);
+      await page.setViewportSize(viewport);
+      const progress = page.getByRole('progressbar', { name: 'Onboarding progress' });
+
+      for (let step = 1; step <= 6; step += 1) {
+        await expect(progress).toHaveAttribute('aria-valuenow', String(step));
+        const geometry = await page.evaluate(() => {
+          const main = document.querySelector('main#main-content');
+          const footer = document.querySelector('[data-onboarding-footer]');
+          if (!(main instanceof HTMLElement) || footer === null) return null;
+          const mainOverflow = main.scrollHeight - main.clientHeight;
+          main.scrollTop = main.scrollHeight;
+          window.scrollTo(0, 400);
+          return {
+            docHeight: document.documentElement.scrollHeight,
+            windowScroll: window.scrollY,
+            mainOverflow,
+            mainScroll: main.scrollTop,
+            footerBottom: Math.round(footer.getBoundingClientRect().bottom),
+          };
+        });
+
+        expect(geometry, `step ${step}`).not.toBeNull();
+        expect(geometry?.docHeight, `step ${step}`).toBe(viewport.height);
+        expect(geometry?.windowScroll, `step ${step}`).toBe(0);
+        if (geometry && geometry.mainOverflow > 0) {
+          expect(geometry.mainScroll, `step ${step}`).toBeGreaterThan(0);
+        } else {
+          expect(geometry?.mainScroll, `step ${step}`).toBe(0);
+        }
+        expect(geometry?.footerBottom, `step ${step}`).toBe(viewport.height);
+        expect(await horizontalOverflow(page), `step ${step}`).toEqual({ document: 0, main: 0 });
+
+        if (step < 6) await clickContinue(page);
+      }
+    });
+  }
 
   test('Given a coarse pointer at 390px, Then every primary control is at least 44px', async ({
     page,
@@ -163,11 +272,9 @@ test('Given a fine pointer at 1440px, Then dense control sizes stay unchanged', 
   expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(false);
 
   const sizes = await page.evaluate(() => {
-    // W3.2 replaced the filter fieldset with the ChapterToolbar SegmentedControl
-    // (proposal §2.4); its items use the same `sm` button size, so 36px still holds.
-    const filter = document.querySelector(
-      '[aria-label="Filter chapters"] [role="radio"]',
-    ) as HTMLElement;
+    // The redesign (Canvas Hero + Sticky Cover) matches the filter trough, sort select and
+    // download button at the dense 36px `sm` height on a fine pointer.
+    const filter = document.querySelector('[aria-label="Filter chapters"]') as HTMLElement;
     const sort = document.querySelector('[aria-label="Sort chapters"]') as HTMLElement;
     return {
       filter: filter.getBoundingClientRect().height,
@@ -175,9 +282,10 @@ test('Given a fine pointer at 1440px, Then dense control sizes stay unchanged', 
     };
   });
 
-  // `sm` buttons stay 36px and the select trigger stays 40px for a fine pointer.
+  // The segmented trough and the `sm` select trigger both stay 36px on a fine pointer (44px on
+  // coarse; the segments fill the trough and remain 44px touch targets).
   expect(sizes.filter).toBe(36);
-  expect(sizes.sort).toBe(40);
+  expect(sizes.sort).toBe(36);
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
 
@@ -415,9 +523,9 @@ test('Given the detail page at 390px, Then the title fills the width beside the 
       Number.parseFloat(style.paddingLeft) -
       Number.parseFloat(style.paddingRight);
     const title = section.querySelector('h1') as HTMLElement;
-    const description = section.querySelector('p.max-w-3xl') as HTMLElement | null;
-    // W3.2 hero (§3.5): the title sits beside the 112px cover, so its row is
-    // cover + gap + title across the full content width (358 − 112 − 12 = 234 at 390px).
+    const description = section.querySelector('[data-detail-synopsis] p') as HTMLElement | null;
+    // Canvas Hero + Sticky Cover: the title sits beside the 112px cover, so its row is
+    // cover + gap + title across the full content width (358 − 112 − 16 = 230 at 390px).
     const cover = section.querySelector('[data-detail-cover]') as HTMLElement | null;
     const coverRect = cover?.getBoundingClientRect();
     const titleRect = title.getBoundingClientRect();
@@ -457,17 +565,20 @@ test('Given the detail page at 1440px, Then no empty box sits under the cover', 
     }
     const box = image.parentElement;
     if (box === null) throw new Error('cover image has no box');
+    const style = getComputedStyle(box);
     return {
       boxHeight: box.getBoundingClientRect().height,
       imageHeight: image.getBoundingClientRect().height,
+      borderHeight:
+        Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth),
       boxRight: box.getBoundingClientRect().right,
       titleLeft: title.getBoundingClientRect().left,
     };
   }, TITLE);
 
-  // The cover box hugs its art (plus the 1px border on each side) instead of
-  // stretching to the summary's height with `bg-muted` showing underneath.
-  expect(Math.abs(cover.boxHeight - cover.imageHeight)).toBeLessThanOrEqual(3);
+  // The cover box hugs its art plus the theme edge on each side, instead of stretching to the
+  // summary's height with `bg-muted` showing underneath.
+  expect(Math.abs(cover.boxHeight - cover.imageHeight - cover.borderHeight)).toBeLessThanOrEqual(1);
   expect(cover.boxRight).toBeLessThan(cover.titleLeft);
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
@@ -523,7 +634,7 @@ for (const { width, shell } of SCREEN_CLASSES) {
 
     const geometry = await readShell(page);
     expect(geometry.bottomBar).toBe(shell === 'phone');
-    expect(geometry.tabletRail).toBe(shell === 'tablet' ? 72 : null);
+    expect(geometry.tabletRail).toBe(shell === 'tablet' ? 84 : null);
     expect(geometry.desktopRail).toBe(shell === 'desktop');
     // Only the phone's bottom bar needs `main` to reserve its 56px (plus the safe inset).
     if (shell === 'phone') expect(geometry.mainPaddingBottom).toBeGreaterThanOrEqual(56);
@@ -611,7 +722,7 @@ async function gridColumns(page: Page, selector: string): Promise<number> {
     });
 }
 
-test('Given a 768px tablet, Then the Library and Search grids use the tablet role and Discover rails hold one sized row', async ({
+test('Given a 768px tablet, Then the Library and Search grids use the tablet role and the Discover rail matches its skeleton', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -641,47 +752,42 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   }
   expect(await gridColumns(page, '[data-testid="search-results-grid"]')).toBe(3);
 
-  // Discover sections are rails, not cover grids (W3.4): one horizontal row of
-  // cover-md items (148px, the Rail cover-md size) at every width. Hold the
-  // provider responses so the loading skeleton is measured in the same slots
-  // the loaded cards land in (skeleton parity), then release and re-measure.
+  // Discover sections are one-row horizontal cover rails with 148px cover slots.
+  // Hold the provider responses so the loading skeleton is measured in the same
+  // rail template the loaded cards land in, then release.
   let holding = true;
   await page.route('**/api.mangadex.org/manga?**', async (route) => {
     if (holding) await new Promise((resolve) => setTimeout(resolve, 1_500));
     await route.fallback();
   });
   await page.goto('/discover');
-  const railItems = page.locator(
-    'section[aria-labelledby^="discover-section-"] [data-slot="rail-item"]',
-  );
-  await expect(railItems.first()).toBeVisible({ timeout: 30_000 });
-  const firstTwoItems = () =>
-    railItems.first().evaluate((first) => {
-      const box = first.getBoundingClientRect();
-      const secondTop = first.nextElementSibling?.getBoundingClientRect().top ?? -1;
-      return { width: box.width, height: box.height, top: box.top, secondTop };
-    });
-  const skeleton = await firstTwoItems();
-  // The skeleton rail holds four placeholders on one line at the cover-md size.
-  expect(Math.abs(skeleton.secondTop - skeleton.top)).toBeLessThanOrEqual(1);
-  expect(Math.round(skeleton.width)).toBeGreaterThanOrEqual(146);
-  expect(Math.round(skeleton.width)).toBeLessThanOrEqual(150);
+  // Wait for the real provider section headings: the loading rail has then settled from the
+  // first-paint page placeholder into the real sections' skeletons.
+  await expect(page.getByRole('heading', { name: 'Latest updates' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const skeletonRail = page.locator('[data-testid="discover-grid-skeleton"]').first();
+  await expect(skeletonRail).toBeVisible({ timeout: 30_000 });
+  await expect(skeletonRail.locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
+  const skeletonCell = await skeletonRail
+    .locator('[data-manga-card-skeleton]')
+    .first()
+    .evaluate((cell) => cell.getBoundingClientRect().width);
   holding = false;
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible({
     timeout: 30_000,
   });
-  const discover = await firstTwoItems();
-  // cover-md face: 148px wide (w-37), taller than wide (3:4 cover plus meta).
-  // (The fixture serves one manga per section, so the one-row proof above rides
-  // on the four skeleton placeholders in the same rail slots.)
-  expect(Math.round(discover.width)).toBeGreaterThanOrEqual(146);
-  expect(Math.round(discover.width)).toBeLessThanOrEqual(150);
-  expect(discover.height).toBeGreaterThan(discover.width);
-  // Skeleton parity: placeholders took the same slots the cards landed in.
-  expect(Math.abs(Math.round(skeleton.width) - Math.round(discover.width))).toBeLessThanOrEqual(2);
+  const loadedSelector = '[data-testid^="discover-section-"][data-discover-section-rail]';
+  await expect(page.locator(loadedSelector).first()).toBeVisible({ timeout: 30_000 });
+  const loadedCell = await page
+    .locator(`${loadedSelector} [data-manga-card]`)
+    .first()
+    .evaluate((cell) => cell.getBoundingClientRect().width);
+  expect(Math.round(skeletonCell)).toBeGreaterThanOrEqual(146);
+  expect(Math.abs(Math.round(skeletonCell) - Math.round(loadedCell))).toBeLessThanOrEqual(2);
   test.info().annotations.push({
-    type: 'grid-768',
-    description: `library ${libraryWidth}px wide, discover rail item ${Math.round(discover.width)}px wide in one row`,
+    type: 'rail-768',
+    description: `library ${libraryWidth}px wide, discover rail cell ${Math.round(loadedCell)}px`,
   });
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });

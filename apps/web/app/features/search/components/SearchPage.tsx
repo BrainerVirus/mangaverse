@@ -47,6 +47,7 @@ import { useSkeletonReveal } from '@app/design-system/motion';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import type { SavedSearchEntry } from '@/data/search-repository';
 import { useCopyDetails } from '@/lib/copy-details.js';
+import { languageOptionsFor } from '@/lib/language-options.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ChapterId, ContentRating, LibraryEntry, MangaId, MangaIdentity } from '@app/shared';
 import { AlertTriangle, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
@@ -202,113 +203,46 @@ function hasActiveFilters(filters: SearchFilters | undefined): boolean {
   );
 }
 
+function normalizedSearchText(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function editDistance(left: string, right: string): number {
+  const previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i += 1) {
+    let diagonal = i - 1;
+    previous[0] = i;
+    for (let j = 1; j <= right.length; j += 1) {
+      const saved = previous[j]!;
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      previous[j] = Math.min(previous[j]! + 1, previous[j - 1]! + 1, diagonal + cost);
+      diagonal = saved;
+    }
+  }
+  return previous[right.length]!;
+}
+
 /**
- * The language picker list (proposal N12): the codes providers actually publish under,
- * named in English with `Intl.DisplayNames`, the code itself matched as a keyword and
- * shown as the meta token — so nobody has to know that English is `en` to filter by it,
- * and a code is never silently accepted as text. A restored code outside this list still
- * shows in the field (see LanguageFilterField); it just is not offered for picking.
- * (Enumerating the platform's languages with `Intl.supportedValuesOf` is not safe here:
- * some runtimes throw a RangeError for the 'language' key at module load.)
+ * A "Did you mean" hint for an empty search: the nearest earlier term that is close
+ * enough to be a typo of the current query. It never invents a title or calls a provider.
  */
-const LANGUAGE_CODES = [
-  'en',
-  'es',
-  'es-419',
-  'fr',
-  'de',
-  'it',
-  'pt',
-  'pt-BR',
-  'ja',
-  'ko',
-  'ru',
-  'zh',
-  'zh-Hans',
-  'zh-Hant',
-  'zh-TW',
-  'ar',
-  'hi',
-  'id',
-  'th',
-  'vi',
-  'tr',
-  'pl',
-  'nl',
-  'uk',
-  'he',
-  'fa',
-  'bn',
-  'ta',
-  'te',
-  'ml',
-  'mr',
-  'gu',
-  'pa',
-  'ur',
-  'ms',
-  'tl',
-  'sv',
-  'da',
-  'nb',
-  'fi',
-  'cs',
-  'sk',
-  'hu',
-  'ro',
-  'bg',
-  'hr',
-  'sr',
-  'sl',
-  'et',
-  'lv',
-  'lt',
-  'el',
-  'ca',
-  'eu',
-  'gl',
-  'cy',
-  'ga',
-  'is',
-  'mt',
-  'sq',
-  'mk',
-  'bs',
-  'az',
-  'ka',
-  'hy',
-  'kk',
-  'uz',
-  'mn',
-] as const;
-
-/** Locale used for display names; the pseudo-locale keeps English language names. */
-function displayLocale(locale: string): string {
-  return locale === 'en-XA' ? 'en' : locale;
-}
-
-const LANGUAGE_OPTIONS_CACHE = new Map<string, readonly ComboboxOption[]>();
-
-function createLanguageNames(display: string): Intl.DisplayNames | undefined {
-  return typeof Intl.DisplayNames === 'function'
-    ? new Intl.DisplayNames([display], { type: 'language' })
-    : undefined;
-}
-
-function languageOptionsFor(locale: string): readonly ComboboxOption[] {
-  const display = displayLocale(locale);
-  const cached = LANGUAGE_OPTIONS_CACHE.get(display);
-  if (cached !== undefined) return cached;
-  const names = createLanguageNames(display);
-  const options = LANGUAGE_CODES.map((code) => ({
-    value: code,
-    // Every code above is a well-formed BCP 47 tag, the only input DisplayNames refuses.
-    label: names?.of(code) ?? code,
-    keywords: [code],
-    meta: code,
-  }));
-  LANGUAGE_OPTIONS_CACHE.set(display, options);
-  return options;
+function closestRecentQuery(
+  query: string,
+  recentSearches: readonly { readonly query: string }[],
+): string | undefined {
+  const target = normalizedSearchText(query);
+  if (target.length < 4) return undefined;
+  let best: { readonly query: string; readonly distance: number } | undefined;
+  for (const entry of recentSearches) {
+    const raw = entry.query.trim();
+    const candidate = normalizedSearchText(raw);
+    if (candidate.length < 3 || candidate === target) continue;
+    const distance = editDistance(target, candidate);
+    const limit = Math.max(1, Math.floor(Math.max(target.length, candidate.length) / 4));
+    if (distance > limit) continue;
+    if (best === undefined || distance < best.distance) best = { query: raw, distance };
+  }
+  return best?.query;
 }
 
 function languageLabel(code: string, options: readonly ComboboxOption[]): string {
@@ -1079,6 +1013,7 @@ interface SettledSearchProps {
   readonly contentNoMatch?: SearchContentNoMatchState | undefined;
 }
 
+// react-doctor-disable-next-line react-doctor/no-high-complexity-react-function -- ruling: search-settled-surface: the settled layout composes the optional notice, notice bundle, filter column and empty-state surfaces; the branch count is prop wiring, not logic to split.
 function SettledSearch({
   providers,
   filters,
@@ -1113,8 +1048,10 @@ function SettledSearch({
 
   const hasResults = (data?.results.length ?? 0) > 0;
   const filterChips = buildActiveFilterChips(filters, providers, setFilters, i18n);
+  const queryText = viewState.query.trim();
+  const narrowed = filters.providerId !== undefined || hasActiveFilters(filters);
   // A provider-scoped empty search offers the wider net first ("Search all sources");
-  // any other filtered empty search offers the reset.
+  // any other filtered empty search offers the reset. A typed query can always be cleared.
   const emptyAction =
     filters.providerId !== undefined
       ? {
@@ -1127,6 +1064,16 @@ function SettledSearch({
             onClick: () => setFilters({}),
           }
         : undefined;
+  const emptyState = (
+    <QueryEmptyState
+      queryText={queryText}
+      narrowed={narrowed}
+      recentSearches={data?.recentSearches ?? []}
+      action={emptyAction}
+      viewState={viewState}
+      onViewStateChange={onViewStateChange}
+    />
+  );
   const showFilterColumn = wideFilters && (providers.length > 0 || hasQuery);
 
   return (
@@ -1173,7 +1120,7 @@ function SettledSearch({
             recentSearches={data?.recentSearches ?? []}
             pendingStatuses={pendingStatuses}
             failedStatuses={failedStatuses}
-            {...(emptyAction === undefined ? {} : { emptyAction })}
+            emptyState={emptyState}
             {...(providerSummary === undefined ? {} : { providerSummary })}
             onViewStateChange={onViewStateChange}
             onOpenManga={onOpenManga}
@@ -2003,12 +1950,87 @@ function ResultGrid({
   );
 }
 
+interface QueryEmptyStateProps {
+  readonly queryText: string;
+  readonly narrowed: boolean;
+  readonly recentSearches: SearchPageData['recentSearches'];
+  readonly action: { readonly label: string; readonly onClick: () => void } | undefined;
+  readonly viewState: SearchViewState;
+  readonly onViewStateChange: (next: SearchViewState) => void;
+}
+
+/** No search matches: names the query, suggests a near recent term and offers outward paths. */
+function QueryEmptyState({
+  queryText,
+  narrowed,
+  recentSearches,
+  action,
+  viewState,
+  onViewStateChange,
+}: QueryEmptyStateProps) {
+  const { t } = useLingui();
+  const secondaryAction =
+    queryText === ''
+      ? undefined
+      : {
+          label: t({ id: 'search.clear', message: 'Clear search' }),
+          onClick: () => onViewStateChange({ ...viewState, query: '' }),
+        };
+  const suggestionQuery = closestRecentQuery(queryText, recentSearches);
+  const title =
+    queryText === ''
+      ? undefined
+      : t({
+          id: 'state.empty.noResults.queryTitle',
+          comment: 'Empty search heading with the typed query.',
+          message: `No matches for “${queryText}”`,
+        });
+  const description =
+    queryText === ''
+      ? undefined
+      : narrowed
+        ? t({
+            id: 'state.empty.noResults.widen',
+            message: 'Check the spelling, or widen the search to every source.',
+          })
+        : t({
+            id: 'state.empty.noResults.spelling',
+            message: 'Check the spelling, or try a different search.',
+          });
+  const suggestion =
+    suggestionQuery === undefined ? undefined : (
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        <span className="type-meta text-muted-foreground">
+          {t({ id: 'search.didYouMean', message: 'Did you mean' })}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onViewStateChange({ ...viewState, query: suggestionQuery })}
+        >
+          {suggestionQuery}
+        </Button>
+      </div>
+    );
+  return (
+    <EmptyState
+      type="no-results"
+      {...(title === undefined ? {} : { title })}
+      {...(description === undefined ? {} : { description })}
+      {...(action === undefined ? {} : { action })}
+      {...(secondaryAction === undefined ? {} : { secondaryAction })}
+      {...(suggestion === undefined ? {} : { suggestion })}
+    />
+  );
+}
+
 function QueryResults({
   results,
   pendingStatuses,
   failedStatuses,
   providerSummary,
-  emptyAction,
+  emptyState,
   suppressEmptyState = false,
   onOpenManga,
   sourceLabels,
@@ -2019,7 +2041,7 @@ function QueryResults({
   pendingStatuses: readonly SearchProviderStatus[];
   failedStatuses: readonly SearchProviderStatus[];
   providerSummary?: string | undefined;
-  emptyAction?: { label: string; onClick: () => void } | undefined;
+  emptyState?: ReactNode | undefined;
   suppressEmptyState?: boolean;
   onOpenManga: (mangaId: MangaId) => void;
   sourceLabels: Readonly<Record<string, string>>;
@@ -2049,9 +2071,7 @@ function QueryResults({
   if (failedStatuses.length > 0) return null;
   // The typed content-selection/filter no-match notice replaces a silent empty result.
   if (suppressEmptyState) return null;
-  return (
-    <EmptyState type="no-results" {...(emptyAction === undefined ? {} : { action: emptyAction })} />
-  );
+  return emptyState ?? <EmptyState type="no-results" />;
 }
 
 /** The settled search page states, chosen by the query, the cache and provider health. */
@@ -2062,7 +2082,7 @@ function SearchResults({
   pendingStatuses,
   failedStatuses,
   providerSummary,
-  emptyAction,
+  emptyState,
   suppressEmptyState = false,
   onViewStateChange,
   onOpenManga,
@@ -2077,7 +2097,7 @@ function SearchResults({
   pendingStatuses: readonly SearchProviderStatus[];
   failedStatuses: readonly SearchProviderStatus[];
   providerSummary?: string | undefined;
-  emptyAction?: { label: string; onClick: () => void } | undefined;
+  emptyState?: ReactNode | undefined;
   suppressEmptyState?: boolean;
   onViewStateChange: (next: SearchViewState) => void;
   onOpenManga: (mangaId: MangaId) => void;
@@ -2111,7 +2131,7 @@ function SearchResults({
       pendingStatuses={pendingStatuses}
       failedStatuses={failedStatuses}
       {...(providerSummary === undefined ? {} : { providerSummary })}
-      {...(emptyAction === undefined ? {} : { emptyAction })}
+      emptyState={emptyState}
       suppressEmptyState={suppressEmptyState}
       onOpenManga={onOpenManga}
       sourceLabels={sourceLabels}

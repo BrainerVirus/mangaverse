@@ -21,7 +21,7 @@ const WRAPPED: Readonly<Record<string, string | null>> = {
   Combobox: 'components/LocalizedChrome.tsx',
   ComboboxInput: 'components/LocalizedChrome.tsx',
   ComboboxContent: 'components/LocalizedChrome.tsx',
-  ComboboxChips: null,
+  ComboboxChips: 'components/LocalizedChrome.tsx',
   Command: 'components/LocalizedChrome.tsx',
   Select: 'components/LocalizedChrome.tsx',
   SaveStatus: 'components/LocalizedChrome.tsx',
