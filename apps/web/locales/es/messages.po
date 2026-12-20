@@ -4847,6 +4847,16 @@ msgstr "Presente (sin verificar)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.notSupported"
+msgstr "{capability}: no disponible"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.withRestriction"
+msgstr "{capability}: {restriction}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.installPreview.matureContentBody"
 msgstr "Este proveedor declara contenido {list}. El contenido de este proveedor puede no ser adecuado para todos los lectores."
 

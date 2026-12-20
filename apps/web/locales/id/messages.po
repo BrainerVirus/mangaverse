@@ -4847,6 +4847,16 @@ msgstr "Ada (belum diverifikasi)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.notSupported"
+msgstr "{capability}: tidak didukung"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.withRestriction"
+msgstr "{capability}: {restriction}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.installPreview.matureContentBody"
 msgstr "Penyedia ini menyatakan konten {list}. Konten dari penyedia ini mungkin tidak cocok untuk semua pembaca."
 

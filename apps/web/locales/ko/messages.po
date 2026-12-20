@@ -4847,6 +4847,16 @@ msgstr "있음(미검증)"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.notSupported"
+msgstr "{capability}: 지원되지 않음"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.installPreview.limitation.withRestriction"
+msgstr "{capability}: {restriction}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.installPreview.matureContentBody"
 msgstr "이 제공자는 {list} 콘텐츠를 선언합니다. 이 제공자의 콘텐츠는 모든 독자에게 적합하지 않을 수 있습니다."
 

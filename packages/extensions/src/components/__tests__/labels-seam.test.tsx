@@ -645,6 +645,7 @@ describe('extensions package label seam', () => {
       domains: [],
       platforms: ['web'],
       capabilities: { 'discovery.search': true },
+      capabilityDetails: [{ key: 'discovery.latest', supported: false }],
       capabilityLimitations: [],
       permissions: ['network.http'],
       languages: ['en'],
@@ -693,6 +694,9 @@ describe('extensions package label seam', () => {
             capabilities: 'Capacidades',
             noneDeclared: 'Ninguna',
             capabilityLimitations: 'Limitaciones',
+            capabilityLabel: () => 'Búsqueda',
+            permissionLabel: () => 'Red HTTP',
+            limitationText: (capability) => `${capability}: no disponible`,
             permissions: 'Permisos',
             networkDomains: 'Dominios',
             noNetworkAccess: 'Sin red',
@@ -714,6 +718,9 @@ describe('extensions package label seam', () => {
     expect(screen.getByRole('dialog', { name: 'Instalar proveedor' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('Estado:absent')).toBeInTheDocument();
+    expect(screen.getByText('Búsqueda')).toBeInTheDocument();
+    expect(screen.getByText('Red HTTP')).toBeInTheDocument();
+    expect(screen.getByText('Búsqueda: no disponible')).toBeInTheDocument();
     expect(screen.getByTestId('install-signature')).toHaveTextContent(
       'Firma verified key-1 first-use',
     );
@@ -794,6 +801,8 @@ describe('extensions package label seam', () => {
           unverified: 'Sin verificar',
           signature: 'Firma',
           permissions: 'Permisos',
+          permissionLabel: (key) => (key === 'network.http' ? 'Red HTTP' : key),
+          capabilityLabel: (key) => (key === 'discovery.search' ? 'Búsqueda' : key),
           noneDeclared: 'Ninguna',
           updates: 'Actualizaciones',
           manualUpdates: 'Manual',
@@ -826,6 +835,8 @@ describe('extensions package label seam', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar' })).toBeInTheDocument();
     expect(screen.getByText('Reinstalar Demo Recipe')).toBeInTheDocument();
+    expect(screen.getByText('Red HTTP')).toBeInTheDocument();
+    expect(screen.getByText('Búsqueda')).toBeInTheDocument();
     expect(screen.getByTestId('recipe-signature')).toHaveTextContent(
       'Receta verified key-1 2 official',
     );

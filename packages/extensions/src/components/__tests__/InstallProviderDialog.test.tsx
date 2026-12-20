@@ -100,6 +100,24 @@ describe('InstallProviderDialog content no-match notice', () => {
 });
 
 describe('InstallProviderDialog consent metadata', () => {
+  it('Given no catalog, When reviewing a manifest, Then consent details use English labels', () => {
+    renderDialog({
+      ...preview({ nsfw: false, suggestive: false, violence: false }),
+      capabilityDetails: [
+        { key: 'discovery.latest', supported: false, knownRestrictions: ['Publisher note'] },
+      ],
+      capabilityLimitations: [
+        'discovery.latest: not supported',
+        'discovery.latest: Publisher note',
+      ],
+    });
+    const dialog = within(screen.getByTestId('install-provider-dialog'));
+    expect(dialog.getByText('Search')).toBeVisible();
+    expect(dialog.getByText('HTTP network')).toBeVisible();
+    expect(dialog.getByText('Latest updates: not supported')).toBeVisible();
+    expect(dialog.getByText('Latest updates: Publisher note')).toBeVisible();
+  });
+
   it('shows the publisher, every declared flag, and a mature warning when all flags are true', () => {
     renderDialog(preview({ nsfw: true, suggestive: true, violence: true }));
 
