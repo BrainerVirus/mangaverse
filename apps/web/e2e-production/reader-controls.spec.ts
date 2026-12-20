@@ -126,6 +126,53 @@ test('Given the settings sheet open, When any mode control is clicked, Then the 
   }
 });
 
+test('Given the settings sheet, When Tab navigates, Then focus stays inside until close and returns to Settings', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await openReader(page);
+  await showReaderControls(page);
+  const settingsButton = page.getByRole('button', { name: 'Settings' });
+  await settingsButton.click();
+  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(dialog).toBeVisible();
+  // The first control on open is the scope choice, on This title.
+  await expect(dialog.getByRole('radio', { name: 'This title' })).toBeFocused();
+
+  const activeInsideDialog = () =>
+    page.evaluate(() => {
+      const dialogElement = document.querySelector('[role="dialog"][aria-label="Reader settings"]');
+      const active = document.activeElement;
+      return (
+        dialogElement !== null && active instanceof HTMLElement && dialogElement.contains(active)
+      );
+    });
+  const focusables = dialog.locator(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  );
+  const focusableCount = await focusables.count();
+  expect(focusableCount).toBeGreaterThan(0);
+
+  // Tab through more than one full cycle: focus never leaves the dialog.
+  for (let step = 0; step < focusableCount + 2; step += 1) {
+    await page.keyboard.press('Tab');
+    expect(await activeInsideDialog()).toBe(true);
+  }
+
+  // Both wrap edges hold: Tab from the last control and Shift+Tab from the first.
+  await focusables.last().focus();
+  await page.keyboard.press('Tab');
+  expect(await activeInsideDialog()).toBe(true);
+  await focusables.first().focus();
+  await page.keyboard.press('Shift+Tab');
+  expect(await activeInsideDialog()).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(settingsButton).toBeFocused();
+});
+
 test('Given an open chapter, When hovering and dragging the rail, Then a page preview follows and the page changes', async ({
   page,
   quickOnboarding,
