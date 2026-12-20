@@ -812,6 +812,7 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           ...(providerId === undefined
             ? {}
             : { isUrlAllowed: (target: string) => isProviderHostAllowed(providerId, target) }),
+          ...(options?.referer !== undefined ? { referrer: options.referer } : {}),
           onRefused: (target) => {
             refused = { url: target };
           },

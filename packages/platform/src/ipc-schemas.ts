@@ -161,6 +161,23 @@ const providerNetworkStore = z
       .max(4096)
       .refine(isSafeNetworkFetchUrl, { error: 'must be a public http or https URL' }),
     key: pageStoreKey,
+    referer: z
+      .string()
+      .max(4096)
+      .refine(
+        (value) => {
+          if (!URL.canParse(value)) return false;
+          const url = new URL(value);
+          return (
+            url.protocol === 'https:' &&
+            url.username === '' &&
+            url.password === '' &&
+            url.port === ''
+          );
+        },
+        { error: 'must be an https origin URL' },
+      )
+      .optional(),
   })
   .strict();
 

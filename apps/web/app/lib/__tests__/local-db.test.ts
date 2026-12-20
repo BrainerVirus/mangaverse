@@ -45,6 +45,8 @@ const THEME_APPEARANCE_PET_MIGRATION_HASH =
   'e694101a52e551e6ec2decf82da1ac0109a37d750b91c935d18b7f1253ecc521';
 const THEME_STATUS_STYLE_MIGRATION_HASH =
   'a8ba9f55afd23d949a4d2022e41a513595814f17329535e72290ec623a16397d';
+const CHAPTER_PAGE_REFERER_MIGRATION_HASH =
+  '81dbac00b8925093185b7ae2b81d3c218523a0be015a91b50ad5a0e8d629cbd5';
 
 function loadBundledMigrationFixtures() {
   const testDir = dirname(fileURLToPath(import.meta.url));
@@ -99,6 +101,10 @@ function loadBundledMigrationFixtures() {
       'utf8',
     ),
     themeStatusStyleSql: readFileSync(join(migrationsRoot, '0018_theme_status_style.sql'), 'utf8'),
+    chapterPageRefererSql: readFileSync(
+      join(migrationsRoot, '0019_chapter_page_referer.sql'),
+      'utf8',
+    ),
     journal: JSON.parse(readFileSync(join(migrationsRoot, 'meta/_journal.json'), 'utf8')),
   };
 }
@@ -168,6 +174,7 @@ describe('local-db bundled migration path', () => {
       releaseEventsSql,
       themeAppearancePetSql,
       themeStatusStyleSql,
+      chapterPageRefererSql,
       journal,
     } = loadBundledMigrationFixtures();
     const SQL = await initSqlJs();
@@ -268,6 +275,11 @@ describe('local-db bundled migration path', () => {
         tag: '0018_theme_status_style',
         sql: themeStatusStyleSql,
         hash: THEME_STATUS_STYLE_MIGRATION_HASH,
+      },
+      {
+        tag: '0019_chapter_page_referer',
+        sql: chapterPageRefererSql,
+        hash: CHAPTER_PAGE_REFERER_MIGRATION_HASH,
       },
     ]);
 

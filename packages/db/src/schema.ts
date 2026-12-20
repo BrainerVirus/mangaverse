@@ -320,6 +320,7 @@ export const chapterPages = sqliteTable(
       .references(() => chapters.id, { onDelete: 'cascade', onUpdate: 'cascade' }),
     pageIndex: integer('page_index').notNull(),
     imageUrl: text('image_url').notNull(),
+    imageReferer: text('image_referer'),
     locatorExpiresAt: text('locator_expires_at'),
     width: integer('width'),
     height: integer('height'),

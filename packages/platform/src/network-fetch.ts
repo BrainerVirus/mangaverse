@@ -9,6 +9,13 @@ export interface NetworkFetchOptions {
   /** Injected for tests; defaults to the page's own `fetch`. */
   readonly fetchImpl?: typeof fetch;
   /**
+   * Referrer sent on every hop, exactly as given. Callers supply the
+   * host-derived `<origin>/` referer; unsafe-url keeps that root value exact
+   * across origins. Absent keeps the default no-referrer policy so no URL
+   * leaks to image hosts.
+   */
+  readonly referrer?: string;
+  /**
    * When set, redirects are followed here rather than by the browser, and every
    * redirect target is checked before it is requested. `false` refuses the hop.
    */
@@ -129,7 +136,12 @@ export async function fetchNetworkBytes(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), NETWORK_FETCH_TIMEOUT_MS);
   try {
-    const init: RequestInit = { referrerPolicy: 'no-referrer', signal: controller.signal };
+    const init: RequestInit = {
+      ...(options.referrer !== undefined
+        ? { referrer: options.referrer, referrerPolicy: 'unsafe-url' as const }
+        : { referrerPolicy: 'no-referrer' as const }),
+      signal: controller.signal,
+    };
     let response: Response;
     if (options.isUrlAllowed === undefined) {
       response = await fetchImpl(url, init);
