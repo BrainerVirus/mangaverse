@@ -235,7 +235,7 @@ refuses `crypto_unsupported` and the client refuses typed
 | Per-host concurrency      | 4 in-flight upstream requests, expiring leases                   | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s                                                                     |
 | Shared daily budget       | 100,000 (minus reserve)                                          | `DAILY_BUDGET` var                                                                                                                   |
 | Budget reserve            | 5,000 (5% of a small budget)                                     | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
-| Metadata cache TTL        | 45 s (0 disables cache and single-flight)                        | `METADATA_CACHE_TTL_MS` var                                                                                                          |
+| Metadata cache TTL        | 180 s (0 disables cache and single-flight)                       | `METADATA_CACHE_TTL_MS` var                                                                                                          |
 | Limiter timeout           | 5 s                                                              | `QUOTA_TIMEOUT_MS` var                                                                                                               |
 | Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
 | Upstream timeout          | 10 s (plan may lower)                                            | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
@@ -280,21 +280,22 @@ reports `limiterAvailable`. The daily budget counts every fetch invocation,
 preflights included, and stops at `DAILY_BUDGET - reserve` before the platform
 allowance; `/health` itself never counts and stays exempt.
 
-**Metadata cache and single-flight (W6).** Validated JSON metadata GETs for the
-reviewed `search`, `detail` and `chapters` operations may be cached briefly:
-default TTL 45 s (`METADATA_CACHE_TTL_MS`, 0 disables). The cache is a
-read-through store backed by the Cloudflare Cache API (`caches.default`) with an
-in-isolate TTL Map fallback when unavailable. Concurrent identical metadata
-requests in an isolate are coalesced single-flight into one upstream fetch, and
-each caller receives an independently readable response body. The cache key is
-scoped to `provider + version + plan digest + operation + target URL` and never
-includes a caller bearer token.
+**Metadata cache and single-flight (W6).** Validated JSON and HTML metadata GETs
+for the reviewed `search`, `browseLatest`, `browsePopular`, `detail` and
+`chapters` operations may be cached briefly: default TTL 180 s
+(`METADATA_CACHE_TTL_MS`, 0 disables). The cache is a read-through store backed
+by the Cloudflare Cache API (`caches.default`) with an in-isolate TTL Map
+fallback when unavailable. Concurrent identical metadata requests in an isolate
+are coalesced single-flight into one upstream fetch, and each caller receives an
+independently readable response body. The cache key is scoped to
+`provider + version + plan digest + operation + target URL` and never includes a
+caller bearer token.
 
 - Auth, session/invite gates, the KV kill switch, policy/plan validation, the
   per-account quota, park checks and the budget check all run before anything is
   served from cache; a revoked/uninvited caller or denied/killed route never sees
   a cached response, and a provider park still refuses even if an entry is fresh.
-- Never cached: `pages`/at-home JSON, covers/pages/images or any non-JSON
+- Never cached: `pages`/at-home responses, covers/pages/images or any non-JSON/HTML
   response, non-200 statuses, 429/5xx, and responses with `cache-control:
   private` or `no-store`. Page and image bodies are never stored or buffered for
   cache.
