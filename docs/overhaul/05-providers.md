@@ -11,7 +11,7 @@ loads provider images directly.
 
 | #   | Decision                                                                                             | Why                                                                |
 | --- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| P1  | One injected transport carries every provider request, covers and pages included.                    | Providers then run unchanged on Electron and web.                  |
+| P1  | One injected transport carries every provider request, covers and pages included.                    | One recipe format runs on Electron and web; Electron fetches directly with full headers/residential IP, while web routes reviewed official CF-compatible families through the gateway and labels others desktop-only. |
 | P2  | Official API where one exists and is free, otherwise scraping, through one SDK.                      | Owner's model; official APIs are more stable and respectful.       |
 | P3  | Recipes: URLs, parameters, pagination and selectors as validated data, run by one SDK engine.        | A recipe cannot run arbitrary code.                                |
 | P4  | Manifests declare domains, shown before install; requests elsewhere are blocked.                     | Users see what a provider can reach, and the limit is enforceable. |

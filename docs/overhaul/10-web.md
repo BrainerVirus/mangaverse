@@ -16,23 +16,39 @@ with limits per IP. A page load with no server fails, and storage is limited by 
 
 | #   | Decision                                                                                                                                                                                                                      | Why                                                                                                                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| W1  | Invite-only accounts on Supabase, verified by the gateway.                                                                                                                                                                    | Strangers cannot use the gateway, and a user can be disabled.                                                                                        |
-| W2  | Host the static shell and the `/api/auth/*` broker on Vercel Hobby (owner-adopted). The gateway Worker, Durable Objects, KV and cache stay on Cloudflare. No Redis. Cloudflare Pages remains the documented alternative host. | Free at small scale. The shell is static and local-first, so a host change never touches user data. Hobby limits can pause a project; see the guide. |
-| W3  | The gateway only fetches and caches. Recipes run on the device.                                                                                                                                                               | Parsing avoids Workers' 10 ms CPU limit, and recipes stay shared with Electron.                                                                      |
-| W4  | Route order per recipe: local data, direct where CORS allows, then gateway — the gateway leg is for the bundled MangaDex provider only; community recipes never use the gateway.                                              | Avoids the shared route when it can, and the shared IP and owner account never fetch for community sources.                                          |
-| W5  | Only the bundled MangaDex provider runs through the gateway. Community recipes run client-side on direct GETs only and never use the gateway.                                                                                 | The gateway uses a shared IP and the owner's account, so only first-party calls go through it.                                                       |
-| W6  | Metadata may be cached briefly on the gateway. Pages are streamed to the requester and never stored.                                                                                                                          | Reduces traffic without hosting pages (D4).                                                                                                          |
-| W7  | Limits: allowlisted hosts, no private addresses, bounded size and time, per-user and per-site rate limits, and a daily budget stop.                                                                                           | The gateway must not become an open proxy.                                                                                                           |
+| W1  | Invite-only accounts on Supabase (~5 users, closed), verified by the gateway.                                                                                                                                                | Strangers cannot use the gateway, and a user can be disabled.                                                                                        |
+| W2  | Host the static shell and the `/api/auth/*` broker on Vercel Hobby (owner-adopted), with **no Vercel provider proxy**. The gateway Worker, Durable Objects, KV and cache stay on Cloudflare. No Redis. Cloudflare Pages remains the documented alternative host. | Free at small scale. Egress spike (2026-12-20) proved Vercel gives zero egress advantage over CF Workers while imposing a 100 GB/mo bandwidth cap.  |
+| W3  | The gateway only fetches and caches metadata. Recipes run on the device.                                                                                                                                                     | Parsing avoids Workers' 10 ms CPU limit, keeps one recipe format shared with Electron, and preserves offline reads.                                  |
+| W4  | Route order per recipe: local SQLite/OPFS data first, direct where CORS allows, then gateway — the gateway leg is for MangaDex and reviewed, owner-signed official families that pass CF Worker egress only; third-party community and datacenter-blocked recipes never use the gateway. | Fast local-first reads and offline downloads; shared IP and owner free-tier account never fetch for arbitrary community sources.                     |
+| W5  | MangaDex and **reviewed, owner-signed official families that pass CF Worker egress** (`manhwaus`, `asurascans`, `apollcomics`, `mangagoku`) run through the gateway. Third-party community recipes and datacenter-blocked sources (such as `remanga` behind DDoS-Guard) stay desktop-only on web. | The gateway uses a shared IP and the owner's free-tier account, so only reviewed official families go through it.                                    |
+| W6  | Read-only metadata (`discover`, `search`, `detail`, `chapters`) is edge-cached briefly on the gateway (2–5 min via CF Cache API). Pages are streamed to the requester and never stored.                                      | Reduces upstream rate-limit pressure and speeds up mobile without hosting pages (D4).                                                                |
+| W7  | Limits: compiled descriptor allowlist, policy-derived `Referer` (never client-supplied), per-provider UA, no private addresses, bounded size and time, per-user and per-site rate limits, anonymous GET only, and a daily budget stop. | The gateway must not become an open proxy or leak credentials.                                                                                       |
 | W8  | SQLite in a Worker with one owning tab; pages as OPFS files. Needs a phone test and ADR.                                                                                                                                      | Same data-host shape as Electron. Hard to reverse on web.                                                                                            |
 | W9  | Client-rendered shell with a service worker. Updates ask first.                                                                                                                                                               | Offline start, with no reader swapped mid-chapter.                                                                                                   |
 | W10 | Downloads run while the app is open and resume on launch.                                                                                                                                                                     | iOS has no background download APIs.                                                                                                                 |
 | W11 | No phone bridge, browser extension or App Store wrapper.                                                                                                                                                                      | The owner rejected their setup burden.                                                                                                               |
 
-### Gate before building the gateway
+### Measured egress spike (2026-12-20)
 
-Deploy a throwaway Worker and try MangaDex and two or three sites the owner picks: API and images, what
-headers arrive, and whether the sites accept it. MangaDex forbids `Via` headers and needs a real
-User-Agent. If most sites refuse, reconsider the website's provider scope before building further.
+Throwaway Cloudflare Worker (`AS13335`) and Vercel Serverless Function (`iad1` / AWS `AS16509`) probes were deployed,
+tested against MangaDex and all five official families (search/API + image CDNs, with `MangaVerse/0.0.1` and browser
+UAs, plus `Referer: https://www.mangagoku.com/` for MangaGoku), and deleted:
+
+| Provider | Desktop (residential) | Cloudflare Worker | Vercel Serverless | Web status |
+| --- | --- | --- | --- | --- |
+| MangaDex (control) | 200 | 200 | 200 | Web (gateway) + Desktop |
+| Manhwaus (`manhwaus.net`) | 200 / 200 | 200 / 200 | 200 / 200 | Web (official gateway) + Desktop |
+| Asura Scans (`api.asurascans.com`) | 200 / 200 | 200 / 200 | 200 / 200 | Web (official gateway) + Desktop |
+| ApollComics (`apollcomics.es`) | 200 / 200 | 200 / 200 | 200 / 200 | Web (official gateway) + Desktop |
+| MangaGoku (`www.mangagoku.com` + `Referer`) | 200 / 200 / 200 | 200 / 200 / 200 | 200 / 200 / 200 | Web (official gateway) + Desktop |
+| Remanga (`api.remanga.org`, DDoS-Guard) | 200 / 200 | 403 (`CHALLENGE_HTML`) | 403 (`CHALLENGE_HTML`) | **Desktop only** |
+
+All five scraper families and 13 additional candidate hosts return no `Access-Control-Allow-Origin` header for the web
+origin, so browser direct GETs fail CORS. Vercel offers zero egress advantage over Cloudflare Workers (identical 4/5
+pass rate; both blocked by Remanga's DDoS-Guard) while adding a 100 GB/mo bandwidth cap and duplicating built
+auth/quota/kill-switch machinery. The Cloudflare Worker therefore stays the sole web proxy. Providers that fail CF
+Worker egress (such as Remanga) or come from third-party community registries are labeled **Desktop only** in the web
+UI and directory.
 
 ### Rough capacity
 
