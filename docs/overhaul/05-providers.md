@@ -57,4 +57,6 @@ anti-bot workarounds and user-agent customization. Sources may declare the clear
 transport may solve a challenge once per domain (webview) and store the cookies; FlareSolverr-style helpers
 are permitted for personal use. Politeness still applies: about 2 requests / 2 s per source, `Retry-After`
 is honored, hammering is out, and a failed solve surfaces as provider unavailable rather than a retry loop.
-Web recipes stay GET-only, fetched directly from the user's device, and never route through the gateway.
+On web, reviewed, owner-signed official families that pass Cloudflare Worker egress run GET-only through the
+shared Cloudflare gateway; third-party community recipes and datacenter-blocked sources never route through
+the gateway and remain Desktop-only (see [10. Web](10-web.md)).
