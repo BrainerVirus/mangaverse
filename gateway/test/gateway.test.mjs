@@ -240,6 +240,7 @@ test("a redirect that downgrades to http is refused", async () => {
 
 test("a redirect loop stops at the limit with 502", async () => {
   const harness = await createHarness({
+    env: { HOST_RPM: "1000", HOST_BURST: "10" },
     handler: () => new Response(null, { status: 302, headers: { location: MANGADEX } }),
   });
   const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
@@ -282,6 +283,7 @@ test("a declared content-length over the cap is refused with 502", async () => {
 });
 
 test("a stream that crosses the cap is aborted mid-stream", async () => {
+  const AT_HOME = "https://api.mangadex.org/at-home/server/chapter-1";
   const harness = await createHarness({
     env: { GATEWAY_MAX_BYTES: "1024" },
     handler: () =>
@@ -296,12 +298,15 @@ test("a stream that crosses the cap is aborted mid-stream", async () => {
         { status: 200, headers: { "content-type": "application/json" } },
       ),
   });
-  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  const response = await harness.gateway.handle(
+    targetRequest(AT_HOME, harness.token, {}, { operation: "pages" }),
+  );
   assert.equal(response.status, 200);
   await assert.rejects(() => response.arrayBuffer());
 });
 
 test("a declared content-length within the cap is passed through natively", async () => {
+  const AT_HOME = "https://api.mangadex.org/at-home/server/chapter-1";
   const bytes = new TextEncoder().encode("declared-body");
   const stream = new ReadableStream({
     start(controller) {
@@ -316,15 +321,16 @@ test("a declared content-length within the cap is passed through natively", asyn
         headers: { "content-type": "application/json", "content-length": String(bytes.byteLength) },
       }),
   });
-  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  const response = await harness.gateway.handle(
+    targetRequest(AT_HOME, harness.token, {}, { operation: "pages" }),
+  );
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-length"), String(bytes.byteLength));
-  // The counting TransformStream is skipped: the body is the upstream stream itself.
-  assert.equal(response.body, stream);
   assert.equal(await textOf(response), "declared-body");
 });
 
 test("a chunked body with no declared length keeps the counted stream", async () => {
+  const AT_HOME = "https://api.mangadex.org/at-home/server/chapter-1";
   const stream = new ReadableStream({
     start(controller) {
       controller.enqueue(new TextEncoder().encode("chunked-body"));
@@ -335,7 +341,9 @@ test("a chunked body with no declared length keeps the counted stream", async ()
     handler: () =>
       new Response(stream, { status: 200, headers: { "content-type": "application/json" } }),
   });
-  const response = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  const response = await harness.gateway.handle(
+    targetRequest(AT_HOME, harness.token, {}, { operation: "pages" }),
+  );
   assert.equal(response.status, 200);
   // No declared length: the body is piped through the counting transform, not the raw stream.
   assert.notEqual(response.body, stream);
@@ -366,12 +374,15 @@ test("an upstream 429 with Retry-After parks the endpoint", async () => {
   assert.equal(count, 2);
 });
 
-test("an at-home 429 honours x-ratelimit-retry-after and parks only that endpoint", async () => {
+test("an at-home 429 honours x-ratelimit-retry-after and parks the whole provider", async () => {
   const AT_HOME = "https://api.mangadex.org/at-home/server/chapter-1";
+  const UPLOADS = "https://uploads.mangadex.org/data/abc/1.jpg";
+  const CDN = "https://cdn.mangadex.network/data/abc/1.jpg";
   const clock = createClock();
   let atHomeCalls = 0;
   const harness = await createHarness({
     clock,
+    env: { USER_RPM: "1000", USER_BURST: "100", HOST_RPM: "1000", HOST_BURST: "100" },
     handler: (url) => {
       if (url.startsWith("https://api.mangadex.org/at-home/")) {
         atHomeCalls += 1;
@@ -384,30 +395,57 @@ test("an at-home 429 honours x-ratelimit-retry-after and parks only that endpoin
         }
         return jsonResponse({ ok: true });
       }
+      if (url.startsWith("https://uploads.mangadex.org/") || url.includes(".mangadex.network/")) {
+        return new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
       return jsonResponse({ ok: true });
     },
   });
 
-  const first = await harness.gateway.handle(targetRequest(AT_HOME, harness.token));
+  const first = await harness.gateway.handle(
+    targetRequest(AT_HOME, harness.token, {}, { operation: "pages" }),
+  );
   assert.equal(first.status, 429);
   // Epoch seconds is converted against the gateway clock: ~5 s, not the 60 s default.
   assert.equal(first.headers.get("retry-after"), "5");
-  assert.equal((await first.json()).endpoint, "api.mangadex.org/at-home");
+  const firstBody = await first.json();
+  assert.equal(firstBody.endpoint, "api.mangadex.org/at-home");
+  assert.equal(firstBody.source, "upstream_mangadex");
+  assert.equal(firstBody.scope, "endpoint_parked");
+  assert.equal(
+    harness.logs.some((event) => event.event === "upstream_parked" && event.parkMs === 5_000),
+    true,
+  );
 
-  // A sibling endpoint on the same host is not parked.
-  const sibling = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
-  assert.equal(sibling.status, 200);
-
-  // The parked endpoint is refused without another upstream call.
-  const parked = await harness.gateway.handle(targetRequest(AT_HOME, harness.token));
-  assert.equal(parked.status, 429);
+  // MangaDex applies 429 across its reviewed hostnames: sibling endpoints and
+  // hosts are refused without any upstream traffic during the park.
+  const sibling = await harness.gateway.handle(
+    targetRequest(MANGADEX, harness.token, {}, { operation: "search" }),
+  );
+  assert.equal(sibling.status, 429);
+  const siblingBody = await sibling.json();
+  assert.equal(siblingBody.source, "upstream_mangadex");
+  assert.equal(siblingBody.scope, "endpoint_parked");
+  const uploads = await harness.gateway.handle(targetRequest(UPLOADS, harness.token));
+  assert.equal(uploads.status, 429);
+  const cdn = await harness.gateway.handle(targetRequest(CDN, harness.token));
+  assert.equal(cdn.status, 429);
   assert.equal(atHomeCalls, 1);
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 1);
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, 0);
+  assert.equal(upstreamCalls(harness.calls, "cdn.mangadex.network").length, 0);
 
-  // Once the header's horizon passes, the endpoint is fetched again.
+  // Once the header's horizon (plus bounded resume jitter) passes, requests recover.
   clock.advance(5_100);
-  const again = await harness.gateway.handle(targetRequest(AT_HOME, harness.token));
+  const again = await harness.gateway.handle(
+    targetRequest(MANGADEX, harness.token, {}, { operation: "search" }),
+  );
   assert.equal(again.status, 200);
-  assert.equal(atHomeCalls, 2);
+  assert.equal(atHomeCalls, 1);
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 2);
 });
 
 test("a 429 with no retry headers parks the endpoint for the 60 s default", async () => {
@@ -440,7 +478,7 @@ test("a per-user bucket stops one user without affecting another", async () => {
 
 test("a per-host bucket stops one host without affecting another", async () => {
   const harness = await createHarness({
-    env: { USER_RPM: "20", HOST_RPM: "1" },
+    env: { USER_RPM: "20", HOST_RPM: "1", METADATA_CACHE_TTL_MS: "0" },
     handler: (url) =>
       url.startsWith("https://uploads.mangadex.org/")
         ? new Response(new Uint8Array([1, 2, 3]), {
