@@ -27,6 +27,18 @@ export function mangadexWireLanguage(canonical: string): string {
   return WIRE_BY_CANONICAL.get(canonical) ?? canonical.toLowerCase();
 }
 
+/** Direct SDK calls may not have passed through the app's selection resolver. */
+export function mangadexWireLanguages(tags: readonly string[] = []): string[] {
+  const codes = new Set<string>();
+  for (const tag of tags) {
+    codes.add(mangadexWireLanguage(tag));
+    for (const [canonical, wire] of WIRE_BY_CANONICAL) {
+      if (canonical.startsWith(`${tag}-`)) codes.add(wire);
+    }
+  }
+  return [...codes];
+}
+
 /** MangaDex response wire code -> canonical shared tag, or `und` when malformed. */
 export function mangadexCanonicalLanguage(raw: unknown): string {
   return normalizeChapterLanguage(raw, MANGADEX_LANGUAGE_ALIASES);

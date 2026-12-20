@@ -90,6 +90,52 @@ beforeEach(() => {
 });
 
 describe('section metadata helpers', () => {
+  function callSelection(tags: readonly string[] | 'all') {
+    return {
+      contentSelection: tags === 'all' ? { kind: 'all' } : { kind: 'only', tags },
+      resolution: {
+        selection: tags === 'all' ? { kind: 'all' } : { kind: 'only', tags },
+        source: 'app',
+        languages: tags === 'all' ? undefined : tags,
+        noMatch: false,
+        available: ['en', 'es', 'es-419'],
+      },
+    };
+  }
+
+  it('Given a required-language section, Then it is offered only for an explicit selection covering that language', () => {
+    const curatedBinding = makeBinding({
+      sections: [
+        ...makeBinding().sections,
+        {
+          id: 'spanish-webtoons',
+          title: 'Spanish webtoons',
+          capability: 'discovery.browse',
+          browse: 'browseSpanishWebtoons',
+          requiresLanguage: 'es',
+        },
+      ],
+    }) as unknown as ProviderAppBinding;
+    const capabilities = {
+      'discovery.latest': true,
+      'discovery.popular': true,
+      'discovery.browse': true,
+    };
+    const idsFor = (tags: readonly string[] | 'all') =>
+      getEnabledSections(curatedBinding, capabilities, callSelection(tags)).map(
+        (section) => section.id,
+      );
+
+    expect(idsFor('all')).not.toContain('spanish-webtoons');
+    expect(idsFor(['en'])).not.toContain('spanish-webtoons');
+    expect(idsFor(['es'])).toContain('spanish-webtoons');
+    expect(idsFor(['es-419'])).toContain('spanish-webtoons');
+    // Without a supplied selection the capability list stays backward-compatible.
+    expect(getEnabledSections(curatedBinding, capabilities).map((section) => section.id)).toContain(
+      'spanish-webtoons',
+    );
+  });
+
   it('finds a section title by id and returns null for an unknown section', () => {
     expect(getSectionTitle(binding, 'popular')).toBe('Popular');
     expect(getSectionTitle(binding, 'nope')).toBeNull();
@@ -214,6 +260,44 @@ describe('fetchProviderSectionPreview', () => {
     await expect(fetchProviderSectionPreview(db, 'fake', 'nope')).rejects.toMatchObject({
       code: 'extensions.discover.section_unavailable',
     });
+  });
+
+  it('Given a required-language section outside the selection, Then it throws section_unavailable without browsing', async () => {
+    mocks.bindings = [
+      makeBinding({
+        sections: [
+          {
+            id: 'spanish-webtoons',
+            title: 'Spanish webtoons',
+            capability: 'discovery.browse',
+            browse: 'browseSpanishWebtoons',
+            requiresLanguage: 'es',
+          },
+        ],
+      }),
+    ];
+    mocks.loadProviderCallSelection.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['en'] },
+      resolution: {
+        selection: { kind: 'only', tags: ['en'] },
+        source: 'app',
+        languages: ['en'],
+        noMatch: false,
+        available: ['en', 'es'],
+      },
+    });
+    provider = makeProvider({
+      browseSpanishWebtoons: vi.fn<() => Promise<unknown>>(async () => ({
+        items: [],
+        hasMore: false,
+      })),
+    });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    await expect(fetchProviderSectionPreview(db, 'fake', 'spanish-webtoons')).rejects.toMatchObject(
+      { code: 'extensions.discover.section_unavailable' },
+    );
+    expect(provider.browseSpanishWebtoons).not.toHaveBeenCalled();
   });
 
   it('Given the provider cannot be resolved, Then it throws provider_missing', async () => {

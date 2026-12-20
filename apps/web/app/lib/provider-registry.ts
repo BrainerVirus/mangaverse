@@ -52,7 +52,16 @@ export interface ProviderSectionDefinition {
     | 'browsePopular'
     | 'browseTrending'
     | 'browseRecent'
-    | 'browseTopRated';
+    | 'browseTopRated'
+    | 'browseSpanishWebtoons'
+    | 'browseNewSpanishWebtoons';
+  /**
+   * Base language the section is curated for; absent means every selection.
+   * Discover offers a required-language section only when the effective
+   * selection is explicit and covers that language, so a rail never renders
+   * as an empty placeholder for readers who did not choose its language.
+   */
+  readonly requiresLanguage?: string;
 }
 
 /**
@@ -151,6 +160,7 @@ const PROVIDER_BINDINGS: readonly ProviderAppBinding[] = [
     createProvider: () =>
       createMangaDexProvider({
         fetchImpl: createProviderFetch('mangadex'),
+        gateway: !hasDesktopBridge(),
         gate: gateFor('mangadex', MANGADEX_DEFAULT_RPM),
       }),
     sections: MANGADEX_SECTION_DEFINITIONS,

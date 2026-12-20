@@ -33,6 +33,8 @@ describe('MangaDex typed operations', () => {
     await provider.browseTrending!(ctx, { page: 1 });
     await provider.browseRecent!(ctx, { page: 1 });
     await provider.browseTopRated!(ctx, { page: 1 });
+    await provider.browseSpanishWebtoons!(ctx, { page: 1 });
+    await provider.browseNewSpanishWebtoons!(ctx, { page: 1 });
     await provider.getDetails!(ctx, 'manga-1' as never);
     await provider.getChapters!(ctx, 'manga-1' as never);
     await provider.getPages!(ctx, 'manga-1' as never, 'chapter-1');
@@ -44,13 +46,15 @@ describe('MangaDex typed operations', () => {
       'search',
       'search',
       'search',
+      'search',
+      'search',
       'detail',
       'chapters',
       'pages',
     ]);
     expect(recorded[0]?.path).toBe('/manga');
-    expect(recorded[6]?.path).toBe('/manga/manga-1');
-    expect(recorded[7]?.path).toBe('/manga/manga-1/feed');
-    expect(recorded[8]?.path).toBe('/at-home/server/chapter-1');
+    expect(recorded[8]?.path).toBe('/manga/manga-1');
+    expect(recorded[9]?.path).toBe('/manga/manga-1/feed');
+    expect(recorded[10]?.path).toBe('/at-home/server/chapter-1');
   });
 });
