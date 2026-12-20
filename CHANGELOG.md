@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows
 
 - existing web OPFS and IndexedDB snapshots now run bundled migrations when first opened and when reloaded from another tab, fixing the v0.2.0 reader error `table chapter_pages has no column named image_referer`; the additive upgrade preserves local rows, an idempotent repair also recovers a migration ledger that recorded 0019 without the matching column, and concurrent upgraded tabs normalize their merge base so settings/provider rows are not dropped after a compare-and-swap conflict
 
+### Added
+
+- web gateway official-family policy (G1a) — signed policy entries and host allowlist for Manhwaus, Asura Scans, ApollComics, and MangaGoku, policy-derived origin Referer and per-provider User-Agent on outbound requests, wildcard-tail resource path templates, and 3-minute W6 metadata cache covering JSON and HTML browse/search/detail/chapters responses
+
 ## [0.2.0] - 2026-12-20
 
 ### Added
