@@ -270,7 +270,9 @@ Recorded in the Workit ledger with `workit ledger list --type decision`, and in 
 - Website later: free, invite-only with Supabase, through a Cloudflare gateway.
 - Sync metadata and shareable settings only. Page images never sync or get hosted.
 - No native mobile, phone bridge, browser extension route, paired helper, Vercel or Redis.
-- No rotating hosts or anti-bot circumvention.
+- Anti-bot workarounds are allowed for personal use (owner decision 2026-12-20): browser-like headers and
+  a solve-once clearance step per domain on desktop; still no rotating proxy pools as a product feature.
+  Distribution: public family recipe repos, static registry pages with one-click links, web add-by-link first.
 - TanStack DB is the UI data layer on Drizzle and SQLite, not a replacement. Pin `@tanstack/db` and
   `@tanstack/react-db` to exactly `1.0.0-rc.1.7`. The #209 spike installed it in a throwaway directory, so product code adds it on first use, because `knip` fails on an unused dependency.
 
@@ -333,7 +335,9 @@ Recorded in the Workit ledger with `workit ledger list --type decision`, and in 
 - `@app/extensions-sdk/recipe` now owns the versioned worker RPC (`rpc.ts`), the pure worker runtime (`worker-runtime.ts`) and one canonical document digest (`canonical.ts`). The interpreter is the unchanged `runRecipeOperation` engine.
 - `@app/extensions` owns the host (`recipe-runtime-host.ts`): lazy workers keyed by provider + reviewed digest, one active job per worker, bounded request/response sizes, declared-domain and redirect checks both ways, digest/generation/revision re-checks before and after I/O, a watchdog that terminates a wedged worker, and fail-closed `rpc.worker_unavailable` with no inline path.
 - `apps/web/app/lib/recipe-worker/engine-worker.ts` is the shipped module Worker; Vite emits it as `engine-worker-*.js`. The worker imports only `@app/extensions-sdk/recipe`; a static test rejects `fetch`, XHR, WebSocket, dynamic import, eval, `new Function`, localStorage, IndexedDB and `document.cookie` in the interpreter surface.
-- S1 policy is unchanged: recipes stay desktop-only, so the app never constructs a recipe worker on the web. The RPC/runtime code itself is environment-agnostic and is tested in Node against a loopback worker.
+- S1 policy as shipped: recipes stayed desktop-only, so the app never constructed a recipe worker on the
+  web. Superseded 2026-12-20 (owner decision): web enables community recipes with GET-only direct fetches —
+  the RPC/runtime code was already environment-agnostic and is tested in Node against a loopback worker.
 - Deferred to follow-up stages: a packaged Electron renderer Worker E2E and a real browser-Worker harness (the web app cannot run a recipe through the product path), moving install-document parsing into the worker, per-operation path/parameter grants (S9/S14), multi-request budgets (S9), and the low-memory one-worker pool measurement. The parity harness, worker CSP and pool measurement landed in S7b (next sections); install parsing and the clock/log broker stay deferred there with reasons.
 
 ## Recipe worker parity proof (S7b)

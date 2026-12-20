@@ -39,7 +39,8 @@ Two products share one UI and one set of recipes:
   direct network requests from the user's own IP, background downloads and user-installed providers.
   It needs no account and no external service to work.
 - **The website comes later: free and invite-only.** It reaches the bundled MangaDex provider
-  through a Cloudflare gateway, keeps community recipes desktop-only, and works on phones as an
+  through a Cloudflare gateway, runs community recipes client-side on direct GETs only (never
+  through the gateway), and works on phones as an
   installable PWA. It may never match Electron.
 
 There will never be a native mobile app. An optional account syncs library metadata and shareable
@@ -66,9 +67,9 @@ web gateway only streams them through to the user who asked.
 | D2  | Electron needs no account or external service for any local feature or provider access.                                                                                                    | The app must keep working if every hosted service disappears.                                   |
 | D3  | One UI and one recipe format, with platform services for data, network and files behind interfaces.                                                                                        | The website reuses the product instead of forking it.                                           |
 | D4  | No persistently hosted pages or shared page cache. Sync carries metadata and settings only. Web gateway streams pages transiently.                                                         | Hosting copies makes the host a distributor. Metadata is light and the most important.          |
-| D5  | Recipe providers first: data, not code. Only the owner approves recipes for web; Electron can install any.                                                                                 | Recipes cannot run arbitrary code, and web recipes use a shared gateway.                        |
+| D5  | Recipe providers first: data, not code. Users install recipes on any platform through preview and explicit confirmation; web runs them GET-only and direct.                                  | Recipes cannot run arbitrary code, and the gateway stays first-party-only (spec 10 W5).         |
 | D6  | Web uses Supabase for invite-only accounts and a Cloudflare gateway, with no Vercel or Redis.                                                                                              | Free at small scale. Gated on a real-site test the owner has deferred.                          |
-| D7  | No rotating hosts or proxy pools to evade blocks, no spoofing, and no anti-bot circumvention.                                                                                              | Respects site decisions and protects accounts.                                                  |
+| D7  | Anti-bot workarounds are allowed for personal use: browser-like headers and a solve-once clearance step per domain (desktop webview; helper services permitted for personal use). No paid rotating proxy pools as a product feature; a failed clearance degrades to provider unavailable. | Owner decision 2026-12-20. Politeness stays: per-source rate limits and `Retry-After` still apply. |
 | D8  | Drop SSR for web. Electron and web load a client-rendered shell.                                                                                                                           | The database is on the client, so SSR renders nothing useful.                                   |
 | D9  | Repositories run in one data host: an Electron utility process, later a browser Worker.                                                                                                    | Keeps the UI responsive and removes snapshot merging. Needs ADR 0001.                           |
 | D10 | `useState` and `try/catch` banned by lint with a shrinking baseline, replaced by a local reducer hook.                                                                                     | Stops new violations while old ones are migrated.                                               |
