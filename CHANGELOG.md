@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- web nightly channel: the `web-nightly` job in `.github/workflows/nightly.yml` deploys `main` HEAD to the separate Vercel project `mangaverse-web-nightly` (`https://mangaverse-web-nightly.vercel.app`) on the existing 04:17 UTC schedule or a manual `force` dispatch, using the pinned prebuilt Vercel CLI flow with a scoped `VERCEL_TOKEN`, green-CI gating and post-deploy probes; the nightly project, secret/variables and two-origin gateway allowlist are owner-gated setup documented in `docs/vercel-deploy.md`
+- explicit production web release workflow `.github/workflows/web-release.yml`: release tags (`v*`, excluding `v*-nightly.*`) and manual `workflow_dispatch` promotion of a verified `main` commit deploy `mangaverse-web` through the same prebuilt Vercel flow, with ancestry and green-CI verification; `scripts/probe-vercel-web.sh` shares the post-deploy probe between both channels
+
+### Changed
+
+- production web no longer auto-deploys from `main`: `vercel.json` sets `git.deploymentEnabled.main = false` (pull-request and branch previews still deploy), so production deploys only through `web-release.yml`; `scripts/check-vercel-config.mjs` and its tests guard the setting, the pinned prebuilt deploy steps, read-only permissions and the shared probe coverage
+
 ## [0.1.0] - 2026-12-19
 
 ### Changed
