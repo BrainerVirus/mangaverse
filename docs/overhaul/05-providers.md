@@ -9,16 +9,16 @@ loads provider images directly.
 
 ## Decisions
 
-| #   | Decision                                                                                             | Why                                                                |
-| --- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| #   | Decision                                                                                             | Why                                                                                                                                                                                                                   |
+| --- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | P1  | One injected transport carries every provider request, covers and pages included.                    | One recipe format runs on Electron and web; Electron fetches directly with full headers/residential IP, while web routes reviewed official CF-compatible families through the gateway and labels others desktop-only. |
-| P2  | Official API where one exists and is free, otherwise scraping, through one SDK.                      | Owner's model; official APIs are more stable and respectful.       |
-| P3  | Recipes: URLs, parameters, pagination and selectors as validated data, run by one SDK engine.        | A recipe cannot run arbitrary code.                                |
-| P4  | Manifests declare domains, shown before install; requests elsewhere are blocked.                     | Users see what a provider can reach, and the limit is enforceable. |
-| P5  | Rate limits apply per provider on each device, and 429s and `Retry-After` are honored.               | Sources stay usable and users stay unblocked.                      |
-| P6  | The core bundles official-API providers only. Scrapers are user-installed from a separate source.    | Keeps the core app clean, as `AGENTS.md` requires.                 |
-| P7  | MangaDex stays code first, then moves to the shared contract through the transport.                  | It is the working reference while recipes are proven.              |
-| P8  | Recipe format is proven against two or three real sources before it is frozen, with a version field. | Real sites decide the format, and old recipes must keep working.   |
+| P2  | Official API where one exists and is free, otherwise scraping, through one SDK.                      | Owner's model; official APIs are more stable and respectful.                                                                                                                                                          |
+| P3  | Recipes: URLs, parameters, pagination and selectors as validated data, run by one SDK engine.        | A recipe cannot run arbitrary code.                                                                                                                                                                                   |
+| P4  | Manifests declare domains, shown before install; requests elsewhere are blocked.                     | Users see what a provider can reach, and the limit is enforceable.                                                                                                                                                    |
+| P5  | Rate limits apply per provider on each device, and 429s and `Retry-After` are honored.               | Sources stay usable and users stay unblocked.                                                                                                                                                                         |
+| P6  | The core bundles official-API providers only. Scrapers are user-installed from a separate source.    | Keeps the core app clean, as `AGENTS.md` requires.                                                                                                                                                                    |
+| P7  | MangaDex stays code first, then moves to the shared contract through the transport.                  | It is the working reference while recipes are proven.                                                                                                                                                                 |
+| P8  | Recipe format is proven against two or three real sources before it is frozen, with a version field. | Real sites decide the format, and old recipes must keep working.                                                                                                                                                      |
 
 ### Recipe safety
 
