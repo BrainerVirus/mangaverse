@@ -16,6 +16,10 @@ export const REFERENCE_PUBLISHER_ID = 'mangaverse' as const;
 export const REFERENCE_PUBLISHER_PUBLIC_KEY =
   'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k' as const;
 
+export const GATEWAY_OFFICIAL_V1_KEY_ID = 'mangaverse-gateway-official-v1' as const;
+export const GATEWAY_OFFICIAL_V1_PUBLIC_KEY =
+  'aZb9nnEjPq5n2cADGPeS98wNBHOfER5QbeQcKSd68oI' as const;
+
 export const OFFICIAL_CATALOG_TRUST_ROOT: CatalogTrustRoot = {
   formatVersion: 1,
   keys: [
@@ -24,6 +28,13 @@ export const OFFICIAL_CATALOG_TRUST_ROOT: CatalogTrustRoot = {
       publisherId: REFERENCE_PUBLISHER_ID,
       algorithm: 'Ed25519',
       publicKey: REFERENCE_PUBLISHER_PUBLIC_KEY,
+      status: 'active',
+    },
+    {
+      keyId: GATEWAY_OFFICIAL_V1_KEY_ID,
+      publisherId: REFERENCE_PUBLISHER_ID,
+      algorithm: 'Ed25519',
+      publicKey: GATEWAY_OFFICIAL_V1_PUBLIC_KEY,
       status: 'active',
     },
   ],

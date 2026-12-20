@@ -9,11 +9,24 @@ import {
   parseTargetUrl,
 } from "../src/policy.ts";
 
-test("allowlist contains only bundled MangaDex hosts and is default-deny", () => {
+test("allowlist contains only reviewed official hosts and is default-deny", () => {
   assert.deepEqual(ALLOWED_HOSTS, [
     "api.mangadex.org",
     "uploads.mangadex.org",
     "*.mangadex.network",
+    "manhwaus.net",
+    "*.manhwaus.net",
+    "asurascans.com",
+    "api.asurascans.com",
+    "cdn.asurascans.com",
+    "apollcomics.es",
+    "*.apollcomics.es",
+    "*.apollcomics.com",
+    "*.apollshort.xyz",
+    "*.vermanhwa.com",
+    "www.mangagoku.com",
+    "*.2xstorage.com",
+    "*.waitst.com",
   ]);
   assert.equal(hostMatches(ALLOWED_HOSTS, "evil.example.com"), false);
   assert.equal(hostMatches(ALLOWED_HOSTS, "api.mangadex.org"), true);
@@ -24,6 +37,11 @@ test("allowlist contains only bundled MangaDex hosts and is default-deny", () =>
   assert.equal(hostMatches(ALLOWED_HOSTS, "mangadex.network"), false);
   assert.equal(hostMatches(ALLOWED_HOSTS, "api.mangadex.org.evil.com"), false);
   assert.equal(hostMatches(ALLOWED_HOSTS, "api.comick.dev"), false);
+  // Desktop-only official families and third-party hosts are never allowlisted.
+  assert.equal(hostMatches(ALLOWED_HOSTS, "remanga.org"), false);
+  assert.equal(hostMatches(ALLOWED_HOSTS, "api.remanga.org"), false);
+  assert.equal(hostMatches(ALLOWED_HOSTS, "2xstorage.com"), false);
+  assert.equal(hostMatches(ALLOWED_HOSTS, "img.2xstorage.com"), true);
 });
 
 test("parseTargetUrl accepts only https URLs without credentials", () => {

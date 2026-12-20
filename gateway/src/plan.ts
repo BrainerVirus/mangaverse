@@ -45,6 +45,7 @@ const PLAN_LIMITS = {
 const WIRE_LANGUAGE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
 const PLACEHOLDER_ANY = /\{[A-Za-z_][A-Za-z0-9_]*\}/g;
+const WILDCARD_SEGMENT = /^\{\*([A-Za-z_][A-Za-z0-9_]*)\}$/;
 const DOMAIN_PATTERN =
   /^(\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
@@ -94,6 +95,11 @@ export interface CompiledOperationPlan {
   readonly language: LanguageConstraint | undefined;
   readonly contentTypes: readonly string[];
   /**
+   * When `'origin'`, the gateway sends a policy-derived `Referer: <sourceOrigin>/`
+   * on outbound requests for this resource plan. Never accepts client Referer.
+   */
+  readonly imageReferer?: 'origin' | undefined;
+  /**
    * Explicit multi-step operation alternatives. Each step is compiled as its
    * own reviewed GET plan; a request must match one declared step plan (no
    * cross-step origin/path/query/header mix). Single-step plans omit this.
@@ -112,6 +118,9 @@ export interface CompiledDocument {
   readonly providerId: string;
   readonly version: string;
   readonly schemaVersion: number;
+  readonly sourceOrigin: string | undefined;
+  readonly imageReferer: 'origin' | undefined;
+  readonly userAgent: string | undefined;
   readonly domains: readonly string[];
   readonly operations: ReadonlyMap<string, CompiledOperationPlan>;
   readonly resources: ReadonlyMap<string, CompiledOperationPlan>;
@@ -398,7 +407,7 @@ function compileOperationRequest(
     };
   }
   const template = templateParts(url);
-  if (template === undefined) {
+  if (template === undefined || !isValidPathTemplate(template.path, false)) {
     return {
       ok: false,
       error: {
@@ -589,14 +598,7 @@ function parseResource(
   }
   const paths: string[] = [];
   for (const entry of pathsRaw) {
-    if (
-      typeof entry !== 'string' ||
-      !entry.startsWith('/') ||
-      entry.includes('?') ||
-      entry.includes('#') ||
-      entry.includes('\\') ||
-      entry.length > PLAN_LIMITS.urlLength
-    ) {
+    if (!isValidPathTemplate(entry, true)) {
       return {
         ok: false,
         error: { code: 'invalid_operation', message: 'resource path template is invalid', path },
@@ -608,6 +610,17 @@ function parseResource(
   if (!contentTypes.ok) {
     return { ok: false, error: { code: 'invalid_operation', message: contentTypes.message, path } };
   }
+  const rawImageReferer = field(raw, 'imageReferer');
+  if (rawImageReferer !== undefined && rawImageReferer !== 'origin') {
+    return {
+      ok: false,
+      error: {
+        code: 'invalid_operation',
+        message: 'resource imageReferer must be "origin" when set',
+        path: `${path}.imageReferer`,
+      },
+    };
+  }
   return {
     ok: true,
     value: {
@@ -618,6 +631,7 @@ function parseResource(
       headers: [],
       language: undefined,
       contentTypes: contentTypes.value,
+      ...(rawImageReferer === 'origin' ? { imageReferer: 'origin' as const } : {}),
     },
   };
 }
@@ -671,14 +685,7 @@ function parseRedirect(
   }
   const paths: string[] = [];
   for (const entry of pathsRaw) {
-    if (
-      typeof entry !== 'string' ||
-      !entry.startsWith('/') ||
-      entry.includes('?') ||
-      entry.includes('#') ||
-      entry.includes('\\') ||
-      entry.length > PLAN_LIMITS.urlLength
-    ) {
+    if (!isValidPathTemplate(entry, true)) {
       return {
         ok: false,
         error: { code: 'invalid_operation', message: 'redirect path template is invalid', path },
@@ -694,6 +701,63 @@ function parseRedirect(
     ok: true,
     value: { from, toOrigins: [`https://${host}`], paths, contentTypes: contentTypes.value },
   };
+}
+
+function isValidPathTemplate(entry: unknown, allowWildcardTail: boolean): entry is string {
+  if (
+    typeof entry !== 'string' ||
+    !entry.startsWith('/') ||
+    entry.includes('?') ||
+    entry.includes('#') ||
+    entry.includes('\\') ||
+    entry.length > PLAN_LIMITS.urlLength
+  ) {
+    return false;
+  }
+  const segments = entry.split('/');
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index] ?? '';
+    if (!segment.includes('{*')) continue;
+    if (!allowWildcardTail) return false;
+    if (index !== segments.length - 1 || !WILDCARD_SEGMENT.test(segment)) return false;
+  }
+  return true;
+}
+
+function parseSourceOrigin(
+  raw: unknown,
+): { readonly ok: true; readonly value: string | undefined } | { readonly ok: false } {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > PLAN_LIMITS.urlLength) {
+    return { ok: false };
+  }
+  if (!URL.canParse(raw)) return { ok: false };
+  const parsed = new URL(raw);
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.username !== '' ||
+    parsed.password !== '' ||
+    parsed.port !== '' ||
+    parsed.search !== '' ||
+    parsed.hash !== ''
+  ) {
+    return { ok: false };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+  if (!isPublicHostPattern(host)) return { ok: false };
+  return { ok: true, value: `https://${host}` };
+}
+
+function parseUserAgent(
+  raw: unknown,
+): { readonly ok: true; readonly value: string | undefined } | { readonly ok: false } {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (typeof raw !== 'string' || raw.length === 0 || raw.length > 256) return { ok: false };
+  for (let index = 0; index < raw.length; index += 1) {
+    const code = raw.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return { ok: false };
+  }
+  return { ok: true, value: raw };
 }
 
 function boundNumber(value: unknown, min: number, max: number): number | undefined {
@@ -746,6 +810,24 @@ export function compileReviewedDocument(document: unknown): PlanCompileResult {
   }
   if (operations.size === 0) return invalid('operations', 'at least one operation is required');
 
+  const rawImageReferer = field(document, 'imageReferer');
+  if (rawImageReferer !== undefined && rawImageReferer !== 'origin') {
+    return invalid('imageReferer', 'imageReferer must be "origin" when set');
+  }
+  const docImageReferer: 'origin' | undefined = rawImageReferer === 'origin' ? 'origin' : undefined;
+
+  const sourceParsed = parseSourceOrigin(field(document, 'source'));
+  if (!sourceParsed.ok) {
+    return invalid('source', 'source must be a valid static HTTPS origin');
+  }
+  const sourceOrigin = sourceParsed.value;
+
+  const userAgentParsed = parseUserAgent(field(document, 'userAgent'));
+  if (!userAgentParsed.ok) {
+    return invalid('userAgent', 'userAgent must be a bounded header value without control chars');
+  }
+  const userAgent = userAgentParsed.value;
+
   const resources = new Map<string, CompiledOperationPlan>();
   const resourcesRaw = field(document, 'resources');
   if (resourcesRaw !== undefined) {
@@ -756,7 +838,26 @@ export function compileReviewedDocument(document: unknown): PlanCompileResult {
       }
       const compiled = parseResource(name, raw, domains, `resources.${name}`);
       if (!compiled.ok) return { ok: false, error: compiled.error };
-      resources.set(name, compiled.value);
+      const effectiveReferer = compiled.value.imageReferer ?? docImageReferer;
+      resources.set(
+        name,
+        effectiveReferer === 'origin'
+          ? { ...compiled.value, imageReferer: 'origin' }
+          : compiled.value,
+      );
+    }
+  }
+
+  const needsOriginReferer =
+    docImageReferer === 'origin' ||
+    [...resources.values()].some((resource) => resource.imageReferer === 'origin');
+  if (needsOriginReferer) {
+    if (sourceOrigin === undefined) {
+      return invalid('source', 'source is required when imageReferer is "origin"');
+    }
+    const sourceHost = sourceOrigin.slice('https://'.length);
+    if (!hostMatches(domains, sourceHost)) {
+      return invalid('source', 'source host must be declared in domains when imageReferer is set');
     }
   }
 
@@ -802,6 +903,9 @@ export function compileReviewedDocument(document: unknown): PlanCompileResult {
       providerId,
       version,
       schemaVersion,
+      sourceOrigin,
+      imageReferer: docImageReferer,
+      userAgent,
       domains,
       operations,
       resources,
@@ -914,8 +1018,15 @@ function decodedSegmentIsSafe(rawSegment: string): boolean {
 export function matchesPathTemplate(actualPathname: string, templatePath: string): boolean {
   const actualSegments = actualPathname.split('/');
   const templateSegments = (templatePath === '' ? '/' : templatePath).split('/');
-  if (actualSegments.length !== templateSegments.length) return false;
-  for (let index = 0; index < templateSegments.length; index += 1) {
+  const lastTemplateSegment = templateSegments[templateSegments.length - 1] ?? '';
+  const hasWildcardTail = WILDCARD_SEGMENT.test(lastTemplateSegment);
+  if (hasWildcardTail) {
+    if (actualSegments.length < templateSegments.length) return false;
+  } else if (actualSegments.length !== templateSegments.length) {
+    return false;
+  }
+  const fixedCount = hasWildcardTail ? templateSegments.length - 1 : templateSegments.length;
+  for (let index = 0; index < fixedCount; index += 1) {
     const templateSegment = templateSegments[index] ?? '';
     const actualSegment = actualSegments[index] ?? '';
     let pattern = '^';
@@ -930,6 +1041,16 @@ export function matchesPathTemplate(actualPathname: string, templatePath: string
     pattern += '$';
     if (!new RegExp(pattern).test(actualSegment)) return false;
     if (actualSegment.length > 0 && !decodedSegmentIsSafe(actualSegment)) return false;
+  }
+  if (hasWildcardTail) {
+    let sawNonEmpty = false;
+    for (let index = fixedCount; index < actualSegments.length; index += 1) {
+      const actualSegment = actualSegments[index] ?? '';
+      if (actualSegment.length === 0) return false;
+      if (!decodedSegmentIsSafe(actualSegment)) return false;
+      sawNonEmpty = true;
+    }
+    if (!sawNonEmpty) return false;
   }
   return true;
 }

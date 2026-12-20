@@ -57,12 +57,16 @@ test("the gateway digest matches the S9 golden digest definition", async () => {
   assert.equal(canonicalDocumentText(reordered), canonicalDocumentText(document));
 });
 
-test("the committed policy compiles, verifies every digest and keeps MangaDex enabled", async () => {
+test("the committed policy compiles, verifies every digest and keeps official families enabled", async () => {
   const registry = createPolicyRegistry(policyArtifact);
   const summary = await registry.summary();
   assert.equal(summary.failures, 0);
   assert.equal(summary.minimumClientVersion, 2);
-  assert.equal(summary.entries.length, 1);
+  assert.equal(summary.entries.length, 5);
+  assert.deepEqual(
+    summary.entries.map((item) => item.providerId),
+    ["mangadex", "manhwaus", "asurascans", "apollcomics", "mangagoku"],
+  );
   const [entry] = summary.entries;
   assert.equal(entry.providerId, "mangadex");
   assert.equal(entry.version, "0.1.3");
@@ -78,7 +82,13 @@ test("the committed policy compiles, verifies every digest and keeps MangaDex en
   assert.equal(entry.enabled, true);
   assert.deepEqual(entry.operations, ["search", "detail", "chapters", "pages"]);
   assert.deepEqual(entry.resources, ["cover", "page"]);
-  assert.equal(await documentDigest(policyArtifact.entries[0].document), entry.digest);
+  for (let index = 0; index < policyArtifact.entries.length; index += 1) {
+    assert.equal(
+      await documentDigest(policyArtifact.entries[index].document),
+      summary.entries[index].digest,
+    );
+    assert.equal(summary.entries[index].enabled, true);
+  }
 });
 
 test("a tampered reviewed document fails digest verification closed", async () => {

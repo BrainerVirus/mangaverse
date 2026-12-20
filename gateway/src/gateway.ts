@@ -53,9 +53,15 @@ const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 /** An upstream 429 without `Retry-After` parks its host for this long. */
 const DEFAULT_UPSTREAM_PARK_MS = 60_000;
 const DEFAULT_QUOTA_TIMEOUT_MS = 5_000;
-const DEFAULT_METADATA_CACHE_TTL_MS = 45_000;
-/** W6 metadata cache covers reviewed JSON metadata GETs only; never pages/images. */
-const METADATA_CACHE_OPERATIONS: ReadonlySet<string> = new Set(['search', 'detail', 'chapters']);
+const DEFAULT_METADATA_CACHE_TTL_MS = 180_000;
+/** W6 metadata cache covers reviewed read-only metadata GETs only; never pages/images. */
+const METADATA_CACHE_OPERATIONS: ReadonlySet<string> = new Set([
+  'search',
+  'browseLatest',
+  'browsePopular',
+  'detail',
+  'chapters',
+]);
 const PROVIDER_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 const OPERATION_PATTERN = /^[a-z][A-Za-z0-9-]*$/;
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
@@ -527,7 +533,12 @@ function metadataResponseCacheable(response: Response, headers: Record<string, s
   const control = (headers['cache-control'] ?? '').toLowerCase();
   if (control.includes('no-store') || control.includes('private')) return false;
   const mediaType = (headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
-  return mediaType === 'application/json' || mediaType.endsWith('+json');
+  return (
+    mediaType === 'application/json' ||
+    mediaType.endsWith('+json') ||
+    mediaType === 'text/html' ||
+    mediaType === 'application/xhtml+xml'
+  );
 }
 
 /** Wraps a response body so an upstream concurrency lease is released on completion/cancel/error. */
@@ -788,14 +799,18 @@ async function fetchUpstream(
       let response: Response;
       const startedAt = ctx.now();
       try {
+        const outboundHeaders: Record<string, string> = {
+          'user-agent': entry.document.userAgent ?? USER_AGENT,
+          accept: '*/*',
+          'accept-encoding': 'identity',
+        };
+        if (plan.imageReferer === 'origin' && entry.document.sourceOrigin !== undefined) {
+          outboundHeaders['referer'] = `${entry.document.sourceOrigin}/`;
+        }
         response = await ctx.fetchImpl(target, {
           method: 'GET',
           redirect: 'manual',
-          headers: {
-            'user-agent': USER_AGENT,
-            accept: '*/*',
-            'accept-encoding': 'identity',
-          },
+          headers: outboundHeaders,
           signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (error) {
