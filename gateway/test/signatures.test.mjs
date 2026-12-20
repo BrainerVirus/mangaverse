@@ -102,8 +102,36 @@ test("committed policy is signed, verifies against its owner public key, and the
     new URL("../../packages/extensions/src/core/catalog-trust.ts", import.meta.url),
     "utf8",
   );
-  assert.ok(clientTrustSource.includes(key.keyId));
-  assert.ok(clientTrustSource.includes(key.publicKey));
+  for (const pubKey of root.value.keys) {
+    assert.ok(clientTrustSource.includes(pubKey.keyId), `missing ${pubKey.keyId} in catalog-trust`);
+    assert.ok(
+      clientTrustSource.includes(pubKey.publicKey),
+      `missing publicKey for ${pubKey.keyId} in catalog-trust`,
+    );
+  }
+
+  for (const policyEntry of policyArtifact.entries) {
+    const entryVerified = await verifyGatewayDescriptor(
+      {
+        formatVersion: 2,
+        descriptorType: "gateway",
+        publisherId: policyEntry.publisherId,
+        providerId: policyEntry.providerId,
+        version: policyEntry.version,
+        revision: policyEntry.revision,
+        keyId: policyEntry.keyId,
+        digest: policyEntry.digest,
+        signature: policyEntry.signature,
+      },
+      root.value,
+      NOW,
+    );
+    assert.equal(
+      entryVerified.ok,
+      true,
+      `${policyEntry.providerId}: ${entryVerified.ok ? "" : entryVerified.reason}`,
+    );
+  }
 
   const signedGateway = {
     formatVersion: 2,
@@ -126,7 +154,7 @@ test("committed policy is signed, verifies against its owner public key, and the
 
   const summary = await createPolicyRegistry(policyArtifact).summary();
   assert.equal(summary.failures, 0);
-  assert.equal(summary.entries.length, 1);
+  assert.equal(summary.entries.length, 5);
   assert.equal(summary.entries[0].signature, entry.signature);
   assert.equal(summary.entries[0].publisherId, entry.publisherId);
 });

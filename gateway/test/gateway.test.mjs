@@ -48,7 +48,7 @@ test("GET /health requires the configured token and reports configuration", asyn
   const body = await response.json();
   assert.equal(body.status, "ok");
   assert.equal(body.authConfigured, true);
-  assert.equal(body.allowlistedHosts, 3);
+  assert.equal(body.allowlistedHosts, 16);
   assert.ok(body.budgetRemaining > 0);
 });
 
