@@ -22,16 +22,18 @@ browser ── local data ──▶ approved direct CORS (when allowed) ──�
 
 The Worker only **fetches and returns bytes**. Recipes parse the response on the
 device (spec W3), so provider logic stays shared with Electron and never runs on
-the edge. Bodies are streamed and never stored.
+the edge. Page and image bodies are streamed and never stored; only validated
+JSON metadata responses (`search`, `detail`, `chapters`) may be cached briefly
+on the gateway under W6 (see **Metadata cache and single-flight** below).
 
 ## Routes
 
-| Route                                                   | Auth                    | Purpose                                                                                                                      |
-| ------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                                           | `x-health-token` secret | Deploy check: auth/limiter config, policy entries/failures, minimum client version and remaining budget (404 without secret) |
-| `GET /registry/<providerId>/<revision>`                 | none                    | Fixed registry lookup of one verified policy entry's public descriptor metadata; never an arbitrary URL proxy                |
-| `GET /fetch?provider=&version=&digest=&operation=&url=` | Supabase JWT            | Fetch one destination inside that reviewed plan and stream it back                                                           |
-| `OPTIONS *`                                             | none                    | CORS preflight (the browser sends `Authorization`)                                                                           |
+| Route                                                   | Auth                    | Purpose                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                                           | `x-health-token` secret | Deploy check: auth/limiter config, limits/bursts/concurrency, cache TTL, refusal/upstream 429 counters, park horizons, policy entries/failures, minimum client version and remaining budget (404 unconfigured / 401 wrong token; never spends the fetch budget) |
+| `GET /registry/<providerId>/<revision>`                 | none                    | Fixed registry lookup of one verified policy entry's public descriptor metadata; never an arbitrary URL proxy                                                                                                                                                   |
+| `GET /fetch?provider=&version=&digest=&operation=&url=` | Supabase JWT            | Fetch one destination inside that reviewed plan and stream it back                                                                                                                                                                                              |
+| `OPTIONS *`                                             | none                    | CORS preflight (the browser sends `Authorization`)                                                                                                                                                                                                              |
 
 The legacy permissive `/fetch?url=` form is **retired**: a request without a
 `provider` is `403 plan_required` and zero upstream traffic is made. `/fetch`
@@ -52,27 +54,39 @@ matches, and report a matching disabled plan as `route_disabled`.
 (`content-type`, `content-length`, `cache-control`, `etag`, `last-modified`).
 Errors are JSON `{ error, ... }`:
 
-| Status | `error`                                                                                                                                                        | When                                                                                              |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| 400    | `bad_url`                                                                                                                                                      | missing/malformed/non-HTTPS/credential target URL                                                 |
-| 401    | `unauthenticated`                                                                                                                                              | no/expired/forged token, wrong issuer/audience, Supabase rejects it                               |
-| 403    | `not_invited`                                                                                                                                                  | valid token but no `sync.accounts` marker (never provisioned)                                     |
-| 403    | `session_revoked`                                                                                                                                              | revoked / unregistered session after cutover                                                      |
-| 403    | `plan_required`                                                                                                                                                | legacy request without a reviewed provider claim                                                  |
-| 403    | `plan_not_found` / `plan_mismatch`                                                                                                                             | unknown provider/version/operation, forged digest, or digest not reviewed for that tuple          |
-| 403    | `plan_denied` (`constraint`: url/origin/domain/path/query/header/language)                                                                                     | bounded target is outside the compiled reviewed plan                                              |
-| 403    | `route_disabled`                                                                                                                                               | owner policy disabled/expired/not-yet-valid the provider or operation                             |
-| 403    | `blocked_address` / `redirect_not_allowed`                                                                                                                     | private/loopback literal or a redirect outside reviewed edges/path/query/content                  |
-| 404    | `not_available` (`scope`: provider/route/host)                                                                                                                 | KV emergency kill or disabled host/user/session                                                   |
-| 405    | `method_not_allowed`                                                                                                                                           | not `GET` (or registry method)                                                                    |
-| 429    | `rate_limited`                                                                                                                                                 | per-account minute/day or per-site bucket, or an upstream retry park (`scope: user_daily` at cap) |
-| 502    | `upstream_error` / `upstream_timeout` / `body_too_large` / `too_many_redirects` / `content_type_not_allowed`                                                   | provider failed, timed out, or broke an approved bound                                            |
-| 503    | `budget_reached`                                                                                                                                               | shared daily fetch budget is spent (resets at midnight UTC)                                       |
-| 503    | `limiter_unavailable` / `gateway_unavailable` / `gateway_disabled` / `policy_unavailable` / `plan_verification_failed` / `not_configured` / `auth_unavailable` | fail-closed outage, kill or unverifiable policy; never passed through                             |
+| Status | `error`                                                                                                                                                        | When                                                                                                                                                                               |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | `bad_url`                                                                                                                                                      | missing/malformed/non-HTTPS/credential target URL                                                                                                                                  |
+| 401    | `unauthenticated`                                                                                                                                              | no/expired/forged token, wrong issuer/audience, Supabase rejects it                                                                                                                |
+| 403    | `not_invited`                                                                                                                                                  | valid token but no `sync.accounts` marker (never provisioned)                                                                                                                      |
+| 403    | `session_revoked`                                                                                                                                              | revoked / unregistered session after cutover                                                                                                                                       |
+| 403    | `plan_required`                                                                                                                                                | legacy request without a reviewed provider claim                                                                                                                                   |
+| 403    | `plan_not_found` / `plan_mismatch`                                                                                                                             | unknown provider/version/operation, forged digest, or digest not reviewed for that tuple                                                                                           |
+| 403    | `plan_denied` (`constraint`: url/origin/domain/path/query/header/language)                                                                                     | bounded target is outside the compiled reviewed plan                                                                                                                               |
+| 403    | `route_disabled`                                                                                                                                               | owner policy disabled/expired/not-yet-valid the provider or operation                                                                                                              |
+| 403    | `blocked_address` / `redirect_not_allowed`                                                                                                                     | private/loopback literal or a redirect outside reviewed edges/path/query/content                                                                                                   |
+| 404    | `not_available` (`scope`: provider/route/host)                                                                                                                 | KV emergency kill or disabled host/user/session                                                                                                                                    |
+| 405    | `method_not_allowed`                                                                                                                                           | not `GET` (or registry method)                                                                                                                                                     |
+| 429    | `rate_limited`                                                                                                                                                 | per-account minute/day or per-site host bucket/concurrency/share, or an upstream provider park; carries `source`, `scope`, `host`, `endpoint`, `retryAfterMs`, `retryAfterSeconds` |
+| 502    | `upstream_error` / `upstream_timeout` / `body_too_large` / `too_many_redirects` / `content_type_not_allowed`                                                   | provider failed, timed out, or broke an approved bound                                                                                                                             |
+| 503    | `budget_reached`                                                                                                                                               | shared daily fetch budget is spent (resets at midnight UTC); carries `source: "gateway_quota"`, `scope: "budget"`, `retryAfterSeconds`                                             |
+| 503    | `limiter_unavailable` / `gateway_unavailable` / `gateway_disabled` / `policy_unavailable` / `plan_verification_failed` / `not_configured` / `auth_unavailable` | fail-closed outage, kill or unverifiable policy; never passed through                                                                                                              |
 
-`Retry-After` accompanies 429 and budget stops; a budget stop also carries
-`retryAfterSeconds`. The budget uses 503 because it is a service-wide stop, not
-this client's rate. Per-account/per-site limits use 429.
+`Retry-After` accompanies 429 and budget stops; a 429 also carries
+`retryAfterMs`, `retryAfterSeconds`, `source` (`gateway_quota` for our own
+account/host/concurrency/share limit, `upstream_mangadex` for an upstream 429 or
+provider park), `scope` (`user_rate`, `user_daily`, `host_rate`,
+`endpoint_parked`), and the target `host`/`endpoint`. A budget stop is 503
+because it is a service-wide stop, not this client's rate; it carries
+`source: "gateway_quota"`, `scope: "budget"` and `retryAfterSeconds`.
+Per-account/per-site limits use 429.
+
+Structured Worker logs distinguish causes without ever logging a URL, query,
+token or header: `quota_refused` (`source`, `scope`, `provider`, `operation`,
+`host`, `endpoint`, `retryAfterMs`), `upstream_parked` (`parkMs`, `source`,
+`provider`, `operation`, `host`, `endpoint`) and `budget_refused` (`source`,
+`scope`, `retryAfterMs`). Upstream responses keep the existing `upstream` and
+`upstream_failed` events.
 
 ## Auth (S4/S5, unchanged)
 
@@ -210,29 +224,106 @@ refuses `crypto_unsupported` and the client refuses typed
 
 ## Quotas, limits and kill switch
 
-| Control             | Default                                              | Where                                                                                                         |
-| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Per-account rate    | 60/min                                               | `USER_RPM` var                                                                                                |
-| Per-account day     | 10,000 / account (share of budget)                   | `USER_DAILY_BUDGET` var                                                                                       |
-| Per-site rate       | 120/min per upstream host                            | `HOST_RPM` var                                                                                                |
-| Shared daily budget | 100,000 (minus reserve)                              | `DAILY_BUDGET` var                                                                                            |
-| Budget reserve      | 5,000 (5% of a small budget)                         | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                 |
-| Limiter timeout     | 5 s                                                  | `QUOTA_TIMEOUT_MS` var                                                                                        |
-| Upstream 429 park   | `Retry-After` / `x-ratelimit-retry-after`, else 60 s | Durable Object state per endpoint class                                                                       |
-| Upstream timeout    | 10 s (plan may lower)                                | `GATEWAY_TIMEOUT_MS` var                                                                                      |
-| Response cap        | 8 MiB (plan may lower)                               | `GATEWAY_MAX_BYTES` var                                                                                       |
-| Allowed origin      | `*`                                                  | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed) |
+| Control                   | Default                                                          | Where                                                                                                                                |
+| ------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Per-account rate (steady) | 60/min (refill 1/s)                                              | `USER_RPM` var                                                                                                                       |
+| Per-account burst         | 6 tokens (never full rpm)                                        | `USER_BURST` var                                                                                                                     |
+| Per-account day           | 10,000 / account (share of budget)                               | `USER_DAILY_BUDGET` var                                                                                                              |
+| Per-site rate (steady)    | 120/min per upstream host (refill 2/s)                           | `HOST_RPM` var                                                                                                                       |
+| Per-site burst            | 4 tokens (never full rpm)                                        | `HOST_BURST` var                                                                                                                     |
+| Per-account host share    | 50% of `HOST_RPM` (per host, per UTC minute)                     | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
+| Per-host concurrency      | 4 in-flight upstream requests, expiring leases                   | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s                                                                     |
+| Shared daily budget       | 100,000 (minus reserve)                                          | `DAILY_BUDGET` var                                                                                                                   |
+| Budget reserve            | 5,000 (5% of a small budget)                                     | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
+| Metadata cache TTL        | 45 s (0 disables cache and single-flight)                        | `METADATA_CACHE_TTL_MS` var                                                                                                          |
+| Limiter timeout           | 5 s                                                              | `QUOTA_TIMEOUT_MS` var                                                                                                               |
+| Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
+| Upstream timeout          | 10 s (plan may lower)                                            | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
+| Response cap              | 8 MiB (plan may lower)                                           | `GATEWAY_MAX_BYTES` var                                                                                                              |
+| Allowed origin            | `*`                                                              | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed)                        |
+
+**Smooth buckets, fairness and concurrency.** Each bucket refills at its steady
+`rpm / 60 s` rate and has a small separate burst capacity (`min(burst, rpm)`).
+A fresh bucket starts at that small burst, never at the full per-minute rate, so
+a cold bucket cannot fire a 120-request burst at MangaDex. One account also draws
+from a per-host share bucket (`HOST_USER_SHARE_PERCENT`, default 50%) so a single
+heavy account cannot drain a shared host allowance while other users still need
+it; the per-account `USER_RPM` cap remains in force. Before an upstream fetch,
+the Durable Object grants a per-host in-flight lease (`HOST_CONCURRENCY`, default
+4); excess in-flight fetches are refused `429 source: gateway_quota, scope:
+host_rate` without upstream traffic, and a lease is released when headers/body
+handling finishes (stream close/cancel/error) or expires after
+`HOST_CONCURRENCY_LEASE_MS`, so a crashed request cannot deadlock a host.
+
+**Provider-wide upstream 429 parks.** MangaDex documents that a 429 applies to
+all `*.mangadex.org` until the rate recovers, and persisting through 429 can
+trigger a temporary IP ban. An upstream 429 therefore parks the provider across
+all reviewed host patterns in its policy document (`api.mangadex.org`,
+`uploads.mangadex.org`, `*.mangadex.network` for MangaDex), plus the legacy
+endpoint/host keys for compatibility, for the parsed `Retry-After` /
+`x-ratelimit-retry-after` horizon (default 60 s, clamped ≤1 h, plus a bounded
+deterministic 0–50 ms resume jitter that never shortens the horizon). Requests
+to any sibling endpoint/host during the park refuse `429 source:
+upstream_mangadex, scope: endpoint_parked` with zero upstream traffic; once the
+horizon passes, requests resume. Upstream 429/park counts are persisted in the
+quota object and reported by `/health`.
 
 **Cross-isolate accounting.** The Worker binds one `GATEWAY_QUOTA` Durable
 Object (`QuotaDurableObject`, SQLite-backed class in `wrangler.jsonc`). Every
-account minute/daily counter, site minute bucket, endpoint park and shared
-invocation count is decided in that one named object, which serializes its
-turns and persists state; two isolates cannot both spend the last unit. A
-missing binding, timeout, non-200 or malformed limiter answer refuses `503
+account minute/daily counter, site minute bucket, per-account host share,
+in-flight lease, endpoint/provider park, refusal/upstream 429 counter and shared
+invocation count is decided in that one named object, which serializes its turns
+and persists state; two isolates cannot both spend the last unit. A missing
+binding, timeout, non-200 or malformed limiter answer refuses `503
 limiter_unavailable`; there is no fallback to isolate-local counters. `/health`
 reports `limiterAvailable`. The daily budget counts every fetch invocation,
-preflights included, and stops at `DAILY_BUDGET - reserve` before the
-platform allowance; `/health` itself never counts.
+preflights included, and stops at `DAILY_BUDGET - reserve` before the platform
+allowance; `/health` itself never counts and stays exempt.
+
+**Metadata cache and single-flight (W6).** Validated JSON metadata GETs for the
+reviewed `search`, `detail` and `chapters` operations may be cached briefly:
+default TTL 45 s (`METADATA_CACHE_TTL_MS`, 0 disables). The cache is a
+read-through store backed by the Cloudflare Cache API (`caches.default`) with an
+in-isolate TTL Map fallback when unavailable. Concurrent identical metadata
+requests in an isolate are coalesced single-flight into one upstream fetch, and
+each caller receives an independently readable response body. The cache key is
+scoped to `provider + version + plan digest + operation + target URL` and never
+includes a caller bearer token.
+
+- Auth, session/invite gates, the KV kill switch, policy/plan validation, the
+  per-account quota, park checks and the budget check all run before anything is
+  served from cache; a revoked/uninvited caller or denied/killed route never sees
+  a cached response, and a provider park still refuses even if an entry is fresh.
+- Never cached: `pages`/at-home JSON, covers/pages/images or any non-JSON
+  response, non-200 statuses, 429/5xx, and responses with `cache-control:
+  private` or `no-store`. Page and image bodies are never stored or buffered for
+  cache.
+- Cache hits skip upstream host tokens, concurrency leases and upstream fetches
+  (so they do not consume host quota or trigger 429 parks), while the request
+  still counts as a Worker invocation and still checks the caller's account
+  quota/budget. The browser client sends `cache: 'no-store'`; the gateway response
+  keeps the sandboxing headers and the upstream `content-type`/`cache-control`
+  headers.
+- A cache miss/leader buffers the metadata body under the existing
+  `maxBytes` cap; an over-cap stream becomes `502 body_too_large` and is not
+  stored.
+
+**`/health` monitoring summary.** With the `x-health-token` secret, `/health`
+returns non-secret limiter configuration and day-scoped metrics (404 when no
+health token is configured, 401 when the token is wrong; never spends the fetch
+budget): `limits` (steady rpm, bursts, share percent, concurrency, lease ms,
+daily budget/reserve, `metadataCacheTtlMs`), `cache` (TTL, enabled, hits, misses,
+coalesced, stores, in-flight), `refusals` by `source` and `scope`
+(`gateway_quota` vs `upstream_mangadex`), `upstream` (`rateLimited429`, `parks`,
+`byHost`, active `parkHorizons` with remaining ms/domains), `budgetRemaining`,
+`effectiveBudget`, plus the existing auth/policy/limiter fields. Refusal and
+upstream 429/park counters persist in the quota Durable Object and reset at UTC
+day rollover. **Tuning note:** keep the conservative defaults until `/health` and
+the structured refusal logs show which source (own quota vs upstream park) is
+firing; do not raise `HOST_RPM`/`USER_RPM` merely to suppress gateway refusals,
+because the shared Cloudflare egress IP is also subject to MangaDex's ~5 req/s
+per-IP limit. Use the KV `disabled-routes` kill (e.g. `mangadex:pages`) as the
+emergency lever for upstream 403/429 escalation without deploying.
 
 **Kill switch** (KV namespace bound as `GATEWAY_KV`, read at most every 30 s per
 isolate; free KV allows 100,000 reads a day). KV is emergency deny/configuration
@@ -278,11 +369,17 @@ node --test gateway/test/*.test.mjs
 Coverage includes plan compilation/digest golden cases, the server-side bypass
 battery (encoded separators, ports, semicolons, fragments, undeclared
 query/header/language, method), cross-provider/forged-ID refusal with zero
-upstream fetch, quota cross-isolate races and storage restart, kill-switch and
-enablement matrices, fail-closed KV/limiter/policy outages, the fixed registry
-route, auth/session S5 bounds, redirects, caps, and health. The optional
-real-workerd smoke test (`node gateway/test/wrangler-smoke.mjs`) boots
-`wrangler dev` with the local DO/KV bindings and a Supabase stub.
+upstream fetch, quota cross-isolate races and storage restart, smooth token
+burst/refill bounds, per-host concurrency leases and expiry, per-account host
+fairness, W6 metadata cache hit/miss/TTL expiry, single-flight coalescing,
+non-cacheable/no-store/private/non-JSON/error exclusions, cache bypass on
+auth/kill/plan/park checks, provider-wide 429 parking and recovery with injected
+clock, structured refusal/park logs without URL/query/token, `/health` config and
+persisted day-scoped counters, kill-switch and enablement matrices, fail-closed
+KV/limiter/policy outages, the fixed registry route, auth/session S5 bounds,
+redirects, caps, and health. The optional real-workerd smoke test
+(`node gateway/test/wrangler-smoke.mjs`) boots `wrangler dev` with the local
+DO/KV bindings and a Supabase stub.
 
 ## Deployment (live 2026-12-19)
 
@@ -362,8 +459,11 @@ replace advice.
   and pin the validated address. The reviewed plan's explicit origins and
   redirect edges are the primary control; review production origins and egress
   guarantees before enabling a source.
-- Metadata caching (`W6` allows it) is not implemented; every request goes
-  upstream. No persistent page storage.
+- Metadata caching (`W6`) is implemented for validated JSON metadata only
+  (`search`, `detail`, `chapters`) with a short configurable TTL and
+  single-flight coalescing; page/image bodies, at-home JSON, errors and
+  `private`/`no-store` responses are never stored. No persistent page storage or
+  shared page cache exists.
 - The client still does not fetch `/registry/<id>/<revision>` to learn owner
   direct-CORS allowances; direct attempts therefore remain CORS-governed and
   gateway-first/kill-switch behavior applies whenever the gateway is used.

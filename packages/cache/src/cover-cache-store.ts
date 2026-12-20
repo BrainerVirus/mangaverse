@@ -16,6 +16,7 @@ import {
   COVER_CACHE_KIND,
 } from './constants.js';
 import { withBlobWrite } from './blob-writes.js';
+import { scheduleByteFetch } from './byte-fetch-scheduler.js';
 import {
   gateCachedImageBytes,
   gateCachedImageMetadata,
@@ -266,17 +267,37 @@ async function storeCoverInMain(
   // between the file landing and the row upsert would see a row-less, not-in-flight blob
   // and reclaim it. Holding the key from before the request through the upsert closes it.
   const stored = await withBlobWrite(blobKey, async (): Promise<CoverCacheLookupOutcome> => {
-    const result = userProvided
-      ? await input.adapter.providerNetwork.fetchAndStoreUserInitiated?.({
-          url: input.remoteUrl,
-          key: blobKey,
-        })
-      : await input.adapter.providerNetwork.fetchAndStore?.({
+    const fetchAndStoreUser = input.adapter.providerNetwork.fetchAndStoreUserInitiated;
+    const fetchAndStoreProvider = input.adapter.providerNetwork.fetchAndStore;
+    let runFetch: () => ReturnType<NonNullable<typeof fetchAndStoreProvider>>;
+    if (userProvided) {
+      if (fetchAndStoreUser === undefined) {
+        return {
+          kind: 'failed',
+          failure: { code: 'storage', message: 'The cover store is unavailable.' },
+        };
+      }
+      runFetch = () => fetchAndStoreUser({ url: input.remoteUrl, key: blobKey });
+    } else {
+      if (fetchAndStoreProvider === undefined) {
+        return {
+          kind: 'failed',
+          failure: { code: 'storage', message: 'The cover store is unavailable.' },
+        };
+      }
+      runFetch = () =>
+        fetchAndStoreProvider({
           providerId,
           url: input.remoteUrl,
           key: blobKey,
           ...(referer !== undefined ? { referer } : {}),
         });
+    }
+    const result = await scheduleByteFetch({
+      url: input.remoteUrl,
+      priority: 'foreground',
+      run: runFetch,
+    });
     if (result === undefined) {
       return {
         kind: 'failed',
@@ -335,10 +356,15 @@ async function fetchRemoteCover(
   }
   // Web also checks the URL a redirect lands on, so the declared host cannot
   // hand bytes over from an undeclared one; desktop leaves that to main.
-  const result = await adapter.network.fetchBytes(
-    remoteUrl,
-    userProvided ? undefined : { providerId, ...(referer !== undefined ? { referer } : {}) },
-  );
+  const result = await scheduleByteFetch({
+    url: remoteUrl,
+    priority: 'foreground',
+    run: () =>
+      adapter.network.fetchBytes(
+        remoteUrl,
+        userProvided ? undefined : { providerId, ...(referer !== undefined ? { referer } : {}) },
+      ),
+  });
   if (!result.ok) {
     return { kind: 'failed', failure: imageCacheFailureFromError(result.error, 'network') };
   }

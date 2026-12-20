@@ -2,22 +2,30 @@
  * The one strongly coordinated quota object for the deployment (S14).
  *
  * Cloudflare runs several isolates; an in-isolate bucket is not a quota. This
- * Durable Object owns every counter (account minute/daily, host minute, endpoint
- * park, shared daily budget) and serializes its turns, so two isolates can never
- * both spend the last unit. The gateway refuses closed when the binding is
- * missing or a call fails; KV is never used for strict atomic budgets.
+ * Durable Object owns every counter (account minute/daily, host minute, host
+ * per-account share, in-flight host leases, endpoint/provider parks, refusal and
+ * upstream 429 counters, shared daily budget) and serializes its turns, so two
+ * isolates can never both spend the last unit. The gateway refuses closed when
+ * the binding is missing or a call fails; KV is never used for strict atomic
+ * budgets.
  */
 import {
   createQuotaState,
   DEFAULT_LIMITS,
   normalizeQuotaState,
+  quotaCheckPark,
   quotaConsumeHost,
   quotaConsumeUser,
   quotaCountInvocation,
   quotaParkEndpoint,
+  quotaParkProvider,
+  quotaRecordRefusal,
+  quotaReleaseHost,
   quotaStatus,
   readNonNegativeInt,
   readPositiveInt,
+  type HostConsumeInput,
+  type HostConsumeResult,
   type InvocationDecision,
   type LimitConfig,
   type QuotaRefusal,
@@ -27,7 +35,12 @@ import {
 
 export interface QuotaEnv {
   readonly USER_RPM?: string;
+  readonly USER_BURST?: string;
   readonly HOST_RPM?: string;
+  readonly HOST_BURST?: string;
+  readonly HOST_USER_SHARE_PERCENT?: string;
+  readonly HOST_CONCURRENCY?: string;
+  readonly HOST_CONCURRENCY_LEASE_MS?: string;
   readonly USER_DAILY_BUDGET?: string;
   readonly DAILY_BUDGET?: string;
   readonly DAILY_BUDGET_RESERVE?: string;
@@ -50,12 +63,36 @@ type QuotaAction =
       readonly now: number;
       readonly host: string;
       readonly endpoint: string;
+      readonly userId: string;
+      readonly providerId?: string;
+    }
+  | {
+      readonly action: 'release';
+      readonly now: number;
+      readonly host: string;
+      readonly leaseId: string;
+    }
+  | {
+      readonly action: 'park_check';
+      readonly now: number;
+      readonly providerId?: string;
+      readonly host: string;
+      readonly endpoint: string;
     }
   | {
       readonly action: 'park';
       readonly now: number;
+      readonly providerId?: string;
+      readonly domains?: readonly string[];
+      readonly host?: string;
       readonly endpoint: string;
       readonly retryAfterMs: number;
+    }
+  | {
+      readonly action: 'record_refusal';
+      readonly now: number;
+      readonly source: string;
+      readonly scope: string;
     }
   | { readonly action: 'status'; readonly now: number };
 
@@ -63,17 +100,32 @@ export type QuotaActionResult =
   | (InvocationDecision & { readonly action: 'count' })
   | (QuotaStatus & { readonly action: 'status'; readonly ok: true })
   | ({ readonly action: 'user' } & ({ readonly ok: true } | QuotaRefusal))
-  | ({ readonly action: 'host' } & ({ readonly ok: true } | QuotaRefusal))
-  | { readonly action: 'park'; readonly ok: true };
+  | ({ readonly action: 'host' } & HostConsumeResult)
+  | ({ readonly action: 'release' } & { readonly ok: true })
+  | ({ readonly action: 'park_check' } & ({ readonly ok: true } | QuotaRefusal))
+  | { readonly action: 'park'; readonly ok: true }
+  | { readonly action: 'record_refusal'; readonly ok: true };
 
 export function quotaConfigFromEnv(env: QuotaEnv): LimitConfig {
   const dailyBudget = readPositiveInt(env.DAILY_BUDGET, DEFAULT_LIMITS.dailyBudget);
   // The reserve is bounded relative to a small test/staging budget so a
   // `DAILY_BUDGET=1` smoke still lets exactly one fetch through.
   const defaultReserve = Math.min(DEFAULT_LIMITS.dailyReserve, Math.floor(dailyBudget * 0.05));
+  const rawSharePercent = readPositiveInt(
+    env.HOST_USER_SHARE_PERCENT,
+    DEFAULT_LIMITS.hostUserSharePercent,
+  );
   return {
     userRpm: readPositiveInt(env.USER_RPM, DEFAULT_LIMITS.userRpm),
+    userBurst: readPositiveInt(env.USER_BURST, DEFAULT_LIMITS.userBurst),
     hostRpm: readPositiveInt(env.HOST_RPM, DEFAULT_LIMITS.hostRpm),
+    hostBurst: readPositiveInt(env.HOST_BURST, DEFAULT_LIMITS.hostBurst),
+    hostUserSharePercent: Math.min(100, Math.max(1, rawSharePercent)),
+    hostConcurrency: readPositiveInt(env.HOST_CONCURRENCY, DEFAULT_LIMITS.hostConcurrency),
+    hostConcurrencyLeaseMs: readPositiveInt(
+      env.HOST_CONCURRENCY_LEASE_MS,
+      DEFAULT_LIMITS.hostConcurrencyLeaseMs,
+    ),
     userDaily: readPositiveInt(env.USER_DAILY_BUDGET, DEFAULT_LIMITS.userDaily),
     dailyBudget,
     dailyReserve: readNonNegativeInt(env.DAILY_BUDGET_RESERVE, defaultReserve),
@@ -88,6 +140,12 @@ function readNow(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
+function readString(value: unknown, maxLength: number): string | undefined {
+  return typeof value === 'string' && value.length > 0 && value.length <= maxLength
+    ? value
+    : undefined;
+}
+
 function parseAction(value: unknown): QuotaAction | undefined {
   if (!isRecord(value)) return undefined;
   const action = value['action'];
@@ -95,29 +153,86 @@ function parseAction(value: unknown): QuotaAction | undefined {
   if (now === undefined) return undefined;
   if (action === 'count' || action === 'status') return { action, now };
   if (action === 'user') {
-    const userId = value['userId'];
-    if (typeof userId !== 'string' || userId.length === 0 || userId.length > 128) return undefined;
+    const userId = readString(value['userId'], 128);
+    if (userId === undefined) return undefined;
     return { action, now, userId };
   }
   if (action === 'host') {
-    const host = value['host'];
-    const endpoint = value['endpoint'];
-    if (typeof host !== 'string' || host.length === 0 || host.length > 253) return undefined;
-    if (typeof endpoint !== 'string' || endpoint.length === 0 || endpoint.length > 512) {
-      return undefined;
-    }
-    return { action, now, host, endpoint };
+    const host = readString(value['host'], 253);
+    const endpoint = readString(value['endpoint'], 512);
+    const userId = readString(value['userId'], 128);
+    const providerId =
+      value['providerId'] === undefined ? undefined : readString(value['providerId'], 128);
+    if (host === undefined || endpoint === undefined || userId === undefined) return undefined;
+    if (value['providerId'] !== undefined && providerId === undefined) return undefined;
+    return {
+      action,
+      now,
+      host,
+      endpoint,
+      userId,
+      ...(providerId !== undefined ? { providerId } : {}),
+    };
+  }
+  if (action === 'release') {
+    const host = readString(value['host'], 253);
+    const leaseId = readString(value['leaseId'], 128);
+    if (host === undefined || leaseId === undefined) return undefined;
+    return { action, now, host, leaseId };
+  }
+  if (action === 'park_check') {
+    const host = readString(value['host'], 253);
+    const endpoint = readString(value['endpoint'], 512);
+    const providerId =
+      value['providerId'] === undefined ? undefined : readString(value['providerId'], 128);
+    if (host === undefined || endpoint === undefined) return undefined;
+    if (value['providerId'] !== undefined && providerId === undefined) return undefined;
+    return {
+      action,
+      now,
+      host,
+      endpoint,
+      ...(providerId !== undefined ? { providerId } : {}),
+    };
   }
   if (action === 'park') {
-    const endpoint = value['endpoint'];
+    const endpoint = readString(value['endpoint'], 512);
     const retryAfterMs = value['retryAfterMs'];
-    if (typeof endpoint !== 'string' || endpoint.length === 0 || endpoint.length > 512) {
-      return undefined;
-    }
+    if (endpoint === undefined) return undefined;
     if (typeof retryAfterMs !== 'number' || !Number.isFinite(retryAfterMs) || retryAfterMs < 0) {
       return undefined;
     }
-    return { action, now, endpoint, retryAfterMs };
+    const providerId =
+      value['providerId'] === undefined ? undefined : readString(value['providerId'], 128);
+    const host = value['host'] === undefined ? undefined : readString(value['host'], 253);
+    if (value['providerId'] !== undefined && providerId === undefined) return undefined;
+    if (value['host'] !== undefined && host === undefined) return undefined;
+    let domains: string[] | undefined;
+    if (value['domains'] !== undefined) {
+      if (!Array.isArray(value['domains']) || value['domains'].length > 64) return undefined;
+      domains = [];
+      for (const domain of value['domains'] as unknown[]) {
+        const clean = readString(domain, 253);
+        if (clean === undefined) return undefined;
+        domains.push(clean);
+      }
+    }
+    return {
+      action,
+      now,
+      endpoint,
+      retryAfterMs,
+      ...(providerId !== undefined ? { providerId } : {}),
+      ...(host !== undefined ? { host } : {}),
+      ...(domains !== undefined ? { domains } : {}),
+    };
+  }
+  if (action === 'record_refusal') {
+    const source = readString(value['source'], 64);
+    const scope = readString(value['scope'], 64);
+    if (source === undefined || scope === undefined) return undefined;
+    if (!/^[a-z_]+$/.test(source) || !/^[a-z_]+$/.test(scope)) return undefined;
+    return { action, now, source, scope };
   }
   return undefined;
 }
@@ -137,13 +252,48 @@ function applyAction(
     return { action: 'user', ...quotaConsumeUser(state, config, action.userId, action.now) };
   }
   if (action.action === 'host') {
+    const input: HostConsumeInput = {
+      host: action.host,
+      endpoint: action.endpoint,
+      userId: action.userId,
+      ...(action.providerId !== undefined ? { providerId: action.providerId } : {}),
+      now: action.now,
+    };
+    return { action: 'host', ...quotaConsumeHost(state, config, input) };
+  }
+  if (action.action === 'release') {
+    quotaReleaseHost(state, action.host, action.leaseId, action.now);
+    return { action: 'release', ok: true };
+  }
+  if (action.action === 'park_check') {
     return {
-      action: 'host',
-      ...quotaConsumeHost(state, config, action.host, action.endpoint, action.now),
+      action: 'park_check',
+      ...quotaCheckPark(state, action.providerId, action.host, action.endpoint, action.now),
     };
   }
-  quotaParkEndpoint(state, action.endpoint, action.retryAfterMs, action.now);
-  return { action: 'park', ok: true };
+  if (action.action === 'park') {
+    if (action.providerId !== undefined && action.host !== undefined) {
+      quotaParkProvider(state, config, {
+        providerId: action.providerId,
+        domains: action.domains ?? [],
+        host: action.host,
+        endpoint: action.endpoint,
+        retryAfterMs: action.retryAfterMs,
+        now: action.now,
+      });
+    } else {
+      quotaParkEndpoint(state, action.endpoint, action.retryAfterMs, action.now);
+      state.counters.upstream429 += 1;
+      state.counters.parks += 1;
+      if (action.host !== undefined) {
+        state.counters.upstream429ByHost[action.host] =
+          (state.counters.upstream429ByHost[action.host] ?? 0) + 1;
+      }
+    }
+    return { action: 'park', ok: true };
+  }
+  quotaRecordRefusal(state, action.source, action.scope, action.now);
+  return { action: 'record_refusal', ok: true };
 }
 
 /**

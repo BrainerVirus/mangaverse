@@ -3422,6 +3422,45 @@ msgstr ""
 msgid "error.phrase.unknown"
 msgstr ""
 
+#. Gateway per-account allowance; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccount"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccountWait"
+msgstr ""
+
+#. Shared gateway host/budget limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayShared"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewaySharedWait"
+msgstr ""
+
+#. Unattributed rate limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.source"
+msgstr ""
+
+#. Upstream MangaDex rate limit/park; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstream"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstreamWait"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.summary.cause"

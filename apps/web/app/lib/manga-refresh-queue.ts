@@ -1,6 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import type { QueryClient } from '@tanstack/react-query';
-import { toMangaId, type MangaId } from '@app/shared';
+import { rateLimitFailureOf, toMangaId, type MangaId } from '@app/shared';
 import { z } from 'zod';
 
 import { libraryQueryKeys } from '@/features/library/query-keys.js';
@@ -25,6 +25,8 @@ const MAX_MANGA_REFRESH_ATTEMPTS = 5;
 
 const BACKOFF_BASE_MS = 15_000;
 const BACKOFF_MAX_MS = 30 * 60_000;
+/** A rate-limit refusal without a horizon parks the job like the provider gate does. */
+const RATE_LIMIT_DEFAULT_WAIT_MS = 60_000;
 
 export type MangaRefreshReason = 'detail' | 'add';
 
@@ -35,6 +37,8 @@ export interface MangaRefreshJob {
   readonly attempts: number;
   readonly nextAttemptAt?: string;
   readonly exhausted?: boolean;
+  /** The last failure was a rate limit: do not burn attempts or force past its horizon. */
+  readonly rateLimited?: boolean;
 }
 
 interface MangaRefreshQueueDocument {
@@ -49,6 +53,7 @@ const jobSchema = z.object({
   attempts: z.number().int().min(0).max(1_000),
   nextAttemptAt: z.string().min(1).optional(),
   exhausted: z.boolean().optional(),
+  rateLimited: z.boolean().optional(),
 });
 
 const queueSchema = z.object({
@@ -73,6 +78,7 @@ function parseQueue(value: unknown): readonly MangaRefreshJob[] {
     attempts: job.attempts,
     ...(job.nextAttemptAt === undefined ? {} : { nextAttemptAt: job.nextAttemptAt }),
     ...(job.exhausted === undefined ? {} : { exhausted: job.exhausted }),
+    ...(job.rateLimited === undefined ? {} : { rateLimited: job.rateLimited }),
   }));
 }
 
@@ -277,11 +283,31 @@ async function recordRefreshFailure(
   now: () => number,
   log: (error: unknown) => void,
 ): Promise<void> {
+  const rateLimit = rateLimitFailureOf(error);
   await withQueueLock(db, async () => {
     const jobs = await readStoredQueue(db);
     const current = jobs.find((job) => job.mangaId === mangaId);
     // The job was retired elsewhere while the provider call ran; nothing to update.
     if (current === undefined) return;
+
+    if (rateLimit !== undefined) {
+      // A rate limit is not a transient failure: keep the attempt budget intact
+      // and defer the job until the retry-after horizon (default 60s). The job
+      // stays queued for the user or the next valid time, so a reload, startup
+      // or reconnect cannot hammer a parked source/gateway.
+      const retryAfterMs = rateLimit.retryAfterMs;
+      const waitMs =
+        retryAfterMs !== undefined && retryAfterMs > 0 ? retryAfterMs : RATE_LIMIT_DEFAULT_WAIT_MS;
+      const nextAttemptAt = new Date(now() + waitMs).toISOString();
+      await writeQueue(
+        db,
+        jobs.map((job) =>
+          job.mangaId !== mangaId ? job : { ...job, nextAttemptAt, rateLimited: true },
+        ),
+      );
+      log(error);
+      return;
+    }
 
     const attempts = current.attempts + 1;
     const nextAttemptAt = new Date(now() + mangaRefreshBackoffMs(attempts)).toISOString();
@@ -295,6 +321,7 @@ async function recordRefreshFailure(
               attempts,
               nextAttemptAt,
               ...(attempts >= MAX_MANGA_REFRESH_ATTEMPTS ? { exhausted: true } : {}),
+              rateLimited: false,
             },
       ),
     );
@@ -319,9 +346,11 @@ async function runDrain(
   for (const job of jobs) {
     if (isAborted(options.signal)) return;
     if (options.mangaId !== undefined && job.mangaId !== options.mangaId) continue;
-    if (options.force !== true) {
-      if (job.exhausted === true) continue;
-      if (job.nextAttemptAt !== undefined && Date.parse(job.nextAttemptAt) > now()) continue;
+    if (options.force !== true && job.exhausted === true) continue;
+    if (job.nextAttemptAt !== undefined && Date.parse(job.nextAttemptAt) > now()) {
+      // A rate-limited job never force-drains past its retry-after horizon,
+      // even on startup/reconnect. Ordinary backoff is still bypassable by force.
+      if (job.rateLimited === true || options.force !== true) continue;
     }
 
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the queue drains one provider call at a time so rate limits and per-job backoff stay honest

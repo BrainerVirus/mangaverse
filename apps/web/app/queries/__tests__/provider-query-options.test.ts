@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { err, ok } from '@app/shared';
+import { createAppError, err, ok } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
   resolveInstalledProvider: vi.fn<(...args: never[]) => Promise<unknown>>(),
@@ -366,6 +366,39 @@ describe('fetchProviderMangaDetail', () => {
     });
     expect(provider.getDetails).toHaveBeenCalledTimes(1);
     expect(mocks.persistMangaDetailToDb).not.toHaveBeenCalled();
+  });
+  it('a rate-limited chapters failure keeps the details for the next retry', async () => {
+    const rateLimited = createAppError({
+      code: 'platform.gateway-refused',
+      message: 'MangaDex is limiting requests. Try again in 30s.',
+      details: {
+        status: 429,
+        gatewayError: 'rate_limited',
+        source: 'upstream_mangadex',
+        scope: 'endpoint_parked',
+        retryAfterMs: 30_000,
+        retryAfterSeconds: 30,
+      },
+    });
+    provider = makeProvider({
+      getChapters: vi
+        .fn<() => Promise<unknown>>()
+        .mockRejectedValueOnce(rateLimited)
+        .mockResolvedValueOnce([{ providerChapterId: 'pch-1' }]),
+    });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+
+    await expect(fetchProviderMangaDetail(db, binding as never, MANGA_ID, null)).rejects.toThrow(
+      'MangaDex is limiting requests. Try again in 30s.',
+    );
+    expect(provider.getDetails).toHaveBeenCalledTimes(1);
+
+    await expect(
+      fetchProviderMangaDetail(db, binding as never, MANGA_ID, null),
+    ).resolves.toBeDefined();
+    // The metadata succeeded on the first attempt; only the feed was retried.
+    expect(provider.getDetails).toHaveBeenCalledTimes(1);
+    expect(provider.getChapters).toHaveBeenCalledTimes(2);
   });
 });
 

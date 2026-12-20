@@ -9,6 +9,7 @@ import {
   signInOnLanding,
   test,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -756,7 +757,7 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   // Hold the provider responses so the loading skeleton is measured in the same
   // rail template the loaded cards land in, then release.
   let holding = true;
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+  await routeMangaDex(page, 'search', async (route) => {
     if (holding) await new Promise((resolve) => setTimeout(resolve, 1_500));
     await route.fallback();
   });

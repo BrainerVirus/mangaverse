@@ -40,6 +40,33 @@ describe('normalizeProviderError', () => {
     expect((e.details as Record<string, unknown> | undefined)?.cookie).toBeUndefined();
   });
 
+  it('keeps gateway refusal diagnostics for rate-limit classification', () => {
+    const e = normalizeProviderError({
+      code: 'platform.gateway-refused',
+      message: 'Rate limited.',
+      details: {
+        status: 429,
+        gatewayError: 'rate_limited',
+        source: 'upstream_mangadex',
+        scope: 'endpoint_parked',
+        host: 'api.mangadex.org',
+        endpoint: 'api.mangadex.org/manga',
+        retryAfterMs: 30_000,
+        retryAfterSeconds: 30,
+      },
+    } as never);
+    expect(e.details).toEqual({
+      status: 429,
+      gatewayError: 'rate_limited',
+      source: 'upstream_mangadex',
+      scope: 'endpoint_parked',
+      host: 'api.mangadex.org',
+      endpoint: 'api.mangadex.org/manga',
+      retryAfterMs: 30_000,
+      retryAfterSeconds: 30,
+    });
+  });
+
   it('maps timeout errors', () => {
     const e = normalizeProviderError(new Error('timeout'));
     expect(e.code).toBe('extensions.sdk.request.timeout');

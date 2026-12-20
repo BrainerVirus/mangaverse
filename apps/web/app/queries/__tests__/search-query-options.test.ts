@@ -36,6 +36,50 @@ describe('provider search retry policy', () => {
     expect(shouldRetryProviderSearch(0, wrapped)).toBe(false);
   });
 
+  it('Given a gateway 429 or budget refusal, Then it is not retried', () => {
+    const gatewayRate = new Error('Provider search failed.', {
+      cause: {
+        code: 'platform.gateway-refused',
+        message: 'Your shared gateway allowance is used up. Try again in 20s.',
+        details: {
+          status: 429,
+          gatewayError: 'rate_limited',
+          source: 'gateway_quota',
+          scope: 'user_rate',
+          retryAfterMs: 20_000,
+          retryAfterSeconds: 20,
+        },
+      },
+    });
+    const gatewayBudget = {
+      code: 'platform.gateway-refused',
+      message: 'The shared gateway is at its limit right now. Try again in 45s.',
+      details: {
+        status: 503,
+        gatewayError: 'budget_reached',
+        source: 'gateway_quota',
+        scope: 'budget',
+        retryAfterSeconds: 45,
+      },
+    };
+    const upstreamPark = {
+      code: 'platform.gateway-refused',
+      message: 'MangaDex is limiting requests. Try again in 30s.',
+      details: {
+        status: 429,
+        gatewayError: 'rate_limited',
+        source: 'upstream_mangadex',
+        scope: 'endpoint_parked',
+        retryAfterSeconds: 30,
+      },
+    };
+
+    expect(shouldRetryProviderSearch(0, gatewayRate)).toBe(false);
+    expect(retryOfProviderSearch()(0, gatewayRate)).toBe(false);
+    expect(shouldRetryProviderSearch(0, gatewayBudget)).toBe(false);
+    expect(shouldRetryProviderSearch(0, upstreamPark)).toBe(false);
+  });
+
   it('Given a transient failure, Then it is retried once', () => {
     const transient = new Error('provider offline');
 

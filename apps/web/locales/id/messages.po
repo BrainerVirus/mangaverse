@@ -3422,6 +3422,45 @@ msgstr "koneksi aman gagal"
 msgid "error.phrase.unknown"
 msgstr "sumber tidak merespons"
 
+#. Gateway per-account allowance; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccount"
+msgstr "Kuota gateway bersama Anda sudah habis. Coba lagi dalam {seconds} dtk."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayAccountWait"
+msgstr "Kuota gateway bersama Anda sudah habis. Tunggu sebentar lalu coba lagi."
+
+#. Shared gateway host/budget limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewayShared"
+msgstr "Gateway bersama sedang mencapai batasnya. Coba lagi dalam {seconds} dtk."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.gatewaySharedWait"
+msgstr "Gateway bersama sedang mencapai batasnya. Tunggu sebentar lalu coba lagi."
+
+#. Unattributed rate limit; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.source"
+msgstr "Sumber membatasi permintaan. Coba lagi dalam {seconds} dtk."
+
+#. Upstream MangaDex rate limit/park; seconds is the remaining wait.
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstream"
+msgstr "MangaDex sedang membatasi permintaan. Coba lagi dalam {seconds} dtk."
+
+#. js-lingui-explicit-id
+#: app/lib/failure-copy.ts
+msgid "error.rateLimit.upstreamWait"
+msgstr "MangaDex sedang membatasi permintaan. Tunggu sebentar lalu coba lagi."
+
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.summary.cause"

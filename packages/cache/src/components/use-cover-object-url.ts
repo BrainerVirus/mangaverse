@@ -12,6 +12,12 @@ interface CoverObjectUrlInput {
   readonly remoteUrl: string;
   /** The URL is a user custom cover: main stores it without the provider allowlist. */
   readonly userProvided?: boolean;
+  /**
+   * Whether this card is near the viewport. False keeps the placeholder and
+   * never starts the cache/network resolve; default true keeps detail heroes
+   * and single covers eager.
+   */
+  readonly enabled?: boolean;
 }
 
 interface CoverState {
@@ -23,7 +29,12 @@ interface CoverState {
 }
 
 type CoverEvent =
-  | { readonly type: 'reset'; readonly context: CoverState['context']; readonly request: string }
+  | {
+      readonly type: 'reset';
+      readonly context: CoverState['context'];
+      readonly request: string;
+      readonly clearSrc: boolean;
+    }
   | { readonly type: 'resolved'; readonly src: string }
   | { readonly type: 'failed'; readonly failure: CoverCacheFailure };
 
@@ -39,6 +50,7 @@ function reduceCover(state: CoverState, event: CoverEvent): CoverState {
         ...state,
         context: event.context,
         request: event.request,
+        src: event.clearSrc ? undefined : state.src,
         failed: false,
         failure: undefined,
       };
@@ -61,6 +73,7 @@ export function useCoverObjectUrl({
   mangaId,
   remoteUrl,
   userProvided = false,
+  enabled = true,
 }: CoverObjectUrlInput): {
   readonly src: string | undefined;
   readonly failed: boolean;
@@ -70,12 +83,13 @@ export function useCoverObjectUrl({
 } {
   const context = useCoverCacheContext();
   const objectUrlRef = useRef<string | undefined>(undefined);
-  const requestKey = `${providerId}\u0000${mangaId}\u0000${remoteUrl}`;
+  const requestKey = `${providerId}\u0000${mangaId}\u0000${remoteUrl}\u0000${enabled ? '1' : '0'}`;
 
   // A new source (or a new cache context) clears an earlier failure during
   // render: the effect below may only touch state from its async continuation
   // (react/set-state-in-effect), and `src` is kept so the previous image stays
-  // on screen until the new one resolves.
+  // on screen until the new one resolves. Disabling clears it so a gated card
+  // shows the placeholder until it enters the viewport.
   const [state, dispatch] = useReducer(reduceCover, {
     context,
     request: requestKey,
@@ -84,12 +98,12 @@ export function useCoverObjectUrl({
     failure: undefined,
   });
   if (state.context !== context || state.request !== requestKey) {
-    dispatch({ type: 'reset', context, request: requestKey });
+    dispatch({ type: 'reset', context, request: requestKey, clearSrc: !enabled });
   }
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: resolving the cover blob is an IndexedDB + network call keyed by props, with cancellation on cleanup; no event or derived value can start it
   useEffect(() => {
-    if (context === null) return;
+    if (context === null || !enabled) return;
 
     let cancelled = false;
 
@@ -139,7 +153,7 @@ export function useCoverObjectUrl({
         objectUrlRef.current = undefined;
       }
     };
-  }, [context, mangaId, providerId, remoteUrl, userProvided]);
+  }, [context, enabled, mangaId, providerId, remoteUrl, userProvided]);
 
   return {
     src: state.src,

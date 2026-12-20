@@ -236,6 +236,73 @@ describe('web gateway routing', () => {
     expect(result.value.bodyText).toBe('{"gateway":true}');
   });
 
+  it('skips the direct API request with preferGatewayApi while image bytes stay direct-first', async () => {
+    const getAccessToken = vi.fn<() => Promise<string>>(async () => 'session-token');
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      const url = String(input);
+      if (url.startsWith('https://gateway.test/')) {
+        return new Response('{"gateway":true}', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url === IMAGE_URL) {
+        return new Response(new Uint8Array([9, 8, 7]), {
+          status: 200,
+          headers: { 'content-type': 'image/jpeg' },
+        });
+      }
+      throw new Error(`unexpected direct request: ${url}`);
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ preferGatewayApi: true, getAccessToken }),
+    });
+
+    const api = await adapter.providerNetwork.request({ providerId: 'mangadex', url: API_URL });
+    expect(api.ok).toBe(true);
+    if (!api.ok) throw new Error('expected the gateway API response');
+    expect(api.value.bodyText).toBe('{"gateway":true}');
+    expect(getAccessToken).toHaveBeenCalled();
+    expect(fetchImpl.mock.calls.some(([input]) => String(input).startsWith(API_ORIGIN))).toBe(
+      false,
+    );
+
+    const image = await adapter.network.fetchBytes(IMAGE_URL, { providerId: 'mangadex' });
+    expect(image.ok).toBe(true);
+    if (!image.ok) throw new Error('expected image bytes');
+    expect(image.value?.data.byteLength).toBe(3);
+    expect(
+      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
+    ).toBe(true);
+    const directImageCall = fetchImpl.mock.calls.find(([input]) => String(input) === IMAGE_URL);
+    expect(directImageCall).toBeDefined();
+  });
+
+  it('keeps signed-out behavior unchanged with preferGatewayApi: no direct API attempt', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith(API_ORIGIN)) {
+        return new Response('{"direct":true}', { status: 200 });
+      }
+      return new Response('{}', { status: 200 });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ preferGatewayApi: true, getAccessToken: () => undefined }),
+    });
+
+    const result = await adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: API_URL,
+    });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected a signed-out refusal');
+    expect(result.error.code).toBe('platform.gateway-refused');
+    expect(result.error.details).toMatchObject({ gatewayError: 'signed_out' });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('falls back when a browser hides a redirect (opaque redirect)', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       if (String(input).startsWith(API_ORIGIN)) {
@@ -540,6 +607,112 @@ describe('web gateway routing', () => {
     if (result.ok) throw new Error('expected a gateway refusal');
     expect(result.error.code).toBe('platform.gateway-refused');
     expect(directCalls).toHaveLength(0);
+  });
+
+  it('preserves gateway quota 429 details and the longest retry-after horizon', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith(API_ORIGIN)) throw new TypeError('Failed to fetch');
+      return new Response(
+        JSON.stringify({
+          error: 'rate_limited',
+          source: 'gateway_quota',
+          scope: 'user_rate',
+          host: 'api.mangadex.org',
+          endpoint: 'api.mangadex.org/manga',
+          retryAfterMs: 12_000,
+          retryAfterSeconds: 12,
+        }),
+        {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': '15' },
+        },
+      );
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({ providerId: 'mangadex', url: API_URL });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected a gateway refusal');
+    expect(result.error.code).toBe('platform.gateway-refused');
+    expect(result.error.message).toBe(
+      'Your shared gateway allowance is used up. Try again in 15s.',
+    );
+    expect(result.error.details).toEqual({
+      status: 429,
+      gatewayError: 'rate_limited',
+      source: 'gateway_quota',
+      scope: 'user_rate',
+      host: 'api.mangadex.org',
+      endpoint: 'api.mangadex.org/manga',
+      retryAfterMs: 15_000,
+      retryAfterSeconds: 15,
+    });
+  });
+
+  it('classifies an upstream MangaDex park separately and honors a Retry-After HTTP date', async () => {
+    const retryAt = new Date(Date.now() + 30_000).toUTCString();
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith(API_ORIGIN)) throw new TypeError('Failed to fetch');
+      return new Response(
+        JSON.stringify({
+          error: 'rate_limited',
+          source: 'upstream_mangadex',
+          scope: 'endpoint_parked',
+          host: 'api.mangadex.org',
+          endpoint: 'api.mangadex.org/manga',
+          retryAfterSeconds: 30,
+        }),
+        { status: 429, headers: { 'retry-after': retryAt } },
+      );
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({ providerId: 'mangadex', url: API_URL });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected a gateway refusal');
+    expect(result.error.message).toContain('MangaDex is limiting requests.');
+    expect(result.error.message).toContain('Try again in 30s.');
+    expect(result.error.details).toMatchObject({
+      status: 429,
+      gatewayError: 'rate_limited',
+      source: 'upstream_mangadex',
+      scope: 'endpoint_parked',
+      retryAfterSeconds: 30,
+    });
+  });
+
+  it('classifies the 503 budget refusal with its scope and horizon', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async (input) => {
+      if (String(input).startsWith(API_ORIGIN)) throw new TypeError('Failed to fetch');
+      return new Response(
+        JSON.stringify({
+          error: 'budget_reached',
+          source: 'gateway_quota',
+          scope: 'budget',
+          retryAfterSeconds: 45,
+        }),
+        { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '45' } },
+      );
+    });
+    const adapter = await setup({ fetchImpl, gateway: gatewayConfig() });
+
+    const result = await adapter.providerNetwork.request({ providerId: 'mangadex', url: API_URL });
+
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('expected a budget refusal');
+    expect(result.error.message).toBe(
+      'The shared gateway is at its limit right now. Try again in 45s.',
+    );
+    expect(result.error.details).toEqual({
+      status: 503,
+      gatewayError: 'budget_reached',
+      source: 'gateway_quota',
+      scope: 'budget',
+      retryAfterMs: 45_000,
+      retryAfterSeconds: 45,
+    });
   });
 
   it('never falls back to direct when gateway-first image bytes are refused', async () => {

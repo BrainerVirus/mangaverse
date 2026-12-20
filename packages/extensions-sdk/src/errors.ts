@@ -37,8 +37,14 @@ const DIAGNOSTIC_DETAIL_KEYS = new Set([
   'errno',
   'address',
   'retryAfterMs',
+  'retryAfterSeconds',
   'status',
   'dnsHostname',
+  'gatewayError',
+  'source',
+  'scope',
+  'host',
+  'endpoint',
 ]);
 
 /** Keeps only allowlisted, primitive diagnostic fields a typed failure already carried. */

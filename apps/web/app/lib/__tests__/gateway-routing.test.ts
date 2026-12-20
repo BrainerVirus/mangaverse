@@ -22,12 +22,14 @@ describe('resolveGatewayConfig', () => {
     expect(resolveGatewayConfig({ GATEWAY_URL: 'gateway.test' })).toBeNull();
   });
 
-  it('strips trailing slashes and keeps the token getter', () => {
+  it('strips trailing slashes, keeps the token getter and opts API requests into gateway-first', () => {
     const getAccessToken = () => 'token';
     const config = resolveGatewayConfig({ GATEWAY_URL: 'https://gateway.test//' }, getAccessToken);
     expect(config).not.toBeNull();
     expect(config?.url).toBe('https://gateway.test');
     expect(config?.getAccessToken()).toBe('token');
+    expect(config?.preferGatewayApi).toBe(true);
+    expect(config?.preferGateway).toBeUndefined();
   });
 });
 

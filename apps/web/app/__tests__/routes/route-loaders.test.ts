@@ -131,6 +131,13 @@ describe('route loaders on the app router', () => {
     expect(mocks.fetchDiscoverProviders).toHaveBeenCalledTimes(1);
   });
 
+  it('Given a hover/intent preload of Discover, Then only the local reads warm: no preview fan-out', async () => {
+    const router = await routerAt('/library');
+    await router.preloadRoute({ to: '/discover' });
+    expect(mocks.fetchDiscoverProviders).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchProviderSectionPreview).not.toHaveBeenCalled();
+  });
+
   it('Given a preview that failed in the loader, When the page mounts, Then it gets the failure without a second request', async () => {
     mocks.fetchProviderSectionPreview.mockRejectedValue(new Error('offline'));
     await routerAt('/discover');

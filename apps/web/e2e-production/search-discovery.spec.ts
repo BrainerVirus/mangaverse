@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { fixturesDir, reloadDurable, test, waitForPingQuiet } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -176,7 +177,7 @@ for (const viewport of VIEWPORTS) {
     let searchCalls = 0;
     let recovering = false;
     // Registered after the shared fixture route, so it wins for the search call.
-    await page.route('**/api.mangadex.org/manga**', async (route) => {
+    await routeMangaDex(page, 'manga', async (route) => {
       searchCalls += 1;
       if (!recovering) {
         await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
@@ -285,7 +286,7 @@ test('Given 120 search results, When they mount and scroll, Then cards stay boun
       altTitles: [],
     },
   }));
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+  await routeMangaDex(page, 'search', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -424,7 +425,7 @@ async function routeTwoQuickLookResults(page: Page): Promise<void> {
       altTitles: [],
     },
   });
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+  await routeMangaDex(page, 'search', async (route) => {
     await route.fulfill({
       status: 200,
       headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },

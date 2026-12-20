@@ -43,12 +43,25 @@ export interface ClassifiedAppError extends AppError {
   readonly retryable: boolean;
   /** Present only when a typed network signal identified a cause. */
   readonly networkCause?: NetworkCause;
+  /** Present when the failure is a rate limit: who is limiting and for how long. */
+  readonly rateLimit?: RateLimitInfo;
   /**
    * True when `message` is this module's English copy for `code`/`networkCause`
    * rather than a caller's fallback or a `UserFacingError` message, so a UI
    * layer can render its own translation keyed by those fields.
    */
   readonly defaultMessage: boolean;
+}
+
+/** Who is limiting requests: the shared gateway's own quota or the upstream source. */
+export type RateLimitSource = 'gateway_quota' | 'upstream_mangadex' | 'source' | 'unknown';
+
+export interface RateLimitInfo {
+  readonly source: RateLimitSource;
+  /** Gateway scope (`user_rate`, `user_daily`, `host_rate`, `endpoint_parked`, `budget`, `upstream`). */
+  readonly scope?: string;
+  readonly retryAfterMs?: number;
+  readonly retryAfterSeconds?: number;
 }
 
 export interface ClassifyAppErrorContext {
@@ -120,6 +133,11 @@ interface FailureSignals {
   readonly rawText: string;
   readonly status: number | undefined;
   readonly providerId: string | undefined;
+  readonly gatewayError: string | undefined;
+  readonly detailSource: string | undefined;
+  readonly detailScope: string | undefined;
+  readonly retryAfterMs: number | undefined;
+  readonly retryAfterSeconds: number | undefined;
 }
 
 function field(value: object, key: string): unknown {
@@ -127,7 +145,7 @@ function field(value: object, key: string): unknown {
 }
 
 function numberField(value: unknown): number | undefined {
-  return typeof value === 'number' ? value : undefined;
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
 function stringField(value: unknown): string | undefined {
@@ -141,6 +159,11 @@ function readSignals(error: unknown): FailureSignals {
   const text: string[] = [];
   let status: number | undefined;
   let providerId: string | undefined;
+  let gatewayError: string | undefined;
+  let detailSource: string | undefined;
+  let detailScope: string | undefined;
+  let retryAfterMs: number | undefined;
+  let retryAfterSeconds: number | undefined;
 
   let current: unknown = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH && current !== undefined; depth += 1) {
@@ -165,12 +188,85 @@ function readSignals(error: unknown): FailureSignals {
       (typeof details === 'object' && details !== null
         ? numberField(field(details, 'status'))
         : undefined);
+    if (typeof details === 'object' && details !== null) {
+      gatewayError ??= stringField(field(details, 'gatewayError'));
+      detailSource ??= stringField(field(details, 'source'));
+      detailScope ??= stringField(field(details, 'scope'));
+      retryAfterMs ??= numberField(field(details, 'retryAfterMs'));
+      retryAfterSeconds ??= numberField(field(details, 'retryAfterSeconds'));
+    }
     providerId ??= stringField(field(current, 'providerId'));
     current = field(current, 'cause');
   }
 
   const rawText = text.join(' ');
-  return { names, codes, text: rawText.toLowerCase(), rawText, status, providerId };
+  return {
+    names,
+    codes,
+    text: rawText.toLowerCase(),
+    rawText,
+    status,
+    providerId,
+    gatewayError,
+    detailSource,
+    detailScope,
+    retryAfterMs,
+    retryAfterSeconds,
+  };
+}
+
+/** A gateway refusal body or typed error that names a gateway rate/budget limit. */
+function isGatewayRateLimited(signals: FailureSignals): boolean {
+  if (signals.gatewayError === 'rate_limited' || signals.gatewayError === 'budget_reached') {
+    return true;
+  }
+  if (signals.detailSource === 'gateway_quota' || signals.detailSource === 'upstream_mangadex') {
+    return true;
+  }
+  return signals.codes.includes('platform.gateway-refused') && signals.status === 429;
+}
+
+function rateLimitInfoOf(signals: FailureSignals): RateLimitInfo {
+  const retryAfterMsFromSeconds =
+    signals.retryAfterSeconds !== undefined ? signals.retryAfterSeconds * 1000 : undefined;
+  const retryAfterMs =
+    signals.retryAfterMs !== undefined
+      ? signals.retryAfterMs
+      : retryAfterMsFromSeconds !== undefined
+        ? Math.round(retryAfterMsFromSeconds)
+        : undefined;
+  const retryAfterSeconds =
+    signals.retryAfterSeconds !== undefined
+      ? signals.retryAfterSeconds
+      : retryAfterMs !== undefined
+        ? Math.ceil(retryAfterMs / 1000)
+        : undefined;
+  let source: RateLimitSource;
+  if (signals.detailSource === 'gateway_quota' || signals.detailSource === 'upstream_mangadex') {
+    source = signals.detailSource;
+  } else if (
+    signals.gatewayError === 'rate_limited' ||
+    signals.gatewayError === 'budget_reached' ||
+    signals.codes.includes('platform.gateway-refused')
+  ) {
+    // A gateway rate limit without the newer source field is the gateway's own quota.
+    source = 'gateway_quota';
+  } else if (signals.status === 429 || signals.codes.includes('extensions.sdk.ratelimit.blocked')) {
+    source = 'source';
+  } else {
+    source = 'unknown';
+  }
+  return {
+    source,
+    ...(signals.detailScope !== undefined ? { scope: signals.detailScope } : {}),
+    ...(retryAfterMs !== undefined && retryAfterMs >= 0 ? { retryAfterMs } : {}),
+    ...(retryAfterSeconds !== undefined && retryAfterSeconds >= 0 ? { retryAfterSeconds } : {}),
+  };
+}
+
+/** The rate-limit classification of any failure, or undefined when it is not rate-limited. */
+export function rateLimitFailureOf(error: unknown): RateLimitInfo | undefined {
+  return classifyAppError(error).rateLimit;
 }
 
 function kindOf(signals: FailureSignals, online: boolean | undefined): AppErrorKind {
@@ -178,7 +274,9 @@ function kindOf(signals: FailureSignals, online: boolean | undefined): AppErrorK
   // First: its text names the database, and a retry here can duplicate a committed write.
   if (codes.includes(DATA_HOST_CRASHED)) return 'outcome-unknown';
   if (names.includes('QuotaExceededError') || QUOTA_FAILURE.test(text)) return 'storage-full';
-  if (status === 429 || RATE_LIMIT_FAILURE.test(text)) return 'rate-limited';
+  if (status === 429 || isGatewayRateLimited(signals) || RATE_LIMIT_FAILURE.test(text)) {
+    return 'rate-limited';
+  }
   if (status === 404 || codes.some((code) => code.endsWith('not_found'))) return 'not-found';
   // Main's typed transport failures: TLS, DNS, refused, reset, timeout, allowlist.
   if (codes.some((code) => code.startsWith('network.'))) {
@@ -212,6 +310,7 @@ export function classifyAppError(
   const isUserFacing = error instanceof UserFacingError;
   const kind = isUserFacing ? error.kind : kindOf(signals, context.online);
   const networkCause = networkCauseOf(signals, context.online, kind);
+  const rateLimit = kind === 'rate-limited' ? rateLimitInfoOf(signals) : undefined;
   const fallback = kind === 'unexpected' ? context.fallbackMessage : undefined;
   const result: ClassifiedAppError = {
     code: kind,
@@ -223,6 +322,7 @@ export function classifyAppError(
     retryable: kind !== 'not-found' && kind !== 'outcome-unknown',
     defaultMessage: !isUserFacing && fallback === undefined,
     ...(networkCause !== undefined ? { networkCause } : {}),
+    ...(rateLimit !== undefined ? { rateLimit } : {}),
     ...(signals.providerId !== undefined ? { providerId: signals.providerId } : {}),
   };
   classified.add(result);
@@ -330,7 +430,7 @@ function networkCauseOf(
     const cause = NETWORK_CODE_CAUSES[code];
     if (cause !== undefined) return cause;
   }
-  if (status === 429) return 'rate-limited';
+  if (isGatewayRateLimited(signals) || status === 429) return 'rate-limited';
   if (status === 403) return 'blocked';
   if (status !== undefined && status >= 500) return 'server';
   // A typed code we do not know, or `network.http-status` without a status.

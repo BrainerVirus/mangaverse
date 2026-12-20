@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { test } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -12,7 +13,7 @@ test('Given a signed-in session, When Check connection runs offline, Then it say
   // Fail the provider call first. TanStack Query pauses queries while the page
   // is offline, so the failure is produced online and the browser is taken
   // offline before the check, which is the state the web probe reads.
-  await page.route('**/api.mangadex.org/**', (route) => route.abort('failed'));
+  await routeMangaDex(page, 'all', (route) => route.abort('failed'));
 
   const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
   // The shared fixture signs in through the account gate, so the provider failure

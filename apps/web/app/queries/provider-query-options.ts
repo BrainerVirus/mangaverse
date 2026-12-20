@@ -36,6 +36,7 @@ import {
   hasProviderCapability,
   isLocatorExpired,
   ok,
+  rateLimitFailureOf,
   toProviderMangaId,
   type AppResult,
 } from '@app/shared';
@@ -61,6 +62,39 @@ import { loadProviderCallSelection } from '../lib/provider-selection.js';
 
 /** App search page size for remote results, kept in step with the discover grid. */
 const REMOTE_SEARCH_LIMIT = 24;
+
+/**
+ * A detail fetch whose chapter feed failed left the metadata already fetched;
+ * the next retry within this window reuses it instead of calling `/manga/{id}`
+ * again. Cleared once the feed succeeds (or expires), capped so a burst cannot
+ * hold unbounded state.
+ */
+const DETAIL_RETRY_CACHE_TTL_MS = 5 * 60_000;
+const DETAIL_RETRY_CACHE_MAX = 100;
+const recentDetails = new Map<string, { readonly details: ProviderDetails; readonly at: number }>();
+
+function detailRetryKey(providerId: string, providerMangaId: string): string {
+  return `${providerId}:${providerMangaId}`;
+}
+
+function cacheRecentDetails(key: string, details: ProviderDetails): void {
+  recentDetails.set(key, { details, at: Date.now() });
+  while (recentDetails.size > DETAIL_RETRY_CACHE_MAX) {
+    const oldest = recentDetails.keys().next().value;
+    if (oldest === undefined) break;
+    recentDetails.delete(oldest);
+  }
+}
+
+function recentDetailsFor(key: string): ProviderDetails | undefined {
+  const cached = recentDetails.get(key);
+  if (cached === undefined) return undefined;
+  if (Date.now() - cached.at > DETAIL_RETRY_CACHE_TTL_MS) {
+    recentDetails.delete(key);
+    return undefined;
+  }
+  return cached.details;
+}
 
 async function providerContext(
   db: AppDrizzleDb,
@@ -180,18 +214,27 @@ export async function fetchProviderMangaDetail(
   if (!shouldRefreshMangaDetail(local)) return null;
 
   const providerId = toProviderMangaId(providerMangaId);
+  const retryKey = detailRetryKey(binding.providerId, String(providerMangaId));
   let details: ProviderDetails;
-  try {
-    details = await context.provider.getDetails(context.ctx, providerId);
-    markProviderReachable(binding.providerId);
-  } catch (error) {
-    await recordProviderFailure(db, {
-      providerId: binding.providerId,
-      operation: 'details',
-      error,
-      ...(signal !== undefined ? { signal } : {}),
-    });
-    throw providerCallError(error, binding.providerId);
+  const cachedDetails = recentDetailsFor(retryKey);
+  if (cachedDetails !== undefined) {
+    // The metadata succeeded on the previous attempt; only the chapter feed
+    // failed (for example a rate limit), so do not redo the detail request.
+    details = cachedDetails;
+  } else {
+    try {
+      details = await context.provider.getDetails(context.ctx, providerId);
+      markProviderReachable(binding.providerId);
+      cacheRecentDetails(retryKey, details);
+    } catch (error) {
+      await recordProviderFailure(db, {
+        providerId: binding.providerId,
+        operation: 'details',
+        error,
+        ...(signal !== undefined ? { signal } : {}),
+      });
+      throw providerCallError(error, binding.providerId);
+    }
   }
   let chapters: readonly ProviderChapter[] = [];
   if (
@@ -201,7 +244,11 @@ export async function fetchProviderMangaDetail(
     try {
       chapters = await context.provider.getChapters(context.ctx, providerId);
       markProviderReachable(binding.providerId);
+      recentDetails.delete(retryKey);
     } catch (error) {
+      // Keep the metadata only across a rate-limited retry; an ordinary
+      // transient failure re-fetches both halves on the next attempt.
+      if (rateLimitFailureOf(error) === undefined) recentDetails.delete(retryKey);
       await recordProviderFailure(db, {
         providerId: binding.providerId,
         operation: 'chapters',
@@ -210,6 +257,8 @@ export async function fetchProviderMangaDetail(
       });
       throw providerCallError(error, binding.providerId);
     }
+  } else {
+    recentDetails.delete(retryKey);
   }
 
   const remote = binding.toMangaDetailData(providerMangaId, details, chapters);

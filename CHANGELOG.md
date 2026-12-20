@@ -31,6 +31,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- MangaDex rate limiting — smooth gateway quotas with metadata cache and 429 attribution, gateway-first web API calls with classified retry horizons, viewport-gated paced cover/page fetches, and reader prefetch/download backoff
 - clicking reading-mode controls in the reader settings sheet no longer turns the page underneath; the single-page pairing regression test now waits for the settled layout instead of a transient frame
 - a provider install that hit a storage error right after writing the source no longer reports failure for an installed source, and retrying completes the publisher pin; the community-recipe policy message now reads desktop-or-web with GET-only on web in all languages
 - mobile shell overflow: phone pages never leak scrolling to the window or show blank page area under the bottom nav (document height equals the viewport and `window.scrollY` stays 0 on settings, advanced, extensions and backup routes); tablet landscape rail nav scrolls internally with bottom utilities reachable; the command palette fits landscape phones with an internal 44px-row scroller; onboarding steps stay contained

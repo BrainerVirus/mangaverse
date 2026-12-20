@@ -20,6 +20,7 @@ import {
   TINY_JPEG,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 /**
  * #492 cross-engine smoke subset: this file is wired into the WebKit (iPhone 14
@@ -42,7 +43,7 @@ const PROVIDER_403 = {
 
 /** Fail every provider request with a real 403, as a signed-out session sees it. */
 async function failProviderSignedOut(page: Page, calls: { count: number }) {
-  await page.route('**/api.mangadex.org/**', async (route) => {
+  await routeMangaDex(page, 'all', async (route) => {
     calls.count += 1;
     await route.fulfill({
       status: 403,
@@ -109,6 +110,9 @@ async function failGateway(page: Page): Promise<void> {
   await page.route(
     (url) => url.hostname === GATEWAY_HOST,
     (route) => {
+      // The provider fixture owns gateway `/fetch` calls (and counts them); this
+      // stub only fails the gateway's own non-provider endpoints.
+      if (new URL(route.request().url()).pathname === '/fetch') return route.fallback();
       if (route.request().method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: CORS });
       }

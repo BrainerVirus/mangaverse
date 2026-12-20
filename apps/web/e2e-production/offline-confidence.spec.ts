@@ -8,6 +8,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -52,8 +53,7 @@ async function mockTwoChapterTitle(page: Page): Promise<{ failImages: (failed: b
   atHome.chapter.dataSaver = atHome.chapter.dataSaver.slice(0, 2);
   let failImages = false;
 
-  await page.route('**/api.mangadex.org/**', async (route) => {
-    const url = route.request().url();
+  await routeMangaDex(page, 'all', async (route, url) => {
     if (/\/manga\/[^/?]+\/feed/.test(url)) {
       return route.fulfill({
         status: 200,

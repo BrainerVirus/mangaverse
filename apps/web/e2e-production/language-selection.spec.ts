@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, setAppContentLanguages, test } from './helpers.js';
+import { mangaDexRequest, routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -13,7 +14,7 @@ const TITLE = 'Kuro no Shoukanshi';
  * helper uses, while detail/cover/pages keep using the recorded fixtures.
  */
 async function mockMixedLanguageFeed(page: Page): Promise<void> {
-  await page.route('**/api.mangadex.org/**/feed*', async (route) => {
+  await routeMangaDex(page, 'feed', async (route) => {
     const entity = (id: string, chapter: string, title: string, language: string) => ({
       id,
       type: 'chapter',
@@ -54,7 +55,8 @@ test('Given a saved content language with no match, When Search runs, Then it sh
   await setAppContentLanguages(page, ['Irish']);
   const searchRequests: string[] = [];
   page.on('request', (request) => {
-    if (request.url().includes('api.mangadex.org/manga')) searchRequests.push(request.url());
+    const url = mangaDexRequest(request);
+    if (url?.includes('api.mangadex.org/manga')) searchRequests.push(url);
   });
 
   await page.goto('/search');
@@ -78,7 +80,8 @@ test('Given the temporary search language filter, When it excludes a source or y
 }) => {
   const searchRequests: string[] = [];
   page.on('request', (request) => {
-    if (request.url().includes('api.mangadex.org/manga')) searchRequests.push(request.url());
+    const url = mangaDexRequest(request);
+    if (url?.includes('api.mangadex.org/manga')) searchRequests.push(url);
   });
 
   await page.goto('/search');

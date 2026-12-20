@@ -144,7 +144,7 @@ export function resolveGatewayConfig(
 ): WebGatewayConfig | null {
   const url = env.GATEWAY_URL?.trim() ?? '';
   if (url.length === 0 || !HTTP_URL.test(url)) return null;
-  return { url: url.replace(/\/+$/, ''), getAccessToken };
+  return { url: url.replace(/\/+$/, ''), getAccessToken, preferGatewayApi: true };
 }
 
 /** The gateway this build was compiled with; null means web stays direct-only. */

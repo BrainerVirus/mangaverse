@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getDefaultProviderId, isImageFormatFailureCode, useCoverObjectUrl } from '@app/cache';
 import { Alert, AlertDescription, cn, StateFrame } from '@app/design-system';
 import { getMangaCoverUrl, type MangaId, type MangaIdentity, type ProviderId } from '@app/shared';
@@ -14,6 +15,47 @@ export interface CachedCoverImageProps {
   readonly userProvided?: boolean;
 }
 
+/** Cards this close to the viewport start fetching; further ones wait. */
+const COVER_VIEWPORT_ROOT_MARGIN = '200px';
+
+/**
+ * Gates the cover byte fetch on viewport visibility. `loading="lazy"` only
+ * defers painting, so without this a cold Discover rail fetches every offscreen
+ * cover on mount. Without IntersectionObserver (SSR/jsdom) the card stays eager.
+ */
+function useCoverInViewport(): {
+  readonly containerRef: (node: HTMLElement | null) => void;
+  readonly visible: boolean;
+} {
+  const [visible, reveal] = useReducer(
+    (_current: boolean, intersecting: boolean) => intersecting,
+    typeof IntersectionObserver === 'undefined',
+  );
+  const nodeRef = useRef<HTMLElement | null>(null);
+  const containerRef = useCallback((node: HTMLElement | null) => {
+    nodeRef.current = node;
+  }, []);
+
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: an IntersectionObserver gates the cover byte fetch until the card is near the viewport
+  useEffect(() => {
+    if (visible) return;
+    const node = nodeRef.current;
+    if (node === null || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        reveal(true);
+      },
+      { rootMargin: COVER_VIEWPORT_ROOT_MARGIN },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [visible]);
+
+  return { containerRef, visible };
+}
+
 export function CachedCoverImage({
   providerId,
   mangaId,
@@ -23,11 +65,13 @@ export function CachedCoverImage({
   userProvided = false,
 }: CachedCoverImageProps) {
   const { i18n } = useLingui();
+  const { containerRef, visible } = useCoverInViewport();
   const { src, failed, failure, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
     remoteUrl,
     userProvided,
+    enabled: visible,
   });
   const formatFailure =
     failure !== undefined && isImageFormatFailureCode(failure.code) ? failure : undefined;
@@ -43,6 +87,7 @@ export function CachedCoverImage({
     if (formatFailure !== undefined) {
       return (
         <figure
+          ref={containerRef}
           className={cn('flex items-center justify-center overflow-hidden', className)}
           aria-label={`${alt}: ${formatMessage}`}
           data-cover-failure={formatFailure.code}
@@ -55,11 +100,12 @@ export function CachedCoverImage({
         </figure>
       );
     }
-    return <div className={cn('bg-muted', className)} aria-hidden />;
+    return <div ref={containerRef} className={cn('bg-muted', className)} aria-hidden />;
   }
 
   return (
     <img
+      ref={containerRef}
       src={src}
       alt={alt}
       className={cn('bg-muted', className)}

@@ -120,6 +120,7 @@ test('Given an enabled provider, When Discover opens, Then capability sections r
   await expect(page.getByTestId('discover-section-recent')).toBeVisible();
   await expect(page.getByTestId('discover-section-top-rated')).toBeVisible();
   const popular = page.getByTestId('discover-section-popular');
+  await popular.scrollIntoViewIfNeeded();
   await expect(
     popular
       .locator('[data-manga-card]')
@@ -129,6 +130,7 @@ test('Given an enabled provider, When Discover opens, Then capability sections r
       .first(),
   ).toBeVisible();
   const image = popular.locator('img').first();
+  await image.scrollIntoViewIfNeeded();
   await expect
     .poll(async () => image.evaluate((img: HTMLImageElement) => img.naturalWidth > 0), {
       timeout: 20_000,

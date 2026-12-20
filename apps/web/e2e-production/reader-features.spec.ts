@@ -8,6 +8,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -77,7 +78,7 @@ test('marking previous chapters read persists the earlier chapter completion', a
   next.attributes.title = 'The next chapter';
   feed.data = [feed.data[0], next];
   feed.total = 2;
-  await page.route('**/manga/*/feed?*', (route) =>
+  await routeMangaDex(page, 'feed', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(feed) }),
   );
 

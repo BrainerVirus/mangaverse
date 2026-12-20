@@ -69,7 +69,15 @@ test("CORS comma-separated GATEWAY_ORIGIN allows each listed origin exactly", as
 });
 
 test("CORS unlisted origins and lookalikes get no allow-origin header", async () => {
-  const harness = await createHarness({ env: { GATEWAY_ORIGIN: `${PROD},${NIGHTLY}` } });
+  const harness = await createHarness({
+    env: {
+      GATEWAY_ORIGIN: `${PROD},${NIGHTLY}`,
+      USER_RPM: "1000",
+      USER_BURST: "100",
+      HOST_RPM: "1000",
+      HOST_BURST: "100",
+    },
+  });
   const lookalikes = [
     "https://evil.example",
     `${PROD}.evil.example`,

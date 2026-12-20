@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderContract, ProviderPage } from '@app/extensions-sdk';
 import type { PlatformAdapter } from '@app/platform';
 import {
@@ -19,7 +19,12 @@ import {
   upsertChapterWithPages,
 } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
-import { createPageLocatorRefreshSession, resolvePageObjectUrlOutcome } from '@app/cache/core';
+import {
+  configureByteFetchScheduler,
+  createPageLocatorRefreshSession,
+  resetByteFetchScheduler,
+  resolvePageObjectUrlOutcome,
+} from '@app/cache/core';
 
 import type * as ProviderRegistryModule from '../../lib/provider-registry.js';
 import type * as ExtensionsModule from '@app/extensions';
@@ -213,10 +218,16 @@ function request(pageIndex = 0, staleUrl = OLD_URL) {
 
 describe('refreshProviderChapterPageLocator', () => {
   beforeEach(() => {
+    resetByteFetchScheduler();
+    configureByteFetchScheduler({ minSpacingMs: 0 });
     controls.getPages.mockReset();
     controls.recordProviderFailure.mockClear();
     controls.markProviderReachable.mockClear();
     controls.installed = [installedEntry()];
+  });
+
+  afterEach(() => {
+    resetByteFetchScheduler();
   });
 
   it('Given a provider page with a referer, When the locator refresh re-resolves it, Then the refreshed referer is persisted and fetched', async () => {

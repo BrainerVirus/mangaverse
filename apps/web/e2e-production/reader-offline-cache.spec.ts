@@ -7,6 +7,7 @@ import {
   TINY_JPEG,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -64,7 +65,7 @@ test('Given a partially cached chapter, When reopened offline, Then the missing 
   // Leave the reader, then cut every provider host before returning offline.
   await page.goBack();
   await page.context().setOffline(true);
-  await page.route('**/api.mangadex.org/**', (route) => route.abort('failed'));
+  await routeMangaDex(page, 'all', (route) => route.abort('failed'));
   await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
 
   await page.goForward();

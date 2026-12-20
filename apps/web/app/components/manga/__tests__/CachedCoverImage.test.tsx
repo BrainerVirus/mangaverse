@@ -1,15 +1,60 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
-import { CoverCacheProvider } from '@app/cache';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  configureByteFetchScheduler,
+  CoverCacheProvider,
+  resetByteFetchScheduler,
+} from '@app/cache';
 import { ok } from '@app/shared';
 import { createImageCacheFixture, imageBytes } from '@/__tests__/fixtures/image-cache.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { activateLocale } from '@/i18n/runtime';
 import { CachedCoverImage } from '../CachedCoverImage.js';
 
+class MockIntersectionObserver {
+  static instances: MockIntersectionObserver[] = [];
+  readonly observe = vi.fn<(target: Element) => void>();
+  readonly unobserve = vi.fn<(target: Element) => void>();
+  readonly disconnect = vi.fn<() => void>();
+  readonly root = null;
+  readonly rootMargin: string;
+  readonly thresholds: readonly number[] = [0];
+
+  constructor(
+    readonly callback: IntersectionObserverCallback,
+    options: IntersectionObserverInit = {},
+  ) {
+    this.rootMargin = options.rootMargin ?? '0px';
+    MockIntersectionObserver.instances.push(this);
+  }
+
+  takeRecords(): IntersectionObserverEntry[] {
+    return [];
+  }
+}
+
+function installIntersectionObserver(): typeof MockIntersectionObserver {
+  MockIntersectionObserver.instances = [];
+  vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+  return MockIntersectionObserver;
+}
+
+async function flush(): Promise<void> {
+  await act(async () => {
+    for (let index = 0; index < 12; index += 1) await Promise.resolve();
+  });
+}
+
+beforeEach(() => {
+  resetByteFetchScheduler();
+  configureByteFetchScheduler({ minSpacingMs: 0 });
+});
+
 afterEach(async () => {
+  resetByteFetchScheduler();
+  vi.unstubAllGlobals();
   await activateLocale('en');
 });
 
@@ -142,6 +187,126 @@ describe('CachedCoverImage', () => {
       'Esta imagen usa un formato que este dispositivo no puede mostrar.',
     );
     expect(fallback?.textContent).not.toContain('This image uses a format');
+    act(() => root.unmount());
+  });
+
+  it('Given an offscreen card, When mounted, Then it keeps the placeholder and does not fetch until it intersects', async () => {
+    const observers = installIntersectionObserver();
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes, createObjectUrl } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(imageBytes());
+    createObjectUrl.mockResolvedValue(ok('blob:cover'));
+
+    await act(async () => {
+      root.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedCoverImage
+              providerId="p"
+              mangaId="m"
+              remoteUrl="https://uploads.mangadex.org/covers/offscreen.jpg"
+              alt="Manga"
+              className="w-16 h-24"
+            />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+      await Promise.resolve();
+    });
+
+    const observer = observers.instances[0];
+    expect(observer).toBeDefined();
+    expect(observer?.rootMargin).toMatch(/200px/);
+    expect(fetchBytes).not.toHaveBeenCalled();
+    expect(container.querySelector('img')).toBeNull();
+    const placeholder = container.firstElementChild;
+    expect(placeholder?.tagName).toBe('DIV');
+    expect(placeholder?.getAttribute('aria-hidden')).toBe('true');
+    expect(placeholder?.className).toContain('w-16');
+
+    // An explicit non-intersecting report still keeps the fetch gated.
+    await act(async () => {
+      observer?.callback(
+        [{ isIntersecting: false } as IntersectionObserverEntry],
+        observer as unknown as IntersectionObserver,
+      );
+    });
+    expect(fetchBytes).not.toHaveBeenCalled();
+
+    await act(async () => {
+      observer?.callback(
+        [{ isIntersecting: true } as IntersectionObserverEntry],
+        observer as unknown as IntersectionObserver,
+      );
+    });
+    await flush();
+
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
+    expect(observer?.disconnect).toHaveBeenCalled();
+    const image = container.querySelector('img');
+    expect(image?.getAttribute('src')).toBe('blob:cover');
+    expect(image?.getAttribute('loading')).toBe('lazy');
+    act(() => root.unmount());
+  });
+
+  it('Given an offscreen card that unmounts before intersecting, Then the observer disconnects and nothing is fetched', async () => {
+    const observers = installIntersectionObserver();
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes } = await createImageCacheFixture();
+
+    await act(async () => {
+      root.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedCoverImage
+              providerId="p"
+              mangaId="m"
+              remoteUrl="https://uploads.mangadex.org/covers/never-seen.jpg"
+              alt="Manga"
+            />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+      await Promise.resolve();
+    });
+
+    const observer = observers.instances[0];
+    expect(observer?.observe).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      root.unmount();
+    });
+    expect(observer?.disconnect).toHaveBeenCalled();
+    expect(fetchBytes).not.toHaveBeenCalled();
+  });
+
+  it('Given IntersectionObserver is unavailable, When mounted, Then the cover still loads eagerly', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes, createObjectUrl } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(imageBytes());
+    createObjectUrl.mockResolvedValue(ok('blob:eager'));
+
+    await act(async () => {
+      root.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedCoverImage
+              providerId="p"
+              mangaId="m"
+              remoteUrl="https://uploads.mangadex.org/covers/eager.jpg"
+              alt="Manga"
+            />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+    });
+    await flush();
+
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:eager');
     act(() => root.unmount());
   });
 });

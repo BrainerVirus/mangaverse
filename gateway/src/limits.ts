@@ -4,8 +4,16 @@
  * The state machine lives here; `QuotaDurableObject` in `quota-do.ts` owns one
  * instance for the whole deployment and serializes every mutation. That is the
  * cross-isolate mechanism: per-user minute/daily buckets, per-site minute
- * buckets, endpoint parks and the shared daily budget are all decided in one
- * named Durable Object rather than per isolate.
+ * buckets, per-account host share, in-flight host leases, endpoint/provider
+ * parks and the shared daily budget are all decided in one named Durable
+ * Object rather than per isolate.
+ *
+ * Buckets use a steady refill rate (`rpm / 60 s`) with a small, separate burst
+ * capacity (`USER_BURST` / `HOST_BURST`, defaults 6 / 4). A fresh bucket starts
+ * at the burst capacity, never at the full per-minute rate, so a cold bucket
+ * cannot fire a destructive burst at MangaDex. A single account also draws from
+ * a per-host share bucket (`HOST_USER_SHARE_PERCENT`, default 50) so one heavy
+ * account cannot drain the shared host allowance while others need it.
  *
  * KV remains for emergency deny/configuration only, never for strict atomic
  * budgets. A gateway with no bound quota object, or one whose object fails,
@@ -14,10 +22,20 @@
  */
 
 export interface LimitConfig {
-  /** Requests per minute one account may make. */
+  /** Steady requests per minute one account may make. */
   readonly userRpm: number;
-  /** Requests per minute one upstream host receives through the gateway. */
+  /** Small burst capacity for a fresh/refilled account bucket. */
+  readonly userBurst: number;
+  /** Steady requests per minute one upstream host receives through the gateway. */
   readonly hostRpm: number;
+  /** Small burst capacity for a fresh/refilled host bucket. */
+  readonly hostBurst: number;
+  /** Percentage (1-100) of hostRpm one account may consume from a host bucket. */
+  readonly hostUserSharePercent: number;
+  /** Concurrent upstream requests allowed in flight per host. */
+  readonly hostConcurrency: number;
+  /** In-flight lease lifetime; a crashed request's lease expires at this bound. */
+  readonly hostConcurrencyLeaseMs: number;
   /** Requests one account may make per UTC day. */
   readonly userDaily: number;
   /** Requests per UTC day before the gateway stops fetching. */
@@ -31,7 +49,12 @@ export interface LimitConfig {
 
 export const DEFAULT_LIMITS: LimitConfig = {
   userRpm: 60,
+  userBurst: 6,
   hostRpm: 120,
+  hostBurst: 4,
+  hostUserSharePercent: 50,
+  hostConcurrency: 4,
+  hostConcurrencyLeaseMs: 15_000,
   userDaily: 10_000,
   dailyBudget: 100_000,
   dailyReserve: 5_000,
@@ -47,14 +70,39 @@ export interface UserDayState {
   count: number;
 }
 
+export interface ProviderPark {
+  /** Epoch milliseconds until which the provider is parked. */
+  until: number;
+  /** Reviewed host patterns (`example.com` or `*.example.com`) covered by the park. */
+  domains: string[];
+}
+
+export interface QuotaCounters {
+  /** Refusal counts by source (`gateway_quota` / `upstream_mangadex`) then scope. */
+  refusals: Record<string, Record<string, number>>;
+  /** Upstream 429 responses observed per UTC day. */
+  upstream429: number;
+  /** Upstream park actions recorded per UTC day. */
+  parks: number;
+  /** Upstream 429 count by host name (bounded by the reviewed policy hosts). */
+  upstream429ByHost: Record<string, number>;
+}
+
 /** One Durable Object's complete persisted quota state. Plain JSON. */
 export interface QuotaState {
   day: string;
   used: number;
   userBuckets: Record<string, BucketState>;
   hostBuckets: Record<string, BucketState>;
+  /** Per-host per-account share buckets, keyed `host\u0000userId`. */
+  hostUserBuckets: Record<string, BucketState>;
   userDays: Record<string, UserDayState>;
   parked: Record<string, number>;
+  parkedProviders: Record<string, ProviderPark>;
+  /** Per-host in-flight leases: host -> leaseId -> expiry epoch ms. */
+  hostInFlight: Record<string, Record<string, number>>;
+  leaseSeq: number;
+  counters: QuotaCounters;
 }
 
 export interface InvocationDecision {
@@ -74,9 +122,45 @@ export type QuotaRefusal =
       readonly retryAfterMs: number;
     };
 
+export type HostConsumeResult = { readonly ok: true; readonly leaseId: string } | QuotaRefusal;
+
+export interface HostConsumeInput {
+  readonly host: string;
+  readonly endpoint: string;
+  readonly userId: string;
+  readonly providerId?: string;
+  readonly now: number;
+}
+
+export interface ParkHorizon {
+  readonly kind: 'endpoint' | 'provider';
+  readonly key: string;
+  readonly retryAfterMs: number;
+  readonly domains?: readonly string[];
+}
+
 export interface QuotaStatus {
   readonly budgetRemaining: number;
   readonly effectiveBudget: number;
+  readonly limits: {
+    readonly userRpm: number;
+    readonly userBurst: number;
+    readonly hostRpm: number;
+    readonly hostBurst: number;
+    readonly hostUserSharePercent: number;
+    readonly hostConcurrency: number;
+    readonly hostConcurrencyLeaseMs: number;
+    readonly userDaily: number;
+    readonly dailyBudget: number;
+    readonly dailyReserve: number;
+  };
+  readonly refusals: Record<string, Record<string, number>>;
+  readonly upstream: {
+    readonly rateLimited429: number;
+    readonly parks: number;
+    readonly byHost: Record<string, number>;
+    readonly parkHorizons: readonly ParkHorizon[];
+  };
 }
 
 function utcDayKey(now: number): string {
@@ -92,14 +176,28 @@ function msUntilUtcMidnight(now: number): number {
   return Math.max(1, Math.ceil((nextDay - now) / 1000) * 1000);
 }
 
+export function createCounters(): QuotaCounters {
+  return {
+    refusals: {},
+    upstream429: 0,
+    parks: 0,
+    upstream429ByHost: {},
+  };
+}
+
 export function createQuotaState(now = Date.now()): QuotaState {
   return {
     day: utcDayKey(now),
     used: 0,
     userBuckets: {},
     hostBuckets: {},
+    hostUserBuckets: {},
     userDays: {},
     parked: {},
+    parkedProviders: {},
+    hostInFlight: {},
+    leaseSeq: 0,
+    counters: createCounters(),
   };
 }
 
@@ -121,8 +219,18 @@ export function normalizeQuotaState(value: unknown, now = Date.now()): QuotaStat
     used,
     userBuckets: bucketRecord(record['userBuckets']),
     hostBuckets: bucketRecord(record['hostBuckets']),
+    hostUserBuckets: bucketRecord(record['hostUserBuckets']),
     userDays: userDayRecord(record['userDays']),
     parked: parkedRecord(record['parked']),
+    parkedProviders: providerParkRecord(record['parkedProviders']),
+    hostInFlight: hostInFlightRecord(record['hostInFlight']),
+    leaseSeq:
+      typeof record['leaseSeq'] === 'number' &&
+      Number.isSafeInteger(record['leaseSeq']) &&
+      record['leaseSeq'] >= 0
+        ? record['leaseSeq']
+        : 0,
+    counters: countersRecord(record['counters']),
   };
 }
 
@@ -165,6 +273,76 @@ function parkedRecord(value: unknown): Record<string, number> {
   return out;
 }
 
+function providerParkRecord(value: unknown): Record<string, ProviderPark> {
+  const out: Record<string, ProviderPark> = {};
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return out;
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const until = record['until'];
+    const domains = record['domains'];
+    if (typeof until !== 'number' || !Number.isFinite(until)) continue;
+    if (!Array.isArray(domains)) continue;
+    const cleanDomains = domains.filter(
+      (domain): domain is string => typeof domain === 'string' && domain.length > 0,
+    );
+    out[key] = { until, domains: cleanDomains };
+  }
+  return out;
+}
+
+function hostInFlightRecord(value: unknown): Record<string, Record<string, number>> {
+  const out: Record<string, Record<string, number>> = {};
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return out;
+  for (const [host, entry] of Object.entries(value)) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+    const leases: Record<string, number> = {};
+    for (const [leaseId, expiresAt] of Object.entries(entry as Record<string, unknown>)) {
+      if (typeof expiresAt === 'number' && Number.isFinite(expiresAt) && expiresAt > 0) {
+        leases[leaseId] = expiresAt;
+      }
+    }
+    if (Object.keys(leases).length > 0) out[host] = leases;
+  }
+  return out;
+}
+
+function countersRecord(value: unknown): QuotaCounters {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return createCounters();
+  const record = value as Record<string, unknown>;
+  const refusals: Record<string, Record<string, number>> = {};
+  const rawRefusals = record['refusals'];
+  if (typeof rawRefusals === 'object' && rawRefusals !== null && !Array.isArray(rawRefusals)) {
+    for (const [source, scopes] of Object.entries(rawRefusals as Record<string, unknown>)) {
+      if (typeof scopes !== 'object' || scopes === null || Array.isArray(scopes)) continue;
+      const clean: Record<string, number> = {};
+      for (const [scope, count] of Object.entries(scopes as Record<string, unknown>)) {
+        if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
+          clean[scope] = count;
+        }
+      }
+      if (Object.keys(clean).length > 0) refusals[source] = clean;
+    }
+  }
+  const byHost: Record<string, number> = {};
+  const rawByHost = record['upstream429ByHost'];
+  if (typeof rawByHost === 'object' && rawByHost !== null && !Array.isArray(rawByHost)) {
+    for (const [host, count] of Object.entries(rawByHost as Record<string, unknown>)) {
+      if (typeof count === 'number' && Number.isSafeInteger(count) && count >= 0) {
+        byHost[host] = count;
+      }
+    }
+  }
+  const readCount = (raw: unknown): number =>
+    typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0 ? raw : 0;
+  return {
+    refusals,
+    upstream429: readCount(record['upstream429']),
+    parks: readCount(record['parks']),
+    upstream429ByHost: byHost,
+  };
+}
+
 function advanceDay(state: QuotaState, now: number): void {
   const today = utcDayKey(now);
   if (state.day === today) return;
@@ -172,6 +350,8 @@ function advanceDay(state: QuotaState, now: number): void {
   state.used = 0;
   state.userDays = {};
   state.parked = {};
+  state.parkedProviders = {};
+  state.counters = createCounters();
 }
 
 export function quotaEffectiveBudget(config: LimitConfig): number {
@@ -181,9 +361,46 @@ export function quotaEffectiveBudget(config: LimitConfig): number {
 export function quotaStatus(state: QuotaState, config: LimitConfig, now: number): QuotaStatus {
   advanceDay(state, now);
   const effectiveBudget = quotaEffectiveBudget(config);
+  const parkHorizons: ParkHorizon[] = [];
+  for (const [key, until] of Object.entries(state.parked)) {
+    if (until > now) parkHorizons.push({ kind: 'endpoint', key, retryAfterMs: until - now });
+    else delete state.parked[key];
+  }
+  for (const [providerId, park] of Object.entries(state.parkedProviders)) {
+    if (park.until > now) {
+      parkHorizons.push({
+        kind: 'provider',
+        key: providerId,
+        retryAfterMs: park.until - now,
+        domains: park.domains,
+      });
+    } else {
+      delete state.parkedProviders[providerId];
+    }
+  }
+  parkHorizons.sort((left, right) => right.retryAfterMs - left.retryAfterMs);
   return {
     effectiveBudget,
     budgetRemaining: Math.max(0, effectiveBudget - state.used),
+    limits: {
+      userRpm: config.userRpm,
+      userBurst: config.userBurst,
+      hostRpm: config.hostRpm,
+      hostBurst: config.hostBurst,
+      hostUserSharePercent: config.hostUserSharePercent,
+      hostConcurrency: config.hostConcurrency,
+      hostConcurrencyLeaseMs: config.hostConcurrencyLeaseMs,
+      userDaily: config.userDaily,
+      dailyBudget: config.dailyBudget,
+      dailyReserve: config.dailyReserve,
+    },
+    refusals: state.counters.refusals,
+    upstream: {
+      rateLimited429: state.counters.upstream429,
+      parks: state.counters.parks,
+      byHost: state.counters.upstream429ByHost,
+      parkHorizons,
+    },
   };
 }
 
@@ -208,25 +425,54 @@ export function quotaCountInvocation(
   };
 }
 
+interface BucketPreview {
+  readonly ok: boolean;
+  readonly retryAfterMs: number;
+  readonly next: BucketState;
+}
+
+/**
+ * Steady refill (`rpm / 60 s`) with a separate small burst capacity. A fresh
+ * bucket starts at `min(burst, rpm)` so it can never spend a full per-minute
+ * allowance as an instantaneous burst.
+ */
+function previewToken(
+  buckets: Record<string, BucketState>,
+  key: string,
+  rpm: number,
+  burst: number,
+  now: number,
+): BucketPreview {
+  const capacity = Math.max(1, Math.min(Math.max(1, burst), Math.max(1, rpm)));
+  const refillPerMs = Math.max(1, rpm) / 60_000;
+  const existing = buckets[key];
+  const bucket = existing ?? { tokens: capacity, updatedAt: now };
+  const elapsed = Math.max(0, now - bucket.updatedAt);
+  const tokens = Math.min(capacity, bucket.tokens + elapsed * refillPerMs);
+  if (tokens >= 1) {
+    return { ok: true, retryAfterMs: 0, next: { tokens: tokens - 1, updatedAt: now } };
+  }
+  return {
+    ok: false,
+    retryAfterMs: Math.max(1, Math.ceil((1 - tokens) / refillPerMs)),
+    next: { tokens, updatedAt: now },
+  };
+}
+
 function takeToken(
   buckets: Record<string, BucketState>,
   key: string,
   rpm: number,
+  burst: number,
   now: number,
 ): { readonly ok: true } | { readonly ok: false; readonly retryAfterMs: number } {
-  const capacity = Math.max(1, rpm);
-  const refillPerMs = capacity / 60_000;
-  const bucket = buckets[key] ?? { tokens: capacity, updatedAt: now };
-  const elapsed = Math.max(0, now - bucket.updatedAt);
-  bucket.tokens = Math.min(capacity, bucket.tokens + elapsed * refillPerMs);
-  bucket.updatedAt = now;
-  if (bucket.tokens >= 1) {
-    bucket.tokens -= 1;
-    buckets[key] = bucket;
+  const preview = previewToken(buckets, key, rpm, burst, now);
+  if (preview.ok) {
+    buckets[key] = preview.next;
     return { ok: true };
   }
-  buckets[key] = bucket;
-  return { ok: false, retryAfterMs: Math.ceil((1 - bucket.tokens) / refillPerMs) };
+  buckets[key] = preview.next;
+  return { ok: false, retryAfterMs: preview.retryAfterMs };
 }
 
 function pruneBuckets(buckets: Record<string, BucketState>, now: number): void {
@@ -237,6 +483,23 @@ function pruneBuckets(buckets: Record<string, BucketState>, now: number): void {
     const bucket = buckets[key];
     if (bucket !== undefined && now - bucket.updatedAt > 3_600_000) delete buckets[key];
   }
+}
+
+function recordRefusal(state: QuotaState, source: string, scope: string): void {
+  const bySource = state.counters.refusals[source] ?? {};
+  bySource[scope] = (bySource[scope] ?? 0) + 1;
+  state.counters.refusals[source] = bySource;
+}
+
+/** Exposed for the budget refusal path (budget is decided outside a bucket). */
+export function quotaRecordRefusal(
+  state: QuotaState,
+  source: string,
+  scope: string,
+  now: number,
+): void {
+  advanceDay(state, now);
+  recordRefusal(state, source, scope);
 }
 
 /**
@@ -251,9 +514,10 @@ export function quotaConsumeUser(
   now: number,
 ): { readonly ok: true } | QuotaRefusal {
   advanceDay(state, now);
-  const minute = takeToken(state.userBuckets, userId, config.userRpm, now);
+  const minute = takeToken(state.userBuckets, userId, config.userRpm, config.userBurst, now);
   pruneBuckets(state.userBuckets, now);
   if (!minute.ok) {
+    recordRefusal(state, 'gateway_quota', 'user_rate');
     return { ok: false, kind: 'user_rate', retryAfterMs: minute.retryAfterMs };
   }
   const existing = state.userDays[userId];
@@ -262,36 +526,158 @@ export function quotaConsumeUser(
     return { ok: true };
   }
   if (existing.count >= config.userDaily) {
+    recordRefusal(state, 'gateway_quota', 'user_daily');
     return { ok: false, kind: 'user_daily', retryAfterMs: msUntilUtcMidnight(now) };
   }
   existing.count += 1;
   return { ok: true };
 }
 
-/** One upstream host's minute bucket, gated by any active endpoint park. */
-export function quotaConsumeHost(
+/** Matches an exact host or a `*.domain` wildcard (subdomains only). */
+export function domainMatchesHost(pattern: string, host: string): boolean {
+  const normalizedPattern = pattern.trim().toLowerCase();
+  const normalizedHost = host.trim().toLowerCase();
+  if (normalizedPattern.startsWith('*.')) {
+    const suffix = normalizedPattern.slice(1);
+    return normalizedHost.length > suffix.length && normalizedHost.endsWith(suffix);
+  }
+  return normalizedHost === normalizedPattern;
+}
+
+/** Deterministic bounded resume jitter (0-50 ms), never shortening a park. */
+function parkJitterMs(key: string): number {
+  let hash = 0;
+  for (let index = 0; index < key.length; index += 1) {
+    hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
+  }
+  return hash % 51;
+}
+
+function parkRefusalMs(
   state: QuotaState,
-  config: LimitConfig,
+  providerId: string | undefined,
+  host: string,
+  endpoint: string,
+  now: number,
+): number | undefined {
+  for (const key of [endpoint, host]) {
+    const until = state.parked[key];
+    if (until === undefined) continue;
+    if (until > now) return until - now;
+    delete state.parked[key];
+  }
+  if (providerId !== undefined) {
+    const providerPark = state.parkedProviders[providerId];
+    if (providerPark !== undefined) {
+      if (providerPark.until <= now) {
+        delete state.parkedProviders[providerId];
+      } else if (providerPark.domains.some((pattern) => domainMatchesHost(pattern, host))) {
+        return providerPark.until - now;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Checks parks without spending a bucket token or concurrency lease. Used before
+ * serving a cached metadata response so a parked provider still refuses 429.
+ */
+export function quotaCheckPark(
+  state: QuotaState,
+  providerId: string | undefined,
   host: string,
   endpoint: string,
   now: number,
 ): { readonly ok: true } | QuotaRefusal {
   advanceDay(state, now);
-  const parkedUntil = state.parked[endpoint];
-  if (parkedUntil !== undefined) {
-    if (parkedUntil > now) {
-      return { ok: false, kind: 'endpoint_parked', retryAfterMs: parkedUntil - now };
-    }
-    delete state.parked[endpoint];
-  }
-  const bucket = takeToken(state.hostBuckets, host, config.hostRpm, now);
-  pruneBuckets(state.hostBuckets, now);
-  return bucket.ok
-    ? { ok: true }
-    : { ok: false, kind: 'host_rate', retryAfterMs: bucket.retryAfterMs };
+  const parkedFor = parkRefusalMs(state, providerId, host, endpoint, now);
+  if (parkedFor === undefined) return { ok: true };
+  recordRefusal(state, 'upstream_mangadex', 'endpoint_parked');
+  return { ok: false, kind: 'endpoint_parked', retryAfterMs: parkedFor };
 }
 
-/** Parks one endpoint class after an upstream 429. */
+/**
+ * One upstream host's minute bucket with a per-account share, gated by any
+ * active endpoint/provider park and a bounded in-flight concurrency lease. The
+ * token/share commit and lease registration happen in one serialized turn.
+ */
+export function quotaConsumeHost(
+  state: QuotaState,
+  config: LimitConfig,
+  input: HostConsumeInput,
+): HostConsumeResult {
+  const { host, endpoint, userId, providerId, now } = input;
+  advanceDay(state, now);
+
+  const parkedFor = parkRefusalMs(state, providerId, host, endpoint, now);
+  if (parkedFor !== undefined) {
+    recordRefusal(state, 'upstream_mangadex', 'endpoint_parked');
+    return { ok: false, kind: 'endpoint_parked', retryAfterMs: parkedFor };
+  }
+
+  const leases = state.hostInFlight[host] ?? {};
+  for (const [leaseId, expiresAt] of Object.entries(leases)) {
+    if (expiresAt <= now) delete leases[leaseId];
+  }
+  const activeLeases = Object.entries(leases);
+  if (activeLeases.length >= config.hostConcurrency) {
+    const earliest = Math.min(...activeLeases.map(([, expiresAt]) => expiresAt));
+    recordRefusal(state, 'gateway_quota', 'host_rate');
+    return {
+      ok: false,
+      kind: 'host_rate',
+      retryAfterMs: Math.max(100, Math.min(1_000, earliest - now)),
+    };
+  }
+
+  const shareRpm = Math.max(
+    1,
+    Math.floor((Math.max(1, config.hostRpm) * config.hostUserSharePercent) / 100),
+  );
+  const shareBurst = Math.max(1, Math.min(config.hostBurst, shareRpm));
+  const shareKey = `${host}\u0000${userId}`;
+  const sharePreview = previewToken(state.hostUserBuckets, shareKey, shareRpm, shareBurst, now);
+  if (!sharePreview.ok) {
+    recordRefusal(state, 'gateway_quota', 'host_rate');
+    state.hostUserBuckets[shareKey] = sharePreview.next;
+    return { ok: false, kind: 'host_rate', retryAfterMs: sharePreview.retryAfterMs };
+  }
+
+  const hostPreview = previewToken(state.hostBuckets, host, config.hostRpm, config.hostBurst, now);
+  if (!hostPreview.ok) {
+    recordRefusal(state, 'gateway_quota', 'host_rate');
+    state.hostBuckets[host] = hostPreview.next;
+    return { ok: false, kind: 'host_rate', retryAfterMs: hostPreview.retryAfterMs };
+  }
+
+  state.hostUserBuckets[shareKey] = sharePreview.next;
+  state.hostBuckets[host] = hostPreview.next;
+  pruneBuckets(state.hostUserBuckets, now);
+  pruneBuckets(state.hostBuckets, now);
+
+  state.leaseSeq += 1;
+  const leaseId = `lease-${state.leaseSeq}`;
+  leases[leaseId] = now + Math.max(1_000, config.hostConcurrencyLeaseMs);
+  state.hostInFlight[host] = leases;
+  return { ok: true, leaseId };
+}
+
+/** Releases one in-flight lease; safe if called twice or after expiry. */
+export function quotaReleaseHost(
+  state: QuotaState,
+  host: string,
+  leaseId: string,
+  now: number,
+): void {
+  advanceDay(state, now);
+  const leases = state.hostInFlight[host];
+  if (leases === undefined) return;
+  delete leases[leaseId];
+  if (Object.keys(leases).length === 0) delete state.hostInFlight[host];
+}
+
+/** Parks one endpoint class after an upstream 429 (kept for compatibility). */
 export function quotaParkEndpoint(
   state: QuotaState,
   endpoint: string,
@@ -299,7 +685,8 @@ export function quotaParkEndpoint(
   now: number,
 ): void {
   advanceDay(state, now);
-  const until = now + Math.max(0, retryAfterMs);
+  const jitter = parkJitterMs(endpoint);
+  const until = now + Math.max(0, retryAfterMs) + jitter;
   const existing = state.parked[endpoint] ?? 0;
   if (until > existing) state.parked[endpoint] = until;
   if (Object.keys(state.parked).length > 5_000) {
@@ -309,9 +696,66 @@ export function quotaParkEndpoint(
   }
 }
 
+export interface ProviderParkInput {
+  readonly providerId: string;
+  readonly domains: readonly string[];
+  readonly host: string;
+  readonly endpoint: string;
+  readonly retryAfterMs: number;
+  readonly now: number;
+}
+
 /**
- * The smallest unit an upstream 429 parks. Matches the host plus the first path
- * segment, so an at-home limit does not stop `/manga` or `/chapter`.
+ * Parks a provider across all of its reviewed host patterns after an upstream
+ * 429 (MangaDex applies 429 to every `*.mangadex.org` and escalation can ban
+ * the gateway IP). Also parks the endpoint and host keys for compatibility and
+ * increments the upstream 429 / park counters for `/health`.
+ */
+export function quotaParkProvider(
+  state: QuotaState,
+  config: LimitConfig,
+  input: ProviderParkInput,
+): void {
+  const { providerId, domains, host, endpoint, retryAfterMs, now } = input;
+  void config;
+  advanceDay(state, now);
+  const jitter = parkJitterMs(`${providerId}|${host}|${endpoint}`);
+  const until = now + Math.max(0, retryAfterMs) + jitter;
+  quotaParkEndpoint(state, endpoint, retryAfterMs, now);
+  const existingEndpoint = state.parked[endpoint] ?? 0;
+  if (until > existingEndpoint) state.parked[endpoint] = until;
+  const existingHost = state.parked[host] ?? 0;
+  if (until > existingHost) state.parked[host] = until;
+
+  const cleanedDomains = new Set<string>();
+  for (const domain of domains) {
+    if (typeof domain === 'string' && domain.trim().length > 0) {
+      cleanedDomains.add(domain.trim().toLowerCase());
+    }
+  }
+  if (host.trim().length > 0) cleanedDomains.add(host.trim().toLowerCase());
+  const existingProvider = state.parkedProviders[providerId];
+  const mergedDomains = new Set(existingProvider?.domains ?? []);
+  for (const domain of cleanedDomains) mergedDomains.add(domain);
+  state.parkedProviders[providerId] = {
+    until: Math.max(existingProvider?.until ?? 0, until),
+    domains: [...mergedDomains],
+  };
+
+  state.counters.upstream429 += 1;
+  state.counters.parks += 1;
+  const byHost = state.counters.upstream429ByHost;
+  byHost[host] = (byHost[host] ?? 0) + 1;
+  if (Object.keys(state.parked).length > 5_000) {
+    for (const [key, value] of Object.entries(state.parked)) {
+      if (value <= now) delete state.parked[key];
+    }
+  }
+}
+
+/**
+ * The smallest unit an upstream 429 used to park: host plus the first path
+ * segment. Kept for diagnostics/fixtures; new parks are provider-wide.
  */
 export function endpointClass(host: string, pathname: string): string {
   const segment = pathname

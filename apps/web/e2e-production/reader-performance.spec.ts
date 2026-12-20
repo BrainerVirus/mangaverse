@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { fixturesDir, MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
 import { pagePng } from './raster-page.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 /** A realistic page bitmap: the fixture's pages are served as this 800x1200 raster. */
 const PAGE = pagePng(800, 1200);
@@ -137,7 +138,7 @@ test('Given an uncached chapter, When it opens, Then progress shows and the open
       body: PAGE,
     });
   });
-  await page.route('**/api.mangadex.org/at-home/**', async (route) => {
+  await routeMangaDex(page, 'pages', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'application/json',

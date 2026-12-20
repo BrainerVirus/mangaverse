@@ -31,15 +31,18 @@ import { createKillSwitch, type KillSwitchEnv, type KillSwitchState } from './ki
 import {
   endpointClass,
   parseRetryAfter,
+  readNonNegativeInt,
   readPositiveInt,
+  type HostConsumeResult,
   type InvocationDecision,
   type QuotaRefusal,
 } from './limits.ts';
+import { createMetadataCache, metadataCacheKey, type BufferedResponse } from './metadata-cache.ts';
 import { contentTypeAllowed, matchRedirect, type CompiledOperationPlan } from './plan.ts';
 import { createPolicyRegistry, type CompiledPolicyEntry } from './policy-artifact.ts';
 import { gatewaySignedDescriptor } from './signatures.ts';
 import { isBlockedNetworkHost, parseTargetUrl } from './policy.ts';
-import type { QuotaEnv } from './quota-do.ts';
+import { quotaConfigFromEnv, type QuotaEnv } from './quota-do.ts';
 
 /** A real client identity: MangaDex rejects a generic one and forbids `Via`. */
 const USER_AGENT = 'MangaVerse/0.0.1 (+https://github.com/BrainerVirus/mangaverse)';
@@ -50,6 +53,9 @@ const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 /** An upstream 429 without `Retry-After` parks its host for this long. */
 const DEFAULT_UPSTREAM_PARK_MS = 60_000;
 const DEFAULT_QUOTA_TIMEOUT_MS = 5_000;
+const DEFAULT_METADATA_CACHE_TTL_MS = 45_000;
+/** W6 metadata cache covers reviewed JSON metadata GETs only; never pages/images. */
+const METADATA_CACHE_OPERATIONS: ReadonlySet<string> = new Set(['search', 'detail', 'chapters']);
 const PROVIDER_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 const OPERATION_PATTERN = /^[a-z][A-Za-z0-9-]*$/;
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
@@ -74,6 +80,8 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
   /** Optional owner public-key trust-root JSON (never private keys). */
   readonly GATEWAY_TRUST_ROOT?: string;
   readonly QUOTA_TIMEOUT_MS?: string;
+  /** W6 metadata cache TTL in ms (default 45 s; 0 disables cache and single-flight). */
+  readonly METADATA_CACHE_TTL_MS?: string;
   /** Durable Object namespace binding for strongly coordinated quotas. */
   readonly GATEWAY_QUOTA?: QuotaNamespaceLike;
 }
@@ -105,12 +113,38 @@ class LimiterUnavailableError extends Error {
   }
 }
 
+interface QuotaStatusSnapshot {
+  readonly budgetRemaining: number;
+  readonly effectiveBudget: number;
+  readonly limits?: Record<string, unknown>;
+  readonly refusals?: Record<string, unknown>;
+  readonly upstream?: Record<string, unknown>;
+}
+
 interface QuotaClient {
   countInvocation(): Promise<InvocationDecision>;
   consumeUser(userId: string): Promise<{ readonly ok: true } | QuotaRefusal>;
-  consumeHost(host: string, endpoint: string): Promise<{ readonly ok: true } | QuotaRefusal>;
-  parkEndpoint(endpoint: string, retryAfterMs: number): Promise<void>;
-  status(): Promise<{ readonly budgetRemaining: number; readonly effectiveBudget: number }>;
+  consumeHost(
+    host: string,
+    endpoint: string,
+    userId: string,
+    providerId: string,
+  ): Promise<HostConsumeResult>;
+  releaseHost(host: string, leaseId: string): Promise<void>;
+  checkPark(
+    providerId: string,
+    host: string,
+    endpoint: string,
+  ): Promise<{ readonly ok: true } | QuotaRefusal>;
+  parkProvider(
+    providerId: string,
+    domains: readonly string[],
+    host: string,
+    endpoint: string,
+    retryAfterMs: number,
+  ): Promise<void>;
+  recordRefusal(source: string, scope: string): Promise<void>;
+  status(): Promise<QuotaStatusSnapshot>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -192,9 +226,11 @@ function createQuotaClient(ctx: {
       }
       throw new LimiterUnavailableError('quota_user_shape');
     },
-    async consumeHost(host, endpoint) {
-      const body = await call({ action: 'host', host, endpoint });
-      if (body['ok'] === true) return { ok: true };
+    async consumeHost(host, endpoint, userId, providerId) {
+      const body = await call({ action: 'host', host, endpoint, userId, providerId });
+      if (body['ok'] === true && typeof body['leaseId'] === 'string') {
+        return { ok: true, leaseId: body['leaseId'] };
+      }
       if (
         body['ok'] === false &&
         (body['kind'] === 'host_rate' || body['kind'] === 'endpoint_parked') &&
@@ -208,9 +244,36 @@ function createQuotaClient(ctx: {
       }
       throw new LimiterUnavailableError('quota_host_shape');
     },
-    async parkEndpoint(endpoint, retryAfterMs) {
-      const body = await call({ action: 'park', endpoint, retryAfterMs });
+    async releaseHost(host, leaseId) {
+      const body = await call({ action: 'release', host, leaseId });
+      if (body['ok'] !== true) throw new LimiterUnavailableError('quota_release_shape');
+    },
+    async checkPark(providerId, host, endpoint) {
+      const body = await call({ action: 'park_check', providerId, host, endpoint });
+      if (body['ok'] === true) return { ok: true };
+      if (
+        body['ok'] === false &&
+        body['kind'] === 'endpoint_parked' &&
+        typeof body['retryAfterMs'] === 'number'
+      ) {
+        return { ok: false, kind: 'endpoint_parked', retryAfterMs: body['retryAfterMs'] };
+      }
+      throw new LimiterUnavailableError('quota_park_check_shape');
+    },
+    async parkProvider(providerId, domains, host, endpoint, retryAfterMs) {
+      const body = await call({
+        action: 'park',
+        providerId,
+        domains,
+        host,
+        endpoint,
+        retryAfterMs,
+      });
       if (body['ok'] !== true) throw new LimiterUnavailableError('quota_park_shape');
+    },
+    async recordRefusal(source, scope) {
+      const body = await call({ action: 'record_refusal', source, scope });
+      if (body['ok'] !== true) throw new LimiterUnavailableError('quota_refusal_shape');
     },
     async status() {
       const body = await call({ action: 'status' });
@@ -224,6 +287,9 @@ function createQuotaClient(ctx: {
       return {
         budgetRemaining: body['budgetRemaining'],
         effectiveBudget: body['effectiveBudget'],
+        ...(isRecord(body['limits']) ? { limits: body['limits'] } : {}),
+        ...(isRecord(body['refusals']) ? { refusals: body['refusals'] } : {}),
+        ...(isRecord(body['upstream']) ? { upstream: body['upstream'] } : {}),
       };
     },
   };
@@ -314,15 +380,19 @@ function rateLimitedResponse(
   body: Record<string, unknown>,
   retryAfterMs: number,
 ): Response {
-  return new Response(JSON.stringify({ ...body, retryAfterMs }), {
-    status: 429,
-    headers: {
-      ...cors,
-      'content-type': 'application/json; charset=utf-8',
-      'retry-after': retryAfterSeconds(retryAfterMs),
-      'cache-control': 'no-store',
+  const seconds = retryAfterSeconds(retryAfterMs);
+  return new Response(
+    JSON.stringify({ ...body, retryAfterMs, retryAfterSeconds: Number(seconds) }),
+    {
+      status: 429,
+      headers: {
+        ...cors,
+        'content-type': 'application/json; charset=utf-8',
+        'retry-after': seconds,
+        'cache-control': 'no-store',
+      },
     },
-  });
+  );
 }
 
 function budgetResponse(cors: Readonly<Record<string, string>>, retryAfterMs: number): Response {
@@ -330,7 +400,10 @@ function budgetResponse(cors: Readonly<Record<string, string>>, retryAfterMs: nu
   return new Response(
     JSON.stringify({
       error: 'budget_reached',
+      source: 'gateway_quota',
+      scope: 'budget',
       message: 'The gateway has reached its daily request budget. Try again after midnight UTC.',
+      retryAfterMs,
       retryAfterSeconds: Number(seconds),
     }),
     {
@@ -343,6 +416,204 @@ function budgetResponse(cors: Readonly<Record<string, string>>, retryAfterMs: nu
       },
     },
   );
+}
+
+const PASSTHROUGH_HEADERS = [
+  'content-type',
+  'content-length',
+  'cache-control',
+  'etag',
+  'last-modified',
+] as const;
+
+/** Safe upstream headers plus the gateway's sandboxing headers (no CORS). */
+function upstreamHeaders(response: Response): Record<string, string> {
+  const headers: Record<string, string> = {};
+  for (const name of PASSTHROUGH_HEADERS) {
+    const value = response.headers.get(name);
+    if (value !== null) headers[name] = value;
+  }
+  if (headers['content-type'] === undefined) headers['content-type'] = 'application/octet-stream';
+  // Upstream bytes are data for the app, never a page on the gateway origin: an
+  // upstream text/html or image/svg+xml body must not run script here if opened directly.
+  headers['x-content-type-options'] = 'nosniff';
+  headers['content-security-policy'] = "default-src 'none'; sandbox";
+  return headers;
+}
+
+/** Headers from a gateway-generated JSON response, stripped of per-request CORS. */
+function gatewayResponseHeaders(response: Response): Record<string, string> {
+  const headers: Record<string, string> = {};
+  response.headers.forEach((value, name) => {
+    const lower = name.toLowerCase();
+    if (lower.startsWith('access-control-') || lower === 'vary') return;
+    headers[lower] = value;
+  });
+  if (headers['content-type'] === undefined) {
+    headers['content-type'] = 'application/json; charset=utf-8';
+  }
+  if (headers['cache-control'] === undefined) headers['cache-control'] = 'no-store';
+  headers['x-content-type-options'] = 'nosniff';
+  headers['content-security-policy'] = "default-src 'none'; sandbox";
+  return headers;
+}
+
+function bufferedResponse(
+  cors: Readonly<Record<string, string>>,
+  buffered: BufferedResponse,
+): Response {
+  const headers: Record<string, string> = {
+    ...cors,
+    ...buffered.headers,
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; sandbox",
+  };
+  const bodyless = buffered.status === 204 || buffered.status === 205 || buffered.status === 304;
+  return new Response(bodyless ? null : buffered.body.slice(), {
+    status: buffered.status,
+    headers,
+  });
+}
+
+const encoder = new TextEncoder();
+
+function jsonErrorBuffered(status: number, body: Record<string, unknown>): BufferedResponse {
+  return {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+    },
+    body: encoder.encode(JSON.stringify(body)),
+    cacheable: false,
+  };
+}
+
+interface ReadCappedResult {
+  readonly ok: boolean;
+  readonly bytes: Uint8Array;
+}
+
+async function readCappedBody(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<ReadCappedResult> {
+  if (body === null) return { ok: true, bytes: new Uint8Array(0) };
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value === undefined) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return { ok: false, bytes: new Uint8Array(0) };
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, bytes };
+}
+
+function metadataResponseCacheable(response: Response, headers: Record<string, string>): boolean {
+  if (response.status !== 200) return false;
+  const control = (headers['cache-control'] ?? '').toLowerCase();
+  if (control.includes('no-store') || control.includes('private')) return false;
+  const mediaType = (headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  return mediaType === 'application/json' || mediaType.endsWith('+json');
+}
+
+/** Wraps a response body so an upstream concurrency lease is released on completion/cancel/error. */
+function wrapWithRelease(
+  stream: ReadableStream<Uint8Array>,
+  release: () => Promise<void>,
+): ReadableStream<Uint8Array> {
+  const reader = stream.getReader();
+  let finished = false;
+  const finish = async (): Promise<void> => {
+    if (finished) return;
+    finished = true;
+    await release();
+  };
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          await finish();
+          controller.close();
+          return;
+        }
+        if (value !== undefined) controller.enqueue(value);
+      } catch (error) {
+        try {
+          await finish();
+        } finally {
+          controller.error(error);
+        }
+      }
+    },
+    async cancel(reason) {
+      try {
+        await reader.cancel(reason).catch(() => undefined);
+      } finally {
+        await finish();
+      }
+    },
+  });
+}
+
+/** Reads an upstream outcome into an independently-readable buffered result for cache/single-flight. */
+async function bufferOutcome(
+  outcome: FetchOutcome,
+  maxBytes: number,
+  cacheableOperation: boolean,
+): Promise<BufferedResponse> {
+  if (outcome.kind !== 'response') {
+    const response = outcome.response;
+    let bytes: Uint8Array;
+    try {
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } catch {
+      await response.body?.cancel().catch(() => undefined);
+      bytes = new Uint8Array(0);
+    }
+    return {
+      status: response.status,
+      headers: gatewayResponseHeaders(response),
+      body: bytes,
+      cacheable: false,
+    };
+  }
+  const response = outcome.response;
+  try {
+    let read: ReadCappedResult;
+    try {
+      read = await readCappedBody(response.body, outcome.maxBytes);
+    } catch {
+      return jsonErrorBuffered(502, { error: 'upstream_error', host: outcome.host });
+    }
+    if (!read.ok) {
+      return jsonErrorBuffered(502, { error: 'body_too_large', host: outcome.host });
+    }
+    const headers = upstreamHeaders(response);
+    const cacheable = cacheableOperation && metadataResponseCacheable(response, headers);
+    return {
+      status: response.status,
+      headers,
+      body: read.bytes,
+      cacheable,
+    };
+  } finally {
+    await outcome.release?.();
+  }
 }
 
 /** Streams a body while refusing to pass more than the cap on to the client. */
@@ -372,6 +643,8 @@ interface UpstreamResult {
   readonly host: string;
   readonly hops: number;
   readonly maxBytes: number;
+  /** Releases the upstream host concurrency lease once body handling finishes. */
+  readonly release?: () => Promise<void>;
 }
 
 type FetchOutcome =
@@ -382,11 +655,23 @@ type FetchOutcome =
 interface FetchPlanContext {
   readonly entry: CompiledPolicyEntry;
   readonly plan: CompiledOperationPlan;
+  readonly userId: string;
   readonly timeoutMs: number;
   readonly maxBytes: number;
   readonly maxRedirects: number;
   readonly invocation: InvocationDecision;
   readonly killState: KillSwitchState;
+}
+
+function leaseReleaser(quota: QuotaClient, host: string, leaseId: string): () => Promise<void> {
+  let pending: Promise<void> | undefined;
+  return () => {
+    if (pending === undefined) {
+      // Release failures are tolerated: the lease's expiry is the crash bound.
+      pending = quota.releaseHost(host, leaseId).catch(() => undefined);
+    }
+    return pending;
+  };
 }
 
 function parseHeadersParam(
@@ -424,7 +709,8 @@ async function fetchUpstream(
   planContext: FetchPlanContext,
 ): Promise<FetchOutcome> {
   const { killSwitch, quota, log } = ctx;
-  const { entry, plan, timeoutMs, maxBytes, maxRedirects, invocation, killState } = planContext;
+  const { entry, plan, userId, timeoutMs, maxBytes, maxRedirects, invocation, killState } =
+    planContext;
   let target = start;
   let activeContentTypes: readonly string[] = plan.contentTypes;
 
@@ -434,9 +720,30 @@ async function fetchUpstream(
     if (killSwitch.isHostDisabled(killState, host)) {
       return { kind: 'refused', response: json({ error: 'not_available' }, 404, ctx.cors) };
     }
-    let hostDecision: { readonly ok: true } | QuotaRefusal;
+    if (hop === 0 && invocation.budgetSpent) {
+      try {
+        await quota.recordRefusal('gateway_quota', 'budget');
+      } catch {
+        // Counter persistence is best-effort; the stop still applies.
+      }
+      log?.({
+        event: 'budget_refused',
+        source: 'gateway_quota',
+        scope: 'budget',
+        provider: entry.providerId,
+        operation: plan.name,
+        host,
+        endpoint,
+        retryAfterMs: invocation.retryAfterMs,
+      });
+      return {
+        kind: 'refused',
+        response: budgetResponse(ctx.cors, invocation.retryAfterMs),
+      };
+    }
+    let hostDecision: HostConsumeResult;
     try {
-      hostDecision = await quota.consumeHost(host, endpoint);
+      hostDecision = await quota.consumeHost(host, endpoint, userId, entry.providerId);
     } catch (error) {
       log?.({
         event: 'limiter_unavailable',
@@ -448,204 +755,242 @@ async function fetchUpstream(
       };
     }
     if (!hostDecision.ok) {
+      const source =
+        hostDecision.kind === 'endpoint_parked' ? 'upstream_mangadex' : 'gateway_quota';
+      log?.({
+        event: 'quota_refused',
+        source,
+        scope: hostDecision.kind,
+        provider: entry.providerId,
+        operation: plan.name,
+        host,
+        endpoint,
+        retryAfterMs: hostDecision.retryAfterMs,
+      });
       return {
         kind: 'refused',
         response: rateLimitedResponse(
           ctx.cors,
           {
             error: 'rate_limited',
+            source,
+            scope: hostDecision.kind,
             host,
-            ...(hostDecision.kind === 'endpoint_parked' ? { endpoint } : {}),
+            endpoint,
           },
           hostDecision.retryAfterMs,
         ),
       };
     }
-    if (hop === 0 && invocation.budgetSpent) {
-      return {
-        kind: 'refused',
-        response: budgetResponse(ctx.cors, invocation.retryAfterMs),
-      };
-    }
-
-    let response: Response;
-    const startedAt = ctx.now();
+    const release = leaseReleaser(quota, host, hostDecision.leaseId);
+    let keepLease = false;
     try {
-      response = await ctx.fetchImpl(target, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-          'user-agent': USER_AGENT,
-          accept: '*/*',
-          'accept-encoding': 'identity',
-        },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      const timeout = error instanceof Error && error.name === 'TimeoutError';
-      log?.({
-        event: 'upstream_failed',
-        host,
-        hop,
-        provider: entry.providerId,
-        operation: plan.name,
-        reason: timeout ? 'timeout' : 'transport',
-      });
-      return {
-        kind: 'error',
-        response: json(
-          { error: timeout ? 'upstream_timeout' : 'upstream_error', host },
-          502,
-          ctx.cors,
-        ),
-      };
-    }
-
-    const elapsedMs = ctx.now() - startedAt;
-    log?.({
-      event: 'upstream',
-      host,
-      status: response.status,
-      hop,
-      elapsedMs,
-      provider: entry.providerId,
-      operation: plan.name,
-    });
-
-    if (response.status >= 300 && response.status < 400) {
-      const location = response.headers.get('location');
-      if (location === null) {
+      let response: Response;
+      const startedAt = ctx.now();
+      try {
+        response = await ctx.fetchImpl(target, {
+          method: 'GET',
+          redirect: 'manual',
+          headers: {
+            'user-agent': USER_AGENT,
+            accept: '*/*',
+            'accept-encoding': 'identity',
+          },
+          signal: AbortSignal.timeout(timeoutMs),
+        });
+      } catch (error) {
+        const timeout = error instanceof Error && error.name === 'TimeoutError';
+        log?.({
+          event: 'upstream_failed',
+          host,
+          hop,
+          provider: entry.providerId,
+          operation: plan.name,
+          reason: timeout ? 'timeout' : 'transport',
+        });
         return {
           kind: 'error',
-          response: json({ error: 'upstream_error', host }, 502, ctx.cors),
-        };
-      }
-      if (hop === maxRedirects) {
-        await response.body?.cancel().catch(() => undefined);
-        return {
-          kind: 'refused',
-          response: json({ error: 'too_many_redirects' }, 502, ctx.cors),
-        };
-      }
-      let next: URL;
-      try {
-        next = new URL(location, target);
-      } catch {
-        await response.body?.cancel().catch(() => undefined);
-        return {
-          kind: 'refused',
-          response: json({ error: 'invalid_redirect' }, 502, ctx.cors),
-        };
-      }
-      const parsed = parseTargetUrl(next.toString());
-      if (!parsed.ok) {
-        await response.body?.cancel().catch(() => undefined);
-        return {
-          kind: 'refused',
           response: json(
-            {
-              error: parsed.reason === 'blocked_host' ? 'blocked_address' : 'redirect_not_allowed',
-            },
-            403,
+            { error: timeout ? 'upstream_timeout' : 'upstream_error', host },
+            502,
             ctx.cors,
           ),
         };
       }
-      const match = matchRedirect(entry.document, plan, host, parsed.value.url.toString());
-      if (!match.ok) {
-        await response.body?.cancel().catch(() => undefined);
-        return {
-          kind: 'refused',
-          response: json({ error: 'redirect_not_allowed' }, 403, ctx.cors),
-        };
-      }
-      await response.body?.cancel().catch(() => undefined);
-      target = parsed.value.url;
-      activeContentTypes = match.contentTypes;
-      continue;
-    }
 
-    if (response.status === 429) {
-      const parkMs = parseRetryAfter(
-        response.headers.get('retry-after'),
-        DEFAULT_UPSTREAM_PARK_MS,
-        {
-          epochValue: response.headers.get('x-ratelimit-retry-after'),
-          nowMs: ctx.now(),
-        },
-      );
-      try {
-        await quota.parkEndpoint(endpoint, parkMs);
-      } catch (error) {
+      const elapsedMs = ctx.now() - startedAt;
+      log?.({
+        event: 'upstream',
+        host,
+        status: response.status,
+        hop,
+        elapsedMs,
+        provider: entry.providerId,
+        operation: plan.name,
+      });
+
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        if (location === null) {
+          return {
+            kind: 'error',
+            response: json({ error: 'upstream_error', host }, 502, ctx.cors),
+          };
+        }
+        if (hop === maxRedirects) {
+          await response.body?.cancel().catch(() => undefined);
+          return {
+            kind: 'refused',
+            response: json({ error: 'too_many_redirects' }, 502, ctx.cors),
+          };
+        }
+        let next: URL;
+        try {
+          next = new URL(location, target);
+        } catch {
+          await response.body?.cancel().catch(() => undefined);
+          return {
+            kind: 'refused',
+            response: json({ error: 'invalid_redirect' }, 502, ctx.cors),
+          };
+        }
+        const parsed = parseTargetUrl(next.toString());
+        if (!parsed.ok) {
+          await response.body?.cancel().catch(() => undefined);
+          return {
+            kind: 'refused',
+            response: json(
+              {
+                error:
+                  parsed.reason === 'blocked_host' ? 'blocked_address' : 'redirect_not_allowed',
+              },
+              403,
+              ctx.cors,
+            ),
+          };
+        }
+        const match = matchRedirect(entry.document, plan, host, parsed.value.url.toString());
+        if (!match.ok) {
+          await response.body?.cancel().catch(() => undefined);
+          return {
+            kind: 'refused',
+            response: json({ error: 'redirect_not_allowed' }, 403, ctx.cors),
+          };
+        }
+        await response.body?.cancel().catch(() => undefined);
+        target = parsed.value.url;
+        activeContentTypes = match.contentTypes;
+        continue;
+      }
+
+      if (response.status === 429) {
+        const parkMs = parseRetryAfter(
+          response.headers.get('retry-after'),
+          DEFAULT_UPSTREAM_PARK_MS,
+          {
+            epochValue: response.headers.get('x-ratelimit-retry-after'),
+            nowMs: ctx.now(),
+          },
+        );
+        try {
+          await quota.parkProvider(
+            entry.providerId,
+            entry.document.domains,
+            host,
+            endpoint,
+            parkMs,
+          );
+        } catch (error) {
+          await response.body?.cancel().catch(() => undefined);
+          log?.({
+            event: 'limiter_unavailable',
+            stage: error instanceof LimiterUnavailableError ? error.message : 'park',
+          });
+          return {
+            kind: 'error',
+            response: json({ error: 'limiter_unavailable' }, 503, ctx.cors),
+          };
+        }
         await response.body?.cancel().catch(() => undefined);
         log?.({
-          event: 'limiter_unavailable',
-          stage: error instanceof LimiterUnavailableError ? error.message : 'park',
+          event: 'upstream_parked',
+          source: 'upstream_mangadex',
+          provider: entry.providerId,
+          operation: plan.name,
+          host,
+          endpoint,
+          parkMs,
         });
         return {
-          kind: 'error',
-          response: json({ error: 'limiter_unavailable' }, 503, ctx.cors),
+          kind: 'refused',
+          response: rateLimitedResponse(
+            ctx.cors,
+            {
+              error: 'rate_limited',
+              source: 'upstream_mangadex',
+              scope: 'endpoint_parked',
+              host,
+              endpoint,
+            },
+            parkMs,
+          ),
         };
       }
-      await response.body?.cancel().catch(() => undefined);
-      return {
-        kind: 'refused',
-        response: rateLimitedResponse(ctx.cors, { error: 'rate_limited', host, endpoint }, parkMs),
-      };
-    }
 
-    if (response.status >= 500) {
-      await response.body?.cancel().catch(() => undefined);
-      return {
-        kind: 'error',
-        response: json({ error: 'upstream_error', status: response.status, host }, 502, ctx.cors),
-      };
-    }
+      if (response.status >= 500) {
+        await response.body?.cancel().catch(() => undefined);
+        return {
+          kind: 'error',
+          response: json({ error: 'upstream_error', status: response.status, host }, 502, ctx.cors),
+        };
+      }
 
-    const declared = Number(response.headers.get('content-length') ?? Number.NaN);
-    if (Number.isFinite(declared) && declared > maxBytes) {
-      await response.body?.cancel().catch(() => undefined);
-      return {
-        kind: 'error',
-        response: json({ error: 'body_too_large', host }, 502, ctx.cors),
-      };
-    }
-    if (
-      response.status !== 204 &&
-      response.status !== 205 &&
-      response.status !== 304 &&
-      !contentTypeAllowed(activeContentTypes, response.headers.get('content-type'))
-    ) {
-      await response.body?.cancel().catch(() => undefined);
-      return {
-        kind: 'error',
-        response: json({ error: 'content_type_not_allowed', host }, 502, ctx.cors),
-      };
-    }
+      const declared = Number(response.headers.get('content-length') ?? Number.NaN);
+      if (Number.isFinite(declared) && declared > maxBytes) {
+        await response.body?.cancel().catch(() => undefined);
+        return {
+          kind: 'error',
+          response: json({ error: 'body_too_large', host }, 502, ctx.cors),
+        };
+      }
+      if (
+        response.status !== 204 &&
+        response.status !== 205 &&
+        response.status !== 304 &&
+        !contentTypeAllowed(activeContentTypes, response.headers.get('content-type'))
+      ) {
+        await response.body?.cancel().catch(() => undefined);
+        return {
+          kind: 'error',
+          response: json({ error: 'content_type_not_allowed', host }, 502, ctx.cors),
+        };
+      }
 
-    return { kind: 'response', response, host, hops: hop + 1, maxBytes };
+      keepLease = true;
+      return { kind: 'response', response, host, hops: hop + 1, maxBytes, release };
+    } finally {
+      if (!keepLease) await release();
+    }
   }
 
   return { kind: 'refused', response: json({ error: 'too_many_redirects' }, 502, ctx.cors) };
 }
 
 function passThrough(ctx: RequestContext, upstream: UpstreamResult): Response {
-  const headers: Record<string, string> = { ...ctx.cors };
-  for (const name of ['content-type', 'content-length', 'cache-control', 'etag', 'last-modified']) {
-    const value = upstream.response.headers.get(name);
-    if (value !== null) headers[name] = value;
-  }
-  if (headers['content-type'] === undefined) headers['content-type'] = 'application/octet-stream';
-  // Upstream bytes are data for the app, never a page on the gateway origin: an
-  // upstream text/html or image/svg+xml body must not run script here if opened directly.
-  headers['x-content-type-options'] = 'nosniff';
-  headers['content-security-policy'] = "default-src 'none'; sandbox";
-
+  const headers: Record<string, string> = { ...ctx.cors, ...upstreamHeaders(upstream.response) };
   const declared = Number(upstream.response.headers.get('content-length') ?? Number.NaN);
-  const body =
+  let body =
     Number.isFinite(declared) && declared <= upstream.maxBytes
       ? upstream.response.body
       : cappedBody(upstream.response.body, upstream.maxBytes);
+  if (upstream.release !== undefined) {
+    const release = upstream.release;
+    if (body === null) {
+      void release();
+    } else {
+      body = wrapWithRelease(body, release);
+    }
+  }
   return new Response(body, {
     status: upstream.response.status,
     headers,
@@ -684,6 +1029,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   const maxBytes = readPositiveInt(env.GATEWAY_MAX_BYTES, DEFAULT_MAX_BYTES);
   const quotaTimeoutMs = readPositiveInt(env.QUOTA_TIMEOUT_MS, DEFAULT_QUOTA_TIMEOUT_MS);
   const quota = createQuotaClient({ env, now, timeoutMs: quotaTimeoutMs });
+  const cache = createMetadataCache({
+    ttlMs: readNonNegativeInt(env.METADATA_CACHE_TTL_MS, DEFAULT_METADATA_CACHE_TTL_MS),
+    now,
+  });
 
   const limiterRefusal = (stage: string, cors: Readonly<Record<string, string>>): Response => {
     log?.({ event: 'limiter_unavailable', stage });
@@ -703,14 +1052,38 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       return json({ error: 'unauthorized' }, 401, cors);
     }
     const summary = await policy.summary();
-    let status: { readonly budgetRemaining: number } | undefined;
+    let status: QuotaStatusSnapshot | undefined;
     let limiterAvailable = true;
     try {
-      const quotaStatus = await quota.status();
-      status = { budgetRemaining: quotaStatus.budgetRemaining };
+      status = await quota.status();
     } catch {
       limiterAvailable = false;
     }
+    const fallbackConfig = quotaConfigFromEnv(env);
+    const fallbackLimits = {
+      userRpm: fallbackConfig.userRpm,
+      userBurst: fallbackConfig.userBurst,
+      hostRpm: fallbackConfig.hostRpm,
+      hostBurst: fallbackConfig.hostBurst,
+      hostUserSharePercent: fallbackConfig.hostUserSharePercent,
+      hostConcurrency: fallbackConfig.hostConcurrency,
+      hostConcurrencyLeaseMs: fallbackConfig.hostConcurrencyLeaseMs,
+      userDaily: fallbackConfig.userDaily,
+      dailyBudget: fallbackConfig.dailyBudget,
+      dailyReserve: fallbackConfig.dailyReserve,
+    };
+    const limits = {
+      ...fallbackLimits,
+      ...(status?.limits ?? {}),
+      metadataCacheTtlMs: cache.ttlMs,
+    };
+    const refusals = status?.refusals ?? {};
+    const upstream = status?.upstream ?? {
+      rateLimited429: 0,
+      parks: 0,
+      byHost: {},
+      parkHorizons: [],
+    };
     const hostCount = new Set(
       summary.entries.flatMap((entry) => entry.domains.map((domain) => domain.toLowerCase())),
     ).size;
@@ -720,11 +1093,16 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
         authConfigured: (env.SUPABASE_URL ?? '').length > 0,
         allowlistedHosts: hostCount > 0 ? hostCount : ALLOWED_HOSTS.length,
         budgetRemaining: status?.budgetRemaining ?? 0,
+        effectiveBudget: status?.effectiveBudget ?? 0,
         limiterConfigured: env.GATEWAY_QUOTA !== undefined,
         limiterAvailable,
         policyEntries: summary.entries.length,
         policyFailures: summary.failures,
         minimumClientVersion: summary.minimumClientVersion,
+        limits,
+        cache: cache.stats(),
+        refusals,
+        upstream,
       },
       200,
       cors,
@@ -739,6 +1117,17 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   ): Promise<Response> {
     if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, cors);
     if (invocation.budgetSpent) {
+      try {
+        await quota.recordRefusal('gateway_quota', 'budget');
+      } catch {
+        // Counter persistence is best-effort; the stop still applies.
+      }
+      log?.({
+        event: 'budget_refused',
+        source: 'gateway_quota',
+        scope: 'budget',
+        retryAfterMs: invocation.retryAfterMs,
+      });
       return budgetResponse(cors, invocation.retryAfterMs);
     }
     const parts = path.split('/');
@@ -895,6 +1284,9 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     // The initial host kill was already checked before plan resolution, so a
     // disabled host is refused even when the path is not reviewed.
 
+    const targetHost = normalizedHost(targetUrl);
+    const targetEndpoint = endpointClass(targetHost, targetUrl.pathname);
+
     let userDecision: { readonly ok: true } | QuotaRefusal;
     try {
       userDecision = await quota.consumeUser(userId);
@@ -905,19 +1297,43 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       );
     }
     if (!userDecision.ok) {
+      const scope = userDecision.kind;
+      log?.({
+        event: 'quota_refused',
+        source: 'gateway_quota',
+        scope,
+        provider: entry.providerId,
+        operation: plan.name,
+        host: targetHost,
+        endpoint: targetEndpoint,
+        retryAfterMs: userDecision.retryAfterMs,
+      });
       if (userDecision.kind === 'user_daily') {
         return rateLimitedResponse(
           cors,
           {
             error: 'rate_limited',
+            source: 'gateway_quota',
             scope: 'user_daily',
+            host: targetHost,
+            endpoint: targetEndpoint,
             message:
               "You have reached your share of the gateway's daily budget. Try again after midnight UTC.",
           },
           userDecision.retryAfterMs,
         );
       }
-      return rateLimitedResponse(cors, { error: 'rate_limited' }, userDecision.retryAfterMs);
+      return rateLimitedResponse(
+        cors,
+        {
+          error: 'rate_limited',
+          source: 'gateway_quota',
+          scope: 'user_rate',
+          host: targetHost,
+          endpoint: targetEndpoint,
+        },
+        userDecision.retryAfterMs,
+      );
     }
 
     const ctx: RequestContext = {
@@ -936,15 +1352,89 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       MAX_REDIRECTS,
       entry.document.maxRedirects ?? MAX_REDIRECTS,
     );
-    const upstream = await fetchUpstream(ctx, targetUrl, {
+    const planContext: FetchPlanContext = {
       entry,
       plan,
+      userId,
       timeoutMs: effectiveTimeout,
       maxBytes: effectiveMaxBytes,
       maxRedirects: effectiveMaxRedirects,
       invocation,
       killState,
-    });
+    };
+
+    const metadataEligible = cache.enabled && METADATA_CACHE_OPERATIONS.has(plan.name);
+    if (metadataEligible) {
+      if (invocation.budgetSpent) {
+        try {
+          await quota.recordRefusal('gateway_quota', 'budget');
+        } catch {
+          // Counter persistence is best-effort; the stop still applies.
+        }
+        log?.({
+          event: 'budget_refused',
+          source: 'gateway_quota',
+          scope: 'budget',
+          provider: entry.providerId,
+          operation: plan.name,
+          host: targetHost,
+          endpoint: targetEndpoint,
+          retryAfterMs: invocation.retryAfterMs,
+        });
+        return budgetResponse(cors, invocation.retryAfterMs);
+      }
+      let parked: { readonly ok: true } | QuotaRefusal;
+      try {
+        parked = await quota.checkPark(entry.providerId, targetHost, targetEndpoint);
+      } catch (error) {
+        return limiterRefusal(
+          error instanceof LimiterUnavailableError ? error.message : 'park_check',
+          cors,
+        );
+      }
+      if (!parked.ok) {
+        log?.({
+          event: 'quota_refused',
+          source: 'upstream_mangadex',
+          scope: 'endpoint_parked',
+          provider: entry.providerId,
+          operation: plan.name,
+          host: targetHost,
+          endpoint: targetEndpoint,
+          retryAfterMs: parked.retryAfterMs,
+        });
+        return rateLimitedResponse(
+          cors,
+          {
+            error: 'rate_limited',
+            source: 'upstream_mangadex',
+            scope: 'endpoint_parked',
+            host: targetHost,
+            endpoint: targetEndpoint,
+          },
+          parked.retryAfterMs,
+        );
+      }
+      const cacheKey = metadataCacheKey({
+        providerId: entry.providerId,
+        version: entry.version,
+        digest: entry.digest,
+        operation: plan.name,
+        url: targetUrl.toString(),
+      });
+      let buffered: BufferedResponse;
+      try {
+        buffered = await cache.getOrFetch(cacheKey, async () => {
+          const outcome = await fetchUpstream(ctx, targetUrl, planContext);
+          return bufferOutcome(outcome, effectiveMaxBytes, true);
+        });
+      } catch {
+        return json({ error: 'upstream_error' }, 502, cors);
+      }
+      return bufferedResponse(cors, buffered);
+    }
+
+    const upstream = await fetchUpstream(ctx, targetUrl, planContext);
     if (upstream.kind !== 'response') return upstream.response;
     return passThrough(ctx, upstream);
   }

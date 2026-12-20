@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { artifactPath, dataHostMode, test } from './challenge-helpers.js';
 import { reloadDurable, waitForPingQuiet } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 /**
  * #491 probe (#492 sweep): the owner's iPhone loop was a *returning* profile on
@@ -29,7 +30,7 @@ const PROVIDER_403 = {
 };
 
 async function failProvider(page: Page, calls: { count: number }) {
-  await page.route('**/api.mangadex.org/**', async (route) => {
+  await routeMangaDex(page, 'all', async (route) => {
     calls.count += 1;
     await route.fulfill({
       status: 403,

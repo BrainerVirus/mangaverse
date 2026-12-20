@@ -6,9 +6,11 @@ import {
   failureLogText,
   isCancellationError,
   networkCausePhrase,
+  rateLimitFailureOf,
   redactedFailureSummary,
   type NetworkCause,
 } from '../errors.js';
+import { createAppError } from '../result.js';
 
 describe('failureLogText', () => {
   it('logs a rewrapped HTTP status once, not once per wrapper', () => {
@@ -279,6 +281,93 @@ describe('classifyAppError copy and network causes', () => {
   it('returns an already-classified failure untouched, whatever the new context', () => {
     const first = classifyAppError(new Error('mystery'));
     expect(classifyAppError(first, { fallbackMessage: 'Other copy.', online: false })).toBe(first);
+  });
+});
+
+describe('rate-limit attribution', () => {
+  it('classifies a gateway quota 429 and keeps its scope and horizon', () => {
+    const error = createAppError({
+      code: 'platform.gateway-refused',
+      message: 'Your shared gateway allowance is used up. Try again in 15s.',
+      details: {
+        status: 429,
+        gatewayError: 'rate_limited',
+        source: 'gateway_quota',
+        scope: 'user_rate',
+        host: 'api.mangadex.org',
+        endpoint: 'api.mangadex.org/manga',
+        retryAfterMs: 15_000,
+        retryAfterSeconds: 15,
+      },
+    });
+    const classified = classifyAppError(error);
+    expect(classified.code).toBe('rate-limited');
+    expect(classified.networkCause).toBe('rate-limited');
+    expect(classified.rateLimit).toEqual({
+      source: 'gateway_quota',
+      scope: 'user_rate',
+      retryAfterMs: 15_000,
+      retryAfterSeconds: 15,
+    });
+    expect(rateLimitFailureOf(new Error('wrapped', { cause: error }))).toEqual(
+      classified.rateLimit,
+    );
+  });
+
+  it('classifies an upstream MangaDex park as upstream, not gateway quota', () => {
+    const wrapped = new Error('Provider request failed.', {
+      cause: createAppError({
+        code: 'platform.gateway-refused',
+        message: 'MangaDex is limiting requests.',
+        details: {
+          status: 429,
+          gatewayError: 'rate_limited',
+          source: 'upstream_mangadex',
+          scope: 'endpoint_parked',
+          retryAfterSeconds: 30,
+        },
+      }),
+    });
+    expect(classifyAppError(wrapped)).toMatchObject({
+      code: 'rate-limited',
+      rateLimit: {
+        source: 'upstream_mangadex',
+        scope: 'endpoint_parked',
+        retryAfterSeconds: 30,
+        retryAfterMs: 30_000,
+      },
+    });
+  });
+
+  it('treats the 503 budget refusal as rate-limited gateway quota', () => {
+    const classified = classifyAppError(
+      createAppError({
+        code: 'platform.gateway-refused',
+        message: 'The shared gateway is at its limit right now. Try again in 45s.',
+        details: {
+          status: 503,
+          gatewayError: 'budget_reached',
+          source: 'gateway_quota',
+          scope: 'budget',
+          retryAfterSeconds: 45,
+        },
+      }),
+    );
+    expect(classified).toMatchObject({
+      code: 'rate-limited',
+      networkCause: 'rate-limited',
+      rateLimit: {
+        source: 'gateway_quota',
+        scope: 'budget',
+        retryAfterSeconds: 45,
+        retryAfterMs: 45_000,
+      },
+    });
+  });
+
+  it('leaves ordinary failures without rate-limit attribution', () => {
+    expect(classifyAppError(new Error('database is down')).rateLimit).toBeUndefined();
+    expect(rateLimitFailureOf({ status: 503, message: 'unavailable' })).toBeUndefined();
   });
 });
 

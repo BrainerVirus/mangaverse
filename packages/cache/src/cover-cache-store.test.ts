@@ -21,6 +21,7 @@ import {
   storeCoverInCache,
 } from './cover-cache-store.js';
 import { evictCacheToLimit, runCacheMaintenance } from './cache-maintenance.js';
+import { configureByteFetchScheduler, resetByteFetchScheduler } from './byte-fetch-scheduler.js';
 import { blobLockName } from './blob-writes.js';
 import { buildCoverBlobKey, buildCoverPageKey } from './constants.js';
 import { installFakeWebLocks } from './testing/fake-web-locks.js';
@@ -149,11 +150,14 @@ describe('cover cache store', () => {
   let fakeLocks: ReturnType<typeof installFakeWebLocks>;
 
   beforeEach(() => {
+    resetByteFetchScheduler();
+    configureByteFetchScheduler({ minSpacingMs: 0 });
     fakeLocks = installFakeWebLocks();
   });
 
   afterEach(() => {
     fakeLocks.restore();
+    resetByteFetchScheduler();
   });
 
   it('stores and reads cover blobs from cache metadata + blob storage', async () => {

@@ -1,6 +1,7 @@
 import { devices, expect, type Page, type TestInfo } from '@playwright/test';
 
 import { E2E_ACCOUNT_EMAIL, finishOnboarding, mockSupabaseSignIn, test } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -350,8 +351,8 @@ for (const path of [
     page,
   }, testInfo) => {
     const providerRequests: string[] = [];
-    await page.route('**/api.mangadex.org/**', (route) => {
-      providerRequests.push(route.request().url());
+    await routeMangaDex(page, 'all', (route, target) => {
+      providerRequests.push(target);
       return route.fulfill({ status: 403, body: '{}' });
     });
     await sampleStartup(page);

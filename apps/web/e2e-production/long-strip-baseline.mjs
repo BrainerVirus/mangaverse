@@ -14,6 +14,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
 import { chromium } from "@playwright/test";
+import { routeMangaDex } from "./mangadex-route.ts";
 
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:5201";
 const fixtures = new URL("../../../packages/extensions/src/mangadex/fixtures/", import.meta.url);
@@ -67,8 +68,7 @@ const cdp = await page.context().newCDPSession(page);
 const browserCdp = await browser.newBrowserCDPSession();
 await cdp.send("Performance.enable");
 
-await page.route("**/api.mangadex.org/**", async (route) => {
-  const url = route.request().url();
+await routeMangaDex(page, "all", async (route, url) => {
   let body;
   if (url.includes("/at-home/server/")) body = fixture("at-home.json");
   else if (/\/manga\/[^/?]+\/feed/.test(url)) body = fixture("feed.json");

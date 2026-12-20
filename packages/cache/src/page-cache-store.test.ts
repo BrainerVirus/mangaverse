@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, ok, type AppResult } from '@app/shared';
 import {
   platformStorageFull,
@@ -7,6 +7,7 @@ import {
 } from '@app/platform';
 import { createSqlJsHarness } from '@app/db/testing';
 import { jpegBytes } from './testing/image-fixtures.js';
+import { configureByteFetchScheduler, resetByteFetchScheduler } from './byte-fetch-scheduler.js';
 
 import {
   getCachedPageObjectUrl,
@@ -117,6 +118,15 @@ const CHAPTER = {
   chapterId: 'dev-md-ch-1',
 };
 
+beforeEach(() => {
+  resetByteFetchScheduler();
+  configureByteFetchScheduler({ minSpacingMs: 0 });
+});
+
+afterEach(() => {
+  resetByteFetchScheduler();
+});
+
 describe('page cache store', () => {
   it('Given a long chapter, When prefetching, Then pages are fetched with a bounded fan-out', async () => {
     const { db } = await createSqlJsHarness();
@@ -128,7 +138,7 @@ describe('page cache store', () => {
 
     await prefetchChapterPages({ db, adapter, ...CHAPTER, pages });
 
-    expect(peakFetches()).toBeLessThanOrEqual(4);
+    expect(peakFetches()).toBeLessThanOrEqual(2);
     // Bounded must not mean truncated: the whole chapter still ends up local.
     expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual(pages.map((p) => p.pageIndex));
   });
@@ -180,9 +190,9 @@ describe('page cache store', () => {
       },
     });
 
-    // Only the four fetches already in flight when the budget is hit are issued.
-    expect(resolved).toEqual([0, 1, 2, 3]);
-    expect(outcome.downloadedBytes).toBe(4 * 1024);
+    // Only the two fetches already in flight when the budget is hit are issued.
+    expect(resolved).toEqual([0, 1]);
+    expect(outcome.downloadedBytes).toBe(2 * 1024);
   });
 
   it('Given mixed outcomes, When prefetching, Then cached, fetched and failed pages are counted', async () => {
@@ -229,9 +239,10 @@ describe('page cache store', () => {
       },
     });
 
-    expect(resolved).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
-    // 4 cached pages at 100 kB each would be 400 kB; only the fresh 4 kB counts.
-    expect(outcome.downloadedBytes).toBe(4 * 1000);
+    expect(resolved).toEqual([0, 1, 2, 3, 4, 5]);
+    // 4 cached pages at 100 kB each would be 400 kB; only the fresh pages count,
+    // and two workers can overshoot the 1500-byte budget by at most one 1 kB page.
+    expect(outcome.downloadedBytes).toBe(2 * 1000);
   });
 
   it('Given a page fetched once, When resolving it again, Then both paths report the cache flag and byte size', async () => {
@@ -1025,6 +1036,34 @@ describe('page cache store error, dedupe and retention semantics', () => {
     ]);
     expect(outcome.failedPages).toBe(3);
     expect(outcome.fetchedPages).toBe(0);
+  });
+
+  it('Given a rate-limited page fetch, When prefetching a chapter, Then remaining pages stop and the park is reported', async () => {
+    const { db } = await createSqlJsHarness();
+    configureByteFetchScheduler({ minSpacingMs: 0, maxConcurrentPerHost: 1 });
+    const base = createPageAdapter();
+    const fetchBytes = vi.fn<
+      (url: string) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+    >(async () =>
+      err({
+        code: 'platform.gateway-refused',
+        message: 'The shared gateway is busy or at its limit.',
+        details: { status: 429, retryAfterMs: 5_000 },
+      }),
+    );
+    const adapter = { ...base.adapter, network: { fetchBytes } };
+    const pages = Array.from({ length: 4 }, (_value, pageIndex) => ({
+      pageIndex,
+      remoteUrl: `https://uploads.mangadex.org/rate-limited-${pageIndex}.jpg`,
+    }));
+
+    const outcome = await prefetchChapterPages({ db, adapter, ...CHAPTER, pages });
+
+    // The parked host is not asked for pages 2/3, and the queued worker was
+    // refused fast rather than left waiting on a timer.
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
+    expect(outcome).toMatchObject({ failedPages: 2, rateLimited: true, retryAfterMs: 5_000 });
+    expect(outcome.failures.every((failure) => failure.code === 'network')).toBe(true);
   });
 
   it('Given a fetch that returns no bytes, When prefetching or resolving, Then the page fails with the network message', async () => {

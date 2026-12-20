@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { switchToSpanish, test } from './helpers.js';
+import { mangaDexRequest } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -42,8 +43,8 @@ test('Given provider settings, When saved and reloaded, Then they persist and re
 
   const providerRequests: string[] = [];
   page.on('request', (request) => {
-    const url = request.url();
-    if (url.includes('api.mangadex.org/manga?')) providerRequests.push(url);
+    const url = mangaDexRequest(request);
+    if (url?.includes('api.mangadex.org/manga?')) providerRequests.push(url);
   });
 
   await page.goto('/search');

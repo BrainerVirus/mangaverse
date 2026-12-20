@@ -14,6 +14,7 @@ import {
   toMangaId,
   toProviderMangaId,
   toProviderMappingId,
+  createAppError,
   type MangaId,
 } from '@app/shared';
 
@@ -447,5 +448,152 @@ describe('manga refresh queue', () => {
 
     expect(refresh).not.toHaveBeenCalled();
     expect(await readMangaRefreshQueue(db)).toHaveLength(1);
+  });
+
+  it('Given a gateway 429, Then the job keeps its attempts and honors retry-after even on force drains', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const log = vi.fn<(error: unknown) => void>();
+    const rateLimited = createAppError({
+      code: 'platform.gateway-refused',
+      message: 'Your shared gateway allowance is used up. Try again in 90s.',
+      details: {
+        status: 429,
+        gatewayError: 'rate_limited',
+        source: 'gateway_quota',
+        scope: 'user_rate',
+        retryAfterMs: 90_000,
+        retryAfterSeconds: 90,
+      },
+    });
+    const refresh = vi
+      .fn<(db: unknown, id: MangaId) => Promise<MangaDetailData | null>>()
+      .mockRejectedValueOnce(rateLimited)
+      .mockResolvedValueOnce(detailFor(mangaId));
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+
+    await drainMangaRefreshQueue(db, queryClient, {}, { refresh, log, now: () => 1_000 });
+
+    const [job] = await readMangaRefreshQueue(db);
+    expect(job).toMatchObject({
+      mangaId,
+      attempts: 0,
+      rateLimited: true,
+      nextAttemptAt: new Date(91_000).toISOString(),
+    });
+    expect(job?.exhausted).toBeUndefined();
+    expect(log).toHaveBeenCalledWith(rateLimited);
+
+    // Online/startup use force; a rate-limited job must still wait its full horizon.
+    await drainMangaRefreshQueue(
+      db,
+      queryClient,
+      { force: true },
+      { refresh, log, now: () => 2_000 },
+    );
+    expect(refresh).toHaveBeenCalledTimes(1);
+    await drainMangaRefreshQueue(db, queryClient, {}, { refresh, log, now: () => 5_000 });
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    // Once the horizon passes the job runs and retires cleanly.
+    await drainMangaRefreshQueue(
+      db,
+      queryClient,
+      { force: true },
+      { refresh, log, now: () => 91_000 },
+    );
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(await readMangaRefreshQueue(db)).toEqual([]);
+  });
+
+  it('Given an ordinary transient failure after a rate limit, Then attempts still count and exhaust', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const log = vi.fn<(error: unknown) => void>();
+    await upsertAppSetting(db, MANGA_REFRESH_QUEUE_KEY, {
+      version: 1,
+      jobs: [
+        {
+          mangaId,
+          reason: 'detail',
+          enqueuedAt: '2026-01-01T00:00:00.000Z',
+          attempts: 4,
+          nextAttemptAt: '2026-01-01T00:00:00.000Z',
+          rateLimited: true,
+        },
+      ],
+    });
+    const refresh = vi.fn<(...args: never[]) => Promise<unknown>>(async () => {
+      throw new Error('provider offline');
+    });
+
+    await drainMangaRefreshQueue(
+      db,
+      queryClient,
+      {},
+      {
+        refresh: refresh as never,
+        log,
+        now: () => Date.parse('2026-01-02T00:00:00.000Z'),
+      },
+    );
+
+    const [job] = await readMangaRefreshQueue(db);
+    expect(job?.attempts).toBe(5);
+    expect(job?.exhausted).toBe(true);
+    expect(job?.rateLimited).toBe(false);
+  });
+
+  it('online event force-drains due jobs but not a rate-limited job before its retry-after', async () => {
+    const { db } = await createSqlJsHarness();
+    const queryClient = new QueryClient();
+    const future = new Date(Date.now() + 5 * 60_000).toISOString();
+    await upsertAppSetting(db, MANGA_REFRESH_QUEUE_KEY, {
+      version: 1,
+      jobs: [
+        {
+          mangaId,
+          reason: 'detail',
+          enqueuedAt: '2026-01-01T00:00:00.000Z',
+          attempts: 0,
+          nextAttemptAt: future,
+          rateLimited: true,
+        },
+      ],
+    });
+    const added: string[] = [];
+    const removed: string[] = [];
+    const originalAdd = (globalThis as { addEventListener?: unknown }).addEventListener;
+    const originalRemove = (globalThis as { removeEventListener?: unknown }).removeEventListener;
+    try {
+      (globalThis as Record<string, unknown>).addEventListener = (type: string) => {
+        added.push(type);
+      };
+      (globalThis as Record<string, unknown>).removeEventListener = (type: string) => {
+        removed.push(type);
+      };
+      vi.stubGlobal('window', {});
+      const stop = startMangaRefreshQueue(db, queryClient);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(added).toEqual(['online']);
+      // The initial online/startup drain respected the parked horizon.
+      expect(await readMangaRefreshQueue(db)).toHaveLength(1);
+      stop();
+      expect(removed).toEqual(['online']);
+    } finally {
+      if (originalAdd === undefined) {
+        delete (globalThis as Record<string, unknown>).addEventListener;
+      } else {
+        (globalThis as Record<string, unknown>).addEventListener = originalAdd;
+      }
+      if (originalRemove === undefined) {
+        delete (globalThis as Record<string, unknown>).removeEventListener;
+      } else {
+        (globalThis as Record<string, unknown>).removeEventListener = originalRemove;
+      }
+      vi.unstubAllGlobals();
+    }
   });
 });

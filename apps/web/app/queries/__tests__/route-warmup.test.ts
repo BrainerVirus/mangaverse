@@ -51,7 +51,12 @@ vi.mock('../../lib/manga-refresh-queue.js', async (importOriginal) => ({
   drainMangaRefreshQueue: mocks.drainMangaRefreshQueue,
 }));
 
-import { discoverPreviewQueryOptions, warmDiscover } from '../discover-query-options.js';
+import {
+  DISCOVER_PREVIEW_GC_MS,
+  DISCOVER_PREVIEW_STALE_MS,
+  discoverPreviewQueryOptions,
+  warmDiscover,
+} from '../discover-query-options.js';
 import {
   localMangaDetailQueryOptions,
   mangaDetailRefreshQueryOptions,
@@ -198,6 +203,23 @@ describe('the Discover loader warm-up', () => {
   it('Given an expanded section, Then only the feed’s reads are warmed', async () => {
     await warmDiscover(client, db, { provider: 'mangadex', section: 'latest' });
     expect(mocks.fetchProviderSectionPreview).not.toHaveBeenCalled();
+  });
+
+  it('Given an intent/hover preload, Then only local settings and providers warm: no preview fan-out', async () => {
+    await warmDiscover(client, db, {}, undefined, { preload: true });
+    expect(mocks.fetchAppSettings).toHaveBeenCalled();
+    expect(mocks.fetchDiscoverProviders).toHaveBeenCalled();
+    expect(mocks.fetchProviderSectionPreview).not.toHaveBeenCalled();
+  });
+
+  it('Given discover previews, Then they keep explicit multi-minute freshness and GC so returns do not refetch at 30s', () => {
+    const options = discoverPreviewQueryOptions(db, 'mangadex', 'latest', false);
+    expect(options.staleTime).toBe(DISCOVER_PREVIEW_STALE_MS);
+    expect(options.gcTime).toBe(DISCOVER_PREVIEW_GC_MS);
+    expect(DISCOVER_PREVIEW_STALE_MS).toBeGreaterThanOrEqual(5 * 60_000);
+    expect(DISCOVER_PREVIEW_STALE_MS).toBeLessThanOrEqual(15 * 60_000);
+    expect(options.retry).toBe(false);
+    expect(options.retryOnMount).toBe(false);
   });
 });
 
