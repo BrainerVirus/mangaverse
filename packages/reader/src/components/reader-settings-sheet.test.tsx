@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { getDefaultReaderSettings, type ReaderSettings } from '@app/shared';
 
@@ -41,6 +41,29 @@ function renderSheet(
 }
 
 describe('ReaderSettingsSheet (Split Plates)', () => {
+  it('Given the sheet open, When a mode control receives pointer events, Then they do not leak to the reader surface', () => {
+    const onPointerDown = vi.fn();
+    const onPointerUp = vi.fn();
+    render(
+      <div onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+        <ReaderSettingsSheet
+          open
+          settings={getDefaultReaderSettings()}
+          onChangeSettings={() => {}}
+          onClose={() => {}}
+        />
+      </div>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Reader settings' });
+    const single = within(dialog).getByRole('radio', { name: 'Single' });
+
+    fireEvent.pointerDown(single);
+    fireEvent.pointerUp(single);
+
+    expect(onPointerDown).not.toHaveBeenCalled();
+    expect(onPointerUp).not.toHaveBeenCalled();
+  });
+
   it('Given the sheet opens, Then the scope comes first and its help names the series per scope', async () => {
     const user = userEvent.setup();
     const { dialog } = renderSheet();

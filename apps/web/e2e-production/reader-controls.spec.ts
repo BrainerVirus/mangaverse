@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   MANGADEX_APP_MANGA_ID,
   settledBox,
@@ -93,6 +93,37 @@ test('Given an open chapter, When changing settings, Then the layout changes and
   await expect(dialog).toBeHidden();
   // Focus returns to the trigger.
   await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
+});
+
+test('Given the settings sheet open, When any mode control is clicked, Then the reading page does not change', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await openReader(page);
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('2 / 37')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(dialog).toBeVisible();
+
+  const staysOnPageTwo = async (control: Locator) => {
+    await control.click();
+    await expect(control).toHaveAttribute('aria-checked', 'true');
+    // Let the settings write and reader re-render settle before reading the page.
+    await expect(page.getByText('2 / 37')).toBeVisible();
+  };
+
+  const layout = dialog.getByRole('radiogroup', { name: 'Page layout' });
+  for (const name of ['Double', 'Single', 'Auto']) {
+    await staysOnPageTwo(layout.getByRole('radio', { name, exact: true }));
+  }
+  const reading = dialog.getByRole('radiogroup', { name: 'Reading mode' });
+  for (const name of ['Right to left', 'Left to right', 'Auto', 'Strip']) {
+    await staysOnPageTwo(reading.getByRole('radio', { name, exact: true }));
+  }
 });
 
 test('Given an open chapter, When hovering and dragging the rail, Then a page preview follows and the page changes', async ({
