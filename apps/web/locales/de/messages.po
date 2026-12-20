@@ -163,6 +163,11 @@ msgid "activity.turnOff"
 msgstr "Rückblick ausschalten"
 
 #. js-lingui-explicit-id
+#: app/routes/advanced.lazy.tsx
+msgid "advanced.description"
+msgstr "Werkzeuge zum Anpassen von Themes, Beheben von Problemen und Verschieben von Titeln zwischen Anbietern."
+
+#. js-lingui-explicit-id
 #: app/features/backup/components/BackupPage.tsx
 msgid "backup.actionsAria"
 msgstr "Aktionen wiederherstellen"
@@ -6244,6 +6249,7 @@ msgstr "Sparen…"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.description"
 msgstr "Laden Sie Personen per E-Mail ein und verwalten Sie deren Zugriff."
 
@@ -6495,6 +6501,7 @@ msgstr "Kein Synchronisierungszugriff"
 
 #. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
+#: app/routes/advanced.lazy.tsx
 msgid "invites.title"
 msgstr "Lädt ein"
 
@@ -6607,6 +6614,11 @@ msgstr "Melden Sie sich an, wenn Sie dazu eingeladen werden"
 #: app/features/landing/LandingPage.tsx
 msgid "landing.startLocal"
 msgstr "Beginnen Sie mit dem Lesen vor Ort"
+
+#. js-lingui-explicit-id
+#: app/layouts/AppLayout.tsx
+msgid "layout.skipToContent"
+msgstr "Zum Inhalt springen"
 
 #. Accessible name of the selected-titles actions menu.
 #. js-lingui-explicit-id
@@ -11815,6 +11827,7 @@ msgstr "Bewegung"
 #: app/components/shell/CommandPalette.tsx
 #: app/components/shell/nav-items.ts
 #: app/features/settings/nav-sections.ts
+#: app/routes/advanced.lazy.tsx
 msgid "settings.nav.advanced"
 msgstr "Fortgeschritten"
 
@@ -14146,7 +14159,7 @@ msgid "theme.editor.cancel"
 msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
-#: app/routes/advanced.theme.lazy.tsx
+#: app/features/theme/theme-preset-copy.ts
 msgid "theme.editor.copyName"
 msgstr "{name} kopieren"
 
@@ -14841,6 +14854,176 @@ msgstr "Das Maskottchen begleitet dich auf Statusseiten, in leeren Zuständen un
 #: app/features/theme/components/ThemePetPicker.tsx
 msgid "theme.pet.title"
 msgstr "Themen-Maskottchen"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.description"
+msgstr "Echtes Schwarz, abgestimmt auf OLED-Displays."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.amoledBlack.name"
+msgstr "AMOLED-Schwarz"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.description"
+msgstr "Tiefe dunkle Oberflächen mit elektrischem Akzentglühen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.cyberpunk.name"
+msgstr "Cyberpunk"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.description"
+msgstr "Zeitungsgrau, tiefe Schwarzwerte und ein einziges Blutrot."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.gekiga.name"
+msgstr "Gekiga"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.description"
+msgstr "Stempelrot, kräftige Tintenkanten und harte versetzte Schatten."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.hankoPop.name"
+msgstr "Hanko Pop"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.description"
+msgstr "Strenger Kontrast und kräftige Fokuszustände."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.highContrast.name"
+msgstr "Hoher Kontrast"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.description"
+msgstr "Blaupausen-Grau und -Blau mit einem warnenden Bernstein-Akzent."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.mechaDraft.name"
+msgstr "Mecha Draft"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.description"
+msgstr "Ausgewogene helle und dunkle Oberflächen für alltägliches Lesen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimal.name"
+msgstr "Minimal"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.description"
+msgstr "Ausgewogene dunkle Oberfläche für blendfreies Stöbern."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalDark.name"
+msgstr "Minimal dunkel"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.description"
+msgstr "Ruhige weiße und graue Oberflächen für den Tag."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.minimalLight.name"
+msgstr "Minimal hell"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.description"
+msgstr "Schilder eines Nachtmarkts: Violettschwarz mit Magenta- und Cyanlicht."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.neonYatai.name"
+msgstr "Neon Yatai"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.description"
+msgstr "Warme Weißtöne mit sanften rosa Akzenten."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sakura.name"
+msgstr "Sakura"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.description"
+msgstr "Rosé- und Lavendeltöne mit funkelndem Rasterton."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.shojoBloom.name"
+msgstr "Shōjo Bloom"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.description"
+msgstr "Milchglas über Rasterpapier mit pillenförmigen Bedienelementen."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiGlass.name"
+msgstr "Sumi Glass"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.description"
+msgstr "Ruhige Tusche auf Papier mit Rasterton und einem korallfarbenen Siegel."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.sumiTone.name"
+msgstr "Sumi & Tone"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.description"
+msgstr "Folgt der Hell- oder Dunkel-Einstellung Ihres Geräts."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.system.name"
+msgstr "System"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.description"
+msgstr "Klare Hierarchie in Schwarz, Weiß und Grau."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.vercelMonochrome.name"
+msgstr "Vercel-Monochrom"
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.description"
+msgstr "Sepia-Papiertöne mit blendfreiem Text."
+
+#. js-lingui-explicit-id
+#: app/features/theme/theme-preset-copy.ts
+msgid "theme.preset.warmPaper.name"
+msgstr "Warmes Papier"
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/theme-guided.ts

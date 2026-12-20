@@ -19,6 +19,7 @@ import { ErrorState } from '@/components/LocalizedStates';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { ThemeDefinition, ThemeSettings } from '@app/shared';
 
+import { getBuiltInThemeDefinition, themeCopyName, themePresetName } from '@/features/theme';
 import { createThemeEditorDraft } from '../components/theme/theme-editor-draft.js';
 import { themeSettingsAfterDelete } from '../components/theme/theme-selection.js';
 import { failureMessage } from '../lib/app-feedback.js';
@@ -77,12 +78,17 @@ function ThemeEditorForm({
   settings: ThemeSettings;
   customThemes: readonly ThemeDefinition[];
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { setThemeSettings, hydrateThemeDefinitions } = useTheme();
   const [draft, setDraft] = useState<ThemeDefinition>(
-    () => createThemeEditorDraft(settings, customThemes).definition,
+    () =>
+      createThemeEditorDraft(settings, customThemes, {
+        presetName: (presetId) =>
+          themePresetName(presetId, i18n, getBuiltInThemeDefinition(presetId).name),
+        copyName: (name) => themeCopyName(name, i18n),
+      }).definition,
   );
   const [issues, setIssues] = useState<readonly ThemeValidationIssue[]>([]);
   const [error, setError] = useState<ThemeEditorError | null>(null);
@@ -159,14 +165,13 @@ function ThemeEditorForm({
   };
 
   const handleDuplicate = () => {
-    const name = draft.name;
     setIssues([]);
     setError(null);
     setDraft({
       ...draft,
       id: createCustomThemeId(globalThis.crypto.randomUUID()),
       // The suggested name is editable copy, not an identifier.
-      name: t({ id: 'theme.editor.copyName', message: `${name} copy` }),
+      name: themeCopyName(draft.name, i18n),
     });
   };
 

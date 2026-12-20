@@ -20,6 +20,7 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 import type { ThemeAppearancePreference, ThemeDefinition, ThemeSettings } from '@app/shared';
 
 import { THEME_PRESETS } from '../presets.js';
+import { themePresetDescription, themePresetName } from '../theme-preset-copy.js';
 import { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from '../preview.js';
 import { resolveEffectiveDark, resolveThemeAppearance } from '../resolve-theme.js';
 import { ConfirmDeleteThemeDialog } from './ConfirmDeleteThemeDialog.js';
@@ -111,7 +112,10 @@ function ThemePresetCard({
   onDuplicate?: () => void;
 }) {
   const { t } = useLingui();
-  const preview = toThemePreviewDefinitionForPreset(presetId, previewDark);
+  const preview = {
+    ...toThemePreviewDefinitionForPreset(presetId, previewDark),
+    name,
+  };
 
   return (
     <ThemeOption
@@ -458,7 +462,7 @@ function LocalizedThemeCustomizationPage({
   onDeleteCustomTheme,
   onRetryCustomThemes,
 }: ThemeCustomizationPageProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const [pendingDelete, setPendingDelete] = useState<ThemeDefinition | null>(null);
   const title = t({ id: 'settings.nav.theme', message: 'Theme' });
 
@@ -560,8 +564,8 @@ function LocalizedThemeCustomizationPage({
               <ThemePresetCard
                 key={preset.id}
                 presetId={preset.id}
-                name={preset.name}
-                description={preset.description}
+                name={themePresetName(preset.id, i18n, preset.name)}
+                description={themePresetDescription(preset.id, i18n, preset.description)}
                 selected={settings.themeId === preset.id}
                 previewDark={
                   preset.id === 'minimal-light'

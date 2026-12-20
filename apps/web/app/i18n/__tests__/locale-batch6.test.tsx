@@ -188,7 +188,7 @@ describe('Spanish batch 6 render probes', () => {
     expect(within(reader).getByRole('button', { name: 'Eliminar' })).toBeVisible();
   });
 
-  it('renders the theme gallery chrome from the Spanish catalog while theme names stay as data', async () => {
+  it('renders the theme gallery chrome from the Spanish catalog while custom theme names stay as data', async () => {
     await activateLocale('es');
     const settings: ThemeSettings = { themeId: 'default', dark: false };
     const custom: ThemeDefinition = {
@@ -203,6 +203,7 @@ describe('Spanish batch 6 render probes', () => {
         isLoading={false}
         isError={false}
         customThemes={[custom]}
+        onDuplicatePreset={() => {}}
         onChange={() => {}}
       />,
     );
@@ -217,6 +218,16 @@ describe('Spanish batch 6 render probes', () => {
     expect(screen.getByRole('button', { name: 'Seleccionar el tema My Sakura' })).toBeVisible();
     expect(screen.getByText('Tema personalizado · basado en sakura')).toBeVisible();
     expect(screen.getByText('Actual')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Seleccionar el tema Mínimo' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Seleccionar el tema Sistema' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Duplicar el tema Mínimo' })).toBeVisible();
+    expect(
+      screen.getByText('Superficies claras y oscuras equilibradas para la lectura diaria.'),
+    ).toBeVisible();
+    expect(
+      screen.getByText('Sigue la preferencia de claro u oscuro de tu dispositivo.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Select Minimal theme' })).toBeNull();
   });
 
   it('renders the not-found status surface and the design system page from the Spanish catalog', async () => {

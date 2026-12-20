@@ -13,6 +13,7 @@ import {
 import type * as ThemeModule from '@/features/theme';
 import { getBuiltInThemeDefinition } from '@/features/theme';
 import type { AppResult, ThemeDefinition, ThemeSettings } from '@app/shared';
+import { activateLocale } from '@/i18n/runtime';
 
 import { getRouter } from '../../router.js';
 import { Route as ThemeRoute } from '../../routes/theme.lazy.js';
@@ -121,12 +122,13 @@ describe('theme routes', () => {
     root = createRoot(container);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     act(() => {
       root.unmount();
     });
     container.remove();
     document.body.innerHTML = '';
+    await activateLocale('en');
   });
 
   async function renderAt(path: string) {
@@ -346,6 +348,39 @@ describe('theme routes', () => {
       expect(container.textContent).toContain('Built-in themes');
     });
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('Given Spanish, Then the gallery duplicate name and the editor copy suggestion use the catalog', async () => {
+    await activateLocale('es');
+    await renderAt('/theme');
+
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>('button[aria-label="Duplicar el tema Mínimo"]')!
+        .click();
+    });
+    await vi.waitFor(() => {
+      expect(mocks.saveThemeDefinition).toHaveBeenCalledTimes(1);
+    });
+    const saved = mocks.saveThemeDefinition.mock.calls[0]?.[1] as ThemeDefinition;
+    expect(saved.name).toBe('Mínimo (copia)');
+    expect(saved.basedOn).toBe('default');
+
+    mocks.saveThemeDefinition.mockClear();
+    await renderAt('/theme/editor');
+    expect(container.textContent).toContain('Editor de temas');
+    const input = container.querySelector<HTMLInputElement>('#theme-name');
+    expect(input?.value).toBe('Mínimo (copia)');
+    const duplicate = [...container.querySelectorAll('button')].find(
+      (candidate) => candidate.getAttribute('aria-label') === 'Duplicar Mínimo (copia)',
+    );
+    expect(duplicate).toBeDefined();
+    act(() => {
+      duplicate!.click();
+    });
+    expect(container.querySelector<HTMLInputElement>('#theme-name')?.value).toBe(
+      'Mínimo (copia) (copia)',
+    );
   });
 
   it('Given the selected custom theme, When Delete is confirmed, Then the selection falls back to the default theme', async () => {

@@ -44,6 +44,7 @@ export {
 } from './derive.js';
 export { fetchThemeSettings, fetchThemeSettingsWithDefaults } from './fetch-theme-settings.js';
 export { toThemePreviewDefinition, toThemePreviewDefinitionForPreset } from './preview.js';
+export { themeCopyName, themePresetDescription, themePresetName } from './theme-preset-copy.js';
 export {
   DEFAULT_DISPLAY_FONT,
   DEFAULT_THEME_ID,
