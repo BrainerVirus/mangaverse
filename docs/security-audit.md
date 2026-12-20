@@ -329,7 +329,7 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
 | GW-083 | `/health` never echoes `SUPABASE_URL`                                                                                    | ok       | —    | `GW-HTTP-01`                                           |
 | GW-084 | CORS is not reflected from the request origin                                                                            | ok       | —    | `GW-HTTP-02`                                           |
 | GW-085 | CORS `*` carries no `allow-credentials`                                                                                  | ok       | —    | `GW-HTTP-02`                                           |
-| GW-086 | `GATEWAY_ORIGIN` pins CORS to one origin                                                                                 | ok       | —    | `GW-HTTP-03`                                           |
+| GW-086 | `GATEWAY_ORIGIN` is an exact comma-separated origin allowlist (single origin stays pinned; invalid fails closed)         | ok       | —    | `GW-HTTP-03`, `cors.test.mjs`                          |
 | GW-087 | Upstream `Set-Cookie` and arbitrary headers are stripped                                                                 | ok       | —    | `GW-HTTP-04`                                           |
 | GW-088 | Client `cookie`/`authorization`/`x-forwarded-for` never reach upstream                                                   | ok       | —    | `GW-HTTP-05`                                           |
 | GW-089 | Only GET reaches upstream; HEAD/PUT/DELETE/PATCH are 405                                                                 | ok       | —    | `GW-HTTP-06`                                           |
