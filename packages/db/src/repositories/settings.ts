@@ -29,7 +29,12 @@ import {
   enqueueProviderSettingField,
   enqueueRecordDelete,
   enqueueRecordUpsert,
+  getSyncSession,
 } from '../sync/local-state.js';
+import {
+  readAccountOnboardingCompleted,
+  writeAccountOnboardingCompleted,
+} from '../sync/onboarding.js';
 import {
   changedShareableAppSettingFields,
   changedShareableProviderSettingFields,
@@ -331,6 +336,27 @@ export async function upsertAppSetting(
       .run();
     enqueueAppSettingField(tx, key, value);
   });
+}
+
+/**
+ * Whether the signed-in account has completed onboarding, from its synced per-account
+ * record. False when signed out or no completion was pulled/recorded yet.
+ */
+export async function getOnboardingCompleted(db: AppDrizzleDb): Promise<boolean> {
+  const session = getSyncSession(db);
+  if (session === undefined) return false;
+  return readAccountOnboardingCompleted(db, session.accountId);
+}
+
+/**
+ * Records onboarding completion for the signed-in account locally and enqueues the
+ * shareable field for sync. A signed-out guest has no account record: its completion
+ * stays in the local `onboarding` row and transfers on the first sign-in.
+ */
+export async function markOnboardingCompleted(db: AppDrizzleDb, now = Date.now()): Promise<void> {
+  const session = getSyncSession(db);
+  if (session === undefined) return;
+  writeAccountOnboardingCompleted(db, session.accountId, now, true);
 }
 
 export async function deleteAppSetting(db: AppDrizzleDb, key: string): Promise<void> {
