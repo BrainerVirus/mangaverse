@@ -50,7 +50,7 @@ Vercel's automatic `main` deployment anymore: `vercel.json` carries
 from `main` while leaving all other branches (and pull request previews) enabled. CLI deployments
 (`vercel deploy --prebuilt --prod`) are not affected by `git.deploymentEnabled`.
 
-Both workflows use the pinned Vercel CLI (`pnpm dlx vercel@63.1.2`) prebuilt flow, in order:
+Both workflows use the pinned Vercel CLI (`npx --yes vercel@63.1.2`) prebuilt flow, in order:
 
 1. **Preflight** fails with the missing secret/variable named (never its value) before installing or
    building: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB` (production) or

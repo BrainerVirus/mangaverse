@@ -167,10 +167,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Pull the Vercel production environment
-        run: pnpm dlx vercel@63.1.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
+        run: npx --yes vercel@63.1.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - name: Build the prebuilt Vercel output
-        run: pnpm dlx vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"
+        run: npx --yes vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"
 
       - name: Check the Vercel output
         run: node scripts/check-vercel-config.mjs --output apps/web/dist/vercel
@@ -180,7 +180,7 @@ jobs:
         run: |
           set -euo pipefail
           log=$(mktemp)
-          pnpm dlx vercel@63.1.2 deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee "$log"
+          npx --yes vercel@63.1.2 deploy --prebuilt --prod --token="$VERCEL_TOKEN" | tee "$log"
           url=$(grep -Eo 'https://[^[:space:]]+' "$log" | tail -n 1 || true)
           if [ -z "$url" ]; then
             echo "::error::Vercel deploy did not print a deployment URL."
