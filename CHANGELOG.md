@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-20
+
 ### Fixed
 
 - existing web OPFS and IndexedDB snapshots now run bundled migrations when first opened and when reloaded from another tab, fixing the v0.2.0 reader error `table chapter_pages has no column named image_referer`; the additive upgrade preserves local rows, an idempotent repair also recovers a migration ledger that recorded 0019 without the matching column, and concurrent upgraded tabs normalize their merge base so settings/provider rows are not dropped after a compare-and-swap conflict

@@ -6,7 +6,7 @@ A local-first manga, comic and webtoon reader. The Electron desktop app is being
 
 ## Status
 
-Current preview: **v0.2.0**. The Electron desktop app and the web app work end-to-end locally:
+Current preview: **v0.2.1**. The Electron desktop app and the web app work end-to-end locally:
 
 - required Focused Flow onboarding → provider search and discover → library → detail → reader
 - reader: Split Plates chrome and stage settings sheet; single, double and strip/webtoon modes; zoom and pan; keyboard, wheel and tap navigation; resume after reload; cached chapters reopen offline
