@@ -291,7 +291,12 @@ describe('CommandPalette', () => {
     await renderShell();
     const { palette } = await openFromButton();
     const panel = palette.querySelector<HTMLElement>('[data-glass-tier]')!;
-    expect(Number(panel.style.opacity)).toBeLessThan(1);
+    // GSAP owns the inline opacity (start 0, end 1). Under a slow runner the short
+    // fade can finish before this assertion, so assert the style was applied and it
+    // settles at 1 instead of relying on sampling mid-tween; the enter timeline's
+    // starting opacity is covered deterministically in shell-motion.test.ts.
+    expect(panel.style.opacity).not.toBe('');
+    expect(Number(panel.style.opacity)).toBeLessThanOrEqual(1);
     await waitFor(() => expect(panel.style.opacity).toBe('1'), { timeout: 2_000 });
 
     await act(async () => {
