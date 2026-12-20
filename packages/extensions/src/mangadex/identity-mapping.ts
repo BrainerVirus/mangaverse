@@ -123,6 +123,7 @@ export function toMangadexChapterPages(
     index: page.index,
     image: {
       url: page.imageUrl,
+      ...(page.referer !== undefined ? { referer: page.referer } : {}),
       ...(page.locatorExpiresAt !== undefined ? { locatorExpiresAt: page.locatorExpiresAt } : {}),
     },
   }));

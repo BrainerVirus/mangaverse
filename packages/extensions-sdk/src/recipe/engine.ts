@@ -875,14 +875,35 @@ function normalizeChapter(
   });
 }
 
+/**
+ * The per-page Referer a pages operation's `imageReferer: 'origin'` derives:
+ * the operation's origin, as `<origin>/`. Absent when the operation does not
+ * opt in.
+ */
+function resolvePageReferer(
+  op: JsonOperation | HtmlOperation | JsonOperationV2 | HtmlOperationV2,
+  requestUrl: string,
+): string | undefined {
+  if (op.imageReferer !== 'origin') return undefined;
+  if (!URL.canParse(requestUrl)) return undefined;
+  const origin = new URL(requestUrl).origin;
+  if (origin === 'null') return undefined;
+  return `${origin}/`;
+}
+
 function normalizePage(
   mapper: ItemMapper,
   index: number,
   domains: readonly string[],
+  referer: string | undefined,
 ): AppResult<ProviderPage> {
   const imageUrl = requiredUrl(mapper, 'imageUrl', index, domains);
   if (!imageUrl.ok) return imageUrl;
-  return ok({ index, imageUrl: imageUrl.value });
+  return ok({
+    index,
+    imageUrl: imageUrl.value,
+    ...(referer !== undefined ? { referer } : {}),
+  });
 }
 
 /**
@@ -1617,12 +1638,14 @@ async function runJsonOperation(
   }
 
   const mapped: ProviderPage[] = [];
+  const pageReferer = resolvePageReferer(op, requestUrl);
   for (let index = 0; index < items.length; index += 1) {
     if (now() > deadline) return timeLimited();
     const result = normalizePage(
       createJsonMapper(op, items[index], context),
       index,
       recipe.domains,
+      pageReferer,
     );
     if (!result.ok) return result;
     mapped.push(result.value);
@@ -1713,11 +1736,12 @@ function runHtmlOperation(
   }
 
   const mapped: ProviderPage[] = [];
+  const pageReferer = resolvePageReferer(op, requestUrl);
   for (let index = 0; index < items.length; index += 1) {
     if (now() > deadline) return timeLimited();
     const element = items[index];
     if (element === undefined) continue;
-    const result = normalizePage(mapperFor(element), index, recipe.domains);
+    const result = normalizePage(mapperFor(element), index, recipe.domains, pageReferer);
     if (!result.ok) return result;
     mapped.push(result.value);
   }

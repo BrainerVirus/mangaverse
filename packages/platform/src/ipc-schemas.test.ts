@@ -116,6 +116,17 @@ const valid: PlatformIpcRequest[] = [
     ],
   },
   {
+    channel: PLATFORM_IPC.PROVIDER_NETWORK_STORE,
+    args: [
+      {
+        providerId: 'mangagoku',
+        url: 'https://img.mangagoku.com/page.jpg',
+        key: 'page:mangagoku:m:c:0',
+        referer: 'https://www.mangagoku.com/',
+      },
+    ],
+  },
+  {
     channel: PLATFORM_IPC.PROVIDER_NETWORK_STORE_USER_INITIATED,
     args: [{ url: 'https://example.com/cover.jpg', key: 'page:cover:mangadex:m' }],
   },
@@ -224,6 +235,17 @@ const invalid: { channel: PlatformIpcChannel; args: unknown[] }[] = [
     channel: PLATFORM_IPC.PROVIDER_NETWORK_STORE,
     args: [
       { providerId: 'mangadex', url: 'https://uploads.mangadex.org/page.png', key: 'cover:x:y' },
+    ],
+  },
+  {
+    channel: PLATFORM_IPC.PROVIDER_NETWORK_STORE,
+    args: [
+      {
+        providerId: 'mangadex',
+        url: 'https://uploads.mangadex.org/page.png',
+        key: 'page:mangadex:m:c:0',
+        referer: 'file:///etc/passwd',
+      },
     ],
   },
   {

@@ -59,6 +59,10 @@ const themeAppearancePetSql = readFileSync(
   'utf8',
 );
 const themeStatusStyleSql = readFileSync(`${migrationsRoot}/0018_theme_status_style.sql`, 'utf8');
+const chapterPageRefererSql = readFileSync(
+  `${migrationsRoot}/0019_chapter_page_referer.sql`,
+  'utf8',
+);
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -156,6 +160,11 @@ const migrationFiles = [
     tag: '0018_theme_status_style',
     sql: themeStatusStyleSql,
     hash: 'a8ba9f55afd23d949a4d2022e41a513595814f17329535e72290ec623a16397d',
+  },
+  {
+    tag: '0019_chapter_page_referer',
+    sql: chapterPageRefererSql,
+    hash: '81dbac00b8925093185b7ae2b81d3c218523a0be015a91b50ad5a0e8d629cbd5',
   },
 ];
 
@@ -508,7 +517,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(19);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(20);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -744,7 +753,7 @@ describe('0016 release events', () => {
 
     // Running the migration again applies nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(19);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(20);
     expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
     expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();

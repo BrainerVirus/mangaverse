@@ -192,6 +192,69 @@ describe('recipe engine', () => {
     expect(result.error.details?.status).toBe(503);
   });
 
+  it('maps imageReferer origin to every page referer on the pages operation', async () => {
+    const makeRecipe = (imageReferer?: 'origin'): JsonObject => ({
+      schemaVersion: 1,
+      id: 'engine-pages',
+      name: 'Engine pages',
+      version: '1.0.0',
+      source: 'https://example.com',
+      domains: ['api.example.com', 'cdn.example.com'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['pages'],
+      operations: {
+        pages: {
+          response: 'json',
+          ...(imageReferer !== undefined ? { imageReferer } : {}),
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/manga/{mangaId}/chapter/{chapterId}',
+            params: { mangaId: { type: 'string' }, chapterId: { type: 'string' } },
+          },
+          items: 'json.pages[]',
+          map: { imageUrl: 'url' },
+        },
+      },
+    });
+    const body = JSON.stringify({
+      pages: [{ url: 'https://cdn.example.com/0.jpg' }, { url: 'https://cdn.example.com/1.jpg' }],
+    });
+    const params = { mangaId: 'm1', chapterId: 'c1' };
+
+    const withReferer = createStubRequest(singleResponse(body));
+    const opted = await runRecipeOperation(makeRecipe('origin'), 'pages', params, {
+      request: withReferer.request,
+    });
+    expect(opted).toEqual({
+      ok: true,
+      value: [
+        {
+          index: 0,
+          imageUrl: 'https://cdn.example.com/0.jpg',
+          referer: 'https://api.example.com/',
+        },
+        {
+          index: 1,
+          imageUrl: 'https://cdn.example.com/1.jpg',
+          referer: 'https://api.example.com/',
+        },
+      ],
+    });
+
+    const without = createStubRequest(singleResponse(body));
+    const plain = await runRecipeOperation(makeRecipe(), 'pages', params, {
+      request: without.request,
+    });
+    expect(plain).toEqual({
+      ok: true,
+      value: [
+        { index: 0, imageUrl: 'https://cdn.example.com/0.jpg' },
+        { index: 1, imageUrl: 'https://cdn.example.com/1.jpg' },
+      ],
+    });
+  });
+
   it('reports an unsupported operation', async () => {
     const recipe = minimalRecipe();
     const stub = createStubRequest(singleResponse(SEARCH_BODY));

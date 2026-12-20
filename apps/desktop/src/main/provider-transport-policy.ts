@@ -3,6 +3,7 @@ import {
   err,
   ok,
   parseBoundedJson,
+  providerDomainsAllowHost,
   readOnlyGraphqlDocumentProblem,
   type AppResult,
 } from '@app/shared';
@@ -507,6 +508,47 @@ function refererFromSource(sourceUrl: string | undefined): string | undefined {
   }
   const pathname = parsed.pathname === '' ? '/' : parsed.pathname;
   return `${parsed.origin}${pathname}`;
+}
+
+/**
+ * Validates the host-derived per-page Referer on a main-process image store
+ * call. The renderer may only name the root of an origin its provider declares
+ * in the manifest; any other value is refused rather than sent to the image
+ * host. Absent means no Referer header, unchanged from providers that do not
+ * opt in.
+ */
+export function authorizePageReferer(
+  entry: ProviderAllowlistEntry | undefined,
+  referer: string | undefined,
+): AppResult<string | undefined> {
+  if (referer === undefined) return ok(undefined);
+  if (referer.length === 0 || referer.length > 4096) {
+    return denied('The page referer is missing or too long.');
+  }
+  if (hasRawUrlForbidden(referer)) {
+    return denied('The page referer may not contain controls or whitespace.');
+  }
+  if (referer.includes('#') || referer.includes('\\')) {
+    return denied('The page referer may not carry a fragment or backslash.');
+  }
+  if (!URL.canParse(referer)) return denied('The page referer is invalid.');
+  const parsed = new URL(referer);
+  if (parsed.protocol !== 'https:') return denied('The page referer must be https.');
+  if (parsed.username !== '' || parsed.password !== '') {
+    return denied('The page referer may not carry credentials.');
+  }
+  if (parsed.port !== '') return denied('The page referer must use the default https port.');
+  if (parsed.pathname !== '/' || parsed.search !== '' || parsed.hash !== '') {
+    return denied('The page referer must be the declared origin root.');
+  }
+  if (entry === undefined) {
+    return denied('The provider has no declared domains for a page referer.');
+  }
+  const host = parsed.hostname.replace(/^\[|\]$/g, '');
+  if (!providerDomainsAllowHost(entry.domains, host)) {
+    return denied('The page referer origin is not declared by the provider.');
+  }
+  return ok(`${parsed.origin}/`);
 }
 
 function authorizeHeaders(

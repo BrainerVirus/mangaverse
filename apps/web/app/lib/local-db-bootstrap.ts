@@ -97,6 +97,9 @@ const THEME_APPEARANCE_PET_MIGRATION_HASH =
 const THEME_STATUS_STYLE_MIGRATION_HASH =
   'a8ba9f55afd23d949a4d2022e41a513595814f17329535e72290ec623a16397d';
 
+const CHAPTER_PAGE_REFERER_MIGRATION_HASH =
+  '81dbac00b8925093185b7ae2b81d3c218523a0be015a91b50ad5a0e8d629cbd5';
+
 export interface BundledMigrations {
   readonly journal: BundledMigrationJournal;
   readonly files: readonly BundledMigrationFile[];
@@ -124,6 +127,7 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     { default: releaseEventsMigrationSql },
     { default: themeAppearancePetMigrationSql },
     { default: themeStatusStyleMigrationSql },
+    { default: chapterPageRefererMigrationSql },
     { default: migrationJournal },
   ] = await Promise.all([
     import('@app/db/migrations/0000_initial.sql?raw'),
@@ -145,6 +149,7 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
     import('@app/db/migrations/0016_release_events.sql?raw'),
     import('@app/db/migrations/0017_theme_appearance_pet.sql?raw'),
     import('@app/db/migrations/0018_theme_status_style.sql?raw'),
+    import('@app/db/migrations/0019_chapter_page_referer.sql?raw'),
     import('@app/db/migrations/meta/_journal.json'),
   ]);
 
@@ -229,6 +234,11 @@ export async function loadBundledMigrations(): Promise<BundledMigrations> {
         tag: '0018_theme_status_style',
         sql: themeStatusStyleMigrationSql,
         hash: THEME_STATUS_STYLE_MIGRATION_HASH,
+      },
+      {
+        tag: '0019_chapter_page_referer',
+        sql: chapterPageRefererMigrationSql,
+        hash: CHAPTER_PAGE_REFERER_MIGRATION_HASH,
       },
     ],
   };

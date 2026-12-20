@@ -717,8 +717,9 @@ export async function fetchMainProcessBytes(
   isAllowedUrl: (url: string) => Promise<boolean>,
   deps: NetworkTransportDeps,
   deadline = Date.now() + REQUEST_TIMEOUT_MS,
+  init: Pick<NetworkRequestInit, 'headers'> = {},
 ): Promise<NetworkFetchResult> {
-  const response = await fetchNetworkResponse(url, isAllowedUrl, deps, deadline);
+  const response = await fetchNetworkResponse(url, isAllowedUrl, deps, deadline, init);
   if (response.status < 200 || response.status >= 300) {
     throw new NetworkFetchError(
       'network.http-status',

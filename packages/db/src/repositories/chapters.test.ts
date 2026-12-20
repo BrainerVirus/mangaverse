@@ -927,6 +927,7 @@ describe('chapter page locator persistence', () => {
           index: 0,
           image: {
             url: 'https://old.example/0.jpg',
+            referer: 'https://old.example/',
             locatorExpiresAt: expired,
             width: 800,
             height: 1200,
@@ -944,6 +945,7 @@ describe('chapter page locator persistence', () => {
       pageId: toChapterPageId('locator-1-0'),
       pageIndex: 0,
       url: 'https://old.example/0.jpg',
+      referer: 'https://old.example/',
       locatorExpiresAt: expired,
     });
 
@@ -952,6 +954,7 @@ describe('chapter page locator persistence', () => {
         pageIndex: 0,
         pageId: toChapterPageId('locator-1-0'),
         url: 'https://new.example/0.jpg',
+        referer: 'https://new.example/',
         locatorExpiresAt: fresh,
       },
       {
@@ -969,6 +972,7 @@ describe('chapter page locator persistence', () => {
     ]);
     expect(chapter?.pages[0]?.image).toEqual({
       url: 'https://new.example/0.jpg',
+      referer: 'https://new.example/',
       locatorExpiresAt: fresh,
       width: 800,
       height: 1200,

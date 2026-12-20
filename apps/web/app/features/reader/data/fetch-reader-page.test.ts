@@ -56,7 +56,12 @@ describe('fetchReaderPage', () => {
         {
           id: toChapterPageId('page-1'),
           index: 0,
-          image: { url: 'https://example.com/1.jpg', width: 800, height: 1200 },
+          image: {
+            url: 'https://example.com/1.jpg',
+            referer: 'https://example.com/',
+            width: 800,
+            height: 1200,
+          },
         },
         {
           id: toChapterPageId('page-2'),
@@ -91,6 +96,11 @@ describe('fetchReaderPage', () => {
     const page = await fetchReaderPage(db, chapterId);
     expect(page).toBeDefined();
     expect(page?.chapter.title).toBe('Chapter 1');
+    expect(page?.chapter.pages[0]?.image).toMatchObject({
+      url: 'https://example.com/1.jpg',
+      referer: 'https://example.com/',
+    });
+    expect(page?.chapter.pages[1]?.image.referer).toBeUndefined();
     expect(page?.sourceName).toBeUndefined();
     // The back pill names the series from the stored identity.
     expect(page?.seriesTitle).toBe('Reader Target');

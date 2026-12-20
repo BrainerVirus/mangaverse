@@ -538,6 +538,7 @@ async function performProviderPagesRefresh(input: {
       pageIndex: page.index,
       pageId: page.id,
       url: page.image.url,
+      ...(page.image.referer !== undefined ? { referer: page.image.referer } : {}),
       ...(page.image.locatorExpiresAt !== undefined
         ? { locatorExpiresAt: page.image.locatorExpiresAt }
         : {}),
@@ -567,7 +568,9 @@ export interface RefreshChapterPageLocatorInput {
 export async function refreshProviderChapterPageLocator(
   db: AppDrizzleDb,
   input: RefreshChapterPageLocatorInput,
-): Promise<AppResult<{ readonly url: string; readonly locatorExpiresAt?: string }>> {
+): Promise<
+  AppResult<{ readonly url: string; readonly referer?: string; readonly locatorExpiresAt?: string }>
+> {
   const chapterId = input.chapterId as ChapterId;
   const chapter = await getChapter(db, chapterId);
   if (chapter === undefined) {
@@ -619,6 +622,7 @@ export async function refreshProviderChapterPageLocator(
   ) {
     return ok({
       url: current.url,
+      ...(current.referer !== undefined ? { referer: current.referer } : {}),
       ...(current.locatorExpiresAt !== undefined
         ? { locatorExpiresAt: current.locatorExpiresAt }
         : {}),
@@ -669,6 +673,7 @@ export async function refreshProviderChapterPageLocator(
   }
   return ok({
     url: target.image.url,
+    ...(target.image.referer !== undefined ? { referer: target.image.referer } : {}),
     ...(target.image.locatorExpiresAt !== undefined
       ? { locatorExpiresAt: target.image.locatorExpiresAt }
       : {}),

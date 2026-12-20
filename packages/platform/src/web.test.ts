@@ -512,6 +512,29 @@ describe('web providerNetwork byte fetches', () => {
     expect(refusals).toEqual([]);
   });
 
+  it('Given a page referer, When the bytes come back, Then the fetch init carries it as referrer', async () => {
+    const fetchImpl = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(
+      async (input) => imageResponse(String(input)),
+    );
+    const adapter = createWebPlatformAdapter({ fetch: fetchImpl });
+    await adapter.providerNetwork.replaceProviders(
+      [{ providerId: 'mangagoku', domains: ['www.mangagoku.com', 'img.mangagoku.com'] }],
+      1,
+    );
+
+    const result = await adapter.network.fetchBytes('https://img.mangagoku.com/page.jpg', {
+      providerId: 'mangagoku',
+      referer: 'https://www.mangagoku.com/',
+    });
+
+    expect(result.ok).toBe(true);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0]?.[1]).toMatchObject({
+      referrer: 'https://www.mangagoku.com/',
+      referrerPolicy: 'unsafe-url',
+    });
+  });
+
   it('Given a declared host that redirects to an undeclared one, Then it is never contacted and no bytes are delivered', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) =>
       String(input) === 'https://uploads.mangadex.org/redirect.jpg'

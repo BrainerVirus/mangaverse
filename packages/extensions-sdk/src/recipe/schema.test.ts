@@ -334,6 +334,35 @@ describe('recipe schema', () => {
       'operations.search.map.title',
     );
   });
+
+  it('accepts imageReferer origin on pages and refuses it elsewhere or with another value', () => {
+    const recipe = minimalRecipe();
+    recipe['capabilities'] = ['search', 'pages'];
+    operations(recipe)['pages'] = {
+      response: 'json',
+      request: {
+        method: 'GET',
+        url: 'https://api.example.com/manga/{mangaId}/chapter/{chapterId}',
+        params: { mangaId: { type: 'string' }, chapterId: { type: 'string' } },
+      },
+      items: 'json.pages[]',
+      map: { imageUrl: 'url' },
+      imageReferer: 'origin',
+    };
+    expect(validateRecipeDocument(recipe).ok).toBe(true);
+
+    const badValue = clone(recipe);
+    (operations(badValue)['pages'] as JsonObject)['imageReferer'] = 'chapter';
+    expect(expectInvalid(badValue, 'operations.pages.imageReferer')).toBe(
+      'operations.pages.imageReferer',
+    );
+
+    const onSearch = minimalRecipe();
+    search(onSearch)['imageReferer'] = 'origin';
+    expect(expectInvalid(onSearch, 'operations.search.imageReferer')).toBe(
+      'operations.search.imageReferer',
+    );
+  });
 });
 
 describe('recipe schema cloning guard', () => {

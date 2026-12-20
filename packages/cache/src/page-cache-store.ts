@@ -72,6 +72,11 @@ export interface PageCacheLookupInput {
   readonly pageIndex: number;
   readonly remoteUrl: string;
   /**
+   * Host-derived Referer beside the remote URL for callers with no persisted
+   * chapter page row (headless/tests). The DB row's referer wins when present.
+   */
+  readonly referer?: string | undefined;
+  /**
    * Explicit locator expiry fallback when no persisted chapter page row carries
    * one (tests/headless callers). The DB row's expiry wins when present.
    */
@@ -206,6 +211,7 @@ async function storeRemotePageInMain(
       providerId,
       url: input.remoteUrl,
       key: blobKey,
+      ...(input.referer !== undefined ? { referer: input.referer } : {}),
     });
     if (!result.ok) {
       return { kind: 'failed', failure: failureFromError(result.error, 'storage') };
@@ -247,6 +253,7 @@ type ResolvedRemoteLocator =
       readonly kind: 'ok';
       readonly url: string;
       readonly locatorExpiresAt?: string;
+      readonly referer?: string;
     }
   | { readonly kind: 'failed'; readonly failure: PageCacheFailure };
 
@@ -269,16 +276,22 @@ async function resolveRemotePageLocator(
   );
   const url = stored?.url ?? input.remoteUrl;
   const expiresAt = stored?.locatorExpiresAt ?? input.locatorExpiresAt;
-  const withExpiry = (nextUrl: string, nextExpiry: string | undefined) => ({
+  const referer = stored?.referer ?? input.referer;
+  const withExpiry = (
+    nextUrl: string,
+    nextExpiry: string | undefined,
+    nextReferer: string | undefined,
+  ) => ({
     kind: 'ok' as const,
     url: nextUrl,
     ...(nextExpiry !== undefined ? { locatorExpiresAt: nextExpiry } : {}),
+    ...(nextReferer !== undefined ? { referer: nextReferer } : {}),
   });
-  if (!isLocatorExpired(expiresAt)) return withExpiry(url, expiresAt);
+  if (!isLocatorExpired(expiresAt)) return withExpiry(url, expiresAt, referer);
   const refresh = input.refreshPageLocator;
   // No reader-session handler (for example a background download): try the
   // stale locator once, never infer expiry from a 403/404 and never loop.
-  if (refresh === undefined) return withExpiry(url, expiresAt);
+  if (refresh === undefined) return withExpiry(url, expiresAt, referer);
   const refreshed = await refresh({
     providerId: String(input.providerId),
     mangaId: String(input.mangaId),
@@ -289,13 +302,18 @@ async function resolveRemotePageLocator(
   if (!refreshed.ok) {
     return { kind: 'failed', failure: failureFromError(refreshed.error, 'network') };
   }
-  return withExpiry(refreshed.value.url, refreshed.value.locatorExpiresAt);
+  return withExpiry(
+    refreshed.value.url,
+    refreshed.value.locatorExpiresAt,
+    refreshed.value.referer ?? referer,
+  );
 }
 
 async function fetchRemotePage(
   adapter: PlatformAdapter,
   providerId: string,
   remoteUrl: string,
+  referer: string | undefined,
 ): Promise<RemotePageResult> {
   // Web has no main process; refuse an undeclared host before the bytes leave
   // the page. Desktop leaves `isAllowedHost` absent because main enforces it.
@@ -310,7 +328,10 @@ async function fetchRemotePage(
   }
   // Web checks the redirect's final URL against the provider allowlist before
   // returning bytes; desktop leaves that to main.
-  const result = await adapter.network.fetchBytes(remoteUrl, { providerId });
+  const result = await adapter.network.fetchBytes(remoteUrl, {
+    providerId,
+    ...(referer !== undefined ? { referer } : {}),
+  });
   if (!result.ok) {
     return { kind: 'failed', failure: failureFromError(result.error, 'network') };
   }
@@ -337,7 +358,12 @@ async function fetchPageBytes(input: PageCacheLookupInput): Promise<RemotePageRe
     return existingFetch;
   }
 
-  const fetchPromise = fetchRemotePage(input.adapter, String(input.providerId), input.remoteUrl);
+  const fetchPromise = fetchRemotePage(
+    input.adapter,
+    String(input.providerId),
+    input.remoteUrl,
+    input.referer,
+  );
   inFlightPageFetches.set(fetchKey, fetchPromise);
   try {
     return await fetchPromise;
@@ -559,6 +585,7 @@ async function prefetchPageToCache(
     ...(locator.locatorExpiresAt !== undefined
       ? { locatorExpiresAt: locator.locatorExpiresAt }
       : {}),
+    ...(locator.referer !== undefined ? { referer: locator.referer } : {}),
   };
 
   if (input.adapter.providerNetwork.fetchAndStore !== undefined) {
@@ -614,6 +641,7 @@ async function resolvePageObjectUrlUncached(
     ...(locator.locatorExpiresAt !== undefined
       ? { locatorExpiresAt: locator.locatorExpiresAt }
       : {}),
+    ...(locator.referer !== undefined ? { referer: locator.referer } : {}),
   };
 
   // Desktop: main stores the page and returns only its URL and size. No bytes
@@ -929,6 +957,8 @@ const PREFETCH_CONCURRENCY = 4;
 export interface PrefetchPage {
   readonly pageIndex: number;
   readonly remoteUrl: string;
+  /** Host-derived Referer beside the URL, when the pages operation opts in. */
+  readonly referer?: string;
   readonly locatorExpiresAt?: string;
 }
 
@@ -1039,6 +1069,7 @@ export async function prefetchChapterPages(
               chapterId: input.chapterId,
               pageIndex: page.pageIndex,
               remoteUrl: page.remoteUrl,
+              ...(page.referer !== undefined ? { referer: page.referer } : {}),
               ...(page.locatorExpiresAt !== undefined
                 ? { locatorExpiresAt: page.locatorExpiresAt }
                 : {}),
