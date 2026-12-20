@@ -3985,7 +3985,7 @@ msgstr "호환성 버전은 점으로 구분된 숫자 세그먼트를 사용해
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "커뮤니티 레시피는 데스크톱 앱에서만 설치하고 실행할 수 있습니다."
+msgstr "커뮤니티 레시피는 데스크톱 또는 웹에서 실행됩니다. 웹에서는 GET 요청만 보낼 수 있습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "이 제공자를 설치할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "레시피를 설치할 수 없습니다."
 
@@ -4618,6 +4619,7 @@ msgstr "내보낸 제공자를 검토할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "레시피를 검토할 수 없습니다."
 
@@ -5891,6 +5893,7 @@ msgstr "속도 제한은 0 이상의 숫자여야 합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "취소"
 
@@ -7025,6 +7028,7 @@ msgstr "이 보기는 처음 {0}개 작품으로 제한됩니다."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "불러오는 중…"
 

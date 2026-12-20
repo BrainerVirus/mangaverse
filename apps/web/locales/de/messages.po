@@ -3985,7 +3985,7 @@ msgstr "Die Kompatibilitätsversion muss durch numerische Punkte getrennte Segme
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Community-Rezepte können nur in der Desktop-App installiert und ausgeführt werden."
+msgstr "Community-Rezepte laufen auf dem Desktop oder im Web; im Web sind nur GET-Anfragen möglich."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "Dieser Anbieter konnte nicht installiert werden."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "Das Rezept konnte nicht installiert werden."
 
@@ -4618,6 +4619,7 @@ msgstr "Die exportierten Anbieter konnten nicht überprüft werden."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "Das Rezept konnte nicht überprüft werden."
 
@@ -5891,6 +5893,7 @@ msgstr "Das Ratenlimit muss eine nicht negative Zahl sein."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "Abbrechen"
 
@@ -7025,6 +7028,7 @@ msgstr "Diese Ansicht ist auf die ersten {0} Titel beschränkt."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "Laden…"
 
