@@ -281,22 +281,23 @@ let recipeRuntimeHost: RecipeRuntimeHost | null = null;
  */
 function recipeHost(runtimeModule: typeof ExtensionsRuntime): RecipeRuntimeHost {
   if (recipeRuntimeHost === null) {
+    const desktop = hasDesktopBridge();
     recipeRuntimeHost = runtimeModule.createRecipeRuntimeHost({
       createWorker: createModuleRecipeWorker,
       fetchFor: (providerId, onFinalUrl) => createProviderFetch(providerId, { onFinalUrl }),
       gateFor: (providerId) => gateFor(providerId, runtimeModule.RECIPE_DEFAULT_RATE_LIMIT_RPM),
       isAuthorized: (providerId, digest, revision) => {
-        if (!hasDesktopBridge()) return false;
+        if (desktop !== hasDesktopBridge()) return false;
         const state = recipeBindingStates.get(providerId);
         return state !== undefined && state.checksum === digest && state.revision === revision;
       },
-      surface: hasDesktopBridge() ? 'desktop' : 'web',
+      surface: desktop ? 'desktop' : 'web',
     });
   }
   return recipeRuntimeHost;
 }
 
-/** Historical approval flags do not grant recipe execution on the web. */
+/** Eligibility follows manifest compatibility, never legacy approval flags. */
 export function canRunRecipeOnThisRuntime(manifest: ProviderManifest): boolean {
   return validateManifestInstallPolicy(manifest).ok;
 }
@@ -320,10 +321,7 @@ export async function registerInstalledRecipeProviders(
   if (generation !== registrationGeneration) return;
   providerRefusals = refusals;
   refusedIdentities = new Map();
-  if (
-    !hasDesktopBridge() ||
-    !installed.some((entry) => entry.enabled && entry.manifest.recipe !== undefined)
-  ) {
+  if (!installed.some((entry) => entry.enabled && entry.manifest.recipe !== undefined)) {
     recipeRuntimeHost?.retain([]);
     return;
   }
@@ -396,22 +394,20 @@ export async function refreshRecipeProviderBindings(db: AppDrizzleDb): Promise<v
 }
 
 export function listProviderBindings(): readonly ProviderAppBinding[] {
-  return hasDesktopBridge()
-    ? [...PROVIDER_BINDINGS, ...recipeBindings.values()]
-    : PROVIDER_BINDINGS;
+  return [...PROVIDER_BINDINGS, ...recipeBindings.values()];
 }
 
 export function getProviderBinding(providerId: string): ProviderAppBinding | null {
   return (
     PROVIDER_BINDINGS.find((binding) => binding.providerId === providerId) ??
-    (hasDesktopBridge() ? recipeBindings.get(providerId) : undefined) ??
+    recipeBindings.get(providerId) ??
     null
   );
 }
 
 /**
  * The binding that owns an app manga id, or null when no enabled, runtime-allowed
- * provider claims it. A disabled recipe, or an unapproved one on the web, owns
+ * provider claims it. A disabled recipe, or a revoked one, owns
  * nothing: detail refresh and page hydration must not reach it.
  */
 export function getBindingForMangaId(mangaId: MangaId): ProviderAppBinding | null {
@@ -432,7 +428,6 @@ export function getBindingForChapterId(chapterId: ChapterId): ProviderAppBinding
 function findRunnableRecipeBinding(
   owns: (binding: ProviderAppBinding) => boolean,
 ): ProviderAppBinding | null {
-  if (!hasDesktopBridge()) return null;
   for (const binding of recipeBindings.values()) {
     if (owns(binding)) return binding;
   }

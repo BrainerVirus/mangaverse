@@ -57,7 +57,7 @@ export function recipeToManifest(
       ...(options.manifestUrl !== undefined ? { manifestUrl: options.manifestUrl } : {}),
       ...(options.publisher !== undefined ? { publisher: options.publisher } : {}),
     },
-    compatibility: { platforms: ['desktop'] },
+    compatibility: { platforms: ['desktop', 'web'] },
     network: { domains: recipe.domains },
     capabilities,
     permissions: ['network.http', 'storage.local'] as const,

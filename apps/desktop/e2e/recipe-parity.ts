@@ -95,13 +95,28 @@ export async function driveShippedWorker(input: {
   for (const match of shellText.matchAll(/<script[^>]+src="([^"]+)"/g)) {
     scriptUrls.add(new URL(match[1]!, location.href).href);
   }
+  // The shell lazy-loads the provider registry (which references the engine
+  // worker), and custom app:// chunk requests may not appear in resource
+  // timing. Follow hashed chunk references from each loaded script, bounded.
+  const fetchedScripts = new Set<string>();
+  const pendingScripts = [...scriptUrls];
   let workerUrl: string | undefined;
-  for (const scriptUrl of scriptUrls) {
-    const text = await (await fetch(scriptUrl)).text();
+  while (pendingScripts.length > 0 && fetchedScripts.size < 64) {
+    const scriptUrl = pendingScripts.shift()!;
+    if (fetchedScripts.has(scriptUrl)) continue;
+    fetchedScripts.add(scriptUrl);
+    const text = await fetch(scriptUrl).then(async (response) =>
+      response.ok ? response.text() : '',
+    );
+    if (text.length === 0) continue;
     const match = /engine-worker-[A-Za-z0-9_-]+\.js/.exec(text);
     if (match !== null) {
-      workerUrl = new URL(match[0], scriptUrl).href;
+      workerUrl = new URL(`/assets/${match[0]}`, location.href).href;
       break;
+    }
+    for (const reference of text.matchAll(/[A-Za-z0-9_-]+-[A-Za-z0-9_-]{8}\.js/g)) {
+      const next = new URL(`/assets/${reference[0]}`, location.href).href;
+      if (!fetchedScripts.has(next)) pendingScripts.push(next);
     }
   }
   if (workerUrl === undefined) throw new Error('No engine-worker chunk referenced by the app');

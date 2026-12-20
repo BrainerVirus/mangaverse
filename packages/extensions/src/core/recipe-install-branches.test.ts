@@ -59,7 +59,7 @@ const codeManifest: ProviderManifest = {
 };
 
 describe('recipe install branch paths', () => {
-  it('accepts pasted recipe text and rejects non-desktop runtime before reading it', async () => {
+  it('accepts pasted recipe text on desktop and web', async () => {
     const { db } = await createSqlJsHarness();
     const text = await prepareRecipeInstall(
       { kind: 'text', text: JSON.stringify(recipe()) },
@@ -70,10 +70,7 @@ describe('recipe install branch paths', () => {
       { kind: 'text', text: JSON.stringify(recipe()) },
       { db, policy: { runtime: 'web' } },
     );
-    expect(web).toMatchObject({
-      ok: false,
-      error: { code: 'extensions.core.policy.recipe_desktop_only' },
-    });
+    expect(web).toEqual(text);
   });
 
   it('refuses to update when the stored recipe is invalid and returns invalid stored metadata', async () => {

@@ -14,6 +14,11 @@ import type {
   PlatformWindowChrome,
 } from '@app/platform';
 
+// Signal only: the trusted renderer consumes the URL once over the existing IPC.
+ipcRenderer.on('mangaverse:install-pending', () => {
+  window.dispatchEvent(new Event('mangaverse:install-pending'));
+});
+
 const bridge: DesktopPlatformBridge = {
   getCapabilities: () => ipcRenderer.invoke(PLATFORM_IPC.CAPABILITIES_GET),
   clipboardReadText: () => ipcRenderer.invoke(PLATFORM_IPC.CLIPBOARD_READ_TEXT),

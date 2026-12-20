@@ -180,7 +180,7 @@ describe('provider allowlist sync', () => {
     ]);
   });
 
-  it('omits community recipes from the web transport snapshot regardless of legacy flags', async () => {
+  it('registers recipe domains on web without gateway identity or desktop transport grants', async () => {
     store = [
       entry({
         id: toExtensionInstallId('comick-recipe'),
@@ -206,7 +206,14 @@ describe('provider allowlist sync', () => {
 
     await syncProviderNetworkAllowlist(db);
 
-    expect(calls.at(-1)?.providers).toEqual([]);
+    expect(calls.at(-1)?.providers).toEqual([
+      {
+        providerId: 'comick-recipe',
+        domains: ['api.comick.dev', 'meo.comick.pictures'],
+        approvedForWeb: false,
+      },
+      { providerId: 'unapproved-recipe', domains: ['api.example.test'], approvedForWeb: false },
+    ]);
   });
 
   it('Given a failed sync, When the next sync runs, Then the failure rejects and the retry sends the same snapshot', async () => {

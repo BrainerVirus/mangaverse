@@ -16,10 +16,7 @@ export interface InstalledProviderSummary {
   readonly capabilityCount: number;
   /** True when the provider is a validated recipe rather than a code package. */
   readonly isRecipe: boolean;
-  /**
-   * A recipe on the web. Its metadata is kept, but recipes are desktop-only, so
-   * no provider call may run on the web.
-   */
+  /** Manifest compatibility only. Web recipes run direct GETs, never gateway requests. */
   readonly recipeWebBlocked: boolean;
   /** S15 cutover trust and lifecycle state; absent only in fixtures that predate it. */
   readonly trust?: ProviderTrustSummary;

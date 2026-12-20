@@ -1,16 +1,19 @@
 import { ok, type AppResult } from '@app/shared';
-import { parseMangaverseInstallExtensionProviderUrl } from '@app/platform';
+import { parseMangaverseInstallLink } from '@app/platform';
 
-export function createInstallProtocolStore() {
+export function createInstallProtocolStore(onPending?: () => void) {
   let pending: string | null = null;
 
   return {
     ingestFromRawUrl(raw: string): AppResult<void> {
-      const r = parseMangaverseInstallExtensionProviderUrl(raw);
+      const r = parseMangaverseInstallLink(raw);
       if (!r.ok) {
         return r;
       }
-      pending = r.value;
+      // Keep the string IPC contract; the outer link carries the pin, never
+      // append it to the URL sent to the recipe host.
+      pending = r.value.fp === undefined ? r.value.recipe : raw;
+      onPending?.();
       return ok(undefined);
     },
     peek(): string | null {

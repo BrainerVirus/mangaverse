@@ -22,8 +22,7 @@ import {
 /**
  * Web gateway routing (spec W4/W5): local data → direct → gateway. Bundled
  * MangaDex falls back to the gateway when the browser gets an HTTP 403. A
- * community recipe is desktop-only, so on the web it is refused before install
- * and never reaches the gateway; nor does a signed-out session.
+ * community recipe uses direct GET only and never reaches the gateway.
  *
  * The build is compiled with GATEWAY_URL=http://gateway.e2e.test (the production
  * Playwright config), and this spec answers that host with a stub, exactly like
@@ -434,31 +433,37 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
   });
 });
 
-test('Given a signed-in web session, When a community recipe is reviewed, Then the policy refuses it as desktop-only and the gateway is never called', async ({
+test('Given a signed-in web session, a confirmed community recipe searches by direct GET and never calls the gateway', async ({
   page,
   localQuickOnboarding,
   mockMangaDex,
 }) => {
   const gateway = await stubGateway(page);
-  await blockDirectComick(page);
+  const methods: string[] = [];
+  await page.route(`https://${API_HOST}/**`, (route) => {
+    methods.push(route.request().method());
+    return route.fulfill({
+      status: 200,
+      headers: CORS,
+      contentType: 'application/json',
+      body: searchFixture,
+    });
+  });
+  await page.route('https://meo.comick.pictures/**', (route) =>
+    route.fulfill({ contentType: 'image/jpeg', body: TINY_JPEG }),
+  );
 
   // The shared fixture signed in and finished setup before the page ran.
   const dialog = await reviewRecipe(page);
 
-  await expect(
-    dialog.getByText('Community recipes can only be installed and run in the desktop app.'),
-  ).toBeVisible({ timeout: 20_000 });
-  await expect(dialog.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await dialog.getByRole('button', { name: 'Confirm install' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
-  // Nothing was installed: the recipe owns no provider, so no Comick search can
-  // run and no request may reach the gateway.
-  await expect(page.getByText('Comick (recipe)')).toHaveCount(0);
   await search(page, 'solo');
-  await expect(page.getByRole('button', { name: 'Solo Leveling' })).toHaveCount(0, {
+  await expect(page.getByRole('button', { name: 'Solo Leveling' }).first()).toBeVisible({
     timeout: 20_000,
   });
+  expect(methods).toEqual(['GET']);
   expect(gateway).toHaveLength(0);
 });
 
