@@ -34,6 +34,7 @@ function register(opts: { trusted?: boolean; requestHop?: RequestHop; online?: b
           : hostname === 'api.mangadex.org' ||
               hostname === 'example.com' ||
               hostname === 'img.mangagoku.com' ||
+              hostname === 'img-r1.2xstorage.com' ||
               hostname === 'www.mangagoku.com'
             ? ['93.184.216.34']
             : ['127.0.0.1'],
@@ -286,6 +287,65 @@ describe('registerProviderNetworkIpc', () => {
     expect(chapterPage).toMatchObject({ ok: false, error: { code: 'network.request-denied' } });
     expect(requestHop).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
+  });
+
+  it('sends the declared cover referer on a cover store call and leaves un-opted covers referer-less', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response',
+      status: 200,
+      headers: { 'content-type': 'image/jpeg' },
+      body: Buffer.from([0xff, 0xd8, 0xff]),
+      finalUrl: request.url.toString(),
+    }));
+    const { replace, call, put } = register({ requestHop });
+    await replace([
+      {
+        providerId: 'mangagoku',
+        domains: ['www.mangagoku.com', 'img-r1.2xstorage.com'],
+      },
+      { providerId: 'mangadex', domains: ['api.mangadex.org'] },
+    ]);
+
+    const stored = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangagoku',
+      url: 'https://img-r1.2xstorage.com/thumb/solo-leveling.webp',
+      key: 'page:cover:mangagoku:m1',
+      referer: 'https://www.mangagoku.com/',
+    })) as { ok: boolean };
+    expect(stored.ok).toBe(true);
+    expect(requestHop.mock.calls[0]?.[0]).toMatchObject({
+      headers: { referer: 'https://www.mangagoku.com/' },
+    });
+    expect(put).toHaveBeenCalledWith(
+      'page:cover:mangagoku:m1',
+      expect.any(Uint8Array),
+      'image/jpeg',
+    );
+
+    requestHop.mockClear();
+    put.mockClear();
+    const foreign = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangagoku',
+      url: 'https://img-r1.2xstorage.com/thumb/solo-leveling.webp',
+      key: 'page:cover:mangagoku:m2',
+      referer: 'https://evil.example/',
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(foreign).toMatchObject({ ok: false, error: { code: 'network.request-denied' } });
+    expect(requestHop).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+
+    const plain = (await call(PLATFORM_IPC.PROVIDER_NETWORK_STORE, {
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/cover.jpg',
+      key: 'page:cover:mangadex:m1',
+    })) as { ok: boolean };
+    expect(plain.ok).toBe(true);
+    expect(requestHop.mock.calls[0]?.[0].headers?.referer).toBeUndefined();
+    expect(put).toHaveBeenCalledWith(
+      'page:cover:mangadex:m1',
+      expect.any(Uint8Array),
+      'image/jpeg',
+    );
   });
 
   it('refuses JXL bytes typed even when the server labels them image/jpeg, and never writes the store', async () => {

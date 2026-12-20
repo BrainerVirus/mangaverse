@@ -63,6 +63,21 @@ describe('provider manifest', () => {
     expect(res.value.capabilities['discovery.search']).toBe(true);
   });
 
+  it('validateProviderManifest carries an imageReferer origin opt-in and refuses another value', () => {
+    const accepted = validateProviderManifest({ ...validManifestInput, imageReferer: 'origin' });
+    expect(accepted.ok).toBe(true);
+    if (!accepted.ok) throw new Error('expected accepted manifest');
+    expect(accepted.value.imageReferer).toBe('origin');
+
+    const refused = validateProviderManifest({ ...validManifestInput, imageReferer: 'site' });
+    expect(refused.ok).toBe(false);
+
+    const plain = validateProviderManifest(validManifestInput);
+    expect(plain.ok).toBe(true);
+    if (!plain.ok) throw new Error('expected plain manifest');
+    expect(plain.value.imageReferer).toBeUndefined();
+  });
+
   it('validateProviderManifest rejects missing required sections', () => {
     expect(validateProviderManifest(null).ok).toBe(false);
     expect(validateProviderManifest({}).ok).toBe(false);
