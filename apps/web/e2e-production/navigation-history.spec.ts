@@ -9,6 +9,7 @@ import {
   waitForPingQuiet,
 } from './helpers.js';
 import { fixturesDir } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -131,7 +132,7 @@ test('next and previous chapters replace the same reader session entry', async (
     },
   ];
   feed.total = 2;
-  await page.route(/\/manga\/[^/?]+\/feed/, (route) => route.fulfill({ json: feed }));
+  await routeMangaDex(page, 'feed', (route) => route.fulfill({ json: feed }));
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   await openChapter(page);
   const firstPath = new URL(page.url()).pathname;

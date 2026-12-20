@@ -8,6 +8,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -144,7 +145,7 @@ test('Given a provider update fails, When Details closes, Then the original cont
   await page.getByRole('button', { name: 'Add to library' }).click();
   await expect(page.getByText('In library', { exact: true })).toBeVisible();
   await waitForPingQuiet(page);
-  await page.route(/\/manga\/[^/?]+\/feed/, (route) =>
+  await routeMangaDex(page, 'feed', (route) =>
     route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),
   );
   // The phone digest (W3.3) is a Review row whose sheet holds "Check for updates", so the

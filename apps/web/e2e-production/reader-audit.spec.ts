@@ -11,6 +11,7 @@ import {
   waitForNewPing,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -212,7 +213,7 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   next.attributes.title = 'The next chapter';
   feed.data = [feed.data[0], next];
   feed.total = 2;
-  await page.route('**/manga/*/feed?*', (route) =>
+  await routeMangaDex(page, 'feed', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(feed) }),
   );
 

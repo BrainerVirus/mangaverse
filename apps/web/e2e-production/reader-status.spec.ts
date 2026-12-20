@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 import { fixturesDir, MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -95,7 +96,7 @@ test('Given a layout status on one chapter, When the next chapter opens, Then th
   next.attributes.title = 'The next chapter';
   feed.data = [feed.data[0], next];
   feed.total = 2;
-  await page.route('**/manga/*/feed?*', (route) =>
+  await routeMangaDex(page, 'feed', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(feed) }),
   );
 
