@@ -29,7 +29,14 @@ function jsonResponse() {
 
 async function pair(options) {
   const clock = options.clock ?? createClock();
-  const env = { ...(options.env ?? {}) };
+  // Quota tests exercise limiter arithmetic, not burst smoothing or metadata cache.
+  const env = {
+    USER_BURST: "1000",
+    HOST_BURST: "1000",
+    HOST_CONCURRENCY: "1000",
+    METADATA_CACHE_TTL_MS: "0",
+    ...(options.env ?? {}),
+  };
   const quota = options.quota ?? createQuotaNamespace(env);
   const make = (overrides = {}) =>
     createHarness({

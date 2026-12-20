@@ -11,9 +11,21 @@
     // request allowance from docs/overhaul/10-web.md. USER_DAILY_BUDGET is one
     // user's share: 100000 / ~10 invite-only users; lower it as the user count grows.
     // DAILY_BUDGET_RESERVE keeps room for revoke/health/operator checks.
+    // USER_RPM/HOST_RPM are steady refill rates; USER_BURST/HOST_BURST are the
+    // small independent burst capacities (fresh buckets never start at full rpm).
+    // HOST_USER_SHARE_PERCENT caps one account's share of a shared host bucket.
+    // HOST_CONCURRENCY caps in-flight upstream requests per host via expiring
+    // Durable Object leases. METADATA_CACHE_TTL_MS is the W6 metadata cache TTL
+    // (search/detail/chapters JSON only; 0 disables cache and single-flight).
+    // Tune these only after observing /health and the structured refusal logs.
     "USER_RPM": "60",
+    "USER_BURST": "6",
     "USER_DAILY_BUDGET": "10000",
     "HOST_RPM": "120",
+    "HOST_BURST": "4",
+    "HOST_USER_SHARE_PERCENT": "50",
+    "HOST_CONCURRENCY": "4",
+    "METADATA_CACHE_TTL_MS": "45000",
     "DAILY_BUDGET": "100000",
   },
   // Production namespace (created 2026-12-09); the kill-switch binding for the deployed Worker.
