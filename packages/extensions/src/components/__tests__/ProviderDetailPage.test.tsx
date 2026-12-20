@@ -140,7 +140,7 @@ describe('ProviderDetailPage uninstall confirmation', () => {
 });
 
 describe('ProviderDetailPage recipe policy', () => {
-  it('shows recipes as desktop-only instead of a legacy web approval', () => {
+  it('does not label compatible recipes desktop-only or show a legacy approval', () => {
     const recipeManifest: ProviderManifest = {
       ...manifest,
       id: toProviderId('audit-recipe'),
@@ -169,7 +169,7 @@ describe('ProviderDetailPage recipe policy', () => {
       />,
     );
 
-    expect(screen.getByText('Desktop app only')).toBeInTheDocument();
+    expect(screen.queryByText('Desktop app only')).not.toBeInTheDocument();
     expect(screen.queryByText('Web approved')).not.toBeInTheDocument();
     expect(screen.queryByText('Yes')).not.toBeInTheDocument();
   });

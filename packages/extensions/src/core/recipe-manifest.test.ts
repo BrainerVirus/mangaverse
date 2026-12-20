@@ -45,7 +45,7 @@ describe('recipeToManifest', () => {
     const manifest = recipeToManifest(recipe(), { checksum: 'abc' });
     expect(manifest.capabilities).toEqual({ 'discovery.search': true });
     expect(manifest.network?.domains).toEqual(['api.comick.dev', 'meo.comick.pictures']);
-    expect(manifest.compatibility.platforms).toEqual(['desktop']);
+    expect(manifest.compatibility.platforms).toEqual(['desktop', 'web']);
     expect(manifest.checksum).toBe('abc');
     expect(manifest.approvedForWeb).toBeUndefined();
     expect(manifest.recipe).toBeDefined();

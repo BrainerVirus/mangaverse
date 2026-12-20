@@ -25,9 +25,8 @@ function summarizeInstalledProvider(
     languages: provider.manifest.languages,
     capabilityCount: enabledCapabilities,
     isRecipe,
-    // Recipes are a desktop feature. On the web the metadata stays visible, but
-    // no recipe call may run, whatever a legacy approval flag says.
-    recipeWebBlocked: isRecipe && runtime === 'web',
+    recipeWebBlocked:
+      isRecipe && runtime === 'web' && !provider.manifest.compatibility.platforms.includes('web'),
     ...(trust !== undefined ? { trust } : {}),
   };
 }

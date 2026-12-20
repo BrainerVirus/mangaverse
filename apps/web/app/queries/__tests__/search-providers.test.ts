@@ -14,7 +14,7 @@ vi.mock('../../lib/provider-registry.js', async (importOriginal) => {
   return {
     listProviderBindings: () => mocks.bindings as unknown as readonly ProviderAppBinding[],
     readInstalledExtensions: mocks.readInstalledExtensions,
-    // The real gate, so a stub cannot hide an unapproved recipe being listed.
+    // Exercise the real manifest policy on web.
     canRunRecipeOnThisRuntime: actual.canRunRecipeOnThisRuntime,
   };
 });
@@ -62,7 +62,6 @@ describe('listSearchProviders', () => {
   beforeEach(() => {
     mocks.bindings = [{ providerId: 'prov-a' }, { providerId: 'prov-b' }, { providerId: 'prov-c' }];
     mocks.readInstalledExtensions.mockReset();
-    // The web has no desktop bridge, so the real gate treats unapproved recipes as blocked.
     delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
   });
 
@@ -86,13 +85,16 @@ describe('listSearchProviders', () => {
     await expect(listSearchProviders(db)).resolves.toEqual([]);
   });
 
-  it('excludes community recipes from web search regardless of legacy approval', async () => {
+  it('includes community recipes in web search regardless of legacy approval', async () => {
     mocks.bindings = [{ providerId: 'unapproved' }, { providerId: 'approved' }];
     mocks.readInstalledExtensions.mockResolvedValue([
       installed('unapproved', { recipe: {} }),
       installed('approved', { recipe: {}, approvedForWeb: true }),
     ]);
 
-    await expect(listSearchProviders(db)).resolves.toEqual([]);
+    await expect(listSearchProviders(db)).resolves.toEqual([
+      { providerId: 'unapproved', label: 'unapproved' },
+      { providerId: 'approved', label: 'approved' },
+    ]);
   });
 });

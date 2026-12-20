@@ -18,11 +18,11 @@ export function currentExtensionInstallPolicy(): ExtensionInstallPolicy {
 }
 
 export function validateRecipeRuntime(policy: ExtensionInstallPolicy): AppResult<void> {
-  if (policy.runtime === 'desktop') return ok(undefined);
+  if (policy.runtime === 'desktop' || policy.runtime === 'web') return ok(undefined);
   return err(
     createAppError({
       code: 'extensions.core.policy.recipe_desktop_only',
-      message: 'Community recipes can only be installed and run in the desktop app.',
+      message: 'Community recipes require the desktop or web app.',
     }),
   );
 }

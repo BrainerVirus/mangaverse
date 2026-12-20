@@ -319,18 +319,19 @@ describe('confirm and recipe install remaining branches', () => {
       { db, policy: { runtime: 'desktop', appVersion: '0.0.3' } },
     );
     if (!prepared.ok) throw new Error(prepared.error.message);
-    expect(await confirmRecipeInstall(prepared.value, { db })).toMatchObject({
+    const unsupported = { db, policy: { runtime: 'mobile' as const } };
+    expect(await confirmRecipeInstall(prepared.value, unsupported)).toMatchObject({
       ok: false,
       error: { code: 'extensions.core.policy.recipe_desktop_only' },
     });
     expect(
-      await prepareRecipeInstall({ kind: 'document', document: recipeEdgeDocument() }, { db }),
+      await prepareRecipeInstall({ kind: 'document', document: recipeEdgeDocument() }, unsupported),
     ).toMatchObject({ ok: false, error: { code: 'extensions.core.policy.recipe_desktop_only' } });
     expect(
       await prepareRecipeInstallFromUrl(
         'https://example.com/recipe.json',
         { fetch: async () => new Response('{}') },
-        { db },
+        unsupported,
       ),
     ).toMatchObject({ ok: false, error: { code: 'extensions.core.policy.recipe_desktop_only' } });
   });

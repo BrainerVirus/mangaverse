@@ -493,7 +493,7 @@ describe('recipe install signed and review edges', () => {
     expect(
       await confirmRecipeInstall(prepared.value, {
         ...deps,
-        policy: { runtime: 'web' },
+        policy: { runtime: 'mobile' },
       }),
     ).toMatchObject({
       ok: false,
@@ -629,8 +629,7 @@ describe('prepare install signed registry paths', () => {
     expect(webPolicy).toMatchObject({
       ok: true,
       value: {
-        step: 'manifestInvalid',
-        lastError: { code: 'extensions.core.policy.recipe_desktop_only' },
+        step: 'awaitingConfirmation',
       },
     });
 

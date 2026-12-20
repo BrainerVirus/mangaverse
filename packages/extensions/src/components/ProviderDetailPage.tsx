@@ -1240,9 +1240,9 @@ function ProviderOverviewRecipeRows({
   if (provider.manifest.recipe === undefined && provider.checksum === undefined) return null;
   return (
     <>
-      {provider.manifest.recipe !== undefined ? (
+      {provider.manifest.recipe !== undefined &&
+      !provider.manifest.compatibility.platforms.includes('web') ? (
         <div>
-          {/* Recipes are a desktop feature; a stored approval flag never runs one on the web. */}
           <dt className="text-sm text-muted-foreground">{labels.webAccess}</dt>
           <dd>{labels.desktopAppOnly}</dd>
         </div>
