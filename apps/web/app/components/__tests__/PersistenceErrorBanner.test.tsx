@@ -100,14 +100,18 @@ describe('local database error banners', () => {
 
     expect(resetLocalDb).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.querySelector('[data-db-status]')?.textContent).toBe('ready');
+    await expect
+      .poll(() => container.querySelector('[data-db-status]')?.textContent, { timeout: 5_000 })
+      .toBe('ready');
     consoleError.mockRestore();
   });
 
   it('Given the database is ready, Then no banner is shown and persistence failures still use their own banner', async () => {
     await renderBanners();
 
-    expect(container.querySelector('[data-db-status]')?.textContent).toBe('ready');
+    await expect
+      .poll(() => container.querySelector('[data-db-status]')?.textContent, { timeout: 5_000 })
+      .toBe('ready');
     expect(container.querySelector('[role="alert"]')).toBeNull();
 
     await act(async () => {

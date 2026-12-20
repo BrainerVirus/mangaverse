@@ -1,9 +1,10 @@
 /**
- * Lazy self-hosted display faces (owner decision: "bring the best of each theme").
- * Each loader imports only the active theme's fontsource CSS from the local package;
- * no CDN or remote URL is ever used (the desktop CSP allows `font-src 'self'` only).
- * Fontsource emits `font-display: swap` and CJK unicode-range chunks, so the fallback
- * stack renders first and only the glyphs a page uses download.
+ * Self-hosted display faces (owner decision: "bring the best of each theme").
+ * The faces are declared once as Latin @font-face rules in `styles/globals.css` (same
+ * fontsource woff2 files; no CDN or remote URL is ever used, and the desktop CSP allows
+ * `font-src 'self'` only). `loadDisplayFont` only asks the browser to fetch the active
+ * theme's face by name, so no extra full fontsource CSS chunk (CJK subsets, duplicate
+ * @font-face rules) is imported at runtime.
  */
 export const DISPLAY_FONT_IDS = [
   'inter',
@@ -18,15 +19,17 @@ export const DISPLAY_FONT_IDS = [
 
 export type DisplayFontId = (typeof DISPLAY_FONT_IDS)[number];
 
-/** The local fontsource CSS modules each id loads (documented for tests and preload). */
+/** The local fontsource Latin face files each id paints with (documented for tests and preload). */
 export const DISPLAY_FONT_SOURCES: Readonly<Record<DisplayFontId, readonly string[]>> = {
   inter: [],
-  'dela-gothic-one': ['@fontsource/dela-gothic-one/400.css'],
-  'shippori-mincho': ['@fontsource/shippori-mincho/600.css', '@fontsource/shippori-mincho/800.css'],
-  'cormorant-garamond': ['@fontsource-variable/cormorant-garamond'],
-  anton: ['@fontsource/anton/400.css'],
-  'zen-maru-gothic': ['@fontsource/zen-maru-gothic/500.css', '@fontsource/zen-maru-gothic/700.css'],
-  'chakra-petch': ['@fontsource/chakra-petch/600.css', '@fontsource/chakra-petch/700.css'],
+  'dela-gothic-one': ['@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2'],
+  'shippori-mincho': ['@fontsource/shippori-mincho/files/shippori-mincho-latin-600-normal.woff2'],
+  'cormorant-garamond': [
+    '@fontsource-variable/cormorant-garamond/files/cormorant-garamond-latin-wght-normal.woff2',
+  ],
+  anton: ['@fontsource/anton/files/anton-latin-400-normal.woff2'],
+  'zen-maru-gothic': ['@fontsource/zen-maru-gothic/files/zen-maru-gothic-latin-700-normal.woff2'],
+  'chakra-petch': ['@fontsource/chakra-petch/files/chakra-petch-latin-700-normal.woff2'],
   // Already imported by globals.css; kept as an id so every preset names a face.
   'jetbrains-mono': [],
 };
@@ -67,55 +70,19 @@ async function requestFaces(id: DisplayFontId): Promise<void> {
   ]);
 }
 
-// Only the active face is imported, once per session; the module cache lives outside React.
+// Only the active face is requested once per session; the module cache lives outside React.
 const loads = new Map<DisplayFontId, Promise<void>>();
 
-async function importDisplayFont(id: DisplayFontId): Promise<void> {
-  switch (id) {
-    case 'inter':
-    case 'jetbrains-mono':
-      return;
-    case 'dela-gothic-one':
-      await import('@fontsource/dela-gothic-one/400.css');
-      return;
-    case 'shippori-mincho':
-      await Promise.all([
-        import('@fontsource/shippori-mincho/600.css'),
-        import('@fontsource/shippori-mincho/800.css'),
-      ]);
-      return;
-    case 'cormorant-garamond':
-      await import('@fontsource-variable/cormorant-garamond');
-      return;
-    case 'anton':
-      await import('@fontsource/anton/400.css');
-      return;
-    case 'zen-maru-gothic':
-      await Promise.all([
-        import('@fontsource/zen-maru-gothic/500.css'),
-        import('@fontsource/zen-maru-gothic/700.css'),
-      ]);
-      return;
-    case 'chakra-petch':
-      await Promise.all([
-        import('@fontsource/chakra-petch/600.css'),
-        import('@fontsource/chakra-petch/700.css'),
-      ]);
-      return;
-  }
-}
-
 /**
- * Loads the active theme's display face CSS and requests its face, resolving once the face is
- * ready (or after a short cap). Safe to call on every theme change: the
- * import is cached and a failed load resolves quietly so the fallback stack stays usable.
+ * Requests the active theme's display face, resolving once the face is ready (or after a
+ * short cap). Safe to call on every theme change: the request is cached and a failed load
+ * resolves quietly so the fallback stack stays usable. The Latin @font-face rules live in
+ * `styles/globals.css`, so no CSS chunk is imported here.
  */
 export function loadDisplayFont(id: DisplayFontId): Promise<void> {
   let pending = loads.get(id);
   if (pending === undefined) {
-    pending = importDisplayFont(id)
-      .then(() => requestFaces(id))
-      .catch(() => undefined);
+    pending = requestFaces(id).catch(() => undefined);
     loads.set(id, pending);
   }
   return pending;

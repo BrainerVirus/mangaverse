@@ -23,21 +23,6 @@ export {
   parseThemeColor,
 } from './color.js';
 export {
-  ThemeCustomizationPage,
-  type ThemeCustomizationPageProps,
-} from './components/ThemeCustomizationPage.js';
-export {
-  ConfirmDeleteThemeDialog,
-  type ConfirmDeleteThemeDialogProps,
-} from './components/ConfirmDeleteThemeDialog.js';
-export {
-  ThemeEditorLoading,
-  ThemeEditorPage,
-  type ThemeEditorError,
-  type ThemeEditorPageProps,
-} from './components/ThemeEditorPage.js';
-export { ThemeGuidedEditor } from './components/ThemeGuidedEditor.js';
-export {
   applyThemeOverrides,
   buildThemeCssVariablesForDefinition,
   deriveThemeVariables,

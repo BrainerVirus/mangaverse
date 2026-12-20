@@ -13,9 +13,6 @@ import type { AppDrizzleDb } from '@app/db';
 import { loadDesktopDns, watchDesktopDns } from '@/features/settings';
 import { i18n } from '@/i18n/runtime';
 import { failureMessage } from '../lib/app-feedback.js';
-import { installFirstPartyProviders } from '../lib/first-party-providers.js';
-import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
-import { startMangaRefreshQueue } from '../lib/manga-refresh-queue.js';
 import { syncProviderNetworkAllowlistReported } from '../lib/provider-allowlist-sync.js';
 import {
   flushLocalDb,
@@ -33,8 +30,11 @@ import { setRouteDataDb } from '../lib/route-data.js';
 
 export type LocalDbStatus = 'loading' | 'ready' | 'error';
 
-/** The sync graph loads after the ready commit; kept out of the component for React Compiler. */
+/** Lazy graphs load after the database opens; kept out of the component for React Compiler. */
 const loadSyncScheduler = () => import('../lib/sync-scheduler.js');
+const loadFirstPartyProviders = () => import('../lib/first-party-providers.js');
+const loadProviderRegistry = () => import('../lib/provider-registry.js');
+const loadMangaRefreshQueue = () => import('../lib/manga-refresh-queue.js');
 
 interface LocalDbContextValue {
   readonly status: LocalDbStatus;
@@ -109,13 +109,20 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     let stopRefreshQueue: (() => void) | undefined;
     let stopSyncScheduler: (() => void) | undefined;
     const stopDns = watchDesktopDns(queryClient);
+    // Start the lazy provider/queue graphs beside the database open, not after it.
+    const firstPartyProviders = loadFirstPartyProviders();
+    const providerRegistry = loadProviderRegistry();
+    const mangaRefreshQueue = loadMangaRefreshQueue();
 
     void localDataProbe()
       .then(() => getLocalDb())
       .then(async (handle) => {
         if (cancelled) return;
         await loadDesktopDns(handle);
+        if (cancelled) return;
         try {
+          const [{ installFirstPartyProviders }, { refreshRecipeProviderBindings }] =
+            await Promise.all([firstPartyProviders, providerRegistry]);
           await installFirstPartyProviders(handle);
           // Recipe bindings are rebuilt from the install table before queries run.
           await refreshRecipeProviderBindings(handle);
@@ -131,6 +138,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
         if (!cancelled) {
           // Pending provider refreshes (O5) resume from the persisted queue here
           // and on every reconnect, without adding a React effect of their own.
+          const { startMangaRefreshQueue } = await mangaRefreshQueue;
+          if (cancelled) return;
           stopRefreshQueue = startMangaRefreshQueue(handle, queryClient);
           // Route loaders warm a page's queries only against a database that is ready.
           setRouteDataDb(handle);

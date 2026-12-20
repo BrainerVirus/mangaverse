@@ -6,8 +6,8 @@ import {
   getBuiltInThemeDefinition,
   saveThemeDefinition,
   themeQueryKeys,
-  ThemeCustomizationPage,
 } from '@/features/theme';
+import { ThemeCustomizationPage } from '../features/theme/components/ThemeCustomizationPage.js';
 import type { ThemeDefinition } from '@app/shared';
 
 import { failureMessage } from '../lib/app-feedback.js';

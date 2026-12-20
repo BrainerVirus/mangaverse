@@ -1,11 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions } from '@app/db/browser/extensions';
 import type { ProviderNetworkRegistration } from '@app/platform';
-import { validateRecipeDocument } from '@app/extensions-sdk';
-import {
-  getBundledProviderManifest,
-  registerInstalledRecipeProviders,
-} from './provider-registry.js';
 
 import {
   createAppPlatformAdapter,
@@ -98,12 +93,20 @@ export function revokeProviderNetworkAccess(
 async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promise<void> {
   const installed = await listInstalledExtensions(db);
   const desktop = hasDesktopBridge();
-  const {
-    buildRecipeTransportPolicy,
-    checkInstalledRecipe,
-    loadInstallLifecycles,
-    validateManifestInstallPolicy,
-  } = await import('@app/extensions/core');
+  const [
+    {
+      buildRecipeTransportPolicy,
+      checkInstalledRecipe,
+      loadInstallLifecycles,
+      validateManifestInstallPolicy,
+    },
+    { getBundledProviderManifest, registerInstalledRecipeProviders },
+    { validateRecipeDocument },
+  ] = await Promise.all([
+    import('@app/extensions/core'),
+    import('./provider-registry.js'),
+    import('@app/extensions-sdk'),
+  ]);
   // A held or revoked row (S15) is left out like a disabled one: main drops it
   // and, per S14b, clears its partition and token slots. An unreadable trust
   // state leaves every recipe out (fail closed); the bundled provider stays.
