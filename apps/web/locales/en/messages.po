@@ -3985,7 +3985,7 @@ msgstr "Compatibility version must use numeric dot-separated segments."
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Community recipes can only be installed and run in the desktop app."
+msgstr "Community recipes run on desktop or web; on web they can only make GET requests."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "Could not install this provider."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "Could not install the recipe."
 
@@ -4618,6 +4619,7 @@ msgstr "Could not review the exported providers."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "Could not review the recipe."
 
@@ -5891,6 +5893,7 @@ msgstr "Rate limit must be a non-negative number."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "Cancel"
 
@@ -7025,6 +7028,7 @@ msgstr "This view is limited to the first {0} titles."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "Loading…"
 

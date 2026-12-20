@@ -3985,7 +3985,7 @@ msgstr "La versione di compatibilità deve utilizzare segmenti numerici separati
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Le ricette della community possono essere installate ed eseguite solo nell’app desktop."
+msgstr "Le ricette della community vengono eseguite su desktop o web; sul web possono effettuare solo richieste GET."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "Impossibile installare questo provider."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "Impossibile installare la ricetta."
 
@@ -4618,6 +4619,7 @@ msgstr "Impossibile rivedere i fornitori esportati."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "Impossibile rivedere la ricetta."
 
@@ -5891,6 +5893,7 @@ msgstr "Il limite di velocità deve essere un numero non negativo."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "Annulla"
 
@@ -7025,6 +7028,7 @@ msgstr "Questa visualizzazione è limitata ai primi {0} titoli."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "Caricamento…"
 

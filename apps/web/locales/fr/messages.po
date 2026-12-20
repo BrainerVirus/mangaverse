@@ -3985,7 +3985,7 @@ msgstr "La version de compatibilité doit utiliser des segments numériques sép
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Les recettes communautaires ne peuvent être installées et exécutées que dans l’application de bureau."
+msgstr "Les recettes communautaires s’exécutent sur le bureau ou sur le web ; sur le web, elles ne peuvent émettre que des requêtes GET."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "Impossible d’installer ce fournisseur."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "Impossible d’installer la recette."
 
@@ -4618,6 +4619,7 @@ msgstr "Impossible d’examiner les fournisseurs exportés."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "Impossible de revoir la recette."
 
@@ -5891,6 +5893,7 @@ msgstr "La limite de débit doit être un nombre non négatif."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "Annuler"
 
@@ -7025,6 +7028,7 @@ msgstr "Cette vue est limitée aux premiers titres {0}."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "Chargement…"
 

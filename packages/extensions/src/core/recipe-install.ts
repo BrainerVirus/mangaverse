@@ -1,6 +1,11 @@
 import type { AppDrizzleDb } from '@app/db';
 import { listInstalledExtensions, upsertInstalledExtension } from '@app/db';
-import type { AppResult, ExtensionInstallMetadata, ProviderContentFlags } from '@app/shared';
+import type {
+  AppResult,
+  ExtensionInstallMetadata,
+  ProviderContentFlags,
+  ProviderManifest,
+} from '@app/shared';
 import { createAppError, err, isPlainObject, ok, toExtensionInstallId } from '@app/shared';
 import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import { parseBoundedJson, parseRecipeDocument, validateRecipeDocument } from '@app/extensions-sdk';
@@ -509,6 +514,46 @@ export async function prepareRecipeInstallFromUrl(
   return buildReview(parsed.value, deps, origin.value, null);
 }
 
+/** Timing-safe equality for signature strings (either may be absent). */
+function signaturesEqual(left: string | undefined, right: string | undefined): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  const a = new TextEncoder().encode(left);
+  const b = new TextEncoder().encode(right);
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
+  return diff === 0;
+}
+
+/**
+ * True when `existing` is exactly the row this confirm would write: the same
+ * provider, recipe digest, version, source, manifest URL and manifest
+ * publisher/signature/checksum. That is a retry of a confirm whose install
+ * write already landed — for example when the trust save that followed it
+ * failed — so it must not be refused as a stale review. A row installed by a
+ * different review (signed vs unsigned, or another digest) never matches.
+ */
+async function isSameInstallRetry(
+  existing: ExtensionInstallMetadata | undefined,
+  recipe: Recipe,
+  checksum: string,
+  manifestUrl: string | null,
+  manifest: ProviderManifest,
+): Promise<boolean> {
+  if (existing === undefined) return false;
+  if (String(existing.id) !== recipe.id) return false;
+  if (existing.checksum !== checksum) return false;
+  if (existing.installedVersion !== recipe.version) return false;
+  if (existing.sourceUrl !== recipe.source) return false;
+  if ((existing.manifestUrl ?? null) !== manifestUrl) return false;
+  if (existing.manifest.checksum !== checksum) return false;
+  if (existing.manifest.source.publisher !== manifest.source.publisher) return false;
+  if (!signaturesEqual(existing.manifest.signature, manifest.signature)) return false;
+  const stored = installedRecipe(existing);
+  if (stored === null || String(existing.manifest.id) !== recipe.id) return false;
+  return (await recipeChecksum(stored)) === checksum;
+}
+
 /**
  * Writes the confirmed recipe as a normal install record. An update keeps the
  * existing enabled choice and install time; a newly reviewed recipe clears
@@ -581,7 +626,10 @@ export async function confirmRecipeInstall(
   );
   if (!policy.ok) return policy;
   const existing = installed.find((entry) => String(entry.id) === recipe.id);
-  if (installSnapshot(existing) !== expected.previous) {
+  if (
+    installSnapshot(existing) !== expected.previous &&
+    !(await isSameInstallRetry(existing, recipe, checksum, expected.manifestUrl, manifest))
+  ) {
     return err(
       createAppError({
         code: 'db.extensions.stale_review',
@@ -589,7 +637,10 @@ export async function confirmRecipeInstall(
       }),
     );
   }
-  const updating = existing !== undefined;
+  // A retry of an already-landed install finds its own row as `existing`;
+  // whether this confirm updates anything is decided by the reviewed
+  // snapshot, so the log line stays truthful on a retry.
+  const updating = expected.previous !== '';
   const now = new Date().toISOString();
   const metadata: ExtensionInstallMetadata = {
     id: toExtensionInstallId(recipe.id),
@@ -620,7 +671,20 @@ export async function confirmRecipeInstall(
 
   if (pendingTrust !== undefined) {
     const saved = await saveCatalogTrustState(deps.db, pendingTrust);
-    if (!saved.ok) return saved;
+    if (!saved.ok) {
+      // The install above is already written and verified, so this failure
+      // must not fail the confirm: reporting an error here would strand an
+      // installed row behind the stale-review guard on retry. The pin was
+      // deliberately not saved before the install; it establishes on the
+      // next verified use or an idempotent retry of this confirm.
+      await recordExtensionLog(deps.db, {
+        providerId: recipe.id,
+        level: 'warn',
+        code: 'extensions.recipe.install.trust_save_failed',
+        message: `Installed recipe v${recipe.version}, but saving its publisher trust pin failed; the pin will be established on the next verified use.`,
+        details: { version: recipe.version, checksum, errorCode: saved.error.code },
+      });
+    }
   }
   await recordExtensionLog(deps.db, {
     providerId: recipe.id,

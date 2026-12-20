@@ -3985,7 +3985,7 @@ msgstr "兼容版本必须使用点分隔的数字段。"
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "社区配方只能在桌面应用中安装和运行。"
+msgstr "社区配方可在桌面端或 Web 端运行；在 Web 端只能发出 GET 请求。"
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "无法安装此提供方。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "无法安装配方。"
 
@@ -4618,6 +4619,7 @@ msgstr "无法检查导出的提供方。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "无法检查配方。"
 
@@ -5891,6 +5893,7 @@ msgstr "速率限制必须是非负数。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "取消"
 
@@ -7025,6 +7028,7 @@ msgstr "此视图仅限前 {0} 部作品。"
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "加载中…"
 

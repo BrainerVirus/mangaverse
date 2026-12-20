@@ -3985,7 +3985,7 @@ msgstr "Versi kompatibilitas harus menggunakan segmen numerik yang dipisahkan ti
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "Resep komunitas hanya dapat dipasang dan dijalankan di aplikasi desktop."
+msgstr "Resep komunitas berjalan di desktop atau web; di web, resep hanya dapat membuat permintaan GET."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "Tidak dapat memasang penyedia ini."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "Tidak dapat memasang resep."
 
@@ -4618,6 +4619,7 @@ msgstr "Tidak dapat meninjau penyedia yang diekspor."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "Tidak dapat meninjau resep."
 
@@ -5891,6 +5893,7 @@ msgstr "Batas laju harus berupa angka non-negatif."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "Batal"
 
@@ -7025,6 +7028,7 @@ msgstr "Tampilan ini dibatasi hingga {0} judul pertama."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "Memuat…"
 

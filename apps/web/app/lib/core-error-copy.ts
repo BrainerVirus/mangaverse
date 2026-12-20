@@ -74,7 +74,7 @@ const E = {
   }),
   recipeDesktopOnly: msg({
     id: 'extensions.coreError.policy.recipeDesktopOnly',
-    message: 'Community recipes can only be installed and run in the desktop app.',
+    message: 'Community recipes run on desktop or web; on web they can only make GET requests.',
   }),
   runtimeMismatch: msg({
     id: 'extensions.coreError.policy.runtimeMismatch',

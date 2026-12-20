@@ -3985,7 +3985,7 @@ msgstr "互換性バージョンはドット区切りの数値セグメントを
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
 msgid "extensions.coreError.policy.recipeDesktopOnly"
-msgstr "コミュニティレシピはデスクトップアプリでのみインストールして実行できます。"
+msgstr "コミュニティレシピはデスクトップまたはWebで実行されます。WebではGETリクエストのみ可能です。"
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
@@ -4598,6 +4598,7 @@ msgstr "このプロバイダーをインストールできませんでした。
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "レシピをインストールできませんでした。"
 
@@ -4618,6 +4619,7 @@ msgstr "エクスポートされたプロバイダーを確認できませんで
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "レシピを確認できませんでした。"
 
@@ -5891,6 +5893,7 @@ msgstr "レート制限は 0 以上の数値である必要があります。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "キャンセル"
 
@@ -7025,6 +7028,7 @@ msgstr "このビューは最初の {0} 件の作品に制限されています�
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "読み込み中…"
 
