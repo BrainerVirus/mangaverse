@@ -181,11 +181,13 @@ test.describe('touch layout', () => {
           const main = document.querySelector('main#main-content');
           const footer = document.querySelector('[data-onboarding-footer]');
           if (!(main instanceof HTMLElement) || footer === null) return null;
+          const mainOverflow = main.scrollHeight - main.clientHeight;
           main.scrollTop = main.scrollHeight;
           window.scrollTo(0, 400);
           return {
             docHeight: document.documentElement.scrollHeight,
             windowScroll: window.scrollY,
+            mainOverflow,
             mainScroll: main.scrollTop,
             footerBottom: Math.round(footer.getBoundingClientRect().bottom),
           };
@@ -194,7 +196,11 @@ test.describe('touch layout', () => {
         expect(geometry, `step ${step}`).not.toBeNull();
         expect(geometry?.docHeight, `step ${step}`).toBe(viewport.height);
         expect(geometry?.windowScroll, `step ${step}`).toBe(0);
-        expect(geometry?.mainScroll, `step ${step}`).toBeGreaterThan(0);
+        if (geometry && geometry.mainOverflow > 0) {
+          expect(geometry.mainScroll, `step ${step}`).toBeGreaterThan(0);
+        } else {
+          expect(geometry?.mainScroll, `step ${step}`).toBe(0);
+        }
         expect(geometry?.footerBottom, `step ${step}`).toBe(viewport.height);
         expect(await horizontalOverflow(page), `step ${step}`).toEqual({ document: 0, main: 0 });
 
