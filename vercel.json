@@ -7,6 +7,11 @@
   "regions": [
     "cle1"
   ],
+  "git": {
+    "deploymentEnabled": {
+      "main": false
+    }
+  },
   "functions": {
     "api/auth/[action].ts": {
       "maxDuration": 10
