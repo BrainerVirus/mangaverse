@@ -199,10 +199,10 @@ test("nightly web and production web deploy through the pinned prebuilt Vercel f
   const reordered = pipelineDefects({
     ...good,
     nightlyWorkflow: good.nightlyWorkflow
-      .replace('pnpm dlx vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"', "echo skip-build")
+      .replace('npx --yes vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"', "echo skip-build")
       .replace(
         "node scripts/check-vercel-config.mjs --output apps/web/dist/vercel",
-        'node scripts/check-vercel-config.mjs --output apps/web/dist/vercel && pnpm dlx vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"',
+        'node scripts/check-vercel-config.mjs --output apps/web/dist/vercel && npx --yes vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"',
       ),
   });
   assert.match(reordered.join("\n"), /after the previous deploy step/);
