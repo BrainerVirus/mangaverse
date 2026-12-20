@@ -9481,6 +9481,16 @@ msgid "nav.toggleSidebar"
 msgstr "사이드바 전환"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse는 광고를 표시하지 않습니다. 광고 차단기가 사이트의 일부를 숨길 수 있습니다. 보이지 않는 부분이 있다면 이 사이트에서만 광고 차단기를 끄고 페이지를 새로고침하세요."
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "알림 닫기"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "홈 화면에 추가"

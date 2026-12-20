@@ -9481,6 +9481,16 @@ msgid "nav.toggleSidebar"
 msgstr "サイドバーを切り替え"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse は広告を表示しません。広告ブロッカーがサイトの一部を隠している可能性があります。表示されない部分がある場合は、このサイトでのみ広告ブロッカーを無効にしてページを再読み込みしてください。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "お知らせを閉じる"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "ホーム画面に追加"

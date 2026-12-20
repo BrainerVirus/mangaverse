@@ -9481,6 +9481,16 @@ msgid "nav.toggleSidebar"
 msgstr "Toggle Sidebar"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse shows no ads. An ad blocker may hide parts of the site. If something is missing, turn it off for this site only and reload the page."
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "Dismiss notice"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "Add to Home Screen"

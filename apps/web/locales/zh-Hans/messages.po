@@ -9481,6 +9481,16 @@ msgid "nav.toggleSidebar"
 msgstr "切换侧边栏"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse 不展示广告。广告拦截器可能会隐藏网站的部分内容。如果内容缺失，请仅为此网站停用广告拦截器，然后重新加载页面。"
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "关闭提示"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "添加到主屏幕"
