@@ -13,8 +13,8 @@ import { enqueueAppSettingRecordField, getSyncSession } from './local-state.js';
  * account's completion to another, while the same account id on another device resolves
  * the same remote record and skips onboarding.
  */
-export const ONBOARDING_SETTINGS_KEY = 'onboarding' as const;
-export const ONBOARDING_COMPLETED_FIELD = 'onboardingCompleted' as const;
+const ONBOARDING_SETTINGS_KEY = 'onboarding' as const;
+const ONBOARDING_COMPLETED_FIELD = 'onboardingCompleted' as const;
 
 export function accountOnboardingKey(accountId: string): string {
   return `${ONBOARDING_SETTINGS_KEY}:${accountId}`;

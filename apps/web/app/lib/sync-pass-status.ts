@@ -20,7 +20,7 @@ export function reportSyncPassSettled(at = Date.now()): void {
   for (const listener of [...listeners]) listener();
 }
 
-export function subscribeSyncPassSettled(listener: Listener): () => void {
+function subscribeSyncPassSettled(listener: Listener): () => void {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

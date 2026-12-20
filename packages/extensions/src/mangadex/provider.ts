@@ -29,7 +29,7 @@ import {
 
 export const MANGADEX_API_BASE = 'https://api.mangadex.org';
 /** MangaDex's reviewed Long Strip tag id, used by the curated webtoon rails. */
-export const MANGADEX_LONG_STRIP_TAG_ID = '3e2b8dae-350e-4ab8-a8ce-016e844b9f0d';
+const MANGADEX_LONG_STRIP_TAG_ID = '3e2b8dae-350e-4ab8-a8ce-016e844b9f0d';
 /** The declared Spanish language group (Spain + Latin America). */
 const SPANISH_LANGUAGES: readonly string[] = ['es', 'es-419'];
 const FEED_PAGE_LIMIT = 100;
