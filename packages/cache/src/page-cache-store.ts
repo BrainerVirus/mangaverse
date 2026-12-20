@@ -31,6 +31,7 @@ import {
   type CacheRetention,
 } from './constants.js';
 import { isBlobWriteInFlight, withBlobWrite } from './blob-writes.js';
+import { scheduleByteFetch, type ByteFetchPriority } from './byte-fetch-scheduler.js';
 import { deleteBlobKeys } from './blob-deletes.js';
 import { downscaleForDisplay } from './display-downscale.js';
 import {
@@ -186,6 +187,10 @@ async function resolveStoredPageUrl(
  */
 async function storeRemotePageInMain(
   input: PageCacheLookupInput & { readonly retention?: CacheRetention },
+  options: {
+    readonly priority: ByteFetchPriority;
+    readonly signal?: AbortSignal;
+  } = { priority: 'background' },
 ): Promise<MainStoreResult> {
   const store = input.adapter.providerNetwork.fetchAndStore;
   if (store === undefined) return { kind: 'unsupported' };
@@ -202,10 +207,16 @@ async function storeRemotePageInMain(
   // between the file landing and the row upsert would see a row-less, not-in-flight blob
   // and reclaim it. Holding the key from before the request through the upsert closes it.
   const promise = withBlobWrite(blobKey, async (): Promise<MainStoreResult> => {
-    const result = await store({
-      providerId,
+    const result = await scheduleByteFetch({
       url: input.remoteUrl,
-      key: blobKey,
+      priority: options.priority,
+      ...(options.signal !== undefined ? { signal: options.signal } : {}),
+      run: () =>
+        store({
+          providerId,
+          url: input.remoteUrl,
+          key: blobKey,
+        }),
     });
     if (!result.ok) {
       return { kind: 'failed', failure: failureFromError(result.error, 'storage') };
@@ -296,6 +307,10 @@ async function fetchRemotePage(
   adapter: PlatformAdapter,
   providerId: string,
   remoteUrl: string,
+  options: {
+    readonly priority: ByteFetchPriority;
+    readonly signal?: AbortSignal;
+  } = { priority: 'background' },
 ): Promise<RemotePageResult> {
   // Web has no main process; refuse an undeclared host before the bytes leave
   // the page. Desktop leaves `isAllowedHost` absent because main enforces it.
@@ -310,7 +325,12 @@ async function fetchRemotePage(
   }
   // Web checks the redirect's final URL against the provider allowlist before
   // returning bytes; desktop leaves that to main.
-  const result = await adapter.network.fetchBytes(remoteUrl, { providerId });
+  const result = await scheduleByteFetch({
+    url: remoteUrl,
+    priority: options.priority,
+    ...(options.signal !== undefined ? { signal: options.signal } : {}),
+    run: () => adapter.network.fetchBytes(remoteUrl, { providerId }),
+  });
   if (!result.ok) {
     return { kind: 'failed', failure: failureFromError(result.error, 'network') };
   }
@@ -325,7 +345,13 @@ async function fetchRemotePage(
  * for the same page; awaiting one promise keeps that from becoming two network
  * requests. Each caller still owns its own object URL.
  */
-async function fetchPageBytes(input: PageCacheLookupInput): Promise<RemotePageResult> {
+async function fetchPageBytes(
+  input: PageCacheLookupInput,
+  options: {
+    readonly priority: ByteFetchPriority;
+    readonly signal?: AbortSignal;
+  } = { priority: 'background' },
+): Promise<RemotePageResult> {
   const fetchKey = buildPageBlobKey(
     String(input.providerId),
     String(input.mangaId),
@@ -337,7 +363,12 @@ async function fetchPageBytes(input: PageCacheLookupInput): Promise<RemotePageRe
     return existingFetch;
   }
 
-  const fetchPromise = fetchRemotePage(input.adapter, String(input.providerId), input.remoteUrl);
+  const fetchPromise = fetchRemotePage(
+    input.adapter,
+    String(input.providerId),
+    input.remoteUrl,
+    options,
+  );
   inFlightPageFetches.set(fetchKey, fetchPromise);
   try {
     return await fetchPromise;
@@ -562,7 +593,16 @@ async function prefetchPageToCache(
   };
 
   if (input.adapter.providerNetwork.fetchAndStore !== undefined) {
-    const stored = await storeRemotePageInMain(remoteInput);
+    const stored = await storeRemotePageInMain(remoteInput, {
+      priority: 'background',
+      ...(signal !== undefined ? { signal } : {}),
+    });
+    if (signal?.aborted === true) {
+      return {
+        status: 'failed',
+        failure: { code: 'unknown', message: 'The download was cancelled.' },
+      };
+    }
     if (stored.kind === 'unsupported') {
       return {
         status: 'failed',
@@ -574,7 +614,10 @@ async function prefetchPageToCache(
       : { status: 'failed', failure: stored.failure };
   }
 
-  const remote = await fetchPageBytes(remoteInput);
+  const remote = await fetchPageBytes(remoteInput, {
+    priority: 'background',
+    ...(signal !== undefined ? { signal } : {}),
+  });
   if (signal?.aborted === true) {
     return {
       status: 'failed',
@@ -619,7 +662,7 @@ async function resolvePageObjectUrlUncached(
   // Desktop: main stores the page and returns only its URL and size. No bytes
   // reach this process, and a failure is final rather than a byte fallback.
   if (input.adapter.providerNetwork.fetchAndStore !== undefined) {
-    const stored = await storeRemotePageInMain(remoteInput);
+    const stored = await storeRemotePageInMain(remoteInput, { priority: 'foreground' });
     if (stored.kind === 'stored') {
       return {
         kind: 'resolved',
@@ -639,7 +682,7 @@ async function resolvePageObjectUrlUncached(
     };
   }
 
-  const remote = await fetchPageBytes(remoteInput);
+  const remote = await fetchPageBytes(remoteInput, { priority: 'foreground' });
   if (remote.kind === 'failed') {
     return { kind: 'failed', failure: remote.failure };
   }
@@ -922,9 +965,10 @@ export async function summarizeDownloadCache(db: AppDrizzleDb): Promise<Download
 /**
  * Pages fetched at a time. A chapter holds hundreds of them and every fetch is a
  * full image decoded into memory, so an unbounded `Promise.all` fans out one
- * request per page the moment the reader opens.
+ * request per page the moment the reader opens. Two workers stay below the
+ * shared per-host byte pacing gate and leave room for the visible page.
  */
-const PREFETCH_CONCURRENCY = 4;
+const PREFETCH_CONCURRENCY = 2;
 
 export interface PrefetchPage {
   readonly pageIndex: number;
@@ -945,6 +989,12 @@ export interface PrefetchQueueOutcome {
   readonly failedPages: number;
   /** One entry per page this run could not cache, with why. */
   readonly failures: readonly PrefetchPageFailure[];
+  /**
+   * A page hit a rate-limit refusal. Remaining queued pages were not issued,
+   * so the sweep paused instead of queueing more requests for a parked host.
+   */
+  readonly rateLimited?: boolean;
+  readonly retryAfterMs?: number;
 }
 
 /**
@@ -952,7 +1002,8 @@ export interface PrefetchQueueOutcome {
  * pages cost nothing; once the freshly downloaded bytes reach `budgetBytes`
  * no further pages are issued. `budgetBytes` 0 means unlimited. Fetches
  * already in flight when the budget is reached are not cancelled, so at most
- * `PREFETCH_CONCURRENCY` (4) pages can overshoot the budget.
+ * `PREFETCH_CONCURRENCY` (2) pages can overshoot the budget. A rate-limit
+ * failure stops issuing further pages for this sweep until the host park ends.
  */
 export async function runPrefetchQueue(input: {
   readonly pages: readonly PrefetchPage[];
@@ -968,18 +1019,27 @@ export async function runPrefetchQueue(input: {
   let fetchedPages = 0;
   let failedPages = 0;
   const failures: PrefetchPageFailure[] = [];
-  const budgetReached = (): boolean =>
-    input.budgetBytes > 0 && downloadedBytes >= input.budgetBytes;
+  let rateLimited = false;
+  let retryAfterMs: number | undefined;
+  const stopped = (): boolean =>
+    rateLimited ||
+    (input.budgetBytes > 0 && downloadedBytes >= input.budgetBytes) ||
+    input.signal?.aborted === true;
 
   const worker = async (): Promise<void> => {
     for (let page = queue.shift(); page !== undefined; page = queue.shift()) {
-      if (budgetReached() || input.signal?.aborted === true) return;
+      if (stopped()) return;
       // oxlint-disable-next-line eslint/no-await-in-loop
-      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the 4-at-a-time bound from #71 (ruling mvd745t3): this worker pool IS the prefetch limiter
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the bounded worker pool IS the prefetch limiter
       const result = await input.resolvePage(page);
       if (result.status === 'failed') {
         failedPages += 1;
         failures.push({ pageIndex: page.pageIndex, code: result.failure.code });
+        if (result.failure.rateLimited === true) {
+          rateLimited = true;
+          const horizon = result.failure.retryAfterMs ?? 0;
+          retryAfterMs = Math.max(retryAfterMs ?? 0, horizon);
+        }
       } else if (result.status === 'cached') {
         cachedPages += 1;
       } else {
@@ -993,7 +1053,15 @@ export async function runPrefetchQueue(input: {
   };
 
   await Promise.all(Array.from({ length: Math.min(PREFETCH_CONCURRENCY, queue.length) }, worker));
-  return { downloadedBytes, cachedPages, fetchedPages, failedPages, failures };
+  return {
+    downloadedBytes,
+    cachedPages,
+    fetchedPages,
+    failedPages,
+    failures,
+    ...(rateLimited ? { rateLimited: true } : {}),
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
+  };
 }
 
 export async function prefetchChapterPages(

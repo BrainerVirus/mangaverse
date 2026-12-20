@@ -9,6 +9,8 @@ import {
   type ImageGateFailure,
 } from '@app/shared';
 
+import { rateLimitRetryAfterMs } from './byte-fetch-scheduler.js';
+
 /**
  * Typed image-cache failures. The gate codes are distinct from network/storage
  * failures so the reader and cover surfaces can show the honest format state
@@ -27,6 +29,13 @@ export interface ImageCacheFailure {
   readonly code: ImageCacheFailureCode;
   readonly message: string;
   readonly format?: ImageFormat;
+  /**
+   * The failure was a rate-limit refusal with its retry horizon; callers must
+   * not hop straight into another pass, and a prefetch sweep stops queueing
+   * more pages until the host park expires.
+   */
+  readonly rateLimited?: boolean;
+  readonly retryAfterMs?: number;
 }
 
 /** Existing name kept for page-cache consumers. */
@@ -76,6 +85,15 @@ export function imageCacheFailureFromError(
   if (error !== undefined) {
     const gateFailure = imageGateFailureFromError(error);
     if (gateFailure !== undefined) return imageCacheFailureFromGate(gateFailure);
+    const parkMs = rateLimitRetryAfterMs(error);
+    if (parkMs !== undefined) {
+      return {
+        code: 'network',
+        message: error.message,
+        rateLimited: true,
+        retryAfterMs: parkMs,
+      };
+    }
     if (error.code === 'platform.storage-full' || error.code === 'storage-full') {
       return { code: 'storage-full', message: error.message };
     }

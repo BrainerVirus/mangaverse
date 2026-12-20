@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  err,
   ok,
   type AppResult,
   toChapterId,
@@ -10,8 +11,10 @@ import {
 } from '@app/shared';
 import { platformStorageFull } from '@app/platform';
 import {
+  configureByteFetchScheduler,
   listCachedChapterPageIndexes,
   prefetchChapterPages,
+  resetByteFetchScheduler,
   CACHE_RETENTION_DOWNLOAD,
 } from '@app/cache';
 import type { PlatformAdapter } from '@app/platform';
@@ -52,6 +55,8 @@ function chapter(pageCount: number): Chapter {
 interface AdapterOptions {
   readonly failPutAt?: number;
   readonly failFetchFor?: (url: string) => boolean;
+  readonly rateLimitFetchFor?: (url: string) => boolean;
+  readonly onFetch?: (url: string) => void;
   readonly gateFetches?: () => { readonly wait: Promise<void>; readonly release: () => void };
 }
 
@@ -107,9 +112,17 @@ function createAdapter(options: AdapterOptions = {}): {
           fetches += 1;
           inFlight += 1;
           peak = Math.max(peak, inFlight);
+          options.onFetch?.(url);
           try {
             if (gate !== undefined) await gate.wait;
             await new Promise((resolve) => setTimeout(resolve, 0));
+            if (options.rateLimitFetchFor?.(url) === true) {
+              return err({
+                code: 'platform.gateway-refused',
+                message: 'The shared gateway is busy or at its limit.',
+                details: { status: 429, retryAfterMs: 5_000 },
+              });
+            }
             if (options.failFetchFor?.(url) === true) {
               return { ok: false as const, error: { code: 'network.failed', message: 'offline' } };
             }
@@ -158,6 +171,15 @@ async function waitForStatus(db: Parameters<typeof getDownload>[0], status: stri
     { timeout: 5_000, interval: 10 },
   );
 }
+
+beforeEach(() => {
+  resetByteFetchScheduler();
+  configureByteFetchScheduler({ minSpacingMs: 0 });
+});
+
+afterEach(() => {
+  resetByteFetchScheduler();
+});
 
 describe('download selection policy', () => {
   it('keeps explicit downloads continuing and stored when content selection changes', async () => {
@@ -425,7 +447,42 @@ describe('download engine', () => {
     const { engine } = engineFor(db, store.adapter, source);
     await engine.enqueue(CHAPTER_ID);
     await waitForStatus(db, 'complete');
-    expect(store.peakFetches()).toBeLessThanOrEqual(4);
+    expect(store.peakFetches()).toBeLessThanOrEqual(2);
+  });
+
+  it('Given a rate-limited provider, When downloading, Then retry passes stop instead of re-fetching the parked host', async () => {
+    const { db } = await createSqlJsHarness();
+    const store = createAdapter({ rateLimitFetchFor: () => true });
+    const source = { chapter: chapter(6), providerId: PROVIDER_ID };
+    const { engine } = engineFor(db, store.adapter, source);
+
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'failed');
+
+    const row = await getDownload(db, CHAPTER_ID);
+    expect(row).toMatchObject({ status: 'failed', lastErrorCode: 'network' });
+    // One prefetch sweep: at most the two in-flight workers, never three passes.
+    expect(store.fetches()).toBeLessThanOrEqual(2);
+  });
+
+  it('Given a transient page failure, When passes retry, Then each retry waits before fetching again', async () => {
+    const { db } = await createSqlJsHarness();
+    const attemptsAt: number[] = [];
+    const store = createAdapter({
+      failFetchFor: (url) => url.endsWith('/2.jpg'),
+      onFetch: (url) => {
+        if (url.endsWith('/2.jpg')) attemptsAt.push(Date.now());
+      },
+    });
+    const source = { chapter: chapter(4), providerId: PROVIDER_ID };
+    const { engine } = engineFor(db, store.adapter, source);
+
+    await engine.enqueue(CHAPTER_ID);
+    await waitForStatus(db, 'partial');
+
+    expect(attemptsAt).toHaveLength(3);
+    expect(attemptsAt[1]! - attemptsAt[0]!).toBeGreaterThanOrEqual(250);
+    expect(attemptsAt[2]! - attemptsAt[1]!).toBeGreaterThanOrEqual(500);
   });
 });
 

@@ -44,6 +44,16 @@ export { evictCacheToLimit, runCacheMaintenance } from '../cache-maintenance.js'
 export { deleteBlobKeys } from '../blob-deletes.js';
 export { reclaimOrphanBlobs } from '../orphan-blobs.js';
 export { holdReaderLocks } from '../reader-locks.js';
+export {
+  configureByteFetchScheduler,
+  rateLimitRetryAfterMs,
+  resetByteFetchScheduler,
+  scheduleByteFetch,
+  DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS,
+  type ByteFetchPriority,
+  type ByteFetchSchedulerOptions,
+  type ScheduleByteFetchInput,
+} from '../byte-fetch-scheduler.js';
 
 export {
   getCachedPageObjectUrl,

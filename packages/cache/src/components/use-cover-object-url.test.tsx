@@ -49,17 +49,20 @@ function Probe({
   mangaId = 'manga',
   remoteUrl = 'https://example.test/cover.jpg',
   userProvided = false,
+  enabled = true,
 }: {
   readonly providerId?: string;
   readonly mangaId?: string;
   readonly remoteUrl?: string;
   readonly userProvided?: boolean;
+  readonly enabled?: boolean;
 }) {
   const { failed, src, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
     remoteUrl,
     userProvided,
+    enabled,
   });
   return (
     <div>
@@ -114,6 +117,29 @@ describe('useCoverObjectUrl', () => {
     expect(view.container.querySelector('[data-testid="failed"]')?.textContent).toBe('false');
     expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('');
     expect(mocks.resolve).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it('Given a disabled cover, When it becomes enabled, Then the resolve waits for the flag and then runs', async () => {
+    mocks.resolve.mockReset();
+    mocks.requestMaintenance.mockReset();
+    mocks.resolve.mockResolvedValue({ objectUrl: 'blob:gated', fromCache: true });
+    const { adapter } = createAdapter();
+    const db = { id: 'db' } as never;
+    const tree = (enabled: boolean) => (
+      <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe enabled={enabled} />
+      </CoverCacheProvider>
+    );
+
+    const view = mount(tree(false));
+    await view.mountInitial();
+    expect(mocks.resolve).not.toHaveBeenCalled();
+    expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('');
+
+    await view.render(tree(true));
+    expect(mocks.resolve).toHaveBeenCalledTimes(1);
+    expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:gated');
     await view.unmount();
   });
 

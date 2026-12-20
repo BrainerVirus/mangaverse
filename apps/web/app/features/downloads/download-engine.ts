@@ -72,6 +72,30 @@ export interface DownloadEngine {
 const PAGE_ATTEMPTS = 3;
 
 /**
+ * Bounded delay between retry passes over failed pages. The shared byte
+ * scheduler parks a rate-limited host, so a rate-limit failure stops the
+ * remaining passes instead of hammering the parked host.
+ */
+const RETRY_BACKOFF_BASE_MS = 300;
+const RETRY_BACKOFF_MAX_MS = 3_000;
+
+function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+  if (delayMs <= 0 || signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, delayMs);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+/**
  * Explicit-download selection policy (proposal §5 fallback: a download remains
  * addressable after filter changes). Downloads are explicit per-chapter
  * requests, so a content-language change never cancels an in-flight download,
@@ -300,6 +324,14 @@ export function createDownloadEngine(deps: DownloadEngineDeps): DownloadEngine {
         },
       });
       if (outcome.failedPages === 0 || storageFull || controller.signal.aborted) break;
+      if (outcome.rateLimited === true || attempt + 1 >= PAGE_ATTEMPTS) break;
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- bounded backoff between retry passes; passes must not overlap
+      await waitForRetry(
+        Math.min(RETRY_BACKOFF_BASE_MS * 2 ** attempt, RETRY_BACKOFF_MAX_MS),
+        controller.signal,
+      );
+      if (controller.signal.aborted) break;
     }
 
     // A reader prefetch racing this download can write an ordinary page; promote once
