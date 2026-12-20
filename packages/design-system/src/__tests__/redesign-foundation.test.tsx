@@ -110,6 +110,10 @@ describe('SegmentedControl stage tone and fill', () => {
     const radio = screen.getByRole('radio', { name: 'Left' });
     expect(radio).toHaveTextContent('Left');
     expect(radio.querySelector('[data-testid="icon"]')).not.toBeNull();
+    // A long localized label wraps inside the stage tile instead of truncating.
+    const label = radio.querySelector('span');
+    expect(label).toHaveClass('whitespace-normal', 'leading-tight');
+    expect(label).not.toHaveClass('truncate');
   });
 });
 

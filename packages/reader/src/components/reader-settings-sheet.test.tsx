@@ -157,7 +157,7 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
     expect(onChangeSettings).toHaveBeenLastCalledWith({ backgroundColor: '#efe9dd' }, 'title');
   });
 
-  it('Given a colour outside the swatches, Then Custom is the marked tile and no swatch is checked', () => {
+  it('Given a colour outside the swatches, Then Custom is the marked tile and paints that colour', () => {
     const { dialog } = renderSheet({ backgroundColor: '#223344' });
 
     const group = within(dialog).getByRole('radiogroup', { name: 'Background color' });
@@ -169,9 +169,23 @@ describe('ReaderSettingsSheet (Split Plates)', () => {
       'aria-checked',
       'true',
     );
-    expect(dialog.querySelector('[data-reader-swatch="custom"]')).toHaveClass('outline-2');
+    const customDot = dialog.querySelector<HTMLElement>('[data-reader-swatch="custom"]');
+    expect(customDot).toHaveClass('outline-2');
+    // The Custom dot previews the saved colour, never the static rainbow.
+    expect(customDot?.style.backgroundColor).toMatch(/223344|rgb\(34,\s*51,\s*68\)/);
+    expect(customDot?.style.backgroundImage).toBe('none');
     expect(readerBackgroundSwatch('#FFFFFF')).toBe('white');
     expect(readerBackgroundSwatch('#223344')).toBe('custom');
+  });
+
+  it('Given a fixed swatch and the background hint, Then the dots stay static and the hint explains the setting', () => {
+    const { dialog } = renderSheet({ backgroundColor: '#efe9dd' });
+
+    for (const dot of dialog.querySelectorAll('[data-reader-swatch]')) {
+      expect(dot).not.toHaveAttribute('style');
+    }
+    expect(within(dialog).getByRole('radio', { name: 'Paper' })).toBeChecked();
+    expect(dialog.textContent).toContain('Color behind the page, independent of the app theme.');
   });
 
   it('Given a wide screen, Then the sheet is the right stage sheet without a grab handle', () => {
