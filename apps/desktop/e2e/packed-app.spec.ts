@@ -785,7 +785,7 @@ test('S20: a pre-S8 profile upgrades offline, restores a v4 backup through the U
     foreignKeys: db.prepare('PRAGMA foreign_key_check').all(),
   }));
   expect(upgraded).toEqual({
-    migrations: 19,
+    migrations: 20,
     chapters: [
       ['s20-ch-1', 'rel-s20-1', 'und'],
       ['s20-ch-2', 'rel-s20-2', 'und'],
