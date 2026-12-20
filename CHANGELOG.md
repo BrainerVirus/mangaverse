@@ -29,6 +29,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- MangaDex rate limiting — smooth gateway quotas with metadata cache and 429 attribution, gateway-first web API calls with classified retry horizons, viewport-gated paced cover/page fetches, and reader prefetch/download backoff
 - mobile shell overflow: phone pages never leak scrolling to the window or show blank page area under the bottom nav (document height equals the viewport and `window.scrollY` stays 0 on settings, advanced, extensions and backup routes); tablet landscape rail nav scrolls internally with bottom utilities reachable; the command palette fits landscape phones with an internal 44px-row scroller; onboarding steps stay contained
 - mobile content overflow: manga chapter list, detail and Quick Look geometry stay within the 393px viewport, and Spanish diagnostics filter tabs sit in a horizontal scroll strip instead of overflowing the page
 - reader background color: the Custom swatch visibly reflects the chosen color, the reader sheet explains what Background color changes, and draft/commit/persist behavior is covered on desktop and phone
