@@ -1,7 +1,11 @@
 import * as z from 'zod';
 
 import { PROVIDER_OPERATION_NAMES } from '@app/extensions-sdk/contract-types';
-import { dnsSettingsSchema, isProviderDomainPattern } from '@app/shared';
+import {
+  dnsSettingsSchema,
+  isProviderDomainPattern,
+  providerClearanceRequirementSchema,
+} from '@app/shared';
 import { PLATFORM_IPC, type PlatformIpcChannel } from './ipc-channels.js';
 import { isBlockedNetworkHost, isSafeNetworkFetchUrl } from './network-url.js';
 import { isValidSecureStorageKey } from './secure-storage-key.js';
@@ -119,6 +123,7 @@ const providerNetworkRegistration = z
       .max(160)
       .regex(/^[A-Za-z0-9._:-]+$/)
       .exactOptional(),
+    clearance: providerClearanceRequirementSchema.exactOptional(),
     transport: providerTransportPolicySchema.exactOptional(),
   })
   .strict();

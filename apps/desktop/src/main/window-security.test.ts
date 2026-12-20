@@ -2,6 +2,8 @@ import { isSafeExternalUrl } from '@app/platform';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ALLOWED_PERMISSIONS,
+  createClearanceNavigationRegistry,
+  createProviderNavigationPolicy,
   decideNavigation,
   guardWebContents,
   isAppUrl,
@@ -148,6 +150,88 @@ describe('guardWebContents', () => {
       'will-navigate',
       'will-redirect',
     ]);
+  });
+});
+
+describe('clearance navigation scope', () => {
+  it('allows only declared https provider hosts and blocks everything else', () => {
+    const policy = createProviderNavigationPolicy([
+      'api.mangadex.org',
+      '*.mangadex.network',
+      'mangadex.org',
+    ]);
+    expect(policy('https://mangadex.org/edge/challenge')).toBe(true);
+    expect(policy('https://api.mangadex.org/manga')).toBe(true);
+    expect(policy('https://cmdx.mangadex.network/data/x.jpg')).toBe(true);
+    expect(policy('https://evil.example/')).toBe(false);
+    expect(policy('https://api.mangadex.org.evil.example/')).toBe(false);
+    expect(policy('https://mangadex.network/')).toBe(false);
+    expect(policy('http://mangadex.org/')).toBe(false);
+    expect(policy('https://user:pass@mangadex.org/')).toBe(false);
+    expect(policy('https://mangadex.org:8443/')).toBe(false);
+    expect(policy('https://127.0.0.1/')).toBe(false);
+    expect(policy('file:///etc/passwd')).toBe(false);
+    expect(policy('not a url')).toBe(false);
+  });
+
+  it('allows a registered clearance contents only its declared hosts while other contents stay app-only', () => {
+    const registry = createClearanceNavigationRegistry();
+    const openExternal = vi.fn<(url: string) => void>();
+    const clearance = fakeContents();
+    const popup = fakeContents();
+    const normal = fakeContents();
+    guardWebContents(clearance.contents, {
+      ...policy,
+      openExternal,
+      clearancePolicyFor: (contents) => registry.policyFor(contents),
+    });
+    guardWebContents(popup.contents, {
+      ...policy,
+      openExternal,
+      clearancePolicyFor: (contents) => registry.policyFor(contents),
+    });
+    guardWebContents(normal.contents, {
+      ...policy,
+      openExternal,
+      clearancePolicyFor: (contents) => registry.policyFor(contents),
+    });
+    registry.allow(
+      clearance.contents,
+      createProviderNavigationPolicy(['mangadex.org', 'api.mangadex.org']),
+    );
+
+    expect(
+      clearance.fire('will-navigate', 'https://mangadex.org/edge/challenge'),
+    ).not.toHaveBeenCalled();
+    expect(
+      clearance.fire('will-redirect', 'https://api.mangadex.org/manga'),
+    ).not.toHaveBeenCalled();
+    expect(clearance.fire('will-navigate', 'https://evil.example/')).toHaveBeenCalledOnce();
+    expect(clearance.fire('will-redirect', 'https://evil.example/')).toHaveBeenCalledOnce();
+    expect(
+      clearance.fire('will-frame-navigate', 'https://api.mangadex.org/frame', {
+        isMainFrame: false,
+      }),
+    ).not.toHaveBeenCalled();
+    expect(
+      clearance.fire('will-frame-navigate', 'https://evil.example/frame', { isMainFrame: false }),
+    ).toHaveBeenCalledOnce();
+    expect(clearance.fire('will-attach-webview', '')).toHaveBeenCalledOnce();
+    expect(openExternal).not.toHaveBeenCalled();
+
+    // Another web contents (a popup) has no clearance policy and keeps app-only rules.
+    expect(
+      popup.fire('will-navigate', 'https://mangadex.org/edge/challenge'),
+    ).toHaveBeenCalledOnce();
+    expect(popup.fire('will-navigate', 'app://app/library')).not.toHaveBeenCalled();
+    expect(normal.fire('will-redirect', 'app://app/')).not.toHaveBeenCalled();
+    expect(normal.fire('will-redirect', 'https://mangadex.org/')).toHaveBeenCalledOnce();
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://mangadex.org/edge/challenge');
+
+    registry.remove(clearance.contents);
+    expect(
+      clearance.fire('will-navigate', 'https://mangadex.org/edge/challenge'),
+    ).toHaveBeenCalledOnce();
   });
 });
 

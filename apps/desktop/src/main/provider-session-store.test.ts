@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -194,5 +195,233 @@ describe('provider session cookie attribute precedence', () => {
     await expect(store.cookiesFor('past-then-max', url)).resolves.toBe('a=1');
     now += 3_600_000;
     await expect(store.cookiesFor('past-then-max', url)).resolves.toBeUndefined();
+  });
+});
+
+describe('provider session clearance jar', () => {
+  it('stores browser-observed parent-domain clearance cookies only for allowed domains and applies them to subdomains', async () => {
+    let now = 10_000;
+    const directory = tempDirectory();
+    const store = createProviderSessionStore({
+      directory,
+      storage: fakeStorage(),
+      platform: 'darwin',
+      now: () => now,
+    });
+    const allowed = [
+      'api.mangadex.org',
+      'uploads.mangadex.org',
+      '*.mangadex.network',
+      'mangadex.org',
+    ];
+    await store.storeClearanceCookies(
+      'partition-a',
+      [
+        {
+          name: 'clearance',
+          value: 'ok',
+          domain: '.MangaDex.org',
+          hostOnly: false,
+          path: '/',
+          secure: true,
+          expiresAt: now + 60_000,
+        },
+        {
+          name: 'netparent',
+          value: 'yes',
+          domain: 'mangadex.network',
+          hostOnly: false,
+          path: '/',
+          secure: true,
+        },
+        {
+          name: 'stolen',
+          value: 'no',
+          domain: 'evil.example',
+          hostOnly: false,
+          path: '/',
+          secure: true,
+        },
+        {
+          name: 'badpath',
+          value: 'no',
+          domain: 'api.mangadex.org',
+          hostOnly: true,
+          path: 'not-a-path',
+          secure: true,
+        },
+        {
+          name: 'expired',
+          value: 'gone',
+          domain: 'api.mangadex.org',
+          hostOnly: true,
+          path: '/',
+          secure: true,
+          expiresAt: now - 1,
+        },
+      ],
+      allowed,
+    );
+
+    await expect(
+      store.cookiesFor('partition-a', new URL('https://api.mangadex.org/manga')),
+    ).resolves.toBe('clearance=ok');
+    await expect(
+      store.cookiesFor('partition-a', new URL('https://uploads.mangadex.org/x')),
+    ).resolves.toBe('clearance=ok');
+    await expect(store.cookiesFor('partition-a', new URL('https://mangadex.org/'))).resolves.toBe(
+      'clearance=ok',
+    );
+    await expect(
+      store.cookiesFor('partition-a', new URL('https://cmdx.mangadex.network/data/1.jpg')),
+    ).resolves.toBe('netparent=yes');
+    await expect(
+      store.cookiesFor('partition-a', new URL('https://evilmangadex.org/')),
+    ).resolves.toBeUndefined();
+    await expect(
+      store.cookiesFor('partition-a', new URL('https://api.mangadex.org/manga')),
+    ).resolves.not.toContain('stolen');
+    await expect(
+      store.cookiesFor('partition-b', new URL('https://api.mangadex.org/manga')),
+    ).resolves.toBeUndefined();
+
+    now += 60_001;
+    await expect(
+      store.cookiesFor('partition-a', new URL('https://api.mangadex.org/manga')),
+    ).resolves.toBeUndefined();
+  });
+
+  it('does not let an HTTP response Domain cookie widen beyond its exact host', async () => {
+    const store = createProviderSessionStore({
+      directory: tempDirectory(),
+      storage: fakeStorage(),
+      platform: 'darwin',
+      now: () => 1_000,
+    });
+    await store.storeSetCookie(
+      'p',
+      new URL('https://api.example.com/start'),
+      'local=1; Domain=api.example.com; Path=/; Secure; Max-Age=3600',
+    );
+    await store.storeSetCookie(
+      'p',
+      new URL('https://api.example.com/start'),
+      'parent=1; Domain=.example.com; Path=/; Secure; Max-Age=3600',
+    );
+    await expect(store.cookiesFor('p', new URL('https://api.example.com/x'))).resolves.toBe(
+      'local=1',
+    );
+    await expect(
+      store.cookiesFor('p', new URL('https://sub.api.example.com/x')),
+    ).resolves.toBeUndefined();
+    await expect(
+      store.cookiesFor('p', new URL('https://www.example.com/x')),
+    ).resolves.toBeUndefined();
+    await expect(
+      store.cookiesFor('p', new URL('https://other.example.com/x')),
+    ).resolves.toBeUndefined();
+  });
+
+  it('persists clearance cookies and user agent sealed, validates on load and clears on partition rotation', async () => {
+    const directory = tempDirectory();
+    const first = createProviderSessionStore({
+      directory,
+      storage: fakeStorage(),
+      platform: 'darwin',
+      now: () => 2_000,
+    });
+    await first.storeClearanceCookies(
+      'partition-a',
+      [
+        {
+          name: 'clearance',
+          value: 'secret-clearance',
+          domain: 'mangadex.org',
+          hostOnly: false,
+          path: '/',
+          secure: true,
+          expiresAt: 2_000 + 3_600_000,
+        },
+      ],
+      ['mangadex.org', 'api.mangadex.org'],
+    );
+    await first.setClearanceUserAgent('partition-a', 'Mozilla/5.0 CapturedBrowser');
+
+    const files = readdirSync(directory);
+    expect(files).toHaveLength(1);
+    expect(readFileSync(join(directory, files[0]!)).toString('utf8')).not.toContain(
+      'secret-clearance',
+    );
+    expect(readFileSync(join(directory, files[0]!)).toString('utf8')).not.toContain(
+      'CapturedBrowser',
+    );
+
+    const restarted = createProviderSessionStore({
+      directory,
+      storage: fakeStorage(),
+      platform: 'darwin',
+      now: () => 2_000,
+    });
+    await expect(
+      restarted.cookiesFor('partition-a', new URL('https://api.mangadex.org/manga')),
+    ).resolves.toBe('clearance=secret-clearance');
+    await expect(restarted.clearanceUserAgent('partition-a')).resolves.toBe(
+      'Mozilla/5.0 CapturedBrowser',
+    );
+
+    await restarted.clearPartition('partition-a');
+    await expect(
+      restarted.cookiesFor('partition-a', new URL('https://api.mangadex.org/manga')),
+    ).resolves.toBeUndefined();
+    await expect(restarted.clearanceUserAgent('partition-a')).resolves.toBeUndefined();
+    expect(readdirSync(directory)).toEqual([]);
+  });
+
+  it('ignores tampered loaded clearance records with invalid domains or oversized user agents', async () => {
+    const directory = tempDirectory();
+    const key = createHash('sha256')
+      .update(JSON.stringify(['mangaverse-provider-session', 'p', directory]))
+      .digest('hex');
+    const tampered = `${key}:${JSON.stringify({
+      partition: 'p',
+      cookies: [
+        {
+          name: 'bad',
+          value: 'x',
+          domain: '.evil.example',
+          hostOnly: false,
+          path: '/',
+          secure: true,
+          clearance: true,
+        },
+        {
+          name: 'bad',
+          value: 'x',
+          domain: 'evil.example',
+          hostOnly: false,
+          path: 'no',
+          secure: true,
+          clearance: true,
+        },
+      ],
+      tokens: {},
+      userAgent: 'x'.repeat(600),
+    })}`;
+    const writer = createProviderSessionStore({
+      directory,
+      storage: fakeStorage(),
+      platform: 'darwin',
+    });
+    await writer.setClearanceUserAgent('p', 'ok');
+    const reader = createProviderSessionStore({
+      directory,
+      storage: {
+        ...fakeStorage(),
+        decryptStringAsync: async () => ({ result: tampered }),
+      },
+      platform: 'darwin',
+    });
+    await expect(reader.cookiesFor('p', new URL('https://evil.example/'))).resolves.toBeUndefined();
+    await expect(reader.clearanceUserAgent('p')).resolves.toBeUndefined();
   });
 });

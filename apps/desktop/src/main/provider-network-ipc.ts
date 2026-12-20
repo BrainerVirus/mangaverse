@@ -1,4 +1,10 @@
-import { err, imageGateError, ok, type AppResult } from '@app/shared';
+import {
+  detectProviderClearanceChallenge,
+  err,
+  imageGateError,
+  ok,
+  type AppResult,
+} from '@app/shared';
 import type { IpcMain, IpcMainInvokeEvent, WebFrameMain } from 'electron';
 import {
   isStorageFullFailure,
@@ -31,6 +37,7 @@ import {
 } from './provider-session-store.js';
 import { NOOP_PROVIDER_PARTITIONS, type ProviderPartitionManager } from './provider-partitions.js';
 import { authorizePageReferer, authorizeProviderRequest } from './provider-transport-policy.js';
+import type { ProviderClearanceSolver } from './provider-clearance-window.js';
 
 export const PROVIDER_NETWORK_CHANNELS = [
   PLATFORM_IPC.PROVIDER_NETWORK_REPLACE,
@@ -93,6 +100,8 @@ export interface ProviderNetworkIpcDeps {
   readonly partitions?: ProviderPartitionManager;
   /** Truthful host-owned User-Agent for declared context headers. */
   readonly userAgent?: string;
+  /** Main-owned clearance solver; absent means a detected challenge fails typed. */
+  readonly clearanceSolver?: ProviderClearanceSolver;
 }
 
 /**
@@ -208,7 +217,6 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
 
   handle(PLATFORM_IPC.PROVIDER_NETWORK_REQUEST, async ([request]) => {
     const timeoutMs = Math.min(request.timeoutMs ?? REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_MS);
-    const deadline = Date.now() + timeoutMs;
     return withRefusalLog(deps.networkTransport, async () => {
       const entry = deps.allowlist.registrationFor(request.providerId);
       if (entry === undefined) {
@@ -223,15 +231,22 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
           url: request.url,
         });
       }
-      const authorized = authorizeProviderRequest(entry, request, { userAgent });
+      const partition = providerPartitionName(entry.providerId, entry.digest);
+      if (entry.digest !== undefined) partitions.ensure(partition);
+      const clearance = entry.clearance;
+      // A previously solved clearance session supplies the captured browser UA.
+      const clearanceUserAgent =
+        clearance !== undefined ? await sessions.clearanceUserAgent(partition) : undefined;
+      const authorized = authorizeProviderRequest(entry, request, {
+        userAgent: clearanceUserAgent ?? userAgent,
+      });
       if (!authorized.ok) {
         throw new NetworkFetchError('network.request-denied', authorized.error.message, {
           url: request.url,
         });
       }
-      const partition = providerPartitionName(entry.providerId, entry.digest);
-      if (entry.digest !== undefined) partitions.ensure(partition);
       const headers: Record<string, string> = { ...authorized.value.headers };
+      if (clearanceUserAgent !== undefined) headers['user-agent'] = clearanceUserAgent;
       const state = authorized.value.state;
       if (state !== undefined) {
         if (state.token !== undefined && state.token.header === 'cookie') {
@@ -245,17 +260,19 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
           }
         }
       }
-      let capturedCookieHeaders = 0;
-      const cookieJar =
-        state?.cookies === undefined
-          ? undefined
-          : {
+      const captureCookies = state?.cookies !== undefined;
+      const readCookies = captureCookies || clearance !== undefined;
+      const fetchAttempt = async (deadline: number) => {
+        let capturedCookieHeaders = 0;
+        const cookieJar = readCookies
+          ? {
               cookiesFor: (url: URL) => sessions.cookiesFor(partition, url),
               storeSetCookie: async (
                 url: URL,
                 setCookie: string | readonly string[] | undefined,
               ): Promise<void> => {
-                if (setCookie === undefined) return;
+                // Clearance-only providers never capture arbitrary response cookies.
+                if (!captureCookies || setCookie === undefined) return;
                 const list = typeof setCookie === 'string' ? [setCookie] : [...setCookie];
                 if (list.length === 0) return;
                 if (
@@ -271,19 +288,65 @@ export function registerProviderNetworkIpc(deps: ProviderNetworkIpcDeps): void {
                 capturedCookieHeaders += list.length;
                 await sessions.storeSetCookie(partition, url, list);
               },
-            };
-      const response = await fetchNetworkResponse(
-        authorized.value.url.toString(),
-        async (url) => deps.allowlist.allowsUrl(entry.providerId, url),
-        deps.networkTransport,
-        deadline,
-        {
-          method: authorized.value.method,
-          headers,
-          ...(authorized.value.body !== undefined ? { body: authorized.value.body } : {}),
-          ...(cookieJar !== undefined ? { cookieJar } : {}),
-        },
-      );
+            }
+          : undefined;
+        return fetchNetworkResponse(
+          authorized.value.url.toString(),
+          async (url) => deps.allowlist.allowsUrl(entry.providerId, url),
+          deps.networkTransport,
+          deadline,
+          {
+            method: authorized.value.method,
+            headers: { ...headers },
+            ...(authorized.value.body !== undefined ? { body: authorized.value.body } : {}),
+            ...(cookieJar !== undefined ? { cookieJar } : {}),
+          },
+        );
+      };
+      const clearanceChallenge = (response: Awaited<ReturnType<typeof fetchNetworkResponse>>) => {
+        if (clearance === undefined || response.status === 429) return false;
+        const bodyText = `${new TextDecoder().decode(response.body)}\n${response.finalUrl}`;
+        return detectProviderClearanceChallenge(clearance, {
+          status: response.status,
+          bodyText,
+        });
+      };
+      let response = await fetchAttempt(Date.now() + timeoutMs);
+      if (clearance !== undefined && clearanceChallenge(response)) {
+        const solver = deps.clearanceSolver;
+        if (solver === undefined) {
+          throw new NetworkFetchError(
+            'network.clearance-failed',
+            'This source needs browser verification, but clearance is unavailable.',
+            { url: authorized.value.url.toString() },
+          );
+        }
+        const solved = await solver.solve({
+          providerId: entry.providerId,
+          url: authorized.value.url.toString(),
+          domains: entry.domains,
+          clearance,
+        });
+        if (!solved.ok) {
+          throw new NetworkFetchError(
+            'network.clearance-failed',
+            'This source needs browser verification, but clearance could not be completed.',
+            { url: authorized.value.url.toString() },
+          );
+        }
+        await sessions.storeClearanceCookies(partition, solved.cookies, entry.domains);
+        await sessions.setClearanceUserAgent(partition, solved.userAgent);
+        headers['user-agent'] = solved.userAgent;
+        // The retry gets a fresh bounded deadline; it is allowed once and never loops.
+        response = await fetchAttempt(Date.now() + timeoutMs);
+        if (clearanceChallenge(response)) {
+          throw new NetworkFetchError(
+            'network.clearance-failed',
+            'This source needs browser verification, but clearance was not accepted.',
+            { url: authorized.value.url.toString() },
+          );
+        }
+      }
       return response;
     }).then(
       (response): AppResult<unknown> => {

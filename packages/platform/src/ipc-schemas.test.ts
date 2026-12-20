@@ -65,7 +65,14 @@ const valid: PlatformIpcRequest[] = [
       {
         revision: 1,
         providers: [
-          { providerId: 'mangadex', domains: ['api.mangadex.org', '*.mangadex.network'] },
+          {
+            providerId: 'mangadex',
+            domains: ['api.mangadex.org', '*.mangadex.network'],
+            clearance: {
+              kind: 'browser-session',
+              challenge: { statuses: [403], bodyIncludesAny: ['Browser verification'] },
+            },
+          },
         ],
       },
     ],
@@ -203,6 +210,21 @@ const invalid: { channel: PlatformIpcChannel; args: unknown[] }[] = [
   {
     channel: PLATFORM_IPC.PROVIDER_NETWORK_REPLACE,
     args: [{ revision: -1, providers: [] }],
+  },
+  {
+    channel: PLATFORM_IPC.PROVIDER_NETWORK_REPLACE,
+    args: [
+      {
+        revision: 1,
+        providers: [
+          {
+            providerId: 'mangadex',
+            domains: ['api.mangadex.org'],
+            clearance: { kind: 'browser-session', challenge: {} },
+          },
+        ],
+      },
+    ],
   },
   {
     channel: PLATFORM_IPC.PROVIDER_NETWORK_REVOKE,

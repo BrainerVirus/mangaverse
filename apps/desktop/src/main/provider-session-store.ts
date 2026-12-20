@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { parseBoundedJson } from '@app/shared';
+import { isProviderDomainPattern, parseBoundedJson, providerDomainsAllowHost } from '@app/shared';
 import { createSecureStorageProbe, type ElectronSafeStorageLike } from './secure-storage.js';
 
 /**
@@ -23,6 +23,22 @@ interface StoredCookie {
   readonly path: string;
   readonly secure: boolean;
   readonly expiresAt: number | undefined;
+  /** Clearance cookies captured from the main-owned browser window may cover subdomains. */
+  readonly clearance: boolean;
+}
+
+/**
+ * A cookie captured by the desktop clearance window. Domain is normalized in the
+ * store (no leading dot); `hostOnly: false` is the parent-domain browser form.
+ */
+export interface ClearanceCookie {
+  readonly name: string;
+  readonly value: string;
+  readonly domain: string;
+  readonly hostOnly: boolean;
+  readonly path: string;
+  readonly secure: boolean;
+  readonly expiresAt?: number;
 }
 
 export interface ProviderSessionStoreOptions {
@@ -44,6 +60,14 @@ export interface ProviderSessionStore {
     requestUrl: URL,
     setCookie: string | readonly string[] | undefined,
   ): Promise<void>;
+  /** Stores clearance cookies only when each domain is covered by the main allowlist. */
+  storeClearanceCookies(
+    partition: string,
+    cookies: readonly ClearanceCookie[],
+    allowedDomains: readonly string[],
+  ): Promise<void>;
+  setClearanceUserAgent(partition: string, userAgent: string): Promise<void>;
+  clearanceUserAgent(partition: string): Promise<string | undefined>;
   getToken(partition: string, slot: string): Promise<string | undefined>;
   setToken(partition: string, slot: string, value: string): Promise<void>;
   deleteToken(partition: string, slot: string): Promise<void>;
@@ -54,6 +78,7 @@ export interface ProviderSessionStore {
 interface PartitionState {
   readonly cookies: StoredCookie[];
   readonly tokens: Record<string, string>;
+  userAgent: string | undefined;
 }
 
 const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
@@ -61,6 +86,8 @@ const MAX_SET_COOKIE_HEADER_LENGTH = 8192;
 const MAX_COOKIE_NAME_LENGTH = 128;
 const MAX_COOKIE_VALUE_LENGTH = 4096;
 const MAX_COOKIES_PER_PARTITION = 64;
+const MAX_CLEARANCE_COOKIE_LIFETIME_MS = 400 * 24 * 60 * 60 * 1000;
+const MAX_USER_AGENT_LENGTH = 512;
 const WEAK_LINUX_BACKENDS = new Set(['basic_text', 'unknown', '']);
 
 function hashKey(value: string): string {
@@ -206,12 +233,86 @@ function parseSetCookie(header: string, requestUrl: URL, now: number): ParsedCoo
   return { name, value, path, domain, hostOnly, secure, expiresAt, remove };
 }
 
+function validCookieDomain(value: string): boolean {
+  return (
+    value.length > 0 &&
+    value.length <= 253 &&
+    !value.startsWith('.') &&
+    !value.startsWith('*.') &&
+    isProviderDomainPattern(value)
+  );
+}
+
+function validCookiePath(value: string): boolean {
+  return value.startsWith('/') && value.length <= 1024 && !headerHasControl(value);
+}
+
+function validUserAgent(value: string): boolean {
+  return (
+    value.trim().length > 0 && value.length <= MAX_USER_AGENT_LENGTH && !headerHasControl(value)
+  );
+}
+
+/**
+ * Whether a browser-observed clearance cookie domain is within the provider's
+ * main allowlist. Exact/wildcard matches pass, and a wildcard `*.suffix` also
+ * accepts the parent cookie domain `suffix` (browsers commonly set `.suffix`).
+ */
+export function clearanceCookieDomainAllowed(
+  allowedDomains: readonly string[],
+  domain: string,
+): boolean {
+  const normalized = domain.trim().toLowerCase().replace(/^\./, '');
+  if (!validCookieDomain(normalized)) return false;
+  if (providerDomainsAllowHost(allowedDomains, normalized)) return true;
+  return allowedDomains.some(
+    (pattern) => pattern.startsWith('*.') && pattern.slice(2) === normalized,
+  );
+}
+
+function normalizeClearanceCookie(
+  input: ClearanceCookie,
+  allowedDomains: readonly string[],
+  now: number,
+): StoredCookie | undefined {
+  const domain = input.domain.trim().toLowerCase().replace(/^\./, '');
+  if (!clearanceCookieDomainAllowed(allowedDomains, domain)) return undefined;
+  if (
+    typeof input.name !== 'string' ||
+    typeof input.value !== 'string' ||
+    !validCookieName(input.name) ||
+    !validCookieValue(input.value)
+  ) {
+    return undefined;
+  }
+  const path = input.path.length === 0 ? '/' : input.path;
+  if (!validCookiePath(path)) return undefined;
+  if (typeof input.hostOnly !== 'boolean' || typeof input.secure !== 'boolean') return undefined;
+  let expiresAt: number | undefined;
+  if (input.expiresAt !== undefined) {
+    if (typeof input.expiresAt !== 'number' || !Number.isFinite(input.expiresAt)) return undefined;
+    if (input.expiresAt <= now) return undefined;
+    const maxExpiry = now + MAX_CLEARANCE_COOKIE_LIFETIME_MS;
+    expiresAt = Math.min(input.expiresAt, maxExpiry);
+  }
+  return {
+    name: input.name,
+    value: input.value,
+    domain,
+    hostOnly: input.hostOnly,
+    path,
+    secure: input.secure,
+    expiresAt,
+    clearance: true,
+  };
+}
+
 function sealedKey(partition: string, directory: string): string {
   return hashKey(JSON.stringify(['mangaverse-provider-session', partition, directory]));
 }
 
 function emptyState(): PartitionState {
-  return { cookies: [], tokens: {} };
+  return { cookies: [], tokens: {}, userAgent: undefined };
 }
 
 export function createProviderSessionStore(
@@ -250,6 +351,7 @@ export function createProviderSessionStore(
       readonly partition?: unknown;
       readonly cookies?: unknown;
       readonly tokens?: unknown;
+      readonly userAgent?: unknown;
     };
     if (record.partition !== partition) return emptyState();
     const cookies: StoredCookie[] = [];
@@ -267,7 +369,17 @@ export function createProviderSessionStore(
         ) {
           continue;
         }
+        if (
+          !validCookieName(cookie['name']) ||
+          !validCookieValue(cookie['value']) ||
+          !validCookieDomain(cookie['domain']) ||
+          !validCookiePath(cookie['path'])
+        ) {
+          continue;
+        }
+        if (cookies.length >= MAX_COOKIES_PER_PARTITION) break;
         const expires = cookie['expiresAt'];
+        const clearance = cookie['clearance'];
         cookies.push({
           name: cookie['name'],
           value: cookie['value'],
@@ -276,6 +388,7 @@ export function createProviderSessionStore(
           path: cookie['path'],
           secure: cookie['secure'],
           expiresAt: typeof expires === 'number' && Number.isFinite(expires) ? expires : undefined,
+          clearance: typeof clearance === 'boolean' ? clearance : false,
         });
       }
     }
@@ -285,7 +398,11 @@ export function createProviderSessionStore(
         if (typeof token === 'string' && token.length <= 8192) tokens[slot] = token;
       }
     }
-    return { cookies, tokens };
+    const userAgent =
+      typeof record.userAgent === 'string' && validUserAgent(record.userAgent)
+        ? record.userAgent
+        : undefined;
+    return { cookies, tokens, userAgent };
   }
 
   async function loadPartition(partition: string): Promise<PartitionState> {
@@ -319,6 +436,7 @@ export function createProviderSessionStore(
           partition,
           cookies: state.cookies,
           tokens: state.tokens,
+          ...(state.userAgent !== undefined ? { userAgent: state.userAgent } : {}),
         })}`,
       )
       .catch(() => undefined);
@@ -356,9 +474,9 @@ export function createProviderSessionStore(
         const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
         const matches: string[] = [];
         for (const cookie of state.cookies) {
-          if (cookie.hostOnly) {
+          if (cookie.hostOnly || !cookie.clearance) {
             if (cookie.domain !== host) continue;
-          } else if (cookie.domain !== host) {
+          } else if (cookie.domain !== host && !host.endsWith(`.${cookie.domain}`)) {
             continue;
           }
           if (cookie.secure && url.protocol !== 'https:') continue;
@@ -402,6 +520,7 @@ export function createProviderSessionStore(
             path: parsed.path,
             secure: parsed.secure,
             expiresAt: parsed.expiresAt,
+            clearance: false,
           };
           if (index >= 0) {
             state.cookies[index] = cookie;
@@ -412,6 +531,49 @@ export function createProviderSessionStore(
           changed = true;
         }
         if (changed) await persist(partition, state);
+      });
+    },
+
+    storeClearanceCookies(partition, cookies, allowedDomains) {
+      return withLock(async () => {
+        if (cookies.length === 0 || allowedDomains.length === 0) return;
+        const state = await loadPartition(partition);
+        const currentTime = now();
+        let changed = false;
+        for (const input of cookies) {
+          const parsed = normalizeClearanceCookie(input, allowedDomains, currentTime);
+          if (parsed === undefined) continue;
+          const index = state.cookies.findIndex(
+            (cookie) =>
+              cookie.name === parsed.name &&
+              cookie.domain === parsed.domain &&
+              cookie.path === parsed.path,
+          );
+          if (index >= 0) {
+            state.cookies[index] = parsed;
+          } else {
+            if (state.cookies.length >= MAX_COOKIES_PER_PARTITION) state.cookies.shift();
+            state.cookies.push(parsed);
+          }
+          changed = true;
+        }
+        if (changed) await persist(partition, state);
+      });
+    },
+
+    setClearanceUserAgent(partition, userAgent) {
+      return withLock(async () => {
+        if (!validUserAgent(userAgent)) return;
+        const state = await loadPartition(partition);
+        state.userAgent = userAgent;
+        await persist(partition, state);
+      });
+    },
+
+    clearanceUserAgent(partition) {
+      return withLock(async () => {
+        const state = await loadPartition(partition);
+        return state.userAgent;
       });
     },
 

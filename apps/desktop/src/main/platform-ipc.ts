@@ -80,6 +80,7 @@ export interface PlatformIpcDeps {
 const NON_RETRYABLE_NETWORK: ReadonlySet<string> = new Set([
   'network.redirect-refused',
   'network.request-denied',
+  'network.clearance-failed',
   'network.invalid-url',
   'network.blocked-url',
   'network.blocked-address',

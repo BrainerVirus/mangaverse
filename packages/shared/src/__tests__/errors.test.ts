@@ -104,6 +104,16 @@ describe('classifyAppError kinds', () => {
       'provider-unavailable',
       true,
     ],
+    [
+      {
+        code: 'network.clearance-failed',
+        message: 'This source needs browser verification, but clearance could not be completed.',
+        retryable: false,
+      },
+      undefined,
+      'provider-unavailable',
+      true,
+    ],
     [new Error('provider blew up'), undefined, 'provider-unavailable', true],
     [new Error('the request timed out'), undefined, 'provider-unavailable', true],
     [new Error('HTTP 503 from upstream'), undefined, 'provider-unavailable', true],

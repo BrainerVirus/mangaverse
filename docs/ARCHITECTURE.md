@@ -436,10 +436,22 @@ the main sealed partition, one retry, failed/missing clearance typed unavailable
 clearance: mobile browsers are the compatibility floor for all web features, desktop-web is the same PWA,
 community recipes use direct GET only where CORS allows, the gateway serves bundled MangaDex only from its
 shared IP (never the user's IP), and blocked/clearance-required sources show honest typed unavailable or
-rate-limit UI with no browser extension or user-hosted server dependency. Current status: this slice ships
-the declaration, schema/manifest mapping and detection only; the Electron browser/helper solver, sealed
-clearance persistence, single retry and the web unavailable presentation are the next slice and are not
-claimed as shipped.
+rate-limit UI with no browser extension or user-hosted server dependency.
+
+Desktop backend shipped in slice 2: `provider-allowlist-sync` mirrors `manifest.clearance` into the
+validated `ProviderNetworkRegistration`/`ProviderAllowlistEntry` snapshot (invalid clearance fails closed);
+main `PROVIDER_NETWORK_REQUEST` detects a challenge for a provider with a declaration (never on 429), calls
+the injected sandboxed `provider-clearance-window` solver once for the original authorized URL, stores only
+allowed-domain clearance cookies (including browser parent-domain cookies) and the captured browser user
+agent in the sealed `ProviderSessionStore` partition, retries the original request once with a fresh
+bounded deadline, replays stored clearance cookies/UA on later requests, and clears them on digest rotation
+or revoke. A missing solver, solver failure/close/timeout, or second challenge returns typed
+`network.clearance-failed` (non-retryable, provider-unavailable) with no cookies/body exposed. The window
+factory is sandboxed, context-isolated, preload-free and uses a temporary in-memory partition; the global
+navigation guard permits only a registered clearance webContents to navigate to the provider's declared
+HTTPS hosts, while popups and all other contents keep the app-only guard. Not shipped yet: optional
+helper-service integration (slice 3) and the web unavailable presentation; web still uses the slice-1
+typed request-client detection and never solves clearance.
 
 ## Provider Capability Model
 

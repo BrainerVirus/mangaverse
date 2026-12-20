@@ -9,6 +9,10 @@ import { createProviderAllowlist } from './provider-allowlist.js';
 import { registerProviderNetworkIpc } from './provider-network-ipc.js';
 import { authorizeProviderRequest } from './provider-transport-policy.js';
 import { createProviderSessionStore } from './provider-session-store.js';
+import type {
+  ProviderClearanceSolveResult,
+  ProviderClearanceSolver,
+} from './provider-clearance-window.js';
 import type { ElectronSafeStorageLike } from './secure-storage.js';
 
 const cleanups: (() => void)[] = [];
@@ -75,6 +79,7 @@ function policy(
 function register(
   options: {
     readonly requestHop?: RequestHop;
+    readonly clearanceSolver?: ProviderClearanceSolver;
   } = {},
 ) {
   const directory = tempDirectory();
@@ -128,6 +133,7 @@ function register(
     sessions,
     partitions,
     userAgent: 'MangaVerse/test',
+    ...(options.clearanceSolver !== undefined ? { clearanceSolver: options.clearanceSolver } : {}),
   });
   const call = (channel: string, ...args: unknown[]) =>
     handlers.get(channel)!({ senderFrame: {} as never }, ...args);
@@ -1155,5 +1161,309 @@ describe('desktop redirect cookie chains', () => {
     await expect(
       ctx.sessions.cookiesFor(PARTITION, new URL('http://api.example.com/next')),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe('desktop provider clearance solving', () => {
+  const CLEARANCE = {
+    kind: 'browser-session' as const,
+    challenge: { statuses: [403], bodyIncludesAny: ['Browser verification'] },
+  };
+
+  function challengeHop(request: HopRequest) {
+    return {
+      kind: 'response' as const,
+      status: 403,
+      headers: { 'content-type': 'text/html' },
+      body: Buffer.from('<html>Browser verification</html>'),
+      finalUrl: request.url.toString(),
+    };
+  }
+
+  function successHop(request: HopRequest) {
+    return {
+      kind: 'response' as const,
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: Buffer.from('{"data":[]}'),
+      finalUrl: request.url.toString(),
+    };
+  }
+
+  function solveSuccess() {
+    return {
+      ok: true as const,
+      cookies: [
+        {
+          name: 'clearance',
+          value: 'yes',
+          domain: '.example.com',
+          hostOnly: false,
+          path: '/',
+          secure: true,
+        },
+      ],
+      userAgent: 'CapturedBrowser/1.0',
+    };
+  }
+
+  it('solves an HTTP 200 challenge once, stores cookies/UA sealed, retries once and replays them on later requests', async () => {
+    let calls = 0;
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          kind: 'response',
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+          body: Buffer.from('<html>Please complete Browser Verification</html>'),
+          finalUrl: request.url.toString(),
+        };
+      }
+      return successHop(request);
+    });
+    const solve = vi.fn<() => Promise<ProviderClearanceSolveResult>>(async () => solveSuccess());
+    const solver: ProviderClearanceSolver = { solve };
+    const ctx = register({ requestHop, clearanceSolver: solver });
+    await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com', 'example.com'],
+        digest: DIGEST_A,
+        clearance: CLEARANCE,
+      },
+    ]);
+
+    const result = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=hello',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean; value?: { status: number } };
+
+    expect(result.ok).toBe(true);
+    expect(result.value?.status).toBe(200);
+    expect(solve).toHaveBeenCalledTimes(1);
+    expect(solve.mock.calls[0]?.[0]).toMatchObject({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=hello',
+      domains: ['api.example.com', 'example.com'],
+      clearance: CLEARANCE,
+    });
+    expect(requestHop).toHaveBeenCalledTimes(2);
+    expect(requestHop.mock.calls[0]?.[0]?.headers?.['cookie']).toBeUndefined();
+    expect(requestHop.mock.calls[0]?.[0]?.headers?.['user-agent']).toBe('MangaVerse/test');
+    expect(requestHop.mock.calls[1]?.[0]?.headers?.['cookie']).toBe('clearance=yes');
+    expect(requestHop.mock.calls[1]?.[0]?.headers?.['user-agent']).toBe('CapturedBrowser/1.0');
+    expect(JSON.stringify(result)).not.toContain('clearance=yes');
+    expect(JSON.stringify(result)).not.toContain('CapturedBrowser');
+
+    const future = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=next',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean };
+    expect(future.ok).toBe(true);
+    expect(requestHop).toHaveBeenCalledTimes(3);
+    expect(solve).toHaveBeenCalledTimes(1);
+    expect(requestHop.mock.calls[2]?.[0]?.headers?.['cookie']).toBe('clearance=yes');
+    expect(requestHop.mock.calls[2]?.[0]?.headers?.['user-agent']).toBe('CapturedBrowser/1.0');
+
+    await expect(
+      ctx.sessions.clearanceUserAgent('persist:mv-provider-alpha-aaaaaaaaaaaaaaaaaaaaaaaa'),
+    ).resolves.toBe('CapturedBrowser/1.0');
+  });
+
+  it('fails typed without looping when the solver fails or the retry is challenged again', async () => {
+    const secondChallengeHop = vi.fn<RequestHop>(async (request) => challengeHop(request));
+    const solve = vi.fn<() => Promise<ProviderClearanceSolveResult>>(async () => solveSuccess());
+    const solver: ProviderClearanceSolver = { solve };
+    const ctx = register({ requestHop: secondChallengeHop, clearanceSolver: solver });
+    await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com', 'example.com'],
+        digest: DIGEST_A,
+        clearance: CLEARANCE,
+      },
+    ]);
+
+    const failed = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=hello',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean; error?: { code?: string; retryable?: boolean } };
+
+    expect(failed.ok).toBe(false);
+    expect(failed.error?.code).toBe('network.clearance-failed');
+    expect(failed.error?.retryable).toBe(false);
+    expect(solve).toHaveBeenCalledTimes(1);
+    expect(secondChallengeHop).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(failed)).not.toContain('clearance=yes');
+    expect(JSON.stringify(failed)).not.toContain('Browser verification');
+
+    const failSolve = vi.fn<() => Promise<ProviderClearanceSolveResult>>(async () => ({
+      ok: false as const,
+      reason: 'timeout' as const,
+    }));
+    const failHop = vi.fn<RequestHop>(async (request) => challengeHop(request));
+    const failCtx = register({
+      requestHop: failHop,
+      clearanceSolver: { solve: failSolve },
+    });
+    await failCtx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com', 'example.com'],
+        digest: DIGEST_A,
+        clearance: CLEARANCE,
+      },
+    ]);
+    const unavailable = (await failCtx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=hello',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean; error?: { code?: string; retryable?: boolean } };
+    expect(unavailable.ok).toBe(false);
+    expect(unavailable.error).toMatchObject({
+      code: 'network.clearance-failed',
+      retryable: false,
+    });
+    expect(failSolve).toHaveBeenCalledTimes(1);
+    expect(failHop).toHaveBeenCalledTimes(1);
+
+    const noSolverHop = vi.fn<RequestHop>(async (request) => challengeHop(request));
+    const noSolverCtx = register({ requestHop: noSolverHop });
+    await noSolverCtx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com', 'example.com'],
+        digest: DIGEST_A,
+        clearance: CLEARANCE,
+      },
+    ]);
+    const missing = (await noSolverCtx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=hello',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean; error?: { code?: string } };
+    expect(missing.ok).toBe(false);
+    expect(missing.error?.code).toBe('network.clearance-failed');
+    expect(noSolverHop).toHaveBeenCalledTimes(1);
+  });
+
+  it('never invokes the solver on 429 even when 429 is declared, and clears clearance state on digest rotation or revoke', async () => {
+    const requestHop = vi.fn<RequestHop>(async (request) => ({
+      kind: 'response',
+      status: 429,
+      headers: { 'content-type': 'text/html' },
+      body: Buffer.from('Browser verification'),
+      finalUrl: request.url.toString(),
+    }));
+    const solve = vi.fn<() => Promise<ProviderClearanceSolveResult>>(async () => solveSuccess());
+    const ctx = register({ requestHop, clearanceSolver: { solve } });
+    await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com', 'example.com'],
+        digest: DIGEST_A,
+        clearance: {
+          kind: 'browser-session',
+          challenge: { statuses: [403, 429], bodyIncludesAny: ['Browser verification'] },
+        },
+      },
+    ]);
+
+    const limited = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=hello',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean; value?: { status: number } };
+    expect(limited.ok).toBe(true);
+    expect(limited.value?.status).toBe(429);
+    expect(solve).not.toHaveBeenCalled();
+    expect(requestHop).toHaveBeenCalledTimes(1);
+
+    const partition = 'persist:mv-provider-alpha-aaaaaaaaaaaaaaaaaaaaaaaa';
+    await ctx.sessions.storeClearanceCookies(partition, solveSuccess().cookies, [
+      'api.example.com',
+      'example.com',
+    ]);
+    await ctx.sessions.setClearanceUserAgent(partition, 'CapturedBrowser/1.0');
+    await ctx.replace(
+      [
+        {
+          providerId: 'alpha',
+          domains: ['api.example.com', 'example.com'],
+          digest: DIGEST_B,
+          clearance: CLEARANCE,
+        },
+      ],
+      2,
+    );
+    await expect(
+      ctx.sessions.cookiesFor(partition, new URL('https://api.example.com/')),
+    ).resolves.toBeUndefined();
+    await expect(ctx.sessions.clearanceUserAgent(partition)).resolves.toBeUndefined();
+
+    const rotatedPartition = 'persist:mv-provider-alpha-bbbbbbbbbbbbbbbbbbbbbbbb';
+    await ctx.sessions.storeClearanceCookies(rotatedPartition, solveSuccess().cookies, [
+      'api.example.com',
+      'example.com',
+    ]);
+    await ctx.sessions.setClearanceUserAgent(rotatedPartition, 'CapturedBrowser/1.0');
+    await ctx.call(PLATFORM_IPC.PROVIDER_NETWORK_REVOKE, {
+      revision: 3,
+      providerId: 'alpha',
+    });
+    await expect(
+      ctx.sessions.cookiesFor(rotatedPartition, new URL('https://api.example.com/')),
+    ).resolves.toBeUndefined();
+    await expect(ctx.sessions.clearanceUserAgent(rotatedPartition)).resolves.toBeUndefined();
+  });
+
+  it('detects a challenge from the final URL phrase when the body is empty', async () => {
+    let calls = 0;
+    const requestHop = vi.fn<RequestHop>(async (request) => {
+      calls += 1;
+      if (calls === 1) {
+        return {
+          kind: 'response',
+          status: 200,
+          headers: { 'content-type': 'text/html' },
+          body: Buffer.alloc(0),
+          finalUrl: 'https://mangadex.org/edge/challenge?next=%2F',
+        };
+      }
+      return successHop(request);
+    });
+    const solve = vi.fn<() => Promise<ProviderClearanceSolveResult>>(async () => solveSuccess());
+    const ctx = register({ requestHop, clearanceSolver: { solve } });
+    await ctx.replace([
+      {
+        providerId: 'alpha',
+        domains: ['api.example.com', 'example.com', 'mangadex.org'],
+        digest: DIGEST_A,
+        clearance: {
+          kind: 'browser-session',
+          challenge: { bodyIncludesAny: ['/edge/challenge'] },
+        },
+      },
+    ]);
+
+    const result = (await ctx.request({
+      providerId: 'alpha',
+      url: 'https://api.example.com/search?q=hello',
+      method: 'GET',
+      headers: { accept: 'application/json' },
+    })) as { ok: boolean };
+    expect(result.ok).toBe(true);
+    expect(solve).toHaveBeenCalledTimes(1);
+    expect(requestHop).toHaveBeenCalledTimes(2);
   });
 });

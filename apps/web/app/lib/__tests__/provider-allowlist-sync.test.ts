@@ -175,6 +175,7 @@ describe('provider allowlist sync', () => {
       {
         providerId: 'mangadex',
         domains: ['api.mangadex.org', 'uploads.mangadex.org', '*.mangadex.network', 'mangadex.org'],
+        clearance: MANGADEX_MANIFEST.clearance,
         approvedForWeb: true,
         gateway: { version: MANGADEX_MANIFEST.version },
       },
@@ -211,9 +212,15 @@ describe('provider allowlist sync', () => {
       {
         providerId: 'comick-recipe',
         domains: ['api.comick.dev', 'meo.comick.pictures'],
+        clearance: MANGADEX_MANIFEST.clearance,
         approvedForWeb: false,
       },
-      { providerId: 'unapproved-recipe', domains: ['api.example.test'], approvedForWeb: false },
+      {
+        providerId: 'unapproved-recipe',
+        domains: ['api.example.test'],
+        clearance: MANGADEX_MANIFEST.clearance,
+        approvedForWeb: false,
+      },
     ]);
   });
 
@@ -495,12 +502,14 @@ describe('provider allowlist sync desktop and failure branches', () => {
       {
         providerId: 'mangadex',
         domains: MANGADEX_MANIFEST.network?.domains,
+        clearance: MANGADEX_MANIFEST.clearance,
         approvedForWeb: true,
         gateway: { version: MANGADEX_MANIFEST.version },
       },
       {
         providerId: 'recipe-ok',
         domains: ['api.recipe-ok.test'],
+        clearance: MANGADEX_MANIFEST.clearance,
         approvedForWeb: false,
         digest: 'checksum-recipe-ok',
         transport: { allow: ['api'] },
@@ -508,6 +517,7 @@ describe('provider allowlist sync desktop and failure branches', () => {
       {
         providerId: 'bad-recipe-doc',
         domains: ['api.bad-recipe-doc.test'],
+        clearance: MANGADEX_MANIFEST.clearance,
         approvedForWeb: false,
         digest: 'checksum-bad-recipe-doc',
       },
@@ -537,6 +547,7 @@ describe('provider allowlist sync desktop and failure branches', () => {
       {
         providerId: 'no-digest',
         domains: ['api.no-digest.test'],
+        clearance: MANGADEX_MANIFEST.clearance,
         approvedForWeb: false,
       },
     ]);

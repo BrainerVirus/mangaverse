@@ -1,4 +1,9 @@
-import { isProviderDomainPattern, providerDomainsAllowHost } from '@app/shared';
+import {
+  isProviderDomainPattern,
+  providerClearanceRequirementSchema,
+  providerDomainsAllowHost,
+  type ProviderClearanceRequirement,
+} from '@app/shared';
 import { providerTransportPolicySchema } from '@app/platform';
 import type { ProviderNetworkRegistration, ProviderTransportPolicy } from '@app/platform';
 
@@ -31,6 +36,7 @@ export interface ProviderAllowlistEntry {
   readonly providerId: string;
   readonly domains: readonly string[];
   readonly digest?: string;
+  readonly clearance?: ProviderClearanceRequirement;
   readonly transport?: ProviderTransportPolicy;
 }
 
@@ -87,6 +93,14 @@ export function createProviderAllowlist(): ProviderAllowlist {
         if (digest !== undefined && !/^[A-Za-z0-9._:-]{1,160}$/.test(digest)) {
           throw new Error('Invalid provider digest.');
         }
+        let clearance: ProviderClearanceRequirement | undefined;
+        if (registration.clearance !== undefined) {
+          const parsed = providerClearanceRequirementSchema.safeParse(registration.clearance);
+          if (!parsed.success) {
+            throw new Error('Invalid provider clearance declaration.');
+          }
+          clearance = parsed.data;
+        }
         let transport: ProviderTransportPolicy | undefined;
         if (registration.transport !== undefined) {
           const parsed = providerTransportPolicySchema.safeParse(registration.transport);
@@ -99,6 +113,7 @@ export function createProviderAllowlist(): ProviderAllowlist {
           providerId: id,
           domains: normalizeProviderDomains(registration.domains),
           ...(digest !== undefined ? { digest } : {}),
+          ...(clearance !== undefined ? { clearance } : {}),
           ...(transport !== undefined ? { transport } : {}),
         });
       }

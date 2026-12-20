@@ -26,6 +26,7 @@ export type NetworkFailureCode =
   | 'network.redirect-refused'
   | 'network.cookie-limit'
   | 'network.request-denied'
+  | 'network.clearance-failed'
   | 'network.body-too-large'
   | 'network.timeout'
   | 'network.empty-body'

@@ -85,7 +85,18 @@ the gateway, and never fake clearance.
   the same PWA, direct GET only where CORS allows, gateway only for bundled MangaDex, honest typed
   unavailable/rate-limit UI, no browser extension or user-hosted server dependency, and no hosted server
   claim to give the user's IP.
-- **Status.** This slice ships the declaration, schema/manifest mapping, and request-client detection for
+- **Status.** Slice 1 shipped the declaration, schema/manifest mapping, and request-client detection for
   code and recipe providers (recipe host errors carry the typed code under
-  `extensions.recipe.transport.failed`). The Electron embedded-browser/helper solver, sealed clearance
-  persistence, single retry and web unavailable presentation are the next slice; they are not shipped yet.
+  `extensions.recipe.transport.failed`). Slice 2 ships the desktop backend: `provider-allowlist-sync`
+  mirrors `manifest.clearance` into `ProviderNetworkRegistration`, main validates it into
+  `ProviderAllowlistEntry`, `provider-network-ipc` detects a challenge after the fetch, invokes the injected
+  clearance solver once (429 is never solved), captures only declared-domain cookies plus the browser user
+  agent into the sealed `ProviderSessionStore` (parent-domain clearance cookies apply to declared
+  subdomains; unrelated HTTP response Domain cookies cannot widen), retries the original request once with a
+  fresh bounded deadline, replays stored cookies/UA on later requests, and clears them through the existing
+  digest-rotation/revoke flow. Missing solver, solver failure, close/cancel/timeout, or a second challenged
+  response returns typed `network.clearance-failed` (non-retryable, provider-unavailable) without exposing
+  cookies or bodies. `provider-clearance-window` opens a real sandboxed, context-isolated, preload-free
+  temporary in-memory Electron window (`Verify <provider id>`) whose navigation guard allows only the
+  provider's declared HTTPS hosts; all app/popup guards stay intact. Not shipped yet (slice 3): optional
+  helper-service integration and the web unavailable UI presentation.

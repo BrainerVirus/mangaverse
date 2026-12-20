@@ -117,4 +117,29 @@ describe('createProviderAllowlist', () => {
     expect(allowlist.claimedByAnyProvider('https://images.example.com/a.png')).toBe(false);
     expect(allowlist.claimedByAnyProvider('https://api.mangadex.org.evil.example/')).toBe(false);
   });
+
+  it('validates and keeps a manifest clearance declaration on the entry', () => {
+    const allowlist = createProviderAllowlist();
+    const clearance = {
+      kind: 'browser-session' as const,
+      challenge: { statuses: [403], bodyIncludesAny: ['Browser verification'] },
+    };
+    allowlist.replaceAll([{ providerId: 'mangadex', domains: ['api.mangadex.org'], clearance }]);
+    expect(allowlist.registrationFor('mangadex')?.clearance).toEqual(clearance);
+
+    expect(() =>
+      allowlist.replaceAll([
+        { providerId: 'other', domains: ['api.other.example'] },
+        {
+          providerId: 'mangadex',
+          domains: ['api.mangadex.org'],
+          clearance: { kind: 'browser-session', challenge: {} },
+        },
+      ]),
+    ).toThrow(/Invalid provider clearance declaration/);
+    // A malformed snapshot fails closed and leaves the previous table intact.
+    expect(allowlist.size()).toBe(1);
+    expect(allowlist.allowsUrl('mangadex', 'https://api.mangadex.org/manga')).toBe(true);
+    expect(allowlist.allowsUrl('other', 'https://api.other.example/')).toBe(false);
+  });
 });

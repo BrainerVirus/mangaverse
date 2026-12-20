@@ -43,6 +43,10 @@ import { createOwnedWindows } from './owned-windows.js';
 import { registerPlatformIpc } from './platform-ipc.js';
 import { createProviderAllowlist } from './provider-allowlist.js';
 import { registerProviderNetworkIpc } from './provider-network-ipc.js';
+import {
+  createElectronClearanceSolver,
+  createElectronClearanceWindowFactory,
+} from './provider-clearance-window.js';
 import { createElectronProviderPartitions } from './provider-partitions.js';
 import { createProviderSessionStore } from './provider-session-store.js';
 import { createFixtureTransport } from './provider-network-fixture.js';
@@ -64,7 +68,11 @@ import {
   RECIPE_WORKER_CONTENT_SECURITY_POLICY,
   registerDevContentSecurityPolicy,
 } from './content-security-policy.js';
-import { registerNavigationGuards, registerPermissionPolicy } from './window-security.js';
+import {
+  createClearanceNavigationRegistry,
+  registerNavigationGuards,
+  registerPermissionPolicy,
+} from './window-security.js';
 import { windowChromeOptions } from './window-chrome.js';
 import { registerWindowChromeIpc, watchWindowChrome } from './window-chrome-ipc.js';
 
@@ -125,11 +133,15 @@ const ownedMainFrames = () => ownedWindows.mainFrames();
 // Every web contents (the main window, a popup Chromium makes, DevTools) is guarded: a
 // navigation off the app origin is cancelled, http(s) links go to the browser, <webview> is
 // refused. This does not own windows (`ownedWindows` stays explicit); it only restricts them.
+// Only main-owned clearance windows registered in `clearanceNavigation` may navigate to
+// their provider's declared https hosts; all other contents keep the app-only policy.
+const clearanceNavigation = createClearanceNavigationRegistry();
 registerNavigationGuards(app, {
   appOrigins: appOrigins(),
   isSafeExternalUrl,
   allowDevTools: process.env.VITE_DEV_SERVER_URL !== undefined,
   openExternal: (url) => void shell.openExternal(url),
+  clearancePolicyFor: (contents) => clearanceNavigation.policyFor(contents),
 });
 
 /**
@@ -398,6 +410,10 @@ void app.whenReady().then(async () => {
     const providerPartitions = createElectronProviderPartitions((partition) =>
       session.fromPartition(partition),
     );
+    const clearanceSolver = createElectronClearanceSolver({
+      windows: createElectronClearanceWindowFactory(BrowserWindow),
+      navigation: clearanceNavigation,
+    });
     registerDnsIpc({ ipcMain, isTrustedFrame, dns, allowlist });
     registerProviderNetworkIpc({
       ipcMain,
@@ -409,6 +425,7 @@ void app.whenReady().then(async () => {
       sessions: providerSessions,
       partitions: providerPartitions,
       userAgent: `MangaVerse/${app.getVersion()}`,
+      clearanceSolver,
     });
     startDataHost(isTrustedFrame);
     bootstrap();

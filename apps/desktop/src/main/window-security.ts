@@ -64,8 +64,59 @@ export interface GuardableContents {
   on(event: NavigationEventName, listener: (event: NavigationEventLike) => void): unknown;
 }
 
+import { providerDomainsAllowHost } from '@app/shared';
+import { isBlockedNetworkHost } from '@app/platform';
+
+/**
+ * The global web-contents guard normally allows only the app origin. A main-owned
+ * clearance window needs a narrowly scoped exception: it may navigate only to
+ * HTTPS hosts the provider declared in its manifest, never the app or any other
+ * web contents.
+ */
+export function createProviderNavigationPolicy(
+  domains: readonly string[],
+): (url: string) => boolean {
+  return (url) => {
+    if (!URL.canParse(url)) return false;
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:') return false;
+    if (parsed.username !== '' || parsed.password !== '') return false;
+    if (parsed.port !== '') return false;
+    const host = parsed.hostname.replace(/^\[|\]$/g, '');
+    return !isBlockedNetworkHost(host) && providerDomainsAllowHost(domains, host);
+  };
+}
+
+type ClearanceNavigationPolicy = (url: string) => boolean;
+
+export interface ClearanceNavigationRegistry {
+  allow(contents: GuardableContents, policy: ClearanceNavigationPolicy): void;
+  remove(contents: GuardableContents): void;
+  policyFor(contents: GuardableContents): ClearanceNavigationPolicy | undefined;
+}
+
+/** Tracks which web contents are main-owned clearance windows and their host scope. */
+export function createClearanceNavigationRegistry(): ClearanceNavigationRegistry {
+  const policies = new WeakMap<GuardableContents, ClearanceNavigationPolicy>();
+  return {
+    allow(contents, policy) {
+      policies.set(contents, policy);
+    },
+    remove(contents) {
+      policies.delete(contents);
+    },
+    policyFor(contents) {
+      return policies.get(contents);
+    },
+  };
+}
+
 export interface NavigationGuardOptions extends NavigationPolicyOptions {
   readonly openExternal: (url: string) => void;
+  /** Optional main-owned clearance-window policy; absent keeps app-only behavior. */
+  readonly clearancePolicyFor?: (
+    contents: GuardableContents,
+  ) => ClearanceNavigationPolicy | undefined;
 }
 
 /**
@@ -73,28 +124,36 @@ export interface NavigationGuardOptions extends NavigationPolicyOptions {
  * origin, hands a safe external link to the browser and cancels the rest; `will-redirect`
  * cancels a redirect off the app origin; `will-frame-navigate` cancels a subframe that leaves
  * it (the app has no iframes). Programmatic `loadURL` from main is not subject to these events.
+ * A registered clearance window instead allows only its declared provider hosts and never opens
+ * external links; all other web contents keep the app-only policy.
  */
 export function guardWebContents(
   contents: GuardableContents,
   options: NavigationGuardOptions,
 ): void {
+  const decisionFor = (url: string): NavigationDecision => {
+    const clearance = options.clearancePolicyFor?.(contents);
+    if (clearance !== undefined) return clearance(url) ? 'allow' : 'deny';
+    return decideNavigation(url, options);
+  };
+
   contents.on('will-navigate', (event) => {
     const url = event.url ?? '';
-    const decision = decideNavigation(url, options);
+    const decision = decisionFor(url);
     if (decision === 'allow') return;
     event.preventDefault();
     if (decision === 'external') options.openExternal(url);
   });
 
   contents.on('will-redirect', (event) => {
-    if (decideNavigation(event.url ?? '', options) === 'allow') return;
+    if (decisionFor(event.url ?? '') === 'allow') return;
     event.preventDefault();
   });
 
   contents.on('will-frame-navigate', (event) => {
     // The main frame is `will-navigate`'s job; handling both would open an external link twice.
-    if (event.isMainFrame !== false) return;
-    if (decideNavigation(event.url ?? '', options) === 'allow') return;
+    if (options.clearancePolicyFor?.(contents) === undefined && event.isMainFrame !== false) return;
+    if (decisionFor(event.url ?? '') === 'allow') return;
     event.preventDefault();
   });
 

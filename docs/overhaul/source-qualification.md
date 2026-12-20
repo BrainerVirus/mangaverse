@@ -114,9 +114,11 @@ Two English-only sources are controls, not five-source entries: MangaPill (HTML,
   latest/popular, relationships, all-language behavior).
 - **Blockers.** Relay permission; expiring at-home hosts; language-aware release identity (S8/S9); shared
   gateway budget against a 5 req/s per-IP ceiling; anti-bot clearance on desktop is declared/detected in
-  slice 1 and its browser-session solver is next, while web stays honestly unavailable if challenged.
+  slice 1 and the embedded-browser solver plus sealed cookie/UA retry backend is shipped in slice 2, while
+  web stays honestly unavailable if challenged (its unavailable UI wiring is next).
 - **Next.** Owner/legal: gateway clearance. Content: S9 fixture from the local feed and at-home payloads.
-  Runtime: S15 parity baseline; desktop clearance solver slice.
+  Runtime: S15 parity baseline; optional desktop helper-service integration (slice 3) and web unavailable
+  presentation.
 
 ### 2. Pepper&Carrot
 

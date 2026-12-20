@@ -1,4 +1,10 @@
-import type { AppResult, ConnectionProbeResult, DnsResolver, DnsSettings } from '@app/shared';
+import type {
+  AppResult,
+  ConnectionProbeResult,
+  DnsResolver,
+  DnsSettings,
+  ProviderClearanceRequirement,
+} from '@app/shared';
 import type { RendererImportReport } from './ipc-schemas.js';
 import type { ProviderTransportPolicy } from './provider-transport.js';
 
@@ -150,6 +156,11 @@ export interface ProviderNetworkRegistration {
   };
   /** Installation digest; rotates the desktop session partition on change. */
   readonly digest?: string;
+  /**
+   * Desktop-only anti-bot clearance declaration mirrored from the manifest. Main
+   * validates it again before storing; web ignores it and never fakes clearance.
+   */
+  readonly clearance?: ProviderClearanceRequirement;
   /**
    * Desktop-only per-operation transport grants mirrored from the reviewed
    * recipe (method, URL template, query, headers, body, state). Web and the

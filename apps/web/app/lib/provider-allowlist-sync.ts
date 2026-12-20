@@ -150,6 +150,7 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
       snapshot.push({
         providerId: String(manifest.id),
         domains,
+        ...(manifest.clearance !== undefined ? { clearance: manifest.clearance } : {}),
         approvedForWeb: isBundled,
         // S14a: the reviewed gateway identity. The gateway independently verifies
         // version/digest against owner policy; this is a lookup key, not a grant.

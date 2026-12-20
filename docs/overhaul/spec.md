@@ -98,9 +98,14 @@ rate-limit parking keeps priority and nothing retries automatically.
 
 **Current implementation status (2026-12-20).** Slice 1 ships the typed declaration, the strict v2 recipe
 field and manifest mapping, the MangaDex manifest signals (`403` plus observed challenge phrases,
-`mangadex.org` declared), and request-client detection for code and recipe providers. The Electron
-embedded-browser/optional-helper solver, sealed clearance persistence, single retry and the web
-unavailable presentation are the next slice and are not shipped yet.
+`mangadex.org` declared), and request-client detection for code and recipe providers. Slice 2 ships the
+desktop backend: the allowlist snapshot carries and re-validates `clearance`, main detects challenges and
+runs a sandboxed temporary Electron browser window once for the original authorized request, stores only
+allowed-domain clearance cookies and the captured browser user agent in the main sealed session partition,
+retries once with a fresh bounded deadline, replays them on later requests, clears them on digest rotation
+or revoke, and returns typed `network.clearance-failed` on missing solver, failure, close/cancel, timeout
+or a second challenge (never on 429). Not shipped yet: optional helper-service integration (slice 3) and
+the web unavailable UI presentation; the web request client already returns typed clearance_required.
 
 ## Limits the product must state plainly
 
