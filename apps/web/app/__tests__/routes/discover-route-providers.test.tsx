@@ -165,7 +165,12 @@ describe('/discover route provider feed', () => {
     await activateLocale('es');
     renderRoute();
 
-    await vi.waitFor(() => expect(container.textContent).toContain('Recientes'));
+    // Headings render before the preview queries settle: wait for both rails so the
+    // loaded-section assertions never race the provider calls on slower CI runners.
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-testid="discover-section-latest"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="discover-section-popular"]')).not.toBeNull();
+    });
 
     expect(container.querySelector('#discover-section-latest')?.textContent).toBe('Recientes');
     expect(container.querySelector('#discover-section-popular')?.textContent).toBe('Populares');
