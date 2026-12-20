@@ -3448,7 +3448,7 @@ msgstr "공유 게이트웨이가 지금 한도에 도달했습니다. 잠시 �
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "요청이 제한되고 있습니다. {seconds}초 후에 다시 시도하세요."
+msgstr "출처가 요청을 제한하고 있습니다. {seconds}초 후에 다시 시도하세요."
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4637,6 +4637,7 @@ msgstr "이 제공자를 설치할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "레시피를 설치할 수 없습니다."
 
@@ -4657,6 +4658,7 @@ msgstr "내보낸 제공자를 검토할 수 없습니다."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "레시피를 검토할 수 없습니다."
 
@@ -5930,6 +5932,7 @@ msgstr "속도 제한은 0 이상의 숫자여야 합니다."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "취소"
 
@@ -7064,6 +7067,7 @@ msgstr "이 보기는 처음 {0}개 작품으로 제한됩니다."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "불러오는 중…"
 

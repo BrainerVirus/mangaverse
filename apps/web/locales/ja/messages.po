@@ -3448,7 +3448,7 @@ msgstr "共有ゲートウェイが現在上限に達しています。しばら
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "リクエストが制限されています。{seconds} 秒後にもう一度お試しください。"
+msgstr "送信元がリクエストを制限しています。{seconds} 秒後にもう一度お試しください。"
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4637,6 +4637,7 @@ msgstr "このプロバイダーをインストールできませんでした。
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "レシピをインストールできませんでした。"
 
@@ -4657,6 +4658,7 @@ msgstr "エクスポートされたプロバイダーを確認できませんで
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "レシピを確認できませんでした。"
 
@@ -5930,6 +5932,7 @@ msgstr "レート制限は 0 以上の数値である必要があります。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "キャンセル"
 
@@ -7064,6 +7067,7 @@ msgstr "このビューは最初の {0} 件の作品に制限されています�
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "読み込み中…"
 

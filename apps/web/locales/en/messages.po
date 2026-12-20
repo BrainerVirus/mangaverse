@@ -3448,7 +3448,7 @@ msgstr "The shared gateway is at its limit right now. Wait a moment and try agai
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "Requests are being limited. Try again in {seconds}s."
+msgstr "The source is limiting requests. Try again in {seconds}s."
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4637,6 +4637,7 @@ msgstr "Could not install this provider."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "Could not install the recipe."
 
@@ -4657,6 +4658,7 @@ msgstr "Could not review the exported providers."
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "Could not review the recipe."
 
@@ -5930,6 +5932,7 @@ msgstr "Rate limit must be a non-negative number."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "Cancel"
 
@@ -7064,6 +7067,7 @@ msgstr "This view is limited to the first {0} titles."
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "Loading…"
 

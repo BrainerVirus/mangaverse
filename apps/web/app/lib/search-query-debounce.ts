@@ -1,5 +1,5 @@
 import { useStateReducer } from '@app/design-system';
-import { useCallback, useRef } from 'react';
+import { useCallback } from 'react';
 
 /** Typing pause before a search term is committed to provider queries. */
 export const SEARCH_QUERY_DEBOUNCE_MS = 250;
@@ -76,15 +76,23 @@ export function useDebouncedSearchQuery(initialQuery: string): DebouncedSearchQu
     (_previous, next) => next,
     initialQuery,
   );
-  const scheduler = useRef<QueryCommitScheduler | null>(null);
-  if (scheduler.current === null) {
-    scheduler.current = createQueryCommitScheduler(commitQuery);
-  }
-  const scheduleQuery = useCallback((query: string) => {
-    scheduler.current?.schedule(query);
-  }, []);
-  const flushQuery = useCallback((query: string) => {
-    scheduler.current?.flush(query);
-  }, []);
+  // Created once via a lazy reducer initializer (the commit setter is stable),
+  // never a ref mutated during render.
+  const [scheduler] = useStateReducer<QueryCommitScheduler, string>(
+    (state) => state,
+    () => createQueryCommitScheduler(commitQuery),
+  );
+  const scheduleQuery = useCallback(
+    (query: string) => {
+      scheduler.schedule(query);
+    },
+    [scheduler],
+  );
+  const flushQuery = useCallback(
+    (query: string) => {
+      scheduler.flush(query);
+    },
+    [scheduler],
+  );
   return { committedQuery, scheduleQuery, flushQuery };
 }

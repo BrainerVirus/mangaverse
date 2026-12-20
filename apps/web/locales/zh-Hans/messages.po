@@ -3448,7 +3448,7 @@ msgstr "共享网关目前已达到限制。请稍等片刻后重试。"
 #. js-lingui-explicit-id
 #: app/lib/failure-copy.ts
 msgid "error.rateLimit.source"
-msgstr "请求正在受到限制。请在 {seconds} 秒后重试。"
+msgstr "来源正在限制请求。请在 {seconds} 秒后重试。"
 
 #. Upstream MangaDex rate limit/park; seconds is the remaining wait.
 #. js-lingui-explicit-id
@@ -4637,6 +4637,7 @@ msgstr "无法安装此提供方。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.installRecipe"
 msgstr "无法安装配方。"
 
@@ -4657,6 +4658,7 @@ msgstr "无法检查导出的提供方。"
 
 #. js-lingui-explicit-id
 #: app/lib/use-recipe-install.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.error.reviewRecipe"
 msgstr "无法检查配方。"
 
@@ -5930,6 +5932,7 @@ msgstr "速率限制必须是非负数。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+#: app/routes/providers.add.lazy.tsx
 msgid "extensions.shared.cancel"
 msgstr "取消"
 
@@ -7064,6 +7067,7 @@ msgstr "此视图仅限前 {0} 部作品。"
 #: app/components/OnboardingGate.tsx
 #: app/features/library/components/LibraryPaginator.tsx
 #: app/router.tsx
+#: app/routes/providers.add.lazy.tsx
 msgid "library.paginator.loading"
 msgstr "加载中…"
 

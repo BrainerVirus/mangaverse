@@ -83,7 +83,7 @@ const RATE_LIMIT_MESSAGES = {
   sourceWithSeconds: msg({
     id: 'error.rateLimit.source',
     comment: 'Unattributed rate limit; seconds is the remaining wait.',
-    message: 'Requests are being limited. Try again in {seconds}s.',
+    message: 'The source is limiting requests. Try again in {seconds}s.',
   }),
 } as const;
 
