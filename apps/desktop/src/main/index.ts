@@ -85,7 +85,12 @@ const ownedWindows = createOwnedWindows();
 // Must run before app ready: a standard, secure scheme gets an origin, `'self'` and fetch.
 protocol.registerSchemesAsPrivileged([APP_SCHEME_PRIVILEGES, PAGE_SCHEME_PRIVILEGES]);
 
-const installProtocolStore = createInstallProtocolStore();
+const installProtocolStore = createInstallProtocolStore(() => {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+  mainWindow.webContents.send('mangaverse:install-pending');
+});
 registerInstallProtocolAppEvents({ app, store: installProtocolStore });
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

@@ -80,6 +80,8 @@ export type RecipeInstallInput =
 
 export interface RecipeInstallDependencies {
   readonly db: AppDrizzleDb;
+  /** Add links must not pin a key or advance its revision just by being opened. */
+  readonly addLink?: { readonly fp?: string };
   readonly policy?: ExtensionInstallPolicy;
   readonly trustRoot?: CatalogTrustRoot;
   readonly now?: () => number;
@@ -94,6 +96,7 @@ const reviews = new WeakMap<
     readonly manifestUrl: string | null;
     readonly previous: string;
     readonly descriptor: SignedRecipeDescriptor | null;
+    readonly linkKey?: PublisherKeyTrustInfo;
   }
 >();
 
@@ -259,6 +262,15 @@ async function buildReview(
   descriptor: SignedRecipeDescriptor | null,
   keyTrust?: PublisherKeyTrustInfo,
 ): Promise<AppResult<RecipeInstallReview>> {
+  const fp = deps.addLink?.fp;
+  if (fp !== undefined && fp !== keyTrust?.fingerprint && fp !== keyTrust?.displayFingerprint) {
+    return err(
+      createAppError({
+        code: 'extensions.catalog.key_fingerprint_mismatch',
+        message: 'The signed recipe does not match the publisher fingerprint in this link.',
+      }),
+    );
+  }
   const [checksum, installed] = await Promise.all([
     recipeChecksum(recipe),
     listInstalledExtensions(deps.db),
@@ -319,7 +331,13 @@ async function buildReview(
         ? unsignedAuthenticity()
         : verifiedAuthenticity(descriptor, keyTrust),
   };
-  reviews.set(review, { checksum, manifestUrl, previous: installSnapshot(existing), descriptor });
+  reviews.set(review, {
+    checksum,
+    manifestUrl,
+    previous: installSnapshot(existing),
+    descriptor,
+    ...(deps.addLink !== undefined && keyTrust !== undefined ? { linkKey: keyTrust } : {}),
+  });
   return ok(review);
 }
 
@@ -332,7 +350,7 @@ async function finishSignedReview(
   deps: RecipeInstallDependencies,
 ): Promise<AppResult<RecipeInstallReview>> {
   const review = await buildReview(recipe, deps, manifestUrl, descriptor, keyTrust);
-  if (!review.ok) return review;
+  if (!review.ok || deps.addLink !== undefined) return review;
   const saved = await saveCatalogTrustState(deps.db, nextTrustState);
   if (!saved.ok) return saved;
   return review;
@@ -526,10 +544,27 @@ export async function confirmRecipeInstall(
   }
 
   let keyTrust: PublisherKeyTrustInfo | null = null;
+  let pendingTrust: CatalogTrustState | undefined;
   if (expected.descriptor !== null) {
-    const reverified = await verifySignedRecipe(expected.descriptor, recipe, deps);
+    const reverified = await verifySignedRecipe(
+      expected.descriptor,
+      recipe,
+      deps,
+      expected.linkKey === undefined ? [] : [expected.linkKey.record],
+    );
     if (!reverified.ok) return reverified;
     keyTrust = reverified.value.keyTrust;
+    if (expected.linkKey !== undefined) {
+      if (expected.linkKey.fingerprint !== keyTrust.fingerprint) {
+        return err(
+          createAppError({
+            code: 'extensions.catalog.key_fingerprint_mismatch',
+            message: 'Publisher key changed after review.',
+          }),
+        );
+      }
+      pendingTrust = reverified.value.nextTrustState;
+    }
   }
 
   const manifest = recipeToManifest(recipe, {
@@ -583,6 +618,10 @@ export async function confirmRecipeInstall(
     return write;
   }
 
+  if (pendingTrust !== undefined) {
+    const saved = await saveCatalogTrustState(deps.db, pendingTrust);
+    if (!saved.ok) return saved;
+  }
   await recordExtensionLog(deps.db, {
     providerId: recipe.id,
     level: 'info',

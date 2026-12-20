@@ -1,16 +1,19 @@
 import { expect, type Page } from '@playwright/test';
+import {
+  canonicalDocumentText,
+  recipeDocumentDigest,
+  validateRecipeDocument,
+} from '@app/extensions-sdk';
+import {
+  DESCRIPTOR_SIGNING_DOMAIN,
+  displayPublisherKeyFingerprint,
+  publisherKeyFingerprint,
+} from '@app/extensions/core';
 
 import { test } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
 
-/**
- * Community recipes are desktop-only (docs/overhaul/spec.md, W5): the web build
- * refuses them before review can be confirmed, so no approval control exists and
- * nothing is written. Desktop recipe install, update and search behavior is
- * covered by the extensions package tests; the historical web approval flow was
- * removed with the gateway self-approval path.
- */
 function recipeDocument(version: string, domains: readonly string[]): string {
   return JSON.stringify({
     schemaVersion: 1,
@@ -21,7 +24,7 @@ function recipeDocument(version: string, domains: readonly string[]): string {
     domains,
     languages: ['en'],
     contentFlags: { nsfw: false, suggestive: true, violence: false },
-    capabilities: ['search', 'detail', 'chapters', 'pages'],
+    capabilities: ['search'],
     operations: {
       search: {
         response: 'json',
@@ -47,6 +50,56 @@ function recipeDocument(version: string, domains: readonly string[]): string {
   });
 }
 
+async function signedBundle(url: string, document: string) {
+  const parsed = validateRecipeDocument(JSON.parse(document));
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  const recipe = parsed.value;
+  const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
+    'sign',
+    'verify',
+  ]);
+  const key = {
+    publisherId: 'comick-fixture',
+    keyId: 'fixture-key',
+    algorithm: 'Ed25519',
+    status: 'active',
+    publicKey: Buffer.from(await crypto.subtle.exportKey('raw', publicKey)).toString('base64url'),
+  } as const;
+  const fingerprint = await publisherKeyFingerprint(key);
+  if (!fingerprint.ok) throw new Error(fingerprint.error.message);
+  const descriptor = {
+    formatVersion: 2,
+    descriptorType: 'recipe',
+    registryId: 'fixture',
+    publisherId: key.publisherId,
+    keyId: key.keyId,
+    providerId: recipe.id,
+    version: recipe.version,
+    revision: 1,
+    digest: await recipeDocumentDigest(recipe),
+    artifactLocator: url,
+    validFrom: '2020-01-01T00:00:00.000Z',
+    validUntil: '2099-01-01T00:00:00.000Z',
+    declaredDomains: recipe.domains,
+    permissions: ['network.http', 'storage.local'],
+    operations: recipe.capabilities,
+    languages: recipe.languages,
+    contentFlags: recipe.contentFlags,
+  };
+  const payload = `${DESCRIPTOR_SIGNING_DOMAIN}\n${canonicalDocumentText(descriptor)}`;
+  const signature = Buffer.from(
+    await crypto.subtle.sign('Ed25519', privateKey, new TextEncoder().encode(payload)),
+  ).toString('base64url');
+  return {
+    fp: displayPublisherKeyFingerprint(fingerprint.value),
+    body: JSON.stringify({
+      descriptor: { ...descriptor, signature },
+      recipe: JSON.parse(document),
+      publisherKeys: [key],
+    }),
+  };
+}
+
 async function openRecipeReview(page: Page, document: string) {
   await page.goto('/extensions?recipe=1');
   const dialog = page.getByRole('dialog', { name: /Install recipe|Review recipe update/ });
@@ -61,25 +114,19 @@ async function openRecipeReview(page: Page, document: string) {
   return dialog;
 }
 
-test('Given a web session, When a community recipe is reviewed, Then it is refused as desktop-only and nothing is installed', async ({
+test('Given a web session, cancelling review writes nothing; an add link requires confirmation', async ({
   page,
   quickOnboarding,
   mockMangaDex,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  const dialog = await openRecipeReview(
-    page,
-    recipeDocument('1.0.0', ['api.comick.dev', 'meo.comick.pictures']),
-  );
+  const document = recipeDocument('1.0.0', ['api.comick.dev', 'meo.comick.pictures']);
+  const dialog = await openRecipeReview(page, document);
 
-  await expect(
-    dialog.getByText('Community recipes can only be installed and run in the desktop app.'),
-  ).toBeVisible({ timeout: 20_000 });
-  // No review, no approval control and no confirm action may appear on the web.
-  await expect(dialog.getByTestId('recipe-review')).toHaveCount(0);
+  await expect(dialog.getByTestId('recipe-review')).toBeVisible({ timeout: 20_000 });
   await expect(dialog.getByLabel(/Allow this recipe/)).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: 'Confirm install' })).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
@@ -88,4 +135,31 @@ test('Given a web session, When a community recipe is reviewed, Then it is refus
       .getByRole('navigation', { name: 'Installed providers' })
       .filter({ hasText: 'Comick (recipe)' }),
   ).toHaveCount(0);
+  const recipe = 'https://recipes.example.org/comick.json';
+  const { fp, body } = await signedBundle(recipe, document);
+  await page.route(recipe, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body,
+    }),
+  );
+  await page.goto(`/providers/add?${new URLSearchParams({ recipe, fp: 'a'.repeat(43) })}`);
+  await expect(
+    page.getByText(/does not match the publisher fingerprint|fingerprint does not match/),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Confirm install' })).toHaveCount(0);
+  await page.goto(`/providers/add?${new URLSearchParams({ recipe, fp })}`);
+  await expect(dialog.getByTestId('recipe-review')).toContainText('api.comick.dev', {
+    timeout: 20_000,
+  });
+  await expect(dialog.getByTestId('recipe-checksum')).toHaveText(/^[a-f0-9]{64}$/);
+  await expect(dialog.getByTestId('recipe-review')).toContainText('comick-fixture');
+  await dialog.getByRole('button', { name: 'Confirm install' }).click();
+  await expect(page).toHaveURL(/\/extensions\/comick-recipe/);
+  await page.reload();
+  await expect(page.getByRole('navigation', { name: 'Installed providers' })).toContainText(
+    'Comick (recipe)',
+  );
 });

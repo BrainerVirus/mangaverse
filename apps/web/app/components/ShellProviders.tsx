@@ -5,6 +5,7 @@ import { useGSAP } from '@gsap/react';
 import { Toaster, useStateReducer } from '@app/design-system';
 import { registerGsapPlugins } from '@app/design-system/motion';
 import type { PlatformCapabilities } from '@app/platform';
+import { isExtensionInstallProtocolUrl, parseMangaverseInstallLink } from '@app/platform';
 import { QueryProvider } from '../providers/query-provider.js';
 import { LocalDbProvider } from '../providers/local-db-provider.js';
 import { CoverCacheBridge } from '../providers/cover-cache-bridge.js';
@@ -24,7 +25,10 @@ import { useCommandPaletteStore } from '../stores/useCommandPaletteStore';
 import { useShortcutsHelpStore } from '../stores/useShortcutsHelpStore';
 import { useQuickLookStore } from '../stores/useQuickLookStore';
 import type { ShellNavigationTarget } from '../lib/shell-shortcuts.js';
-import { hasDesktopBridge } from '../features/diagnostics/create-app-platform-adapter.js';
+import {
+  createAppPlatformAdapter,
+  hasDesktopBridge,
+} from '../features/diagnostics/create-app-platform-adapter.js';
 import { InviteExpiredPage } from './StatusPages.js';
 import { LandingPage } from '../features/landing/LandingPage.js';
 import type { HotkeyPlatform } from '../lib/hotkeys/index.js';
@@ -167,6 +171,33 @@ function QuickLookRouteReset() {
   return null;
 }
 
+function ProtocolInstallHandoff() {
+  const navigate = useNavigate();
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- ruling: web-effect-protocol-install: Electron delivers cold and warm protocol events outside React.
+  useEffect(() => {
+    if (!hasDesktopBridge()) return undefined;
+    const { protocol } = createAppPlatformAdapter();
+    async function consume() {
+      const pending = await protocol.getPendingInstallUrl();
+      if (!pending.ok || !pending.value) return;
+      const raw = pending.value;
+      if (!isExtensionInstallProtocolUrl(raw)) {
+        await navigate({ to: '/providers/add', search: { recipe: raw } });
+        return;
+      }
+      const link = parseMangaverseInstallLink(raw);
+      if (link.ok) await navigate({ to: '/providers/add', search: link.value });
+    }
+    function drain() {
+      void consume();
+    }
+    window.addEventListener('mangaverse:install-pending', drain);
+    drain();
+    return () => window.removeEventListener('mangaverse:install-pending', drain);
+  }, [navigate]);
+  return null;
+}
+
 function ShellLayout({
   children,
   onboarding = false,
@@ -177,6 +208,7 @@ function ShellLayout({
   return (
     <>
       <MotionBoot />
+      {!onboarding && <ProtocolInstallHandoff />}
       <KeyboardShortcuts />
       <QuickLookRouteReset />
       <DeferredOverlays />

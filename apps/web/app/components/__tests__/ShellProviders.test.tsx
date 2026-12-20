@@ -109,6 +109,42 @@ describe('ShellProviders', () => {
     });
     container.remove();
     HotkeyManager.resetInstance();
+    vi.unstubAllGlobals();
+  });
+
+  it('routes cold and warm desktop handoffs to review without dropping the pin', async () => {
+    const recipe = 'https://example.com/recipe.json';
+    const fp = 'A'.repeat(43);
+    const raw = `mangaverse://install-extension?${new URLSearchParams({ url: recipe, fp })}`;
+    const take = vi
+      .fn<() => Promise<{ ok: true; value: string | null }>>()
+      .mockResolvedValueOnce({ ok: true, value: raw })
+      .mockResolvedValue({ ok: true, value: null });
+    vi.stubGlobal('mangaversePlatform', {
+      getCapabilities: async () => ({ ok: true, value: {} }),
+      protocolGetPendingInstallUrl: take,
+    });
+    await act(async () => {
+      root.render(
+        <ShellProviders hotkeyPlatform="mac" initialOnboardingCookie="done">
+          <div>Hello</div>
+        </ShellProviders>,
+      );
+    });
+    expect(routerMock.navigate).toHaveBeenCalledWith({
+      to: '/providers/add',
+      search: { recipe, fp },
+    });
+    routerMock.navigate.mockClear();
+    take.mockResolvedValueOnce({ ok: true, value: raw });
+    await act(async () => {
+      window.dispatchEvent(new Event('mangaverse:install-pending'));
+    });
+    expect(take).toHaveBeenCalledTimes(2);
+    expect(routerMock.navigate).toHaveBeenCalledWith({
+      to: '/providers/add',
+      search: { recipe, fp },
+    });
   });
 
   it('renders children without crashing for a returning browser', () => {

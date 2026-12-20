@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createInstallProtocolStore, ingestArgvForInstallUrls } from './protocol-handoff.js';
 
 describe('install protocol handoff', () => {
+  it('retains a validated outer fingerprint for both argv and running-window notifications', () => {
+    const signal = vi.fn<() => void>();
+    const store = createInstallProtocolStore(signal);
+    const link = `mangaverse://install-extension?url=https%3A%2F%2Fexample.com%2Fa.json&fp=${'A'.repeat(43)}`;
+    ingestArgvForInstallUrls(['app', link], store);
+    expect(store.take()).toBe(link);
+    store.ingestFromRawUrl(link);
+    expect(store.take()).toBe(link);
+    expect(store.take()).toBeNull();
+    expect(signal).toHaveBeenCalledTimes(2);
+  });
   it('accepts valid install-extension URLs', () => {
     const store = createInstallProtocolStore();
     const r = store.ingestFromRawUrl(
