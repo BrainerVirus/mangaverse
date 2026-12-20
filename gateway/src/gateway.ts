@@ -61,7 +61,11 @@ export interface QuotaNamespaceLike {
 }
 
 export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
-  /** Overrides the CORS origin; defaults to `*` for a private, invite-only site. */
+  /**
+   * Comma-separated http(s) origins allowed for CORS. Unset or empty keeps the
+   * legacy `*` behavior for a private, invite-only site; invalid entries fail
+   * closed (no `access-control-allow-origin` header is emitted).
+   */
   readonly GATEWAY_ORIGIN?: string;
   readonly GATEWAY_TIMEOUT_MS?: string;
   readonly GATEWAY_MAX_BYTES?: string;
@@ -225,10 +229,47 @@ function createQuotaClient(ctx: {
   };
 }
 
-function corsHeaders(env: GatewayEnv): Record<string, string> {
-  const origin = env.GATEWAY_ORIGIN?.trim();
-  return {
-    'access-control-allow-origin': origin !== undefined && origin.length > 0 ? origin : '*',
+type CorsPolicy =
+  | { readonly mode: 'wildcard' }
+  | { readonly mode: 'allowlist'; readonly origins: ReadonlySet<string> }
+  | { readonly mode: 'invalid' };
+
+/** Parses a bare `scheme://host[:port]` origin, rejecting paths, queries, userinfo and wildcards. */
+function parseOriginValue(raw: string): string | undefined {
+  const value = raw.trim();
+  if (value.length === 0 || !/^https?:\/\/[^/?#@\s]+$/i.test(value)) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined;
+  if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
+    return undefined;
+  }
+  return url.origin;
+}
+
+function parseCorsPolicy(raw: string | undefined): CorsPolicy {
+  const value = raw?.trim() ?? '';
+  if (value.length === 0) return { mode: 'wildcard' };
+  const entries = value
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
+  if (entries.length === 0) return { mode: 'wildcard' };
+  const origins = new Set<string>();
+  for (const entry of entries) {
+    const normalized = parseOriginValue(entry);
+    if (normalized === undefined) return { mode: 'invalid' };
+    origins.add(normalized);
+  }
+  return { mode: 'allowlist', origins };
+}
+
+function corsHeaders(policy: CorsPolicy, requestOrigin: string | null): Record<string, string> {
+  const headers: Record<string, string> = {
     'access-control-allow-methods': 'GET, OPTIONS',
     'access-control-allow-headers': 'authorization, x-health-token',
     'access-control-expose-headers': 'retry-after',
@@ -236,6 +277,17 @@ function corsHeaders(env: GatewayEnv): Record<string, string> {
     'access-control-max-age': '7200',
     vary: 'Origin',
   };
+  if (policy.mode === 'wildcard') {
+    headers['access-control-allow-origin'] = '*';
+    return headers;
+  }
+  if (policy.mode === 'allowlist') {
+    const normalized = requestOrigin === null ? undefined : parseOriginValue(requestOrigin);
+    if (normalized !== undefined && policy.origins.has(normalized)) {
+      headers['access-control-allow-origin'] = normalized;
+    }
+  }
+  return headers;
 }
 
 function json(
@@ -627,18 +679,21 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     deps: { fetchImpl, now, ...(log !== undefined ? { log } : {}) },
   });
   const killSwitch = createKillSwitch(env, now);
-  const cors = corsHeaders(env);
+  const corsPolicy = parseCorsPolicy(env.GATEWAY_ORIGIN);
   const timeoutMs = readPositiveInt(env.GATEWAY_TIMEOUT_MS, DEFAULT_TIMEOUT_MS);
   const maxBytes = readPositiveInt(env.GATEWAY_MAX_BYTES, DEFAULT_MAX_BYTES);
   const quotaTimeoutMs = readPositiveInt(env.QUOTA_TIMEOUT_MS, DEFAULT_QUOTA_TIMEOUT_MS);
   const quota = createQuotaClient({ env, now, timeoutMs: quotaTimeoutMs });
 
-  const limiterRefusal = (stage: string): Response => {
+  const limiterRefusal = (stage: string, cors: Readonly<Record<string, string>>): Response => {
     log?.({ event: 'limiter_unavailable', stage });
     return json({ error: 'limiter_unavailable' }, 503, cors);
   };
 
-  async function handleHealth(request: Request): Promise<Response> {
+  async function handleHealth(
+    request: Request,
+    cors: Readonly<Record<string, string>>,
+  ): Promise<Response> {
     // Monitoring-only: requires the HEALTH_TOKEN secret so anonymous pings
     // neither learn configuration nor spend the fetch budget. Health never
     // counts as a fetch invocation.
@@ -680,6 +735,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     request: Request,
     invocation: InvocationDecision,
     path: string,
+    cors: Readonly<Record<string, string>>,
   ): Promise<Response> {
     if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405, cors);
     if (invocation.budgetSpent) {
@@ -717,7 +773,11 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     );
   }
 
-  async function handleFetch(request: Request, invocation: InvocationDecision): Promise<Response> {
+  async function handleFetch(
+    request: Request,
+    invocation: InvocationDecision,
+    cors: Readonly<Record<string, string>>,
+  ): Promise<Response> {
     if (request.method !== 'GET') {
       return json({ error: 'method_not_allowed' }, 405, cors);
     }
@@ -839,7 +899,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     try {
       userDecision = await quota.consumeUser(userId);
     } catch (error) {
-      return limiterRefusal(error instanceof LimiterUnavailableError ? error.message : 'user');
+      return limiterRefusal(
+        error instanceof LimiterUnavailableError ? error.message : 'user',
+        cors,
+      );
     }
     if (!userDecision.ok) {
       if (userDecision.kind === 'user_daily') {
@@ -888,7 +951,8 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
 
   async function handle(request: Request): Promise<Response> {
     const path = new URL(request.url).pathname;
-    if (path === '/health') return handleHealth(request);
+    const cors = corsHeaders(corsPolicy, request.headers.get('origin'));
+    if (path === '/health') return handleHealth(request, cors);
 
     // Every fetch invocation, preflights and denials included, spends the
     // Workers daily allowance. The decision lives in the shared Durable Object;
@@ -897,13 +961,16 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     try {
       invocation = await quota.countInvocation();
     } catch (error) {
-      return limiterRefusal(error instanceof LimiterUnavailableError ? error.message : 'count');
+      return limiterRefusal(
+        error instanceof LimiterUnavailableError ? error.message : 'count',
+        cors,
+      );
     }
-    if (path.startsWith('/registry/')) return handleRegistry(request, invocation, path);
+    if (path.startsWith('/registry/')) return handleRegistry(request, invocation, path, cors);
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: cors });
     }
-    if (path === '/fetch') return handleFetch(request, invocation);
+    if (path === '/fetch') return handleFetch(request, invocation, cors);
     return json({ error: 'not_found' }, 404, cors);
   }
 

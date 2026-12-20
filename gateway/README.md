@@ -210,18 +210,18 @@ refuses `crypto_unsupported` and the client refuses typed
 
 ## Quotas, limits and kill switch
 
-| Control             | Default                                              | Where                                                         |
-| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------- |
-| Per-account rate    | 60/min                                               | `USER_RPM` var                                                |
-| Per-account day     | 10,000 / account (share of budget)                   | `USER_DAILY_BUDGET` var                                       |
-| Per-site rate       | 120/min per upstream host                            | `HOST_RPM` var                                                |
-| Shared daily budget | 100,000 (minus reserve)                              | `DAILY_BUDGET` var                                            |
-| Budget reserve      | 5,000 (5% of a small budget)                         | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room |
-| Limiter timeout     | 5 s                                                  | `QUOTA_TIMEOUT_MS` var                                        |
-| Upstream 429 park   | `Retry-After` / `x-ratelimit-retry-after`, else 60 s | Durable Object state per endpoint class                       |
-| Upstream timeout    | 10 s (plan may lower)                                | `GATEWAY_TIMEOUT_MS` var                                      |
-| Response cap        | 8 MiB (plan may lower)                               | `GATEWAY_MAX_BYTES` var                                       |
-| Allowed origin      | `*`                                                  | `GATEWAY_ORIGIN` var (set to the site origin in production)   |
+| Control             | Default                                              | Where                                                                                                         |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Per-account rate    | 60/min                                               | `USER_RPM` var                                                                                                |
+| Per-account day     | 10,000 / account (share of budget)                   | `USER_DAILY_BUDGET` var                                                                                       |
+| Per-site rate       | 120/min per upstream host                            | `HOST_RPM` var                                                                                                |
+| Shared daily budget | 100,000 (minus reserve)                              | `DAILY_BUDGET` var                                                                                            |
+| Budget reserve      | 5,000 (5% of a small budget)                         | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                 |
+| Limiter timeout     | 5 s                                                  | `QUOTA_TIMEOUT_MS` var                                                                                        |
+| Upstream 429 park   | `Retry-After` / `x-ratelimit-retry-after`, else 60 s | Durable Object state per endpoint class                                                                       |
+| Upstream timeout    | 10 s (plan may lower)                                | `GATEWAY_TIMEOUT_MS` var                                                                                      |
+| Response cap        | 8 MiB (plan may lower)                               | `GATEWAY_MAX_BYTES` var                                                                                       |
+| Allowed origin      | `*`                                                  | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed) |
 
 **Cross-isolate accounting.** The Worker binds one `GATEWAY_QUOTA` Durable
 Object (`QuotaDurableObject`, SQLite-backed class in `wrangler.jsonc`). Every
@@ -289,8 +289,10 @@ real-workerd smoke test (`node gateway/test/wrangler-smoke.mjs`) boots
 The Worker is deployed at `https://mangaverse-gateway.cpincetti.workers.dev` (owner's Cloudflare
 account, KV namespace `b13f835988f0417daf5ea498a15add34`, Durable Object migration `v1`). Secrets
 `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `HEALTH_TOKEN` are set; `GATEWAY_ORIGIN` is
-`https://mangaverse-web.vercel.app` (update it if the site origin changes or a custom domain is
-added). The Vercel project has `GATEWAY_URL` set to the Worker origin. The reviewed
+`https://mangaverse-web.vercel.app` (a comma-separated allowlist of exact http(s) origins; add
+`https://mangaverse-web-nightly.vercel.app` to serve the nightly channel, and update it if the
+site origin changes or a custom domain is added). The Vercel project has `GATEWAY_URL` set to
+the Worker origin. The reviewed
 `policy.json` (MangaDex 0.1.3 revision 1) is bundled in the deployed Worker; `/registry/mangadex/1`
 returns 200 and a signed-in `/fetch` returns MangaDex results.
 
@@ -303,9 +305,9 @@ Redeploy after a gateway change with `npx wrangler@4.172.1 deploy` from `gateway
    supported on the free plan); apply it on first deploy.
 3. Set public project values with `wrangler secret put SUPABASE_URL` /
    `SUPABASE_ANON_KEY`, and a long random `HEALTH_TOKEN`.
-4. Set `GATEWAY_ORIGIN` to the website origin (not `*`) and review
-   `policy.json` entries/digests, keeping routes disabled until owner, proof and
-   legal gates pass.
+4. Set `GATEWAY_ORIGIN` to the comma-separated exact http(s) website origins
+   (not `*`, e.g. production plus nightly) and review `policy.json`
+   entries/digests, keeping routes disabled until owner, proof and legal gates pass.
 5. `wrangler deploy`.
 6. Add the Worker URL as `GATEWAY_URL` to the web build environment.
 7. Check `GET /health` with the token, `/registry/mangadex/1`, then one reviewed
@@ -353,7 +355,8 @@ replace advice.
 ## Known limitations
 
 - **Deployment scope.** Live for the invite-only Vercel preview; previews or a custom domain need
-  `GATEWAY_ORIGIN` updated, and public use still awaits the owner's legal review.
+  their exact origin added to the `GATEWAY_ORIGIN` allowlist, and public use still awaits the
+  owner's legal review.
 - DNS rebinding is not pinned: the Worker cannot resolve arbitrary DNS itself
   and pin the validated address. The reviewed plan's explicit origins and
   redirect edges are the primary control; review production origins and egress
