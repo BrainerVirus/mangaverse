@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDrizzleDb } from '@app/db/browser';
+import { activateLocale } from '@/i18n/runtime';
 
 const mocks = vi.hoisted(() => ({
   bindings: [] as unknown[],
@@ -39,6 +40,7 @@ import {
   fetchProviderSectionPreview,
   getEnabledSections,
   getSectionTitle,
+  localizeSectionTitle,
 } from '../provider-discover.js';
 import type { ProviderAppBinding } from '../../lib/provider-registry.js';
 
@@ -87,6 +89,10 @@ beforeEach(() => {
   });
   mocks.recordProviderFailure.mockReset().mockResolvedValue(undefined);
   mocks.markProviderReachable.mockReset();
+});
+
+afterEach(async () => {
+  await activateLocale('en');
 });
 
 describe('section metadata helpers', () => {
@@ -139,6 +145,36 @@ describe('section metadata helpers', () => {
   it('finds a section title by id and returns null for an unknown section', () => {
     expect(getSectionTitle(binding, 'popular')).toBe('Popular');
     expect(getSectionTitle(binding, 'nope')).toBeNull();
+  });
+
+  it('localizes known section ids from the catalog and leaves unknown provider titles untouched', async () => {
+    expect(localizeSectionTitle('latest', 'Provider latest')).toBe('Latest');
+    expect(localizeSectionTitle('trending', 'Provider trending')).toBe('Trending');
+    expect(localizeSectionTitle('popular', 'Provider popular')).toBe('Popular');
+    expect(localizeSectionTitle('recent', 'Provider recent')).toBe('Recently added');
+    expect(localizeSectionTitle('top-rated', 'Provider top rated')).toBe('Top rated');
+    expect(localizeSectionTitle('editor-picks', 'Editor picks')).toBe('Editor picks');
+
+    await activateLocale('es');
+    expect(getSectionTitle(binding, 'latest')).toBe('Recientes');
+    expect(getSectionTitle(binding, 'popular')).toBe('Populares');
+    expect(localizeSectionTitle('trending', 'Trending this month')).toBe('Tendencias');
+    expect(localizeSectionTitle('recent', 'Recently added')).toBe('Añadidos recientemente');
+    expect(localizeSectionTitle('top-rated', 'Top rated')).toBe('Mejor valorados');
+    expect(localizeSectionTitle('editor-picks', 'Editor picks')).toBe('Editor picks');
+
+    const customBinding = {
+      ...binding,
+      sections: [
+        {
+          id: 'editor-picks',
+          title: 'Editor picks',
+          capability: 'discovery.browse',
+          browse: 'browseLatest',
+        },
+      ],
+    } as unknown as ProviderAppBinding;
+    expect(getSectionTitle(customBinding, 'editor-picks')).toBe('Editor picks');
   });
 
   it('enabled sections are exactly those whose capability is true', () => {
@@ -376,5 +412,31 @@ describe('fetchProviderSectionPreview', () => {
       error: failure,
       signal,
     });
+  });
+
+  it('localizes the preview title by stable section id and keeps the id', async () => {
+    await activateLocale('es');
+
+    const preview = await fetchProviderSectionPreview(db, 'fake', 'latest');
+
+    expect(preview).toMatchObject({ id: 'latest', title: 'Recientes', status: 'ok' });
+  });
+
+  it('localizes a no-match empty preview title too', async () => {
+    await activateLocale('es');
+    mocks.loadProviderCallSelection.mockResolvedValue({
+      contentSelection: { kind: 'only', tags: ['ko'] },
+      resolution: {
+        selection: { kind: 'only', tags: ['ko'] },
+        source: 'app',
+        languages: [],
+        noMatch: true,
+        available: ['en', 'ja'],
+      },
+    });
+
+    const preview = await fetchProviderSectionPreview(db, 'fake', 'popular');
+
+    expect(preview).toMatchObject({ id: 'popular', title: 'Populares', status: 'empty' });
   });
 });

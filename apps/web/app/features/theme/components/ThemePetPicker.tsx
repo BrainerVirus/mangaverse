@@ -9,6 +9,7 @@ import {
   type ThemeSettings,
 } from '@app/shared';
 import { resolveThemePet } from '../resolve-theme.js';
+import { themePresetName } from '../theme-preset-copy.js';
 
 /** Pets are proper names, like the theme names; they are not translated. */
 const PET_NAMES: Readonly<Record<ThemePetId, string>> = {
@@ -21,14 +22,14 @@ const PET_NAMES: Readonly<Record<ThemePetId, string>> = {
   kiko: 'Kiko',
 };
 
-const THEME_NAME_BY_PET: Readonly<Record<ThemePetId, string>> = {
-  pon: 'Hanko Pop',
-  sumi: 'Sumi & Tone',
-  kiri: 'Sumi Glass',
-  onimaru: 'Gekiga',
-  momo: 'Shōjo Bloom',
-  kon: 'Neon Yatai',
-  kiko: 'Mecha Draft',
+const PRESET_BY_PET: Readonly<Record<ThemePetId, string>> = {
+  pon: 'hanko-pop',
+  sumi: 'sumi-tone',
+  kiri: 'sumi-glass',
+  onimaru: 'gekiga',
+  momo: 'shojo-bloom',
+  kon: 'neon-yatai',
+  kiko: 'mecha-draft',
 };
 
 export interface ThemePetPickerProps {
@@ -51,7 +52,7 @@ function PetPreview({ pet }: { pet: ThemePetId }) {
  * surfaces already resolve through `resolveThemePet`.
  */
 export function ThemePetPicker({ settings, disabled = false, onChange }: ThemePetPickerProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const preference: ThemePetPreference = settings.pet ?? THEME_PET_AUTO;
   const followed = resolveThemePet({ ...settings, pet: THEME_PET_AUTO });
   const followedName = PET_NAMES[followed];
@@ -92,7 +93,9 @@ export function ThemePetPicker({ settings, disabled = false, onChange }: ThemePe
           <RadioCard key={pet} value={pet}>
             <PetPreview pet={pet} />
             <span className="type-label text-foreground">{PET_NAMES[pet]}</span>
-            <span className="type-meta text-muted-foreground">{THEME_NAME_BY_PET[pet]}</span>
+            <span className="type-meta text-muted-foreground">
+              {themePresetName(PRESET_BY_PET[pet], i18n)}
+            </span>
           </RadioCard>
         ))}
       </RadioGroup>

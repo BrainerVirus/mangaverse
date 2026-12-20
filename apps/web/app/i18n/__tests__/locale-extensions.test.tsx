@@ -2,12 +2,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { toExtensionInstallId, toProviderId, type ProviderManifest } from '@app/shared';
-import type { InstalledProviderSummary, ProviderDetailData } from '@app/extensions';
+import type {
+  ExtensionInstallSession,
+  InstalledProviderSummary,
+  ProviderDetailData,
+  RecipeInstallReview,
+} from '@app/extensions';
 import { i18n, activateLocale } from '@/i18n/runtime';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   LocalizedExtensionsPage,
+  LocalizedInstallProviderDialog,
   LocalizedProviderDetailPage,
+  LocalizedRecipeInstallDialog,
   extensionsPackageLabels,
   extensionsPackageLabelsForLocale,
 } from '@/features/extensions';
@@ -88,6 +95,17 @@ describe('extensions package label seam catalogs', () => {
     expect(en.installPreview.signatureText('verified', 'key-1', undefined)).toBe(
       'Verified (Ed25519, key-1)',
     );
+    expect(en.installPreview.capabilityLabel('discovery.latest')).toBe('Latest updates');
+    expect(en.installPreview.capabilityLabel('unknown.capability')).toBe('unknown.capability');
+    expect(en.installPreview.permissionLabel('network.http')).toBe('HTTP network');
+    expect(en.installPreview.limitationText('Latest updates')).toBe(
+      'Latest updates: not supported',
+    );
+    expect(en.installPreview.limitationText('Latest updates', 'No chapters')).toBe(
+      'Latest updates: No chapters',
+    );
+    expect(en.recipe.permissionLabel('storage.local')).toBe('Local storage');
+    expect(en.recipe.capabilityLabel('discovery.search')).toBe('Search');
     expect(en.recipe.signatureText('verified', 'key-1', 2, 'official')).toBe(
       'Verified Ed25519 (key key-1, revision 2)',
     );
@@ -149,6 +167,10 @@ describe('extensions package label seam catalogs', () => {
       'Demo inalcanzable: la fuente agotó el tiempo de espera',
     );
     expect(es.settingsForm.defaultSortLabel('latest')).toBe('Últimas actualizaciones');
+    expect(es.settingsForm.defaultSortLabel('popular')).toBe('Populares');
+    expect(es.detail.capabilityLabel('discovery.latest')).toBe('Últimas actualizaciones');
+    expect(es.detail.capabilityLabel('discovery.popular')).toBe('Títulos populares');
+    expect(es.detail.capabilityLabel('discovery.browse')).toBe('Explorar catálogos');
     expect(es.settingsForm.ratings.safe).toBe('Seguro');
     expect(es.settingsForm.ratings.suggestive).toBe('Sugerente');
     expect(es.settingsForm.selectAnnouncements.loading).toBe('Cargando');
@@ -172,6 +194,16 @@ describe('extensions package label seam catalogs', () => {
     expect(es.installPreview.signatureText('verified', 'key-1', undefined)).toBe(
       'Verificada (Ed25519, key-1)',
     );
+    expect(es.installPreview.capabilityLabel('discovery.latest')).toBe('Últimas actualizaciones');
+    expect(es.installPreview.permissionLabel('network.http')).toBe('Red HTTP');
+    expect(es.installPreview.limitationText('Últimas actualizaciones')).toBe(
+      'Últimas actualizaciones: no disponible',
+    );
+    expect(es.installPreview.limitationText('Últimas actualizaciones', 'Solo local')).toBe(
+      'Últimas actualizaciones: Solo local',
+    );
+    expect(es.recipe.permissionLabel('storage.local')).toBe('Almacenamiento local');
+    expect(es.recipe.capabilityLabel('discovery.search')).toBe('Búsqueda');
     expect(es.recipe.signatureText('verified', 'key-1', 2, 'trusted-custom')).toBe(
       'Verificada Ed25519 (clave key-1, revisión 2) · clave personalizada de confianza por canal externo',
     );
@@ -412,5 +444,101 @@ describe('extensions package label seam catalogs', () => {
       </LocaleScope>,
     );
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
+  });
+
+  it('renders Spanish capability, permission and limitation labels in the install and recipe previews', async () => {
+    await activateLocale('es');
+    const session: ExtensionInstallSession = {
+      step: 'awaitingConfirmation',
+      preview: {
+        providerName: 'Demo',
+        providerId: 'demo',
+        version: '1.0.0',
+        sourceUrl: 'https://demo.example',
+        domains: ['api.demo.example'],
+        platforms: ['web'],
+        capabilities: { 'discovery.search': true },
+        capabilityDetails: [
+          {
+            key: 'discovery.latest',
+            supported: false,
+            knownRestrictions: ['Solo catálogo local'],
+          },
+        ],
+        capabilityLimitations: [
+          'discovery.latest: not supported',
+          'discovery.latest: Solo catálogo local',
+        ],
+        permissions: ['network.http', 'storage.local'],
+        languages: ['en'],
+        contentFlags: { nsfw: false, suggestive: false, violence: false },
+        checksumStatus: 'absent',
+        signatureStatus: 'absent',
+        warnings: [],
+      },
+      warnings: [],
+    };
+    const install = render(
+      <LocaleScope>
+        <LocalizedInstallProviderDialog
+          open
+          onOpenChange={() => {}}
+          manifestUrl="https://demo.example/manifest.json"
+          onManifestUrlChange={() => {}}
+          session={session}
+          isLoading={false}
+          errorMessage={null}
+          onFetchManifest={() => {}}
+          onConfirmInstall={() => {}}
+          onCancel={() => {}}
+        />
+      </LocaleScope>,
+    );
+    expect(screen.getByText('Búsqueda')).toBeVisible();
+    expect(screen.getByText('Red HTTP, Almacenamiento local')).toBeVisible();
+    expect(screen.getByText('Últimas actualizaciones: no disponible')).toBeVisible();
+    expect(screen.getByText('Últimas actualizaciones: Solo catálogo local')).toBeVisible();
+    expect(screen.queryByText(/discovery\.latest/)).toBeNull();
+    expect(screen.queryByText(/network\.http/)).toBeNull();
+    install.unmount();
+
+    const review: RecipeInstallReview = {
+      state: 'install',
+      recipe: { id: 'demo-recipe' } as RecipeInstallReview['recipe'],
+      providerId: 'demo-recipe',
+      name: 'Demo Recipe',
+      version: '1.0.0',
+      previousVersion: null,
+      sourceUrl: 'https://demo.example',
+      checksum: 'a'.repeat(64),
+      domains: ['api.demo.example'],
+      permissions: ['network.http', 'storage.local'],
+      languages: ['en'],
+      contentFlags: { nsfw: false, suggestive: false, violence: false },
+      capabilities: ['search', 'browseLatest'],
+      manifestUrl: null,
+      update: null,
+      authenticity: { status: 'unverified', reason: 'unsigned-manual' },
+    };
+    render(
+      <LocaleScope>
+        <LocalizedRecipeInstallDialog
+          open
+          onOpenChange={() => {}}
+          review={review}
+          isLoading={false}
+          errorMessage={null}
+          onReviewText={() => {}}
+          onReviewUrl={() => {}}
+          onReviewFile={() => {}}
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />
+      </LocaleScope>,
+    );
+    expect(screen.getByText('Red HTTP, Almacenamiento local')).toBeVisible();
+    expect(screen.getByText('Búsqueda, Últimas actualizaciones')).toBeVisible();
+    expect(screen.queryByText(/network\.http/)).toBeNull();
+    expect(screen.queryByText(/browseLatest/)).toBeNull();
   });
 });

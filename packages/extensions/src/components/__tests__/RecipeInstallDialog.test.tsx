@@ -187,7 +187,7 @@ describe('RecipeInstallDialog', () => {
 
     expect(dialog).toHaveTextContent('Source');
     expect(dialog).toHaveTextContent('Permissions');
-    expect(dialog).toHaveTextContent('network.http, storage.local');
+    expect(dialog).toHaveTextContent('HTTP network, Local storage');
     expect(dialog).toHaveTextContent('Capabilities');
     expect(dialog).toHaveTextContent('Content flags');
     expect(dialog).toHaveTextContent('Suggestive');
@@ -327,7 +327,7 @@ describe('RecipeInstallDialog', () => {
         domainsAdded: ['new.example'],
         domainsRemoved: ['old.example'],
         capabilitiesAdded: ['search'],
-        capabilitiesRemoved: ['latest'],
+        capabilitiesRemoved: ['browseLatest'],
         languagesAdded: ['ja'],
         languagesRemoved: ['fr'],
         contentFlagChanges: [
@@ -355,8 +355,8 @@ describe('RecipeInstallDialog', () => {
     }
     expect(diff).toHaveTextContent('new.example');
     expect(diff).toHaveTextContent('old.example');
-    expect(diff).toHaveTextContent('search');
-    expect(diff).toHaveTextContent('latest');
+    expect(diff).toHaveTextContent('Search');
+    expect(diff).toHaveTextContent('Latest updates');
     expect(diff).toHaveTextContent('ja');
     expect(diff).toHaveTextContent('fr');
     expect(diff).toHaveTextContent('nsfw: yes → no; violence: no → yes');

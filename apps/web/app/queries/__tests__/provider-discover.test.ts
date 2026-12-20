@@ -1,7 +1,8 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import type { AppDrizzleDb } from '@app/db/browser';
 import type { ProviderContract } from '@app/extensions-sdk';
 import type { ExtensionInstallMetadata, MangaIdentity } from '@app/shared';
+import { activateLocale } from '@/i18n/runtime';
 import type { ProviderAppBinding } from '../../lib/provider-registry.js';
 // Static import: evaluating the provider query graph costs seconds under CPU
 // contention, and Vitest charges that to the test's 5s timeout when it is awaited
@@ -53,6 +54,10 @@ function installedProvider(name = 'Fake'): ProviderContract {
 }
 
 describe('fetchDiscoverProviders', () => {
+  afterEach(async () => {
+    await activateLocale('en');
+  });
+
   beforeEach(() => {
     mocks.bindings = [mocks.binding];
     mocks.readInstalledExtensions.mockReset().mockResolvedValue(installed);
@@ -141,5 +146,47 @@ describe('fetchDiscoverProviders', () => {
     const descriptors = await fetchDiscoverProviders(db);
 
     expect(descriptors[0]?.sections.map((section) => section.id)).toEqual(['latest']);
+  });
+
+  it('localizes known section titles by id while preserving section ids and capabilities', async () => {
+    await activateLocale('es');
+
+    const descriptors = await fetchDiscoverProviders(db);
+
+    expect(descriptors[0]?.sections).toEqual([
+      {
+        id: 'latest',
+        title: 'Recientes',
+        capability: 'discovery.latest',
+        browse: 'browseLatest',
+      },
+      {
+        id: 'popular',
+        title: 'Populares',
+        capability: 'discovery.popular',
+        browse: 'browsePopular',
+      },
+    ]);
+  });
+
+  it('keeps an unknown section title from the provider untouched', async () => {
+    mocks.bindings = [
+      {
+        ...mocks.binding,
+        sections: [
+          {
+            id: 'editor-picks',
+            title: 'Editor picks',
+            capability: 'discovery.latest',
+            browse: 'browseLatest',
+          },
+        ],
+      },
+    ];
+    await activateLocale('es');
+
+    const descriptors = await fetchDiscoverProviders(db);
+
+    expect(descriptors[0]?.sections).toMatchObject([{ id: 'editor-picks', title: 'Editor picks' }]);
   });
 });

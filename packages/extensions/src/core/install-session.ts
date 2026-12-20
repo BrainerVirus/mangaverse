@@ -129,6 +129,20 @@ export function transitionExtensionInstall(
   }
 }
 
+export function formatCapabilityLimitations(
+  details: ProviderManifest['capabilityDetails'],
+  format: (key: string, restriction?: string) => string,
+): string[] {
+  const limitations: string[] = [];
+  for (const detail of details ?? []) {
+    if (!detail.supported) limitations.push(format(detail.key));
+    for (const restriction of detail.knownRestrictions ?? []) {
+      limitations.push(format(detail.key, restriction));
+    }
+  }
+  return limitations;
+}
+
 export function buildInstallPreview(
   manifest: ProviderManifest,
   source: ExtensionInstallSource,
@@ -136,15 +150,10 @@ export function buildInstallPreview(
 ): ExtensionInstallPreview {
   const warnings: ExtensionInstallWarning[] = [];
 
-  const limitations: string[] = [];
-  for (const d of manifest.capabilityDetails ?? []) {
-    if (!d.supported) limitations.push(`${d.key}: not supported`);
-    if (d.knownRestrictions?.length) {
-      for (const r of d.knownRestrictions) {
-        limitations.push(`${d.key}: ${r}`);
-      }
-    }
-  }
+  const limitations = formatCapabilityLimitations(
+    manifest.capabilityDetails,
+    (key, restriction) => `${key}: ${restriction ?? 'not supported'}`,
+  );
 
   const verified = verification !== undefined;
   const publisher = verification?.publisherId ?? manifest.source.publisher;

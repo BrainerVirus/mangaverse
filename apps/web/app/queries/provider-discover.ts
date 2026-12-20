@@ -1,4 +1,6 @@
 import type { AppDrizzleDb } from '@app/db/browser';
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import {
   applyExplicitContentGate,
   loadProviderSettings,
@@ -8,6 +10,7 @@ import type { ProviderContract } from '@app/extensions-sdk';
 import { contentLanguageMatches, createAppError, providerApprovalRevision } from '@app/shared';
 import type { MangaIdentity, ProviderCallSelection, ProviderSettingsValues } from '@app/shared';
 import type { DiscoverSection } from '@/features/search';
+import { i18n } from '@/i18n/runtime';
 import {
   DISCOVER_PREVIEW_SIZE,
   DISCOVER_SECTION_PAGE_SIZE,
@@ -70,8 +73,33 @@ export function getEnabledSections(
   );
 }
 
+/**
+ * Discover section titles are app chrome, not provider data: the provider
+ * package supplies a stable section id and an English fallback title. Known
+ * ids resolve from the active catalog so Spanish and every other locale show
+ * localized headings while deep links and query keys keep using the id.
+ * Unknown ids keep the provider's title untouched.
+ */
+const SECTION_TITLE_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> = {
+  latest: msg({ id: 'discover.section.latest', message: 'Latest' }),
+  trending: msg({ id: 'discover.trending', message: 'Trending' }),
+  popular: msg({ id: 'discover.section.popular', message: 'Popular' }),
+  recent: msg({ id: 'discover.section.recent', message: 'Recently added' }),
+  'top-rated': msg({ id: 'discover.section.topRated', message: 'Top rated' }),
+};
+
+export function localizeSectionTitle(sectionId: string, providerTitle: string): string {
+  const descriptor = SECTION_TITLE_DESCRIPTORS[sectionId];
+  return descriptor === undefined ? providerTitle : i18n._(descriptor);
+}
+
+function localizeSection(section: ProviderSectionDefinition): ProviderSectionDefinition {
+  return { ...section, title: localizeSectionTitle(section.id, section.title) };
+}
+
 export function getSectionTitle(binding: ProviderAppBinding, sectionId: string): string | null {
-  return binding.sections.find((section) => section.id === sectionId)?.title ?? null;
+  const section = binding.sections.find((entry) => entry.id === sectionId);
+  return section === undefined ? null : localizeSectionTitle(section.id, section.title);
 }
 
 async function fetchSection(
@@ -196,7 +224,9 @@ export async function fetchDiscoverProviders(
     try {
       const provider = resolveInstalledProviderFrom(installed, binding.providerId);
       if (provider === null) continue;
-      const sections = getEnabledSections(binding, provider.manifest.capabilities);
+      const sections = getEnabledSections(binding, provider.manifest.capabilities).map(
+        localizeSection,
+      );
       if (sections.length === 0) continue;
       base.push({ binding, provider });
     } catch {
@@ -255,7 +285,7 @@ async function fetchSectionPreviewFor(
   if (selection.resolution.noMatch) {
     return {
       id: section.id,
-      title: section.title,
+      title: localizeSectionTitle(section.id, section.title),
       capability: section.capability,
       results: [],
       status: 'empty',
@@ -288,7 +318,7 @@ async function fetchSectionPreviewFor(
   }
   return {
     id: section.id,
-    title: section.title,
+    title: localizeSectionTitle(section.id, section.title),
     capability: section.capability,
     results: fetched.results,
     status: fetched.results.length > 0 ? 'ok' : 'empty',

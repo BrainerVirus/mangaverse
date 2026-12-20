@@ -858,6 +858,14 @@ const D = {
     id: 'extensions.installPreview.capabilityLimitations',
     message: 'Capability limitations',
   }),
+  previewLimitationNotSupported: msg({
+    id: 'extensions.installPreview.limitation.notSupported',
+    message: '{capability}: not supported',
+  }),
+  previewLimitationWithRestriction: msg({
+    id: 'extensions.installPreview.limitation.withRestriction',
+    message: '{capability}: {restriction}',
+  }),
   previewNoNetworkAccess: msg({
     id: 'extensions.installPreview.noNetworkAccess',
     message: 'No network access',
@@ -1687,6 +1695,12 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     platforms: t(D.platforms),
     languages: t(D.languages),
     capabilities: t(D.capabilities),
+    capabilityLabel: extensionCapabilityLabel,
+    permissionLabel: extensionPermissionLabel,
+    limitationText: (capability, restriction) =>
+      restriction === undefined
+        ? tv(D.previewLimitationNotSupported, { capability })
+        : tv(D.previewLimitationWithRestriction, { capability, restriction }),
     noneDeclared: t(D.noneDeclared),
     capabilityLimitations: t(D.previewCapabilityLimitations),
     permissions: t(D.permissions),
@@ -1754,6 +1768,8 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     unverified: t(D.unverified),
     signature: t(D.signature),
     permissions: t(D.permissions),
+    permissionLabel: extensionPermissionLabel,
+    capabilityLabel: extensionCapabilityLabel,
     noneDeclared: t(D.noneDeclared),
     updates: t(D.updates),
     manualUpdates: t(D.recipeManualUpdates),

@@ -16,6 +16,8 @@ import {
 } from '@app/design-system';
 import type { ReactNode } from 'react';
 import type { ExtensionInstallWarning } from '@app/shared';
+import { formatCapabilityLimitations } from '../core/install-session.js';
+import { defaultCapabilityLabel, defaultPermissionLabel } from './provider-data-labels.js';
 import type {
   ExtensionInstallPreview,
   ExtensionInstallSession,
@@ -45,6 +47,9 @@ export interface InstallPreviewLabels {
   readonly platforms: string;
   readonly languages: string;
   readonly capabilities: string;
+  readonly capabilityLabel: (key: string) => string;
+  readonly permissionLabel: (key: string) => string;
+  readonly limitationText: (capability: string, restriction?: string) => string;
   readonly noneDeclared: string;
   readonly capabilityLimitations: string;
   readonly permissions: string;
@@ -99,6 +104,9 @@ export const DEFAULT_INSTALL_PREVIEW_LABELS: InstallPreviewLabels = {
   platforms: 'Platforms',
   languages: 'Languages',
   capabilities: 'Capabilities',
+  capabilityLabel: defaultCapabilityLabel,
+  permissionLabel: defaultPermissionLabel,
+  limitationText: (capability, restriction) => `${capability}: ${restriction ?? 'not supported'}`,
   noneDeclared: 'None declared',
   capabilityLimitations: 'Capability limitations',
   permissions: 'Permissions',
@@ -207,7 +215,12 @@ export function InstallPreviewPanel({
   const copy = withLabelDefaults(DEFAULT_INSTALL_PREVIEW_LABELS, labels);
   const enabledCapabilities = Object.entries(preview.capabilities)
     .filter(([, enabled]) => enabled)
-    .map(([key]) => key);
+    .map(([key]) => copy.capabilityLabel(key));
+  const limitations = formatCapabilityLimitations(preview.capabilityDetails, (key, restriction) =>
+    copy.limitationText(copy.capabilityLabel(key), restriction),
+  );
+  // Older hosts can supply only the preformatted limitation list.
+  const displayedLimitations = limitations.length ? limitations : preview.capabilityLimitations;
   const matureFlags = CONTENT_FLAGS.filter((flag) => preview.contentFlags[flag.key]).map(
     (flag) => copy.flags[flag.label],
   );
@@ -252,12 +265,12 @@ export function InstallPreviewPanel({
           <dt className="text-muted-foreground">{copy.capabilities}</dt>
           <dd>{enabledCapabilities.join(', ') || copy.noneDeclared}</dd>
         </div>
-        {preview.capabilityLimitations.length > 0 ? (
+        {displayedLimitations.length > 0 ? (
           <div>
             <dt className="text-muted-foreground">{copy.capabilityLimitations}</dt>
             <dd>
               <ul className="list-disc pl-5">
-                {preview.capabilityLimitations.map((limitation) => (
+                {displayedLimitations.map((limitation) => (
                   <li key={limitation}>{limitation}</li>
                 ))}
               </ul>
@@ -266,7 +279,7 @@ export function InstallPreviewPanel({
         ) : null}
         <div>
           <dt className="text-muted-foreground">{copy.permissions}</dt>
-          <dd>{preview.permissions.join(', ') || copy.noneDeclared}</dd>
+          <dd>{preview.permissions.map(copy.permissionLabel).join(', ') || copy.noneDeclared}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{copy.networkDomains}</dt>

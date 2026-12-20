@@ -1,5 +1,7 @@
 import { useMatches } from '@tanstack/react-router';
+import { useLingui } from '@lingui/react/macro';
 import type { ReactNode } from 'react';
+import { LocaleScope } from '../i18n/LocaleScope.js';
 import { TitleBar } from '../components/shell/TitleBar.js';
 import { AppShellLayout } from './AppShellLayout.js';
 import { OnboardingLayout } from './OnboardingLayout.js';
@@ -7,6 +9,27 @@ import { ReaderLayout } from './ReaderLayout.js';
 
 const READER_ROUTE_ID = '/reader/$chapterId';
 const ONBOARDING_ROUTE_ID = '/onboarding';
+
+/** The only focusable stop before the title bar; its own locale scope keeps AppLayout self-contained. */
+function SkipToContentLink() {
+  return (
+    <LocaleScope>
+      <LocalizedSkipToContentLink />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSkipToContentLink() {
+  const { t } = useLingui();
+  return (
+    <a
+      href="#main-content"
+      className="skip-link rounded-control bg-primary type-label text-primary-foreground shadow-lg outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background pointer-coarse:focus:min-h-11"
+    >
+      {t({ id: 'layout.skipToContent', message: 'Skip to content' })}
+    </a>
+  );
+}
 
 /**
  * The reader, the chromeless onboarding flow or the app shell, picked from the matches on
@@ -36,14 +59,7 @@ export function AppLayout({
           before the title bar and the sidebar, so one Tab + Enter reaches the page content
           without walking the whole navigation. It shows below the title bar. The reader has no
           skip link: its title bar Update pill is the first stop. */}
-      {isReader ? null : (
-        <a
-          href="#main-content"
-          className="skip-link rounded-control bg-primary type-label text-primary-foreground shadow-lg outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background pointer-coarse:focus:min-h-11"
-        >
-          Skip to content
-        </a>
-      )}
+      {isReader ? null : <SkipToContentLink />}
       {/* One title bar for both layouts, so moving between the reader and the shell never
           remounts it (no frame without the strip, no jump of the page below it). It is fixed at
           the top, so it can sit here in the DOM: its Update pill comes right after the skip link
