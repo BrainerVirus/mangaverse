@@ -52,15 +52,23 @@ function Probe({
   data,
   context,
   activePageIndex,
+  onPrefetchMetric,
 }: {
   readonly data: ReaderPageData;
   readonly context: CoverCacheContextValue;
   readonly activePageIndex?: number;
+  readonly onPrefetchMetric?: (metric: {
+    readonly pages: number;
+    readonly failures: number;
+    readonly bytes: number;
+    readonly durationMs: number;
+  }) => void;
 }) {
   useChapterPrefetch(
     data,
     context,
     activePageIndex === undefined ? data.initialPageIndex : activePageIndex,
+    onPrefetchMetric,
   );
   return null;
 }
@@ -278,6 +286,47 @@ describe('useChapterPrefetch cache sweep', () => {
 
     expect(mocks.markChapterPagesAsRead).not.toHaveBeenCalled();
     expect(mocks.evictCacheToLimit).not.toHaveBeenCalled();
+    container.remove();
+  });
+
+  it('Given a rate-limited prefetch sweep, When it settles, Then failures are reported without another sweep', async () => {
+    mocks.prefetchChapterPages.mockClear();
+    mocks.markChapterPagesAsRead.mockClear();
+    mocks.evictCacheToLimit.mockClear();
+    mocks.prefetchChapterPages.mockResolvedValueOnce({
+      downloadedBytes: 0,
+      cachedPages: 0,
+      fetchedPages: 0,
+      failedPages: 1,
+      failures: [{ pageIndex: 1, code: 'network' }],
+      rateLimited: true,
+      retryAfterMs: 5_000,
+    } as never);
+    const onPrefetchMetric = vi.fn<(metric: { failures: number }) => void>();
+    const db = { id: 'db' } as unknown as CoverCacheContextValue['db'];
+    const adapter = {} as unknown as CoverCacheContextValue['adapter'];
+    const data = buildData(3);
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    await act(async () => {
+      root.render(
+        <Probe
+          data={data}
+          context={{ db, adapter, cacheLimitBytes: 1024 }}
+          onPrefetchMetric={onPrefetchMetric}
+        />,
+      );
+    });
+    await vi.waitFor(() => expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1));
+
+    expect(onPrefetchMetric).toHaveBeenCalledWith(
+      expect.objectContaining({ failures: 1, bytes: 0 }),
+    );
+    expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(1);
+    expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1);
+    act(() => root.unmount());
     container.remove();
   });
 });

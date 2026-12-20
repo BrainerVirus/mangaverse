@@ -5,6 +5,7 @@ import { createSqlJsHarness } from '@app/db/testing';
 
 import { downscaleForDisplay } from './display-downscale.js';
 import { resolvePageObjectUrl } from './page-cache-store.js';
+import { configureByteFetchScheduler, resetByteFetchScheduler } from './byte-fetch-scheduler.js';
 
 /** A decoded image as the stubbed browser reports it. */
 class FakeBitmap {
@@ -67,6 +68,8 @@ const createImageBitmapStub = vi.fn<
 });
 
 beforeEach(() => {
+  resetByteFetchScheduler();
+  configureByteFetchScheduler({ minSpacingMs: 0 });
   sourceSize = { width: 0, height: 0 };
   encodeFails = false;
   contextAvailable = true;
@@ -79,6 +82,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetByteFetchScheduler();
   vi.unstubAllGlobals();
 });
 

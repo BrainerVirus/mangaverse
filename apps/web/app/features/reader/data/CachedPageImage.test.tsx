@@ -1,11 +1,25 @@
 // @vitest-environment jsdom
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CachedPageImage } from '@app/reader/ui';
-import { CoverCacheProvider, storePageInCache } from '@app/cache';
+import {
+  configureByteFetchScheduler,
+  CoverCacheProvider,
+  resetByteFetchScheduler,
+  storePageInCache,
+} from '@app/cache';
 import { err, ok } from '@app/shared';
 import { createImageCacheFixture, imageBytes } from '@/__tests__/fixtures/image-cache.js';
+
+beforeEach(() => {
+  resetByteFetchScheduler();
+  configureByteFetchScheduler({ minSpacingMs: 0 });
+});
+
+afterEach(() => {
+  resetByteFetchScheduler();
+});
 
 async function setup() {
   const fixture = await createImageCacheFixture();
