@@ -450,6 +450,27 @@ replace advice.
 - Desktop is untouched: the gateway config is read only by the web adapter, and
   its main-process transport remains independent.
 
+## Scope and egress (2026-12-20)
+
+This Worker is the **sole web proxy** for MangaVerse's closed invite-only group
+(~5 users on free tiers). There is no Vercel backend proxy: a live egress spike
+(2026-12-20) tested MangaDex and all five official families from both Cloudflare
+Workers (`AS13335`) and Vercel Serverless (`iad1` / AWS `AS16509`) and measured
+the exact same 4/5 pass rate (`manhwaus`, `asurascans`, `apollcomics`,
+`mangagoku` all 200; `remanga` 403 behind DDoS-Guard on both). Keeping all
+proxying on Cloudflare avoids Vercel Hobby's 100 GB/mo bandwidth cap and 4.5 MB
+body limit while reusing this Worker's JWT auth, Durable Object quotas and KV
+kill switch.
+
+- **Eligible on web (gateway):** MangaDex plus reviewed, owner-signed official
+  families that pass Cloudflare Worker egress (`manhwaus`, `asurascans`,
+  `apollcomics`, `mangagoku` — added in G1a alongside policy-derived `Referer`
+  for hotlink-protected image hosts and per-provider `User-Agent`).
+- **Desktop only:** Datacenter-blocked sources (`remanga`, DDoS-Guard 403) and
+  third-party community registries. They never route through this gateway and
+  are labeled **Desktop only** on web; Electron fetches them directly from the
+  user's own IP with no account required.
+
 ## Known limitations
 
 - **Deployment scope.** Live for the invite-only Vercel preview; previews or a custom domain need
