@@ -448,6 +448,10 @@ export function ReaderSettingsSheet({
         initialFocus='[data-slot="segmented-control-item"][data-checked]'
         data-reader-settings-side={side}
         {...(phoneLayout ? {} : { className: 'max-w-md' })}
+        // A sheet control's pointer release must never reach a reader surface
+        // gesture handler, even if a host ever nests the sheet inside the surface.
+        onPointerDown={(event) => event.stopPropagation()}
+        onPointerUp={(event) => event.stopPropagation()}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           settingsButtonRef?.current?.focus();

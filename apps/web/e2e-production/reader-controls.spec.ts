@@ -1,4 +1,5 @@
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   MANGADEX_APP_MANGA_ID,
   settledBox,
@@ -15,6 +16,32 @@ async function openReader(page: Page) {
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * The rendered image count a layout must hold before it counts as settled.
+ * A count that merely passes through the expected value mid-transition (for
+ * example 1 image for a moment before a paired single page renders 2 again)
+ * is not the committed layout, so require the count to hold.
+ */
+const SETTLE_HOLD_MS = 750;
+
+async function expectSettledImageCount(locator: Locator, expected: number) {
+  let stableSince: number | null = null;
+  await expect
+    .poll(
+      async () => {
+        const count = await locator.count();
+        if (count !== expected) {
+          stableSince = null;
+          return `count=${count}`;
+        }
+        stableSince ??= Date.now();
+        return Date.now() - stableSince >= SETTLE_HOLD_MS ? 'settled' : 'settling';
+      },
+      { timeout: 20_000, intervals: [50, 100, 100, 100] },
+    )
+    .toBe('settled');
 }
 
 test('Given a chapter opens, When the reader first paints, Then the controls are hidden until a tap', async ({
@@ -74,17 +101,17 @@ test('Given an open chapter, When changing settings, Then the layout changes and
   const doubleButton = dialog.getByRole('radio', { name: 'Double', exact: true });
   const singleButton = dialog.getByRole('radio', { name: 'Single', exact: true });
 
-  // aria-pressed flips only after the optimistic settings write lands and the
-  // reader re-renders, so the count assertions below run against the settled
-  // layout instead of a transient mid-transition frame.
+  // aria-checked flips only after the optimistic settings write lands and the
+  // reader re-renders; the stable-count assertion polls until the committed
+  // layout holds, so a transient frame can never satisfy it.
   await doubleButton.click();
   await expect(doubleButton).toHaveAttribute('aria-checked', 'true');
-  await expect(images).toHaveCount(2, { timeout: 20_000 });
+  await expectSettledImageCount(images, 2);
   await expect(page.getByText('2 / 37')).toBeVisible();
 
   await singleButton.click();
   await expect(singleButton).toHaveAttribute('aria-checked', 'true');
-  await expect(images).toHaveCount(1, { timeout: 20_000 });
+  await expectSettledImageCount(images, 1);
   // Using the settings controls must never leak into the tap zones and page.
   await expect(page.getByText('2 / 37')).toBeVisible();
 
@@ -92,6 +119,128 @@ test('Given an open chapter, When changing settings, Then the layout changes and
   await expect(dialog).toBeHidden();
   // Focus returns to the trigger.
   await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
+});
+
+test('Given the settings sheet open, When any mode control is clicked, Then the reading page does not change', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await openReader(page);
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByText('2 / 37')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(dialog).toBeVisible();
+
+  const staysOnPageTwo = async (control: Locator) => {
+    await control.click();
+    await expect(control).toHaveAttribute('aria-checked', 'true');
+    // Let the settings write and reader re-render settle before reading the page.
+    await expect(page.getByText('2 / 37')).toBeVisible();
+  };
+
+  const layout = dialog.getByRole('radiogroup', { name: 'Page layout' });
+  for (const name of ['Double', 'Single', 'Auto']) {
+    await staysOnPageTwo(layout.getByRole('radio', { name, exact: true }));
+  }
+  const reading = dialog.getByRole('radiogroup', { name: 'Reading mode' });
+  for (const name of ['Right to left', 'Left to right', 'Auto', 'Strip']) {
+    await staysOnPageTwo(reading.getByRole('radio', { name, exact: true }));
+  }
+});
+
+test('Given the settings sheet, When Tab navigates, Then focus stays inside until close and returns to Settings', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await openReader(page);
+  await showReaderControls(page);
+  const settingsButton = page.getByRole('button', { name: 'Settings' });
+  await settingsButton.click();
+  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(dialog).toBeVisible();
+  // The first control on open is the scope choice, on This title.
+  await expect(dialog.getByRole('radio', { name: 'This title' })).toBeFocused();
+
+  const activeInsideDialog = () =>
+    page.evaluate(() => {
+      const dialogElement = document.querySelector('[role="dialog"][aria-label="Reader settings"]');
+      const active = document.activeElement;
+      return (
+        dialogElement !== null && active instanceof HTMLElement && dialogElement.contains(active)
+      );
+    });
+  const focusables = dialog.locator(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  );
+  const focusableCount = await focusables.count();
+  expect(focusableCount).toBeGreaterThan(0);
+
+  // Tab through more than one full cycle: focus never leaves the dialog.
+  for (let step = 0; step < focusableCount + 2; step += 1) {
+    await page.keyboard.press('Tab');
+    expect(await activeInsideDialog()).toBe(true);
+  }
+
+  // Both wrap edges hold: Tab from the last control and Shift+Tab from the first.
+  await focusables.last().focus();
+  await page.keyboard.press('Tab');
+  expect(await activeInsideDialog()).toBe(true);
+  await focusables.first().focus();
+  await page.keyboard.press('Shift+Tab');
+  expect(await activeInsideDialog()).toBe(true);
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(settingsButton).toBeFocused();
+});
+
+test('Given the vertical scroll mode, When the wheel scrolls, Then the strip scrolls and the page advances', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await openReader(page);
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(dialog).toBeVisible();
+  const stripChoice = dialog.getByRole('radio', { name: 'Strip', exact: true });
+  await stripChoice.click();
+  await expect(stripChoice).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  const strip = page.getByTestId('reader-scroll-view');
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  // The continuous strip is genuinely scrollable, not a fixed-height viewport.
+  await expect
+    .poll(() => strip.evaluate((element) => element.scrollHeight - element.clientHeight), {
+      timeout: 10_000,
+    })
+    .toBeGreaterThan(0);
+
+  const surfaceBox = (await page.getByTestId('reader-surface').boundingBox())!;
+  await page.mouse.move(surfaceBox.x + surfaceBox.width / 2, surfaceBox.y + surfaceBox.height / 2);
+  await page.mouse.wheel(0, 2000);
+
+  await expect
+    .poll(() => strip.evaluate((element) => element.scrollTop), { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  const indicator = page.getByText(/^\d+ \/ 37$/).first();
+  await expect
+    .poll(
+      async () => {
+        const text = (await indicator.textContent()) ?? '';
+        return Number(text.match(/^(\d+) \/ 37$/)?.[1] ?? 0);
+      },
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(1);
 });
 
 test('Given an open chapter, When hovering and dragging the rail, Then a page preview follows and the page changes', async ({
