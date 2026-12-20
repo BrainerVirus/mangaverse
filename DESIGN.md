@@ -530,13 +530,14 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   seal), name, one-line description and a right radio seal; arrow keys/Home/End move and choose
   with a roving tabindex. Swatch utilities (`swatch-*`) read the active theme's light/dark preview
   definitions and never raw colours.
-- **Scroll fades:** `scroll-fade-overlay-y` paints both edges as 40px neutral black cast shadows in
-  light and dark (`--scroll-fade-top-color` / `--scroll-fade-bottom-color`, 34% / 62%, with a 42%
-  intermediate stop 18px in), never the page background. The bottom overlay reserves the phone
-  bottom-bar height (`--bar: 3.5rem + safe inset` below 600px; 0 on tablet/desktop) so the full
-  stop lands on the bar's top edge, and both opacity ramps stay scroll-linked and vanish at their
-  edges; `scroll-fade-y` remains a mask, and `data-no-bottom-fade` hides the bottom overlay on
-  sticky-footer pages such as onboarding.
+- **Scroll fades:** `scroll-fade-overlay-y` paints both edges as 24px neutral black cast shadows
+  on every screen class in light and dark (`--scroll-fade-top-color` /
+  `--scroll-fade-bottom-color`, 20% / 40%, eased through a four-stop falloff: full stop, 64% at
+  25%, 24% at 58%, transparent at 100%), never the page background. The page column's
+  `data-app-nav-offset` padding-bottom clears the phone bottom bar, so the sticky bottom overlay
+  clamps above the bar without reserving its height again; both opacity ramps stay scroll-linked
+  and vanish at their edges. `scroll-fade-y` remains a mask (list fades unchanged), and
+  `data-no-bottom-fade` still hides the bottom overlay on sticky-footer pages such as onboarding.
 - **Stage tokens** are fixed, never the theme's: `--radius-stage-sheet` (20px inset side sheet),
   `--radius-stage-sheet-top` (22px phone sheet top), `--radius-stage-plate` (24px plates),
   `--radius-stage-tile` (12px sheet tiles) and `--radius-stage-key` (7px keycaps);
