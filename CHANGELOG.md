@@ -78,6 +78,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- provider policy update (owner decision, 2026-12-20): anti-bot workarounds are allowed for personal use — browser-like request headers and a solve-once clearance step per declared domain on desktop, with failed clearance still surfacing as provider unavailable; recipe providers are now user-installable on web as GET-only direct fetches (never through the gateway), distribution moves to public family recipe repos with static registry pages and one-click `mangaverse://install-extension` links carrying a publisher-key fingerprint
 - sources installed before signature checking existed start paused with clear Keep or reinstall choices, and revoked sources stop immediately while your downloaded chapters stay readable
 - chapter pages whose download links expire while reading now quietly get fresh links once, instead of failing to load
 - sync now matches reading progress by the chapter's stable release identity even when a source's raw chapter ID changes, carries provider language selections on the first upload, propagates deleted settings and uninstalled-source selections as ordered tombstones, and keeps each account's sync bookkeeping isolated on a shared device
