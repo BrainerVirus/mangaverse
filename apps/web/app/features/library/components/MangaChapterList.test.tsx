@@ -278,6 +278,16 @@ describe('MangaChapterList', () => {
     expect(order).toEqual(['Chapter 2', 'Chapter 3', 'Chapter 1']);
   });
 
+  it('scopes the chapter controls row as positioned so its sort Select cannot stretch document scroll', () => {
+    render(
+      <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
+    );
+
+    expect(screen.getByLabelText('Sort chapters').closest('[data-chapter-controls]')).toHaveClass(
+      'relative',
+    );
+  });
+
   it('marks one chapter read/unread and earlier chapters read', () => {
     const onSetChapterRead = vi.fn<(chapterId: unknown, read: boolean) => void>();
     const onMarkPreviousRead = vi.fn<(chapterId: unknown) => void>();

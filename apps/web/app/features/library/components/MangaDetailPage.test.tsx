@@ -457,6 +457,24 @@ describe('MangaDetailPage', () => {
     expect(onStatusChange).toHaveBeenCalledWith('completed');
   });
 
+  it('Given a library title on About, Then the status picker is a positioned wrapper inside the page scroller', () => {
+    render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ libraryEntry: { ...inLibrary, status: 'planned' } })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+        onStatusChange={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    // The Select's hidden textarea anchors to its nearest positioned ancestor. Without one here
+    // it anchors to the shell and extends document scroll once the picker sits below the fold.
+    expect(screen.getByText('Reading status').parentElement).toHaveClass('relative');
+  });
+
   it('Given a failing category write, Then the editor stays open and shows user-safe copy', async () => {
     const onCategoriesChange = vi.fn<(categoryIds: readonly CategoryId[]) => Promise<void>>(
       async () => {
