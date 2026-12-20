@@ -27,7 +27,7 @@ import {
  * spec.
  *
  * Signed in: the build points sync at a fake host, the sign-in runs through the app
- * with a substituted verify response, MangaDex refuses the direct request and the
+ * with a substituted verify response, MangaDex skips direct requests and the
  * fake gateway serves the recorded titles. Signed out: the account gate keeps the
  * landing and never renders Discover or Search, so no provider request can fire.
  */
@@ -308,7 +308,7 @@ for (const engine of ENGINES) {
         await page.waitForTimeout(2_000);
         const discoverGateway = gateway.count();
         expect(discoverGateway).toBeGreaterThan(0);
-        expect(direct.count()).toBeGreaterThan(0);
+        expect(direct.count()).toBe(0);
 
         await openTab(page, 'Search');
         const searchbox = page.getByRole('searchbox', { name: 'Search manga' });
@@ -340,6 +340,7 @@ for (const engine of ENGINES) {
           true,
         );
         // Discover's titles came once: Search added only its own call.
+        expect(direct.count()).toBe(0);
         expect(gateway.count() - discoverGateway).toBeLessThanOrEqual(2);
       } finally {
         await close();

@@ -9,6 +9,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -40,12 +41,11 @@ async function installMangaDexControl(
   page: Page,
   control: { feed: 'empty' | 'full'; blocked: boolean },
 ) {
-  await page.route('**/api.mangadex.org/**', async (route) => {
+  await routeMangaDex(page, 'all', async (route, url) => {
     if (control.blocked) {
       await route.abort('failed');
       return;
     }
-    const url = route.request().url();
     let body: string;
     if (url.includes('/at-home/server/')) {
       body = fixture('at-home.json');
@@ -77,7 +77,7 @@ test('Given a cached title, When the provider is blocked, Then local chapters re
   await waitForPingQuiet(page);
 
   // The app document still loads; only the provider host is unreachable.
-  await page.route('**/api.mangadex.org/**', (route) => route.abort('failed'));
+  await routeMangaDex(page, 'all', (route) => route.abort('failed'));
   const startedAt = Date.now();
   await page.reload({ waitUntil: 'domcontentloaded' });
 

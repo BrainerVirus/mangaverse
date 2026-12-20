@@ -11,6 +11,7 @@ import {
   type Route,
 } from '@playwright/test';
 import { broker } from '../server/auth-broker.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 export const fixturesDir = fileURLToPath(
   new URL('../../../packages/extensions/src/mangadex/fixtures/', import.meta.url),
@@ -128,9 +129,8 @@ export async function stubCapableHardware(page: Page): Promise<void> {
 
 /** Serves recorded MangaDex fixtures for the API and the at-home image CDN. */
 async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
-  await page.route('**/api.mangadex.org/**', async (route) => {
+  await routeMangaDex(page, 'all', async (route, url) => {
     if (calls) calls.count += 1;
-    const url = route.request().url();
     let body: string;
     if (url.includes('/at-home/server/')) {
       body = fixture('at-home.json');

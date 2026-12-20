@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 
 import { artifactPath, horizontalOverflow, test } from './challenge-helpers.js';
 import { MANGADEX_APP_MANGA_ID } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 /**
  * #492 Discover/search sweep: the provider fixture path must render cards and
@@ -120,7 +121,7 @@ test('Given a secret-bearing provider body, When a signed-out profile opens Disc
   page,
 }, testInfo) => {
   const calls = { count: 0 };
-  await page.route('**/api.mangadex.org/**', async (route) => {
+  await routeMangaDex(page, 'all', async (route) => {
     calls.count += 1;
     await route.fulfill({
       status: 403,

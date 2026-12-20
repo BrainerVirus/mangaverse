@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
 
 import { fixturesDir, MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -35,8 +36,7 @@ async function mockMappingFeeds(page: Page): Promise<void> {
     return JSON.stringify(feed);
   };
 
-  await page.route('**/api.mangadex.org/**', async (route) => {
-    const url = route.request().url();
+  await routeMangaDex(page, 'all', async (route, url) => {
     if (/\/feed/.test(url)) {
       const body = url.includes(SECOND_REMOTE_ID)
         ? feedFor(3, SECOND_REMOTE_ID)

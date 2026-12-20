@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { seedLibrary, test } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 /**
  * W2.2 acceptance, live: the loaded Library/Search browse grids must land in the columns the
@@ -74,7 +75,7 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
   // handler runs first, waits on the gate, then falls through to the fixture.
   let releaseCalls: () => void = () => {};
   let callsGate = Promise.resolve();
-  await page.route('**/api.mangadex.org/**', async (route) => {
+  await routeMangaDex(page, 'all', async (route) => {
     await callsGate;
     await route.fallback();
   });

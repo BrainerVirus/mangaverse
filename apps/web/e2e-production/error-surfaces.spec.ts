@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, test } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -93,7 +94,7 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
 }) => {
   let failing = true;
   let providerCalls = 0;
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+  await routeMangaDex(page, 'search', async (route) => {
     providerCalls += 1;
     if (failing) await route.fulfill({ status: 503, body: 'upstream token=abc123 exploded' });
     else await route.fallback();
@@ -155,8 +156,8 @@ test('Given one provider section fails, When Discover loads, Then its row fails 
   let providerCalls = 0;
   // Fail only the Top rated section (order[rating]); every other section's
   // browse request falls through to the recorded fixture.
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
-    const url = new URL(route.request().url());
+  await routeMangaDex(page, 'search', async (route, target) => {
+    const url = new URL(target);
     if (url.searchParams.get('order[rating]') !== null) {
       providerCalls += 1;
       if (failing) {
@@ -200,7 +201,7 @@ test('Given a title with no chapters, When its page loads, Then it says so with 
 }) => {
   const logged: string[] = [];
   page.on('console', (message) => logged.push(message.text()));
-  await page.route(/api\.mangadex\.org\/manga\/[^/?]+\/feed/, (route) =>
+  await routeMangaDex(page, 'feed', (route) =>
     route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({ result: 'ok', data: [], limit: 0, offset: 0, total: 0 }),
@@ -347,7 +348,7 @@ test('Given someone is reading, When a chapter cannot load, Then the reader says
   quickOnboarding,
   mockMangaDex,
 }) => {
-  await page.route('**/api.mangadex.org/at-home/**', (route) => route.abort('failed'));
+  await routeMangaDex(page, 'pages', (route) => route.abort('failed'));
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
   const chapter = page.getByRole('button', { name: /^Chapter|Ch\./ }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });

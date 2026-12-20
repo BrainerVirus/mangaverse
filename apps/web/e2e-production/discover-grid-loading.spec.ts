@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
 import { observeLayoutShift, readShifts, sumShifts } from './loading-shift.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -75,7 +76,7 @@ for (const viewport of VIEWPORTS) {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    await routeMangaDex(page, 'search', async (route) => {
       await gate;
       await route.fulfill({
         status: 200,
@@ -149,7 +150,7 @@ for (const viewport of VIEWPORTS) {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route('**/api.mangadex.org/manga?**', async (route) => {
+    await routeMangaDex(page, 'search', async (route) => {
       await gate;
       await route.fallback();
     });
@@ -198,7 +199,7 @@ test('Given each theme and width, When Discover loads from its skeletons, Then t
       const gate = new Promise<void>((resolve) => {
         release = resolve;
       });
-      await page.route('**/api.mangadex.org/manga?**', async (route) => {
+      const remove = await routeMangaDex(page, 'search', async (route) => {
         await gate;
         await route.fulfill({
           status: 200,
@@ -221,7 +222,7 @@ test('Given each theme and width, When Discover loads from its skeletons, Then t
         shift,
         `${theme.name} at ${viewport.width}px: ${JSON.stringify(shifts)}`,
       ).toBeLessThanOrEqual(0.02);
-      await page.unroute('**/api.mangadex.org/manga?**');
+      await remove();
     }
   }
   testInfo.annotations.push({ type: 'discover-cls-themes', description: JSON.stringify(measured) });
@@ -232,9 +233,7 @@ test('Given every provider call fails, When Discover settles, Then one page-leve
   quickOnboarding,
   mockMangaDex,
 }) => {
-  await page.route('**/api.mangadex.org/manga?**', (route) =>
-    route.fulfill({ status: 503, body: 'down' }),
-  );
+  await routeMangaDex(page, 'search', (route) => route.fulfill({ status: 503, body: 'down' }));
   await page.goto('/discover');
   await expect(page.getByTestId('discover-all-sections-error')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator('[data-testid$="-error"]')).toHaveCount(1);
@@ -250,7 +249,7 @@ test('Given one section still loads while another arrives, Then the real titles 
     releaseSlow = resolve;
   });
   let requests = 0;
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+  await routeMangaDex(page, 'search', async (route) => {
     requests += 1;
     if (requests === 1) {
       await route.fulfill({
@@ -292,7 +291,7 @@ test('Given reduced motion off, Then the skeleton pulses on opacity only at 1.6s
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
+  await routeMangaDex(page, 'search', async (route) => {
     await gate;
     await route.fulfill({
       status: 200,
@@ -361,8 +360,8 @@ async function installPaginatedMangaDex(page: Page) {
   const secondPageGate = new Promise<void>((resolve) => {
     releaseSecondPage = resolve;
   });
-  await page.route('**/api.mangadex.org/manga?**', async (route) => {
-    const url = new URL(route.request().url());
+  await routeMangaDex(page, 'search', async (route, target) => {
+    const url = new URL(target);
     const offset = Number(url.searchParams.get('offset') ?? '0');
     offsets.push(offset);
     if (offset === 0) {

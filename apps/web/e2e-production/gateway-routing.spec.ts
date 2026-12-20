@@ -20,9 +20,9 @@ import {
 } from './helpers.js';
 
 /**
- * Web gateway routing (spec W4/W5): local data → direct → gateway. Bundled
- * MangaDex falls back to the gateway when the browser gets an HTTP 403. A
- * community recipe uses direct GET only and never reaches the gateway.
+ * Web gateway routing (spec W4/W5): bundled MangaDex JSON uses the
+ * gateway without a direct probe. A community recipe uses direct GET only
+ * and never reaches the gateway.
  *
  * The build is compiled with GATEWAY_URL=http://gateway.e2e.test (the production
  * Playwright config), and this spec answers that host with a stub, exactly like
@@ -139,6 +139,10 @@ interface GatewayCall {
   readonly target: string | null;
   readonly authorization: string | null;
   readonly method: string;
+}
+
+function isMangaDexSearch(call: GatewayCall) {
+  return call.target?.startsWith('https://api.mangadex.org/manga?') === true;
 }
 
 function json(route: Route, body: unknown, status = 200) {
@@ -310,7 +314,7 @@ async function expectWorkerHost(page: Page) {
     .toBeGreaterThan(12);
 }
 
-test('Given bundled MangaDex and a signed-in session, When Discover gets a direct 403, Then the gateway supplies its titles', async ({
+test('Given bundled MangaDex and a signed-in session, When Discover skips direct requests, Then the gateway supplies its titles', async ({
   page,
   noServiceWorkerOnboarding,
   mockMangaDex,
@@ -328,16 +332,12 @@ test('Given bundled MangaDex and a signed-in session, When Discover gets a direc
   await page.goto('/discover');
 
   const popular = page.getByTestId('discover-section-popular');
-  // Discover boots the worker host and five rails before the first gateway
-  // retry can land; on a contended CI runner that chain exceeds 10s even
-  // though every step works (measured locally at ~2s end-to-end). The poll
-  // stays a hard fail if the gateway is never engaged: settled error rails
-  // produce no gateway call at any timeout.
   await expect
-    .poll(() => gateway.find((call) => call.target !== null && direct.has(call.target)), {
+    .poll(() => gateway.find(isMangaDexSearch), {
       timeout: 30_000,
     })
     .toMatchObject({ method: 'GET', authorization: 'Bearer e2e-access' });
+  expect(direct.size).toBe(0);
   await expect(
     popular
       .locator('[data-manga-card]')
@@ -361,7 +361,7 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
    * so after two cross-tab writes every token lookup read a closed database, resolved
    * "signed out", and Discover settled MangaDex's direct 403 as error rails.
    */
-  test('Given a signed-in phone and two writes from another tab, When Discover gets a direct 403, Then each rail is served through the gateway once', async ({
+  test('Given a signed-in phone and two writes from another tab, When Discover skips direct requests, Then each rail is served through the gateway once', async ({
     page,
     context,
     localQuickOnboarding,
@@ -420,14 +420,15 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
     await expect(page.getByTestId('discover-section-popular-error')).toHaveCount(0);
     const settled = gateway.length;
     await page.waitForTimeout(3_000);
-    // Settled: no refetch loop, and no direct request reached the gateway twice.
+    // Settled: no refetch loop, and no search reached the gateway twice.
     expect(gateway.length).toBe(settled);
     const perTarget = new Map<string, number>();
     for (const call of gateway) {
-      if (call.target === null || !direct.has(call.target)) continue;
+      if (call.target === null || !isMangaDexSearch(call)) continue;
       expect(call.authorization).toBe('Bearer e2e-access');
       perTarget.set(call.target, (perTarget.get(call.target) ?? 0) + 1);
     }
+    expect(direct.size).toBe(0);
     expect(perTarget.size).toBeGreaterThan(0);
     expect([...perTarget.values()].every((count) => count === 1)).toBe(true);
   });
@@ -464,7 +465,15 @@ test('Given a signed-in web session, a confirmed community recipe searches by di
     timeout: 20_000,
   });
   expect(methods).toEqual(['GET']);
-  expect(gateway).toHaveLength(0);
+  // Global Search also queries the bundled provider. Only that query may use the gateway.
+  await expect
+    .poll(() => gateway)
+    .toEqual([
+      expect.objectContaining({
+        method: 'GET',
+        target: expect.stringMatching(/^https:\/\/api\.mangadex\.org\/manga\?.*\btitle=solo(&|$)/),
+      }),
+    ]);
 });
 
 test('Given a signed-out session, When a provider search deep link opens, Then the gate keeps the landing and the gateway is never called', async ({
@@ -566,7 +575,7 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
   const errorRails = (page: Page) =>
     page.locator('[data-testid^="discover-section-"][data-testid$="-error"]');
 
-  test('Given a signed-in iPhone, When Discover and Search are refused direct, Then the gateway serves them with the session token and no rail errors', async ({
+  test('Given a signed-in iPhone, When Discover and Search skip direct requests, Then the gateway serves them with the session token and no rail errors', async ({
     playwright,
     baseURL,
   }) => {
@@ -602,9 +611,10 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       });
       await expect(page.getByText(/Provider search unavailable/)).toHaveCount(0);
 
-      const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
-      expect(refused.length).toBeGreaterThan(0);
-      expect(refused.every((call) => call.authorization === 'Bearer e2e-access-1')).toBe(true);
+      expect(direct.size).toBe(0);
+      const searches = gateway.filter(isMangaDexSearch);
+      expect(searches.length).toBeGreaterThan(0);
+      expect(searches.every((call) => call.authorization === 'Bearer e2e-access-1')).toBe(true);
       expect(refreshes).toEqual(['e2e-refresh']);
       expect(gateway.some((call) => call.target?.includes('title=kuro'))).toBe(true);
     } finally {
@@ -654,9 +664,10 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       await expect(errorRails(page)).toHaveCount(0);
 
       expect(gateway.filter((call) => call.target === 'stale')).toHaveLength(0);
-      const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
-      expect(refused.length).toBeGreaterThan(0);
-      expect(refused.every((call) => call.authorization === 'Bearer e2e-access-2')).toBe(true);
+      expect(direct.size).toBe(0);
+      const searches = gateway.filter(isMangaDexSearch);
+      expect(searches.length).toBeGreaterThan(0);
+      expect(searches.every((call) => call.authorization === 'Bearer e2e-access-2')).toBe(true);
       expect(refreshes).toEqual(['e2e-refresh', 'e2e-refresh-1']);
 
       // Still signed in: the account form, not the sign-in form.
@@ -719,9 +730,10 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       const settled = gateway.length;
       const perTarget = new Map<string, number>();
       for (const call of gateway) {
-        if (call.target === null || !direct.has(call.target)) continue;
+        if (call.target === null || !isMangaDexSearch(call)) continue;
         perTarget.set(call.target, (perTarget.get(call.target) ?? 0) + 1);
       }
+      expect(direct.size).toBe(0);
       expect(perTarget.size).toBeGreaterThan(0);
       // One gateway attempt per refused target: no retry loop after the typed outcome.
       expect([...perTarget.values()].every((count) => count === 1)).toBe(true);
@@ -790,12 +802,13 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       ).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(2_000);
       await expect(errorRails(page)).toHaveCount(0);
-      const refused = gateway.filter((call) => call.target !== null && direct.has(call.target));
-      expect(refused.length).toBeGreaterThan(0);
+      expect(direct.size).toBe(0);
+      const searches = gateway.filter(isMangaDexSearch);
+      expect(searches.length).toBeGreaterThan(0);
       // The rotated session serves the rails; the refresh this tab held started
       // from the expired access-3 token and is never the one used.
       expect(
-        refused.every((call) => /^Bearer e2e-access-[45]$/.test(call.authorization ?? '')),
+        searches.every((call) => /^Bearer e2e-access-[45]$/.test(call.authorization ?? '')),
       ).toBe(true);
     } finally {
       await close();

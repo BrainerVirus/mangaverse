@@ -9,6 +9,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 const MANGA_PATH = '/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031';
 const TITLE = 'Kuro no Shoukanshi';
@@ -45,8 +46,7 @@ async function mockSecondTitle(page: Page, isFeedFailing: () => boolean): Promis
     })),
   };
 
-  await page.route('**/api.mangadex.org/**', async (route) => {
-    const url = route.request().url();
+  await routeMangaDex(page, 'all', async (route, url) => {
     if (url.includes(`/manga/${SECOND_MANGA_ID}/feed`)) {
       if (isFeedFailing()) {
         return route.fulfill({
@@ -93,8 +93,7 @@ async function mockNewChapter(page: Page): Promise<void> {
     ],
   };
 
-  await page.route('**/api.mangadex.org/**', async (route) => {
-    const url = route.request().url();
+  await routeMangaDex(page, 'all', async (route, url) => {
     if (/\/manga\/[^/?]+\/feed/.test(url) && !url.includes(SECOND_MANGA_ID)) {
       return route.fulfill({
         status: 200,

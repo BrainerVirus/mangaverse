@@ -1,6 +1,7 @@
 import { expect, type Page, type TestInfo } from '@playwright/test';
 
 import { test } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 600_000 });
 
@@ -273,7 +274,7 @@ for (const theme of THEMES) {
         if (!error.message.includes('#418')) pageErrors.push(error.message);
       });
       // The provider returns no search matches so the empty-search state renders.
-      await page.route('**/api.mangadex.org/manga?**', (route) =>
+      await routeMangaDex(page, 'search', (route) =>
         route.fulfill({
           status: 200,
           headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },

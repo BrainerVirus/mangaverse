@@ -11,6 +11,7 @@ import {
   waitForNewPing,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -85,7 +86,7 @@ test('Given the chapter pages cannot be fetched, When retrying after the network
 }) => {
   // Registered after the shared mock so it wins for the at-home route only.
   let failing = true;
-  await page.route('**/api.mangadex.org/at-home/**', async (route) => {
+  await routeMangaDex(page, 'pages', async (route) => {
     if (failing) {
       await route.abort('failed');
       return;
@@ -121,7 +122,7 @@ test('Given a cached chapter, When the network is gone and the reader is reopene
   // Leave client-side, then cut every provider host before returning.
   await page.goBack();
   await page.context().setOffline(true);
-  await page.route('**/api.mangadex.org/**', (route) => route.abort('failed'));
+  await routeMangaDex(page, 'all', (route) => route.abort('failed'));
   await page.route('**/uploads.mangadex.org/**', (route) => route.abort('failed'));
   await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
 

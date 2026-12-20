@@ -3,6 +3,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -49,7 +50,7 @@ async function stubCovers(page: Page): Promise<void> {
   await page.route('**/uploads.mangadex.org/**', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: orangePng(256, 384) }),
   );
-  await page.route(/api\.mangadex\.org\/manga\?/, (route) => {
+  await routeMangaDex(page, 'search', (route) => {
     const base = SEARCH_FIXTURE.data[0]!;
     const data = Array.from({ length: 6 }, (_, index) => ({
       ...base,

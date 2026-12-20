@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -24,8 +25,7 @@ async function mockTitles(page: Page): Promise<void> {
   }>('detail.json');
   const feed = readFixture<{ data: { id: string }[] }>('feed.json');
 
-  await page.route('**/api.mangadex.org/**', async (route) => {
-    const url = route.request().url();
+  await routeMangaDex(page, 'all', async (route, url) => {
     const index = TITLES.findIndex((entry) => url.includes(`/manga/${entry.id}`));
     const entry = TITLES[index];
     if (entry === undefined) return route.fallback();

@@ -1,5 +1,6 @@
 import { devices, expect, type BrowserContext, type Page } from '@playwright/test';
 import { currentPing, test, waitForPingQuiet } from './helpers.js';
+import { mangaDexRequest, routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -18,12 +19,10 @@ test.describe.configure({ timeout: 180_000 });
  * never paints over a signed-in browser.
  */
 
-const PROVIDER_REQUEST = /api\.mangadex\.org/;
-
 function countProviderRequests(context: BrowserContext): { count: () => number } {
   let count = 0;
   context.on('request', (request) => {
-    if (PROVIDER_REQUEST.test(request.url())) count += 1;
+    if (mangaDexRequest(request)) count += 1;
   });
   return { count: () => count };
 }
@@ -36,7 +35,7 @@ async function hostMode(page: Page): Promise<string | undefined> {
 
 /** 403 for every provider API call, like the owner's signed-out MangaDex edge. */
 async function refuseProvider(context: BrowserContext): Promise<void> {
-  await context.route('**/api.mangadex.org/**', async (route) => {
+  await routeMangaDex(context, 'all', async (route) => {
     await route.fulfill({ status: 403, contentType: 'application/json', body: '{}' });
   });
 }

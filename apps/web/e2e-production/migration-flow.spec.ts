@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 import { fixturesDir, keepUnsignedProvider, test, TINY_JPEG, waitForPingQuiet } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -60,8 +61,7 @@ async function mockTwoManga(
   page: Page,
   titles: readonly { readonly id: string; readonly title: string }[] = TITLES,
 ) {
-  await page.route('**/api.mangadex.org/**', async (route) => {
-    const url = route.request().url();
+  await routeMangaDex(page, 'all', async (route, url) => {
     const match = titles.find((title) => url.includes(title.id));
 
     if (url.includes('/at-home/server/')) {
@@ -459,8 +459,8 @@ const RANKED_TARGETS: Record<string, { id: string; title: string }[]> = {
 
 /** Answers the target provider's title search with intentionally out-of-rank order. */
 async function mockRankedTargetSearch(page: Page) {
-  await page.route(/\/api\.mangadex\.org\/manga\?/, async (route) => {
-    const title = new URL(route.request().url()).searchParams.get('title') ?? '';
+  await routeMangaDex(page, 'search', async (route, target) => {
+    const title = new URL(target).searchParams.get('title') ?? '';
     const ranked = RANKED_TARGETS[title];
     if (ranked === undefined) {
       await route.fallback();
@@ -720,8 +720,7 @@ test('Given a title with reading progress and an offline download, When migrated
   atHome.chapter.dataSaver = atHome.chapter.dataSaver.slice(0, 2);
   // Registered last so it takes precedence over mockTwoManga for this title's
   // two short chapters; everything else falls through to the shared fixture.
-  await page.route(/\/api\.mangadex\.org\//, async (route) => {
-    const url = route.request().url();
+  await routeMangaDex(page, 'all', async (route, url) => {
     if (url.includes(TITLES[0].id) && /\/feed/.test(url)) {
       await route.fulfill({
         status: 200,
@@ -814,7 +813,7 @@ test('Given a title with reading progress and an offline download, When migrated
     storageDownloads.getByRole('button', { name: /Remove download: .*The Second/ }),
   ).toBeVisible();
 
-  await page.route('**/api.mangadex.org/**', (route) => route.abort('failed'));
+  await routeMangaDex(page, 'all', (route) => route.abort('failed'));
   await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
   await page.goto(downloadedReaderUrl);
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });

@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, test } from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -13,14 +14,13 @@ const INTERNAL_TEXT = 'INTERNAL_SECRET upstream';
  * answers 503 until the returned function lifts it.
  */
 async function failMangaDexDetail(page: Page): Promise<() => Promise<void>> {
-  const handler = (route: Parameters<Parameters<Page['route']>[1]>[0]) =>
+  return routeMangaDex(page, 'detail', (route) =>
     route.fulfill({
       status: 503,
       contentType: 'application/json',
       body: JSON.stringify({ result: 'error', errors: [{ detail: INTERNAL_TEXT }] }),
-    });
-  await page.route('**/api.mangadex.org/manga/**', handler);
-  return () => page.unroute('**/api.mangadex.org/manga/**', handler);
+    }),
+  );
 }
 
 /** Rounded like the shell layout suite: mobile emulation reports sub-pixel boxes (43.99997). */
@@ -199,12 +199,8 @@ test('Given a signed-in provider search failure at 390px, Then the error row sho
   mockMangaDex,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('**/api.mangadex.org/manga?**', (route) =>
+  await routeMangaDex(page, 'search', (route) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }),
-  );
-  // The web build falls back to the gateway; refuse it too, so nothing can answer.
-  await page.route('**/gateway.e2e.test/**', (route) =>
-    route.fulfill({ status: 502, contentType: 'application/json', body: '{}' }),
   );
   await page.goto('/search?q=kuro');
   // The shared fixture signs in, so the refused provider is the genuine inline row.
