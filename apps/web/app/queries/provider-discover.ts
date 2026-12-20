@@ -224,9 +224,7 @@ export async function fetchDiscoverProviders(
     try {
       const provider = resolveInstalledProviderFrom(installed, binding.providerId);
       if (provider === null) continue;
-      const sections = getEnabledSections(binding, provider.manifest.capabilities).map(
-        localizeSection,
-      );
+      const sections = getEnabledSections(binding, provider.manifest.capabilities);
       if (sections.length === 0) continue;
       base.push({ binding, provider });
     } catch {
@@ -245,7 +243,9 @@ export async function fetchDiscoverProviders(
         manifestLanguages: provider.manifest.languages,
         settings,
       });
-      const sections = getEnabledSections(binding, provider.manifest.capabilities, selection);
+      const sections = getEnabledSections(binding, provider.manifest.capabilities, selection).map(
+        localizeSection,
+      );
       if (sections.length === 0) return null;
       return {
         providerId: binding.providerId,
