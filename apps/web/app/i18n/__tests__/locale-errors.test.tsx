@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { PlatformCapabilities } from '@app/platform';
-import { classifyAppError, UserFacingError } from '@app/shared';
+import { classifyAppError, UserFacingError, createAppError } from '@app/shared';
 import { activateLocale } from '../runtime.js';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { LocalDbErrorBanner, PersistenceErrorBanner } from '@/components/PersistenceErrorBanner';
@@ -9,6 +9,7 @@ import { DiagnosticsPage } from '@/features/diagnostics/components/DiagnosticsPa
 import { BackupPage } from '@/features/backup';
 import { actionFailureMessage, failureMessage } from '@/lib/app-feedback';
 import { classifiedFailureText, networkCauseText } from '@/lib/failure-copy';
+import { describeProviderFailure } from '@/lib/provider-failure';
 
 vi.mock('@/providers/local-db-provider', () => ({
   usePersistenceError: () => 'disco lleno',
@@ -20,6 +21,67 @@ vi.mock('@/providers/local-db-provider', () => ({
 
 afterEach(async () => {
   cleanup();
+  await activateLocale('en');
+});
+
+it('distinguishes gateway quota from upstream MangaDex limits with a localized countdown', async () => {
+  const gatewayAccount = createAppError({
+    code: 'platform.gateway-refused',
+    message: 'Your shared gateway allowance is used up.',
+    details: {
+      status: 429,
+      gatewayError: 'rate_limited',
+      source: 'gateway_quota',
+      scope: 'user_rate',
+      retryAfterMs: 15_000,
+      retryAfterSeconds: 15,
+    },
+  });
+  const gatewayShared = createAppError({
+    code: 'platform.gateway-refused',
+    message: 'The shared gateway is at its limit right now.',
+    details: {
+      status: 503,
+      gatewayError: 'budget_reached',
+      source: 'gateway_quota',
+      scope: 'budget',
+      retryAfterSeconds: 45,
+    },
+  });
+  const upstream = createAppError({
+    code: 'platform.gateway-refused',
+    message: 'MangaDex is limiting requests.',
+    details: {
+      status: 429,
+      gatewayError: 'rate_limited',
+      source: 'upstream_mangadex',
+      scope: 'endpoint_parked',
+      retryAfterSeconds: 12,
+    },
+  });
+
+  expect(describeProviderFailure(gatewayAccount)).toMatchObject({
+    kind: 'rate-limited',
+    message: 'Your shared gateway allowance is used up. Try again in 15s.',
+    rateLimit: { source: 'gateway_quota', scope: 'user_rate', retryAfterMs: 15_000 },
+    retryAfterMs: 15_000,
+  });
+  expect(describeProviderFailure(gatewayShared).message).toBe(
+    'The shared gateway is at its limit right now. Try again in 45s.',
+  );
+  expect(describeProviderFailure(upstream).message).toBe(
+    'MangaDex is limiting requests. Try again in 12s.',
+  );
+  // A gateway quota must never read as the source's own rate limit.
+  expect(describeProviderFailure(gatewayAccount).message).not.toContain('source is limiting');
+
+  await activateLocale('es');
+  expect(describeProviderFailure(gatewayAccount).message).toBe(
+    'Se agotó tu cuota del gateway compartido. Vuelve a intentarlo en 15 s.',
+  );
+  expect(describeProviderFailure(upstream).message).toBe(
+    'MangaDex está limitando las solicitudes. Vuelve a intentarlo en 12 s.',
+  );
   await activateLocale('en');
 });
 

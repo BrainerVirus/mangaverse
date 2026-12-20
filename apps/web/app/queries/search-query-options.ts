@@ -2,6 +2,7 @@ import type { AppDrizzleDb } from '@app/db';
 import { listSavedSearches } from '@app/db/browser';
 import { DEFAULT_SEARCH_VIEW_STATE, fetchSearchPage, searchQueryKeys } from '@/features/search';
 import type { SearchViewState } from '@/features/search';
+import { rateLimitFailureOf } from '@app/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { QUERY_GC_TIMES, QUERY_STALE_TIMES } from './query-timing.js';
 import { fetchProviderSearchIdentities, listSearchProviders } from './provider-query-options.js';
@@ -45,9 +46,11 @@ function errorCode(error: unknown): string | undefined {
  * A rate-limit refusal is not retried: its remaining wait is shown with the
  * Retry control, and a second request only spends the parked budget. The error
  * may arrive wrapped by `fetchProviderSearchIdentities`, so the cause chain is
- * followed too.
+ * followed too. A gateway 429/budget refusal is still a rate limit even though
+ * its code is `platform.gateway-refused` rather than an SDK 429.
  */
 function isRateLimitFailure(error: unknown): boolean {
+  if (rateLimitFailureOf(error) !== undefined) return true;
   let current: unknown = error;
   for (let depth = 0; depth < 4 && typeof current === 'object' && current !== null; depth += 1) {
     const code = errorCode(current);
@@ -55,6 +58,16 @@ function isRateLimitFailure(error: unknown): boolean {
     if (code === 'extensions.sdk.request.http_error') {
       const details = (current as { readonly details?: { readonly status?: unknown } }).details;
       if (details?.status === 429) return true;
+    }
+    if (code === 'platform.gateway-refused') {
+      const details = (current as { readonly details?: Record<string, unknown> }).details;
+      if (
+        details?.status === 429 ||
+        details?.gatewayError === 'rate_limited' ||
+        details?.gatewayError === 'budget_reached'
+      ) {
+        return true;
+      }
     }
     current = (current as { readonly cause?: unknown }).cause;
   }

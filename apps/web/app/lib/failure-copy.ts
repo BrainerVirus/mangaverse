@@ -6,6 +6,7 @@ import {
   type ClassifiedAppError,
   type FailureSummaryCopy,
   type NetworkCause,
+  type RateLimitInfo,
 } from '@app/shared';
 import { i18n } from '@/i18n/runtime';
 
@@ -45,6 +46,86 @@ const REFUSED_MESSAGE = msg({
   id: 'error.cause.refused',
   message: 'The connection was refused or dropped.',
 });
+
+/**
+ * Rate-limit copy is explicit about who is limiting requests: the shared gateway's
+ * own quota/allowance versus the upstream source. A gateway limit must never read as
+ * "the source is limiting", and when the server named a horizon the user sees it.
+ */
+const RATE_LIMIT_MESSAGES = {
+  gatewayAccountWithSeconds: msg({
+    id: 'error.rateLimit.gatewayAccount',
+    comment: 'Gateway per-account allowance; seconds is the remaining wait.',
+    message: 'Your shared gateway allowance is used up. Try again in {seconds}s.',
+  }),
+  gatewayAccount: msg({
+    id: 'error.rateLimit.gatewayAccountWait',
+    message: 'Your shared gateway allowance is used up. Wait a moment and try again.',
+  }),
+  gatewaySharedWithSeconds: msg({
+    id: 'error.rateLimit.gatewayShared',
+    comment: 'Shared gateway host/budget limit; seconds is the remaining wait.',
+    message: 'The shared gateway is at its limit right now. Try again in {seconds}s.',
+  }),
+  gatewayShared: msg({
+    id: 'error.rateLimit.gatewaySharedWait',
+    message: 'The shared gateway is at its limit right now. Wait a moment and try again.',
+  }),
+  upstreamWithSeconds: msg({
+    id: 'error.rateLimit.upstream',
+    comment: 'Upstream MangaDex rate limit/park; seconds is the remaining wait.',
+    message: 'MangaDex is limiting requests. Try again in {seconds}s.',
+  }),
+  upstream: msg({
+    id: 'error.rateLimit.upstreamWait',
+    message: 'MangaDex is limiting requests. Wait a moment and try again.',
+  }),
+  sourceWithSeconds: msg({
+    id: 'error.rateLimit.source',
+    comment: 'Unattributed rate limit; seconds is the remaining wait.',
+    message: 'Requests are being limited. Try again in {seconds}s.',
+  }),
+} as const;
+
+function rateLimitSeconds(rateLimit: RateLimitInfo): number | undefined {
+  if (rateLimit.retryAfterSeconds !== undefined && rateLimit.retryAfterSeconds > 0) {
+    return Math.ceil(rateLimit.retryAfterSeconds);
+  }
+  if (rateLimit.retryAfterMs !== undefined && rateLimit.retryAfterMs > 0) {
+    return Math.max(1, Math.ceil(rateLimit.retryAfterMs / 1000));
+  }
+  return undefined;
+}
+
+type RateLimitMessageSpec =
+  | { readonly kind: 'withSeconds'; readonly descriptor: MessageDescriptor }
+  | { readonly kind: 'plain'; readonly descriptor: MessageDescriptor };
+
+function rateLimitMessageSpec(rateLimit: RateLimitInfo): RateLimitMessageSpec | undefined {
+  const seconds = rateLimitSeconds(rateLimit);
+  const pick = (withSeconds: MessageDescriptor, plain: MessageDescriptor): RateLimitMessageSpec =>
+    seconds === undefined
+      ? { kind: 'plain', descriptor: plain }
+      : { kind: 'withSeconds', descriptor: withSeconds };
+  if (rateLimit.source === 'upstream_mangadex') {
+    return pick(RATE_LIMIT_MESSAGES.upstreamWithSeconds, RATE_LIMIT_MESSAGES.upstream);
+  }
+  if (rateLimit.source === 'gateway_quota') {
+    const shared =
+      rateLimit.scope === 'host_rate' ||
+      rateLimit.scope === 'endpoint_parked' ||
+      rateLimit.scope === 'upstream' ||
+      rateLimit.scope === 'budget';
+    if (shared) {
+      return pick(RATE_LIMIT_MESSAGES.gatewaySharedWithSeconds, RATE_LIMIT_MESSAGES.gatewayShared);
+    }
+    return pick(RATE_LIMIT_MESSAGES.gatewayAccountWithSeconds, RATE_LIMIT_MESSAGES.gatewayAccount);
+  }
+  if (rateLimit.source === 'source' && seconds !== undefined) {
+    return { kind: 'withSeconds', descriptor: RATE_LIMIT_MESSAGES.sourceWithSeconds };
+  }
+  return undefined;
+}
 
 const CAUSE_MESSAGES: Readonly<Record<NetworkCause, MessageDescriptor>> = {
   offline: KIND_MESSAGES.offline,
@@ -139,6 +220,23 @@ export function networkCauseText(cause: NetworkCause): string {
  */
 export function classifiedFailureText(failure: ClassifiedAppError): string {
   if (!failure.defaultMessage) return failure.message;
+  if (failure.code === 'rate-limited' && failure.rateLimit !== undefined) {
+    const spec = rateLimitMessageSpec(failure.rateLimit);
+    if (spec !== undefined) {
+      if (spec.kind === 'withSeconds') {
+        const seconds = rateLimitSeconds(failure.rateLimit) ?? 1;
+        // The runtime accepts a descriptor plus ICU values; its declaration
+        // overload only exposes values on the message-id form.
+        return (
+          i18n._ as unknown as (
+            descriptor: MessageDescriptor,
+            values?: Record<string, unknown>,
+          ) => string
+        )(spec.descriptor, { seconds });
+      }
+      return i18n._(spec.descriptor);
+    }
+  }
   return i18n._(
     failure.networkCause === undefined
       ? KIND_MESSAGES[failure.code]
