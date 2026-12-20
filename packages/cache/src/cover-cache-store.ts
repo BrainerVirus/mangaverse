@@ -1,12 +1,13 @@
 import type { AppDrizzleDb } from '@app/db';
 import {
   getCacheEntryByKey,
+  listInstalledExtensions,
   summarizeCacheStorage,
   touchCacheEntry,
   upsertCacheEntry,
 } from '@app/db';
 import type { PlatformAdapter } from '@app/platform';
-import type { ImageDecodeCapabilities, MangaId, ProviderId } from '@app/shared';
+import type { ImageDecodeCapabilities, MangaId, ProviderId, ProviderManifest } from '@app/shared';
 
 import {
   buildCoverBlobKey,
@@ -57,6 +58,30 @@ export interface CoverCacheUsageSummary {
 }
 
 const inFlightFetches = new Map<string, Promise<CoverCacheLookupOutcome>>();
+
+/**
+ * The host-derived cover Referer a provider manifest opts into (recipe root
+ * `imageReferer: 'origin'`): `<source origin>/`, never free text. Absent for
+ * providers that do not opt in, so their cover requests stay unchanged.
+ */
+function coverImageReferer(manifest: ProviderManifest | undefined): string | undefined {
+  if (manifest === undefined || manifest.imageReferer !== 'origin') return undefined;
+  if (!URL.canParse(manifest.source.url)) return undefined;
+  const source = new URL(manifest.source.url);
+  if (source.protocol !== 'https:' || source.username !== '' || source.password !== '') {
+    return undefined;
+  }
+  return `${source.origin}/`;
+}
+
+async function resolveProviderImageReferer(
+  db: AppDrizzleDb,
+  providerId: string,
+): Promise<string | undefined> {
+  const installed = await listInstalledExtensions(db);
+  const entry = installed.find((row) => String(row.id) === providerId);
+  return coverImageReferer(entry?.manifest);
+}
 
 type StoredCoverUrl =
   | { readonly kind: 'none' }
@@ -231,6 +256,7 @@ export async function storeCoverInCache(
 async function storeCoverInMain(
   input: CoverCacheLookupInput,
   capabilities: ImageDecodeCapabilities,
+  referer: string | undefined,
 ): Promise<CoverCacheLookupOutcome> {
   const providerId = String(input.providerId);
   const mangaId = String(input.mangaId);
@@ -259,7 +285,13 @@ async function storeCoverInMain(
           failure: { code: 'storage', message: 'The cover store is unavailable.' },
         };
       }
-      runFetch = () => fetchAndStoreProvider({ providerId, url: input.remoteUrl, key: blobKey });
+      runFetch = () =>
+        fetchAndStoreProvider({
+          providerId,
+          url: input.remoteUrl,
+          key: blobKey,
+          ...(referer !== undefined ? { referer } : {}),
+        });
     }
     const result = await scheduleByteFetch({
       url: input.remoteUrl,
@@ -304,6 +336,7 @@ async function fetchRemoteCover(
   providerId: string,
   remoteUrl: string,
   userProvided: boolean,
+  referer: string | undefined,
 ): Promise<
   | { readonly kind: 'fetched'; readonly data: ArrayBuffer; readonly mimeType: string }
   | { readonly kind: 'failed'; readonly failure: CoverCacheFailure }
@@ -326,7 +359,11 @@ async function fetchRemoteCover(
   const result = await scheduleByteFetch({
     url: remoteUrl,
     priority: 'foreground',
-    run: () => adapter.network.fetchBytes(remoteUrl, userProvided ? undefined : { providerId }),
+    run: () =>
+      adapter.network.fetchBytes(
+        remoteUrl,
+        userProvided ? undefined : { providerId, ...(referer !== undefined ? { referer } : {}) },
+      ),
   });
   if (!result.ok) {
     return { kind: 'failed', failure: imageCacheFailureFromError(result.error, 'network') };
@@ -362,18 +399,23 @@ export async function resolveCoverObjectUrlOutcome(
 
   const fetchPromise = (async (): Promise<CoverCacheLookupOutcome> => {
     const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
+    const referer =
+      input.userProvided === true
+        ? undefined
+        : await resolveProviderImageReferer(input.db, String(input.providerId));
     const canStoreInMain =
       input.userProvided === true
         ? input.adapter.providerNetwork.fetchAndStoreUserInitiated !== undefined
         : input.adapter.providerNetwork.fetchAndStore !== undefined;
     if (canStoreInMain) {
-      return storeCoverInMain(input, capabilities);
+      return storeCoverInMain(input, capabilities, referer);
     }
     const remote = await fetchRemoteCover(
       input.adapter,
       String(input.providerId),
       input.remoteUrl,
       input.userProvided === true,
+      referer,
     );
     if (remote.kind === 'failed') {
       return remote;

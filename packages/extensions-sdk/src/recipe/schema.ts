@@ -1309,6 +1309,12 @@ const recipeIdentityShape = {
   name: z.string().min(1).max(120),
   version: z.string().refine(isSemver, { error: 'must be a three-part numeric version' }),
   source: httpsUrlSchema,
+  /**
+   * Host-derived cover Referer opt-in: cover images derived from this recipe
+   * carry `<source origin>/` as their Referer. `source` is already https-only,
+   * so the derived referer is always an https root origin; no free text.
+   */
+  imageReferer: z.literal('origin').optional(),
   domains: z
     .array(z.string(), { error: 'domains must be an array' })
     .min(1, { error: 'domains must not be empty' })

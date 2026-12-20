@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { err, ok, type AppResult } from '@app/shared';
+import { upsertInstalledExtension } from '@app/db';
+import {
+  err,
+  ok,
+  toExtensionInstallId,
+  validateProviderManifest,
+  type AppResult,
+} from '@app/shared';
 import type { PlatformAdapter, PlatformNetworkFetchOptions } from '@app/platform';
 import { createSqlJsHarness } from '@app/db/testing';
 import { jpegBytes, pngBytes } from './testing/image-fixtures.js';
@@ -18,6 +25,44 @@ import { configureByteFetchScheduler, resetByteFetchScheduler } from './byte-fet
 import { blobLockName } from './blob-writes.js';
 import { buildCoverBlobKey, buildCoverPageKey } from './constants.js';
 import { installFakeWebLocks } from './testing/fake-web-locks.js';
+
+type HarnessDb = Awaited<ReturnType<typeof createSqlJsHarness>>['db'];
+
+async function installProvider(
+  db: HarnessDb,
+  overrides: {
+    readonly id: string;
+    readonly sourceUrl: string;
+    readonly imageReferer?: 'origin';
+  },
+): Promise<void> {
+  const manifest = validateProviderManifest({
+    id: overrides.id,
+    name: `${overrides.id} provider`,
+    version: '1.0.0',
+    source: { url: overrides.sourceUrl },
+    compatibility: { platforms: ['web', 'desktop'] },
+    capabilities: { 'discovery.search': true },
+    permissions: ['network.http'],
+    languages: ['en'],
+    contentFlags: { nsfw: false, suggestive: false, violence: false },
+    ...(overrides.imageReferer !== undefined ? { imageReferer: overrides.imageReferer } : {}),
+  });
+  if (!manifest.ok) throw new Error(manifest.error.message);
+  const written = await upsertInstalledExtension(db, {
+    id: toExtensionInstallId(overrides.id),
+    manifest: manifest.value,
+    sourceUrl: overrides.sourceUrl,
+    installedVersion: manifest.value.version,
+    enabled: true,
+    installedAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    state: 'installed',
+    health: 'ok',
+    warnings: [],
+  });
+  if (!written.ok) throw new Error(written.error.message);
+}
 
 function createMockAdapter(
   store = new Map<string, { data: ArrayBuffer; mimeType: string }>(),
@@ -1052,5 +1097,183 @@ describe('legacy cover rows (desktop serve-time gate)', () => {
       kind: 'resolved',
       result: { objectUrl: 'page://store/legacy-cover', fromCache: true },
     });
+  });
+});
+
+describe('cover cache store image referer', () => {
+  const COVER_URL = 'https://img-r1.2xstorage.com/thumb/solo-leveling.webp';
+
+  it('Given an opted-in provider manifest, When the desktop cover store fetches, Then main receives the source root referer', async () => {
+    const { db } = await createSqlJsHarness();
+    await installProvider(db, {
+      id: 'mangagoku',
+      sourceUrl: 'https://www.mangagoku.com',
+      imageReferer: 'origin',
+    });
+    const adapter = createMockAdapter();
+    const storeCalls: unknown[] = [];
+    Object.assign(adapter.providerNetwork, {
+      fetchAndStore: async (input: unknown) => {
+        storeCalls.push(input);
+        return ok({ url: 'page://store/cover', mimeType: 'image/webp', byteSize: 9 });
+      },
+    });
+
+    const resolved = await resolveCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangagoku',
+      mangaId: 'cover-referer',
+      remoteUrl: COVER_URL,
+    });
+
+    expect(resolved).toMatchObject({ fromCache: false, objectUrl: 'page://store/cover' });
+    expect(storeCalls).toEqual([
+      {
+        providerId: 'mangagoku',
+        url: COVER_URL,
+        key: 'page:cover:mangagoku:cover-referer',
+        referer: 'https://www.mangagoku.com/',
+      },
+    ]);
+  });
+
+  it('Given an opted-in provider manifest, When the web cover fetches, Then fetchBytes receives the source root referer', async () => {
+    const { db } = await createSqlJsHarness();
+    await installProvider(db, {
+      id: 'mangagoku',
+      sourceUrl: 'https://www.mangagoku.com',
+      imageReferer: 'origin',
+    });
+    const base = createMockAdapter();
+    const fetchBytes = vi.fn<
+      (
+        url: string,
+        options?: PlatformNetworkFetchOptions,
+      ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
+    const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
+
+    const resolved = await resolveCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangagoku',
+      mangaId: 'cover-referer-web',
+      remoteUrl: COVER_URL,
+    });
+
+    expect(resolved?.fromCache).toBe(false);
+    expect(fetchBytes).toHaveBeenCalledWith(COVER_URL, {
+      providerId: 'mangagoku',
+      referer: 'https://www.mangagoku.com/',
+    });
+  });
+
+  it('Given an installed provider without the flag, When covers fetch, Then desktop and web calls stay referer-less', async () => {
+    const { db: desktopDb } = await createSqlJsHarness();
+    await installProvider(desktopDb, { id: 'mangadex', sourceUrl: 'https://mangadex.org' });
+    const desktop = createMockAdapter();
+    const storeCalls: unknown[] = [];
+    Object.assign(desktop.providerNetwork, {
+      fetchAndStore: async (input: unknown) => {
+        storeCalls.push(input);
+        return ok({ url: 'page://store/cover', mimeType: 'image/jpeg', byteSize: 3 });
+      },
+    });
+    await resolveCoverObjectUrl({
+      db: desktopDb,
+      adapter: desktop,
+      providerId: 'mangadex',
+      mangaId: 'plain-main',
+      remoteUrl: 'https://uploads.mangadex.org/covers/plain.jpg',
+    });
+    expect(storeCalls).toEqual([
+      {
+        providerId: 'mangadex',
+        url: 'https://uploads.mangadex.org/covers/plain.jpg',
+        key: 'page:cover:mangadex:plain-main',
+      },
+    ]);
+
+    const { db: webDb } = await createSqlJsHarness();
+    await installProvider(webDb, { id: 'mangadex', sourceUrl: 'https://mangadex.org' });
+    const base = createMockAdapter();
+    const fetchBytes = vi.fn<
+      (
+        url: string,
+        options?: PlatformNetworkFetchOptions,
+      ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
+    const web: PlatformAdapter = { ...base, network: { fetchBytes } };
+    await resolveCoverObjectUrl({
+      db: webDb,
+      adapter: web,
+      providerId: 'mangadex',
+      mangaId: 'plain-web',
+      remoteUrl: 'https://uploads.mangadex.org/covers/plain.jpg',
+    });
+    expect(fetchBytes).toHaveBeenCalledWith('https://uploads.mangadex.org/covers/plain.jpg', {
+      providerId: 'mangadex',
+    });
+  });
+
+  it('Given an opted-in manifest whose source is not https, When the web cover fetches, Then no referer is sent', async () => {
+    const { db } = await createSqlJsHarness();
+    await installProvider(db, {
+      id: 'mangagoku',
+      sourceUrl: 'http://www.mangagoku.com',
+      imageReferer: 'origin',
+    });
+    const base = createMockAdapter();
+    const fetchBytes = vi.fn<
+      (
+        url: string,
+        options?: PlatformNetworkFetchOptions,
+      ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+    >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
+    const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
+
+    await resolveCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangagoku',
+      mangaId: 'plain-http-source',
+      remoteUrl: COVER_URL,
+    });
+    expect(fetchBytes).toHaveBeenCalledWith(COVER_URL, { providerId: 'mangagoku' });
+  });
+
+  it('Given an opted-in provider manifest, When a user-provided cover loads, Then no provider referer is sent', async () => {
+    const { db } = await createSqlJsHarness();
+    await installProvider(db, {
+      id: 'mangagoku',
+      sourceUrl: 'https://www.mangagoku.com',
+      imageReferer: 'origin',
+    });
+    const adapter = createMockAdapter();
+    const userCalls: unknown[] = [];
+    Object.assign(adapter.providerNetwork, {
+      fetchAndStore: async () => {
+        throw new Error('a custom cover must not use the provider allowlist path');
+      },
+      fetchAndStoreUserInitiated: async (input: unknown) => {
+        userCalls.push(input);
+        return ok({ url: 'page://store/custom', mimeType: 'image/jpeg', byteSize: 3 });
+      },
+    });
+
+    const resolved = await resolveCoverObjectUrl({
+      db,
+      adapter,
+      providerId: 'mangagoku',
+      mangaId: 'custom-referer',
+      remoteUrl: 'https://example.com/custom.jpg',
+      userProvided: true,
+    });
+
+    expect(resolved).toMatchObject({ fromCache: false, objectUrl: 'page://store/custom' });
+    expect(userCalls).toEqual([
+      { url: 'https://example.com/custom.jpg', key: 'page:cover:mangagoku:custom-referer' },
+    ]);
   });
 });

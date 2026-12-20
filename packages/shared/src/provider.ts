@@ -127,6 +127,13 @@ export interface ProviderManifest {
    */
   readonly recipe?: Readonly<Record<string, unknown>>;
   /**
+   * Host-derived cover Referer opt-in derived from a recipe root
+   * `imageReferer: 'origin'`: cover images for this provider carry
+   * `<source origin>/` as their Referer. Absent keeps covers referer-less,
+   * unchanged from providers that do not opt in.
+   */
+  readonly imageReferer?: 'origin';
+  /**
    * Owner approval to use the web gateway; absent means false. Bundled
    * providers may declare approval in their shipped manifest. Recipes still
    * require explicit approval on web; Electron runs any installed recipe.
@@ -365,6 +372,7 @@ const providerManifestSchema = z.object(
     checksum: optionalNonEmptyText,
     signature: optionalNonEmptyText,
     recipe: z.record(z.string(), z.unknown()).exactOptional(),
+    imageReferer: z.literal('origin').exactOptional(),
     approvedForWeb: z.boolean().exactOptional(),
   },
   { error: 'Manifest must be an object.' },
@@ -435,6 +443,7 @@ export function validateProviderManifest(input: unknown): AppResult<ProviderMani
     ...(data.checksum !== undefined ? { checksum: data.checksum } : {}),
     ...(data.signature !== undefined ? { signature: data.signature } : {}),
     ...(data.recipe !== undefined ? { recipe: data.recipe } : {}),
+    ...(data.imageReferer !== undefined ? { imageReferer: data.imageReferer } : {}),
     ...(data.approvedForWeb !== undefined ? { approvedForWeb: data.approvedForWeb } : {}),
   });
 }

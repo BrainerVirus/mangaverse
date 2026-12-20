@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- providers can opt in to sending their site's Referer for cover images too (recipe root imageReferer: origin) - covers for hotlink-protected sources like MangaBox sites now load in the library instead of failing with 403
 - providers can declare that their page images need the site's own Referer header (recipe option imageReferer: origin) - hotlink-protected image CDNs like MangaBox sites now load in the reader and downloads instead of failing with 403
 - providers can now be added from a link - static registry pages open a review screen (domains, permissions, languages, publisher fingerprint) in the web app, and desktop deep links land on the same review; the link fingerprint pins the publisher key at install and a changed key is refused; community recipes now run on web over direct GET requests only, never through the gateway
 - web nightly channel: the `web-nightly` job in `.github/workflows/nightly.yml` deploys `main` HEAD to the separate Vercel project `mangaverse-web-nightly` (`https://mangaverse-web-nightly.vercel.app`) on the existing 04:17 UTC schedule or a manual `force` dispatch, using the pinned prebuilt Vercel CLI flow with a scoped `VERCEL_TOKEN`, green-CI gating and post-deploy probes; the nightly Vercel project (Production env values set) and GitHub variables are configured, the scoped `VERCEL_TOKEN` secret and first workflow runs remain owner-gated (see `docs/vercel-deploy.md`)
