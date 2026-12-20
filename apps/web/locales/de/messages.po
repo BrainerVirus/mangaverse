@@ -9481,6 +9481,16 @@ msgid "nav.toggleSidebar"
 msgstr "Seitenleiste umschalten"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse zeigt keine Werbung. Ein Werbeblocker kann Teile der Website ausblenden. Falls etwas fehlt, deaktiviere ihn nur für diese Website und lade die Seite neu."
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "Hinweis schließen"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "Zum Startbildschirm hinzufügen"

@@ -9481,6 +9481,16 @@ msgid "nav.toggleSidebar"
 msgstr "Attiva/disattiva la barra laterale"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse non mostra pubblicità. Un blocco degli annunci potrebbe nascondere parti del sito. Se manca qualcosa, disattivalo solo per questo sito e ricarica la pagina."
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "Chiudi avviso"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "Aggiungi alla schermata principale"

@@ -4,6 +4,7 @@ import { LocalDbErrorBanner, PersistenceErrorBanner } from './PersistenceErrorBa
 import { RendererImportBanner } from './RendererImportBanner.js';
 import { InstallGuidance } from './InstallGuidance.js';
 import { UpdatePrompt } from './UpdatePrompt.js';
+import { ContentFilterNotice } from './ContentFilterNotice.js';
 
 /**
  * One in-flow notice stack shared by the shell and the reader. The banners used
@@ -36,6 +37,7 @@ export function AppNotices({
       {surface === 'shell' ? (
         <>
           <UpdatePrompt />
+          <ContentFilterNotice />
           <InstallGuidance />
         </>
       ) : null}

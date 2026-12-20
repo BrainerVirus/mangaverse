@@ -9481,6 +9481,16 @@ msgid "nav.toggleSidebar"
 msgstr "Alihkan bilah samping"
 
 #. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.body"
+msgstr "MangaVerse tidak menampilkan iklan. Pemblokir iklan mungkin menyembunyikan sebagian situs. Jika ada yang hilang, nonaktifkan pemblokir hanya untuk situs ini dan muat ulang halaman."
+
+#. js-lingui-explicit-id
+#: app/components/ContentFilterNotice.tsx
+msgid "notices.contentFilter.dismiss"
+msgstr "Tutup pemberitahuan"
+
+#. js-lingui-explicit-id
 #: app/components/InstallGuidance.tsx
 msgid "notices.install.addToHome"
 msgstr "Tambah ke Layar Utama"
