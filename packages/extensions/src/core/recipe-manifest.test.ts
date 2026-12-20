@@ -49,6 +49,13 @@ describe('recipeToManifest', () => {
     expect(manifest.checksum).toBe('abc');
     expect(manifest.approvedForWeb).toBeUndefined();
     expect(manifest.recipe).toBeDefined();
+    expect(manifest.imageReferer).toBeUndefined();
+    expect('imageReferer' in manifest).toBe(false);
+  });
+
+  it('carries a recipe root imageReferer origin opt-in to the manifest', () => {
+    const manifest = recipeToManifest(recipe({ imageReferer: 'origin' }), { checksum: 'abc' });
+    expect(manifest.imageReferer).toBe('origin');
   });
 });
 

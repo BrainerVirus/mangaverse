@@ -363,6 +363,20 @@ describe('recipe schema', () => {
       'operations.search.imageReferer',
     );
   });
+
+  it('accepts a root imageReferer origin and refuses any other value or a non-https source', () => {
+    const recipe = minimalRecipe();
+    recipe['imageReferer'] = 'origin';
+    expect(validateRecipeDocument(recipe).ok).toBe(true);
+
+    const badValue = clone(recipe);
+    badValue['imageReferer'] = 'chapter';
+    expect(expectInvalid(badValue, 'imageReferer')).toBe('imageReferer');
+
+    const httpSource = clone(recipe);
+    httpSource['source'] = 'http://example.com';
+    expect(expectInvalid(httpSource, 'source')).toBe('source');
+  });
 });
 
 describe('recipe schema cloning guard', () => {

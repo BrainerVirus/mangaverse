@@ -159,6 +159,11 @@ describe('recipe v2 schema', () => {
     );
   });
 
+  it('accepts a v2 root imageReferer origin and refuses any other value', () => {
+    expect(validateRecipeDocument(v2Recipe({ imageReferer: 'origin' })).ok).toBe(true);
+    expect(expectInvalid(v2Recipe({ imageReferer: 'cdn' }), 'imageReferer')).toBe('imageReferer');
+  });
+
   it('refuses a templated host and a fragment in a v2 request', () => {
     const templated = v2Recipe();
     ((templated['operations'] as JsonObject)['search'] as JsonObject)['request'] = {

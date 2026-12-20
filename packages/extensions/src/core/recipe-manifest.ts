@@ -65,6 +65,7 @@ export function recipeToManifest(
     contentFlags: recipe.contentFlags,
     checksum: options.checksum,
     ...(options.signature !== undefined ? { signature: options.signature } : {}),
+    ...(recipe.imageReferer !== undefined ? { imageReferer: recipe.imageReferer } : {}),
     recipe: recipe as unknown as Readonly<Record<string, unknown>>,
   };
 }
