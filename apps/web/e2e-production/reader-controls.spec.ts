@@ -18,6 +18,32 @@ async function openReader(page: Page) {
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
 }
 
+/**
+ * The rendered image count a layout must hold before it counts as settled.
+ * A count that merely passes through the expected value mid-transition (for
+ * example 1 image for a moment before a paired single page renders 2 again)
+ * is not the committed layout, so require the count to hold.
+ */
+const SETTLE_HOLD_MS = 750;
+
+async function expectSettledImageCount(locator: Locator, expected: number) {
+  let stableSince: number | null = null;
+  await expect
+    .poll(
+      async () => {
+        const count = await locator.count();
+        if (count !== expected) {
+          stableSince = null;
+          return `count=${count}`;
+        }
+        stableSince ??= Date.now();
+        return Date.now() - stableSince >= SETTLE_HOLD_MS ? 'settled' : 'settling';
+      },
+      { timeout: 20_000, intervals: [50, 100, 100, 100] },
+    )
+    .toBe('settled');
+}
+
 test('Given a chapter opens, When the reader first paints, Then the controls are hidden until a tap', async ({
   page,
   quickOnboarding,
@@ -75,17 +101,17 @@ test('Given an open chapter, When changing settings, Then the layout changes and
   const doubleButton = dialog.getByRole('radio', { name: 'Double', exact: true });
   const singleButton = dialog.getByRole('radio', { name: 'Single', exact: true });
 
-  // aria-pressed flips only after the optimistic settings write lands and the
-  // reader re-renders, so the count assertions below run against the settled
-  // layout instead of a transient mid-transition frame.
+  // aria-checked flips only after the optimistic settings write lands and the
+  // reader re-renders; the stable-count assertion polls until the committed
+  // layout holds, so a transient frame can never satisfy it.
   await doubleButton.click();
   await expect(doubleButton).toHaveAttribute('aria-checked', 'true');
-  await expect(images).toHaveCount(2, { timeout: 20_000 });
+  await expectSettledImageCount(images, 2);
   await expect(page.getByText('2 / 37')).toBeVisible();
 
   await singleButton.click();
   await expect(singleButton).toHaveAttribute('aria-checked', 'true');
-  await expect(images).toHaveCount(1, { timeout: 20_000 });
+  await expectSettledImageCount(images, 1);
   // Using the settings controls must never leak into the tap zones and page.
   await expect(page.getByText('2 / 37')).toBeVisible();
 
