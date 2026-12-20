@@ -78,8 +78,7 @@ describe('prepare install manifest branches', () => {
     expect(webRecipe).toMatchObject({
       ok: true,
       value: {
-        step: 'manifestInvalid',
-        lastError: { code: 'extensions.core.policy.recipe_desktop_only' },
+        step: 'awaitingConfirmation',
       },
     });
 

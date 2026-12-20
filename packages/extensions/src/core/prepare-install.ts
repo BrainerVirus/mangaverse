@@ -9,11 +9,11 @@ import {
 } from '@app/shared';
 import { validateRecipeDocument } from '@app/extensions-sdk';
 import type { AppDrizzleDb } from '@app/db';
-import type { PlatformAdapter } from '@app/platform';
+import type { PlatformAdapter, RecipeInstallLink } from '@app/platform';
 import {
   isExtensionInstallProtocolUrl,
   isSafeExternalUrl,
-  parseMangaverseInstallExtensionProviderUrl,
+  parseMangaverseInstallLink,
 } from '@app/platform';
 
 import {
@@ -36,6 +36,11 @@ import {
   validateRecipeRuntime,
 } from './install-policy.js';
 import { recipeChecksum, recipeToManifest } from './recipe-manifest.js';
+import {
+  prepareRecipeInstallFromUrl,
+  type RecipeInstallDependencies,
+  type RecipeInstallReview,
+} from './recipe-install.js';
 import {
   parseSignedRecipeDescriptor,
   verifyDescriptorAgainstRecipe,
@@ -374,12 +379,51 @@ export async function prepareRegistryExtensionInstall(
   return ok(session);
 }
 
-export async function prepareProtocolExtensionInstall(
-  platformAdapter: PlatformAdapter,
+type ProtocolSource = {
+  readonly protocol: Pick<PlatformAdapter['protocol'], 'getPendingInstallUrl'>;
+};
+
+/** Add links use the recipe review (including update diffs), never a generic manifest fallback. */
+export function prepareProtocolExtensionInstall(
+  input: RecipeInstallLink | ProtocolSource,
+  environment: ExtensionFetchEnvironment,
+  deps: RecipeInstallDependencies,
+): Promise<AppResult<RecipeInstallReview>>;
+export function prepareProtocolExtensionInstall(
+  platformAdapter: ProtocolSource,
   environment: ExtensionFetchEnvironment,
   policy?: ExtensionInstallPolicy,
-): Promise<AppResult<ExtensionInstallSession>> {
-  const pending = await platformAdapter.protocol.getPendingInstallUrl();
+): Promise<AppResult<ExtensionInstallSession>>;
+export async function prepareProtocolExtensionInstall(
+  input: ProtocolSource | RecipeInstallLink,
+  environment: ExtensionFetchEnvironment,
+  options?: ExtensionInstallPolicy | RecipeInstallDependencies,
+): Promise<AppResult<ExtensionInstallSession | RecipeInstallReview>> {
+  if (options && 'db' in options) {
+    let link: RecipeInstallLink;
+    if ('protocol' in input) {
+      const pending = await input.protocol.getPendingInstallUrl();
+      if (!pending.ok) return pending;
+      const raw = pending.value ?? '';
+      const parsed = isExtensionInstallProtocolUrl(raw)
+        ? parseMangaverseInstallLink(raw)
+        : ok({ recipe: raw });
+      if (!parsed.ok) return parsed;
+      link = parsed.value;
+    } else {
+      link = input;
+    }
+    return prepareRecipeInstallFromUrl(link.recipe, environment, { ...options, addLink: link });
+  }
+  if (!('protocol' in input))
+    return err(
+      createAppError({
+        code: 'extensions.core.protocol.bad_url',
+        message: 'Recipe review requires a database.',
+      }),
+    );
+  const policy = options;
+  const pending = await input.protocol.getPendingInstallUrl();
   if (!pending.ok) {
     return err(pending.error);
   }
@@ -391,7 +435,7 @@ export async function prepareProtocolExtensionInstall(
 
   let resolved: string;
   if (isExtensionInstallProtocolUrl(raw)) {
-    const parsed = parseMangaverseInstallExtensionProviderUrl(raw);
+    const parsed = parseMangaverseInstallLink(raw);
     if (!parsed.ok) {
       return ok(
         transitionExtensionInstall(createExtensionInstallSession(), {
@@ -400,7 +444,15 @@ export async function prepareProtocolExtensionInstall(
         }),
       );
     }
-    resolved = parsed.value;
+    if (parsed.value.fp !== undefined) {
+      return err(
+        createAppError({
+          code: 'extensions.catalog.key_fingerprint_mismatch',
+          message: 'A pinned link requires a signed recipe review.',
+        }),
+      );
+    }
+    resolved = parsed.value.recipe;
   } else if (isSafeExternalUrl(raw)) {
     resolved = raw;
   } else {

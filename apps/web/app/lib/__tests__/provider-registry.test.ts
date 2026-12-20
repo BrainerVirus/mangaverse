@@ -270,13 +270,13 @@ describe('getBindingForMangaId / getBindingForChapterId with recipes', () => {
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
   });
 
-  it('Given a recipe on the web, Then both lookups resolve nothing: recipes are desktop-only', async () => {
+  it('Given a compatible recipe on web, Then both lookups resolve its binding', async () => {
     await registerInstalledRecipeProviders({} as never, [
-      await recipeEntry({ approvedForWeb: true }),
+      await recipeEntry({ approvedForWeb: false }),
     ]);
 
-    expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
-    expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
+    expect(getBindingForMangaId(RECIPE_MANGA_ID)?.providerId).toBe('comick-recipe');
+    expect(getBindingForChapterId(RECIPE_CHAPTER_ID)?.providerId).toBe('comick-recipe');
   });
 
   it('Given a recipe disabled after being registered, Then re-registering clears both lookups', async () => {
@@ -454,7 +454,7 @@ describe('resolveInstalledProviderFrom with recipes', () => {
     const provider = binding.createProvider();
 
     delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
-    // Recipes are desktop-only and the host checks the bridge before I/O; the
+    // The desktop host checks its surface before I/O; the
     // typed stale failure replaces the old fetch-guard rejection.
     await expect(
       provider.search(

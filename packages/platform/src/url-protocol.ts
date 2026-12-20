@@ -23,10 +23,17 @@ export function isExtensionInstallProtocolUrl(url: string): boolean {
   }
 }
 
-/**
- * Parse `mangaverse://install-extension?url=<encoded https URL>` and return the provider URL.
- */
-export function parseMangaverseInstallExtensionProviderUrl(raw: string): AppResult<string> {
+/** Full SHA-256 base64url fingerprint, or its grouped 128-bit display form. */
+export function isPublisherFingerprint(value: string): boolean {
+  return /^(?:[A-Za-z0-9_-]{43}|(?:[A-Za-z0-9_-]{4} ){5}[A-Za-z0-9_-]{2})$/.test(value);
+}
+
+export interface RecipeInstallLink {
+  readonly recipe: string;
+  readonly fp?: string;
+}
+
+export function parseMangaverseInstallLink(raw: string): AppResult<RecipeInstallLink> {
   let parsed: URL;
   try {
     parsed = new URL(raw);
@@ -39,20 +46,33 @@ export function parseMangaverseInstallExtensionProviderUrl(raw: string): AppResu
   }
 
   const encoded = parsed.searchParams.get('url');
-  if (!encoded) {
+  if (!encoded || parsed.searchParams.getAll('url').length !== 1) {
     return err(platformInvalidUrl('Missing url query parameter.'));
   }
 
   let providerUrl: string;
   try {
-    providerUrl = decodeURIComponent(encoded);
+    // URLSearchParams already decoded the URL. Keep legacy double-encoded links
+    // working without decoding escaped query delimiters inside a normal URL.
+    providerUrl = isSafeExternalUrl(encoded) ? encoded : decodeURIComponent(encoded);
   } catch {
     return err(platformInvalidUrl('Could not decode provider URL.'));
   }
 
-  if (!isSafeExternalUrl(providerUrl)) {
-    return err(platformInvalidUrl('Provider URL must use http or https.'));
+  if (!isSafeExternalUrl(providerUrl) || new URL(providerUrl).protocol !== 'https:') {
+    return err(platformInvalidUrl('Provider URL must use https.'));
   }
+  const fp = parsed.searchParams.get('fp');
+  if (
+    fp !== null &&
+    (!isPublisherFingerprint(fp) || parsed.searchParams.getAll('fp').length !== 1)
+  ) {
+    return err(platformInvalidUrl('Invalid publisher key fingerprint.'));
+  }
+  return ok({ recipe: providerUrl, ...(fp === null ? {} : { fp }) });
+}
 
-  return ok(providerUrl);
+export function parseMangaverseInstallExtensionProviderUrl(raw: string): AppResult<string> {
+  const link = parseMangaverseInstallLink(raw);
+  return link.ok ? ok(link.value.recipe) : link;
 }

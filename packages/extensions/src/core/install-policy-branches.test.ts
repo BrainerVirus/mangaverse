@@ -24,7 +24,7 @@ function makeManifest(overrides: Partial<ProviderManifest> = {}): ProviderManife
 }
 
 describe('install policy branch validation', () => {
-  it('rejects recipe ids that collide with bundled providers and refuses recipes on web', () => {
+  it('rejects bundled id collisions and permits compatible recipes on web', () => {
     const mangadex = makeManifest({
       id: toProviderId('mangadex'),
       recipe: { schemaVersion: 1 },
@@ -37,10 +37,7 @@ describe('install policy branch validation', () => {
     const web = validateManifestInstallPolicy(makeManifest({ recipe: { schemaVersion: 1 } }), {
       runtime: 'web',
     });
-    expect(web).toMatchObject({
-      ok: false,
-      error: { code: 'extensions.core.policy.recipe_desktop_only' },
-    });
+    expect(web.ok).toBe(true);
     expect(validateRecipeRuntime({ runtime: 'desktop' }).ok).toBe(true);
   });
 

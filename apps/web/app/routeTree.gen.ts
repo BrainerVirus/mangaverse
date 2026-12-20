@@ -22,6 +22,7 @@ import { Route as AdvancedMigrationRouteImport } from './routes/advanced.migrati
 import { Route as LibraryActivityRouteImport } from './routes/library_.activity'
 import { Route as LibraryUpdatesRouteImport } from './routes/library_.updates'
 import { Route as MangaIdRouteImport } from './routes/manga.$id'
+import { Route as ProvidersAddRouteImport } from './routes/providers.add'
 import { Route as ReaderChapterIdRouteImport } from './routes/reader.$chapterId'
 import { Route as SettingsReaderRouteImport } from './routes/settings.reader'
 import { Route as ThemeEditorRouteImport } from './routes/theme.editor'
@@ -170,6 +171,11 @@ const MangaIdRoute = MangaIdRouteImport.update({
   path: '/manga/$id',
   getParentRoute: () => rootRouteImport,
 } as any).lazy(() => import('./routes/manga.$id.lazy').then((d) => d.Route))
+const ProvidersAddRoute = ProvidersAddRouteImport.update({
+  id: '/providers/add',
+  path: '/providers/add',
+  getParentRoute: () => rootRouteImport,
+} as any).lazy(() => import('./routes/providers.add.lazy').then((d) => d.Route))
 const ReaderChapterIdRoute = ReaderChapterIdRouteImport.update({
   id: '/reader/$chapterId',
   path: '/reader/$chapterId',
@@ -228,6 +234,7 @@ export interface FileRoutesByFullPath {
   '/library/activity': typeof LibraryActivityRoute
   '/library/updates': typeof LibraryUpdatesRoute
   '/manga/$id': typeof MangaIdRoute
+  '/providers/add': typeof ProvidersAddRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
   '/settings/reader': typeof SettingsReaderRoute
   '/theme/editor': typeof ThemeEditorRoute
@@ -258,6 +265,7 @@ export interface FileRoutesByTo {
   '/library/activity': typeof LibraryActivityRoute
   '/library/updates': typeof LibraryUpdatesRoute
   '/manga/$id': typeof MangaIdRoute
+  '/providers/add': typeof ProvidersAddRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
   '/settings/reader': typeof SettingsReaderRoute
   '/theme/editor': typeof ThemeEditorRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/library_/activity': typeof LibraryActivityRoute
   '/library_/updates': typeof LibraryUpdatesRoute
   '/manga/$id': typeof MangaIdRoute
+  '/providers/add': typeof ProvidersAddRoute
   '/reader/$chapterId': typeof ReaderChapterIdRoute
   '/settings/reader': typeof SettingsReaderRoute
   '/theme/editor': typeof ThemeEditorRoute
@@ -321,6 +330,7 @@ export interface FileRouteTypes {
     | '/library/activity'
     | '/library/updates'
     | '/manga/$id'
+    | '/providers/add'
     | '/reader/$chapterId'
     | '/settings/reader'
     | '/theme/editor'
@@ -351,6 +361,7 @@ export interface FileRouteTypes {
     | '/library/activity'
     | '/library/updates'
     | '/manga/$id'
+    | '/providers/add'
     | '/reader/$chapterId'
     | '/settings/reader'
     | '/theme/editor'
@@ -381,6 +392,7 @@ export interface FileRouteTypes {
     | '/library_/activity'
     | '/library_/updates'
     | '/manga/$id'
+    | '/providers/add'
     | '/reader/$chapterId'
     | '/settings/reader'
     | '/theme/editor'
@@ -411,6 +423,7 @@ export interface RootRouteChildren {
   LibraryActivityRoute: typeof LibraryActivityRoute
   LibraryUpdatesRoute: typeof LibraryUpdatesRoute
   MangaIdRoute: typeof MangaIdRoute
+  ProvidersAddRoute: typeof ProvidersAddRoute
   ReaderChapterIdRoute: typeof ReaderChapterIdRoute
 }
 
@@ -570,6 +583,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MangaIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/providers/add': {
+      id: '/providers/add'
+      path: '/providers/add'
+      fullPath: '/providers/add'
+      preLoaderRoute: typeof ProvidersAddRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reader/$chapterId': {
       id: '/reader/$chapterId'
       path: '/reader/$chapterId'
@@ -693,6 +713,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryActivityRoute: LibraryActivityRoute,
   LibraryUpdatesRoute: LibraryUpdatesRoute,
   MangaIdRoute: MangaIdRoute,
+  ProvidersAddRoute: ProvidersAddRoute,
   ReaderChapterIdRoute: ReaderChapterIdRoute,
 }
 export const routeTree = rootRouteImport

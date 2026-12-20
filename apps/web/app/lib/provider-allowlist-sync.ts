@@ -125,7 +125,7 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
       if (bundled !== undefined && entry.manifest.recipe === undefined) {
         return { manifest: bundled, digest: undefined as string | undefined };
       }
-      if (!desktop) return null;
+      if (!desktop && entry.manifest.recipe === undefined) return null;
       if (!validateManifestInstallPolicy(entry.manifest, undefined, entry.manifestUrl).ok)
         return null;
       if (entry.manifest.recipe !== undefined && !(await checkInstalledRecipe(entry)).ok)
@@ -143,7 +143,7 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
     if (domains !== undefined && domains.length > 0) {
       const isBundled = manifest === getBundledProviderManifest(String(manifest.id));
       let transport: ProviderNetworkRegistration['transport'];
-      if (manifest.recipe !== undefined) {
+      if (desktop && manifest.recipe !== undefined) {
         const parsedRecipe = validateRecipeDocument(manifest.recipe);
         if (parsedRecipe.ok) transport = buildRecipeTransportPolicy(parsedRecipe.value);
       }
