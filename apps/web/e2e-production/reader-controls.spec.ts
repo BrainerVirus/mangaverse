@@ -173,6 +173,50 @@ test('Given the settings sheet, When Tab navigates, Then focus stays inside unti
   await expect(settingsButton).toBeFocused();
 });
 
+test('Given the vertical scroll mode, When the wheel scrolls, Then the strip scrolls and the page advances', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await openReader(page);
+  await showReaderControls(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(dialog).toBeVisible();
+  const stripChoice = dialog.getByRole('radio', { name: 'Strip', exact: true });
+  await stripChoice.click();
+  await expect(stripChoice).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+
+  const strip = page.getByTestId('reader-scroll-view');
+  await expect(strip).toBeVisible({ timeout: 20_000 });
+  // The continuous strip is genuinely scrollable, not a fixed-height viewport.
+  await expect
+    .poll(() => strip.evaluate((element) => element.scrollHeight - element.clientHeight), {
+      timeout: 10_000,
+    })
+    .toBeGreaterThan(0);
+
+  const surfaceBox = (await page.getByTestId('reader-surface').boundingBox())!;
+  await page.mouse.move(surfaceBox.x + surfaceBox.width / 2, surfaceBox.y + surfaceBox.height / 2);
+  await page.mouse.wheel(0, 2000);
+
+  await expect
+    .poll(() => strip.evaluate((element) => element.scrollTop), { timeout: 10_000 })
+    .toBeGreaterThan(0);
+  const indicator = page.getByText(/^\d+ \/ 37$/).first();
+  await expect
+    .poll(
+      async () => {
+        const text = (await indicator.textContent()) ?? '';
+        return Number(text.match(/^(\d+) \/ 37$/)?.[1] ?? 0);
+      },
+      { timeout: 10_000 },
+    )
+    .toBeGreaterThan(1);
+});
+
 test('Given an open chapter, When hovering and dragging the rail, Then a page preview follows and the page changes', async ({
   page,
   quickOnboarding,
