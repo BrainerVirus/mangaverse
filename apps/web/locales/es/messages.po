@@ -1328,6 +1328,56 @@ msgid "chrome.tokenInput.remove"
 msgstr "Quitar {label}"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.active"
+msgstr "Ayudante de verificación activo."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.apply"
+msgstr "Guardar URL del ayudante"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.applyFailed"
+msgstr "No se pudo aplicar el ajuste guardado del ayudante de verificación."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.description"
+msgstr "Opcional y solo para escritorio. Usa un ayudante compatible con FlareSolverr/Byparr para verificar fuentes en lugar de la ventana integrada. Solo recibe la URL de la solicitud original y nunca es obligatorio."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.disable"
+msgstr "Desactivar ayudante"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.loadFailed"
+msgstr "No se pudo leer el ajuste guardado del ayudante de verificación."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.off"
+msgstr "El ayudante de verificación está desactivado. La verificación usa la ventana integrada de escritorio."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.saving"
+msgstr "Aplicando el ajuste del ayudante…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.title"
+msgstr "Ayudante de verificación"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.urlLabel"
+msgstr "URL del ayudante"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: latest.manga.canonicalTitle
 #: app/components/shell/useLocalCommands.ts
 msgid "command.continueReading"

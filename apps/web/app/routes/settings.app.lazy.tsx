@@ -14,8 +14,10 @@ import {
 import { searchQueryKeys } from '@/features/search';
 import { SyncSettingsSection } from '@/features/sync';
 import {
+  applyDesktopClearanceHelper,
   applyDesktopDns,
   APP_SETTINGS_MUTATION_SCOPE,
+  desktopClearanceHelper,
   desktopDns,
   DNS_STATE_KEY,
   fetchAppSettings,
@@ -36,7 +38,7 @@ export const Route = createLazyFileRoute('/settings/app')({
 
 type AppSettingsEdit = {
   settings: AppSettings;
-  field: 'cache' | 'dns' | undefined;
+  field: 'cache' | 'dns' | 'clearanceHelper' | undefined;
   contentLanguagesChanged: boolean;
 };
 
@@ -77,13 +79,22 @@ function LocalizedSettingsAppRoute() {
     scope: APP_SETTINGS_MUTATION_SCOPE,
     mutationFn: async ({ settings, field }: AppSettingsEdit) => {
       const write = async () => {
-        if (field === 'dns' || desktopDns() === undefined) return saveAppSettings(db!, settings);
-        // A trial in Search or Discover can land while an ordinary App setting
-        // write waits in the coalescer. That edit must not undo the DNS choice.
-        const {
-          settings: { dnsResolver, dnsCustomUrl },
-        } = await fetchAppSettings(db!);
-        return saveAppSettings(db!, { ...settings, dnsResolver, dnsCustomUrl });
+        const dns = desktopDns();
+        const helper = desktopClearanceHelper();
+        if (dns === undefined && helper === undefined) return saveAppSettings(db!, settings);
+        // A trial in Search or Discover, or another device setting surface, can land
+        // while an ordinary App setting write waits in the coalescer. Preserve the
+        // device fields this edit does not own from the stored record.
+        const { settings: stored } = await fetchAppSettings(db!);
+        return saveAppSettings(db!, {
+          ...settings,
+          ...(field === 'dns' || dns === undefined
+            ? {}
+            : { dnsResolver: stored.dnsResolver, dnsCustomUrl: stored.dnsCustomUrl }),
+          ...(field === 'clearanceHelper' || helper === undefined
+            ? {}
+            : { clearanceHelperUrl: stored.clearanceHelperUrl }),
+        });
       };
       const result = await write().catch((cause: unknown) => {
         const error = new Error('Local settings storage failed.', { cause });
@@ -96,6 +107,7 @@ function LocalizedSettingsAppRoute() {
         throw error;
       }
       if (field === 'dns') await applyDesktopDns(settings);
+      if (field === 'clearanceHelper') await applyDesktopClearanceHelper(settings);
     },
     onSettled: (_data, _error, nextSettings) => {
       // A newer edit is already queued and owns the cache; refetching now would
@@ -112,7 +124,7 @@ function LocalizedSettingsAppRoute() {
   });
 
   const settingsWriter = useCoalescedSettingsWrite(saveMutation.mutate);
-  const handleChange = (next: AppSettings, field?: 'cache' | 'dns') => {
+  const handleChange = (next: AppSettings, field?: 'cache' | 'dns' | 'clearanceHelper') => {
     if (!validateAppSettings(next).ok) return;
     if (lastContentLanguages.current === undefined) {
       lastContentLanguages.current = data?.settings.contentLanguages;
@@ -160,6 +172,13 @@ function LocalizedSettingsAppRoute() {
       dnsEnabled={desktopDns() !== undefined}
       dnsState={dnsState}
       dnsSaving={saveMutation.isPending && saveMutation.variables.field === 'dns'}
+      clearanceHelperEnabled={desktopClearanceHelper() !== undefined}
+      clearanceHelperSaving={
+        saveMutation.isPending && saveMutation.variables.field === 'clearanceHelper'
+      }
+      clearanceHelperSaveError={
+        saveMutation.isError && saveMutation.variables?.field === 'clearanceHelper'
+      }
       syncSection={<SyncSettingsSection db={db} dbReady={dbStatus === 'ready'} />}
     />
   );

@@ -449,9 +449,19 @@ or revoke. A missing solver, solver failure/close/timeout, or second challenge r
 `network.clearance-failed` (non-retryable, provider-unavailable) with no cookies/body exposed. The window
 factory is sandboxed, context-isolated, preload-free and uses a temporary in-memory partition; the global
 navigation guard permits only a registered clearance webContents to navigate to the provider's declared
-HTTPS hosts, while popups and all other contents keep the app-only guard. Not shipped yet: optional
-helper-service integration (slice 3) and the web unavailable presentation; web still uses the slice-1
-typed request-client detection and never solves clearance.
+HTTPS hosts, while popups and all other contents keep the app-only guard.
+
+Slice 3a adds the optional desktop-only helper selection: `provider-clearance-helper` implements the same
+`ProviderClearanceSolver` seam with a single bounded POST to `<helperBase>/v1` (only `cmd`, original
+authorized URL and `maxTimeout`; content-type header only), bounded JSON response parsing, declared-domain
+cookie filtering and UA validation. `provider-clearance-settings` validates the URL through shared app
+settings (HTTPS anywhere or loopback HTTP only, no credentials/query/fragment), selects helper over the
+embedded browser solver when enabled, persists the URL in main's sealed secure-storage model
+(`provider.clearance-helper.url`), applies runtime updates over the validated `CLEARANCE_HELPER_SET` IPC
+channel and never retries through the browser after a helper failure. The renderer's device-only
+`clearanceHelperUrl` setting is applied on hydration and saved through the desktop Settings section; sync
+and backups exclude it. The helper is absent on web (no helper/solver support, detection only), and the
+web unavailable presentation (slice 3b) is not shipped yet.
 
 ## Provider Capability Model
 

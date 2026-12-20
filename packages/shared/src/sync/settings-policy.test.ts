@@ -16,6 +16,7 @@ describe('settings sync policy', () => {
     expect(appSettingSyncPolicy('imageCacheLimitBytes')).toBe('device');
     expect(appSettingSyncPolicy('lowMemoryMode')).toBe('device');
     expect(appSettingSyncPolicy('dnsResolver')).toBe('device');
+    expect(appSettingSyncPolicy('clearanceHelperUrl')).toBe('device');
   });
 
   it('keeps the legacy language array device-only so it cannot compete', () => {

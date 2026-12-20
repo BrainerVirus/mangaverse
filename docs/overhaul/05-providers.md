@@ -98,5 +98,15 @@ the gateway, and never fake clearance.
   response returns typed `network.clearance-failed` (non-retryable, provider-unavailable) without exposing
   cookies or bodies. `provider-clearance-window` opens a real sandboxed, context-isolated, preload-free
   temporary in-memory Electron window (`Verify <provider id>`) whose navigation guard allows only the
-  provider's declared HTTPS hosts; all app/popup guards stay intact. Not shipped yet (slice 3): optional
-  helper-service integration and the web unavailable UI presentation.
+  provider's declared HTTPS hosts; all app/popup guards stay intact. Slice 3a ships the optional
+  user-configured desktop helper integration: `provider-clearance-helper` POSTs one bounded
+  `request.get` to `<helperBase>/v1` (JSON body with only the original URL and `maxTimeout`, content-type
+  only), parses bounded JSON, filters cookies by the same declared-domain rule and validates the returned
+  UA; malformed/non-ok/oversize/HTTP/network/timeout failures return typed failure with no loop and no
+  helper URL/cookie/body leakage. `provider-clearance-settings` selects the helper over the embedded
+  browser solver only when a validated URL is configured, persists it in the main sealed secure-storage
+  model, applies runtime updates through the validated `CLEARANCE_HELPER_SET` IPC channel, and restores
+  the browser solver on disable; the `clearanceHelperUrl` app setting is device-only (sync/backups exclude
+  it) and edits through the desktop Settings `Clearance helper` section. Helper failure never falls back
+  to the browser in the same solve. Not shipped yet (slice 3b): the web unavailable UI presentation (web
+  has no helper/solver support and stays detection-only).

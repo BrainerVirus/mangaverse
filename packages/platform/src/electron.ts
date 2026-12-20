@@ -36,6 +36,7 @@ async function asResult<T>(fn: () => Promise<AppResult<T>>): Promise<AppResult<T
 
 export function createElectronPlatformAdapter(bridge: DesktopPlatformBridge): PlatformAdapter {
   const dns = bridge.networkDns;
+  const clearanceHelperSetConfig = bridge.clearanceHelperSetConfig;
   return {
     capabilities: () => asResult(() => bridge.getCapabilities()),
 
@@ -231,6 +232,13 @@ export function createElectronPlatformAdapter(bridge: DesktopPlatformBridge): Pl
             tryCloudflare: (target) => asResult(() => dns.tryCloudflare(target)),
             getState: () => asResult(() => dns.getState()),
             onState: (listener) => dns.onState(listener),
+          },
+        }),
+    ...(clearanceHelperSetConfig === undefined
+      ? {}
+      : {
+          clearanceHelper: {
+            setConfig: (settings) => asResult(() => clearanceHelperSetConfig(settings)),
           },
         }),
 

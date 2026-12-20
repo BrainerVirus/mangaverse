@@ -1328,6 +1328,56 @@ msgid "chrome.tokenInput.remove"
 msgstr "{label} を削除"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.active"
+msgstr "確認ヘルパーが有効です。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.apply"
+msgstr "ヘルパーURLを保存"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.applyFailed"
+msgstr "保存された確認ヘルパーの設定を適用できませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.description"
+msgstr "デスクトップ専用の任意設定です。統合ウィンドウの代わりに FlareSolverr/Byparr 互換ヘルパーでソース確認を行います。元のリクエストURLのみを受け取り、必須ではありません。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.disable"
+msgstr "ヘルパーを無効にする"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.loadFailed"
+msgstr "保存された確認ヘルパーの設定を読み取れませんでした。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.off"
+msgstr "確認ヘルパーは無効です。確認にはデスクトップの統合ウィンドウを使用します。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.saving"
+msgstr "ヘルパー設定を適用中…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.title"
+msgstr "確認ヘルパー"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.urlLabel"
+msgstr "ヘルパーURL"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: latest.manga.canonicalTitle
 #: app/components/shell/useLocalCommands.ts
 msgid "command.continueReading"

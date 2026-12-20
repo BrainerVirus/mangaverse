@@ -160,6 +160,7 @@ describe('createElectronPlatformAdapter', () => {
     };
 
     expect(createElectronPlatformAdapter(base).networkProbe).toBeUndefined();
+    expect(createElectronPlatformAdapter(base).clearanceHelper).toBeUndefined();
 
     const networkProbe = vi.fn<
       () => Promise<AppResult<{ readonly outcome: 'reachable'; readonly latencyMs: number }>>
@@ -169,6 +170,17 @@ describe('createElectronPlatformAdapter', () => {
 
     expect(result).toMatchObject({ ok: true, value: { outcome: 'reachable' } });
     expect(networkProbe).toHaveBeenCalledWith({ target: 'neutral' });
+
+    const clearanceHelperSetConfig = vi.fn<
+      (settings: { clearanceHelperUrl: string }) => Promise<AppResult<void>>
+    >(async () => ok(undefined));
+    const helperAdapter = createElectronPlatformAdapter({
+      ...base,
+      clearanceHelperSetConfig,
+    });
+    const setting = { clearanceHelperUrl: 'http://127.0.0.1:8191' };
+    await expect(helperAdapter.clearanceHelper!.setConfig(setting)).resolves.toEqual(ok(undefined));
+    expect(clearanceHelperSetConfig).toHaveBeenCalledWith(setting);
   });
 
   it('delegates grouped calls to the bridge', async () => {

@@ -1328,6 +1328,56 @@ msgid "chrome.tokenInput.remove"
 msgstr "Remove {label}"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.active"
+msgstr "Clearance helper active."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.apply"
+msgstr "Save helper URL"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.applyFailed"
+msgstr "Could not apply the saved clearance helper setting."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.description"
+msgstr "Optional desktop-only. Use a FlareSolverr/Byparr-compatible helper for source verification instead of the built-in window. It receives only the original request URL and is never required."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.disable"
+msgstr "Disable helper"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.loadFailed"
+msgstr "Could not read the saved clearance helper setting."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.off"
+msgstr "Clearance helper is off. Verification uses the built-in desktop window."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.saving"
+msgstr "Applying helper setting…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.title"
+msgstr "Clearance helper"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.urlLabel"
+msgstr "Helper URL"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: latest.manga.canonicalTitle
 #: app/components/shell/useLocalCommands.ts
 msgid "command.continueReading"

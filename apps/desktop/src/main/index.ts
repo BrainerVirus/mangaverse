@@ -47,6 +47,8 @@ import {
   createElectronClearanceSolver,
   createElectronClearanceWindowFactory,
 } from './provider-clearance-window.js';
+import { createProviderClearanceSettings } from './provider-clearance-settings.js';
+import { registerClearanceHelperIpc } from './provider-clearance-helper-ipc.js';
 import { createElectronProviderPartitions } from './provider-partitions.js';
 import { createProviderSessionStore } from './provider-session-store.js';
 import { createFixtureTransport } from './provider-network-fixture.js';
@@ -410,11 +412,17 @@ void app.whenReady().then(async () => {
     const providerPartitions = createElectronProviderPartitions((partition) =>
       session.fromPartition(partition),
     );
-    const clearanceSolver = createElectronClearanceSolver({
-      windows: createElectronClearanceWindowFactory(BrowserWindow),
-      navigation: clearanceNavigation,
+    const clearanceSettings = createProviderClearanceSettings({
+      browserSolver: createElectronClearanceSolver({
+        windows: createElectronClearanceWindowFactory(BrowserWindow),
+        navigation: clearanceNavigation,
+      }),
+      store: secureModel,
+      fetchImpl: globalThis.fetch.bind(globalThis),
     });
+    await clearanceSettings.initialize();
     registerDnsIpc({ ipcMain, isTrustedFrame, dns, allowlist });
+    registerClearanceHelperIpc({ ipcMain, isTrustedFrame, controller: clearanceSettings });
     registerProviderNetworkIpc({
       ipcMain,
       allowlist,
@@ -425,7 +433,7 @@ void app.whenReady().then(async () => {
       sessions: providerSessions,
       partitions: providerPartitions,
       userAgent: `MangaVerse/${app.getVersion()}`,
-      clearanceSolver,
+      clearanceSolver: clearanceSettings.solver(),
     });
     startDataHost(isTrustedFrame);
     bootstrap();

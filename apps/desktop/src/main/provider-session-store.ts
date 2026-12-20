@@ -247,7 +247,7 @@ function validCookiePath(value: string): boolean {
   return value.startsWith('/') && value.length <= 1024 && !headerHasControl(value);
 }
 
-function validUserAgent(value: string): boolean {
+export function isValidClearanceUserAgent(value: string): boolean {
   return (
     value.trim().length > 0 && value.length <= MAX_USER_AGENT_LENGTH && !headerHasControl(value)
   );
@@ -399,7 +399,7 @@ export function createProviderSessionStore(
       }
     }
     const userAgent =
-      typeof record.userAgent === 'string' && validUserAgent(record.userAgent)
+      typeof record.userAgent === 'string' && isValidClearanceUserAgent(record.userAgent)
         ? record.userAgent
         : undefined;
     return { cookies, tokens, userAgent };
@@ -563,7 +563,7 @@ export function createProviderSessionStore(
 
     setClearanceUserAgent(partition, userAgent) {
       return withLock(async () => {
-        if (!validUserAgent(userAgent)) return;
+        if (!isValidClearanceUserAgent(userAgent)) return;
         const state = await loadPartition(partition);
         state.userAgent = userAgent;
         await persist(partition, state);

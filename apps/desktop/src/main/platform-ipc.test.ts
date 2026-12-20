@@ -84,6 +84,8 @@ describe('registerPlatformIpc', () => {
       ...RENDERER_IMPORT_CHANNELS,
       ...WINDOW_CHROME_CHANNELS,
       ...DNS_CHANNELS,
+      // Registered by registerClearanceHelperIpc, not by the platform IPC table.
+      PLATFORM_IPC.CLEARANCE_HELPER_SET,
       // Registered by registerAutoUpdate (#215), not by the platform IPC table.
       PLATFORM_IPC.UPDATE_SET_READER_ACTIVE,
       PLATFORM_IPC.UPDATE_INSTALL,

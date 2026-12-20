@@ -2,6 +2,7 @@ import * as z from 'zod';
 
 import { PROVIDER_OPERATION_NAMES } from '@app/extensions-sdk/contract-types';
 import {
+  clearanceHelperSettingsSchema,
   dnsSettingsSchema,
   isProviderDomainPattern,
   providerClearanceRequirementSchema,
@@ -286,6 +287,7 @@ export const platformIpcRequestSchema = z.discriminatedUnion('channel', [
   request(PLATFORM_IPC.NETWORK_DNS_SET, z.tuple([dnsSettingsSchema])),
   request(PLATFORM_IPC.NETWORK_DNS_TRY_CLOUDFLARE, z.tuple([dnsLookupTarget])),
   request(PLATFORM_IPC.NETWORK_DNS_GET_STATE, z.tuple([])),
+  request(PLATFORM_IPC.CLEARANCE_HELPER_SET, z.tuple([clearanceHelperSettingsSchema])),
   request(PLATFORM_IPC.NETWORK_PROBE, z.tuple([networkProbeTarget])),
   request(PLATFORM_IPC.PAGE_STORE_PUT, z.tuple([pageStoreKey, pageBytes, z.string().max(255)])),
   request(PLATFORM_IPC.PAGE_STORE_URL, z.tuple([pageStoreKey])),

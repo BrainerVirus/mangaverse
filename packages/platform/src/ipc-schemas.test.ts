@@ -27,6 +27,10 @@ const valid: PlatformIpcRequest[] = [
     args: [{ dnsResolver: 'custom', dnsCustomUrl: 'https://resolver.example/dns-query' }],
   },
   { channel: PLATFORM_IPC.NETWORK_DNS_GET_STATE, args: [] },
+  {
+    channel: PLATFORM_IPC.CLEARANCE_HELPER_SET,
+    args: [{ clearanceHelperUrl: 'http://127.0.0.1:8191/' }],
+  },
   { channel: PLATFORM_IPC.NETWORK_PROBE, args: [{ target: 'neutral' }] },
   { channel: PLATFORM_IPC.NETWORK_PROBE, args: [{ target: 'mangadex' }] },
   {
@@ -158,6 +162,18 @@ const invalid: { channel: PlatformIpcChannel; args: unknown[] }[] = [
   { channel: PLATFORM_IPC.NETWORK_FETCH_BYTES, args: ['http://127.0.0.1/page.png'] },
   { channel: PLATFORM_IPC.NETWORK_DNS_SET, args: [{ dnsResolver: 'custom' }] },
   { channel: PLATFORM_IPC.NETWORK_DNS_GET_STATE, args: ['extra'] },
+  {
+    channel: PLATFORM_IPC.CLEARANCE_HELPER_SET,
+    args: [{ clearanceHelperUrl: 'http://helper.example:8191' }],
+  },
+  {
+    channel: PLATFORM_IPC.CLEARANCE_HELPER_SET,
+    args: [{ clearanceHelperUrl: 'https://user:secret@helper.example' }],
+  },
+  {
+    channel: PLATFORM_IPC.CLEARANCE_HELPER_SET,
+    args: [{ clearanceHelperUrl: 'https://helper.example', extra: true }],
+  },
   { channel: PLATFORM_IPC.NETWORK_PROBE, args: [{ target: 'https://evil.example/' }] },
   { channel: PLATFORM_IPC.NETWORK_PROBE, args: [{ target: 'evil.example/path' }] },
   { channel: PLATFORM_IPC.NETWORK_PROBE, args: [{ target: 'neutral', hostname: 'evil.example' }] },

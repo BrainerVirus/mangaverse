@@ -39,6 +39,7 @@ const APP_SETTING_POLICY: Readonly<Record<string, SettingSyncPolicy>> = {
   lowMemoryMode: 'device',
   dnsResolver: 'device',
   dnsCustomUrl: 'device',
+  clearanceHelperUrl: 'device',
 };
 
 /** Unmarked keys stay on the device. */

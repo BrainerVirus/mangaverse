@@ -1328,6 +1328,56 @@ msgid "chrome.tokenInput.remove"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.active"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.apply"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.applyFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.disable"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.loadFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.off"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.saving"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.urlLabel"
+msgstr ""
+
+#. js-lingui-explicit-id
 #. placeholder {0}: latest.manga.canonicalTitle
 #: app/components/shell/useLocalCommands.ts
 msgid "command.continueReading"

@@ -26,6 +26,7 @@ describe('app settings', () => {
       imageCacheLimitBytes: 524_288_000,
       dnsResolver: 'system',
       dnsCustomUrl: '',
+      clearanceHelperUrl: '',
     });
   });
 
@@ -49,7 +50,7 @@ describe('app settings', () => {
     expect(result.value.contentLanguages).toEqual({ kind: 'only', tags: ['en', 'ja'] });
   });
 
-  it('defaults appearance and DNS when loading settings saved before they existed', () => {
+  it('defaults appearance, DNS and helper URL when loading settings saved before they existed', () => {
     const legacySettings = {
       explicitContent: false,
       showProviderErrors: true,
@@ -71,6 +72,7 @@ describe('app settings', () => {
     expect(result.value.readingRecapEnabled).toBe(false);
     expect(result.value.dnsResolver).toBe('system');
     expect(result.value.dnsCustomUrl).toBe('');
+    expect(result.value.clearanceHelperUrl).toBe('');
     // The legacy array reads as the `only` selection it really meant.
     expect(result.value.contentLanguages).toEqual({ kind: 'only', tags: ['en'] });
   });
@@ -147,6 +149,47 @@ describe('app settings', () => {
     expect(validateAppSettings({ ...getDefaultAppSettings(), dnsResolver: 'other' }).ok).toBe(
       false,
     );
+  });
+
+  it.each([
+    ['', ''],
+    ['https://helper.example/base/', 'https://helper.example/base'],
+    ['http://127.0.0.1:8191/', 'http://127.0.0.1:8191'],
+    ['http://localhost:8191/helper/', 'http://localhost:8191/helper'],
+    ['http://[::1]:8191', 'http://[::1]:8191'],
+  ])('accepts and normalizes helper URL %s', (input, expected) => {
+    expect(
+      validateAppSettings({ ...getDefaultAppSettings(), clearanceHelperUrl: input }),
+    ).toMatchObject({ ok: true, value: { clearanceHelperUrl: expected } });
+  });
+
+  it.each([
+    'http://helper.example:8191',
+    'http://192.168.1.10:8191',
+    'http://localhost.evil.example:8191',
+    'https://user:secret@helper.example',
+    'https://helper.example/v1?token=secret',
+    'https://helper.example/#frag',
+    'ftp://helper.example',
+    'helper.example',
+    `https://helper.example/${'a'.repeat(2048)}`,
+  ])('rejects unsafe or malformed helper URL %s', (clearanceHelperUrl) => {
+    expect(validateAppSettings({ ...getDefaultAppSettings(), clearanceHelperUrl }).ok).toBe(false);
+  });
+
+  it('keeps the clearance helper URL device-only and out of backups', () => {
+    const enabled = {
+      ...getDefaultAppSettings(),
+      clearanceHelperUrl: 'http://127.0.0.1:8191',
+    };
+    expect(shareableAppSettings(enabled)).not.toHaveProperty('clearanceHelperUrl');
+    expect(refusedBackupAppSettingKeys(enabled)).toEqual(
+      expect.arrayContaining(['clearanceHelperUrl']),
+    );
+    const restored = validateBackupAppSettings(enabled);
+    expect(restored.ok).toBe(true);
+    if (!restored.ok) throw new Error('expected backup settings to remain valid');
+    expect(restored.value).not.toHaveProperty('clearanceHelperUrl');
   });
 
   it.each([

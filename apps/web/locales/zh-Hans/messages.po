@@ -1328,6 +1328,56 @@ msgid "chrome.tokenInput.remove"
 msgstr "移除 {label}"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.active"
+msgstr "验证助手已启用。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.apply"
+msgstr "保存助手 URL"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.applyFailed"
+msgstr "无法应用已保存的验证助手设置。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.description"
+msgstr "可选，仅限桌面端。使用兼容 FlareSolverr/Byparr 的助手代替内置窗口进行来源验证。它只接收原始请求 URL，绝非必需。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.disable"
+msgstr "禁用助手"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.loadFailed"
+msgstr "无法读取已保存的验证助手设置。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.off"
+msgstr "验证助手已关闭。验证使用内置桌面窗口。"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.saving"
+msgstr "正在应用助手设置…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.title"
+msgstr "验证助手"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.urlLabel"
+msgstr "助手 URL"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: latest.manga.canonicalTitle
 #: app/components/shell/useLocalCommands.ts
 msgid "command.continueReading"

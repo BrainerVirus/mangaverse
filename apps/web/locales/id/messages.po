@@ -1328,6 +1328,56 @@ msgid "chrome.tokenInput.remove"
 msgstr "Hapus {label}"
 
 #. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.active"
+msgstr "Pembantu verifikasi aktif."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.apply"
+msgstr "Simpan URL pembantu"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.applyFailed"
+msgstr "Tidak dapat menerapkan pengaturan pembantu verifikasi yang tersimpan."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.description"
+msgstr "Opsional khusus desktop. Gunakan pembantu yang kompatibel dengan FlareSolverr/Byparr untuk verifikasi sumber alih-alih jendela bawaan. Hanya menerima URL permintaan asli dan tidak pernah wajib."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.disable"
+msgstr "Nonaktifkan pembantu"
+
+#. js-lingui-explicit-id
+#: app/features/settings/desktop-clearance-helper.ts
+msgid "clearanceHelper.loadFailed"
+msgstr "Tidak dapat membaca pengaturan pembantu verifikasi yang tersimpan."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.off"
+msgstr "Pembantu verifikasi nonaktif. Verifikasi menggunakan jendela desktop bawaan."
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.saving"
+msgstr "Menerapkan pengaturan pembantu…"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.title"
+msgstr "Pembantu verifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/settings/components/ClearanceHelperSection.tsx
+msgid "clearanceHelper.urlLabel"
+msgstr "URL pembantu"
+
+#. js-lingui-explicit-id
 #. placeholder {0}: latest.manga.canonicalTitle
 #: app/components/shell/useLocalCommands.ts
 msgid "command.continueReading"

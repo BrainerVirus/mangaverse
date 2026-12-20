@@ -25,6 +25,55 @@ const imageCacheLimitBytesMessage =
   'imageCacheLimitBytes must be a number within the allowed cache size range.';
 
 const dnsUrlMessage = 'Enter a valid HTTPS DNS-over-HTTPS URL without credentials or a fragment.';
+export const CLEARANCE_HELPER_URL_MESSAGE =
+  'Enter an https helper URL, or a loopback http URL (127.0.0.1, localhost or ::1), without credentials, query or fragment.';
+const CLEARANCE_HELPER_LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1']);
+const CLEARANCE_HELPER_MAX_URL_LENGTH = 2048;
+
+/**
+ * Optional desktop clearance helper base URL: '' disables it (the embedded browser
+ * window remains the default). HTTPS is allowed anywhere; plain HTTP is allowed
+ * only for loopback personal helper services. Credentials, query and fragment are
+ * refused so the URL cannot carry secrets.
+ */
+export function isValidClearanceHelperUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed === '') return true;
+  if (trimmed.length > CLEARANCE_HELPER_MAX_URL_LENGTH || /[\s\\{}#?]/.test(trimmed)) {
+    return false;
+  }
+  const url = URL.parse(trimmed);
+  if (url === null) return false;
+  if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
+    return false;
+  }
+  if (url.protocol === 'https:') return url.hostname.length > 0;
+  if (url.protocol !== 'http:') return false;
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  return CLEARANCE_HELPER_LOOPBACK_HOSTS.has(host);
+}
+
+export function normalizeClearanceHelperUrl(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === '' || !isValidClearanceHelperUrl(trimmed)) return '';
+  const url = URL.parse(trimmed);
+  return url === null ? '' : url.toString().replace(/\/+$/, '');
+}
+
+const clearanceHelperUrlSchema = z
+  .string({ error: CLEARANCE_HELPER_URL_MESSAGE })
+  .trim()
+  .max(CLEARANCE_HELPER_MAX_URL_LENGTH, { error: CLEARANCE_HELPER_URL_MESSAGE })
+  .refine(isValidClearanceHelperUrl, { error: CLEARANCE_HELPER_URL_MESSAGE })
+  .transform(normalizeClearanceHelperUrl)
+  .default('');
+
+export const clearanceHelperSettingsSchema = z.strictObject({
+  clearanceHelperUrl: clearanceHelperUrlSchema,
+});
+
+export type ClearanceHelperSettings = z.output<typeof clearanceHelperSettingsSchema>;
+
 const dnsResolverSchema = z.enum(['system', 'cloudflare', 'google', 'quad9', 'custom'], {
   error: 'Choose a supported DNS resolver.',
 });
@@ -99,6 +148,7 @@ const appSettingsSchema = z
         { error: localeMessage },
       ),
       ...dnsSettingsFields,
+      clearanceHelperUrl: clearanceHelperUrlSchema,
     },
     { error: 'App settings must be an object.' },
   )
@@ -231,6 +281,7 @@ export function getDefaultAppSettings(): AppSettings {
     imageCacheLimitBytes: DEFAULT_IMAGE_CACHE_LIMIT_BYTES,
     dnsResolver: 'system',
     dnsCustomUrl: '',
+    clearanceHelperUrl: '',
   };
 }
 

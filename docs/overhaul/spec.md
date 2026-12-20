@@ -104,8 +104,15 @@ runs a sandboxed temporary Electron browser window once for the original authori
 allowed-domain clearance cookies and the captured browser user agent in the main sealed session partition,
 retries once with a fresh bounded deadline, replays them on later requests, clears them on digest rotation
 or revoke, and returns typed `network.clearance-failed` on missing solver, failure, close/cancel, timeout
-or a second challenge (never on 429). Not shipped yet: optional helper-service integration (slice 3) and
-the web unavailable UI presentation; the web request client already returns typed clearance_required.
+or a second challenge (never on 429). Slice 3a adds the optional user-configured desktop helper:
+`provider-clearance-helper` implements the same solver seam with one bounded POST to `<helperBase>/v1`
+(`{cmd:'request.get',url,maxTimeout}`, no other headers/credentials), validates the bounded response,
+filters cookies to declared provider domains and validates the returned UA; the URL setting is device-local
+(never synced or backed up), accepts HTTPS anywhere or loopback HTTP (`127.0.0.1`, `localhost`, `::1`)
+only, is exposed through a validated desktop IPC channel and a Settings section, persisted in the main
+sealed secure-storage model, and selects helper-over-browser at runtime; helper failure never falls back
+within the same solve and disabling restores the embedded browser solver. Not shipped yet: the web
+unavailable UI presentation (web stays detection-only, never solves and has no helper).
 
 ## Limits the product must state plainly
 

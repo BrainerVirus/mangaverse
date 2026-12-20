@@ -34,6 +34,7 @@ import type { PlatformDnsState } from '@app/platform';
 import { ContentLanguagesPicker } from '@/components/ContentLanguagesPicker';
 import { contentSelectionToDraft, type ContentLanguagesDraft } from '@/lib/content-languages.js';
 import { DnsSettingsSection } from './DnsSettingsSection.js';
+import { ClearanceHelperSection } from './ClearanceHelperSection.js';
 
 export interface AppSettingsPageProps {
   readonly settings: AppSettings | undefined;
@@ -45,8 +46,11 @@ export interface AppSettingsPageProps {
   readonly saveState?: SaveState;
   readonly onRetrySave?: () => void;
   readonly dnsSaveError?: boolean;
+  readonly clearanceHelperEnabled?: boolean;
+  readonly clearanceHelperSaving?: boolean;
+  readonly clearanceHelperSaveError?: boolean;
   readonly cacheUsageBytes?: number;
-  onChange: (next: AppSettings, field?: 'cache' | 'dns') => void;
+  onChange: (next: AppSettings, field?: 'cache' | 'dns' | 'clearanceHelper') => void;
   /** Pointer-up or blur: commit a coalesced edit without waiting for the quiet window. */
   onInteractionEnd?: () => void;
   cacheSaveError?: boolean;
@@ -100,6 +104,43 @@ function ToggleSaveStatus({
     <SaveStatus
       state={saveState}
       {...(saveState === 'error' && onRetry !== undefined ? { onRetry } : {})}
+    />
+  );
+}
+
+function ClearanceHelperSettings({
+  settings,
+  enabled,
+  saving,
+  saveError,
+  onChange,
+  onInteractionEnd,
+}: {
+  settings: AppSettings;
+  enabled: boolean;
+  saving: boolean;
+  saveError: boolean;
+  onChange: (next: AppSettings, field?: 'clearanceHelper') => void;
+  onInteractionEnd?: (() => void) | undefined;
+}) {
+  if (!enabled) return null;
+  return (
+    <ClearanceHelperSection
+      key={settings.clearanceHelperUrl}
+      saved={{ clearanceHelperUrl: settings.clearanceHelperUrl }}
+      saving={saving}
+      saveError={saveError}
+      onRetryApply={() => {
+        onChange(
+          { ...settings, clearanceHelperUrl: settings.clearanceHelperUrl },
+          'clearanceHelper',
+        );
+        onInteractionEnd?.();
+      }}
+      onApply={(next) => {
+        onChange({ ...settings, ...next }, 'clearanceHelper');
+        onInteractionEnd?.();
+      }}
     />
   );
 }
@@ -252,6 +293,9 @@ function LocalizedAppSettingsPage({
   dnsState,
   dnsSaving = false,
   dnsSaveError = false,
+  clearanceHelperEnabled = false,
+  clearanceHelperSaving = false,
+  clearanceHelperSaveError = false,
   syncSection,
   onRetryLoad,
   onRetryCacheSave,
@@ -478,6 +522,15 @@ function LocalizedAppSettingsPage({
             }}
           />
         ) : null}
+
+        <ClearanceHelperSettings
+          settings={settings}
+          enabled={clearanceHelperEnabled}
+          saving={clearanceHelperSaving}
+          saveError={clearanceHelperSaveError}
+          onChange={onChange}
+          onInteractionEnd={onInteractionEnd}
+        />
 
         <SettingsSection title={t({ id: 'settings.localization', message: `Localization` })}>
           <DividedList>

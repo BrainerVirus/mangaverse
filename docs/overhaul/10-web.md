@@ -67,20 +67,20 @@ deployment approval flow are in [docs/vercel-deploy.md](../vercel-deploy.md). Th
 
 ## What happens when something fails
 
-| What fails                          | What still works                                            | What the user sees                                                     |
-| ----------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------- |
-| No internet                         | Library, progress, downloads, cached pages                  | Quiet offline indicator                                                |
-| Daily budget reached                | Everything on the device                                    | Online reading resumes at midnight UTC                                 |
-| Gateway or Cloudflare down          | Everything on the device, and Electron                      | "Can't reach the service" with retry                                   |
-| Cloudflare account suspended        | Installed apps and local data; Electron                     | Redeploy to another host; the gateway stays portable                   |
-| Vercel project paused or down       | Installed apps, local data and Electron                     | Redeploy the same artifact to Cloudflare Pages                         |
-| Supabase paused or down             | Existing sessions until expiry, local content               | New logins wait; local use is never blocked                            |
-| Provider down                       | Other providers, older cached data                          | "Showing saved info" with retry                                        |
-| Provider requires browser clearance | Other providers, cached data and Electron; web stays honest | Typed unavailable on web; desktop browser solver shipped (helper next) |
-| Provider rate limits the gateway    | Queued requests, cached data                                | "Busy, trying again shortly"                                           |
-| Provider blocks the gateway         | Other providers, and that provider on Electron              | "Not available on web"                                                 |
-| Rate limiter unavailable            | Cached data                                                 | New fetches stop rather than risk a ban                                |
-| Takedown request                    | Other providers                                             | Recipe disabled at once by a KV kill switch                            |
+| What fails                          | What still works                                            | What the user sees                                                   |
+| ----------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| No internet                         | Library, progress, downloads, cached pages                  | Quiet offline indicator                                              |
+| Daily budget reached                | Everything on the device                                    | Online reading resumes at midnight UTC                               |
+| Gateway or Cloudflare down          | Everything on the device, and Electron                      | "Can't reach the service" with retry                                 |
+| Cloudflare account suspended        | Installed apps and local data; Electron                     | Redeploy to another host; the gateway stays portable                 |
+| Vercel project paused or down       | Installed apps, local data and Electron                     | Redeploy the same artifact to Cloudflare Pages                       |
+| Supabase paused or down             | Existing sessions until expiry, local content               | New logins wait; local use is never blocked                          |
+| Provider down                       | Other providers, older cached data                          | "Showing saved info" with retry                                      |
+| Provider requires browser clearance | Other providers, cached data and Electron; web stays honest | Typed unavailable on web; desktop solver and optional helper shipped |
+| Provider rate limits the gateway    | Queued requests, cached data                                | "Busy, trying again shortly"                                         |
+| Provider blocks the gateway         | Other providers, and that provider on Electron              | "Not available on web"                                               |
+| Rate limiter unavailable            | Cached data                                                 | New fetches stop rather than risk a ban                              |
+| Takedown request                    | Other providers                                             | Recipe disabled at once by a KV kill switch                          |
 
 ## Limits to state plainly
 
@@ -94,10 +94,12 @@ deployment approval flow are in [docs/vercel-deploy.md](../vercel-deploy.md). Th
 - The gateway fetches and transmits pages itself from its shared IP, never the user's own IP, which is the
   highest legal exposure in this product. Keep it private, and get legal advice before any public use.
 - Current slice status: provider clearance declaration and typed detection
-  (`extensions.sdk.request.clearance_required`) are shipped for code and recipe providers, and the desktop
-  embedded-browser clearance solver plus sealed cookie/UA storage and single retry backend is shipped.
-  Optional helper-service integration (slice 3) and the web unavailable UI presentation remain next, not
-  shipped yet.
+  (`extensions.sdk.request.clearance_required`) are shipped for code and recipe providers, the desktop
+  embedded-browser clearance solver plus sealed cookie/UA storage and single retry backend is shipped, and
+  the optional desktop-only user-configured helper (FlareSolverr/Byparr-compatible API, validated loopback
+  HTTP or HTTPS URL, Settings UI, device-local app setting, sealed main persistence, runtime IPC switch)
+  is shipped. Web has no helper or solver support and never fakes clearance; the web unavailable UI
+  presentation (slice 3b) remains next, not shipped yet.
 
 ## Behavior
 

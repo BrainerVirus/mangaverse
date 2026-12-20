@@ -1,5 +1,6 @@
 import type {
   AppResult,
+  ClearanceHelperSettings,
   ConnectionProbeResult,
   DnsResolver,
   DnsSettings,
@@ -56,6 +57,11 @@ export interface PlatformDns {
   tryCloudflare(target: PlatformDnsTarget): Promise<AppResult<boolean>>;
   getState(): Promise<AppResult<PlatformDnsState>>;
   onState(listener: (state: PlatformDnsState) => void): () => void;
+}
+
+/** Desktop-only optional clearance helper URL configuration for main's solver selection. */
+export interface PlatformClearanceHelper {
+  setConfig(settings: ClearanceHelperSettings): Promise<AppResult<void>>;
 }
 
 /**
@@ -415,6 +421,8 @@ export interface PlatformAdapter {
   };
   /** The browser controls its own DNS; only Electron exposes this capability. */
   readonly dns?: PlatformDns;
+  /** Optional desktop-only clearance helper configuration; absent on web and old preloads. */
+  readonly clearanceHelper?: PlatformClearanceHelper;
   /**
    * A short, side-effect-free reachability check for the provider failure states.
    * Desktop probes through the main-process transport and its allowlist; web is a
@@ -521,6 +529,8 @@ export interface DesktopPlatformBridge {
     input: PlatformNetworkProbeInput,
   ) => Promise<AppResult<PlatformNetworkProbeResult>>;
   readonly networkDns?: PlatformDns;
+  /** Optional desktop-only clearance helper configuration; absent on old preloads. */
+  clearanceHelperSetConfig?: (settings: ClearanceHelperSettings) => Promise<AppResult<void>>;
   providerNetworkReplace: (
     providers: readonly ProviderNetworkRegistration[],
     revision: number,

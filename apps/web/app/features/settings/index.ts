@@ -12,6 +12,11 @@ export {
   loadDesktopDns,
   watchDesktopDns,
 } from './desktop-dns.js';
+export {
+  applyDesktopClearanceHelper,
+  desktopClearanceHelper,
+  loadDesktopClearanceHelper,
+} from './desktop-clearance-helper.js';
 export { READER_SETTINGS_MUTATION_SCOPE, writeReaderSettings } from './change-reader-settings.js';
 export { settingsQueryKeys } from './query-keys.js';
 export { SETTINGS_NAV_SECTIONS, localizeSettingsNav } from './nav-sections.js';

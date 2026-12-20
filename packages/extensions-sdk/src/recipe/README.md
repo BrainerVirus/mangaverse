@@ -133,8 +133,9 @@ embedded browser or an optional user-configured desktop helper compatible with
 common clearance-solver HTTP APIs (no helper is a required backend), while web
 reports honest typed unavailable and never fakes clearance. The declaration maps
 onto the generated manifest (`recipeToManifest`); the desktop main-process
-browser-window solver and sealed cookie/UA replay are shipped in slice 2, while
-optional helper-service integration is slice 3.
+browser-window solver and sealed cookie/UA replay are shipped in slice 2, and
+the optional desktop-only helper solver (FlareSolverr/Byparr-compatible HTTP API,
+configured in Desktop Settings, never on web) ships in slice 3a.
 
 ## V2 operations (S9)
 

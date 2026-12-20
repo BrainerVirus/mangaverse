@@ -11,9 +11,11 @@ import type { SaveState } from '@app/design-system';
 export function toggleSaveState(input: {
   readonly isError: boolean;
   readonly isSuccess: boolean;
-  readonly field: 'cache' | 'dns' | undefined;
+  readonly field: 'cache' | 'dns' | 'clearanceHelper' | undefined;
 }): SaveState {
-  if (input.field === 'cache' || input.field === 'dns') return 'idle';
+  if (input.field === 'cache' || input.field === 'dns' || input.field === 'clearanceHelper') {
+    return 'idle';
+  }
   if (input.isError) return 'error';
   return input.isSuccess ? 'saved' : 'idle';
 }

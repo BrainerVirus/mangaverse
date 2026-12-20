@@ -10,7 +10,7 @@ import {
 import { msg } from '@lingui/core/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import type { AppDrizzleDb } from '@app/db';
-import { loadDesktopDns, watchDesktopDns } from '@/features/settings';
+import { loadDesktopClearanceHelper, loadDesktopDns, watchDesktopDns } from '@/features/settings';
 import { i18n } from '@/i18n/runtime';
 import { failureMessage } from '../lib/app-feedback.js';
 import { syncProviderNetworkAllowlistReported } from '../lib/provider-allowlist-sync.js';
@@ -119,6 +119,8 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
       .then(async (handle) => {
         if (cancelled) return;
         await loadDesktopDns(handle);
+        if (cancelled) return;
+        await loadDesktopClearanceHelper(handle);
         if (cancelled) return;
         try {
           const [{ installFirstPartyProviders }, { refreshRecipeProviderBindings }] =

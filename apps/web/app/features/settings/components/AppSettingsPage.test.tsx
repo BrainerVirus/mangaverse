@@ -144,6 +144,32 @@ describe('AppSettingsPage provider errors', () => {
   });
 });
 
+describe('AppSettingsPage clearance helper', () => {
+  it('renders the desktop-only helper section only when the platform exposes it', () => {
+    const base = getDefaultAppSettings();
+    const view = render(
+      <AppSettingsPage
+        settings={base}
+        isLoading={false}
+        isError={false}
+        onChange={vi.fn<(next: AppSettings) => void>()}
+      />,
+    );
+    expect(screen.queryByText('Clearance helper')).toBeNull();
+    view.rerender(
+      <AppSettingsPage
+        settings={base}
+        isLoading={false}
+        isError={false}
+        clearanceHelperEnabled
+        onChange={vi.fn<(next: AppSettings) => void>()}
+      />,
+    );
+    expect(screen.getByText('Clearance helper')).toBeVisible();
+    expect(screen.getByLabelText('Helper URL')).toBeInTheDocument();
+  });
+});
+
 describe('AppSettingsPage low-memory mode', () => {
   it('Given app settings, When rendered, Then low-memory mode lives only on the reader settings page', () => {
     renderPage();

@@ -117,8 +117,8 @@ Two English-only sources are controls, not five-source entries: MangaPill (HTML,
   slice 1 and the embedded-browser solver plus sealed cookie/UA retry backend is shipped in slice 2, while
   web stays honestly unavailable if challenged (its unavailable UI wiring is next).
 - **Next.** Owner/legal: gateway clearance. Content: S9 fixture from the local feed and at-home payloads.
-  Runtime: S15 parity baseline; optional desktop helper-service integration (slice 3) and web unavailable
-  presentation.
+  Runtime: S15 parity baseline; optional desktop helper integration is shipped (slice 3a); web unavailable
+  presentation (slice 3b) remains next.
 
 ### 2. Pepper&Carrot
 

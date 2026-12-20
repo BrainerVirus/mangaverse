@@ -18,7 +18,7 @@ import { libraryQueryKeys } from '@/features/library';
 import { migrationQueryKeys } from '@/features/migration/index.js';
 import { readerQueryKeys } from '@app/reader/core';
 import { discoverQueryKeys, searchQueryKeys } from '@/features/search';
-import { loadDesktopDns, settingsQueryKeys } from '@/features/settings';
+import { loadDesktopClearanceHelper, loadDesktopDns, settingsQueryKeys } from '@/features/settings';
 import { themeQueryKeys } from '@/features/theme';
 
 import { failureMessage } from '../lib/app-feedback.js';
@@ -92,6 +92,7 @@ function BackupRoute() {
         throw new Error(result.error.message);
       }
       await loadDesktopDns(db!);
+      await loadDesktopClearanceHelper(db!);
       return result.value;
     },
     onSuccess: () => {

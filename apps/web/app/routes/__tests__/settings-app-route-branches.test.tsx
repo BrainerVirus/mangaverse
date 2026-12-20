@@ -20,7 +20,9 @@ const mocks = vi.hoisted(() => ({
   fetchAppSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   saveAppSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   applyDesktopDns: vi.fn<(...args: never[]) => Promise<void>>(),
+  applyDesktopClearanceHelper: vi.fn<(...args: never[]) => Promise<void>>(),
   desktopDnsResult: undefined as unknown,
+  desktopClearanceHelperResult: undefined as unknown,
   toggleSaveState: vi.fn<(...args: any[]) => any>(),
   schedule: vi.fn<(entry: unknown, merge?: unknown) => void>(),
   flush: vi.fn<(...args: any[]) => any>(),
@@ -69,7 +71,10 @@ vi.mock('@/features/settings', async (importOriginal) => {
   return {
     ...actual,
     applyDesktopDns: (...args: unknown[]) => mocks.applyDesktopDns(...(args as never[])),
+    applyDesktopClearanceHelper: (...args: unknown[]) =>
+      mocks.applyDesktopClearanceHelper(...(args as never[])),
     desktopDns: () => mocks.desktopDnsResult,
+    desktopClearanceHelper: () => mocks.desktopClearanceHelperResult,
     fetchAppSettings: (...args: unknown[]) => mocks.fetchAppSettings(...(args as never[])),
     saveAppSettings: (...args: unknown[]) => mocks.saveAppSettings(...(args as never[])),
     toggleSaveState: (...args: unknown[]) => mocks.toggleSaveState(...(args as never[])),
@@ -143,7 +148,9 @@ beforeEach(() => {
   mocks.fetchAppSettings.mockResolvedValue({ settings: getDefaultAppSettings() });
   mocks.saveAppSettings.mockResolvedValue(ok(undefined));
   mocks.applyDesktopDns.mockResolvedValue(undefined);
+  mocks.applyDesktopClearanceHelper.mockResolvedValue(undefined);
   mocks.desktopDnsResult = undefined;
+  mocks.desktopClearanceHelperResult = undefined;
   mocks.toggleSaveState.mockImplementation((input: { isError: boolean }) =>
     input.isError ? 'error' : 'idle',
   );
@@ -312,6 +319,50 @@ describe('/settings/app route branches', () => {
     });
     await waitFor(() => expect(mocks.captured?.dnsSaveError).toBe(true));
     expect(mocks.captured?.cacheSaveError).toBe(false);
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('wires the desktop clearance helper setting through save, apply, concurrent-edit preservation and failure feedback', async () => {
+    mocks.desktopDnsResult = { state: 'trial' };
+    mocks.desktopClearanceHelperResult = { state: 'configured' };
+    const { invalidate } = renderRoute();
+    await waitFor(() => expect(mocks.captured?.settings).toEqual(getDefaultAppSettings()));
+    expect(mocks.captured?.clearanceHelperEnabled).toBe(true);
+    expect(mocks.captured?.clearanceHelperSaveError).toBe(false);
+    const base = getDefaultAppSettings();
+    const onChange = mocks.captured!.onChange as (settings: AppSettings, field?: string) => void;
+
+    mocks.fetchAppSettings.mockResolvedValue({
+      settings: { ...base, dnsResolver: 'quad9' },
+    });
+    const next = { ...base, clearanceHelperUrl: 'http://127.0.0.1:8191' };
+    onChange(next, 'clearanceHelper');
+    await act(async () => {
+      mocks.writes.at(-1)!.write(mocks.writes.at(-1)!.entry);
+    });
+    await waitFor(() => expect(mocks.applyDesktopClearanceHelper).toHaveBeenCalledWith(next));
+    expect(mocks.saveAppSettings).toHaveBeenCalledWith(mocks.db, {
+      ...next,
+      dnsResolver: 'quad9',
+      dnsCustomUrl: '',
+    });
+
+    mocks.saveAppSettings.mockClear();
+    mocks.fetchAppSettings.mockResolvedValue({
+      settings: { ...base, dnsResolver: 'quad9', clearanceHelperUrl: 'https://helper.example' },
+    });
+    onChange({ ...base, showProviderErrors: false });
+    await act(async () => {
+      mocks.writes.at(-1)!.write(mocks.writes.at(-1)!.entry);
+    });
+    await waitFor(() => expect(mocks.saveAppSettings).toHaveBeenCalled());
+    expect(mocks.saveAppSettings).toHaveBeenCalledWith(mocks.db, {
+      ...base,
+      showProviderErrors: false,
+      dnsResolver: 'quad9',
+      dnsCustomUrl: '',
+      clearanceHelperUrl: 'https://helper.example',
+    });
     expect(invalidate).toHaveBeenCalled();
   });
 
