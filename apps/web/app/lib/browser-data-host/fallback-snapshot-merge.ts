@@ -1,5 +1,10 @@
-import type { PersistedBytesStore, PersistedSnapshot } from '@app/db/browser';
-import { scrubLegacyAuth } from '@app/db/browser';
+import {
+  scrubLegacyAuth,
+  upgradeStoredDatabase,
+  type PersistedBytesStore,
+  type PersistedSnapshot,
+  type PersistentDatabaseMigrations,
+} from '@app/db/browser';
 import type { Database, SqlJsStatic, SqlValue } from 'sql.js';
 
 /**
@@ -32,6 +37,7 @@ const MERGE_ATTEMPTS = 3;
 export function createMergingSnapshotStore(
   inner: PersistedBytesStore,
   sqlModule: SqlJsStatic,
+  migrations?: PersistentDatabaseMigrations,
 ): MergingSnapshotStore {
   let lineage: Lineage = { bytes: null, storeVersion: 0, exact: true };
   let view = 0;
@@ -84,7 +90,13 @@ export function createMergingSnapshotStore(
             if (committed === null) continue;
             return accept({ bytes, storeVersion: committed.version, exact: true }, bytes);
           }
-          const merged = await mergeSnapshots(sqlModule, lineage.bytes, bytes, latest.bytes);
+          const merged = await mergeSnapshots(
+            sqlModule,
+            lineage.bytes,
+            bytes,
+            latest.bytes,
+            migrations,
+          );
           // Not mergeable (schema drift, a broken reference): the session's own reload path runs.
           if (merged === null) return null;
           const committed = await inner.write(merged, latest.version);
@@ -112,6 +124,7 @@ export function mergeSnapshots(
   baseBytes: Uint8Array | null,
   localBytes: Uint8Array,
   remoteBytes: Uint8Array,
+  migrations?: PersistentDatabaseMigrations,
 ): Promise<Uint8Array | null> {
   const opened: Database[] = [];
   const open = (bytes: Uint8Array): Database => {
@@ -121,7 +134,12 @@ export function mergeSnapshots(
   };
   return Promise.resolve()
     .then(() =>
-      mergeInto(baseBytes === null ? null : open(baseBytes), open(localBytes), open(remoteBytes)),
+      mergeInto(
+        baseBytes === null ? null : open(baseBytes),
+        open(localBytes),
+        open(remoteBytes),
+        migrations,
+      ),
     )
     .catch(() => null)
     .finally(() => {
@@ -129,10 +147,24 @@ export function mergeSnapshots(
     });
 }
 
-function mergeInto(base: Database | null, local: Database, remote: Database): Uint8Array | null {
+function mergeInto(
+  base: Database | null,
+  local: Database,
+  remote: Database,
+  migrations?: PersistentDatabaseMigrations,
+): Uint8Array | null {
   const localSchema = schemaOf(local);
-  if (localSchema !== schemaOf(remote)) return null;
-  if (base !== null && schemaOf(base) !== localSchema) return null;
+  const remoteSchema = schemaOf(remote);
+  if (localSchema !== remoteSchema) return null;
+  if (base !== null && schemaOf(base) !== localSchema) {
+    if (migrations === undefined) return null;
+    // The lineage base is the pre-upgrade snapshot this tab read before its
+    // working copy ran bundled migrations. Upgrade the temporary base handle in
+    // memory so the row-level three-way merge compares one schema. The stored
+    // base bytes and the session lineage are not mutated through this handle.
+    upgradeStoredDatabase(base, migrations);
+    if (schemaOf(base) !== localSchema) return null;
+  }
 
   remote.run('PRAGMA foreign_keys = OFF');
   remote.run('BEGIN');

@@ -78,7 +78,11 @@ export function getLocalDbSession(): Promise<PersistentDatabase> {
         ]);
 
         // Another tab's newer snapshot is merged with this tab's rows instead of replacing them.
-        const store = createMergingSnapshotStore(createIndexedDbPersistedBytesStore(), SQL);
+        const store = createMergingSnapshotStore(
+          createIndexedDbPersistedBytesStore(),
+          SQL,
+          migrations,
+        );
         configureSyncService(readSyncConfig());
         fallbackStore = store;
         return openPersistentDatabase({

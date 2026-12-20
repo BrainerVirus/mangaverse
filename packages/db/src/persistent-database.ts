@@ -111,7 +111,10 @@ function ensureKnownWebSchemaRepairs(raw: Database): void {
   }
 }
 
-function upgradeStoredDatabase(raw: Database, migrations: PersistentDatabaseMigrations): void {
+export function upgradeStoredDatabase(
+  raw: Database,
+  migrations: PersistentDatabaseMigrations,
+): void {
   migrateDatabaseFromBundled(raw, migrations.journal, migrations.files);
   ensureKnownWebSchemaRepairs(raw);
 }

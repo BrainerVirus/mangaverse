@@ -104,6 +104,7 @@ export {
 } from './data-host-protocol.js';
 export {
   openPersistentDatabase,
+  upgradeStoredDatabase,
   scrubLegacyAuth,
   cleanBrowserSnapshot,
   type FlushResult,

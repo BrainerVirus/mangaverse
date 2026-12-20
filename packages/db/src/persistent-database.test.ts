@@ -125,10 +125,15 @@ describe('persistent database', () => {
     session.close();
   });
 
-  it('Given chapter_pages is missing image_referer, When a stored session opens and reopens, Then the repair is idempotent', async () => {
+  it('Given chapter_pages is missing image_referer after 0019 was recorded, When repaired and flushed, Then durable bytes and reopen stay fixed', async () => {
     const SQL = await initSqlJs();
     const damaged = new SQL.Database();
     damaged.run('CREATE TABLE chapter_pages (id TEXT PRIMARY KEY)');
+    damaged.run(`
+      CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric);
+      INSERT INTO __drizzle_migrations (hash, created_at)
+      VALUES ('81dbac00b8925093185b7ae2b81d3c218523a0be015a91b50ad5a0e8d629cbd5', 1);
+    `);
     const bytes = damaged.export();
     damaged.close();
     const store = createMemoryPersistedBytesStore({ bytes, version: 1 });
@@ -139,7 +144,17 @@ describe('persistent database', () => {
       first.raw.exec('PRAGMA table_info(chapter_pages)')[0]?.values.map((row) => String(row[1])) ??
       [];
     expect(columns).toContain('image_referer');
-    await first.flush();
+
+    const flushed = await first.flush();
+    expect(flushed.status).toBe('saved');
+    const stored = await store.read();
+    expect(stored?.version).toBe(2);
+    const durable = new SQL.Database(stored!.bytes);
+    const durableColumns =
+      durable.exec('PRAGMA table_info(chapter_pages)')[0]?.values.map((row) => String(row[1])) ??
+      [];
+    expect(durableColumns).toContain('image_referer');
+    durable.close();
     first.close();
 
     const reopened = await openPersistentDatabase({ store, sqlModule: SQL, migrations });
