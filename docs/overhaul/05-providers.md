@@ -42,10 +42,19 @@ Code providers in a sandboxed process are a later option, used only if recipes h
 - Given a broken provider, When it fails, Then its error is isolated, others keep working, and it can be disabled.
 - Given a 429 with `Retry-After`, When more requests are queued, Then the site is not called until that time.
 - Given several providers, When one is slow, Then the others are unaffected.
-- Given an anti-bot challenge, When a site returns one, Then the provider reports it is unavailable and does not try to bypass it.
+- Given an anti-bot challenge, When a site returns one, Then the provider offers clearance: browser-like headers first, then a solve-once desktop webview pass whose cookies the transport stores per declared domain; while clearance is missing or fails, the provider reports unavailable.
 - Given a provider update, When one exists, Then the user reviews changed domains before accepting.
 - Given a scheduled live check, When MangaDex breaks, Then it fails without blocking PR CI.
 
 ## Out of scope
 
-Bundled scrapers, a hosted public registry, provider login flows, anti-bot circumvention, and spoofing.
+Bundled scrapers, a hosted public registry service, and provider login flows. Distribution is static:
+public family recipe repos with static registry pages and one-click install links (owner decision
+2026-12-20).
+
+The owner's 2026-12-20 decision for this personal, local-first project lifts the earlier blanket ban on
+anti-bot workarounds and user-agent customization. Sources may declare the clearance they need; the desktop
+transport may solve a challenge once per domain (webview) and store the cookies; FlareSolverr-style helpers
+are permitted for personal use. Politeness still applies: about 2 requests / 2 s per source, `Retry-After`
+is honored, hammering is out, and a failed solve surfaces as provider unavailable rather than a retry loop.
+Web recipes stay GET-only, fetched directly from the user's device, and never route through the gateway.
