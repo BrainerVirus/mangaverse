@@ -1,11 +1,17 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSqlJsHarness } from '@/data/testing';
 import { fetchReadingRecap } from './fetch-reading-recap.js';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('fetchReadingRecap', () => {
   it('reads the period stats through the local library port', async () => {
     const { db, raw } = await createSqlJsHarness();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-17T12:00:00.000Z'));
     raw.run(
       `INSERT INTO manga_identities
         (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
