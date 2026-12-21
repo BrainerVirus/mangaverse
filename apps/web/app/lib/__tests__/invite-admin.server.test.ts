@@ -6,6 +6,7 @@ import {
   normalizeInviteEmail,
   parseDisabledUsers,
   type InviteAdminDeps,
+  type InviteAdminHandlerDeps,
   type InviteAdminServerEnv,
   type InviteeSummary,
   type RevocationStore,
@@ -38,7 +39,7 @@ function fetcher(handler: Route) {
 }
 
 function makeAdmin(overrides: Partial<InviteAdminDeps> = {}) {
-  const audit = vi.fn<(...args: any[]) => any>();
+  const audit = vi.fn<InviteAdminDeps['audit']>();
   const fetchImpl = overrides.fetchImpl ?? fetcher(() => response([]));
   const deps: InviteAdminDeps = {
     apiUrl: `${API}///`,
@@ -502,7 +503,7 @@ describe('createInviteAdmin invite', () => {
     const vanished = makeAdmin({
       fetchImpl: fetcher((url, init) => {
         if (url === `${API}/auth/v1/admin/users`) {
-          const cancel = vi.fn<(...args: any[]) => any>(async () => undefined);
+          const cancel = vi.fn<() => Promise<undefined>>(async () => undefined);
           return { status: 422, ok: false, body: { cancel } } as unknown as Response;
         }
         return standardRoutes({ users: [] })(url, init);
@@ -665,7 +666,7 @@ describe('createInviteAdmin user operations', () => {
       const result = standardRoutes({ calls })(url, init);
       return result;
     });
-    const write = vi.fn<(...args: any[]) => any>(async () => {});
+    const write = vi.fn<RevocationStore['write']>(async () => {});
     const { admin, audit } = makeAdmin({
       fetchImpl,
       revocations: { read: async () => [' something '], write },
@@ -785,7 +786,7 @@ describe('createInviteAdmin user operations', () => {
       undefined,
       {
         read: async () => [OTHER],
-        write: vi.fn<(...args: any[]) => any>(async () => {}),
+        write: vi.fn<RevocationStore['write']>(async () => {}),
       } as RevocationStore,
     ]) {
       const { admin } = makeAdmin({
@@ -809,7 +810,7 @@ describe('createInviteAdmin user operations', () => {
       }
       return standardRoutes({ calls })(url, init);
     });
-    const write = vi.fn<(...args: any[]) => any>(async () => {});
+    const write = vi.fn<RevocationStore['write']>(async () => {});
     const { admin } = makeAdmin({
       fetchImpl,
       revocations: { read: async () => [OTHER], write },
@@ -853,7 +854,7 @@ describe('createInviteAdmin user operations', () => {
       }
       return standardRoutes()(url, init);
     };
-    const write = vi.fn<(...args: any[]) => any>(async () => {});
+    const write = vi.fn<RevocationStore['write']>(async () => {});
     const unlisted = makeAdmin({
       fetchImpl: fetcher(disabledUser),
       revocations: { read: async () => ['', '  '], write },
@@ -953,7 +954,7 @@ describe('createInviteAdmin user operations', () => {
         return response([]);
       }),
       actor: 'cli',
-      audit: vi.fn<(...args: any[]) => any>(),
+      audit: vi.fn<InviteAdminDeps['audit']>(),
       randomSecret: () => 'x',
     });
     await admin.list();
@@ -970,7 +971,7 @@ describe('handleInviteAdminRequest', () => {
   };
 
   function handlerDeps(fetchImpl: typeof fetch, overrides: Record<string, unknown> = {}) {
-    const log = vi.fn<(...args: any[]) => any>();
+    const log = vi.fn<InviteAdminHandlerDeps['log']>();
     return {
       log,
       deps: {
@@ -1269,7 +1270,7 @@ describe('handleInviteAdminRequest', () => {
     expect(upstream.status).toBe(502);
     expect(await upstream.json()).toEqual({ error: 'upstream' });
 
-    const unexpectedLog = vi.fn<(...args: any[]) => any>(() => {
+    const unexpectedLog = vi.fn<InviteAdminHandlerDeps['log']>(() => {
       throw new Error('boom');
     });
     const unexpected = await handleInviteAdminRequest(
@@ -1331,7 +1332,7 @@ describe('handleInviteAdminRequest', () => {
 
   it('omits now from deps when the handler deps have none', async () => {
     const fetchImpl = fetcher(standardRoutes());
-    const log = vi.fn<(...args: any[]) => any>();
+    const log = vi.fn<InviteAdminHandlerDeps['log']>();
     const res = await handleInviteAdminRequest(
       request({ action: 'list' }, { headers: { authorization: `Bearer ${OWNER}` } }),
       baseEnv,

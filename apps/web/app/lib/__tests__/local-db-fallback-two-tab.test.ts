@@ -169,31 +169,44 @@ describe('local-db IndexedDB fallback with two tabs (FU13)', () => {
     expect(await b.ids()).toEqual(['from-a', 'from-b']);
   });
 
-  it('Given two tabs open a pre-upgrade snapshot, When they upgrade and flush different rows concurrently, Then both rows survive', async () => {
-    const SQL = await initSqlJs();
-    const old = new SQL.Database();
-    old.exec(shared.initialSql);
-    old.exec(`
-      CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric);
-      INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('hash-0000', 1);
-    `);
-    const oldBytes = old.export();
-    old.close();
-    shared.snapshot = { bytes: oldBytes, version: 1 };
+  it.each([false, true])(
+    'Given two tabs upgrading a snapshot (old tab writes first: %s), When they flush concurrently, Then all rows survive',
+    async (staleWrite) => {
+      const SQL = await initSqlJs();
+      const old = new SQL.Database();
+      old.exec(shared.initialSql);
+      old.exec(`
+        CREATE TABLE __drizzle_migrations (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric);
+        INSERT INTO __drizzle_migrations (hash, created_at) VALUES ('hash-0000', 1);
+      `);
+      const oldBytes = old.export();
+      old.close();
+      shared.snapshot = { bytes: oldBytes, version: 1 };
 
-    const a = await openTab();
-    const b = await openTab();
+      const a = await openTab();
+      const b = await openTab();
 
-    await a.run("INSERT INTO notes (id, body) VALUES ('from-a', 'a')");
-    await b.run("INSERT INTO notes (id, body) VALUES ('from-b', 'b')");
-    await Promise.all([a.mod.flushLocalDb(), b.mod.flushLocalDb()]);
-    await settle();
+      const expected = ['from-a', 'from-b'];
+      if (staleWrite) {
+        // A tab still running the previous deploy wins the first compare-and-swap.
+        const stale = new SQL.Database(oldBytes);
+        stale.run("INSERT INTO notes (id, body) VALUES ('stale', 'old bundle')");
+        shared.snapshot = { bytes: stale.export(), version: 2 };
+        stale.close();
+        expected.push('stale');
+      }
 
-    expect(await reloadedIds()).toEqual(['from-a', 'from-b']);
-    // The losing tab reloads the merged snapshot; the winning tab converges through the
-    // same storage-event watcher covered by the next two-tab test.
-    expect(await b.ids()).toEqual(['from-a', 'from-b']);
-  });
+      await a.run("INSERT INTO notes (id, body) VALUES ('from-a', 'a')");
+      await b.run("INSERT INTO notes (id, body) VALUES ('from-b', 'b')");
+      await Promise.all([a.mod.flushLocalDb(), b.mod.flushLocalDb()]);
+      await settle();
+
+      expect(await reloadedIds()).toEqual(expected);
+      // The losing tab reloads the merged snapshot; the winning tab converges through the
+      // same storage-event watcher covered by the next two-tab test.
+      expect(await b.ids()).toEqual(expected);
+    },
+  );
 
   it('Given a tab with an unflushed write, When another tab commits and pings first, Then the unflushed write survives', async () => {
     const a = await openTab();
