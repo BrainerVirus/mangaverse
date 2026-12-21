@@ -252,10 +252,12 @@ describe('recipe engine parameter and request branches', () => {
     expectCode(beforeRequest.result, RECIPE_ERROR_CODES.timeLimit);
     expect(beforeRequest.stub.calls).toHaveLength(0);
 
+    // Network wait inside deps.request is excluded from the synchronous CPU budget;
+    // advancing the clock after requestExcludingBudget resumes still trips timeLimit.
     const afterRequest = await run(v1Search(), 'search', {}, SEARCH_BODY, {
       now: (() => {
         let call = 0;
-        return () => (call++ < 2 ? 0 : 10_000);
+        return () => (call++ < 4 ? 0 : 10_000);
       })(),
     });
     expectCode(afterRequest.result, RECIPE_ERROR_CODES.timeLimit);
@@ -264,7 +266,7 @@ describe('recipe engine parameter and request branches', () => {
     const afterParse = await run(v1Search(), 'search', {}, SEARCH_BODY, {
       now: (() => {
         let call = 0;
-        return () => (call++ < 3 ? 0 : 10_000);
+        return () => (call++ < 5 ? 0 : 10_000);
       })(),
     });
     expectCode(afterParse.result, RECIPE_ERROR_CODES.timeLimit);
@@ -272,7 +274,7 @@ describe('recipe engine parameter and request branches', () => {
     const duringSearch = await run(v1Search(), 'search', {}, SEARCH_BODY, {
       now: (() => {
         let call = 0;
-        return () => (call++ < 4 ? 0 : 10_000);
+        return () => (call++ < 6 ? 0 : 10_000);
       })(),
     });
     expectCode(duringSearch.result, RECIPE_ERROR_CODES.timeLimit);
@@ -281,7 +283,7 @@ describe('recipe engine parameter and request branches', () => {
     const duringChapters = await run(chapters, 'chapters', { mangaId: 'm1' }, CHAPTER_BODY, {
       now: (() => {
         let call = 0;
-        return () => (call++ < 4 ? 0 : 10_000);
+        return () => (call++ < 6 ? 0 : 10_000);
       })(),
     });
     expectCode(duringChapters.result, RECIPE_ERROR_CODES.timeLimit);
@@ -290,7 +292,7 @@ describe('recipe engine parameter and request branches', () => {
     const duringPages = await run(pages, 'pages', { mangaId: 'm1', chapterId: 'c1' }, PAGE_BODY, {
       now: (() => {
         let call = 0;
-        return () => (call++ < 4 ? 0 : 10_000);
+        return () => (call++ < 6 ? 0 : 10_000);
       })(),
     });
     expectCode(duringPages.result, RECIPE_ERROR_CODES.timeLimit);
@@ -883,14 +885,14 @@ describe('recipe engine HTML branches', () => {
     const afterParse = await run(recipe, 'search', {}, body, {
       now: (() => {
         let call = 0;
-        return () => (call++ < 3 ? 0 : 10_000);
+        return () => (call++ < 5 ? 0 : 10_000);
       })(),
     });
     expect(codeOf(afterParse.result)).toBe(RECIPE_ERROR_CODES.timeLimit);
     const duringLoop = await run(recipe, 'search', {}, body, {
       now: (() => {
         let call = 0;
-        return () => (call++ < 4 ? 0 : 10_000);
+        return () => (call++ < 6 ? 0 : 10_000);
       })(),
     });
     expectCode(duringLoop.result, RECIPE_ERROR_CODES.timeLimit);
@@ -1366,7 +1368,7 @@ describe('recipe engine v2 operations and feed branches', () => {
         request: stub.request,
         now: (() => {
           let call = 0;
-          return () => (call++ < 3 ? 0 : 10_000);
+          return () => (call++ < 5 ? 0 : 10_000);
         })(),
       },
     );

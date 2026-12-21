@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Exclude network wait time from the recipe engine's 1,500 ms synchronous CPU budget so gateway and mobile requests are bounded by `request.timeoutMs` instead of aborting on slow networks, and ship the 5 official recipe family public keys in the built-in trust root so installing Asura Scans alongside MangaGoku/Remanga succeeds as verified without a false key-substitution error.
 - Persist web schema repair flushes and reconcile pre-upgrade snapshots written by older tabs during fallback merge.
 
 ## [0.2.1] - 2026-12-20

@@ -330,6 +330,24 @@ describe('recipe engine', () => {
     );
   });
 
+  it('excludes network wait time from the synchronous CPU time budget', async () => {
+    const recipe = minimalRecipe();
+    let clock = 0;
+    const result = await runRecipeOperation(
+      recipe,
+      'search',
+      {},
+      {
+        now: () => clock,
+        request: async () => {
+          clock += RECIPE_LIMITS.timeBudgetMs + 5_000;
+          return { ok: true, value: { status: 200, bodyText: SEARCH_BODY, headers: {} } };
+        },
+      },
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it('reports a missing map value with its field', async () => {
     const { result } = await run(minimalRecipe(), {}, JSON.stringify({ data: [{ id: 'm1' }] }));
     expect(expectErrorCode(result, RECIPE_ERROR_CODES.parseMissing)).toBe(
