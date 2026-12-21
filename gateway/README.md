@@ -23,8 +23,9 @@ browser ── local data ──▶ approved direct CORS (when allowed) ──�
 The Worker only **fetches and returns bytes**. Recipes parse the response on the
 device (spec W3), so provider logic stays shared with Electron and never runs on
 the edge. Page and image bodies are streamed and never stored; only validated
-JSON metadata responses (`search`, `detail`, `chapters`) may be cached briefly
-on the gateway under W6 (see **Metadata cache and single-flight** below).
+JSON and HTML metadata responses (`search`, `browseLatest`, `browsePopular`,
+`detail`, `chapters`) may be cached briefly on the gateway under W6 (see
+**Metadata cache and single-flight** below).
 
 ## Routes
 
@@ -232,13 +233,13 @@ refuses `crypto_unsupported` and the client refuses typed
 | Per-site rate (steady)    | 120/min per upstream host (refill 2/s)                           | `HOST_RPM` var                                                                                                                       |
 | Per-site burst            | 4 tokens (never full rpm)                                        | `HOST_BURST` var                                                                                                                     |
 | Per-account host share    | 50% of `HOST_RPM` (per host, per UTC minute)                     | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
-| Per-host concurrency      | 4 in-flight upstream requests, expiring leases                   | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s                                                                     |
+| Per-host concurrency      | 4 in-flight upstream requests, expiring leases                   | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
 | Shared daily budget       | 100,000 (minus reserve)                                          | `DAILY_BUDGET` var                                                                                                                   |
 | Budget reserve            | 5,000 (5% of a small budget)                                     | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
 | Metadata cache TTL        | 180 s (0 disables cache and single-flight)                       | `METADATA_CACHE_TTL_MS` var                                                                                                          |
 | Limiter timeout           | 5 s                                                              | `QUOTA_TIMEOUT_MS` var                                                                                                               |
 | Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
-| Upstream timeout          | 10 s (plan may lower)                                            | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
+| Upstream timeout          | 10 s default (`wrangler.jsonc` sets 20 s; plan may lower)        | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
 | Response cap              | 8 MiB (plan may lower)                                           | `GATEWAY_MAX_BYTES` var                                                                                                              |
 | Allowed origin            | `*`                                                              | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed)                        |
 
