@@ -624,7 +624,7 @@ function validateResultShape(operation: RecipeOperationName, value: unknown): Ap
   }
   if (operation === 'chapters') {
     if (Array.isArray(value)) {
-      if (value.length > RECIPE_LIMITS.items) {
+      if (value.length > RECIPE_LIMITS.chaptersItems) {
         return err(
           recipeError(RECIPE_ERROR_CODES.itemLimit, 'A chapters result has too many items.'),
         );
@@ -675,7 +675,8 @@ function validateResultShape(operation: RecipeOperationName, value: unknown): Ap
   if (!Array.isArray(value)) {
     return err(payloadInvalid(`A ${operation} result must be an array.`, 'value'));
   }
-  if (value.length > RECIPE_LIMITS.items) {
+  const maxItems = operation === 'pages' ? RECIPE_LIMITS.pagesItems : RECIPE_LIMITS.items;
+  if (value.length > maxItems) {
     return err(
       recipeError(RECIPE_ERROR_CODES.itemLimit, `A ${operation} result has too many items.`),
     );

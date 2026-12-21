@@ -85,7 +85,7 @@ export interface RecipeRuntimeHostOptions {
    * A rolling per-provider accounting window across jobs. It is the host-side
    * shared budget: one page-heavy recipe cannot spend an unbounded burst even
    * when each individual job stays under its own cap. `requests` defaults to
-   * 60 and `responseBytes` to 32 MiB per minute.
+   * 180 and `responseBytes` to 32 MiB per minute.
    */
   readonly providerBudget?: {
     readonly requests: number;

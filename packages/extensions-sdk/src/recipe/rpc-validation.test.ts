@@ -413,10 +413,25 @@ describe('recipe RPC validation', () => {
       ).ok,
     ).toBe(true);
     expectFailure(resultFor('chapters', 'nope'), RECIPE_ERROR_CODES.rpcPayloadInvalid, 'value');
+    expect(
+      parseRecipeRpcMessage(
+        resultFor(
+          'chapters',
+          Array.from({ length: 260 }, (_, index) => ({
+            providerChapterId: `c-${index}`,
+            title: `Chapter ${index + 1}`,
+          })),
+        ),
+      ).ok,
+    ).toBe(true);
     expectFailure(
       resultFor(
         'chapters',
-        Array.from({ length: RECIPE_LIMITS.items + 1 }, () => ({ id: 'c', title: 't', index: 1 })),
+        Array.from({ length: RECIPE_LIMITS.chaptersItems + 1 }, () => ({
+          id: 'c',
+          title: 't',
+          index: 1,
+        })),
       ),
       RECIPE_ERROR_CODES.itemLimit,
     );
@@ -430,14 +445,20 @@ describe('recipe RPC validation', () => {
 
     expect(
       parseRecipeRpcMessage(
-        resultFor('pages', [{ index: 0, imageUrl: 'https://api.example.com/1.png' }]),
+        resultFor(
+          'pages',
+          Array.from({ length: 260 }, (_, index) => ({
+            index,
+            imageUrl: `https://api.example.com/${index}.png`,
+          })),
+        ),
       ).ok,
     ).toBe(true);
     expectFailure(resultFor('pages', 'nope'), RECIPE_ERROR_CODES.rpcPayloadInvalid, 'value');
     expectFailure(
       resultFor(
         'pages',
-        Array.from({ length: RECIPE_LIMITS.items + 1 }, () => ({})),
+        Array.from({ length: RECIPE_LIMITS.pagesItems + 1 }, () => ({})),
       ),
       RECIPE_ERROR_CODES.itemLimit,
     );
