@@ -251,14 +251,14 @@ async function readResponseCapped(response: Response, cap: number): Promise<Capp
 export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): RecipeRuntimeHost {
   const entries = new Map<string, Entry>();
   const now = options.now ?? Date.now;
-  const maxWorkers = options.maxWorkers ?? 2;
+  const maxWorkers = options.maxWorkers ?? 5;
   const jobTimeoutMs = options.jobTimeoutMs ?? 60_000;
   const loadTimeoutMs = options.loadTimeoutMs ?? 10_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? 60_000;
   const requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
   const surface: RecipeTransportSurface = options.surface ?? 'web';
   const providerBudget = options.providerBudget ?? {
-    requests: 60,
+    requests: 180,
     responseBytes: 32 * 1024 * 1024,
     windowMs: 60_000,
   };

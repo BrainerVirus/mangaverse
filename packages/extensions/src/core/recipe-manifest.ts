@@ -12,7 +12,7 @@ import {
  * rate; the per-provider request gate still enforces this, and the user's
  * `rateLimitOverrideRpm` is forwarded on every request by the provider.
  */
-export const RECIPE_DEFAULT_RATE_LIMIT_RPM = 30;
+export const RECIPE_DEFAULT_RATE_LIMIT_RPM = 120;
 
 /** Capability flag for each recipe operation, using the app's manifest vocabulary. */
 const RECIPE_CAPABILITIES: Readonly<Record<RecipeOperationName, string>> = {

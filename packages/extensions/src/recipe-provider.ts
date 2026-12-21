@@ -30,11 +30,7 @@ const STRUCTURAL_RECIPE_CODES = new Set<string>([
   RECIPE_ERROR_CODES.parseInvalid,
   RECIPE_ERROR_CODES.parseMissing,
   RECIPE_ERROR_CODES.parseAmbiguous,
-  RECIPE_ERROR_CODES.itemLimit,
-  RECIPE_ERROR_CODES.responseLimit,
   RECIPE_ERROR_CODES.stringLimit,
-  RECIPE_ERROR_CODES.selectorLimit,
-  RECIPE_ERROR_CODES.timeLimit,
   RECIPE_ERROR_CODES.operationUnsupported,
   RECIPE_ERROR_CODES.rpcVersionMismatch,
   RECIPE_ERROR_CODES.rpcProtocol,
@@ -46,7 +42,6 @@ const STRUCTURAL_RECIPE_CODES = new Set<string>([
   RECIPE_ERROR_CODES.grantDenied,
   RECIPE_ERROR_CODES.languageUnsupported,
   RECIPE_ERROR_CODES.continuationInvalid,
-  RECIPE_ERROR_CODES.budgetLimit,
 ]);
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseHtml } from '../parse-html.js';
+import { RECIPE_LIMITS } from './constants.js';
 import { parseSelector, selectElements } from './selectors.js';
 import { parseTemplate, percentEncode, substituteTemplate } from './template.js';
 import { applyTransform, decodeEntities, stripHtml } from './transforms.js';
@@ -73,7 +74,9 @@ describe('selector parser and matcher branches', () => {
   });
 
   it('stops a selector walk at the node budget with a truncated result', () => {
-    const html = parseHtml(Array.from({ length: 20_050 }, () => '<i></i>').join(''));
+    const html = parseHtml(
+      Array.from({ length: RECIPE_LIMITS.selectorNodes + 50 }, () => '<i></i>').join(''),
+    );
     if (!html.ok) throw new Error('expected html');
     const parsed = parseSelector('b');
     if (!parsed.ok) throw new Error(parsed.reason);

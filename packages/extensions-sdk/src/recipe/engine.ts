@@ -1374,9 +1374,16 @@ function resolveContextValues(
   return ok(out);
 }
 
+function itemLimitForOperation(operation: RecipeOperationName): number {
+  if (operation === 'chapters') return RECIPE_LIMITS.chaptersItems;
+  if (operation === 'pages') return RECIPE_LIMITS.pagesItems;
+  return RECIPE_LIMITS.items;
+}
+
 function selectJsonItems(
   op: JsonOperation | JsonOperationV2,
   root: unknown,
+  maxItems: number = RECIPE_LIMITS.items,
 ): AppResult<readonly unknown[]> {
   const parsed = parseJsonPath(op.items, true);
   if (!parsed.ok) {
@@ -1386,13 +1393,13 @@ function selectJsonItems(
       }),
     );
   }
-  const evaluation = evaluateJsonPath(root, parsed.steps, RECIPE_LIMITS.items * 4);
+  const evaluation = evaluateJsonPath(root, parsed.steps, maxItems * 4);
   if (evaluation.overflow) {
     return err(
       recipeError(
         RECIPE_ERROR_CODES.itemLimit,
-        `Items path "${op.items}" selected more than ${RECIPE_LIMITS.items * 4} values.`,
-        { limit: RECIPE_LIMITS.items * 4 },
+        `Items path "${op.items}" selected more than ${maxItems * 4} values.`,
+        { limit: maxItems * 4 },
       ),
     );
   }
@@ -1401,12 +1408,12 @@ function selectJsonItems(
     const only = values[0];
     if (Array.isArray(only)) values = only;
   }
-  if (values.length > RECIPE_LIMITS.items) {
+  if (values.length > maxItems) {
     return err(
       recipeError(
         RECIPE_ERROR_CODES.itemLimit,
-        `Operation selected ${values.length} items (limit ${RECIPE_LIMITS.items}).`,
-        { count: values.length, limit: RECIPE_LIMITS.items },
+        `Operation selected ${values.length} items (limit ${maxItems}).`,
+        { count: values.length, limit: maxItems },
       ),
     );
   }
@@ -1417,6 +1424,7 @@ function selectHtmlItems(
   op: HtmlOperation | HtmlOperationV2,
   root: HTMLElement,
   extended: boolean,
+  maxItems: number = RECIPE_LIMITS.items,
 ): AppResult<readonly HTMLElement[]> {
   const parsed = parseSelector(op.items, { extended });
   if (!parsed.ok) {
@@ -1426,13 +1434,13 @@ function selectHtmlItems(
       }),
     );
   }
-  const selected = selectElements(root, parsed.groups, false, RECIPE_LIMITS.items, { extended });
-  if (selected.elements.length > RECIPE_LIMITS.items) {
+  const selected = selectElements(root, parsed.groups, false, maxItems, { extended });
+  if (selected.elements.length > maxItems) {
     return err(
       recipeError(
         RECIPE_ERROR_CODES.itemLimit,
-        `Operation selected ${selected.elements.length} items (limit ${RECIPE_LIMITS.items}).`,
-        { count: selected.elements.length, limit: RECIPE_LIMITS.items },
+        `Operation selected ${selected.elements.length} items (limit ${maxItems}).`,
+        { count: selected.elements.length, limit: maxItems },
       ),
     );
   }
@@ -1599,7 +1607,7 @@ async function runJsonOperation(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root);
+  const selection = selectJsonItems(op, root, itemLimitForOperation(operation));
   if (!selection.ok) return selection;
   const items = selection.value;
   const context: JsonMapperContext = {
@@ -1696,7 +1704,7 @@ function runHtmlOperation(
   }
   if (now() > deadline) return timeLimited();
   const extended = recipe.schemaVersion === 2;
-  const selection = selectHtmlItems(op, parsed.value, extended);
+  const selection = selectHtmlItems(op, parsed.value, extended, itemLimitForOperation(operation));
   if (!selection.ok) return selection;
   const items = selection.value;
   const baseUrl = op.baseUrl ?? requestUrl;
@@ -2535,7 +2543,7 @@ function mapJsonChapterPage(
   const root = parsed.value;
   const contextValues = resolveContextValues(op, root);
   if (!contextValues.ok) return contextValues;
-  const selection = selectJsonItems(op, root);
+  const selection = selectJsonItems(op, root, RECIPE_LIMITS.chaptersItems);
   if (!selection.ok) return selection;
   const context: JsonMapperContext = {
     domains: recipe.domains,
@@ -2583,7 +2591,7 @@ function mapHtmlChapterPage(
     return err(recipeError(RECIPE_ERROR_CODES.parseInvalid, 'Response is not parseable HTML.'));
   }
   if (now() > deadline) return timeLimited();
-  const selection = selectHtmlItems(op, parsed.value, true);
+  const selection = selectHtmlItems(op, parsed.value, true, RECIPE_LIMITS.chaptersItems);
   if (!selection.ok) return selection;
   const baseUrl = op.baseUrl ?? requestUrl;
   const managed: ProviderChapter[] = [];

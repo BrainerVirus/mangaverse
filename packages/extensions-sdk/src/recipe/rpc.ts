@@ -48,14 +48,14 @@ export type RecipeRpcKind = (typeof RECIPE_RPC_KINDS)[number];
 
 /** Hard limits for one RPC message. They bound both directions of the channel. */
 export const RECIPE_RPC_LIMITS = {
-  /** Largest serialized message either side may send. */
-  messageBytes: 4 * 1024 * 1024,
+  /** Largest serialized message either side may send (fits a 4 MiB response plus envelope). */
+  messageBytes: 5 * 1024 * 1024,
   /** Largest `run` params object. */
   paramsBytes: 16 * 1024,
   /** Most requests one job may make. v1 recipes make one; a v2 feed may page. */
   requestsPerJob: 20,
   /** Most response bytes one job may receive across all its requests. */
-  responseBytesPerJob: 8 * 1024 * 1024,
+  responseBytesPerJob: 16 * 1024 * 1024,
   /** Most request headers one `request` message may carry. */
   requestHeaders: RECIPE_ALLOWED_HEADERS.length,
   /** Longest error text forwarded to the other side. */
