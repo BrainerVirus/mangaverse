@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Persist web schema repair flushes and reconcile pre-upgrade snapshots written by older tabs during fallback merge.
+
 ## [0.2.1] - 2026-12-20
 
 ### Fixed

@@ -154,16 +154,14 @@ function mergeInto(
   migrations?: PersistentDatabaseMigrations,
 ): Uint8Array | null {
   const localSchema = schemaOf(local);
-  const remoteSchema = schemaOf(remote);
-  if (localSchema !== remoteSchema) return null;
-  if (base !== null && schemaOf(base) !== localSchema) {
+  // Both the lineage base and a competing write from a still-open older tab
+  // may predate the upgrade. Only migrate temporary handles, and refuse any
+  // drift the bundled migrations cannot reconcile.
+  for (const snapshot of [base, remote]) {
+    if (snapshot === null || schemaOf(snapshot) === localSchema) continue;
     if (migrations === undefined) return null;
-    // The lineage base is the pre-upgrade snapshot this tab read before its
-    // working copy ran bundled migrations. Upgrade the temporary base handle in
-    // memory so the row-level three-way merge compares one schema. The stored
-    // base bytes and the session lineage are not mutated through this handle.
-    upgradeStoredDatabase(base, migrations);
-    if (schemaOf(base) !== localSchema) return null;
+    upgradeStoredDatabase(snapshot, migrations);
+    if (schemaOf(snapshot) !== localSchema) return null;
   }
 
   remote.run('PRAGMA foreign_keys = OFF');
