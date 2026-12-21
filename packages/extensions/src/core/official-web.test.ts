@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { toExtensionInstallId, toProviderId, type ProviderManifest } from '@app/shared';
 
+import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { officialWebGateway } from './official-web.js';
+import { publisherKeyFingerprint } from './registry-signatures.js';
 
 const OFFICIAL_CASES = [
   {
@@ -113,5 +115,23 @@ describe('officialWebGateway', () => {
         provenance,
       ),
     ).toBeUndefined();
+  });
+
+  it('ships all official family keys in OFFICIAL_CATALOG_TRUST_ROOT with matching fingerprints', async () => {
+    for (const item of OFFICIAL_CASES) {
+      const key = OFFICIAL_CATALOG_TRUST_ROOT.keys.find(
+        (candidate) => candidate.keyId === item.keyId,
+      );
+      expect(key).toBeDefined();
+      expect(key?.publisherId).toBe(item.publisherId);
+      const fingerprint = await publisherKeyFingerprint(key!);
+      expect(fingerprint.ok && fingerprint.value).toBe(item.fingerprint);
+    }
+    const brainervirusKeys = OFFICIAL_CATALOG_TRUST_ROOT.keys
+      .filter((key) => key.publisherId === 'brainervirus')
+      .map((key) => key.keyId);
+    expect(brainervirusKeys).toEqual(
+      expect.arrayContaining(['asura-key-1', 'mangabox-key-1', 'remanga-key-1']),
+    );
   });
 });

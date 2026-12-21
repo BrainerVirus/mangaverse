@@ -1516,6 +1516,33 @@ function computeHasMore(
   return ok(limit !== undefined ? itemCount >= limit : itemCount > 0);
 }
 
+interface CpuBudget {
+  readonly now: () => number;
+  deadline: number;
+}
+
+function createCpuBudget(now: () => number): CpuBudget {
+  return { now, deadline: now() + RECIPE_LIMITS.timeBudgetMs };
+}
+
+/**
+ * Network wait is bounded by `request.timeoutMs`, not the synchronous CPU
+ * `timeBudgetMs` budget, so pause the cooperative deadline across `deps.request`.
+ */
+async function requestExcludingBudget(
+  deps: RecipeEngineDeps,
+  request: ProviderRequest,
+  budget: CpuBudget,
+): Promise<Awaited<ReturnType<RecipeEngineDeps['request']>>> {
+  const waitStartedAt = budget.now();
+  try {
+    return await deps.request(request);
+  } finally {
+    const waitedMs = budget.now() - waitStartedAt;
+    if (waitedMs > 0) budget.deadline += waitedMs;
+  }
+}
+
 function timeLimited(): AppResult<never> {
   return err(
     recipeError(
@@ -1766,14 +1793,14 @@ async function runOperation(
     );
   }
   const now = deps.now ?? Date.now;
-  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const budget = createCpuBudget(now);
   const prepared = prepareParams(op, params);
   if (!prepared.ok) return prepared;
   const bounds = checkPaginationBounds(op, prepared.value);
   if (!bounds.ok) return bounds;
   const built = buildRequestUrl(op.request, prepared.value, recipe.domains);
   if (!built.ok) return built;
-  if (now() > deadline) return timeLimited();
+  if (now() > budget.deadline) return timeLimited();
 
   const request: ProviderRequest = {
     url: built.value,
@@ -1782,9 +1809,9 @@ async function runOperation(
     timeoutMs: op.request.timeoutMs ?? RECIPE_DEFAULT_TIMEOUT_MS,
     ...(op.request.headers !== undefined ? { headers: op.request.headers } : {}),
   };
-  const response = await deps.request(request);
+  const response = await requestExcludingBudget(deps, request, budget);
   if (!response.ok) return transportFailure(response.error);
-  if (now() > deadline) return timeLimited();
+  if (now() > budget.deadline) return timeLimited();
   if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
     return err(
       recipeError(
@@ -1804,7 +1831,7 @@ async function runOperation(
       built.value,
       response.value.bodyText,
       now,
-      deadline,
+      budget.deadline,
     );
   }
   return runHtmlOperation(
@@ -1815,7 +1842,7 @@ async function runOperation(
     built.value,
     response.value.bodyText,
     now,
-    deadline,
+    budget.deadline,
   );
 }
 
@@ -1850,7 +1877,7 @@ async function runV2SingleOperation(
     );
   }
   const now = deps.now ?? Date.now;
-  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const budget = createCpuBudget(now);
   const prepared = prepareParams(op, params);
   if (!prepared.ok) return prepared;
   const bounds = checkPaginationBounds(op, prepared.value);
@@ -1861,7 +1888,7 @@ async function runV2SingleOperation(
   if (!built.ok) return built;
   const requestUrl = applyLanguagePlan(built.value, language.value);
   if (!requestUrl.ok) return requestUrl;
-  if (now() > deadline) return timeLimited();
+  if (now() > budget.deadline) return timeLimited();
 
   const body = buildV2RequestBody(requestPlan, prepared.value);
   if (!body.ok) return body;
@@ -1873,9 +1900,9 @@ async function runV2SingleOperation(
     ...(body.value !== undefined ? { body: body.value } : {}),
     ...(requestPlan.headers !== undefined ? { headers: requestPlan.headers } : {}),
   };
-  const response = await deps.request(request);
+  const response = await requestExcludingBudget(deps, request, budget);
   if (!response.ok) return transportFailure(response.error);
-  if (now() > deadline) return timeLimited();
+  if (now() > budget.deadline) return timeLimited();
   if (requestPlan.method === 'HEAD') return emptyHeadResult(operation, prepared.value);
   if (utf8ByteLength(response.value.bodyText) > RECIPE_LIMITS.responseBytes) {
     return err(
@@ -1896,7 +1923,7 @@ async function runV2SingleOperation(
       requestUrl.value,
       response.value.bodyText,
       now,
-      deadline,
+      budget.deadline,
     );
   }
   return runHtmlOperation(
@@ -1907,7 +1934,7 @@ async function runV2SingleOperation(
     requestUrl.value,
     response.value.bodyText,
     now,
-    deadline,
+    budget.deadline,
   );
 }
 
@@ -2073,8 +2100,7 @@ async function executeSteppedRequest(
   preparedParams: Readonly<Record<string, unknown>>,
   language: ResolvedRecipeLanguagePlan,
   deps: RecipeEngineDeps,
-  now: () => number,
-  deadline: number,
+  budget: CpuBudget,
   onRequest?: () => AppResult<void>,
 ): Promise<
   AppResult<{
@@ -2087,12 +2113,12 @@ async function executeSteppedRequest(
   if (!built.ok) return built;
   const requestUrl = applyLanguagePlan(built.value, language);
   if (!requestUrl.ok) return requestUrl;
-  if (now() > deadline) return timeLimited();
+  if (budget.now() > budget.deadline) return timeLimited();
   const body = buildV2RequestBody(step.request, preparedParams);
   if (!body.ok) return body;
   if (onRequest !== undefined) {
-    const budget = onRequest();
-    if (!budget.ok) return budget;
+    const requestBudget = onRequest();
+    if (!requestBudget.ok) return requestBudget;
   }
   const request: ProviderRequest = {
     url: requestUrl.value,
@@ -2103,9 +2129,9 @@ async function executeSteppedRequest(
     ...(body.value !== undefined ? { body: body.value } : {}),
     ...(step.request.headers !== undefined ? { headers: step.request.headers } : {}),
   };
-  const response = await deps.request(request);
+  const response = await requestExcludingBudget(deps, request, budget);
   if (!response.ok) return stepRequestFailure(response.error);
-  if (now() > deadline) return timeLimited();
+  if (budget.now() > budget.deadline) return timeLimited();
   if (step.request.method === 'HEAD') {
     return ok({ bodyText: '', requestUrl: requestUrl.value, params: preparedParams });
   }
@@ -2141,7 +2167,7 @@ async function runV2SteppedSingleOperation(
 ): Promise<AppResult<RecipeOperationResult>> {
   const steps = recipeOperationSteps(op);
   const now = deps.now ?? Date.now;
-  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const budget = createCpuBudget(now);
   const input = params;
   const keys = checkSteppedInputKeys(steps, input);
   if (!keys.ok) return keys;
@@ -2161,8 +2187,7 @@ async function runV2SteppedSingleOperation(
       prepared.value,
       languages.value[step.index]!,
       deps,
-      now,
-      deadline,
+      budget,
     );
     if (!executed.ok) return executed;
     const isFinal = step.index === finalIndex;
@@ -2196,7 +2221,7 @@ async function runV2SteppedSingleOperation(
         executed.value.requestUrl,
         executed.value.bodyText,
         now,
-        deadline,
+        budget.deadline,
       );
     }
     return runHtmlOperation(
@@ -2207,7 +2232,7 @@ async function runV2SteppedSingleOperation(
       executed.value.requestUrl,
       executed.value.bodyText,
       now,
-      deadline,
+      budget.deadline,
     );
   }
   return err(
@@ -2265,7 +2290,7 @@ async function runV2SteppedChapterFeed(
   const continuation = await parseChapterContinuation(continuationValue, op, binding, 'chapters');
   if (!continuation.ok) return continuation;
   const now = deps.now ?? Date.now;
-  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const budget = createCpuBudget(now);
   const baseInput: Record<string, unknown> = { ...params };
   delete baseInput['continuation'];
   const keys = checkSteppedInputKeys(steps, baseInput);
@@ -2289,8 +2314,7 @@ async function runV2SteppedChapterFeed(
       prepared.value,
       languages.value[step.index]!,
       deps,
-      now,
-      deadline,
+      budget,
       () => {
         if (totalRequests >= RECIPE_LIMITS.chapterPages) {
           return err(
@@ -2380,8 +2404,7 @@ async function runV2SteppedChapterFeed(
       prepared.value,
       finalLanguage,
       deps,
-      now,
-      deadline,
+      budget,
       () => {
         if (totalRequests >= pagesCap) {
           return err(
@@ -2409,7 +2432,7 @@ async function runV2SteppedChapterFeed(
             executed.value.requestUrl,
             executed.value.bodyText,
             now,
-            deadline,
+            budget.deadline,
           )
         : mapHtmlChapterPage(
             recipe,
@@ -2418,7 +2441,7 @@ async function runV2SteppedChapterFeed(
             executed.value.requestUrl,
             executed.value.bodyText,
             now,
-            deadline,
+            budget.deadline,
           );
     if (!page.ok) return page;
     rawRows += page.value.chapters.length;
@@ -2711,7 +2734,7 @@ async function runV2ChapterFeed(
   let pages = 0;
   let rawRows = 0;
   const now = deps.now ?? Date.now;
-  const deadline = now() + RECIPE_LIMITS.timeBudgetMs;
+  const budget = createCpuBudget(now);
   const filter = language.value.localFilter;
 
   while (pages < RECIPE_LIMITS.chapterPages && rawRows < RECIPE_LIMITS.chapterRows) {
@@ -2725,7 +2748,7 @@ async function runV2ChapterFeed(
     if (!built.ok) return built;
     const requestUrl = applyLanguagePlan(built.value, language.value);
     if (!requestUrl.ok) return requestUrl;
-    if (now() > deadline) return timeLimited();
+    if (now() > budget.deadline) return timeLimited();
 
     const body = buildV2RequestBody(requestPlan, prepared.value);
     if (!body.ok) return body;
@@ -2737,7 +2760,7 @@ async function runV2ChapterFeed(
       ...(body.value !== undefined ? { body: body.value } : {}),
       ...(requestPlan.headers !== undefined ? { headers: requestPlan.headers } : {}),
     };
-    const response = await deps.request(request);
+    const response = await requestExcludingBudget(deps, request, budget);
     if (!response.ok) {
       if (collected.length > 0) {
         const cancelled =
@@ -2749,7 +2772,7 @@ async function runV2ChapterFeed(
       }
       return transportFailure(response.error);
     }
-    if (now() > deadline) return timeLimited();
+    if (now() > budget.deadline) return timeLimited();
     if (requestPlan.method === 'HEAD') {
       return ok({ items: sortAndDedupeChapters(collected), complete: true });
     }
@@ -2772,7 +2795,7 @@ async function runV2ChapterFeed(
             requestUrl.value,
             response.value.bodyText,
             now,
-            deadline,
+            budget.deadline,
           )
         : mapHtmlChapterPage(
             recipe,
@@ -2781,7 +2804,7 @@ async function runV2ChapterFeed(
             requestUrl.value,
             response.value.bodyText,
             now,
-            deadline,
+            budget.deadline,
           );
     if (!page.ok) return page;
     pages += 1;

@@ -577,18 +577,19 @@ describe('v2 multi-step engine execution', () => {
     expect(errorCode(bad)).toBe(RECIPE_ERROR_CODES.parseInvalid);
     expect(nonJson.calls).toHaveLength(1);
 
-    let clock = 0;
-    const timed = createStubRequest(() => {
-      clock = RECIPE_LIMITS.timeBudgetMs + 1;
-      return { body: JSON.stringify({ data: { token: 'remote-1' } }) };
-    });
+    // Slow network wait inside step 1 does not exhaust the synchronous CPU budget;
+    // synchronous CPU time spent after step 1 returns still trips the shared deadline.
+    let call = 0;
+    const timed = createStubRequest(() => ({
+      body: JSON.stringify({ data: { token: 'remote-1' } }),
+    }));
     const limited = await runRecipeOperation(
       recipe,
       'search',
       {},
       {
         request: timed.request,
-        now: () => clock,
+        now: () => (call++ < 4 ? 0 : RECIPE_LIMITS.timeBudgetMs + 1),
         contentSelection: { kind: 'only', tags: ['en'] },
       },
     );
