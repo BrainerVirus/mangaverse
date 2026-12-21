@@ -6,6 +6,7 @@ import { officialWebGateway } from './official-web.js';
 const OFFICIAL_CASES = [
   {
     id: 'manhwaus',
+    version: '1.0.0',
     publisherId: 'yiimadara-publisher',
     keyId: 'yiimadara-key-1',
     fingerprint: 'ZdBOh5FmDN5-kEBervir2c5EIDdYWBRuOQmKEqODo8o',
@@ -16,6 +17,7 @@ const OFFICIAL_CASES = [
   },
   {
     id: 'asurascans',
+    version: '1.0.0',
     publisherId: 'brainervirus',
     keyId: 'asura-key-1',
     fingerprint: 'vhzOV3tCNqpT6kx9teYA_IgPF3AgeKeIRoRVhl7SC30',
@@ -26,6 +28,7 @@ const OFFICIAL_CASES = [
   },
   {
     id: 'apollcomics',
+    version: '1.0.0',
     publisherId: 'madara-family-publisher',
     keyId: 'madara-family-key-1',
     fingerprint: 'IcFY_PwYpYIDOlg8Zs5GhWHvsPnxLL6IpPKzYOT6C1I',
@@ -36,12 +39,13 @@ const OFFICIAL_CASES = [
   },
   {
     id: 'mangagoku',
+    version: '1.0.1',
     publisherId: 'brainervirus',
     keyId: 'mangabox-key-1',
     fingerprint: 'YHERsKHDLDx34FqqGoz2yvPFvSi-nbj_BKFvaULg6Cc',
-    digest: 'becf0ca59e53193b35afa0b7abbfd9ddbd522eec5ab5e89524e8ed8e3e1c245e',
+    digest: '6777c788d3fb8611b00966cdd00289e161416a2439630052c1eeac67609c9bbd',
     signature:
-      '6xINqxJFdFuyR1dtg5K2fL2h_RQRc5LN3A2gThWIYlI-rClCG_8QAstZG0qh5flNov221vXbTrCvF8qUwKKMDA',
+      'UBbgwnkIKcG2VE4Q7_QMxXPexZhGVl4JpuEwdpBQBHuIQiNU_Yo7DNJJ0DBj_aXoLJsvBoRnzBaQod6ABEFGAg',
     plan: 'b4732296238cfc5111acde0ebced19457dfe8f0c839627adae80ae51db09edff',
   },
 ] as const;
@@ -50,7 +54,7 @@ function makeEntry(item: (typeof OFFICIAL_CASES)[number]) {
   const manifest: ProviderManifest = {
     id: toProviderId(item.id),
     name: item.id,
-    version: '1.0.0',
+    version: item.version,
     languages: ['en'],
     capabilities: {},
     permissions: [],
@@ -100,6 +104,12 @@ describe('officialWebGateway', () => {
     expect(
       officialWebGateway(
         { ...entry, manifest: { ...entry.manifest, signature: 'tampered' } },
+        provenance,
+      ),
+    ).toBeUndefined();
+    expect(
+      officialWebGateway(
+        { ...entry, manifest: { ...entry.manifest, version: '9.9.9' } },
         provenance,
       ),
     ).toBeUndefined();
