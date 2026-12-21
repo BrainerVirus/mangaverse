@@ -23,12 +23,12 @@ const store = vi.hoisted(() => ({
 }));
 
 vi.mock('./page-cache-store.js', () => ({
-  getCachedPageObjectUrlOutcome: async (input: PageCacheLookupInput) => {
-    const result = await store.getCachedPageObjectUrl(input);
+  getCachedPageObjectUrlOutcome: async (lookup: PageCacheLookupInput) => {
+    const result = await store.getCachedPageObjectUrl(lookup);
     return result === undefined ? { kind: 'miss' } : { kind: 'resolved', result };
   },
-  resolvePageObjectUrlOutcome: async (input: PageCacheLookupInput) => {
-    const result = await store.resolvePageObjectUrl(input);
+  resolvePageObjectUrlOutcome: async (lookup: PageCacheLookupInput) => {
+    const result = await store.resolvePageObjectUrl(lookup);
     return result === undefined
       ? {
           kind: 'failed',
