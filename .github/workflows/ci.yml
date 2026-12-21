@@ -254,9 +254,9 @@ jobs:
 
       # The runner has two cores. Bound Turbo concurrency: uncapped package suites
       # plus jsdom workers pushed ordinary asynchronous tests past 5s. Web tests
-      # run in `web-unit`; all other workspace suites stay here.
+      # run in `web-unit`; reader and design-system run in `desktop`.
       - name: Package tests
-        run: pnpm exec turbo run test --filter='!@app/web' --concurrency=2
+        run: pnpm exec turbo run test --filter='!@app/web' --filter='!@app/reader' --filter='!@app/design-system' --concurrency=2
 
       - name: Repository script and gateway tests
         run: pnpm test:node
@@ -431,6 +431,12 @@ jobs:
       - name: Knip
         run: pnpm knip
 
+      # Run 50643340494: desktop finished in 88s vs 297s for checks. Move the
+      # two jsdom-heavy suites here, after build inspection, with the same
+      # Turbo prerequisites and two-task limit as the remaining package tests.
+      - name: Reader and design-system tests
+        run: pnpm exec turbo run test --filter=@app/reader --filter=@app/design-system --concurrency=2
+
   storybook:
     name: Storybook build and story tests
     needs: changes
@@ -512,7 +518,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Run 50584113005: 6,430 Chromium seconds, ~459 per balanced shard.
+        # Run 50643340494: 7,082 Chromium seconds. Balance both worker queues,
+        # not just file totals: late long files left one worker idle for minutes.
         # 14 shards x 2 workers keeps the workflow within 20 concurrent jobs and
         # bounds each runner to two cores. scripts/e2e-shard-map.json holds the split.
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
