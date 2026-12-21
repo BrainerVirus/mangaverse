@@ -69,6 +69,7 @@ export interface RecipeInstallDialogLabels {
   readonly noneDeclared: string;
   readonly updates: string;
   readonly manualUpdates: string;
+  readonly desktopOnly: string;
   readonly version: string;
   readonly languages: string;
   readonly capabilities: string;
@@ -141,6 +142,7 @@ export const DEFAULT_RECIPE_INSTALL_DIALOG_LABELS: RecipeInstallDialogLabels = {
   noneDeclared: 'None declared',
   updates: 'Updates',
   manualUpdates: 'Manual (paste or file)',
+  desktopOnly: 'Desktop only',
   version: 'Version',
   languages: 'Languages',
   capabilities: 'Capabilities',
@@ -256,6 +258,7 @@ function ReviewPanel({
         <p className="text-sm text-muted-foreground">
           {review.providerId} · v{review.version}
           {review.previousVersion !== null ? labels.wasVersion(review.previousVersion) : ''}
+          {review.desktopOnly ? ` · ${labels.desktopOnly}` : ''}
         </p>
       </div>
       <dl className="grid gap-2 text-sm sm:grid-cols-2">

@@ -43,6 +43,46 @@ const API_ORIGIN = 'https://api.mangadex.org/';
 const IMAGE_URL = 'https://uploads.mangadex.org/a.jpg';
 
 describe('web gateway routing', () => {
+  it.each([true, false])(
+    'never contacts a gateway-only host directly (configured: %s)',
+    async (configured) => {
+      const fetchImpl = vi.fn<FetchFn>(async () => new Response('data'));
+      const adapter = createWebPlatformAdapter({
+        fetch: fetchImpl,
+        ...(configured ? { gateway: gatewayConfig() } : {}),
+      });
+      await adapter.providerNetwork.replaceProviders(
+        [
+          {
+            providerId: 'official',
+            domains: ['source.test'],
+            gateway: { required: true, version: '1.0.0', digest: 'a'.repeat(64) },
+          },
+        ],
+        1,
+      );
+      const metadata = await adapter.providerNetwork.request({
+        providerId: 'official',
+        url: 'https://source.test/search',
+        operation: 'search',
+      });
+      const image = await adapter.network.fetchBytes('https://source.test/page.jpg', {
+        providerId: 'official',
+      });
+      expect([metadata.ok, image.ok]).toEqual([configured, configured]);
+      expect(fetchImpl).toHaveBeenCalledTimes(configured ? 2 : 0);
+      for (const [input, init] of fetchImpl.mock.calls) {
+        const target = new URL(String(input));
+        expect(target.origin).toBe('https://gateway.test');
+        expect(target.searchParams.get('digest')).toBe('a'.repeat(64));
+        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer session-token');
+      }
+      expect(
+        fetchImpl.mock.calls.map(([input]) => new URL(String(input)).searchParams.get('operation')),
+      ).toEqual(configured ? ['search', null] : []);
+    },
+  );
+
   it('falls back to the gateway when the direct request fails with a network error', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       const url = String(input);

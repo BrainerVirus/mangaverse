@@ -25,6 +25,7 @@ import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import type { RequestGate } from '@app/extensions-sdk/request-gate';
 import { createRequestGate } from '@app/extensions-sdk/request-gate';
 import { validateManifestInstallPolicy } from '@app/extensions/core';
+import { createAppError } from '@app/shared';
 import type { MangaDetailData } from '@/features/library';
 
 import { createProviderFetch } from './provider-fetch.js';
@@ -254,6 +255,25 @@ async function loadProviderRefusals(
   }
   for (const lifecycle of result.value.values()) {
     if (lifecycle.refusal !== null) refusals.set(lifecycle.providerId, lifecycle.refusal);
+  }
+  if (!hasDesktopBridge()) {
+    for (const entry of installed) {
+      const id = String(entry.id);
+      if (
+        entry.manifest.recipe === undefined ||
+        refusals.has(id) ||
+        result.value.get(id)?.webGateway
+      )
+        continue;
+      refusals.set(
+        id,
+        createAppError({
+          code: 'extensions.recipe.desktop_only',
+          message: 'This source is available only in the MangaVerse desktop app.',
+          retryable: false,
+        }),
+      );
+    }
   }
   return refusals;
 }

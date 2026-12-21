@@ -191,7 +191,10 @@ describe('prepareRecipeInstall', () => {
       { db, policy: { runtime: 'web' as const } },
     );
 
-    expect(result).toMatchObject({ ok: true, value: { providerId: 'comick-recipe' } });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { providerId: 'comick-recipe', desktopOnly: true },
+    });
     expect(fetch).toHaveBeenCalledOnce();
     expect(await listInstalledProviders(db)).toMatchObject({ ok: true, value: [] });
   });

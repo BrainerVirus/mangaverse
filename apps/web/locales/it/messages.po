@@ -5288,7 +5288,7 @@ msgstr "Ricetta"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.recipeUnavailableOnWeb"
-msgstr "Ricetta non disponibile sul web"
+msgstr "Solo nell’app desktop"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

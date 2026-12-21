@@ -12,6 +12,8 @@ import { parseBoundedJson, parseRecipeDocument, validateRecipeDocument } from '@
 
 import { loadCatalogTrustState, saveCatalogTrustState } from './catalog-trust-store.js';
 import { recordConfirmedInstall } from './install-lifecycle.js';
+import { officialWebGateway } from './official-web.js';
+import { signaturesEqual } from './signature-equality.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
@@ -55,6 +57,7 @@ export type RecipeInstallAuthenticity =
   | { readonly status: 'unverified'; readonly reason: 'unsigned-manual' };
 
 export interface RecipeInstallReview {
+  readonly desktopOnly?: boolean;
   /** `update` when a recipe with this id is already installed. */
   readonly state: 'install' | 'update';
   readonly recipe: Recipe;
@@ -316,6 +319,10 @@ async function buildReview(
   if (!policy.ok) return policy;
 
   const review: RecipeInstallReview = {
+    desktopOnly: !officialWebGateway(
+      { id: toExtensionInstallId(recipe.id), manifest, checksum },
+      keyTrust ? { ...keyTrust, digest: checksum } : undefined,
+    ),
     state: previous === null ? 'install' : 'update',
     recipe,
     providerId: recipe.id,
@@ -512,17 +519,6 @@ export async function prepareRecipeInstallFromUrl(
   const parsed = validateRecipeDocument(json);
   if (!parsed.ok) return parsed;
   return buildReview(parsed.value, deps, origin.value, null);
-}
-
-/** Timing-safe equality for signature strings (either may be absent). */
-function signaturesEqual(left: string | undefined, right: string | undefined): boolean {
-  if (left === undefined || right === undefined) return left === right;
-  const a = new TextEncoder().encode(left);
-  const b = new TextEncoder().encode(right);
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= (a[i] ?? 0) ^ (b[i] ?? 0);
-  return diff === 0;
 }
 
 /**

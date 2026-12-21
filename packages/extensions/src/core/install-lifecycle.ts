@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { loadCatalogTrustState } from './catalog-trust-store.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog } from './extension-logs.js';
+import { officialWebGateway } from './official-web.js';
 import {
   catalogKeyPinId,
   type CatalogTrustRoot,
@@ -94,6 +95,7 @@ type InstallProvenance = z.output<typeof provenanceSchema>;
 export type InstallLifecycleState = z.output<typeof lifecycleStateSchema>;
 
 export interface InstallLifecycle {
+  readonly webGateway?: NonNullable<ReturnType<typeof officialWebGateway>>;
   readonly providerId: string;
   readonly trustClass: InstallTrustClass;
   readonly revokedBy: InstallRevocationReason | null;
@@ -263,7 +265,10 @@ export function classifyInstall(
   // keep S13 semantics and run until held; only unsigned rows default to held.
   const heldByDefault = trustClass === 'unsigned' && decision === null;
   const held = decision === 'held' ? 'explicit' : heldByDefault ? 'default' : null;
+  const webGateway =
+    held === null && revokedBy === null ? officialWebGateway(entry, provenance) : undefined;
   return {
+    ...(webGateway ? { webGateway } : {}),
     providerId,
     trustClass,
     revokedBy,

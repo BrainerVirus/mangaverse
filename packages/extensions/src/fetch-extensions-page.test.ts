@@ -76,7 +76,7 @@ describe('fetchExtensionsPage', () => {
     expect(page.registries).toEqual([]);
   });
 
-  it('marks a compatible recipe available on web and desktop', async () => {
+  it('marks an unverified recipe desktop-only despite legacy approval', async () => {
     const { db } = await createSqlJsHarness();
     const manifest = {
       ...demoInstallMetadata().manifest,
@@ -93,7 +93,7 @@ describe('fetchExtensionsPage', () => {
 
     const web = await fetchExtensionsPage(db, 'web');
     expect(web.providers[0]?.isRecipe).toBe(true);
-    expect(web.providers[0]?.recipeWebBlocked).toBe(false);
+    expect(web.providers[0]?.recipeWebBlocked).toBe(true);
 
     const desktop = await fetchExtensionsPage(db, 'desktop');
     expect(desktop.providers[0]?.isRecipe).toBe(true);

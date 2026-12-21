@@ -50,6 +50,13 @@ auth/quota/kill-switch machinery. The Cloudflare Worker therefore stays the sole
 Worker egress (such as Remanga) or come from third-party community registries are labeled **Desktop only** in the web
 UI and directory.
 
+For these four non-CORS families, web requests for metadata, covers and chapter images go straight to
+the authenticated Worker after local cache lookup. A missing gateway or session never triggers a direct
+retry. The app checks the installed recipe against its verified publisher provenance and the release
+pins in `packages/extensions/src/core/official-web.ts`. Review new signed releases before adding pins;
+the separate plan digest comes from `gateway/policy.json`. Restored recipes without local provenance
+need a verified reinstall. Desktop networking remains direct.
+
 ### Rough capacity
 
 Free Workers allow 100,000 requests a day. At about 30 images a chapter, that is roughly 3,000 chapters a
