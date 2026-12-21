@@ -458,7 +458,7 @@ const D = {
   }),
   pageRecipeUnavailable: msg({
     id: 'extensions.page.recipeUnavailableOnWeb',
-    message: 'Recipe unavailable on web',
+    message: 'Desktop only',
   }),
   pageSourceUrl: msg({ id: 'extensions.page.sourceUrl', message: 'Source URL' }),
   pageCapabilityCount: msg({
@@ -1773,6 +1773,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     noneDeclared: t(D.noneDeclared),
     updates: t(D.updates),
     manualUpdates: t(D.recipeManualUpdates),
+    desktopOnly: t(D.pageRecipeUnavailable),
     version: t(D.version),
     languages: t(D.languages),
     capabilities: t(D.capabilities),

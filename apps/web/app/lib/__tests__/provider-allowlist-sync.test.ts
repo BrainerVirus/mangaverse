@@ -126,6 +126,7 @@ describe('provider allowlist sync', () => {
     policyMock.checkInstalledRecipe = undefined;
     policyMock.buildRecipeTransportPolicy = undefined;
     policyMock.validateRecipeDocument = undefined;
+    policyMock.loadInstallLifecycles = undefined;
     store = [];
     main = new Map();
     calls = [];
@@ -180,7 +181,26 @@ describe('provider allowlist sync', () => {
     ]);
   });
 
-  it('registers recipe domains on web without gateway identity or desktop transport grants', async () => {
+  it('keeps the signed recipe checksum separate from the reviewed Worker plan', async () => {
+    const id = 'asurascans';
+    const domains = ['api.asurascans.com'];
+    const gateway = { version: '1.0.0', digest: 'a'.repeat(64), required: true };
+    policyMock.loadInstallLifecycles = async () =>
+      ok(new Map([[id, { refusal: null, webGateway: gateway }]]));
+    store = [
+      entry({
+        id: toExtensionInstallId(id),
+        checksum: 'b'.repeat(64),
+        manifest: { ...MANGADEX_MANIFEST, id: toProviderId(id), network: { domains }, recipe: {} },
+      }),
+    ];
+    await syncProviderNetworkAllowlist(db);
+    expect(calls.at(-1)?.providers).toEqual([
+      { providerId: id, domains, gateway, digest: 'b'.repeat(64), approvedForWeb: true },
+    ]);
+  });
+
+  it('omits community domains on web even with legacy approval', async () => {
     store = [
       entry({
         id: toExtensionInstallId('comick-recipe'),
@@ -206,14 +226,7 @@ describe('provider allowlist sync', () => {
 
     await syncProviderNetworkAllowlist(db);
 
-    expect(calls.at(-1)?.providers).toEqual([
-      {
-        providerId: 'comick-recipe',
-        domains: ['api.comick.dev', 'meo.comick.pictures'],
-        approvedForWeb: false,
-      },
-      { providerId: 'unapproved-recipe', domains: ['api.example.test'], approvedForWeb: false },
-    ]);
+    expect(calls.at(-1)?.providers).toEqual([]);
   });
 
   it('Given a failed sync, When the next sync runs, Then the failure rejects and the retry sends the same snapshot', async () => {

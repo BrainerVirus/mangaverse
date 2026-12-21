@@ -55,10 +55,12 @@ import { isSafeExternalUrl } from './url-protocol.js';
  */
 const providerDomainsByProvider = new Map<string, readonly string[]>();
 /** Providers whose registration names a reviewed gateway identity (S14). */
-const gatewayByProvider = new Map<
-  string,
-  { readonly version?: string; readonly digest?: string }
->();
+type GatewayIdentity = NonNullable<ProviderNetworkRegistration['gateway']>;
+const gatewayByProvider = new Map<string, GatewayIdentity>();
+
+function requiresGateway(providerId: string): boolean {
+  return gatewayByProvider.get(normalizeProviderId(providerId))?.required === true;
+}
 
 /** A gateway-eligible provider: the config plus its server-checked lookup keys. */
 interface GatewayTarget {
@@ -182,7 +184,7 @@ function isProviderHostAllowed(providerId: string, url: string): boolean {
 
 function normalizeGatewayIdentity(
   value: ProviderNetworkRegistration['gateway'],
-): { readonly version?: string; readonly digest?: string } | undefined {
+): GatewayIdentity | undefined {
   if (value === undefined) return undefined;
   const version =
     typeof value.version === 'string' &&
@@ -195,6 +197,7 @@ function normalizeGatewayIdentity(
       ? value.digest.toLowerCase()
       : undefined;
   return {
+    ...(value.required === true ? { required: true } : {}),
     ...(version !== undefined ? { version } : {}),
     ...(digest !== undefined ? { digest } : {}),
   };
@@ -202,7 +205,7 @@ function normalizeGatewayIdentity(
 
 function replaceProviderDomains(providers: readonly ProviderNetworkRegistration[]): void {
   const next = new Map<string, readonly string[]>();
-  const nextGateway = new Map<string, { readonly version?: string; readonly digest?: string }>();
+  const nextGateway = new Map<string, GatewayIdentity>();
   for (const registration of providers) {
     const providerId = normalizeProviderId(registration.providerId);
     next.set(providerId, normalizeProviderDomains(registration.domains));
@@ -893,11 +896,14 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         }
 
         const gateway = providerId === undefined ? undefined : gatewayConfigFor(providerId);
-        if (gateway?.config.preferGateway === true) {
+        if (
+          gateway?.config.preferGateway === true ||
+          (providerId !== undefined && requiresGateway(providerId))
+        ) {
+          if (!gateway)
+            return err(platformGatewayRefused('This source requires a configured gateway.'));
           // Gateway-first is authoritative: a refusal or outage never falls
           // through to a direct browser fetch that would evade owner policy.
-          // Image bytes stay direct-first unless `preferGateway` is set: routing
-          // 80-112 covers through the shared gateway would exhaust its limits.
           const access = await gatewayAccess(gateway);
           if (access === undefined) {
             return err(
@@ -1032,10 +1038,13 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         const gateway = gatewayConfigFor(input.providerId);
-        const gatewayFirstApi =
-          gateway !== undefined &&
-          (gateway.config.preferGateway === true || gateway.config.preferGatewayApi === true);
-        if (gateway !== undefined && gatewayFirstApi) {
+        if (
+          requiresGateway(input.providerId) ||
+          gateway?.config.preferGateway === true ||
+          gateway?.config.preferGatewayApi === true
+        ) {
+          if (!gateway)
+            return err(platformGatewayRefused('This source requires a configured gateway.'));
           // MangaDex's edge refuses non-localhost browser origins, so the direct
           // JSON attempt can never succeed on web; skip it to halve upstream API
           // hits. A signed-out session or gateway refusal remains terminal and
@@ -1113,7 +1122,7 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         // retry once there and surface its result. A 401 is deliberately not
         // retried: every provider API here is unauthenticated.
         const access =
-          gateway !== undefined && gateway.config.preferGateway !== true && response.status === 403
+          gateway !== undefined && response.status === 403
             ? await gatewayAccess(gateway)
             : undefined;
         if (access !== undefined) {

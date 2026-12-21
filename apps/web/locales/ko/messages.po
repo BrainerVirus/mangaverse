@@ -5288,7 +5288,7 @@ msgstr "레시피"
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.recipeUnavailableOnWeb"
-msgstr "웹에서 사용할 수 없는 레시피"
+msgstr "데스크톱 앱 전용"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

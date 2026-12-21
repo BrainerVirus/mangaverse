@@ -12,6 +12,7 @@ function summarizeInstalledProvider(
   provider: ExtensionInstallMetadata,
   runtime: 'web' | 'desktop',
   trust: ProviderTrustSummary | undefined,
+  hasWebGateway: boolean,
 ): InstalledProviderSummary {
   const enabledCapabilities = Object.values(provider.manifest.capabilities).filter(Boolean).length;
   const isRecipe = provider.manifest.recipe !== undefined;
@@ -26,7 +27,9 @@ function summarizeInstalledProvider(
     capabilityCount: enabledCapabilities,
     isRecipe,
     recipeWebBlocked:
-      isRecipe && runtime === 'web' && !provider.manifest.compatibility.platforms.includes('web'),
+      isRecipe &&
+      runtime === 'web' &&
+      (!hasWebGateway || !provider.manifest.compatibility.platforms.includes('web')),
     ...(trust !== undefined ? { trust } : {}),
   };
 }
@@ -58,6 +61,7 @@ export async function fetchExtensionsPage(
         provider,
         runtime,
         lifecycle === undefined ? undefined : toProviderTrustSummary(lifecycle),
+        lifecycle?.webGateway !== undefined,
       );
     }),
   ].sort((a, b) => a.name.localeCompare(b.name));

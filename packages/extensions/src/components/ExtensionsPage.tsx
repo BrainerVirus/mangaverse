@@ -138,7 +138,7 @@ export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
   exportedWithWarningsTitle: 'Exported with warnings',
   importFinishedWithWarningsTitle: 'Import finished with warnings',
   installedProviders: 'Installed providers',
-  recipeUnavailableOnWeb: 'Recipe unavailable on web',
+  recipeUnavailableOnWeb: 'Desktop only',
   sourceUrl: 'Source URL',
   version: 'Version',
   capabilities: 'Capabilities',

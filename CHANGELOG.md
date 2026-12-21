@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Web routes reviewed releases of ManhwaUS, Asura Scans, ApollComics and MangaGoku through the gateway and marks unsupported recipes as desktop only.
+
 ### Fixed
 
 - Persist web schema repair flushes and reconcile pre-upgrade snapshots written by older tabs during fallback merge.

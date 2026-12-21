@@ -106,6 +106,7 @@ const providerNetworkRegistration = z
     approvedForWeb: z.boolean().exactOptional(),
     gateway: z
       .strictObject({
+        required: z.boolean().exactOptional(),
         version: z.string().max(64).exactOptional(),
         digest: z
           .string()

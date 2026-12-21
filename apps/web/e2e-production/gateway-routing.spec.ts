@@ -21,7 +21,7 @@ import {
 
 /**
  * Web gateway routing (spec W4/W5): bundled MangaDex JSON uses the
- * gateway without a direct probe. A community recipe uses direct GET only
+ * gateway without a direct probe. A community recipe stays desktop-only
  * and never reaches the gateway.
  *
  * The build is compiled with GATEWAY_URL=http://gateway.e2e.test (the production
@@ -434,7 +434,7 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
   });
 });
 
-test('Given a signed-in web session, a confirmed community recipe searches by direct GET and never calls the gateway', async ({
+test('Given a signed-in web session, a desktop-only community recipe makes no search requests', async ({
   page,
   localQuickOnboarding,
   mockMangaDex,
@@ -456,15 +456,12 @@ test('Given a signed-in web session, a confirmed community recipe searches by di
 
   // The shared fixture signed in and finished setup before the page ran.
   const dialog = await reviewRecipe(page);
+  await expect(dialog.getByTestId('recipe-review')).toContainText('Desktop only');
 
   await dialog.getByRole('button', { name: 'Confirm install' }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
   await search(page, 'solo');
-  await expect(page.getByRole('button', { name: 'Solo Leveling' }).first()).toBeVisible({
-    timeout: 20_000,
-  });
-  expect(methods).toEqual(['GET']);
   // Global Search also queries the bundled provider. Only that query may use the gateway.
   await expect
     .poll(() => gateway)
@@ -474,6 +471,7 @@ test('Given a signed-in web session, a confirmed community recipe searches by di
         target: expect.stringMatching(/^https:\/\/api\.mangadex\.org\/manga\?.*\btitle=solo(&|$)/),
       }),
     ]);
+  expect(methods).toEqual([]);
 });
 
 test('Given a signed-out session, When a provider search deep link opens, Then the gate keeps the landing and the gateway is never called', async ({

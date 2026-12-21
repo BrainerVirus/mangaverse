@@ -109,6 +109,48 @@ const PROVENANCE = (digest: string, keyId = 'edge-key-2026') => ({
   verifiedAt: '2026-02-01T00:00:00.000Z',
 });
 
+it('binds the reviewed Asura gateway plan only to its verified family install', async () => {
+  const digest = '8b913e20d72f9c66896236fe692c8e831f19e5c6eae7ba3e4f9d5a49005e4a40';
+  const original = await row(recipe({ id: 'asurascans', version: '1.0.0' }), {
+    publisher: 'brainervirus',
+    signature:
+      '3pEsyhQCRpL0hwnP-MFC_NDvFuKVyk58J5iz-OqIabSUzgfMqAXacXQ6U6RAiIPbEnXRTWAqwqo-_mS1XV95DQ',
+  });
+  const entry = {
+    ...original,
+    checksum: digest,
+    manifest: { ...original.manifest, checksum: digest },
+  };
+  const binding = {
+    ...PROVENANCE(digest, 'asura-key-1'),
+    publisherId: 'brainervirus',
+    fingerprint: 'vhzOV3tCNqpT6kx9teYA_IgPF3AgeKeIRoRVhl7SC30',
+  };
+  const trustState = emptyCatalogTrustState();
+  const lifecycle = lifecycleWith({ provenance: { asurascans: binding } });
+  expect(classifyInstall(entry, { trustState, lifecycle }).webGateway).toEqual({
+    version: '1.0.0',
+    digest: 'cdfb2d8c9546bf0800b42abfcea5388090601db777ae4a6d548e8051ee7ec3fc',
+    required: true,
+  });
+  for (const provenance of [
+    {},
+    { asurascans: { ...binding, fingerprint: 'A'.repeat(43) } },
+    { asurascans: { ...binding, digest: 'b'.repeat(64) } },
+  ]) {
+    expect(
+      classifyInstall(entry, { trustState, lifecycle: lifecycleWith({ provenance }) }).webGateway,
+    ).toBeUndefined();
+  }
+  expect(
+    classifyInstall(entry, {
+      trustState: { ...trustState, revokedKeyFingerprints: [binding.fingerprint] },
+      lifecycle,
+    }).webGateway,
+  ).toBeUndefined();
+  expect(classifyInstall(original, { trustState, lifecycle }).webGateway).toBeUndefined();
+});
+
 function trustedRoot(keyId = 'edge-key-2026'): CatalogTrustRoot {
   return {
     formatVersion: 1,

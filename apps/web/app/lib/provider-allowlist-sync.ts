@@ -142,6 +142,11 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
     const domains = manifest.network?.domains;
     if (domains !== undefined && domains.length > 0) {
       const isBundled = manifest === getBundledProviderManifest(String(manifest.id));
+      const webGateway =
+        !desktop && lifecycles.ok
+          ? lifecycles.value.get(String(manifest.id))?.webGateway
+          : undefined;
+      if (!desktop && !isBundled && !webGateway) continue;
       let transport: ProviderNetworkRegistration['transport'];
       if (desktop && manifest.recipe !== undefined) {
         const parsedRecipe = validateRecipeDocument(manifest.recipe);
@@ -150,7 +155,8 @@ async function syncInstalledProviders(db: AppDrizzleDb, revision: number): Promi
       snapshot.push({
         providerId: String(manifest.id),
         domains,
-        approvedForWeb: isBundled,
+        approvedForWeb: isBundled || webGateway !== undefined,
+        ...(webGateway ? { gateway: webGateway } : {}),
         // S14a: the reviewed gateway identity. The gateway independently verifies
         // version/digest against owner policy; this is a lookup key, not a grant.
         ...(isBundled

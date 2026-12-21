@@ -145,6 +145,8 @@ export interface ProviderNetworkRegistration {
    * `(providerId, version, digest, operation)` and refuses unknown values.
    */
   readonly gateway?: {
+    /** Non-CORS sources require the gateway even for images. */
+    readonly required?: boolean;
     readonly version?: string;
     readonly digest?: string;
   };

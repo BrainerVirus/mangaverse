@@ -270,13 +270,13 @@ describe('getBindingForMangaId / getBindingForChapterId with recipes', () => {
     expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
   });
 
-  it('Given a compatible recipe on web, Then both lookups resolve its binding', async () => {
+  it('omits web bindings when a recipe lacks verified gateway provenance', async () => {
     await registerInstalledRecipeProviders({} as never, [
       await recipeEntry({ approvedForWeb: false }),
     ]);
 
-    expect(getBindingForMangaId(RECIPE_MANGA_ID)?.providerId).toBe('comick-recipe');
-    expect(getBindingForChapterId(RECIPE_CHAPTER_ID)?.providerId).toBe('comick-recipe');
+    expect(getBindingForMangaId(RECIPE_MANGA_ID)).toBeNull();
+    expect(getBindingForChapterId(RECIPE_CHAPTER_ID)).toBeNull();
   });
 
   it('Given a recipe disabled after being registered, Then re-registering clears both lookups', async () => {
