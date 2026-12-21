@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   # Decides whether this run has anything to prove. Every product job is gated on it, so a
-  # docs-only change costs one tiny runner instead of a full build plus eight E2E shards.
+  # docs-only change costs one tiny runner instead of a full build plus E2E shards.
   # A plain git diff instead of a path-filter action: one fewer third-party action to pin,
   # and the skip rules sit next to the comment that explains why each one is safe.
   changes:
@@ -30,8 +30,8 @@ jobs:
     outputs:
       # "true" when at least one changed file can affect lint, build, tests or the app.
       code: ${{ steps.classify.outputs.code }}
-      # Newline-separated repo-relative paths since the diff base, for the shadow
-      # affected-spec selector. Empty when classification fell back to the full gate set
+      # Newline-separated repo-relative paths since the diff base, for the
+      # affected-spec prediction. Empty when classification fell back to the full gate set
       # (no merge base, empty diff, failed diff); the selector reads empty as full.
       files: ${{ steps.classify.outputs.files }}
     steps:
@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The shadow affected-spec job needs the changed paths, not just the boolean.
+          # The affected-spec prediction step needs the changed paths, not just the boolean.
           # Multiline GITHUB_OUTPUT keeps one path per line; emitted on every exit path so
           # a fallback branch never leaves the output undefined. An empty body means "no
           # trustworthy diff", which scripts/e2e-affected.mjs reads as full.
@@ -212,7 +212,7 @@ jobs:
           # fails the job either way, just without the diagnosis).
           for workflow in .github/workflows/ci.yml .github/workflows/nightly.yml; do
             # Every image line in the file, not just the first: ci.yml alone carries
-            # three copies (shards, cross-engine, shadow), and a bump that updates only
+            # two copies (shards, cross-engine), and a bump that updates only
             # the shards would leave cross-engine silently on the previous engine.
             image_tags=$(grep -oE '^      image: mcr\.microsoft\.com/playwright:v[0-9][0-9A-Za-z.+-]*-noble' "$workflow" | sed 's/.*:v//; s/-noble$//' || true)
             if [ -z "$image_tags" ]; then
@@ -229,16 +229,14 @@ jobs:
           done
           echo "E2E containers match @playwright/test@$lock_version."
 
-      # Same cache shape as the build job. The sha suffix keeps every run's save distinct;
-      # the prefix restore hands back the newest cache for this lockfile, which is what
-      # makes package `test` tasks (and their jsdom setup) reusable between runs.
+      # Each job type owns its saves; a faster job must not win another job's key.
       - name: Restore turbo cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       # oxlint, including the @shadcn/lint design-system plugin from .oxlintrc.json.
       - name: Lint
@@ -254,38 +252,97 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Test
-        # The runner has two cores. Uncapped Turbo concurrency started ~10 package
-        # suites (each with jsdom workers) at once and pushed 100ms tests past the
-        # 5s Vitest timeout. Bound the task concurrency instead of raising timeouts.
-        run: pnpm exec turbo run test --concurrency=2 && node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs lint/ui-sdk-boundary.test.mjs
+      # The runner has two cores. Bound Turbo concurrency: uncapped package suites
+      # plus jsdom workers pushed ordinary asynchronous tests past 5s. Web tests
+      # run in `web-unit`; all other workspace suites stay here.
+      - name: Package tests
+        run: pnpm exec turbo run test --filter='!@app/web' --concurrency=2
 
-      - name: Gateway and script tests
-        # gateway/ is a standalone wrangler project outside the workspace, so turbo never
-        # runs its suite; without this step a broken gateway export (#501) or a script
-        # regression ships unnoticed. Together with the node --test files above, these are
-        # every suite the root `pnpm test` runs; add a new suite to both lists.
-        run: pnpm test:gateway && node --test scripts/sync/provision-email.test.mjs scripts/sync/supabase-config.test.mjs scripts/install/install.test.mjs
+      - name: Repository script and gateway tests
+        run: pnpm test:node
 
       # CI tooling lives in scripts/*.mjs and is invoked from workflow steps, never
-      # imported, so nothing typechecks it. knip already treats those commands as
-      # entries; this parse gate keeps the entry honest without executing the scripts.
+      # imported. This parse gate keeps those entries honest without running them.
       - name: CI tooling scripts parse
         run: |
           node --check scripts/ci-report.mjs
           node --check scripts/e2e-shards.mjs
           node --check scripts/e2e-affected.mjs
 
+      # Inventory once for both the shard-map coverage guard and the affected-spec
+      # prediction. `--silent` keeps pnpm's banner out of the JSON.
+      - name: Inventory production specs
+        run: pnpm --silent --filter @app/web exec playwright test --config playwright.production.config.ts --list --reporter=json > /tmp/e2e-list.json
+
       # A committed shard map is a snapshot: if specs are added/removed without
       # regenerating it, a spec would run on no shard.
       - name: E2E shard map covers every spec
         if: hashFiles('scripts/e2e-shard-map.json') != ''
+        run: node scripts/e2e-shards.mjs --verify scripts/e2e-shard-map.json --list /tmp/e2e-list.json
+
+      # Record the selector's prediction alongside the mandatory full partition's
+      # telemetry. Re-running a predicted subset cannot detect a failure the full
+      # suite omitted, and all tests already ran in `e2e`, so there is no second
+      # shadow execution.
+      - name: Predict affected specs
+        env:
+          CHANGED_FILES: ${{ needs.changes.outputs.files }}
         run: |
-          pnpm --filter @app/web exec playwright test --config playwright.production.config.ts --list --reporter=json > /tmp/e2e-list.json
-          node scripts/e2e-shards.mjs --verify scripts/e2e-shard-map.json --list /tmp/e2e-list.json
+          printf '%s\n' "$CHANGED_FILES" > /tmp/changed-files.txt
+          node scripts/e2e-affected.mjs --files /tmp/changed-files.txt \
+            --list /tmp/e2e-list.json --out /tmp/e2e-affected-report.json --format lines
+
+      - name: Upload affected prediction
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-affected-shadow-report
+          path: /tmp/e2e-affected-report.json
+          if-no-files-found: error
+          retention-days: 7
+
+  web-unit:
+    name: Web unit ${{ matrix.shard }}/2
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Restore prior runs' package builds from checks, without two shards both
+      # uploading the same cache. A cold first run builds in each shard.
+      - name: Restore checks turbo cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-checks-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            turbo-${{ runner.os }}-checks-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm exec turbo run build --filter='@app/web^...'
+      # Vitest's worker count comes from the config (4). Two shards each using
+      # two workers match the two-core runner without oversubscribing it.
+      - run: pnpm --filter @app/web test --shard=${{ matrix.shard }}/2 --maxWorkers=2
 
   build:
-    name: Build, Doctor, Knip
+    name: Build web
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
@@ -311,12 +368,12 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          key: turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: |
-            turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            turbo-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
       - name: Build
-        run: pnpm build
+        run: pnpm exec turbo run build --filter=@app/web
         env:
           # Build-time sync config for the E2E artifact: a fake host the sync spec
           # intercepts. Vite inlines these at build time, so runtime env cannot add them.
@@ -324,27 +381,55 @@ jobs:
           SUPABASE_ANON_KEY: e2e-anon-key
           GATEWAY_URL: http://gateway.e2e.test
 
-      # After the build: the turbo cache and the package dist/ trees are warm,
-      # and a red gate fails the job before the slower E2E steps run.
-      # react-doctor's cache lives in node_modules/.cache (not restored here),
-      # so the scan is cold on CI.
-      - name: Doctor
-        run: pnpm run doctor
-
-      - name: Knip
-        run: pnpm knip
-
-      # Build once, run every E2E shard against the same output. This removes
-      # six duplicate web builds from the critical path.
+      # Publish immediately. Doctor and Knip gate CI in their own job, so they
+      # cannot hold up starting E2E shards.
       - name: Upload web build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-output
+          compression-level: 1
           path: apps/web/.output/**
           # .output begins with a dot, which upload-artifact skips by default.
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+
+  desktop:
+    name: Desktop build, Doctor, Knip
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Desktop depends on web, so Turbo's `!@app/web` filter still schedules the
+      # SSR build. The desktop script builds renderer dependencies and its static
+      # shell itself, without the SSR output Doctor and Knip do not inspect.
+      - name: Build desktop
+        run: pnpm --filter @app/desktop build
+        env:
+          SUPABASE_URL: http://supabase.e2e.test
+          SUPABASE_ANON_KEY: e2e-anon-key
+          GATEWAY_URL: http://gateway.e2e.test
+      - name: Doctor
+        run: pnpm run doctor
+      - name: Knip
+        run: pnpm knip
 
   storybook:
     name: Storybook build and story tests
@@ -427,8 +512,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-        total: [8]
+        # Run 50584113005: 6,430 Chromium seconds, ~459 per balanced shard.
+        # 14 shards x 2 workers keeps the workflow within 20 concurrent jobs and
+        # bounds each runner to two cores. scripts/e2e-shard-map.json holds the split.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        total: [14]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -452,17 +540,7 @@ jobs:
           name: web-output
           path: apps/web/.output
 
-      # The shards are the wall-clock bound. They share one build and run beside
-      # checks and quality instead of after them.
-      # Shard membership is duration-balanced once stage 2 commits
-      # scripts/e2e-shard-map.json (generated by scripts/e2e-shards.mjs from a real
-      # JSON reporter run); until then each shard keeps Playwright's count-based
-      # --shard split, so this step is unchanged for the run that produces telemetry.
-      # The committed map holds the chromium + chromium-mobile durations only, which is
-      # what --project passes below: the cross-engine instances would otherwise inflate
-      # challenge-smoke.spec.ts to 10 min on one shard while the other seven sat at 8.
-      # The map is a snapshot: regenerate it whenever spec files are added or removed,
-      # otherwise a spec missing from the map would not run on any shard.
+      # Two independent project/file groups per runner; retain in-file ordering.
       - name: Production web smoke test
         # The container's default shell is dash, which rejects `set -o pipefail`.
         shell: bash
@@ -477,14 +555,15 @@ jobs:
             printf 'Duration-partitioned shard %s/%s:\n%s\n' "$SHARD" "$TOTAL" "$shard_files"
             # shellcheck disable=SC2086 # generated spec paths contain no whitespace
             pnpm --filter @app/web exec playwright test --config playwright.production.config.ts \
-              --project=chromium --project=chromium-mobile $shard_files
+              --workers=2 --project=chromium --project=chromium-mobile $shard_files
           else
             pnpm --filter @app/web exec playwright test --config playwright.production.config.ts \
-              --project=chromium --project=chromium-mobile --shard="$SHARD/$TOTAL"
+              --workers=2 --project=chromium --project=chromium-mobile --shard="$SHARD/$TOTAL"
           fi
 
       # One JSON report per shard, written by the config's CI reporter and uploaded even
-      # when the shard fails: stage 2 builds the duration-balanced map from these files.
+      # when the shard fails. Regenerate scripts/e2e-shard-map.json from these files when
+      # durations drift or specs change.
       - name: Upload shard telemetry
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -507,7 +586,7 @@ jobs:
   # challenge-smoke scope that the sweep used to run on all five projects costs 6.29 min
   # of test time on run 48979542345 (21 instances; 55 s of the per-project total is the
   # idle-stability watch), and on the PR shard it landed entirely on shard 1 — the
-  # wall-clock bound — while the other seven shards waited for it. It now runs once, as
+  # wall-clock bound — while the other shards waited for it. It now runs once, as
   # its own job, where the coverage is worth the wall time:
   #
   #   push to main      always: release.yml trusts a green run of this workflow at the
@@ -595,117 +674,6 @@ jobs:
           path: apps/web/test-results
           retention-days: 3
 
-  # SHADOW MODE, STAGE 1 — deliberately non-blocking. This job runs the specs
-  # scripts/e2e-affected.mjs selects for this change beside the unchanged full partition,
-  # so the 20-PR study can compare the two before anyone trusts the selection. It is NOT
-  # in ci-ok's needs and continue-on-error absorbs any failure (selector, inventory, or a
-  # real shadow test failure): a red shadow never blocks a merge, it only leaves evidence.
-  # Enable-gate: stage 2 promotes the selection to a gate only after 20 affected-mode PR
-  # runs show zero full-suite failures outside the selection (recipe in the script header).
-  # Chromium only: the selection is an early warning, not the cross-engine matrix.
-  e2e-affected-shadow:
-    name: E2E affected (shadow, non-blocking)
-    needs: [changes, build]
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    # Job-level: a failed shadow run must not fail the workflow. Step-level guards below
-    # keep the report upload running after a failed selection or test step.
-    continue-on-error: true
-    # Same pinned image as e2e; it ships the browsers the shadow run needs and needs no
-    # install-deps. The tag is checked against pnpm-lock.yaml in the checks job.
-    container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
-      options: --ipc=host
-    env:
-      HOME: /root
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Download web build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: web-output
-          path: apps/web/.output
-
-      # One workspace-local directory for the selector's inputs, inventory and report so
-      # the artifact upload needs no /tmp path assumptions inside a container job.
-      - name: Write changed files
-        env:
-          CHANGED_FILES: ${{ needs.changes.outputs.files }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p apps/web/.affected-shadow
-          printf '%s\n' "$CHANGED_FILES" > apps/web/.affected-shadow/changed-files.txt
-
-      # --list evaluates the config and resolves the spec inventory without a server or a
-      # browser. The selector also uses it as the coverage guard, so a renamed spec fails
-      # this step instead of silently leaving a selection.
-      - name: Playwright spec inventory
-        run: |
-          pnpm --filter @app/web exec playwright test --config playwright.production.config.ts --list --reporter=json > apps/web/.affected-shadow/e2e-list.json
-
-      - name: Select affected specs
-        id: select
-        shell: bash
-        run: |
-          set -euo pipefail
-          node scripts/e2e-affected.mjs \
-            --files apps/web/.affected-shadow/changed-files.txt \
-            --list apps/web/.affected-shadow/e2e-list.json \
-            --out apps/web/.affected-shadow/e2e-affected-report.json \
-            --format lines > apps/web/.affected-shadow/e2e-affected-specs.txt
-          mode=$(node -p "require('./apps/web/.affected-shadow/e2e-affected-report.json').mode")
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          printf 'Selection mode: %s (%s spec file(s))\n' "$mode" "$(wc -l < apps/web/.affected-shadow/e2e-affected-specs.txt)"
-
-      # mode=full means the full partitioned E2E already proves the everything-affected
-      # change, and mode=skip means prose only, so both intentionally run nothing here.
-      - name: Run affected specs (Chromium)
-        if: steps.select.outputs.mode == 'affected'
-        shell: bash
-        env:
-          E2E_WEB_SERVER_COMMAND: pnpm start
-        run: |
-          set -euo pipefail
-          mapfile -t specs < apps/web/.affected-shadow/e2e-affected-specs.txt
-          if [ "${#specs[@]}" -eq 0 ]; then
-            echo "No specs selected."
-            exit 0
-          fi
-          printf 'Shadow run: %s affected spec file(s) on Chromium only.\n' "${#specs[@]}"
-          pnpm --filter @app/web exec playwright test \
-            --config playwright.production.config.ts \
-            --project=chromium \
-            "${specs[@]}"
-
-      # The study's input: {mode, specs, changedFiles, reason}. 7 days so the 20-PR study
-      # can still read a run after its 3-day full-suite telemetry is gone (read the pair
-      # promptly; the selection alone cannot show a miss).
-      - name: Upload shadow report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-affected-shadow-report
-          path: apps/web/.affected-shadow/e2e-affected-report.json
-          if-no-files-found: warn
-          retention-days: 7
-
   # One always-run job that closes the run. A docs-only push to main skips every product
   # job, and release.yml only tags a commit with a successful run of this workflow
   # (release.yml "No successful CI run (event push, branch main)"), so the run must still
@@ -714,12 +682,10 @@ jobs:
   # e2e-cross-engine is a gate where it runs (main pushes, `e2e:full` PRs) and is printed
   # as `skipped` on a default PR, so a green run never reads as cross-engine coverage that
   # did not happen.
-  # e2e-affected-shadow is deliberately absent from `needs`: it is stage-1 evidence, not
-  # a gate, and adding it here (or its result to the loop below) would gate a merge on a
-  # shadow run.
   ci-ok:
     name: CI gate
-    needs: [changes, docs-format, checks, build, e2e, e2e-cross-engine, storybook]
+    needs:
+      [changes, docs-format, checks, web-unit, build, desktop, e2e, e2e-cross-engine, storybook]
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -731,12 +697,15 @@ jobs:
           DOCS_FORMAT: ${{ needs.docs-format.result }}
           CHECKS: ${{ needs.checks.result }}
           BUILD: ${{ needs.build.result }}
+          WEB_UNIT: ${{ needs.web-unit.result }}
+          DESKTOP: ${{ needs.desktop.result }}
           E2E: ${{ needs.e2e.result }}
           CROSS_ENGINE: ${{ needs.e2e-cross-engine.result }}
           STORYBOOK: ${{ needs.storybook.result }}
         run: |
           echo "changes=$CHANGES code=$CODE docs-format=$DOCS_FORMAT checks=$CHECKS build=$BUILD e2e=$E2E cross-engine=$CROSS_ENGINE storybook=$STORYBOOK (skipped = not part of this change)"
-          for result in "$DOCS_FORMAT" "$CHECKS" "$BUILD" "$E2E" "$CROSS_ENGINE" "$STORYBOOK"; do
+          echo "web-unit=$WEB_UNIT desktop=$DESKTOP"
+          for result in "$DOCS_FORMAT" "$CHECKS" "$WEB_UNIT" "$DESKTOP" "$BUILD" "$E2E" "$CROSS_ENGINE" "$STORYBOOK"; do
             if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
               echo "::error::A gate job did not pass; see the job above."
               exit 1

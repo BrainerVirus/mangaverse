@@ -99,7 +99,8 @@ const projects = [
 // shard failure costs a whole job re-run and a review nudge. A push to main runs every
 // test once: main is the release gate (release.yml looks for a green run at the tagged
 // SHA), so a real flake must show up there instead of being retried away. Nothing else
-// in this config loosens — workers stay at 1 and forbidOnly stays on for CI.
+// in this config loosens — default workers stay at 1, forbidOnly stays on for CI, and
+// CI overrides workers per shard to match its two-core runner.
 const prCiRetries =
   process.env.CI !== undefined && process.env.GITHUB_EVENT_NAME === 'pull_request' ? 1 : 0;
 
