@@ -118,7 +118,7 @@ async function gatewayAttempt(
   },
   fetchImpl: typeof fetch,
 ): Promise<GatewayAttempt> {
-  const send = (accessToken: string) =>
+  const send = (accessToken: string, cache?: RequestCache) =>
     fetchThroughGateway(access.config, {
       targetUrl: input.targetUrl,
       providerId: access.providerId,
@@ -127,7 +127,9 @@ async function gatewayAttempt(
       ...(input.operation !== undefined ? { operation: input.operation } : {}),
       accessToken,
       fetchImpl,
-      ...(input.init === undefined ? {} : { init: input.init }),
+      ...(input.init === undefined && cache === undefined
+        ? {}
+        : { init: { ...input.init, ...(cache !== undefined ? { cache } : {}) } }),
     });
   const first = await send(input.accessToken);
   if (first.status !== 401) return { kind: 'response', response: first };
@@ -139,7 +141,7 @@ async function gatewayAttempt(
   if (replacement === undefined || replacement.length === 0 || replacement === input.accessToken) {
     return { kind: 'expired' };
   }
-  const second = await send(replacement);
+  const second = await send(replacement, 'no-store');
   if (second.status !== 401) return { kind: 'response', response: second };
   if (second.body !== null) await second.body.cancel().catch(() => undefined);
   return { kind: 'expired' };
@@ -558,12 +560,18 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
   function fetchBytesThroughGateway(
     url: string,
     access: GatewayAccess,
+    operation?: 'cover' | 'page',
   ): Promise<AppResult<PlatformNetworkFetchResult | undefined>> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), NETWORK_FETCH_TIMEOUT_MS);
     return gatewayAttempt(
       access,
-      { targetUrl: url, accessToken: access.accessToken, init: { signal: controller.signal } },
+      {
+        targetUrl: url,
+        accessToken: access.accessToken,
+        ...(operation !== undefined ? { operation } : {}),
+        init: { signal: controller.signal },
+      },
       sharedFetch,
     )
       .then(async (attempt): Promise<AppResult<PlatformNetworkFetchResult | undefined>> => {
@@ -912,7 +920,7 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
               }),
             );
           }
-          return fetchBytesThroughGateway(url, access);
+          return fetchBytesThroughGateway(url, access, options?.operation);
         }
 
         let refused: { readonly url: string | undefined } | undefined;
@@ -937,13 +945,17 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           // and validates it. A gateway refusal stays typed, never direct.
           if (refused.url === undefined && gateway !== undefined) {
             const access = await gatewayAccess(gateway);
-            if (access !== undefined) return fetchBytesThroughGateway(url, access);
+            if (access !== undefined) {
+              return fetchBytesThroughGateway(url, access, options?.operation);
+            }
           }
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         if (result === undefined && gateway !== undefined) {
           const access = await gatewayAccess(gateway);
-          if (access !== undefined) return fetchBytesThroughGateway(url, access);
+          if (access !== undefined) {
+            return fetchBytesThroughGateway(url, access, options?.operation);
+          }
         }
         return ok(result);
       },

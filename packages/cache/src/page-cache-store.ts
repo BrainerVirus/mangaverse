@@ -351,6 +351,7 @@ async function fetchRemotePage(
       adapter.network.fetchBytes(remoteUrl, {
         providerId,
         ...(referer !== undefined ? { referer } : {}),
+        operation: 'page',
       }),
   });
   if (!result.ok) {

@@ -586,6 +586,7 @@ describe('cover cache store with a main-side fetch-and-store', () => {
     expect(resolved?.fromCache).toBe(false);
     expect(fetchBytes).toHaveBeenCalledWith('https://uploads.mangadex.org/cover.jpg', {
       providerId: 'mangadex',
+      operation: 'cover',
     });
   });
 });
@@ -1166,6 +1167,7 @@ describe('cover cache store image referer', () => {
     expect(fetchBytes).toHaveBeenCalledWith(COVER_URL, {
       providerId: 'mangagoku',
       referer: 'https://www.mangagoku.com/',
+      operation: 'cover',
     });
   });
 
@@ -1214,6 +1216,7 @@ describe('cover cache store image referer', () => {
     });
     expect(fetchBytes).toHaveBeenCalledWith('https://uploads.mangadex.org/covers/plain.jpg', {
       providerId: 'mangadex',
+      operation: 'cover',
     });
   });
 
@@ -1240,7 +1243,10 @@ describe('cover cache store image referer', () => {
       mangaId: 'plain-http-source',
       remoteUrl: COVER_URL,
     });
-    expect(fetchBytes).toHaveBeenCalledWith(COVER_URL, { providerId: 'mangagoku' });
+    expect(fetchBytes).toHaveBeenCalledWith(COVER_URL, {
+      providerId: 'mangagoku',
+      operation: 'cover',
+    });
   });
 
   it('Given an opted-in provider manifest, When a user-provided cover loads, Then no provider referer is sent', async () => {

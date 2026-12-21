@@ -381,7 +381,7 @@ test("a declared header subset is validated but never forwarded upstream", async
   assert.ok(upstream);
   assert.match(upstream.headers.get("user-agent") ?? "", /^MangaVerse\//);
   assert.equal(upstream.headers.get("accept"), "*/*");
-  assert.equal(upstream.headers.get("accept-encoding"), "identity");
+  assert.equal(upstream.headers.get("accept-encoding"), "gzip, br");
   assert.equal(upstream.headers.get("cookie"), null);
   assert.equal(upstream.headers.get("authorization"), null);
   assert.equal(upstream.headers.get("x-client"), null);

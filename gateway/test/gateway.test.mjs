@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   createClock,
   createHarness,
+  createQuotaNamespace,
   healthRequest,
   kvStub,
   targetRequest,
@@ -673,20 +674,40 @@ test("a cold KV read failure fails closed, then a successful read applies", asyn
   assert.ok(reads > 0);
 });
 
-test("a CORS preflight counts against the daily budget like any Worker request", async () => {
-  // Every /fetch carries Authorization, so the browser preflights each distinct URL;
-  // the Workers free allowance counts those OPTIONS requests too.
-  const harness = await createHarness({ env: { DAILY_BUDGET: "1" } });
+test("a CORS preflight answers at the edge without touching the quota DO or daily budget", async () => {
+  // OPTIONS preflights return 204 at the edge without serializing through the
+  // global Quota Durable Object or double-counting against the daily budget.
+  let quotaCalls = 0;
+  const baseQuota = createQuotaNamespace({ DAILY_BUDGET: "1" });
+  const countingNamespace = {
+    idFromName: (name) => baseQuota.namespace.idFromName(name),
+    get: (id) => {
+      const stub = baseQuota.namespace.get(id);
+      return {
+        fetch: (request) => {
+          quotaCalls += 1;
+          return stub.fetch(request);
+        },
+      };
+    },
+  };
+  const harness = await createHarness({
+    env: { DAILY_BUDGET: "1", DAILY_BUDGET_RESERVE: "0" },
+    quotaNamespace: countingNamespace,
+  });
   const preflight = await harness.gateway.handle(
     new Request(`https://gateway.test/fetch?url=${encodeURIComponent(MANGADEX)}`, {
       method: "OPTIONS",
     }),
   );
   assert.equal(preflight.status, 204);
+  assert.equal(quotaCalls, 0);
   const fetched = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
-  assert.equal(fetched.status, 503);
-  assert.equal((await fetched.json()).error, "budget_reached");
-  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 0);
+  assert.equal(fetched.status, 200);
+  const overBudget = await harness.gateway.handle(targetRequest(MANGADEX, harness.token));
+  assert.equal(overBudget.status, 503);
+  assert.equal((await overBudget.json()).error, "budget_reached");
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, 1);
 });
 
 test("a preflight answer is cacheable so a repeated URL is not preflighted again", async () => {

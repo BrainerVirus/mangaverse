@@ -259,6 +259,7 @@ export async function createHarness(options) {
       fetchImpl: fake.fetchImpl,
       now: clock.now,
       ...(options.policy !== undefined ? { policy: options.policy } : {}),
+      ...(options.cacheApi !== undefined ? { cacheApi: options.cacheApi } : {}),
       log: (event) => logs.push(event),
     },
   );

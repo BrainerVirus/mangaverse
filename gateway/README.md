@@ -277,46 +277,53 @@ invocation count is decided in that one named object, which serializes its turns
 and persists state; two isolates cannot both spend the last unit. A missing
 binding, timeout, non-200 or malformed limiter answer refuses `503
 limiter_unavailable`; there is no fallback to isolate-local counters. `/health`
-reports `limiterAvailable`. The daily budget counts every fetch invocation,
-preflights included, and stops at `DAILY_BUDGET - reserve` before the platform
-allowance; `/health` itself never counts and stays exempt.
+reports `limiterAvailable`. The daily budget counts every non-preflight fetch
+invocation and stops at `DAILY_BUDGET - reserve` before the platform allowance;
+`OPTIONS` CORS preflights answer 204 at the edge without touching the Quota
+Durable Object, and `/health` itself never counts and stays exempt.
 
-**Metadata cache and single-flight (W6).** Validated JSON and HTML metadata GETs
-for the reviewed `search`, `browseLatest`, `browsePopular`, `detail` and
-`chapters` operations may be cached briefly: default TTL 180 s
-(`METADATA_CACHE_TTL_MS`, 0 disables). The cache is a read-through store backed
-by the Cloudflare Cache API (`caches.default`) with an in-isolate TTL Map
-fallback when unavailable. Concurrent identical metadata requests in an isolate
-are coalesced single-flight into one upstream fetch, and each caller receives an
-independently readable response body. The cache key is scoped to
-`provider + version + plan digest + operation + target URL` and never includes a
+**Metadata & cover cache and single-flight (W6).** Validated JSON and HTML
+metadata GETs for the reviewed `search`, `browseLatest`, `browsePopular`,
+`detail` and `chapters` operations are cached with a default TTL of 300 s
+(`METADATA_CACHE_TTL_MS`, 0 disables), and validated `cover` image resources up
+to 2 MiB are cached with a default TTL of 24 h (`COVER_CACHE_TTL_MS`, 0
+disables). Both caches are read-through stores backed by the Cloudflare Cache
+API (`caches.default`) with a byte-bounded in-isolate TTL Map fallback when
+unavailable. Concurrent identical cacheable requests in an isolate are coalesced
+single-flight into one upstream fetch, and each caller receives an independently
+readable response body. Cache keys are scoped to
+`provider + version + plan digest + operation + target URL` and never include a
 caller bearer token.
 
 - Auth, session/invite gates, the KV kill switch, policy/plan validation, the
-  per-account quota, park checks and the budget check all run before anything is
-  served from cache; a revoked/uninvited caller or denied/killed route never sees
-  a cached response, and a provider park still refuses even if an entry is fresh.
-- Never cached: `pages`/at-home responses, covers/pages/images or any non-JSON/HTML
-  response, non-200 statuses, 429/5xx, and responses with `cache-control:
-  private` or `no-store`. Page and image bodies are never stored or buffered for
-  cache.
-- Cache hits skip upstream host tokens, concurrency leases and upstream fetches
-  (so they do not consume host quota or trigger 429 parks), while the request
-  still counts as a Worker invocation and still checks the caller's account
-  quota/budget. The browser client sends `cache: 'no-store'`; the gateway response
-  keeps the sandboxing headers and the upstream `content-type`/`cache-control`
-  headers.
-- A cache miss/leader buffers the metadata body under the existing
+  per-account quota and the daily budget check all run before anything is served
+  from cache; a revoked/uninvited caller or denied/killed route never sees a
+  cached response.
+- Never cached: `pages`/at-home responses, chapter `page` images (or untyped
+  image URLs on wildcard-tail providers where `cover` and `page` share a path
+  template), `image/svg+xml`, covers over 2 MiB, non-200 statuses, 429/5xx, and
+  responses with `cache-control: private` or `no-store`. Chapter page bodies are
+  never stored or buffered for cache.
+- Cache hits skip upstream park checks, host tokens, concurrency leases and
+  upstream fetches (so they do not consume host quota, add extra DO RPCs or
+  trigger 429 parks), while the request still counts as a Worker invocation and
+  still checks the caller's account quota/budget. Cacheable responses emit
+  `Cache-Control: private, max-age=<ttl>` so the browser HTTP cache can reuse
+  them (`cache: 'default'`); `pages`/`page` and uncached responses emit
+  `Cache-Control: no-store` (`cache: 'no-store'`), and `/registry/<id>/<rev>`
+  emits `Cache-Control: public, max-age=300, stale-while-revalidate=3600`.
+- A cache miss/leader buffers the metadata or cover body under the existing
   `maxBytes` cap; an over-cap stream becomes `502 body_too_large` and is not
-  stored.
+  stored. Upstream fetches advertise `Accept-Encoding: gzip, br` and strip stale
+  compressed `Content-Length` headers on pass-through streams.
 
 **`/health` monitoring summary.** With the `x-health-token` secret, `/health`
 returns non-secret limiter configuration and day-scoped metrics (404 when no
 health token is configured, 401 when the token is wrong; never spends the fetch
 budget): `limits` (steady rpm, bursts, share percent, concurrency, lease ms,
-daily budget/reserve, `metadataCacheTtlMs`), `cache` (TTL, enabled, hits, misses,
-coalesced, stores, in-flight), `refusals` by `source` and `scope`
-(`gateway_quota` vs `upstream_mangadex`), `upstream` (`rateLimited429`, `parks`,
+daily budget/reserve, `metadataCacheTtlMs`, `coverCacheTtlMs`), `cache` and
+`coverCache` (TTL, enabled, hits, misses, coalesced, stores, in-flight),
+`refusals` by `source` and `scope` (`gateway_quota` vs `upstream_mangadex`), `upstream` (`rateLimited429`, `parks`,
 `byHost`, active `parkHorizons` with remaining ms/domains), `budgetRemaining`,
 `effectiveBudget`, plus the existing auth/policy/limiter fields. Refusal and
 upstream 429/park counters persist in the quota Durable Object and reset at UTC

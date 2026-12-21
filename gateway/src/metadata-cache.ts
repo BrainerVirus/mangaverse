@@ -1,12 +1,14 @@
 /**
- * W6 metadata read-through cache + single-flight coalescing.
+ * W6 metadata & cover read-through cache + single-flight coalescing.
  *
- * Only already-validated, reviewed JSON and HTML metadata GETs (operations
- * `search`, `browseLatest`, `browsePopular`, `detail`, `chapters`) enter this
- * cache. The caller runs auth, kill-switch,
- * policy/plan, account quota and park checks before asking the cache, and the
- * key never contains a caller token: it is scoped to provider + version + plan
- * digest + operation + target URL. Page/image bodies are never stored here.
+ * Only already-validated, reviewed JSON/HTML metadata GETs (operations
+ * `search`, `browseLatest`, `browsePopular`, `detail`, `chapters`) and `cover`
+ * image resources enter this cache. The caller runs auth, kill-switch,
+ * policy/plan, account quota and daily-budget checks before asking the cache;
+ * cache misses also check park state and host quota before fetching upstream.
+ * The key never contains a caller token: it is scoped to provider + version +
+ * plan digest + operation + target URL. Chapter `page` image bodies are never
+ * stored here.
  *
  * In production the Cloudflare Cache API (`caches.default`) is the shared
  * ephemeral store; when it is unavailable (local tests/Node) an in-isolate
@@ -25,6 +27,10 @@ export interface CacheOptions {
   readonly now: () => number;
   /** Tests may pass `null` to force the in-isolate fallback. */
   readonly cacheApi?: CacheApiLike | null;
+  /** Maximum entries retained in the per-isolate fallback Map (default 512). */
+  readonly maxMemoryEntries?: number;
+  /** Maximum cumulative body bytes retained in the per-isolate Map (default 16 MiB). */
+  readonly maxMemoryBytes?: number;
 }
 
 export interface BufferedResponse {
@@ -48,7 +54,8 @@ export interface CacheStats {
   readonly inFlight: number;
 }
 
-const MAX_MEMORY_ENTRIES = 512;
+const DEFAULT_MAX_MEMORY_ENTRIES = 512;
+const DEFAULT_MAX_MEMORY_BYTES = 16 * 1024 * 1024;
 const SAFE_CACHE_HEADERS = [
   'content-type',
   'content-length',
@@ -64,26 +71,39 @@ function defaultCacheApi(): CacheApiLike | undefined {
   return container?.default;
 }
 
-export function metadataCacheKey(input: {
+export interface CacheKeyInput {
   readonly providerId: string;
   readonly version: string;
   readonly digest: string;
   readonly operation: string;
   readonly url: string;
-}): string {
+}
+
+function buildCacheKey(namespace: 'metadata' | 'cover', input: CacheKeyInput): string {
   const encoded = (value: string): string => encodeURIComponent(value);
   return (
-    `https://gateway-cache.internal/metadata/${encoded(input.providerId)}/` +
+    `https://gateway-cache.internal/${namespace}/${encoded(input.providerId)}/` +
     `${encoded(input.version)}/${encoded(input.digest)}/${encoded(input.operation)}` +
     `?url=${encoded(input.url)}`
   );
+}
+
+export function metadataCacheKey(input: CacheKeyInput): string {
+  return buildCacheKey('metadata', input);
+}
+
+export function coverCacheKey(input: CacheKeyInput): string {
+  return buildCacheKey('cover', input);
 }
 
 export function createMetadataCache(options: CacheOptions) {
   const now = options.now;
   const ttlMs = Math.max(0, options.ttlMs);
   const enabled = ttlMs > 0;
+  const maxMemoryEntries = Math.max(1, options.maxMemoryEntries ?? DEFAULT_MAX_MEMORY_ENTRIES);
+  const maxMemoryBytes = Math.max(1, options.maxMemoryBytes ?? DEFAULT_MAX_MEMORY_BYTES);
   const memory = new Map<string, CacheEntry>();
+  let memoryBytes = 0;
   const inFlight = new Map<string, Promise<BufferedResponse>>();
   const stats = { hits: 0, misses: 0, coalesced: 0, stores: 0 };
 
@@ -93,29 +113,42 @@ export function createMetadataCache(options: CacheOptions) {
     return defaultCacheApi();
   }
 
+  function memoryDelete(key: string): void {
+    const existing = memory.get(key);
+    if (existing === undefined) return;
+    memory.delete(key);
+    memoryBytes = Math.max(0, memoryBytes - existing.body.byteLength);
+  }
+
   function memoryGet(key: string, current: number): CacheEntry | undefined {
     const entry = memory.get(key);
     if (entry === undefined) return undefined;
     if (entry.expiresAt <= current) {
-      memory.delete(key);
+      memoryDelete(key);
       return undefined;
     }
     return entry;
   }
 
   function memorySet(key: string, entry: CacheEntry): void {
-    if (memory.size >= MAX_MEMORY_ENTRIES) {
+    memoryDelete(key);
+    if (entry.body.byteLength > maxMemoryBytes) return;
+    if (memory.size >= maxMemoryEntries || memoryBytes + entry.body.byteLength > maxMemoryBytes) {
       const current = now();
       for (const [candidateKey, candidate] of memory) {
-        if (candidate.expiresAt <= current) memory.delete(candidateKey);
+        if (candidate.expiresAt <= current) memoryDelete(candidateKey);
       }
-      while (memory.size >= MAX_MEMORY_ENTRIES) {
+      while (
+        memory.size >= maxMemoryEntries ||
+        memoryBytes + entry.body.byteLength > maxMemoryBytes
+      ) {
         const oldest = memory.keys().next().value;
         if (oldest === undefined) break;
-        memory.delete(oldest);
+        memoryDelete(oldest);
       }
     }
     memory.set(key, entry);
+    memoryBytes += entry.body.byteLength;
   }
 
   async function apiGet(key: string, current: number): Promise<BufferedResponse | undefined> {
@@ -199,6 +232,27 @@ export function createMetadataCache(options: CacheOptions) {
     }
   }
 
+  async function lookupEntry(key: string): Promise<BufferedResponse | undefined> {
+    if (!enabled) return undefined;
+    const current = now();
+    const memoryHit = memoryGet(key, current);
+    if (memoryHit !== undefined) {
+      stats.hits += 1;
+      return memoryHit;
+    }
+    const apiHit = await apiGet(key, current);
+    if (apiHit !== undefined) {
+      stats.hits += 1;
+      return apiHit;
+    }
+    const existing = inFlight.get(key);
+    if (existing !== undefined) {
+      stats.coalesced += 1;
+      return existing;
+    }
+    return undefined;
+  }
+
   return {
     enabled,
     ttlMs,
@@ -221,22 +275,8 @@ export function createMetadataCache(options: CacheOptions) {
         stats.misses += 1;
         return producer();
       }
-      const current = now();
-      const memoryHit = memoryGet(key, current);
-      if (memoryHit !== undefined) {
-        stats.hits += 1;
-        return memoryHit;
-      }
-      const apiHit = await apiGet(key, current);
-      if (apiHit !== undefined) {
-        stats.hits += 1;
-        return apiHit;
-      }
-      const existing = inFlight.get(key);
-      if (existing !== undefined) {
-        stats.coalesced += 1;
-        return existing;
-      }
+      const hit = await lookupEntry(key);
+      if (hit !== undefined) return hit;
       stats.misses += 1;
       const promise = Promise.resolve()
         .then(producer)
@@ -255,6 +295,7 @@ export function createMetadataCache(options: CacheOptions) {
     async clear(): Promise<void> {
       const keys = [...memory.keys()];
       memory.clear();
+      memoryBytes = 0;
       inFlight.clear();
       const cache = api();
       for (const key of keys) {

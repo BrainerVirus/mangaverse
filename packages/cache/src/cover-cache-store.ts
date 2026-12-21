@@ -362,7 +362,9 @@ async function fetchRemoteCover(
     run: () =>
       adapter.network.fetchBytes(
         remoteUrl,
-        userProvided ? undefined : { providerId, ...(referer !== undefined ? { referer } : {}) },
+        userProvided
+          ? undefined
+          : { providerId, ...(referer !== undefined ? { referer } : {}), operation: 'cover' },
       ),
   });
   if (!result.ok) {
