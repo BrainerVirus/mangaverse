@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { migrateDatabaseFromBundled } from '@app/db/browser';
+import { loadBundledMigrations, loadSqlJs } from '../local-db-bootstrap.js';
 import { createBrowserDataHost, detectBrowserHostSupport } from '../browser-data-host/index.js';
 import {
   createOpfsPersistedBytesStore,
@@ -190,6 +192,57 @@ describe('browser data host write replies', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  it.each(['0018', '0019 recorded without its column'])(
+    'Given an OPFS snapshot at %s, When the worker opens without user writes, Then the upgraded pages are durable',
+    async (state) => {
+      const fake = fakeDirectory();
+      const SQL = await loadSqlJs();
+      const { journal, files } = await loadBundledMigrations();
+      const seed = new SQL.Database();
+      migrateDatabaseFromBundled(
+        seed,
+        {
+          ...journal,
+          entries: journal.entries.filter((entry) => entry.idx <= 18),
+        },
+        files,
+      );
+      seed.exec(`
+        INSERT INTO manga_identities (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+          VALUES ('m', 'Legacy', 'ongoing', 'safe', 0, 'map');
+        INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id)
+          VALUES ('map', 'm', 'source', 'legacy');
+        INSERT INTO chapters (id, manga_id, provider_mapping_id, release_id, title, chapter_index)
+          VALUES ('c', 'm', 'map', 'release', 'First', 1);
+        INSERT INTO chapter_pages (id, chapter_id, page_index, image_url)
+          VALUES ('p', 'c', 0, 'https://example.org/page.jpg');
+      `);
+      const referer = files.find((file) => file.tag === '0019_chapter_page_referer')!;
+      if (state !== '0018') {
+        seed.run('INSERT INTO __drizzle_migrations (hash, created_at) VALUES (?, 1)', [
+          referer.hash,
+        ]);
+      }
+      expect(() => seed.exec('SELECT image_referer FROM chapter_pages')).toThrow(/no such column/);
+      await (await open(fake))!.write(seed.export(), 0);
+      seed.close();
+
+      await attachWorker(fake);
+      const saved = await (await open(fake))!.read();
+      const durable = new SQL.Database(saved!.bytes);
+      expect(
+        durable.exec('SELECT id, image_url, image_referer FROM chapter_pages')[0]?.values,
+      ).toEqual([['p', 'https://example.org/page.jpg', null]]);
+      expect(
+        durable.exec('SELECT count(*) FROM __drizzle_migrations WHERE hash = ?', [referer.hash])[0]
+          ?.values,
+      ).toEqual([[1]]);
+      durable.close();
+      await attachWorker(fake);
+      expect((await (await open(fake))!.read())?.version).toBe(saved!.version);
+    },
+  );
 
   it('Given OPFS quota is exhausted, When saving a setting, Then the reply reports storage-full without announcing a durable write', async () => {
     const fake = fakeDirectory(() => {

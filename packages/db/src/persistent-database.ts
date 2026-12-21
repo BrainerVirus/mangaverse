@@ -99,7 +99,7 @@ function tryOpenStoredDatabase(sqlModule: SqlJsStatic, bytes: Uint8Array): Datab
  * source of truth; this only recovers a known nullable column and is safe to run
  * on every open because it checks the live table definition first.
  */
-function ensureKnownWebSchemaRepairs(raw: Database): void {
+function ensureKnownWebSchemaRepairs(raw: Database, onMutation?: () => void): void {
   const table = raw.exec(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'chapter_pages'",
   );
@@ -107,16 +107,21 @@ function ensureKnownWebSchemaRepairs(raw: Database): void {
   const columnsResult = raw.exec('PRAGMA table_info(chapter_pages)');
   const columns = new Set((columnsResult[0]?.values ?? []).map((row) => String(row[1])));
   if (!columns.has('image_referer')) {
-    raw.run('ALTER TABLE chapter_pages ADD COLUMN image_referer text');
+    // Match 0019's quoting: the fallback merge compares sqlite_master.sql.
+    raw.run('ALTER TABLE `chapter_pages` ADD COLUMN `image_referer` text');
+    // DDL alone does not fire SQLite's update hook. Unlike a normal migration,
+    // this repair has no ledger insert to trigger the worker/fallback flush.
+    onMutation?.();
   }
 }
 
 export function upgradeStoredDatabase(
   raw: Database,
   migrations: PersistentDatabaseMigrations,
+  onMutation?: () => void,
 ): void {
   migrateDatabaseFromBundled(raw, migrations.journal, migrations.files);
-  ensureKnownWebSchemaRepairs(raw);
+  ensureKnownWebSchemaRepairs(raw, onMutation);
 }
 
 /**
@@ -162,7 +167,7 @@ export async function openPersistentDatabase(
   raw ??= openFreshDatabase(sqlModule, migrations);
   enforceConnectionInvariants(raw);
   if (openedStoredSnapshot) {
-    upgradeStoredDatabase(raw, migrations);
+    upgradeStoredDatabase(raw, migrations, onMutation);
   }
   // Retired handles stay open for one further sync so a fetch that captured the
   // previous handle usually finishes. A consumer that outlives two syncs can
@@ -214,7 +219,7 @@ export async function openPersistentDatabase(
       const next = tryOpenStoredDatabase(sqlModule, latest.bytes);
       if (next === null) return;
       enforceConnectionInvariants(next);
-      upgradeStoredDatabase(next, migrations);
+      upgradeStoredDatabase(next, migrations, onMutation);
       retired.push(session.raw);
       if (retired.length > 1) {
         retired.shift()?.close();
