@@ -168,9 +168,13 @@ export const RECIPE_LIMITS = {
   /** Serialized recipe documents larger than this are rejected before parsing. */
   documentBytes: 64 * 1024,
   /** A response body larger than this is not parsed at all. */
-  responseBytes: 2 * 1024 * 1024,
-  /** Items one operation may return. More means the recipe selected wrong. */
+  responseBytes: 4 * 1024 * 1024,
+  /** Items a browse/search operation may return. More means the recipe selected wrong. */
   items: 250,
+  /** Chapters one response may return (single-page HTML chapter lists can exceed 250). */
+  chaptersItems: 2_000,
+  /** Page images one chapter response may return (long webtoons can exceed 250 slices). */
+  pagesItems: 1_000,
   /** Longest string a map field may produce. */
   stringLength: 8 * 1024,
   /** Longest stable release id a chapter map may produce. */
@@ -182,7 +186,7 @@ export const RECIPE_LIMITS = {
   /** Compounds (+ separators) in one selector. */
   selectorSteps: 16,
   /** DOM elements a selector walk may visit before it stops. */
-  selectorNodes: 20_000,
+  selectorNodes: 100_000,
   /** Total characters a bounded `:contains` predicate may inspect per walk. */
   selectorTextChars: 1_000_000,
   /** Pseudo-classes allowed in one v2 selector / one compound. */

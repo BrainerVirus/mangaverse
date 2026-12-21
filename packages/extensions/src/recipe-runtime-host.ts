@@ -85,7 +85,7 @@ export interface RecipeRuntimeHostOptions {
    * A rolling per-provider accounting window across jobs. It is the host-side
    * shared budget: one page-heavy recipe cannot spend an unbounded burst even
    * when each individual job stays under its own cap. `requests` defaults to
-   * 60 and `responseBytes` to 32 MiB per minute.
+   * 180 and `responseBytes` to 32 MiB per minute.
    */
   readonly providerBudget?: {
     readonly requests: number;
@@ -251,14 +251,14 @@ async function readResponseCapped(response: Response, cap: number): Promise<Capp
 export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): RecipeRuntimeHost {
   const entries = new Map<string, Entry>();
   const now = options.now ?? Date.now;
-  const maxWorkers = options.maxWorkers ?? 2;
+  const maxWorkers = options.maxWorkers ?? 5;
   const jobTimeoutMs = options.jobTimeoutMs ?? 60_000;
   const loadTimeoutMs = options.loadTimeoutMs ?? 10_000;
   const idleTimeoutMs = options.idleTimeoutMs ?? 60_000;
   const requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
   const surface: RecipeTransportSurface = options.surface ?? 'web';
   const providerBudget = options.providerBudget ?? {
-    requests: 60,
+    requests: 180,
     responseBytes: 32 * 1024 * 1024,
     windowMs: 60_000,
   };

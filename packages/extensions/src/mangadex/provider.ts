@@ -32,9 +32,9 @@ export const MANGADEX_API_BASE = 'https://api.mangadex.org';
 const MANGADEX_LONG_STRIP_TAG_ID = '3e2b8dae-350e-4ab8-a8ce-016e844b9f0d';
 /** The declared Spanish language group (Spain + Latin America). */
 const SPANISH_LANGUAGES: readonly string[] = ['es', 'es-419'];
-const FEED_PAGE_LIMIT = 100;
-/** Safety cap so a pathological feed cannot loop forever. */
-const FEED_MAX_PAGES = 25;
+const FEED_PAGE_LIMIT = 500;
+/** Safety cap so a pathological feed cannot loop forever (20 × 500 = 10,000, matching MAX_RESULT_WINDOW). */
+const FEED_MAX_PAGES = 20;
 /** MangaDex refuses any `/manga` request whose `offset + limit` exceeds 10000. */
 const MAX_RESULT_WINDOW = 10_000;
 /** Trending means the most-followed titles created in the last month. */
@@ -45,8 +45,9 @@ const MANGADEX_MAX_REQUESTS_PER_SECOND = 5;
 function isoDaysAgo(days: number): string {
   const date = new Date();
   date.setUTCDate(date.getUTCDate() - days);
+  // Floor to UTC midnight so trending queries share the gateway cache instead of busting it every second.
   // MangaDex accepts `YYYY-MM-DDTHH:mm:ss`; milliseconds or a Z suffix are a 400.
-  return date.toISOString().slice(0, 19);
+  return `${date.toISOString().slice(0, 10)}T00:00:00`;
 }
 
 const DEFAULT_LANGUAGES: readonly string[] = ['en'];

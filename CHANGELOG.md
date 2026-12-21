@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Raise recipe chapter/page item caps (`2,000` chapters, `1,000` pages, `100,000` selector nodes, `4 MiB` response body) so long single-page HTML series (such as ManhwaUS's `secret-class`) load cleanly, stop data-size/runtime limit errors from permanently disabling a recipe provider, raise recipe default RPM/worker pool limits, and floor MangaDex `browseTrending` timestamps to UTC midnight with 500-chapter feed pages.
 - Exclude network wait time from the recipe engine's 1,500 ms synchronous CPU budget so gateway and mobile requests are bounded by `request.timeoutMs` instead of aborting on slow networks, and ship the 5 official recipe family public keys in the built-in trust root so installing Asura Scans alongside MangaGoku/Remanga succeeds as verified without a false key-substitution error.
 - Persist web schema repair flushes and reconcile pre-upgrade snapshots written by older tabs during fallback merge.
 

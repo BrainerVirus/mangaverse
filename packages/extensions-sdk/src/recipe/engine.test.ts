@@ -348,6 +348,40 @@ describe('recipe engine', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('allows chapters responses above the 250-item browse cap (e.g. single-page HTML series)', async () => {
+    const recipe: JsonObject = {
+      ...minimalRecipe(),
+      capabilities: ['chapters'],
+      operations: {
+        chapters: {
+          response: 'json',
+          request: {
+            method: 'GET',
+            url: 'https://api.example.com/manga/{mangaId}/chapters',
+            params: { mangaId: { type: 'string', required: true } },
+          },
+          items: 'json.data[]',
+          map: { chapterId: 'id', title: 'title', index: 'num' },
+        },
+      },
+    };
+    const data = Array.from({ length: 260 }, (_, idx) => ({
+      id: `ch-${idx + 1}`,
+      title: `Chapter ${idx + 1}`,
+      num: idx + 1,
+    }));
+    const stub = createStubRequest(singleResponse(JSON.stringify({ data })));
+    const result = await runRecipeOperation(
+      recipe,
+      'chapters',
+      { mangaId: 'secret-class' },
+      { request: stub.request },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error('expected chapters result');
+    expect(result.value).toHaveLength(260);
+  });
+
   it('reports a missing map value with its field', async () => {
     const { result } = await run(minimalRecipe(), {}, JSON.stringify({ data: [{ id: 'm1' }] }));
     expect(expectErrorCode(result, RECIPE_ERROR_CODES.parseMissing)).toBe(

@@ -96,8 +96,8 @@ describe('MangaDex chapter feed pagination', () => {
   });
 
   it('Given a full page followed by a partial page, When chapters are requested, Then both pages are fetched and merged in order', async () => {
-    const first = Array.from({ length: 100 }, (_v, index) => chapterEntity(index + 1));
-    const second = [chapterEntity(101), chapterEntity(102)];
+    const first = Array.from({ length: 500 }, (_v, index) => chapterEntity(index + 1));
+    const second = [chapterEntity(501), chapterEntity(502)];
     const requests: string[] = [];
     const provider = createMangaDexProvider({
       fetchImpl: async (input) => {
@@ -114,9 +114,9 @@ describe('MangaDex chapter feed pagination', () => {
     });
 
     const chapters = await provider.getChapters!(ctx, 'manga-1' as never);
-    expect(chapters).toHaveLength(102);
+    expect(chapters).toHaveLength(502);
     expect(requests).toHaveLength(2);
     expect(chapters[0]?.index).toBe(1);
-    expect(chapters[101]?.index).toBe(102);
+    expect(chapters[501]?.index).toBe(502);
   });
 });

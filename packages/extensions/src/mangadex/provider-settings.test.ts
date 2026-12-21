@@ -363,9 +363,9 @@ describe('MangaDex provider settings', () => {
     await provider.browseTrending!(baseCtx, { page: 1, limit: 6 });
     expect(lastParams().get('order[followedCount]')).toBe('desc');
     const since = lastParams().get('createdAtSince');
-    expect(since).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
-    const ageMs = Date.now() - Date.parse(since!);
-    expect(ageMs).toBeGreaterThan(29 * 24 * 60 * 60 * 1000);
+    expect(since).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00$/);
+    const ageMs = Date.now() - Date.parse(`${since!}Z`);
+    expect(ageMs).toBeGreaterThanOrEqual(30 * 24 * 60 * 60 * 1000);
     expect(ageMs).toBeLessThan(31 * 24 * 60 * 60 * 1000);
 
     await provider.browseRecent!(baseCtx, { page: 1, limit: 6 });

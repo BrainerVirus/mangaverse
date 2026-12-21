@@ -230,6 +230,11 @@ describe('createRecipeProvider', () => {
     expect(isRecipeStructuralFailure({ code: 'extensions.recipe.transport.failed' })).toBe(false);
     expect(isRecipeStructuralFailure({ code: 'extensions.recipe.rpc.timeout' })).toBe(false);
     expect(isRecipeStructuralFailure({ code: 'extensions.recipe.continuation.limit' })).toBe(false);
+    expect(isRecipeStructuralFailure({ code: 'extensions.recipe.limit.items' })).toBe(false);
+    expect(isRecipeStructuralFailure({ code: 'extensions.recipe.limit.response' })).toBe(false);
+    expect(isRecipeStructuralFailure({ code: 'extensions.recipe.limit.selector' })).toBe(false);
+    expect(isRecipeStructuralFailure({ code: 'extensions.recipe.limit.time' })).toBe(false);
+    expect(isRecipeStructuralFailure({ code: 'extensions.recipe.limit.budget' })).toBe(false);
     expect(isRecipeStructuralFailure(new Error('boom'))).toBe(false);
   });
 
