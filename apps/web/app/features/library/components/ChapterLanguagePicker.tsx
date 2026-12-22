@@ -15,6 +15,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  cn,
   useStateReducer,
 } from '@app/design-system';
 import { ALL_CONTENT_LANGUAGES, UNKNOWN_LANGUAGE_TAG, type ContentSelection } from '@app/shared';
@@ -44,8 +45,109 @@ function useSelectionName(): (selection: ContentSelection) => string {
       : selection.tags.map(nameOf).join(', ');
 }
 
+/** Codes shown before the rest become "+N". */
+const MAX_CODES = 2;
+
+/** "ES", "EN, ES", "EN, ES +3" or "All": short enough for the tool row at 320px. */
+function useShortSelectionName(): (selection: ContentSelection) => string {
+  const { t } = useLingui();
+  return (selection) => {
+    if (selection.kind === 'all') {
+      return t({
+        id: 'chapters.language.allShort',
+        comment: 'All languages, on the small chapter language button; a chapter count follows.',
+        message: 'All',
+      });
+    }
+    const codes = selection.tags.map((tag) =>
+      tag === UNKNOWN_LANGUAGE_TAG
+        ? t({
+            id: 'chapters.language.unknownShort',
+            comment: 'Unknown language, on the small chapter language button.',
+            message: 'Unknown',
+          })
+        : tag.toUpperCase(),
+    );
+    const rest = codes.length - MAX_CODES;
+    return rest > 0 ? `${codes.slice(0, MAX_CODES).join(', ')} +${rest}` : codes.join(', ');
+  };
+}
+
 /**
- * The title's chapter language: a chip naming the language and its chapter count, opening a
+ * What the chip and the plain text share: a short code and a count for the eye, the full language
+ * name and count for a screen reader. The spoken name also holds the visible code, so voice control
+ * finds the chip by what it shows (WCAG 2.5.3).
+ */
+function LanguageSummary({
+  selection,
+  chapterCount,
+  countClassName,
+}: {
+  readonly selection: ContentSelection;
+  readonly chapterCount: number;
+  readonly countClassName?: string;
+}) {
+  const { t } = useLingui();
+  const selectionName = useSelectionName();
+  const shortName = useShortSelectionName();
+  const count = chapterCount;
+  const name = selectionName(selection);
+  const code = shortName(selection);
+  // "All" and "Unknown" are already words of their full names.
+  const hasCode =
+    selection.kind === 'only' && selection.tags.some((tag) => tag !== UNKNOWN_LANGUAGE_TAG);
+  return (
+    <>
+      <span className="sr-only">
+        {t({ id: 'chapters.language.title', message: 'Chapter language' })}:{' '}
+        {hasCode ? `${name} (${code})` : name}
+        {count > 0
+          ? `, ${t({
+              id: 'chapters.language.count',
+              message: plural(count, { one: '# chapter', other: '# chapters' }),
+            })}`
+          : null}
+      </span>
+      <span aria-hidden data-chapter-language-code="" className="min-w-0 truncate">
+        {code}
+      </span>
+      {count > 0 ? (
+        <span aria-hidden className={cn('text-muted-foreground tabular-nums', countClassName)}>
+          {count}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The chip's place while there is nothing to choose: the same text, no control. It has the chip's
+ * height at every text size, so a choice that arrives late takes its place and nothing moves.
+ */
+export function ChapterLanguageText({
+  tags,
+  chapterCount,
+}: {
+  readonly tags: readonly string[];
+  readonly chapterCount: number;
+}) {
+  if (tags.length === 0) return null;
+  return (
+    <span
+      data-chapter-language-text=""
+      className="inline-flex min-h-9 min-w-0 items-center gap-1 border-(length:--edge-width) border-transparent type-label pointer-coarse:min-h-11 @min-[12em]:gap-2"
+    >
+      <Languages aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <LanguageSummary
+        selection={tags.length === 1 ? { kind: 'only', tags: [...tags] } : ALL_CONTENT_LANGUAGES}
+        chapterCount={chapterCount}
+      />
+    </span>
+  );
+}
+
+/**
+ * The title's chapter language: a chip with the language's code and its chapter count, opening a
  * bottom sheet on a phone or a touch device and a popover elsewhere (DESIGN.md §7.4).
  */
 export function ChapterLanguagePicker({
@@ -56,7 +158,6 @@ export function ChapterLanguagePicker({
   readonly chapterCount: number;
 }) {
   const { t } = useLingui();
-  const selectionName = useSelectionName();
   const asSheet = useMinWidth(SHEET_QUERY);
   const chipRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useStateReducer<boolean, boolean>((_, next) => next, false);
@@ -72,9 +173,8 @@ export function ChapterLanguagePicker({
       type="button"
       variant="outline"
       size="sm"
-      // Laid out by the summary row's container (`MangaChapterList`): on its own line with large
-      // text, it fills the held height and its label takes up to two lines.
-      className="col-start-1 row-start-1 h-full max-w-full min-w-0 @min-[17em]:h-9"
+      // Under 12em of the tool row (large text on a phone) only the code and the chevron stay.
+      className="h-auto min-h-9 min-w-0 gap-1 px-1.5 @min-[12em]:gap-2 @min-[12em]:px-3"
       data-chapter-language=""
       aria-busy={choice.loading}
       {...(asSheet
@@ -84,15 +184,13 @@ export function ChapterLanguagePicker({
       {choice.loading ? (
         <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
       ) : (
-        <Languages aria-hidden className="size-4" />
+        <Languages aria-hidden className="hidden size-4 @min-[12em]:block" />
       )}
-      <span className="sr-only">{title}: </span>
-      <span className="line-clamp-2 min-w-0 text-start whitespace-normal wrap-break-word @min-[17em]:line-clamp-1 @min-[17em]:break-all">
-        {selectionName(choice.selection)}
-      </span>
-      {chapterCount > 0 ? (
-        <span className="tabular-nums text-muted-foreground">{chapterCount}</span>
-      ) : null}
+      <LanguageSummary
+        selection={choice.selection}
+        chapterCount={chapterCount}
+        countClassName="hidden @min-[12em]:inline"
+      />
       <ChevronDown aria-hidden className="size-4" />
     </Button>
   );

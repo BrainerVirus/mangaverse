@@ -272,18 +272,14 @@ test('Given a fine pointer at 1440px, Then dense control sizes stay unchanged', 
 
   expect(await page.evaluate(() => window.matchMedia('(pointer: coarse)').matches)).toBe(false);
 
-  const sizes = await page.evaluate(() => {
-    // The redesign (Canvas Hero + Sticky Cover) matches the filter trough, sort select and
-    // download button at the dense 36px `sm` height on a fine pointer.
-    const filter = document.querySelector('[aria-label="Filter chapters"]') as HTMLElement;
-    const sort = document.querySelector('[aria-label="Sort chapters"]') as HTMLElement;
-    return {
-      filter: filter.getBoundingClientRect().height,
-      sort: sort.getBoundingClientRect().height,
-    };
-  });
+  const heightOf = async (role: 'radiogroup' | 'button', name: RegExp) =>
+    (await page.getByRole(role, { name }).boundingBox())!.height;
+  const sizes = {
+    filter: await heightOf('radiogroup', /^Filter chapters$/),
+    sort: await heightOf('button', /^Sort chapters/),
+  };
 
-  // The segmented trough and the `sm` select trigger both stay 36px on a fine pointer (44px on
+  // The segmented trough and the `sm` sort button both stay 36px on a fine pointer (44px on
   // coarse; the segments fill the trough and remain 44px touch targets).
   expect(sizes.filter).toBe(36);
   expect(sizes.sort).toBe(36);

@@ -957,6 +957,12 @@ msgstr ""
 msgid "chapters.language.all"
 msgstr ""
 
+#. All languages, on the small chapter language button; a chapter count follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.allShort"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
 msgid "chapters.language.count"
@@ -1007,9 +1013,10 @@ msgstr ""
 msgid "chapters.language.unknown"
 msgstr ""
 
+#. Unknown language, on the small chapter language button.
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.lastRead"
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.unknownShort"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -1097,6 +1104,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.description"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "chapters.sort.latest"
 msgstr ""
@@ -1120,6 +1132,12 @@ msgstr ""
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "chapters.title"
+msgstr ""
+
+#. The one menu that holds both chapter sorting and downloads when text is large.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.tools.label"
 msgstr ""
 
 #. js-lingui-explicit-id

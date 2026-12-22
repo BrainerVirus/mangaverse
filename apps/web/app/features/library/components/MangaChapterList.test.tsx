@@ -81,7 +81,7 @@ const readStates: ChapterReadState[] = [
 ];
 
 describe('MangaChapterList', () => {
-  it('shows unread count, last read chapter and cache/download badges', () => {
+  it('shows the unread count in the filter and cache/download badges', () => {
     render(
       <MangaChapterList
         chapters={chapters}
@@ -96,14 +96,12 @@ describe('MangaChapterList', () => {
           },
         ]}
         mappingId={MAPPING_ID}
-        lastReadChapterId={toChapterId('c-1')}
         onOpenChapter={() => {}}
       />,
     );
 
-    expect(screen.getByTestId('chapter-summary')).toHaveTextContent(
-      '2 unread · Last read: Chapter 1',
-    );
+    expect(screen.getByTestId('chapter-summary')).toHaveTextContent(/^2 unread$/);
+    expect(screen.getByRole('radio', { name: 'Unread 2' })).toHaveTextContent(/^Unread2$/);
     expect(screen.getAllByText('Pages cached')).toHaveLength(1);
     expect(screen.getByText('Offline')).toBeInTheDocument();
     // The filter chips share the labels with the row badges.
@@ -229,7 +227,7 @@ describe('MangaChapterList', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread 2' }));
     expect(screen.queryByText('Chapter 1')).toBeNull();
     expect(screen.getByText('Chapter 2')).toBeInTheDocument();
 
@@ -268,9 +266,10 @@ describe('MangaChapterList', () => {
       <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
     );
 
-    const trigger = screen.getByLabelText('Sort chapters');
-    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
-    await user.click(screen.getByRole('option', { name: 'Latest' }));
+    await user.click(screen.getByRole('button', { name: /^Sort chapters: ?Number$/ }));
+    expect(await screen.findByRole('menuitemradio', { name: 'Number' })).toBeChecked();
+    await user.click(screen.getByRole('menuitemradio', { name: 'Latest' }));
+    expect(screen.getByRole('button', { name: /^Sort chapters: ?Latest$/ })).toBeInTheDocument();
 
     const order = screen
       .getAllByRole('button', { name: /^Open / })
@@ -278,14 +277,42 @@ describe('MangaChapterList', () => {
     expect(order).toEqual(['Chapter 2', 'Chapter 3', 'Chapter 1']);
   });
 
-  it('scopes the chapter controls row as positioned so its sort Select cannot stretch document scroll', () => {
+  it('Given large text, Then one menu holds sorting and downloads, and both work from it', async () => {
+    const user = userEvent.setup();
+    const onDownloadCommand = vi.fn<(chapterId: string, command: string) => void>();
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        readStates={readStates}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+        onDownloadCommand={onDownloadCommand}
+      />,
+    );
+    const open = () => user.click(screen.getByRole('button', { name: 'Sort and download' }));
+
+    await open();
+    const sorting = await screen.findByRole('group', { name: 'Sort chapters' });
+    expect(within(sorting).getAllByRole('menuitemradio')).toHaveLength(3);
+    await user.click(within(sorting).getByRole('menuitemradio', { name: 'Unread first' }));
+    expect(screen.getAllByRole('button', { name: /^Open / })[0]).toHaveAccessibleName(
+      'Open Chapter 2',
+    );
+
+    await open();
+    await user.click(await screen.findByRole('menuitem', { name: 'All unread' }));
+    expect(onDownloadCommand.mock.calls).toEqual([
+      ['c-2', 'download'],
+      ['c-3', 'download'],
+    ]);
+  });
+
+  it('Given nothing to download, Then Sort stays a button and there is no combined menu', () => {
     render(
       <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
     );
-
-    expect(screen.getByLabelText('Sort chapters').closest('[data-chapter-controls]')).toHaveClass(
-      'relative',
-    );
+    expect(screen.getByRole('button', { name: /^Sort chapters: ?Number$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sort and download' })).toBeNull();
   });
 
   it('marks one chapter read/unread and earlier chapters read', () => {
@@ -752,7 +779,7 @@ describe('MangaChapterList branch coverage', () => {
     expect(onRetryLoad).toHaveBeenCalled();
   });
 
-  it('Given a controls slot, Then the toolbar portals into it and leaves the summary in the chapter list', () => {
+  it('Given a controls slot, Then the toolbar portals into it and leaves the announced summary in the chapter list', () => {
     const slot = document.createElement('div');
     document.body.appendChild(slot);
     try {
@@ -768,7 +795,7 @@ describe('MangaChapterList branch coverage', () => {
       expect(within(section).getByTestId('chapter-summary')).toBeInTheDocument();
       expect(within(section).queryByRole('radiogroup', { name: 'Filter chapters' })).toBeNull();
       expect(within(slot).getByRole('radiogroup', { name: 'Filter chapters' })).toBeInTheDocument();
-      expect(within(slot).getByLabelText('Sort chapters')).toBeInTheDocument();
+      expect(within(slot).getByRole('button', { name: /^Sort chapters/ })).toBeInTheDocument();
     } finally {
       slot.remove();
     }

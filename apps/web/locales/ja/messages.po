@@ -957,6 +957,12 @@ msgstr "チャプターをフィルター"
 msgid "chapters.language.all"
 msgstr "すべての言語"
 
+#. All languages, on the small chapter language button; a chapter count follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.allShort"
+msgstr "すべて"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
 msgid "chapters.language.count"
@@ -1007,10 +1013,11 @@ msgstr "チャプターの言語"
 msgid "chapters.language.unknown"
 msgstr "不明な言語"
 
+#. Unknown language, on the small chapter language button.
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.lastRead"
-msgstr "最後に閲覧: {lastReadTitle}"
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.unknownShort"
+msgstr "不明"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1097,6 +1104,11 @@ msgstr "既読"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.description"
+msgstr "このリストの並び順を変更します。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "chapters.sort.latest"
 msgstr "新しい順"
@@ -1121,6 +1133,12 @@ msgstr "チャプターを並び替え"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "chapters.title"
 msgstr "チャプター"
+
+#. The one menu that holds both chapter sorting and downloads when text is large.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.tools.label"
+msgstr "並び替えとダウンロード"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx

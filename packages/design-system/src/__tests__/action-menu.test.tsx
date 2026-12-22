@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, type Mock, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ActionMenu, type ActionMenuEntry } from '../components/action-menu.js';
 
@@ -197,5 +197,43 @@ describe('ActionMenu', () => {
     await user.click(open);
     expect(onAction).toHaveBeenCalledWith('open');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  const CHOICES: readonly ActionMenuEntry[] = [
+    { type: 'separator', label: 'Sort' },
+    { value: 'number', label: 'Number', checked: true },
+    { value: 'latest', label: 'Latest', checked: false },
+    { type: 'separator', label: 'Download' },
+    { value: 'all', label: 'All unread' },
+  ];
+
+  it('Given a group of choices, When shown as a menu, Then it is a named radio group and choosing closes it', async () => {
+    const user = userEvent.setup();
+    const { onAction } = renderActionMenu({ presentation: 'menu', items: CHOICES });
+    await user.click(screen.getByRole('button', { name: 'More actions for Solo Leveling' }));
+
+    const sort = await screen.findByRole('group', { name: 'Sort' });
+    expect(within(sort).getByRole('menuitemradio', { name: 'Number' })).toBeChecked();
+    expect(screen.getByRole('group', { name: 'Download' })).toBeInTheDocument();
+    // A leading separator only names its group.
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+    await user.click(within(sort).getByRole('menuitemradio', { name: 'Latest' }));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('latest');
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  });
+
+  it('Given a group of choices, When shown as a sheet, Then the lists are named and the current choice is pressed', async () => {
+    const user = userEvent.setup();
+    const { onAction } = renderActionMenu({ presentation: 'sheet', items: CHOICES });
+    await user.click(screen.getByRole('button', { name: 'More actions for Solo Leveling' }));
+
+    const sort = await screen.findByRole('list', { name: 'Sort' });
+    expect(within(sort).getByRole('button', { name: 'Number' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'All unread' })).not.toHaveAttribute('aria-pressed');
+    await user.click(within(sort).getByRole('button', { name: 'Latest' }));
+    expect(onAction).toHaveBeenCalledExactlyOnceWith('latest');
   });
 });

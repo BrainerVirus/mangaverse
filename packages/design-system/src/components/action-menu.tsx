@@ -1,9 +1,20 @@
 import * as React from 'react';
+import { Check } from 'lucide-react';
 import { cn } from '../lib/cn.js';
 import { useMediaQuery } from '../hooks/use-media-query.js';
 import { useStateReducer } from '../hooks/use-state-reducer.js';
 import { DividedList } from './divided-list.js';
-import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from './ui/menu.js';
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from './ui/menu.js';
 import { Separator } from './ui/separator.js';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet.js';
 
@@ -22,6 +33,11 @@ interface ActionMenuAction {
   /** Shown, reachable and announced as unavailable, but it does not run. */
   readonly disabled?: boolean | undefined;
   /**
+   * Makes the action one choice of its group (a sort order): `true` marks the current one. Set it
+   * on every action of the group.
+   */
+  readonly checked?: boolean | undefined;
+  /**
    * With a `peek`, the sheet shows this action as one of its (at most four) large tiles instead
    * of a row. The value is the tile's short visible label; the menu ignores it.
    */
@@ -39,12 +55,18 @@ interface ActionMenuPeek {
   readonly synopsis?: string | undefined;
 }
 
-/** A divider between groups of actions. */
+/** A divider between groups of actions; `label` is the heading of the group after it. */
 interface ActionMenuSeparator {
   readonly type: 'separator';
+  readonly label?: string | undefined;
 }
 
 type ActionMenuEntry = ActionMenuAction | ActionMenuSeparator;
+
+interface ActionGroup {
+  readonly label: string | undefined;
+  readonly actions: ActionMenuAction[];
+}
 
 type ActionMenuPresentation = 'auto' | 'menu' | 'sheet';
 
@@ -82,23 +104,74 @@ function isSeparator(entry: ActionMenuEntry): entry is ActionMenuSeparator {
   return entry.type === 'separator';
 }
 
-/** A separator's key: the action after it, which is unique (a trailing separator is `end`). */
-function separatorKey(items: readonly ActionMenuEntry[], index: number): string {
-  const next = items.slice(index + 1).find((entry) => !isSeparator(entry));
-  return next !== undefined && !isSeparator(next) ? next.value : 'end';
-}
-
-/** Splits the list at its separators: the sheet draws each group as its own divided list. */
-function groupActions(items: readonly ActionMenuEntry[]): ActionMenuAction[][] {
-  const groups: ActionMenuAction[][] = [[]];
+/** Splits the list at its separators. A separator that comes first only names its group. */
+function groupActions(items: readonly ActionMenuEntry[]): ActionGroup[] {
+  const groups: ActionGroup[] = [{ label: undefined, actions: [] }];
   for (const entry of items) {
     if (isSeparator(entry)) {
-      groups.push([]);
+      groups.push({ label: entry.label, actions: [] });
     } else {
-      groups.at(-1)?.push(entry);
+      groups.at(-1)?.actions.push(entry);
     }
   }
-  return groups.filter((group) => group.length > 0);
+  return groups.filter((group) => group.actions.length > 0);
+}
+
+/** A group whose actions carry `checked` is one choice out of several. */
+function isChoice(group: ActionGroup): boolean {
+  return group.actions.some((action) => action.checked !== undefined);
+}
+
+function ActionMenuGroup({
+  group,
+  onAction,
+}: {
+  readonly group: ActionGroup;
+  readonly onAction: (value: string) => void;
+}) {
+  const heading = group.label === undefined ? null : <MenuLabel>{group.label}</MenuLabel>;
+  if (isChoice(group)) {
+    return (
+      <MenuRadioGroup
+        value={group.actions.find((action) => action.checked === true)?.value ?? null}
+        onValueChange={onAction}
+      >
+        {heading}
+        {group.actions.map((action) => (
+          <MenuRadioItem
+            key={action.value}
+            value={action.value}
+            label={action.label}
+            closeOnSelect
+            {...(action.disabled !== undefined ? { disabled: action.disabled } : {})}
+          >
+            {action.label}
+          </MenuRadioItem>
+        ))}
+      </MenuRadioGroup>
+    );
+  }
+  const items = group.actions.map((action) => (
+    <MenuItem
+      key={action.value}
+      value={action.value}
+      label={action.label}
+      {...(action.disabled !== undefined ? { disabled: action.disabled } : {})}
+      {...(action.shortcut !== undefined ? { shortcut: action.shortcut } : {})}
+      variant={action.destructive === true ? 'destructive' : 'default'}
+    >
+      {action.icon !== undefined ? <span aria-hidden="true">{action.icon}</span> : null}
+      {action.label}
+    </MenuItem>
+  ));
+  return heading === null ? (
+    items
+  ) : (
+    <MenuGroup>
+      {heading}
+      {items}
+    </MenuGroup>
+  );
 }
 
 function ActionMenuMenu({ items, onAction, trigger, align = 'end', side }: ActionMenuProps) {
@@ -106,23 +179,12 @@ function ActionMenuMenu({ items, onAction, trigger, align = 'end', side }: Actio
     <Menu onAction={onAction}>
       <MenuTrigger asChild>{trigger}</MenuTrigger>
       <MenuContent align={align} {...(side !== undefined ? { side } : {})}>
-        {items.map((entry, index) =>
-          isSeparator(entry) ? (
-            <MenuSeparator key={`separator-before-${separatorKey(items, index)}`} />
-          ) : (
-            <MenuItem
-              key={entry.value}
-              value={entry.value}
-              label={entry.label}
-              {...(entry.disabled !== undefined ? { disabled: entry.disabled } : {})}
-              {...(entry.shortcut !== undefined ? { shortcut: entry.shortcut } : {})}
-              variant={entry.destructive === true ? 'destructive' : 'default'}
-            >
-              {entry.icon !== undefined ? <span aria-hidden="true">{entry.icon}</span> : null}
-              {entry.label}
-            </MenuItem>
-          ),
-        )}
+        {groupActions(items).map((group, index) => (
+          <React.Fragment key={group.actions[0]?.value}>
+            {index > 0 ? <MenuSeparator /> : null}
+            <ActionMenuGroup group={group} onAction={onAction} />
+          </React.Fragment>
+        ))}
       </MenuContent>
     </Menu>
   );
@@ -154,6 +216,7 @@ function ActionMenuSheetRow({
         data-slot="action-menu-row"
         // Like a disabled menu item, it stays focusable so it can be discovered.
         aria-disabled={disabled ? true : undefined}
+        aria-pressed={action.checked}
         className={cn(SHEET_ROW, action.destructive === true && SHEET_ROW_DESTRUCTIVE)}
         onClick={() => {
           if (!disabled) onChoose(action.value);
@@ -161,8 +224,32 @@ function ActionMenuSheetRow({
       >
         {action.icon !== undefined ? <span aria-hidden="true">{action.icon}</span> : null}
         {action.label}
+        {action.checked === true ? <Check aria-hidden="true" className="ms-auto" /> : null}
       </button>
     </li>
+  );
+}
+
+function ActionMenuSheetGroup({
+  group,
+  onChoose,
+}: {
+  readonly group: ActionGroup;
+  readonly onChoose: (value: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      {group.label === undefined ? null : (
+        <p aria-hidden="true" className="px-3 type-meta text-muted-foreground">
+          {group.label}
+        </p>
+      )}
+      <DividedList {...(group.label === undefined ? {} : { 'aria-label': group.label })}>
+        {group.actions.map((action) => (
+          <ActionMenuSheetRow key={action.value} action={action} onChoose={onChoose} />
+        ))}
+      </DividedList>
+    </div>
   );
 }
 
@@ -253,7 +340,10 @@ function ActionMenuSheet({ items, onAction, trigger, label, description, peek }:
     'aria-expanded': open,
     onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
       triggerProps.onClick?.(event);
-      if (!event.defaultPrevented) setOpen(true);
+      if (event.defaultPrevented) return;
+      // Safari does not focus a tapped button, so without this there is no focus to return to.
+      event.currentTarget.focus({ preventScroll: true });
+      setOpen(true);
     },
   });
 
@@ -275,13 +365,9 @@ function ActionMenuSheet({ items, onAction, trigger, label, description, peek }:
           <ActionMenuTiles actions={items.filter(isTile)} onChoose={choose} />
           <div className="flex flex-col gap-2">
             {groupActions(items.filter((entry) => !isTile(entry))).map((group, index) => (
-              <React.Fragment key={group[0]?.value}>
+              <React.Fragment key={group.actions[0]?.value}>
                 {index > 0 ? <Separator decorative /> : null}
-                <DividedList>
-                  {group.map((action) => (
-                    <ActionMenuSheetRow key={action.value} action={action} onChoose={choose} />
-                  ))}
-                </DividedList>
+                <ActionMenuSheetGroup group={group} onChoose={choose} />
               </React.Fragment>
             ))}
           </div>
