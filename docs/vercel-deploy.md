@@ -176,6 +176,9 @@ nightly project `mangaverse-web-nightly` has the same four Production environmen
 | `SUPABASE_ANON_KEY`  | yes      | The publishable anon key (RLS is the boundary).                             |
 | `GATEWAY_URL`        | no       | One HTTPS gateway origin, different from the Supabase origin. Off is valid. |
 
+`MANGAVERSE_CHANNEL` (`nightly` or `stable`, default `stable`) is set by the two deploy workflows, not in the
+project. The version shown and checked by the web app is `apps/desktop/package.json`'s, the one release tags match.
+
 **Never put the Supabase service-role key, a Resend key, a Management API token or any SMTP password on
 Vercel.** The broker only needs the public URL and anon key, and `scripts/check-vercel-config.mjs` fails if
 `vercel.json` names such a value. Owner-side scripts (`scripts/sync/configure-hosted-smtp.mjs`) run from a

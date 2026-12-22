@@ -27,7 +27,7 @@ const TARGET_MANIFEST = {
   version: '1.0.0',
   source: { url: 'https://e2e.example/target' },
   // No minAppVersion: the reviewed install policy compares it against the app version
-  // (apps/web 0.0.1 here), and this fixture exists to exercise migration, not versioning.
+  // of the build, and this fixture exists to exercise migration, not versioning.
   compatibility: { platforms: ['web', 'desktop'] },
   capabilities: { 'discovery.search': true, 'metadata.details': true },
   permissions: ['network.http'],

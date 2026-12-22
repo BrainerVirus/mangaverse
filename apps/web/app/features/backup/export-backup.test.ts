@@ -17,7 +17,6 @@ import {
   downloadBackupDocument,
   serializeBackupDocument,
 } from './export-backup.js';
-import { BACKUP_APP_VERSION } from './constants.js';
 import type { BackupDocumentV1 } from '@app/shared';
 
 const db = { id: 'fake-db' } as never;
@@ -52,6 +51,7 @@ describe('buildBackupFilename', () => {
 
 describe('createBackupExport', () => {
   it('exports with the current timestamp, the app version and no device name by default', async () => {
+    vi.stubGlobal('mangaversePlatform', { appVersion: '0.2.1' });
     const exported = doc();
     mocks.exportBackupDocumentV1.mockResolvedValue(exported);
     const before = Date.now();
@@ -63,7 +63,7 @@ describe('createBackupExport', () => {
       { createdAt: string; appVersion: string; deviceName?: string },
     ];
     expect(calledDb).toBe(db);
-    expect(opts.appVersion).toBe(BACKUP_APP_VERSION);
+    expect(opts.appVersion).toBe('0.2.1');
     const created = Date.parse(opts.createdAt);
     expect(created).toBeGreaterThanOrEqual(before);
     expect(created).toBeLessThanOrEqual(Date.now());
@@ -71,13 +71,14 @@ describe('createBackupExport', () => {
   });
 
   it('forwards a device name when one is given', async () => {
+    vi.stubGlobal('mangaversePlatform', { appVersion: '0.2.1' });
     mocks.exportBackupDocumentV1.mockResolvedValue(doc());
 
     await createBackupExport(db, { deviceName: 'Desk PC' });
 
     expect(mocks.exportBackupDocumentV1.mock.calls[0]?.[1]).toMatchObject({
       deviceName: 'Desk PC',
-      appVersion: BACKUP_APP_VERSION,
+      appVersion: '0.2.1',
     });
   });
 });

@@ -1,6 +1,6 @@
 export { applyBackupImport } from './apply-backup-import.js';
 export { BackupPage, type BackupPageProps } from './components/BackupPage.js';
-export { BACKUP_APP_VERSION, BACKUP_FILE_EXTENSION } from './constants.js';
+export { BACKUP_FILE_EXTENSION } from './constants.js';
 export {
   buildBackupFilename,
   createBackupExport,

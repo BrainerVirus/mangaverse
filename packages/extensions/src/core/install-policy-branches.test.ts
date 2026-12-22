@@ -98,7 +98,6 @@ describe('install policy branch validation', () => {
   it('derives the current platform policy and assigns version gaps as zero', () => {
     const policy = currentExtensionInstallPolicy();
     expect(['web', 'desktop']).toContain(policy.runtime);
-    expect(policy.appVersion).toBeDefined();
 
     const equal = validateManifestInstallPolicy(
       makeManifest({

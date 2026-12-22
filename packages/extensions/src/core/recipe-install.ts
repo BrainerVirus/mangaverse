@@ -20,6 +20,7 @@ import { officialWebGateway } from './official-web.js';
 import { signaturesEqual } from './signature-equality.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
+import { hostVersionAtLeast } from './host-version.js';
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
 import {
@@ -180,26 +181,6 @@ function verificationOptions(
     ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
     ...(presentedKeys !== undefined && presentedKeys.length > 0 ? { presentedKeys } : {}),
   };
-}
-
-function parseVersionParts(value: string): readonly number[] | undefined {
-  if (!/^\d+(?:\.\d+)*$/.test(value)) return undefined;
-  const parts = value.split('.').map(Number);
-  return parts.every(Number.isSafeInteger) ? parts : undefined;
-}
-
-function hostVersionAtLeast(host: string, minimum: string): boolean | undefined {
-  const hostParts = parseVersionParts(host);
-  const minParts = parseVersionParts(minimum);
-  if (hostParts === undefined || minParts === undefined) return undefined;
-  const length = Math.max(hostParts.length, minParts.length);
-  for (let index = 0; index < length; index += 1) {
-    const a = hostParts[index] ?? 0;
-    const b = minParts[index] ?? 0;
-    if (a < b) return false;
-    if (a > b) return true;
-  }
-  return true;
 }
 
 function checkMinimumHostVersion(

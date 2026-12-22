@@ -1,6 +1,12 @@
 import type { AppResult, ProviderManifest } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
 import type { DesktopPlatformBridge } from '@app/platform';
+import {
+  compareVersions,
+  getWebAppVersion,
+  parseHostVersion,
+  parseVersion,
+} from './host-version.js';
 import { validateManifestOrigin } from './manifest-fetch.js';
 
 export interface ExtensionInstallPolicy {
@@ -11,9 +17,10 @@ export interface ExtensionInstallPolicy {
 export function currentExtensionInstallPolicy(): ExtensionInstallPolicy {
   const bridge = (globalThis as { mangaversePlatform?: DesktopPlatformBridge }).mangaversePlatform;
   const desktop = typeof bridge?.getCapabilities === 'function';
+  const appVersion = desktop ? bridge.appVersion : getWebAppVersion();
   return {
     runtime: desktop ? 'desktop' : 'web',
-    appVersion: desktop ? '0.0.3' : '0.0.1',
+    ...(appVersion === undefined ? {} : { appVersion }),
   };
 }
 
@@ -71,7 +78,7 @@ export function validateManifestInstallPolicy(
   }
 
   if (policy.appVersion !== undefined) {
-    const parsedPolicyVersion = parseVersion(policy.appVersion);
+    const parsedPolicyVersion = parseHostVersion(policy.appVersion);
     if (parsedPolicyVersion === undefined) {
       return err(
         createAppError({
@@ -137,23 +144,4 @@ export function validateManifestInstallPolicy(
   }
 
   return ok(undefined);
-}
-
-function parseVersion(version: string): readonly number[] | undefined {
-  if (!/^\d+(?:\.\d+)*$/.test(version)) return undefined;
-  const parts = version.split('.').map(Number);
-  return parts.every(Number.isSafeInteger) ? parts : undefined;
-}
-
-function compareVersions(a: readonly number[], b: readonly number[]): number {
-  const length = Math.max(a.length, b.length);
-
-  for (let i = 0; i < length; i++) {
-    const partA = a[i] ?? 0;
-    const partB = b[i] ?? 0;
-    if (partA < partB) return -1;
-    if (partA > partB) return 1;
-  }
-
-  return 0;
 }

@@ -488,6 +488,8 @@ export interface PlatformAdapter {
 // Property-style function types, not methods: callers read these off the bridge
 // (mocks, `expect(bridge.x)`), and method signatures would carry a `this` binding.
 export interface DesktopPlatformBridge {
+  /** `app.getVersion()`, readable without an IPC round trip. Undefined when main sent none. */
+  readonly appVersion?: string | undefined;
   getCapabilities: () => Promise<AppResult<PlatformCapabilities>>;
   clipboardReadText: () => Promise<AppResult<string>>;
   clipboardWriteText: (text: string) => Promise<AppResult<void>>;

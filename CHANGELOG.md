@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows
 
 - Going Back to the library or search right after opening a title now returns to where you were instead of the top (#770).
 - Removing a title no longer warns that its progress and favorite are gone at once: they come back if you undo or add it again before closing or reloading the app (#770).
+- install checks, diagnostics and backups now use the app's real version instead of a fixed placeholder.
 - The "L-shaped" tap layout can open the reader controls again: its centre was covered by page-turn zones (#774).
 - The installed web app (iPhone and iPad Home Screen, Android, desktop) keeps every route in its own window instead of opening browser bars, with its own icons and a status bar colour that follows the theme. An existing Home Screen icon has to be removed and added again (#765).
 - the sign-in code buttons no longer stay disabled after a very fast reply, and an opening settings section no longer scrolls under a tap.
@@ -33,6 +34,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- groundwork for the provider store: a signed source catalogue format that the app verifies before trusting.
 - The first time a reading mode is opened, the reader briefly shows what each part of the page does when tapped. The first tap already works and hides it, and reader settings can show it again (#774).
 - Each title can have its own chapter language: a chip on the title page names the language and its chapter count, and opens a picker (a bottom sheet on phones) with the saved languages, the ones the source can load and All languages. The list, the unread count, Continue, the reader's next chapter and update checks follow the choice, which is saved with the library and included in backups and sync. A chapter that exists in several languages can also be opened in another one from its menu.
 - Discover and Search keep their last results on this device: a reload shows them at once and refreshes behind them, and they stay for up to 24 hours when a source rate-limits or is down. They are capped in number and size, left out of backups and sync, and forgotten when the account session changes or storage is cleared. The gateway likewise answers with its last metadata copy (up to 24 hours old) when a source refuses or fails (#766).

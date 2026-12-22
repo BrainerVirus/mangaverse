@@ -225,7 +225,8 @@ describe('useDownloadProgress', () => {
     mocks.dbStatus = 'ready';
     renderProvider();
     await waitFor(() => expect(probe()).toHaveAttribute('data-engine', 'ready'));
-    expect(fake.subscribe).toHaveBeenCalled();
+    // The subscription attaches in an effect, which can flush after the probe commits.
+    await waitFor(() => expect(fake.listeners.size).toBeGreaterThan(0));
 
     fake.emit({ chapterId: 'ch-1', status: 'downloading', completedPages: 3, pageCount: 12 });
     await waitFor(() => expect(probe()).toHaveAttribute('data-progress', 'ch-1:3/12'));

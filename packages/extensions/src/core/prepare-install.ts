@@ -28,6 +28,7 @@ import {
   withCatalogTrustLock,
   verificationOptionsFor,
 } from './catalog-trust-store.js';
+import { hostVersionAtLeast } from './host-version.js';
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
 import type { ExtensionInstallPolicy } from './install-policy.js';
@@ -163,25 +164,6 @@ export async function prepareManualExtensionInstall(
   return ok(session);
 }
 
-function hostVersionSupports(
-  minimum: string,
-  policy?: ExtensionInstallPolicy,
-): boolean | undefined {
-  const host = (policy ?? currentExtensionInstallPolicy()).appVersion;
-  if (host === undefined) return undefined;
-  if (!/^\d+(?:\.\d+)*$/.test(host) || !/^\d+(?:\.\d+)*$/.test(minimum)) return undefined;
-  const a = host.split('.').map(Number);
-  const b = minimum.split('.').map(Number);
-  const length = Math.max(a.length, b.length);
-  for (let index = 0; index < length; index += 1) {
-    const left = a[index] ?? 0;
-    const right = b[index] ?? 0;
-    if (left < right) return false;
-    if (left > right) return true;
-  }
-  return true;
-}
-
 async function prepareSignedRegistryEntry(
   normalizedRegistryUrl: string,
   entry: RegistryProviderEntry,
@@ -207,7 +189,9 @@ async function prepareSignedRegistryEntry(
     }
   }
   if (descriptor.minHostVersion !== undefined) {
-    const supported = hostVersionSupports(descriptor.minHostVersion, policy);
+    const host = (policy ?? currentExtensionInstallPolicy()).appVersion;
+    const supported =
+      host === undefined ? undefined : hostVersionAtLeast(host, descriptor.minHostVersion);
     if (supported === undefined) {
       return err(
         createAppError({

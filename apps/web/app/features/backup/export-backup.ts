@@ -1,7 +1,7 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { BackupDocumentV1 } from '@app/shared';
 
-import { BACKUP_APP_VERSION } from './constants.js';
+import { currentAppVersion } from '../../lib/app-channel.js';
 
 export async function createBackupExport(
   db: LocalDataHandle,
@@ -10,7 +10,7 @@ export async function createBackupExport(
   const { exportBackupDocumentV1 } = await import('@/data/backup-repository');
   return exportBackupDocumentV1(db, {
     createdAt: new Date().toISOString(),
-    appVersion: BACKUP_APP_VERSION,
+    appVersion: currentAppVersion(),
     ...(options?.deviceName !== undefined ? { deviceName: options.deviceName } : {}),
   });
 }

@@ -193,7 +193,7 @@ function orderedDefects(defects, label, block, markers) {
 }
 
 /** Shared prebuilt deploy job checks: env names, preflight, pinned CLI order and probe. */
-function webDeployJobDefects(defects, label, block, { projectVar, urlVar }) {
+function webDeployJobDefects(defects, label, block, { projectVar, urlVar, channel }) {
   const required = [
     "VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}",
     `VERCEL_PROJECT_ID: \${{ vars.${projectVar} }}`,
@@ -218,6 +218,9 @@ function webDeployJobDefects(defects, label, block, { projectVar, urlVar }) {
   for (const needle of required) {
     if (!block.includes(needle)) defects.push(`${label} must include ${needle}`);
   }
+  // The step env wins over the pulled Vercel project env, so the channel cannot drift there.
+  if (!new RegExp(`^\\s*MANGAVERSE_CHANNEL: ${channel}$`, "m").test(block))
+    defects.push(`${label} must build with MANGAVERSE_CHANNEL: ${channel}`);
   if (!/^\s*permissions:/m.test(block) || !block.includes("contents: read"))
     defects.push(`${label} must declare permissions contents: read`);
   if (/contents:\s*write|id-token:\s*write/.test(block))
@@ -327,9 +330,15 @@ export function pipelineDefects({
       !nightlyJob.includes("branch=main")
     )
       defects.push("nightly.yml web-nightly must require a green CI push run on main");
+    const setVersion = nightlyJob.indexOf(
+      "NIGHTLY_VERSION: ${{ needs.prepare.outputs.version }}",
+    );
+    if (setVersion === -1 || setVersion > nightlyJob.indexOf("vercel@63.1.2 build --prod"))
+      defects.push("nightly.yml web-nightly must set the nightly version before the build");
     webDeployJobDefects(defects, "nightly.yml web-nightly", nightlyJob, {
       projectVar: "VERCEL_PROJECT_ID_WEB_NIGHTLY",
       urlVar: "WEB_NIGHTLY_URL",
+      channel: "nightly",
     });
   }
 
@@ -366,6 +375,7 @@ export function pipelineDefects({
     webDeployJobDefects(defects, "web-release.yml deploy", releaseDeploy, {
       projectVar: "VERCEL_PROJECT_ID_WEB",
       urlVar: "WEB_PROD_URL",
+      channel: "stable",
     });
   }
 
