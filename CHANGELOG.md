@@ -28,6 +28,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- groundwork for the provider store: a signed source catalogue format that the app verifies before trusting.
 - Each title can have its own chapter language: a chip on the title page names the language and its chapter count, and opens a picker (a bottom sheet on phones) with the saved languages, the ones the source can load and All languages. The list, the unread count, Continue, the reader's next chapter and update checks follow the choice, which is saved with the library and included in backups and sync. A chapter that exists in several languages can also be opened in another one from its menu.
 - Discover and Search keep their last results on this device: a reload shows them at once and refreshes behind them, and they stay for up to 24 hours when a source rate-limits or is down. They are capped in number and size, left out of backups and sync, and forgotten when the account session changes or storage is cleared. The gateway likewise answers with its last metadata copy (up to 24 hours old) when a source refuses or fails (#766).
 - Installed recipe providers now check for signed updates on /extensions, show an update badge and summary card, and support one-tap updates (with explicit review when domains, permissions, flags, or trust state change).
