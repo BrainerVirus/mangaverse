@@ -429,7 +429,10 @@ export function ReaderScreen(props: ReaderScreenProps) {
       <>
         {/* The stages with a header row carry Close in it; the others float it below the title bar. */}
         {onClose && !GATES_WITH_HEADER.has(shownGate) ? (
-          <div data-testid="reader-exit" className="below-title-bar fixed left-4 z-50 mt-3 pt-1.5">
+          <div
+            data-testid="reader-exit"
+            className="below-title-bar safe-area-x safe-area-top pointer-events-none fixed left-0 z-50 mt-1.5 *:pointer-events-auto"
+          >
             <ReaderBackPill variant="round" onClick={onClose} labels={copy} />
           </div>
         ) : null}

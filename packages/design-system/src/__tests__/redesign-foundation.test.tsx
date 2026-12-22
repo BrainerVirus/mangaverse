@@ -64,6 +64,10 @@ describe('Tabs variant="line"', () => {
     expect(trigger).toHaveClass('px-0', 'py-3', 'data-[selected]:text-foreground');
     const indicator = list.querySelector('[aria-hidden="true"]');
     expect(indicator).toHaveClass('bottom-0', 'h-0.75', 'rounded-badge', 'bg-foreground');
+    // Long translations scroll inside the row instead of widening the page.
+    expect(list).toHaveClass('w-max', 'min-w-full');
+    expect(list.parentElement).toHaveAttribute('data-slot', 'scroll-tabs-scroller');
+    expect(list.parentElement).toHaveClass('overflow-x-auto', 'scroll-px-8');
   });
 });
 

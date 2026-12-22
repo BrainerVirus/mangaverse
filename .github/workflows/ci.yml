@@ -604,7 +604,8 @@ jobs:
   #                     a green e2e result. The nightly workflow runs the same project
   #                     set every day, and it does not gate a release by itself.
   #
-  # The scope is unchanged (the three projects' testMatch is challenge-smoke.spec.ts);
+  # The scope is each project's testMatch: challenge-smoke.spec.ts, plus the `@webkit`
+  # phone layout tests of mobile-shell.spec.ts on WebKit;
   # retries still come from playwright.production.config.ts, which applies the PR-only
   # retry on the labelled run because GITHUB_EVENT_NAME is still pull_request.
   e2e-cross-engine:
@@ -651,7 +652,7 @@ jobs:
           path: apps/web/.output
 
       # --project selects the three cross-engine projects; each one's testMatch limits it
-      # to challenge-smoke.spec.ts, so no file arguments are involved and the committed
+      # to its cross-engine files, so no file arguments are involved and the committed
       # shard map (Chromium durations) is never used here.
       - name: Cross-engine smoke
         shell: bash

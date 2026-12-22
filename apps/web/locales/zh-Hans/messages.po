@@ -2744,11 +2744,6 @@ msgid "discover.titlesLabel"
 msgstr "部作品"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.trending"
-msgstr "热门"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/DnsSettingsSection.tsx
 msgid "dns.active"
 msgstr "当前 DNS 解析器：{resolver}。"
@@ -12659,7 +12654,7 @@ msgstr "设置摘要"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.tapZones.body"
-msgstr "点击边缘前进，点击中间显示控件。方向键和滑动同样可用。"
+msgstr "点击边缘前进，点击中间显示控件。方向键同样可用。"
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx

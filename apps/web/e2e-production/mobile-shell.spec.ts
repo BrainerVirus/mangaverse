@@ -1,6 +1,16 @@
-import { expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-import { finishOnboarding, signInOnLanding, test } from './helpers.js';
+import {
+  finishOnboarding,
+  fixturesDir,
+  MANGADEX_APP_MANGA_ID,
+  settledBox,
+  signInOnLanding,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
+import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -473,3 +483,210 @@ test.describe('More sheet', () => {
     expect(after.outletOpacity).toBe('1');
   });
 });
+
+/**
+ * #767 phone layout, in the engine phones use (`@webkit` also runs in `webkit-mobile`): long
+ * translations, long titles and the no-blur glass fallback must not break the layout.
+ */
+const PHONE_WIDTHS = [320, 360, 390] as const;
+const TITLE_PATH = `/manga/${MANGADEX_APP_MANGA_ID}`;
+const LONG_TITLE =
+  'The Extraordinarily Long Chronicle of the Reluctant Summoner Who Only Wanted a Quiet Life but Was Dragged Across Nine Kingdoms by His Beasts';
+
+/** `en-XA` ships in development builds only, so production pages get its shape: +40% and brackets. */
+function pseudoLocalizeTabs(page: Page) {
+  return page.getByRole('tablist').evaluate((list) => {
+    for (const tab of list.querySelectorAll('[role="tab"]')) {
+      const label = [...tab.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
+      if (label === undefined) throw new Error('a tab has no text label');
+      const text = label.textContent ?? '';
+      label.textContent = `⟦${text}${'~'.repeat(Math.ceil(text.length * 0.4))}⟧`;
+    }
+  });
+}
+
+/** Serves the recorded MangaDex titles under one long name. */
+async function serveLongTitle(page: Page) {
+  await routeMangaDex(page, 'manga', async (route, target) => {
+    if (/\/feed(\?|$)/.test(target)) return route.fallback();
+    const detail = /\/manga\/[^/?]+(\?|$)/.test(target);
+    const body = JSON.parse(
+      readFileSync(`${fixturesDir}/${detail ? 'detail' : 'search'}.json`, 'utf8'),
+    ) as { data: MangaDexTitle | MangaDexTitle[] };
+    for (const manga of [body.data].flat()) manga.attributes.title = { en: LONG_TITLE };
+    await route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  });
+}
+
+interface MangaDexTitle {
+  attributes: { title: Record<string, string> };
+}
+
+for (const { code, name } of [
+  { code: 'es', name: 'Spanish' },
+  { code: 'de', name: 'German' },
+  { code: 'fr', name: 'French' },
+  { code: 'en-XA', name: undefined },
+] as const) {
+  test(
+    `Given ${code} labels at phone widths, Then the title page never widens and every tab is reachable`,
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+      if (name !== undefined) {
+        await page.goto('/settings/app');
+        await page.getByRole('combobox', { name: 'Locale' }).click();
+        await page.getByRole('option', { name, exact: true }).click();
+        await expect(page.locator('html')).toHaveAttribute('lang', code);
+        await waitForPingQuiet(page);
+      }
+      await page.goto(TITLE_PATH);
+      await expect(page.locator('h1')).toHaveText('Kuro no Shoukanshi', { timeout: 30_000 });
+      const tabs = page.getByRole('tablist').getByRole('tab');
+      await expect(tabs).toHaveCount(4);
+      if (name === undefined) await pseudoLocalizeTabs(page);
+
+      /** The tab is selected and wholly inside the row, which is inside the screen. */
+      const expectShown = async (index: number, width: number, how: string) => {
+        const tab = tabs.nth(index);
+        await expect(tab).toHaveAttribute('aria-selected', 'true');
+        await expect
+          .poll(
+            () =>
+              tab.evaluate((element) => {
+                const row = element.closest('[data-slot="scroll-tabs-scroller"]');
+                const frame = row?.getBoundingClientRect();
+                const box = element.getBoundingClientRect();
+                return (
+                  box.left >= Math.max(frame?.left ?? 0, 0) - 1 &&
+                  box.right <= Math.min(frame?.right ?? Infinity, window.innerWidth) + 1
+                );
+              }),
+            { message: `tab ${index} by ${how} at ${width}px` },
+          )
+          .toBe(true);
+      };
+
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 844 });
+        expect(await pageOverflow(page), `page overflow at ${width}px`).toBeLessThanOrEqual(0);
+        await tabs.first().tap();
+        await expectShown(0, width, 'touch');
+        await page.screenshot({ path: testInfo.outputPath(`tabs-${code}-${width}.png`) });
+        for (let index = 1; index < 4; index += 1) {
+          await page.keyboard.press('ArrowRight');
+          await expectShown(index, width, 'keyboard');
+          expect(await pageOverflow(page), `page overflow at ${width}px`).toBeLessThanOrEqual(0);
+        }
+        for (const index of [2, 1, 0, 3]) {
+          await tabs.nth(index).tap();
+          await expectShown(index, width, 'touch');
+        }
+        // The underline settles under the last tab, inside the scrolled row.
+        const underline = page.getByRole('tablist').locator(':scope > [aria-hidden="true"]');
+        await expect
+          .poll(async () => {
+            const [line, tab] = [await settledBox(underline), await settledBox(tabs.nth(3))];
+            return Math.max(Math.abs(line.x - tab.x), Math.abs(line.width - tab.width));
+          })
+          .toBeLessThanOrEqual(1);
+        await page.screenshot({ path: testInfo.outputPath(`tabs-${code}-${width}-end.png`) });
+      }
+    },
+  );
+}
+
+/** How far the document or the app's scroller is wider than its viewport. */
+function pageOverflow(page: Page) {
+  return page.evaluate(() => {
+    const main = document.querySelector('main');
+    return Math.max(
+      document.documentElement.scrollWidth - window.innerWidth,
+      main === null ? 0 : main.scrollWidth - main.clientWidth,
+    );
+  });
+}
+
+test(
+  'Given a 140-character title at phone widths, Then the primary buttons stay on the first screen',
+  { tag: '@webkit' },
+  async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+    expect(LONG_TITLE).toHaveLength(140);
+    await serveLongTitle(page);
+    // The visible height of each phone in Safari with its toolbars showing.
+    const phones = [
+      { width: 320, height: 568 },
+      { width: 360, height: 640 },
+      { width: 390, height: 664 },
+    ];
+
+    await page.goto('/discover');
+    const spotlight = page.getByTestId('discover-spotlight');
+    await expect(spotlight).toContainText(LONG_TITLE, { timeout: 30_000 });
+    const checkSpotlight = async (phone: (typeof phones)[number], shot: string) => {
+      await page.setViewportSize(phone);
+      await page.screenshot({ path: testInfo.outputPath(`discover-${shot}-${phone.width}.png`) });
+      for (const name of ['Open', 'Add to library']) {
+        await expectAboveNav(page, spotlight.getByRole('button', { name }), phone.width);
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    };
+    // The one-time install strip takes a third of a 320x568 screen, so that size is checked
+    // once the strip is gone; the larger phones keep the buttons in view under it as well.
+    for (const phone of phones.slice(1)) await checkSpotlight(phone, 'long-with-strip');
+    await page.getByRole('button', { name: 'Not now' }).click();
+    await expect(page.getByText('Add MangaVerse to your Home Screen')).toHaveCount(0);
+    for (const phone of phones) await checkSpotlight(phone, 'long');
+
+    await page.goto(TITLE_PATH);
+    await expect(page.locator('h1')).toHaveText(LONG_TITLE, { timeout: 30_000 });
+    for (const phone of phones) {
+      await page.setViewportSize(phone);
+      await page.screenshot({ path: testInfo.outputPath(`detail-long-${phone.width}.png`) });
+      await expectAboveNav(page, page.getByRole('button', { name: 'Start reading' }), phone.width);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    }
+  },
+);
+
+/** The control is on the first screen: inside the viewport and not behind the bottom bar. */
+async function expectAboveNav(page: Page, control: Locator, width: number) {
+  await expect(control).toBeVisible();
+  const box = await settledBox(control);
+  const nav = await settledBox(page.getByRole('navigation', { name: 'Primary' }));
+  expect(box.y, `top at ${width}px`).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height, `bottom at ${width}px`).toBeLessThanOrEqual(nav.y);
+}
+
+test(
+  'Given Reduce Transparency on a phone, Then the Library toolbar keeps its glass outline to itself',
+  { tag: '@webkit' },
+  async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+    await page.goto('/settings/app');
+    await page.locator('#reduce-transparency').click();
+    await expect(page.locator('html')).toHaveAttribute('data-transparency', 'solid');
+    await waitForPingQuiet(page);
+    await page.goto(TITLE_PATH);
+    await page.getByRole('button', { name: 'Add to library' }).click();
+    await expect(page.getByText('In library')).toBeVisible();
+    await waitForPingQuiet(page);
+
+    await page.goto('/library');
+    const toolbar = page.getByTestId('library-toolbar');
+    await expect(toolbar).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('html')).toHaveAttribute('data-transparency', 'solid');
+    for (const width of PHONE_WIDTHS) {
+      await page.setViewportSize({ width, height: 664 });
+      const bar = await settledBox(toolbar);
+      const layer = await settledBox(toolbar.locator('.glass-refraction'));
+      await page.screenshot({ path: testInfo.outputPath(`library-solid-${width}.png`) });
+      expect(layer.height, `glass layer height at ${width}px`).toBeLessThanOrEqual(bar.height);
+      expect(layer.width, `glass layer width at ${width}px`).toBeLessThanOrEqual(bar.width);
+      expect(Math.abs(layer.y - bar.y)).toBeLessThanOrEqual(4);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    }
+  },
+);

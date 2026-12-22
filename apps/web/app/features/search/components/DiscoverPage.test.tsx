@@ -144,6 +144,49 @@ describe('Discover page composition', () => {
     expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Tendencias');
   });
 
+  it('Given a source without Trending, Then the Spotlight waits for the first section in order, then uses it', () => {
+    const latest = { ...MANGA, canonicalTitle: 'From latest' };
+    const loading = pageData([
+      { id: 'latest', title: 'Latest', status: 'loading' },
+      { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
+    ]);
+    const { unmount } = renderPage({ data: loading });
+    expect(screen.queryByTestId('discover-spotlight')).toBeNull();
+    expect(screen.getByTestId('discover-spotlight-skeleton')).toBeInTheDocument();
+    unmount();
+
+    renderPage({
+      data: pageData([
+        { id: 'latest', title: 'Latest', status: 'ok', results: [latest] },
+        { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
+      ]),
+    });
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Latest');
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('From latest');
+    expect(screen.queryByTestId('discover-spotlight-skeleton')).toBeNull();
+  });
+
+  it('Given a source without Trending whose first section failed, Then the Spotlight uses the next loaded one', () => {
+    renderPage({
+      data: pageData([
+        { id: 'latest', title: 'Latest', status: 'error' },
+        { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
+      ]),
+    });
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Popular');
+  });
+
+  it('Given a source without Trending and no titles, Then neither the Spotlight nor its skeleton stays', () => {
+    renderPage({
+      data: pageData([
+        { id: 'latest', title: 'Latest', status: 'empty' },
+        { id: 'popular', title: 'Popular', status: 'empty' },
+      ]),
+    });
+    expect(screen.queryByTestId('discover-spotlight')).toBeNull();
+    expect(screen.queryByTestId('discover-spotlight-skeleton')).toBeNull();
+  });
+
   it('keeps the provider tab strip for a single provider (one tab, still named)', () => {
     renderPage();
     const tabs = screen.getAllByRole('tab');
@@ -450,7 +493,9 @@ describe('DiscoverPage failure surfaces', () => {
       onRetrySection,
     });
 
-    expect(screen.getByText('One')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('discover-section-latest')).getByText('One'),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('discover-section-popular-error')).toHaveTextContent(
       'Popular couldn’t load',
     );
@@ -535,7 +580,9 @@ describe('DiscoverPage failure surfaces', () => {
       onRetrySettings,
     });
 
-    expect(screen.getByText('One')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('discover-section-latest')).getByText('One'),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('discover-settings-error')).toHaveTextContent(
       'Settings could not be read',
     );

@@ -251,7 +251,7 @@ function StagePlate({
   alignTop = false,
 }: {
   readonly bleed?: boolean;
-  /** The top plate starts at its row's outer top edge, with 4px overhang on the other sides. */
+  /** The top plate keeps its row's own equal top and bottom padding, with 4px side overhang. */
   readonly alignTop?: boolean;
 }) {
   return (
@@ -261,7 +261,7 @@ function StagePlate({
       aria-hidden="true"
       className={cn(
         'pointer-events-none absolute -z-10',
-        alignTop ? 'top-0 -inset-x-1 -bottom-1' : bleed ? '-inset-1' : 'inset-0',
+        alignTop ? 'inset-y-0 -inset-x-1' : bleed ? '-inset-1' : 'inset-0',
       )}
     />
   );
@@ -366,13 +366,16 @@ export function ReaderChrome({
       {!visible && showPageNumber ? (
         // Hidden chrome keeps a quiet page count at the bottom-right (Split Plates); it is
         // decorative for the eye only, so assistive tech still gets the chrome when reopened.
-        <span
-          aria-hidden="true"
-          data-testid="reader-hidden-page-count"
-          className="dark pointer-events-none fixed right-4 bottom-3.5 z-50 rounded-badge bg-glass-stage px-2.5 py-1 type-meta leading-none text-stage-foreground tabular-nums"
-        >
-          {currentPage} / {totalPages}
-        </span>
+        // The wrapper keeps it clear of the home indicator and a landscape notch.
+        <div className="dark pointer-events-none fixed right-0 bottom-3.5 z-50 flex safe-area-x safe-area-bottom">
+          <span
+            aria-hidden="true"
+            data-testid="reader-hidden-page-count"
+            className="rounded-badge bg-glass-stage px-2.5 py-1 type-meta leading-none text-stage-foreground tabular-nums"
+          >
+            {currentPage} / {totalPages}
+          </span>
+        </div>
       ) : null}
     </>
   );

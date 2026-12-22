@@ -62,6 +62,13 @@ test('Given the reader chrome, Then it is one 24px stage plate per bar with flat
   expect(bottomBox.x + bottomBox.width).toBeLessThanOrEqual(1440 - 8);
   await expect(top.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
   await expect(bottom.getByRole('slider', { name: 'Page slider' })).toBeVisible();
+  // The top bar's controls keep the same distance to its plate above and below.
+  const topPlate = (await top.locator('[data-glass-tier]').boundingBox())!;
+  const control = (await top.getByRole('button', { name: 'Settings', exact: true }).boundingBox())!;
+  const above = control.y - topPlate.y;
+  const below = topPlate.y + topPlate.height - (control.y + control.height);
+  expect(above).toBeGreaterThanOrEqual(6);
+  expect(Math.abs(above - below)).toBeLessThanOrEqual(0.5);
   // No bordered chips or badges on the bar.
   await expect(toolbar.locator('[data-slot="badge"]')).toHaveCount(0);
   await expect(toolbar.getByRole('button', { name: 'Previous chapter' })).toBeVisible();

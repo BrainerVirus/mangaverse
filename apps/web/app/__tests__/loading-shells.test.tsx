@@ -290,7 +290,7 @@ describe('browse pages while their rows load', () => {
     // title cannot change the rail height when results replace the skeleton.
     const placeholderTitleBox = placeholderRail?.querySelector('[data-slot="rail-item"] > div');
     const loadedTitleBox = loadedRail?.querySelector('[data-slot="rail-item"] > div');
-    expect(placeholderTitleBox?.className).toContain('[&_.type-label]:min-h-7');
+    expect(placeholderTitleBox?.className).toContain('[&_.type-label]:min-h-8.75');
     expect(loadedTitleBox?.className).toBe(placeholderTitleBox?.className);
     expect(loadedRail?.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(1);
   });

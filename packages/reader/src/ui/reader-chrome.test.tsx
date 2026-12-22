@@ -127,11 +127,11 @@ describe('ReaderChrome', () => {
         expect(button.closest('[data-glass-tier]')).toBeNull();
       }
     }
-    // Both plates bleed 4px past their row so a hover fill never touches their rounded edge; the
-    // top plate starts at its row's outer top edge (the book's 12px top offset).
+    // Both plates bleed 4px past their row's sides so a hover fill never touches their rounded
+    // edge; the top plate keeps the row's equal 6px padding above and below its controls.
     const topGlass = top.querySelector('[data-glass-tier]');
     const bottomGlass = bottom.querySelector('[data-glass-tier]');
-    expect(topGlass).toHaveClass('rounded-glass', 'absolute', 'top-0', '-inset-x-1', '-bottom-1');
+    expect(topGlass).toHaveClass('rounded-glass', 'absolute', 'inset-y-0', '-inset-x-1');
     expect(bottomGlass).toHaveClass('rounded-glass', 'absolute', '-inset-1');
     // The top row (title, view toggle, settings...) sits on the top plate, the rail row on the
     // bottom plate; no horizontal hairline joins them (only the vertical one inside the top row).

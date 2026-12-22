@@ -241,7 +241,7 @@ Inter. Keep fallback stacks (size-adjust faces only if measured CLS requires the
 | Display heroes            | `type-display-xl` 34–48px, `type-display-lg` 28–36px                                 |
 | Titles / section headings | `type-title` 24px, `type-heading` 18px                                               |
 | Reading and UI body       | `type-body-lg` 16px, `type-body` or component `text-sm` 14px                         |
-| Labels                    | `type-label` 14px, medium                                                            |
+| Labels                    | `type-label` 14px, medium, 1.25 line height so descenders are not cut                |
 | Supporting text           | `type-meta` 12px; `type-micro` 11px for compact hints, not essential text on imagery |
 | Wordmark                  | `type-wordmark` display face + theme case/tracking                                   |
 | Eyebrows                  | `type-eyebrow` 11px bold uppercase (Inter; JetBrains Mono in Mecha Draft)            |
@@ -499,14 +499,18 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   "Loading Discover from …" status per page, suppressed while the in-context offline note is the
   page's live region; the pulse is opacity only (1.6s), static under reduced motion. Previews ask
   for two rows at the widest column count (16 titles). Reserve both equal-height rows even
-  for a single result, and the same minimum Spotlight height while loading and loaded. Before
+  for a single result, and the same minimum Spotlight height while loading and loaded. The Spotlight
+  draws from Trending, else from the first section that loads with titles; it is absent when none
+  does, and its title takes at most three lines. Before
   provider metadata arrives reserve the five default rails, then use the provider's section list.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 
 - **Tabs** add `variant="line"`: a trackless `h-11` list (`gap-6`, bottom rule), `px-0 py-3`
   triggers with a translate-only `h-0.75` foreground indicator at the bottom (reduced motion
-  instant). Keep the default pill variant for grouped panels.
+  instant). Its row always scrolls inside itself with the shared edge fades and brings the
+  selected or focused tab into view, so a long translation never widens the page. Keep the
+  default pill variant for grouped panels.
 - **SegmentedControl** adds `tone="stage"`: separate 44px tiles on `bg-stage-tile` (white 7%),
   4px gap, `rounded-stage-tile` (12px), `type-stage-label` (13/600), no trough and no moving
   indicator; the checked tile inverts to `bg-stage-selected` with black text, and a disabled group
@@ -667,8 +671,8 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   title plate, no saturated glow and a page-level Back above it; the cover column is always
   present (the 2:3 `CoverPlaceholder` when there is no cover) with the theme edge and elevation,
   and the frosted-only `CoverGlow` halo is masked to the cover column so it never reaches the title.
-  The eyebrow (source · status), display-face title, two-line-clamped alternative titles and badges
-  lead the title block. Actions sit beside the title from the tablet container class and become
+  The eyebrow (source · status), display-face title (at most four lines on phones, unclamped from
+  the tablet container class), two-line-clamped alternative titles and badges lead the title block. Actions sit beside the title from the tablet container class and become
   full-width primary then secondary/overflow rows on phones; at the desktop container class the
   page is two columns with a sticky left cover/actions/facts column and synopsis/tabs/chapters on
   the right, and the phone sticky CTA is suppressed. Section tabs use `Tabs variant="line"`
@@ -694,8 +698,9 @@ looping animation or ScrollTrigger to the reading surface.
   plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
   chapters, more, shortcuts and fullscreen. A separate bottom plate sits at the bottom edge (safe
   inset kept) with previous and next chapter/page steps around the page slider and its end counters.
-  Each plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge; the
-  top plate starts 12px from the stage top with 6/8px padding, its title is 15/600, and the divider
+  The bottom plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge;
+  the top plate starts 12px from the stage top with equal 6px top and bottom padding and a 4px side
+  bleed, its title is 15/600, and the divider
   between the view toggle and actions is white at 18%. The stage between them stays clear and the
   toolbar passes pointers through it. No gradient band sits under the plates.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
@@ -731,7 +736,8 @@ looping animation or ScrollTrigger to the reading surface.
 - On phones the bottom chrome is two symmetric inset rows, each on a 24px-radius stage plate:
   a full-width progress rail with the page counter, then five 44px controls (previous chapter,
   settings, chapter list, actions, next chapter), 112px plus the safe inset. The top row hides and
-  the floating round exit stays top-left, while chrome is hidden or shown. Mouse page-turn buttons
+  the floating round exit stays top-left, while chrome is hidden or shown. The exit and the hidden
+  page count add the device's safe-area insets to their offsets. Mouse page-turn buttons
   stay at `md` and up.
 - Limit motion to cheap chrome show/hide, explicit feedback, settings and safe paged transitions.
   Animate only the page layer on a page turn; a second navigation cancels the tween. No page

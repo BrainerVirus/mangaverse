@@ -938,7 +938,7 @@ function ReadyStep({
           </span>{' '}
           {t({
             id: 'setup.tapZones.body',
-            message: `Tap the edge to go forward and the middle to show controls. Arrow keys and swipes work too.`,
+            message: `Tap the edge to go forward and the middle to show controls. Arrow keys work too.`,
           })}
         </p>
       </div>

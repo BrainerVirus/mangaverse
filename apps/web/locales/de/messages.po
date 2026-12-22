@@ -500,7 +500,7 @@ msgstr "Bei dieser Quelle handelte es sich um ein nicht verifiziertes (nicht sig
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.libraryChapterMissing"
-msgstr "Das Kapitel zum Lebenslauf des Bibliothekseintrags fehlt im Sicherungsdokument."
+msgstr "Das Kapitel zum Fortsetzen des Bibliothekseintrags fehlt im Sicherungsdokument."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -520,7 +520,7 @@ msgstr "Ein Manga, der sich derzeit in der lokalen Bibliothek befindet, ist in d
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
 msgid "backup.issue.libraryResumeChapterDropped"
-msgstr "Das Kapitel „Lebenslauf des Bibliothekseintrags“ wird von dieser älteren Sicherung nicht beibehalten; Der Fortsetzungszeiger wird bei der Wiederherstellung gelöscht."
+msgstr "Das Kapitel zum Fortsetzen des Bibliothekseintrags wird von dieser älteren Sicherung nicht beibehalten; der Fortsetzungszeiger wird bei der Wiederherstellung gelöscht."
 
 #. js-lingui-explicit-id
 #: app/features/backup/restore-issue-copy.ts
@@ -879,7 +879,7 @@ msgstr "Entfernen"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.download.resume"
-msgstr "Lebenslauf"
+msgstr "Fortsetzen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -934,7 +934,7 @@ msgstr "Alle"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.read"
-msgstr "Lesen"
+msgstr "Gelesen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1032,7 +1032,7 @@ msgstr "Seiten-URLs werden auf diesem Gerät zwischengespeichert"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.read"
-msgstr "Lesen"
+msgstr "Gelesen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -2742,11 +2742,6 @@ msgstr "Entdecken"
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.titlesLabel"
 msgstr "Titel"
-
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.trending"
-msgstr "Im Trend"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/DnsSettingsSection.tsx
@@ -9523,7 +9518,7 @@ msgstr "Sicherung"
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
 msgid "nav.collapse"
-msgstr "Zusammenbruch"
+msgstr "Einklappen"
 
 #. js-lingui-explicit-id
 #: app/components/shell/DesktopSidebar.tsx
@@ -12659,7 +12654,7 @@ msgstr "Zusammenfassung der Einrichtung"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.tapZones.body"
-msgstr "Tippe auf den Rand, um weiterzublättern, und in die Mitte, um die Bedienelemente zu zeigen. Pfeiltasten und Wischgesten funktionieren ebenfalls."
+msgstr "Tippe auf den Rand, um weiterzublättern, und in die Mitte, um die Bedienelemente zu zeigen. Pfeiltasten funktionieren ebenfalls."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
