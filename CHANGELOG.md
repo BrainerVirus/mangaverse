@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- the sign-in code buttons no longer stay disabled after a very fast reply, and an opening settings section no longer scrolls under a tap.
 - make line tabs scrollable to prevent mobile overflow across translations, keep the Library toolbar glass layer inside its bounds under Reduce Transparency, clamp long Discover and title-page headings, fall back gracefully when a source lacks a Trending section, balance reader top bar padding with safe areas, and fix German/French copy and the onboarding swipe note.
 - Raise recipe chapter/page item caps (`2,000` chapters, `1,000` pages, `100,000` selector nodes, `4 MiB` response body) so long single-page HTML series (such as ManhwaUS's `secret-class`) load cleanly, stop data-size/runtime limit errors from permanently disabling a recipe provider, raise recipe default RPM/worker pool limits, and floor MangaDex `browseTrending` timestamps to UTC midnight with 500-chapter feed pages.
 - Exclude network wait time from the recipe engine's 1,500 ms synchronous CPU budget so gateway and mobile requests are bounded by `request.timeoutMs` instead of aborting on slow networks, and ship the 5 official recipe family public keys in the built-in trust root so installing Asura Scans alongside MangaGoku/Remanga succeeds as verified without a false key-substitution error.
