@@ -256,7 +256,13 @@ function openChapter(
     readonly initialPageIndex?: number;
     readonly chromeVisible?: boolean;
   },
-): { readonly pending: Box[]; readonly loaded: Box[]; readonly container: HTMLElement } {
+): {
+  readonly pending: Box[];
+  readonly loaded: Box[];
+  /** Whether the pending stage held the phone deck's spacer. */
+  readonly pendingSpacer: boolean;
+  readonly container: HTMLElement;
+} {
   viewport.width = options.viewport.width;
   viewport.height = options.viewport.height;
   const initialPageIndex = options.initialPageIndex ?? 0;
@@ -269,11 +275,12 @@ function openChapter(
   const stage = container.querySelector('[data-testid="reader-hydrating"]');
   if (stage === null) throw new Error('the pending stage did not render');
   const pending = strip ? [stripRow(container, 0)] : pagedBoxes(container);
+  const pendingSpacer = stage.querySelector('[data-testid="reader-deck-spacer"]') !== null;
 
   container = render(screen(full, { hydrating: false, chromeVisible }));
   expect(container.querySelector('[data-testid="reader-hydrating"]')).toBeNull();
   const loaded = strip ? [stripRow(container, initialPageIndex)] : pagedBoxes(container);
-  return { pending, loaded, container };
+  return { pending, loaded, pendingSpacer, container };
 }
 
 describe('ReaderScreen page placeholder geometry', () => {
@@ -415,15 +422,16 @@ describe('ReaderScreen page placeholder geometry', () => {
   );
 
   it.each([
-    ['always', 0, 196, 196],
+    // No layout: the default deck height stands in.
+    ['always', 0, 196],
     // A home indicator or larger text makes the deck taller: its measured height wins.
-    ['always', 230, 230, 196],
-    ['auto', 230, 112, 112],
+    ['always', 230, 230],
+    ['auto', 230, 112],
   ] as const)(
-    'Given a phone with chrome %s and a deck measured at %d px, Then the page is laid out above %d px, the placeholder above %d px',
-    (chromeVisibility, measured, reserved, placeholderReserved) => {
+    'Given a phone with chrome %s and a deck measured at %d px, Then the page and its placeholder are laid out above %d px',
+    (chromeVisibility, measured, reserved) => {
       vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(measured);
-      const { pending, loaded } = openChapter(
+      const { pending, loaded, pendingSpacer } = openChapter(
         { readingMode: 'ltr', pageLayout: 'single', fitMode: 'height', chromeVisibility },
         { viewport: PHONE, chromeVisible: true },
       );
@@ -435,7 +443,9 @@ describe('ReaderScreen page placeholder geometry', () => {
       expect(layer.style.paddingBottom).toBe(pinned ? `${reserved}px` : '');
       expect(layer.style.paddingTop).toBe(pinned ? '64px' : '');
       expect(loaded.map((box) => box.height)).toEqual([`${844 - 64 - reserved}px`]);
-      expect(pending.map((box) => box.height)).toEqual([`${844 - 64 - placeholderReserved}px`]);
+      expect(pending).toEqual(loaded);
+      // Only a pinned deck needs its height before it is there.
+      expect(pendingSpacer).toBe(pinned);
       vi.restoreAllMocks();
     },
   );

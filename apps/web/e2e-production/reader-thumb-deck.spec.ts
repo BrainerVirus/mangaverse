@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 
 import {
   fixturesDir,
+  grayscalePng,
   MANGADEX_APP_MANGA_ID,
   setAppContentLanguages,
   settledBox,
@@ -11,7 +12,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * #774 the reader's thumb deck and tap hint, in Spanish. `@webkit` tests also run in the engine
@@ -54,14 +55,28 @@ async function serveLanguages(page: Page) {
   });
 }
 
-async function openSpanishReader(page: Page) {
+async function openSpanishTitle(page: Page) {
   await serveLanguages(page);
   await setAppContentLanguages(page, ['Spanish', 'English']);
   await switchToSpanish(page);
   await waitForPingQuiet(page);
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /ES 1/ }).first().click();
+}
+
+const openFirstChapter = (page: Page) => page.getByRole('button', { name: /ES 1/ }).first().click();
+
+async function openSpanishReader(page: Page) {
+  await openSpanishTitle(page);
+  await openFirstChapter(page);
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
+}
+
+/** Settings → Reader, in English: the deck never hides. */
+async function pinReaderChrome(page: Page) {
+  await page.goto('/settings/reader');
+  await page.getByRole('combobox', { name: 'Reader chrome', exact: true }).click();
+  await page.getByRole('option', { name: 'Always visible', exact: true }).click();
+  await waitForPingQuiet(page);
 }
 
 const hint = (page: Page) => page.getByTestId('reader-tap-hint');
@@ -185,10 +200,7 @@ test.describe('phone reader', () => {
       { tag: '@webkit' },
       async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
         await page.setViewportSize(viewport);
-        await page.goto('/settings/reader');
-        await page.getByRole('combobox', { name: 'Reader chrome', exact: true }).click();
-        await page.getByRole('option', { name: 'Always visible', exact: true }).click();
-        await waitForPingQuiet(page);
+        await pinReaderChrome(page);
         await openSpanishReader(page);
 
         const deck = await settledBox(page.getByTestId('reader-chrome-plate-phone-deck'));
@@ -209,6 +221,74 @@ test.describe('phone reader', () => {
         await expect(count(page)).toHaveText('2 / 37');
       },
     );
+  }
+
+  // Chromium only: CDP is the one way to give a page safe-area insets.
+  for (const { name, viewport, css } of [
+    { name: 'at 390', viewport: { width: 390, height: 844 }, css: undefined },
+    { name: 'at 320', viewport: { width: 320, height: 568 }, css: undefined },
+    {
+      name: 'at 390 with a 20px root size',
+      viewport: { width: 390, height: 844 },
+      css: 'html{font-size:20px}',
+    },
+    {
+      // Title lines taller than the 44px buttons beside them: only a measured height follows.
+      name: 'at 390 with 24px title lines',
+      viewport: { width: 390, height: 844 },
+      css: '.type-stage-chrome-title,.type-meta{font-size:24px}',
+    },
+  ]) {
+    test(`Given a notched phone and controls that are always visible ${name}, When the pages land, Then the page does not move`, async ({
+      page,
+      quickOnboarding,
+      mockMangaDex,
+    }, testInfo) => {
+      await page.setViewportSize(viewport);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 47, bottom: 34 } });
+      // The placeholder's own 2:3 shape, so only the deck could move the page.
+      await routeMangaDexImages(page, 'pages', (route) =>
+        route.fulfill({ status: 200, contentType: 'image/png', body: grayscalePng(800, 1200) }),
+      );
+      const pages = Promise.withResolvers<void>();
+      await routeMangaDex(page, 'pages', async (route) => {
+        await pages.promise;
+        await route.fallback();
+      });
+      await pinReaderChrome(page);
+      await openSpanishTitle(page);
+      if (css !== undefined) await page.addStyleTag({ content: css });
+      await openFirstChapter(page);
+
+      const pending = page.getByTestId('reader-hydrating');
+      await expect(pending).toBeVisible({ timeout: 30_000 });
+      const placeholder = await settledBox(pending.getByTestId('reader-page-box'));
+      const spacerHeights = await pending
+        .getByTestId('reader-deck-spacer')
+        .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+      await page.screenshot({ path: testInfo.outputPath('pending.png') });
+
+      pages.resolve();
+      const surface = page.getByTestId('reader-surface');
+      await expect(surface).toBeVisible({ timeout: 30_000 });
+      await expect(toolbar(page)).toBeVisible();
+      const box = surface.getByTestId('reader-page-box');
+      await expect
+        .poll(() => box.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+        .toBe(800);
+      const loaded = await settledBox(box);
+      await page.screenshot({ path: testInfo.outputPath('loaded.png') });
+      for (const side of ['x', 'y', 'width', 'height'] as const) {
+        expect(Math.abs(loaded[side] - placeholder[side]), side).toBeLessThanOrEqual(0.5);
+      }
+      // The wrapper around the plate, which holds the safe-area padding.
+      const deck = await settledBox(
+        page.getByTestId('reader-chrome-plate-phone-deck').locator('xpath=../..'),
+      );
+      expect(spacerHeights).toHaveLength(1);
+      expect(Math.abs(spacerHeights[0]! - deck.height)).toBeLessThanOrEqual(0.5);
+    });
   }
 
   test('Given the reader settings, When the strip is chosen or the zones asked for, Then the hint explains that layout', async ({

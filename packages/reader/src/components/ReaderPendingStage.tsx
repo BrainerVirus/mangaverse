@@ -11,6 +11,7 @@ import {
   DEFAULT_CHAPTER_NUMBER_LABEL,
   type ChapterNumberLabel,
 } from '../ui/reading-label.js';
+import { ReaderPhoneDeckSpacer } from '../ui/reader-phone-deck.js';
 import { resolvePagedFitInput } from '../core/page-fit.js';
 import { pendingVisiblePages } from '../core/pending-pages.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
@@ -105,6 +106,22 @@ export function ReaderPendingStage({
       aria-busy="true"
     >
       {session === null ? null : <PendingPages session={session} reducedMotion={reducedMotion} />}
+      {session?.chrome.deckPinned ? (
+        // Laid out but never painted: its measured height is the one the loaded deck will take.
+        <div
+          ref={session.chrome.deckRef}
+          aria-hidden="true"
+          data-testid="reader-deck-spacer"
+          className="safe-area-x safe-area-bottom pointer-events-none invisible absolute inset-x-0 bottom-0"
+        >
+          <ReaderPhoneDeckSpacer
+            chapterTitle={session.data.chapter.title}
+            seriesTitle={session.data.seriesTitle}
+            chapterLanguage={session.data.chapterLanguage}
+            chapterNumber={copy.chapterNumber}
+          />
+        </div>
+      ) : null}
       <ReaderStageHeader
         title={title}
         seriesTitle={session?.data.seriesTitle}

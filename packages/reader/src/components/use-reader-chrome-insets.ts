@@ -12,7 +12,7 @@ export interface ReaderChromeInsets {
   readonly insets: ReaderOverlayInsets;
   /** The deck never hides, so the page is laid out above it instead of under it. */
   readonly deckPinned: boolean;
-  /** Goes on the phone deck, whose real height the pinned layout reserves. */
+  /** Goes on the phone deck, or the loading stage's spacer: the pinned layout reserves its height. */
   readonly deckRef: (node: HTMLDivElement | null) => (() => void) | undefined;
 }
 
@@ -22,11 +22,12 @@ export function useReaderChromeInsets(
   chromeVisibility: ReaderSettings['chromeVisibility'] | undefined,
 ): ReaderChromeInsets {
   const [deckHeight, setDeckHeight] = useStateReducer<number, number>(
-    // A node without layout (jsdom, a hidden container) keeps the last known height.
+    // A node without layout (jsdom, a hidden container) keeps the last known height, which starts
+    // at the default deck's: that constant is only the no-layout fallback.
     (current, next) => (next > 0 ? next : current),
     READER_PHONE_DECK_HEIGHT_PX,
   );
-  // Measured as the deck attaches, before paint; the observer follows text size and safe insets.
+  // Measured as the deck or its spacer attaches, before paint; the observer follows text size and safe insets.
   const deckRef = useCallback(
     (node: HTMLDivElement | null) => {
       if (node === null) return undefined;

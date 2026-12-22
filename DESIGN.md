@@ -771,7 +771,9 @@ looping animation or ScrollTrigger to the reading surface.
   move between frames, and only the frames near the visible stretch are mounted. The deck overlays
   the page: page fit and tap zones keep the 112px phone inset, so showing it moves nothing. With
   Reader chrome set to Always visible it can never be tapped away, so the page is fitted and centred
-  above the deck's measured height and the tap zones end there. Mouse page-turn buttons and the view toggle stay at `md` up.
+  above the deck's measured height and the tap zones end there. The loading stage measures the same
+  height, so the page does not move when it loads. Mouse page-turn buttons and the view toggle stay
+  at `md` up.
 - Every action has one place. Phones have no More menu: Show tap zones, Maximize and the chapter
   actions are sections of the settings sheet, which hides its Keyboard section there. The floating
   round exit shows only while the chrome is hidden, at every width. It and the hidden page count add

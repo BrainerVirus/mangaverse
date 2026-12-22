@@ -15,7 +15,7 @@ import { ChevronsLeft, ChevronsRight, Languages, Settings, X } from 'lucide-reac
 import { cn, useStateReducer } from '@app/design-system';
 import type { KeyboardShortcut } from '@app/shared';
 import type { ReaderChromeLabels } from './reader-chrome.js';
-import { chapterNumberLabel } from './reading-label.js';
+import { chapterNumberLabel, type ChapterNumberLabel } from './reading-label.js';
 import { StageIconButton, StagePlate } from './stage-controls.js';
 
 /** A filmstrip frame (`w-12`), and the frame with its gap, at the default root size. */
@@ -51,6 +51,58 @@ export interface ReaderPhoneDeckProps {
   readonly labels: ReaderChromeLabels;
 }
 
+interface DeckTitleLinesProps {
+  readonly chapterTitle: string | undefined;
+  readonly seriesTitle: string | undefined;
+  readonly chapterLanguage: string | undefined;
+  readonly chapterNumber: ChapterNumberLabel;
+}
+
+/** What is being read: the series over its chapter and language, or the chapter title alone. */
+function DeckTitleLines({
+  chapterTitle,
+  seriesTitle,
+  chapterLanguage,
+  chapterNumber,
+}: DeckTitleLinesProps) {
+  const hasSeries = seriesTitle !== undefined && seriesTitle !== '';
+  const heading = hasSeries ? seriesTitle : chapterTitle;
+  const chapter = hasSeries
+    ? (chapterNumberLabel(chapterTitle, chapterNumber) ?? chapterTitle)
+    : undefined;
+  const meta = [chapter, chapterLanguage?.toUpperCase()].filter(Boolean).join(' · ');
+  return (
+    <>
+      {heading ? (
+        <span className="truncate type-stage-chrome-title text-stage-foreground">{heading}</span>
+      ) : null}
+      {meta === '' ? null : (
+        <span className="truncate type-meta text-stage-muted-foreground">{meta}</span>
+      )}
+    </>
+  );
+}
+
+/**
+ * The deck's box without its controls, for the loading stage to measure. Its rows match
+ * `ReaderPhoneDeck`'s: the title beside 44px buttons, the filmstrip, then the chapter steps.
+ */
+export function ReaderPhoneDeckSpacer(props: DeckTitleLinesProps) {
+  return (
+    <div className="pb-3">
+      <div className="flex flex-col gap-1 p-1.5">
+        <div className="flex min-h-11 items-center">
+          <div className="flex min-w-0 flex-1 flex-col ps-2.5">
+            <DeckTitleLines {...props} />
+          </div>
+        </div>
+        <div className="h-19" />
+        <div className="h-11" />
+      </div>
+    </div>
+  );
+}
+
 /**
  * Phones (§7.6): every control in thumb reach, on one stage plate. What is being read with
  * chapters, settings and the way out; the pages as a filmstrip; then the chapter steps around the
@@ -77,12 +129,6 @@ export function ReaderPhoneDeck({
   chaptersButtonRef,
   labels: copy,
 }: ReaderPhoneDeckProps) {
-  const hasSeries = seriesTitle !== undefined && seriesTitle !== '';
-  const heading = hasSeries ? seriesTitle : chapterTitle;
-  const chapter = hasSeries
-    ? (chapterNumberLabel(chapterTitle, copy.chapterNumber) ?? chapterTitle)
-    : undefined;
-  const meta = [chapter, chapterLanguage?.toUpperCase()].filter(Boolean).join(' · ');
   return (
     <div className="pb-3">
       <div
@@ -92,14 +138,12 @@ export function ReaderPhoneDeck({
         <StagePlate />
         <div data-reader-chrome-row="title" className="flex items-center">
           <div data-testid="reader-deck-title" className="flex min-w-0 flex-1 flex-col ps-2.5">
-            {heading ? (
-              <span className="truncate type-stage-chrome-title text-stage-foreground">
-                {heading}
-              </span>
-            ) : null}
-            {meta === '' ? null : (
-              <span className="truncate type-meta text-stage-muted-foreground">{meta}</span>
-            )}
+            <DeckTitleLines
+              chapterTitle={chapterTitle}
+              seriesTitle={seriesTitle}
+              chapterLanguage={chapterLanguage}
+              chapterNumber={copy.chapterNumber}
+            />
           </div>
           {onOpenChapters ? (
             <StageIconButton
