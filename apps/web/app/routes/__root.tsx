@@ -30,6 +30,15 @@ export const Route = createRootRoute({
         content:
           'A calm, local-first reader for manga, comics and webtoons. Your library stays on your device.',
       },
+      // Installed app (Home Screen, Android, Dock). `default` keeps the iOS status bar text
+      // readable on light themes; `black-translucent` would force it white.
+      { name: 'mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'default' },
+      { name: 'apple-mobile-web-app-title', content: 'MangaVerse' },
+      // The default theme's canvas. The saved theme's meta goes in front of this one
+      // (`features/theme/theme-color.ts`), so React never sees its own tag change.
+      { name: 'theme-color', content: '#fff6e5' },
     ],
     links: [
       {
@@ -40,6 +49,9 @@ export const Route = createRootRoute({
         crossOrigin: 'anonymous',
       },
       { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
+      // Its `scope: "/"` keeps every route inside an installed app (#765).
+      { rel: 'manifest', href: '/manifest.webmanifest' },
     ],
     // Blocking same-origin classic script (not inline: the desktop CSP refuses inline script)
     // that paints the saved theme's canvas before the first frame and preloads its display face.

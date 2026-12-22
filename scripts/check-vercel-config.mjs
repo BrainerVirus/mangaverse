@@ -45,6 +45,15 @@ export const EXPECTED = Object.freeze({
   notFoundFunction: "api/not-found.ts",
 });
 
+/** What an installed app needs besides the shell (#765). */
+export const INSTALL_FILES = Object.freeze([
+  "manifest.webmanifest",
+  "apple-touch-icon.png",
+  "icon-192.png",
+  "icon-512.png",
+  "icon-maskable-512.png",
+]);
+
 const FORBIDDEN_NAMES = [
   /SERVICE_ROLE/i,
   /RESEND/i,
@@ -118,7 +127,9 @@ export function vercelConfigDefects(config, text, expectedHeaders) {
   const bySource = (source) => headerMap(config.headers?.find((entry) => entry.source === source));
   if (!/immutable/.test(bySource("/assets/(.*)")["Cache-Control"] ?? ""))
     defects.push("vercel.json: /assets/* must be cached immutable");
-  for (const source of ["/", "/(index.html|sw.js|theme-boot.js)"]) {
+  if (bySource("/manifest.webmanifest")["Content-Type"] !== "application/manifest+json")
+    defects.push("vercel.json: /manifest.webmanifest must be served as application/manifest+json");
+  for (const source of ["/", "/(index.html|sw.js|theme-boot.js)", "/manifest.webmanifest"]) {
     const value = bySource(source)["Cache-Control"] ?? "";
     if (!/max-age=0/.test(value) || /immutable/.test(value))
       defects.push(`vercel.json: ${source} must revalidate on every load`);
@@ -288,6 +299,7 @@ export function pipelineDefects({
     "default-src",
     "max-age=",
     "/assets/missing.js",
+    "/manifest.webmanifest",
     "/_serverFn/x",
     "/api/auth/refresh",
     "404",
@@ -388,7 +400,8 @@ export function pipelineDefects({
 /** A built Vercel output: static assets only. */
 export function outputDefects(directory) {
   const defects = [];
-  for (const name of ["index.html", "theme-boot.js"]) {
+  // A missing manifest or icon would be answered by the SPA rewrite with the shell and a 200.
+  for (const name of ["index.html", "theme-boot.js", ...INSTALL_FILES]) {
     if (!existsSync(join(directory, name))) defects.push(`${directory}: ${name} is missing`);
   }
   for (const name of CLOUDFLARE_ONLY_FILES) {

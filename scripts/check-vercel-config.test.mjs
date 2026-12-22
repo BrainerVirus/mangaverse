@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import {
+  INSTALL_FILES,
   collectDefects,
   loadExpectedHeaders,
   outputDefects,
@@ -40,6 +41,14 @@ test("a header that drifts from security-headers.ts is reported", () => {
   const missing = clone();
   missing.headers[0].headers.pop();
   assert.match(defects(missing).join("\n"), /differs/);
+});
+
+test("the web app manifest keeps its content type and revalidates", () => {
+  const config = clone();
+  config.headers = config.headers.filter((entry) => entry.source !== "/manifest.webmanifest");
+  const found = defects(config).join("\n");
+  assert.match(found, /must be served as application\/manifest\+json/);
+  assert.match(found, /\/manifest\.webmanifest must revalidate/);
 });
 
 test("secrets, analytics, env and external origins are refused", () => {
@@ -265,6 +274,8 @@ test("a Vercel output with Cloudflare files or external assets is reported", () 
     assert.match(found, /_worker\.js must not ship/);
     assert.match(found, /external asset reference/);
     assert.match(found, /external stylesheet or font/);
+    assert.match(found, /manifest\.webmanifest is missing/);
+    for (const name of INSTALL_FILES) writeFileSync(join(root, name), "");
     rmSync(join(root, "_worker.js"));
     writeFileSync(join(root, "index.html"), '<script src="/theme-boot.js"></script>');
     writeFileSync(join(root, "assets/a.css"), "body{}");

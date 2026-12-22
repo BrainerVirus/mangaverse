@@ -66,6 +66,7 @@
         "e2e-production/manga-detail-design.spec.ts",
         "e2e-production/manga-detail-mappings.spec.ts",
         "e2e-production/manga-detail-skeleton.spec.ts",
+        "e2e-production/pwa-install.spec.ts",
         "e2e-production/reader-audit.spec.ts",
         "e2e-production/reader-performance.spec.ts",
         "e2e-production/reader-view.spec.ts",
