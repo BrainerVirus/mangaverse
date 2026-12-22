@@ -31,7 +31,10 @@ export function useReaderChromeInsets(
   const deckRef = useCallback(
     (node: HTMLDivElement | null) => {
       if (node === null) return undefined;
-      const measure = () => setDeckHeight(node.offsetHeight);
+      // The laid-out height keeps its fraction and ignores the chrome's transform. Rounded up, so the
+      // page never ends under the deck; no layout computes to `auto`, which is no measurement.
+      const measure = () =>
+        setDeckHeight(Math.ceil(Number.parseFloat(getComputedStyle(node).height)) || 0);
       measure();
       const observer = new ResizeObserver(measure);
       observer.observe(node);

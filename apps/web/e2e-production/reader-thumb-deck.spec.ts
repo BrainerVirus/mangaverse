@@ -233,6 +233,12 @@ test.describe('phone reader', () => {
       css: 'html{font-size:20px}',
     },
     {
+      // Leaves the deck a fractional height, which has to be reserved rounded up.
+      name: 'at 390 with a 21px root size',
+      viewport: { width: 390, height: 844 },
+      css: 'html{font-size:21px}',
+    },
+    {
       // Title lines taller than the 44px buttons beside them: only a measured height follows.
       name: 'at 390 with 24px title lines',
       viewport: { width: 390, height: 844 },
@@ -286,6 +292,7 @@ test.describe('phone reader', () => {
       const deck = await settledBox(
         page.getByTestId('reader-chrome-plate-phone-deck').locator('xpath=../..'),
       );
+      expect(loaded.y + loaded.height).toBeLessThanOrEqual(deck.y);
       expect(spacerHeights).toHaveLength(1);
       expect(Math.abs(spacerHeights[0]! - deck.height)).toBeLessThanOrEqual(0.5);
     });

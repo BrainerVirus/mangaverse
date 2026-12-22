@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, type ReactNode } from 'react';
 import type { CachedPageImageProps } from '../ui/CachedPageImage.js';
@@ -423,14 +423,20 @@ describe('ReaderScreen page placeholder geometry', () => {
 
   it.each([
     // No layout: the default deck height stands in.
-    ['always', 0, 196],
+    ['always', 'auto', 196],
     // A home indicator or larger text makes the deck taller: its measured height wins.
-    ['always', 230, 230],
-    ['auto', 230, 112],
+    ['always', '230px', 230],
+    // Scaled text leaves a fraction: rounded up, or the page would end under the deck.
+    ['always', '291.25px', 292],
+    ['auto', '230px', 112],
   ] as const)(
-    'Given a phone with chrome %s and a deck measured at %d px, Then the page and its placeholder are laid out above %d px',
+    'Given a phone with chrome %s and a deck %s tall, Then the page and its placeholder are laid out above %d px',
     (chromeVisibility, measured, reserved) => {
-      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(measured);
+      // The deck and the spacer standing in for it share this class.
+      const layout = document.createElement('style');
+      layout.textContent = `.safe-area-bottom { height: ${measured}; }`;
+      document.head.append(layout);
+      onTestFinished(() => layout.remove());
       const { pending, loaded, pendingSpacer } = openChapter(
         { readingMode: 'ltr', pageLayout: 'single', fitMode: 'height', chromeVisibility },
         { viewport: PHONE, chromeVisible: true },
@@ -446,7 +452,6 @@ describe('ReaderScreen page placeholder geometry', () => {
       expect(pending).toEqual(loaded);
       // Only a pinned deck needs its height before it is there.
       expect(pendingSpacer).toBe(pinned);
-      vi.restoreAllMocks();
     },
   );
 
