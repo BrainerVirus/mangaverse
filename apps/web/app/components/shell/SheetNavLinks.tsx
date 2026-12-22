@@ -40,14 +40,16 @@ export function SheetNavLinks({
   return (
     // `-mx-3` pulls the rows' own 12px inset back out, so each icon lines up with the
     // sheet title while the hover and active fills still reach past the text.
+    // A divided row sits in a square wrapper that carries the hairline: on the rounded row itself
+    // the line would bend around its corners.
     <div className={cn('-mx-3 flex flex-col', divided ? 'divide-y divide-border' : 'gap-0.5')}>
-      {leading}
+      {divided && leading !== undefined ? <div>{leading}</div> : leading}
       {items.map((item) => {
         const { to, icon: Icon } = item;
         const label = i18n._(item.label);
         const itemCount = to === '/library' ? releaseCount : 0;
         const isActive = isNavActive(currentPath, item);
-        return (
+        const link = (
           <Link
             key={to}
             to={to}
@@ -83,6 +85,7 @@ export function SheetNavLinks({
             ) : null}
           </Link>
         );
+        return divided ? <div key={to}>{link}</div> : link;
       })}
     </div>
   );

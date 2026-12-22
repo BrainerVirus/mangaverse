@@ -79,9 +79,8 @@ export function PageHeader({
           {meta ? <div className="flex flex-wrap gap-2">{meta}</div> : null}
         </div>
         {actions ? (
-          <div className="flex flex-col gap-2 @xl:flex-row @xl:flex-wrap @xl:items-center">
-            {actions}
-          </div>
+          // Actions keep their own width and wrap at every size; they never stretch into a stack.
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
         ) : null}
       </div>
     </div>

@@ -20,6 +20,7 @@ vi.mock('../../../lib/app-feedback.js', () => ({ feedback: { onFailure: vi.fn<()
 vi.mock('@tanstack/react-router', () => ({
   useRouterState: (opts: { select: (state: typeof router.state) => unknown }) =>
     opts.select(router.state),
+  useBlocker: () => {},
   useRouter: () => router,
   useNavigate: () => vi.fn<() => void>(),
   Link: ({

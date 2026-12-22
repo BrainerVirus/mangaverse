@@ -29,8 +29,9 @@ describe('PageHeader', () => {
     expect(row.className).not.toMatch(/\bsm:/);
 
     const actions = screen.getByRole('button', { name: 'Compact' }).parentElement as HTMLElement;
-    expect(actions).toHaveClass('flex-col', '@xl:flex-row', '@xl:flex-wrap');
-    expect(actions.className).not.toMatch(/\bsm:/);
+    // Actions keep their own width and wrap at every size, never a stretched stack.
+    expect(actions).toHaveClass('flex', 'flex-wrap');
+    expect(actions).not.toHaveClass('flex-col');
   });
 
   it('keeps the container contract when an unbreakable title is longer than the column', () => {

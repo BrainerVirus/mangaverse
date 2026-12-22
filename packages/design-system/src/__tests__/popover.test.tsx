@@ -114,4 +114,17 @@ describe('Popover', () => {
     expect(screen.getByRole('dialog', { name: 'Filters' })).toBeVisible();
     expect(trigger).toHaveFocus();
   });
+
+  it('caps a scrollable panel and scrolls its content inside, only when asked', () => {
+    render(
+      <Popover defaultOpen>
+        <PopoverTrigger>Theme</PopoverTrigger>
+        <PopoverContent scrollable aria-label="Theme">
+          <p>Hanko Pop</p>
+        </PopoverContent>
+      </Popover>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Theme' })).toHaveClass('popover-scroll-max');
+    expect(screen.getByText('Hanko Pop').parentElement).toHaveClass('overflow-y-auto', 'min-h-0');
+  });
 });

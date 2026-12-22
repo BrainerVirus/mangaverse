@@ -31,6 +31,7 @@ vi.mock('../../lib/app-feedback.js', () => ({ feedback: { onFailure } }));
 vi.mock('@tanstack/react-router', () => ({
   useRouterState: (opts: { select: (state: typeof router.state) => unknown }) =>
     opts.select(router.state),
+  useBlocker: () => {},
   useRouter: () => router,
   useNavigate: () => (options: { to: string }) => {
     navigate(options);
@@ -49,12 +50,6 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@app/design-system', () => ({
   GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Popover: ({ children }: { children: ReactNode }) => (
-    <>{Array.isArray(children) ? children[0] : children}</>
-  ),
-  PopoverTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
-  PopoverContent: () => null,
-  PopoverClose: ({ children }: { children: ReactNode }) => <>{children}</>,
   // Always rendered, so a second pick can land while the sheet is "closing".
   Sheet: ({
     children,

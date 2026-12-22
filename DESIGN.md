@@ -257,7 +257,8 @@ supporting copy and never lighter than regular weight. Avoid microscopic labels 
 - Use flex/grid `gap-*`, not `space-x-*` or `space-y-*`. Set `self-start` when an inline control
   should not stretch. Use `size-*` when width and height are equal.
 - Let long titles wrap. A heading and its actions stack when their container narrows, not only at a
-  viewport breakpoint.
+  viewport breakpoint. The actions themselves keep their own width and wrap; they never stretch
+  into a stack of full-width buttons in a `PageHeader`.
 
 ## 5. Motion ownership
 
@@ -350,7 +351,8 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   caps section labels with a hairline rule, a theme row with name-over-mode taking the 7-theme
   menu plus appearance control, a Collapse control with the Ctrl/⌘\\ hint, and the local-library
   line. Collapsed and tablet rails keep the seal and icon treatment with tooltips; the phone More
-  sheet repeats the theme row. Library counts show only the existing local unseen count above 0;
+  sheet repeats the theme row, which turns the sheet to its Theme page (§7.4). Library counts show
+  only the existing local unseen count above 0;
   source-attention dots appear only from a cheap existing local signal. Today none exists in the
   shell: a source's health lives in the installed-extensions table, and reading it would add a
   query to every mounted nav, so the Extensions item carries no dot. Add one only when an
@@ -410,6 +412,17 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - Below 600px, `md` and larger dialogs present as a bottom drawer _(additive, not yet shipped)_:
   full width, up to 92svh, a drag handle and a sticky footer above the safe inset; drag-down
   dismisses. `sm` dialogs and alertdialogs stay centred. Sheets always have a title and description and an explicitly scrolling body.
+- **A sheet never carries a popover.** On phones (below 600px, §6) a menu reached from a bottom sheet
+  is a second page of that same sheet: it replaces the sheet's content under a 44px back arrow and
+  its own title, pins that row (`layout="fixed"` + `SheetBody`) and scrolls the rest. The in-sheet
+  back arrow, Escape and the system or browser Back step to the first page and return focus to the
+  row that opened the second; a further Back closes the sheet. Close and an outside press leave
+  both pages, and the sheet always reopens on its first page. More → Theme is the reference: the
+  light/dark/system control on its own full-width 44px row, then the seven themes (plain names that
+  wrap rather than truncate, no Default badge), then "All themes…".
+- From 600px the same menu is a popover beside its trigger. A popover whose content can outgrow a
+  short window takes `PopoverContent scrollable`: at most 32rem and never more than the room beside
+  its trigger, scrolling inside.
 - A destructive confirmation is an `sm` alertdialog with a title, a description and no close
   button. Escape cancels; an outside press and drag do nothing. Focus starts on Cancel and the
   action names verb and object ("Remove 3 titles"). While the action runs, the dialog stays open
@@ -656,8 +669,8 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   choices sit flat inside the Content settings card (no nested card edge or elevation). A
   `SettingRow` keeps its switch or other control inline at inline-end beside the label from phones
   up, wrapping under only when a wider control cannot fit, and its rows keep 44px targets. The
-  phone More sheet is a single divided list with aligned 8px icon boxes and a single-line
-  right-hand theme value.
+  phone More sheet is a single divided list with aligned 8px icon boxes, straight hairlines (the
+  row's square wrapper draws them, not the rounded row) and a single-line right-hand theme value.
 - **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
   Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the
   root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow

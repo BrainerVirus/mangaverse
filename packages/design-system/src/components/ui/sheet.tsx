@@ -22,10 +22,18 @@ import {
  * focus return come from the Dialog; position and motion stay in classes.
  */
 
+/** Why the sheet wants to open or close, and a way to keep it as it is. */
+export interface SheetOpenChangeDetails {
+  /** `escape-key`, `back` (Android's Back), `outside-press`, `close-press`, … */
+  readonly reason: string;
+  /** Refuses the change: the sheet stays as it is. */
+  readonly cancel: () => void;
+}
+
 interface BehaviorSheetProps {
   readonly open?: boolean | undefined;
   readonly defaultOpen?: boolean | undefined;
-  readonly onOpenChange?: ((open: boolean) => void) | undefined;
+  readonly onOpenChange?: ((open: boolean, details: SheetOpenChangeDetails) => void) | undefined;
   /**
    * Runs once opening or closing has finished, after the slide and the
    * backdrop fade (at once under reduced motion). Work that must not overlap
@@ -50,7 +58,12 @@ function BehaviorSheet({
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
       {...(modal !== undefined ? { modal } : {})}
-      {...(onOpenChange !== undefined ? { onOpenChange: (next) => onOpenChange(next) } : {})}
+      {...(onOpenChange !== undefined
+        ? {
+            onOpenChange: (next, details) =>
+              onOpenChange(next, { reason: details.reason, cancel: () => details.cancel() }),
+          }
+        : {})}
       {...(onOpenChangeComplete !== undefined
         ? { onOpenChangeComplete: (next: boolean) => onOpenChangeComplete(next) }
         : {})}

@@ -490,6 +490,11 @@ test('Given the phone tab bar, When a tab is active, Then an edge-outlined pill 
     .screenshot({ path: testInfo.outputPath('tab-bar-light.png') });
 
   await useDarkTheme(page);
+  // The bar was hidden at the desktop width; its pill lands on the resize event, a frame later.
+  const seal = page.locator('[data-mobile-bottom-nav] [data-tab-indicator]');
+  await expect
+    .poll(async () => (await seal.boundingBox())?.x ?? 0)
+    .toBeGreaterThan(PHONE.width / 5);
   await expectActiveTabIndicator(page, 'dark');
   await page
     .locator('[data-mobile-bottom-nav]')

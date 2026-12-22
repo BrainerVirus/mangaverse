@@ -9510,6 +9510,7 @@ msgid "migration.verifying.live"
 msgstr "제공자 매핑, 챕터, 읽기 진행률, 다운로드를 확인하는 중입니다."
 
 #. js-lingui-explicit-id
+#: app/components/shell/MobileBottomNav.tsx
 #: app/components/shell/ThemeMenu.tsx
 msgid "nav.allThemes"
 msgstr "모든 테마…"
@@ -9634,9 +9635,9 @@ msgid "nav.theme.dark"
 msgstr "다크 모드"
 
 #. js-lingui-explicit-id
-#: app/components/shell/ThemeMenu.tsx
-msgid "nav.theme.default"
-msgstr "기본"
+#: app/components/shell/MobileBottomNav.tsx
+msgid "nav.theme.description"
+msgstr "테마와 밝게, 어둡게 또는 시스템 모양을 선택하세요."
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -12246,6 +12247,7 @@ msgid "setup.appLanguage"
 msgstr "앱 언어"
 
 #. js-lingui-explicit-id
+#: app/components/shell/MobileBottomNav.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.back"
