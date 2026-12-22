@@ -1229,7 +1229,9 @@ function LocalizedMangaChapterList({
       aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
       className="flex flex-col gap-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {/* As tall as the chip with or without it, on one row: the chip waits for the settings, so
+          it can land after the list has painted and must not push it down. */}
+      <div className="flex min-h-9 items-center gap-4 pointer-coarse:min-h-11">
         <ChapterSummaryLine
           languageNotice={languageNotice}
           isLoading={isLoading}
@@ -1323,7 +1325,10 @@ function ChapterSummaryLine({
   return (
     <p
       aria-live="polite"
-      className="min-w-0 type-meta text-muted-foreground"
+      className={cn(
+        'min-w-24 flex-1 type-meta text-muted-foreground',
+        languageNotice === undefined && 'truncate',
+      )}
       data-testid="chapter-summary"
     >
       {languageNotice?.summary ?? chapterSummaryText(isLoading, unreadCount, chapterCount, i18n)}

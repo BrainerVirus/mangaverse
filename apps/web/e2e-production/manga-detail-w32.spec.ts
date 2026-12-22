@@ -198,11 +198,22 @@ test('Given a card on Discover, When it is tapped, Then its cover morphs into th
   // until ~240 frames have been sampled. The morph window starts at the first frame that
   // sees the hero cover, so route-load frames are excluded from the budget math.
   await page.evaluate(() => {
-    const store = window as unknown as { __morphFrames?: MorphFrame[] };
+    const store = window as unknown as { __morphFrames?: MorphFrame[]; __pressed?: DOMRect };
     const frames: MorphFrame[] = [];
     store.__morphFrames = frames;
+    // The card's cover where it is pressed: the click may scroll the list first.
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        const pressed = (event.target as Element).closest('[data-manga-card]');
+        const cover = pressed?.querySelector('[data-flip-id]');
+        if (cover) store.__pressed = cover.getBoundingClientRect();
+      },
+      { capture: true, once: true },
+    );
     const previous = new Map<Element, string>();
     let last = performance.now();
+    let heroSeen = false;
     const loop = (now: number): void => {
       const rect = document.querySelector('[data-detail-cover]')?.getBoundingClientRect();
       let concurrent = 0;
@@ -218,7 +229,13 @@ test('Given a card on Discover, When it is tapped, Then its cover morphs into th
         concurrent,
         ...(rect === undefined ? {} : { x: rect.x, y: rect.y, w: rect.width, h: rect.height }),
       });
-      last = now;
+      // The hero's first frame can carry a timestamp from before the route commit that mounted it
+      // (the commit ran while the frame was queued). Its next interval counts from here, so the
+      // route load stays out of the morph; every later interval is timestamp to timestamp. The
+      // loading skeleton's cover has no flip id, so it is not the hero yet.
+      const hero = document.querySelector('[data-detail-cover][data-flip-id]') !== null;
+      last = hero && !heroSeen ? Math.max(now, performance.now()) : now;
+      heroSeen ||= hero;
       if (frames.length < 240) requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -231,11 +248,12 @@ test('Given a card on Discover, When it is tapped, Then its cover morphs into th
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1_200);
 
-  const { frames, finalRect } = await page.evaluate(() => {
-    const store = window as unknown as { __morphFrames?: MorphFrame[] };
+  const { frames, finalRect, pressed } = await page.evaluate(() => {
+    const store = window as unknown as { __morphFrames?: MorphFrame[]; __pressed?: DOMRect };
     const rect = document.querySelector('[data-detail-cover]')?.getBoundingClientRect();
     return {
       frames: store.__morphFrames ?? [],
+      pressed: store.__pressed && { x: store.__pressed.x, y: store.__pressed.y },
       finalRect:
         rect === undefined ? undefined : { x: rect.x, y: rect.y, w: rect.width, h: rect.height },
     };
@@ -275,6 +293,10 @@ test('Given a card on Discover, When it is tapped, Then its cover morphs into th
     Math.hypot((frame?.x ?? 0) - finalRect!.x, (frame?.y ?? 0) - finalRect!.y);
   const firstTravel = travel(morphFrames[0]);
   expect(firstTravel).toBeGreaterThan(8);
+  // It starts on the card: the route commit must not use up the travel before the first paint.
+  expect(firstTravel).toBeGreaterThan(
+    0.9 * Math.hypot(pressed!.x - finalRect!.x, pressed!.y - finalRect!.y),
+  );
   expect(firstTravel).toBeGreaterThan(travel(morphFrames.at(-1)));
 
   const deltas = morphFrames
