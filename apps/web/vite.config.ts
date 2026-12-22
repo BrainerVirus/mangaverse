@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
@@ -26,6 +27,14 @@ reactCompiler.rolldown.applyToEnvironmentHook = () => true;
 // The Electron target is a static client shell served from the app:// protocol
 // (dist/static-shell/public). The web deployment stays SSR on Nitro (.output).
 const staticShell = process.env.MANGAVERSE_STATIC_SHELL === '1';
+
+// The release version lives in the desktop package: tags match it and nightly.yml rewrites it.
+const { version: appVersion } = JSON.parse(
+  readFileSync(new URL('../desktop/package.json', import.meta.url), 'utf8'),
+) as { version: string };
+// Anything but `nightly` is stable, so a typo cannot open nightly features in production.
+// `resolveChannel` in scripts/check-deploy-config.mjs reads it the same way and warns.
+const channel = process.env.MANGAVERSE_CHANNEL?.trim() === 'nightly' ? 'nightly' : 'stable';
 
 // Start prerenders the shell through Nitro's preview server, whose close never settles, so
 // `vite build` would hang after writing the output. Close without waiting, then exit.
@@ -75,6 +84,10 @@ export default defineConfig({
   ...(staticShell
     ? {}
     : { environments: { client: { build: { target: 'baseline-widely-available' } } } }),
+  define: {
+    __MANGAVERSE_APP_VERSION__: JSON.stringify(appVersion),
+    __MANGAVERSE_CHANNEL__: JSON.stringify(channel),
+  },
   // Sync config is build-time and public by design: the anon key is public in Supabase,
   // and the RLS in `supabase/migrations` is the boundary. Prefixes are exact names, not
   // `SUPABASE_`, so a service-role key in the build environment can never be inlined.

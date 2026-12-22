@@ -1,7 +1,8 @@
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 
-import { APP_NAME, APP_VERSION } from './constants.js';
+import { currentAppVersion } from '../../lib/app-channel.js';
+import { APP_NAME } from './constants.js';
 import { fetchLocalDataSummary } from './fetch-local-data-summary.js';
 import type { DiagnosticsReport } from './types.js';
 
@@ -31,12 +32,12 @@ export async function fetchDiagnosticsReport(
   return {
     generatedAt: new Date().toISOString(),
     appName: APP_NAME,
-    appVersion: platformSnapshot.appVersion ?? APP_VERSION,
+    appVersion: platformSnapshot.appVersion ?? currentAppVersion(),
     runtime: capabilities.runtime,
     capabilities,
     platformSnapshot: {
       ...platformSnapshot,
-      appVersion: platformSnapshot.appVersion ?? APP_VERSION,
+      appVersion: platformSnapshot.appVersion ?? currentAppVersion(),
     },
     storageEstimate,
     localService,

@@ -99,6 +99,11 @@ export function readDeployEnv(env = process.env) {
   };
 }
 
+/** The web channel a build runs in. Anything but `nightly` is stable, as in vite.config.ts. */
+export function resolveChannel(value) {
+  return (value ?? "").trim() === "nightly" ? "nightly" : "stable";
+}
+
 /** The profile this build runs under, explicit or inferred. */
 export function resolveDeployProfile(config) {
   if (config.explicitProfile !== "") return config.explicitProfile;
@@ -447,6 +452,16 @@ function selfTest() {
       }
     }
   }
+  for (const [value, expected] of [
+    ["nightly", "nightly"],
+    [" nightly ", "nightly"],
+    ["stable", "stable"],
+    ["nighty", "stable"],
+    ["", "stable"],
+    [undefined, "stable"],
+  ]) {
+    assert.equal(resolveChannel(value), expected, `channel ${JSON.stringify(value)}`);
+  }
   ok(`self-test: ${cases.length} deploy-profile cases`);
 }
 
@@ -513,6 +528,16 @@ function main(args) {
     fail(`profile ${profile}`, defects);
   } else {
     ok(`profile ${profile} is configured${config.gatewayUrl === "" ? " (gateway off)" : ""}`);
+    if (profile === "web-served") {
+      const requested = (process.env.MANGAVERSE_CHANNEL ?? "").trim();
+      const channel = resolveChannel(requested);
+      if (requested !== "" && requested !== channel) {
+        process.stderr.write(
+          `WARN: MANGAVERSE_CHANNEL "${requested}" is not nightly or stable; building stable\n`,
+        );
+      }
+      ok(`web channel ${channel}`);
+    }
   }
 }
 

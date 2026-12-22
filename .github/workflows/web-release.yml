@@ -170,6 +170,8 @@ jobs:
         run: npx --yes vercel@63.1.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
 
       - name: Build the prebuilt Vercel output
+        env:
+          MANGAVERSE_CHANNEL: stable
         run: npx --yes vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"
 
       - name: Check the Vercel output

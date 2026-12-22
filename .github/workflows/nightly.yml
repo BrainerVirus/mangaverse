@@ -193,7 +193,16 @@ jobs:
       - name: Pull the Vercel production environment
         run: npx --yes vercel@63.1.2 pull --yes --environment=production --token="$VERCEL_TOKEN"
 
+      # The same version as the desktop nightly: vite.config.ts bakes it into the web build.
+      - name: Set nightly version
+        env:
+          NIGHTLY_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          node -e "const fs=require('node:fs');const p='apps/desktop/package.json';const j=JSON.parse(fs.readFileSync(p));j.version=process.env.NIGHTLY_VERSION;fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')"
+
       - name: Build the prebuilt Vercel output
+        env:
+          MANGAVERSE_CHANNEL: nightly
         run: npx --yes vercel@63.1.2 build --prod --token="$VERCEL_TOKEN"
 
       - name: Check the Vercel output

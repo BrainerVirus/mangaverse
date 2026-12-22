@@ -3,7 +3,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["SUPABASE_URL", "SUPABASE_ANON_KEY", "GATEWAY_URL"],
+      "env": ["SUPABASE_URL", "SUPABASE_ANON_KEY", "GATEWAY_URL", "MANGAVERSE_CHANNEL"],
       "outputs": ["dist/**", ".vinxi/**", ".output/**"]
     },
     "dev": {
