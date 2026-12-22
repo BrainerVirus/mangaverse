@@ -32,6 +32,11 @@ export interface PlatformNetworkFetchOptions {
    * `fetch`'s `referrer` init; desktop carries it on the main-process store call.
    */
   readonly referer?: string;
+  /**
+   * Optional reviewed resource kind for web gateway requests (`cover` vs `page`).
+   * Lets the gateway edge-cache covers while keeping chapter pages strictly uncached.
+   */
+  readonly operation?: 'cover' | 'page';
 }
 
 export interface PlatformDnsState {

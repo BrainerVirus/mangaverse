@@ -971,6 +971,7 @@ describe('page cache store with a main-side fetch-and-store', () => {
     expect(fetchBytes).toHaveBeenCalledWith('https://img.mangagoku.com/page.jpg', {
       providerId: 'prov-ref',
       referer: 'https://www.mangagoku.com/',
+      operation: 'page',
     });
     raw.close();
   });
@@ -997,6 +998,7 @@ describe('page cache store with a main-side fetch-and-store', () => {
     expect(resolved?.fromCache).toBe(false);
     expect(fetchBytes).toHaveBeenCalledWith('https://uploads.mangadex.org/page.jpg', {
       providerId: 'mangadex',
+      operation: 'page',
     });
   });
 });
@@ -2268,7 +2270,9 @@ describe('expired page locator refresh', () => {
       refreshPageLocator: createPageLocatorRefreshSession(refresh),
     });
     expect(outcome).toMatchObject({ kind: 'resolved', result: { fromCache: false } });
-    expect(seen).toEqual([{ providerId: 'prov-l', referer: 'https://www.mangagoku.com/' }]);
+    expect(seen).toEqual([
+      { providerId: 'prov-l', referer: 'https://www.mangagoku.com/', operation: 'page' },
+    ]);
   });
 
   it('Given prefetch of an expired locator, Then the refresh URL is fetched and cached through the same gate', async () => {

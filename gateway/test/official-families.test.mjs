@@ -266,7 +266,7 @@ test("G1a: wildcard tail path templates match multi-segment resource paths and r
   assert.equal(compiled.ok, false);
 });
 
-test("G1a: W6 metadata cache covers browseLatest, browsePopular, and HTML metadata by default (180 s TTL), respects Cache-Control, and never caches pages or images", async () => {
+test("G1a: W6 metadata cache covers browseLatest, browsePopular, and HTML metadata by default (300 s TTL), respects Cache-Control, and never caches pages", async () => {
   const harness = await createHarness({
     env: { ...HIGH_LIMITS },
     handler: (url) => {
@@ -317,10 +317,10 @@ test("G1a: W6 metadata cache covers browseLatest, browsePopular, and HTML metada
     );
   }
 
-  // Default 180 s TTL: still cached at 120 s, expired after 181 s.
+  // Default 300 s TTL: still cached at 240 s, expired after 301 s.
   const ttlItem = cachedUrls[0];
   const beforeTtl = upstreamCalls(harness.calls, "manhwaus.net").length;
-  harness.clock.advance(120_000);
+  harness.clock.advance(240_000);
   const stillCached = await harness.gateway.handle(
     targetRequest(ttlItem.url, harness.token, {}, ttlItem),
   );

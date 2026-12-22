@@ -20,6 +20,7 @@ import {
   quotaParkProvider,
   quotaReleaseHost,
 } from "../src/limits.ts";
+import { createMetadataCache } from "../src/metadata-cache.ts";
 import { quotaConfigFromEnv } from "../src/quota-do.ts";
 
 const SEARCH = "https://api.mangadex.org/manga?limit=1";
@@ -66,12 +67,12 @@ const HIGH_LIMITS = {
 
 test("limiter config defaults and env overrides stay in bounds", () => {
   const defaults = quotaConfigFromEnv({});
-  assert.equal(defaults.userRpm, 60);
-  assert.equal(defaults.userBurst, 6);
-  assert.equal(defaults.hostRpm, 120);
-  assert.equal(defaults.hostBurst, 4);
+  assert.equal(defaults.userRpm, 240);
+  assert.equal(defaults.userBurst, 30);
+  assert.equal(defaults.hostRpm, 240);
+  assert.equal(defaults.hostBurst, 12);
   assert.equal(defaults.hostUserSharePercent, 50);
-  assert.equal(defaults.hostConcurrency, 4);
+  assert.equal(defaults.hostConcurrency, 8);
   assert.equal(defaults.hostConcurrencyLeaseMs, 15_000);
   const custom = quotaConfigFromEnv({
     USER_RPM: "30",
@@ -136,7 +137,7 @@ test("a fresh host bucket allows only the small burst and refills at the steady 
 test("a fresh user bucket starts at the bounded user burst, never full rpm", async () => {
   const harness = await createHarness({
     env: {
-      USER_RPM: "60",
+      USER_RPM: "240",
       HOST_RPM: "1000",
       HOST_BURST: "100",
       HOST_CONCURRENCY: "100",
@@ -147,9 +148,9 @@ test("a fresh user bucket starts at the bounded user burst, never full rpm", asy
   });
   const send = () => harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
   const statuses = [];
-  for (let index = 0; index < 7; index += 1) statuses.push((await send()).status);
-  // Default USER_BURST is 6 (not the 60 rpm capacity).
-  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 429]);
+  for (let index = 0; index < 31; index += 1) statuses.push((await send()).status);
+  // Default USER_BURST is 30 (not the 240 rpm capacity).
+  assert.deepEqual(statuses, [...Array(30).fill(200), 429]);
   const limited = await send();
   const body = await limited.json();
   assert.equal(body.source, "gateway_quota");
@@ -159,8 +160,8 @@ test("a fresh user bucket starts at the bounded user burst, never full rpm", asy
   assert.ok(body.retryAfterMs > 0);
   assert.ok(body.retryAfterSeconds >= 1);
 
-  // 60/min = 1 token/s.
-  harness.clock.advance(1_000);
+  // 240/min = 4 tokens/s = 1 token every 250 ms.
+  harness.clock.advance(250);
   assert.equal((await send()).status, 200);
   assert.equal((await send()).status, 429);
 });
@@ -851,4 +852,360 @@ test("/health reports persisted refusal counts and limiter config while remainin
   const nextDay = await harness.gateway.handle(healthRequest("summary-health"));
   const nextDayBody = await nextDay.json();
   assert.equal(nextDayBody.refusals.gateway_quota, undefined);
+});
+
+// --- Slice 2: cover edge cache, browser Cache-Control, DO RPC reduction, compression ---
+
+test("cover cache stores cover images for 24 h, skips pages/oversized/svg/private, and reports stats in /health", async () => {
+  const COVER = "https://uploads.mangadex.org/covers/manga-1/cover.jpg";
+  const MANHWAUS_COVER = "https://img.manhwaus.net/wp-content/uploads/2026/01/cover.jpg";
+  const MANHWAUS_PAGE = "https://img.manhwaus.net/wp-content/uploads/2026/01/page-1.jpg";
+  const HUGE_COVER = "https://uploads.mangadex.org/covers/manga-1/huge.jpg";
+  const SVG_COVER = "https://uploads.mangadex.org/covers/manga-1/bad.svg";
+  const MISSING_COVER = "https://uploads.mangadex.org/covers/manga-1/missing.jpg";
+  const PRIVATE_COVER = "https://uploads.mangadex.org/covers/manga-1/private.jpg";
+
+  const harness = await createHarness({
+    env: { ...HIGH_LIMITS, HEALTH_TOKEN: "cover-health" },
+    handler: (url) => {
+      if (url === HUGE_COVER) {
+        return new Response(new Uint8Array(2 * 1024 * 1024 + 1), {
+          status: 200,
+          headers: { "content-type": "image/jpeg" },
+        });
+      }
+      if (url === SVG_COVER) {
+        return new Response("<svg/>", {
+          status: 200,
+          headers: {
+            "content-type": "image/svg+xml",
+            "cache-control": "public, max-age=31536000",
+          },
+        });
+      }
+      if (url === MISSING_COVER) {
+        return new Response("not found", {
+          status: 404,
+          headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400" },
+        });
+      }
+      if (url === PRIVATE_COVER) {
+        return new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=60" },
+        });
+      }
+      return new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      });
+    },
+  });
+
+  // MangaDex /covers/... is cached (both explicit operation=cover and untyped, since it cannot match `page`).
+  const firstCover = await harness.gateway.handle(
+    targetRequest(COVER, harness.token, {}, { operation: "cover" }),
+  );
+  assert.equal(firstCover.status, 200);
+  assert.equal(firstCover.headers.get("cache-control"), "private, max-age=86400");
+  await firstCover.arrayBuffer();
+
+  const secondCover = await harness.gateway.handle(
+    targetRequest(COVER, harness.token, {}, { operation: "cover" }),
+  );
+  assert.equal(secondCover.status, 200);
+  assert.equal(secondCover.headers.get("cache-control"), "private, max-age=86400");
+  await secondCover.arrayBuffer();
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, 1);
+
+  // Still cached at 23h, refetched after 24h (mint fresh tokens for the advanced clock).
+  const freshToken = () =>
+    mintToken(harness.keys, {
+      sub: USER_ID,
+      exp: Math.floor(harness.clock.now() / 1000) + 3600,
+    });
+  harness.clock.advance(23 * 60 * 60 * 1000);
+  const stillWarm = await harness.gateway.handle(
+    targetRequest(COVER, await freshToken(), {}, { operation: "cover" }),
+  );
+  assert.equal(stillWarm.status, 200);
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, 1);
+
+  harness.clock.advance(60 * 60 * 1000 + 1);
+  const activeToken = await freshToken();
+  const expiredCover = await harness.gateway.handle(
+    targetRequest(COVER, activeToken, {}, { operation: "cover" }),
+  );
+  assert.equal(expiredCover.status, 200);
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, 2);
+
+  // Wildcard-tail provider caches only when explicitly marked operation=cover.
+  const manhwausCoverReq = () =>
+    targetRequest(
+      MANHWAUS_COVER,
+      activeToken,
+      {},
+      { providerId: "manhwaus", version: "1.0.0", operation: "cover" },
+    );
+  assert.equal((await harness.gateway.handle(manhwausCoverReq())).status, 200);
+  assert.equal((await harness.gateway.handle(manhwausCoverReq())).status, 200);
+  assert.equal(upstreamCalls(harness.calls, "img.manhwaus.net").length, 1);
+
+  // Untyped wildcard-tail image URL is NOT cached (could be a chapter page).
+  const beforeUntyped = upstreamCalls(harness.calls, "img.manhwaus.net").length;
+  const untypedReq = () =>
+    targetRequest(MANHWAUS_PAGE, activeToken, {}, { providerId: "manhwaus", version: "1.0.0" });
+  const untypedFirst = await harness.gateway.handle(untypedReq());
+  const untypedSecond = await harness.gateway.handle(untypedReq());
+  assert.equal(untypedFirst.status, 200);
+  assert.equal(untypedSecond.status, 200);
+  assert.equal(untypedFirst.headers.get("cache-control"), "no-store");
+  assert.equal(upstreamCalls(harness.calls, "img.manhwaus.net").length, beforeUntyped + 2);
+
+  // Explicit operation=page is never cached and emits Cache-Control: no-store.
+  const beforePage = upstreamCalls(harness.calls, "img.manhwaus.net").length;
+  const pageReq = () =>
+    targetRequest(
+      MANHWAUS_PAGE,
+      activeToken,
+      {},
+      { providerId: "manhwaus", version: "1.0.0", operation: "page" },
+    );
+  const pageFirst = await harness.gateway.handle(pageReq());
+  const pageSecond = await harness.gateway.handle(pageReq());
+  assert.equal(pageFirst.status, 200);
+  assert.equal(pageSecond.status, 200);
+  assert.equal(pageFirst.headers.get("cache-control"), "no-store");
+  assert.equal(upstreamCalls(harness.calls, "img.manhwaus.net").length, beforePage + 2);
+
+  // Covers > 2 MiB, SVG, and private covers still pass through or refuse cleanly without caching.
+  const beforeHuge = upstreamCalls(harness.calls, "uploads.mangadex.org").length;
+  for (let i = 0; i < 2; i += 1) {
+    const huge = await harness.gateway.handle(
+      targetRequest(HUGE_COVER, activeToken, {}, { operation: "cover" }),
+    );
+    assert.equal(huge.status, 200);
+    assert.equal(huge.headers.get("cache-control"), "no-store");
+    assert.equal((await huge.arrayBuffer()).byteLength, 2 * 1024 * 1024 + 1);
+  }
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, beforeHuge + 2);
+
+  const beforePrivate = upstreamCalls(harness.calls, "uploads.mangadex.org").length;
+  for (let i = 0; i < 2; i += 1) {
+    const priv = await harness.gateway.handle(
+      targetRequest(PRIVATE_COVER, activeToken, {}, { operation: "cover" }),
+    );
+    assert.equal(priv.status, 200);
+    assert.equal(priv.headers.get("cache-control"), "no-store");
+  }
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, beforePrivate + 2);
+
+  const beforeSvg = upstreamCalls(harness.calls, "uploads.mangadex.org").length;
+  for (let i = 0; i < 2; i += 1) {
+    const svg = await harness.gateway.handle(
+      targetRequest(SVG_COVER, activeToken, {}, { operation: "cover" }),
+    );
+    assert.equal(svg.status, 200);
+    assert.equal(svg.headers.get("cache-control"), "no-store");
+  }
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, beforeSvg + 2);
+
+  const beforeMissing = upstreamCalls(harness.calls, "uploads.mangadex.org").length;
+  for (let i = 0; i < 2; i += 1) {
+    const missing = await harness.gateway.handle(
+      targetRequest(MISSING_COVER, activeToken, {}, { operation: "cover" }),
+    );
+    assert.equal(missing.status, 404);
+    assert.equal(missing.headers.get("cache-control"), "no-store");
+  }
+  assert.equal(upstreamCalls(harness.calls, "uploads.mangadex.org").length, beforeMissing + 2);
+
+  const health = await harness.gateway.handle(healthRequest("cover-health"));
+  assert.equal(health.status, 200);
+  const healthBody = await health.json();
+  assert.equal(healthBody.limits.coverCacheTtlMs, 86_400_000);
+  assert.equal(healthBody.coverCache.enabled, true);
+  assert.ok(healthBody.coverCache.hits >= 3);
+  assert.ok(healthBody.coverCache.stores >= 3);
+});
+
+test("cache hits skip host/park DO RPCs and keep serving cached metadata during an upstream park", async () => {
+  const actions = [];
+  const env = { ...HIGH_LIMITS, METADATA_CACHE_TTL_MS: "60000" };
+  const baseQuota = createQuotaNamespace(env);
+  const trackingNamespace = {
+    idFromName: (name) => baseQuota.namespace.idFromName(name),
+    get: (id) => {
+      const stub = baseQuota.namespace.get(id);
+      return {
+        fetch: async (request) => {
+          const clone = request.clone();
+          const payload = await clone.json();
+          actions.push(payload.action);
+          return stub.fetch(request);
+        },
+      };
+    },
+  };
+  let upstreamMode = "ok";
+  const harness = await createHarness({
+    env,
+    quotaNamespace: trackingNamespace,
+    handler: () => {
+      if (upstreamMode === "park") {
+        return new Response("slow down", { status: 429, headers: { "retry-after": "30" } });
+      }
+      return jsonResponse({ ok: true });
+    },
+  });
+
+  // Miss performs count, user, host, release (no redundant park_check).
+  const first = await harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get("cache-control"), "private, max-age=60");
+  assert.deepEqual(actions, ["count", "user", "host", "release"]);
+
+  // Cache hit performs only count and user — zero host/park/release DO RPCs.
+  actions.length = 0;
+  const hit = await harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
+  assert.equal(hit.status, 200);
+  assert.equal(hit.headers.get("cache-control"), "private, max-age=60");
+  assert.deepEqual(actions, ["count", "user"]);
+
+  // Park the provider via an uncached pages call; cached SEARCH still serves with 0 upstream calls,
+  // while an uncached DETAIL misses and refuses with 429 endpoint_parked.
+  upstreamMode = "park";
+  const parkedTrigger = await harness.gateway.handle(metaRequest(PAGES, harness.token, "pages"));
+  assert.equal(parkedTrigger.status, 429);
+  const callsBeforeCachedRead = upstreamCalls(harness.calls, "api.mangadex.org").length;
+  const cachedDuringPark = await harness.gateway.handle(
+    metaRequest(SEARCH, harness.token, "search"),
+  );
+  assert.equal(cachedDuringPark.status, 200);
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, callsBeforeCachedRead);
+
+  const missedDuringPark = await harness.gateway.handle(
+    metaRequest(DETAIL, harness.token, "detail"),
+  );
+  assert.equal(missedDuringPark.status, 429);
+  assert.equal((await missedDuringPark.json()).scope, "endpoint_parked");
+  assert.equal(upstreamCalls(harness.calls, "api.mangadex.org").length, callsBeforeCachedRead);
+});
+
+test("registry route emits public cache headers and compressed upstream responses drop stale content-length", async () => {
+  const harness = await createHarness({
+    env: HIGH_LIMITS,
+    handler: (url) => {
+      const body = JSON.stringify({ decoded: "longer-than-compressed-wire-length" });
+      if (url.includes("/at-home/")) {
+        return new Response(body, {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+            "content-encoding": "gzip",
+            "content-length": "10",
+          },
+        });
+      }
+      return new Response(body, {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "content-encoding": "br",
+          "content-length": "10",
+        },
+      });
+    },
+  });
+
+  const registry = await harness.gateway.handle(
+    new Request("https://gateway.test/registry/mangadex/1"),
+  );
+  assert.equal(registry.status, 200);
+  assert.equal(
+    registry.headers.get("cache-control"),
+    "public, max-age=300, stale-while-revalidate=3600",
+  );
+
+  // Pass-through (pages) with non-identity Content-Encoding drops stale Content-Length and sends no-store.
+  const pages = await harness.gateway.handle(metaRequest(PAGES, harness.token, "pages"));
+  assert.equal(pages.status, 200);
+  assert.equal(pages.headers.get("content-length"), null);
+  assert.equal(pages.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await pages.json(), { decoded: "longer-than-compressed-wire-length" });
+
+  // Buffered (search) with non-identity Content-Encoding emits the decoded byte length.
+  const search = await harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
+  assert.equal(search.status, 200);
+  const text = await search.text();
+  assert.equal(
+    search.headers.get("content-length"),
+    String(new TextEncoder().encode(text).byteLength),
+  );
+  assert.equal(search.headers.get("cache-control"), "private, max-age=300");
+});
+
+test("metadata cache enforces maxMemoryBytes by evicting oldest entries", async () => {
+  let now = 1_000;
+  const cache = createMetadataCache({
+    ttlMs: 60_000,
+    now: () => now,
+    cacheApi: null,
+    maxMemoryEntries: 10,
+    maxMemoryBytes: 10,
+  });
+  let fetches = 0;
+  const makeOutcome = (size) => async () => {
+    fetches += 1;
+    return {
+      status: 200,
+      headers: { "content-type": "image/jpeg" },
+      body: new Uint8Array(size),
+      cacheable: true,
+    };
+  };
+
+  await cache.getOrFetch("https://gateway-cache.internal/cover/a", makeOutcome(6));
+  await cache.getOrFetch("https://gateway-cache.internal/cover/b", makeOutcome(6));
+  assert.equal(fetches, 2);
+
+  // Entry `a` was evicted to keep total bytes <= 10; `b` stays cached.
+  await cache.getOrFetch("https://gateway-cache.internal/cover/b", makeOutcome(6));
+  assert.equal(fetches, 2);
+  await cache.getOrFetch("https://gateway-cache.internal/cover/a", makeOutcome(6));
+  assert.equal(fetches, 3);
+  now += 61_000;
+});
+
+test("metadata cache coalesces simultaneous misses issued in the same tick", async () => {
+  const cache = createMetadataCache({
+    ttlMs: 60_000,
+    now: () => Date.now(),
+    cacheApi: () => ({
+      match: async () => undefined,
+      put: async () => undefined,
+      delete: async () => false,
+    }),
+  });
+
+  let fetches = 0;
+  const producer = async () => {
+    fetches += 1;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return {
+      status: 200,
+      headers: { "content-type": "application/json" },
+      body: new Uint8Array([1, 2, 3]),
+      cacheable: true,
+    };
+  };
+
+  const results = await Promise.all(
+    Array.from({ length: 8 }, () =>
+      cache.getOrFetch("https://gateway-cache.internal/meta/same-tick", producer),
+    ),
+  );
+  assert.equal(results.length, 8);
+  assert.equal(fetches, 1);
+  assert.equal(cache.stats().coalesced, 7);
 });

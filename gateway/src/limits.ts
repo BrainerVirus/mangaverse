@@ -9,7 +9,7 @@
  * Object rather than per isolate.
  *
  * Buckets use a steady refill rate (`rpm / 60 s`) with a small, separate burst
- * capacity (`USER_BURST` / `HOST_BURST`, defaults 6 / 4). A fresh bucket starts
+ * capacity (`USER_BURST` / `HOST_BURST`, defaults 30 / 12). A fresh bucket starts
  * at the burst capacity, never at the full per-minute rate, so a cold bucket
  * cannot fire a destructive burst at MangaDex. A single account also draws from
  * a per-host share bucket (`HOST_USER_SHARE_PERCENT`, default 50) so one heavy
@@ -48,12 +48,12 @@ export interface LimitConfig {
 }
 
 export const DEFAULT_LIMITS: LimitConfig = {
-  userRpm: 60,
-  userBurst: 6,
-  hostRpm: 120,
-  hostBurst: 4,
+  userRpm: 240,
+  userBurst: 30,
+  hostRpm: 240,
+  hostBurst: 12,
   hostUserSharePercent: 50,
-  hostConcurrency: 4,
+  hostConcurrency: 8,
   hostConcurrencyLeaseMs: 15_000,
   userDaily: 10_000,
   dailyBudget: 100_000,
@@ -405,9 +405,9 @@ export function quotaStatus(state: QuotaState, config: LimitConfig, now: number)
 }
 
 /**
- * Counts one Workers invocation, preflights included, because the platform
- * allowance counts them. A request whose count passes the effective budget is
- * refused; the reserve keeps operator/revoke traffic possible.
+ * Counts one non-preflight Workers invocation against the shared daily budget.
+ * A request whose count passes the effective budget is refused; the reserve
+ * keeps operator/revoke traffic possible.
  */
 export function quotaCountInvocation(
   state: QuotaState,

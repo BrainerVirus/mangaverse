@@ -53,6 +53,9 @@ export interface GatewayRequestOptions extends GatewayTargetRequest {
   readonly fetchImpl?: typeof fetch;
 }
 
+/** Operations whose responses are never stored in browser HTTP cache. */
+const UNCACHEABLE_GATEWAY_OPERATIONS: ReadonlySet<string> = new Set(['pages', 'page']);
+
 /**
  * One gateway `GET /fetch`. The caller's abort signal, if any, cancels it. It is
  * a plain request to the gateway host; the gateway follows redirects itself,
@@ -76,12 +79,17 @@ export async function fetchThroughGateway(
     options.fetchImpl ??
     ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
   const headers = new Headers({ authorization: `Bearer ${options.accessToken}` });
+  const cache: RequestCache =
+    options.init?.cache ??
+    (options.operation !== undefined && UNCACHEABLE_GATEWAY_OPERATIONS.has(options.operation)
+      ? 'no-store'
+      : 'default');
   return fetchImpl(endpoint, {
     method: 'GET',
     headers,
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
-    cache: 'no-store',
+    cache,
     ...(options.init?.signal !== undefined ? { signal: options.init.signal } : {}),
   });
 }

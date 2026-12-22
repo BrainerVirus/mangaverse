@@ -37,8 +37,19 @@ import {
   type InvocationDecision,
   type QuotaRefusal,
 } from './limits.ts';
-import { createMetadataCache, metadataCacheKey, type BufferedResponse } from './metadata-cache.ts';
-import { contentTypeAllowed, matchRedirect, type CompiledOperationPlan } from './plan.ts';
+import {
+  coverCacheKey,
+  createMetadataCache,
+  metadataCacheKey,
+  type BufferedResponse,
+  type CacheApiLike,
+} from './metadata-cache.ts';
+import {
+  contentTypeAllowed,
+  matchRedirect,
+  validatePlanIntent,
+  type CompiledOperationPlan,
+} from './plan.ts';
 import { createPolicyRegistry, type CompiledPolicyEntry } from './policy-artifact.ts';
 import { gatewaySignedDescriptor } from './signatures.ts';
 import { isBlockedNetworkHost, parseTargetUrl } from './policy.ts';
@@ -53,7 +64,11 @@ const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 /** An upstream 429 without `Retry-After` parks its host for this long. */
 const DEFAULT_UPSTREAM_PARK_MS = 60_000;
 const DEFAULT_QUOTA_TIMEOUT_MS = 5_000;
-const DEFAULT_METADATA_CACHE_TTL_MS = 180_000;
+const DEFAULT_METADATA_CACHE_TTL_MS = 300_000;
+const DEFAULT_COVER_CACHE_TTL_MS = 86_400_000;
+/** Covers above 2 MiB still stream through on a miss, just never enter the cache. */
+const MAX_CACHED_COVER_BYTES = 2 * 1024 * 1024;
+const REGISTRY_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=3600';
 /** W6 metadata cache covers reviewed read-only metadata GETs only; never pages/images. */
 const METADATA_CACHE_OPERATIONS: ReadonlySet<string> = new Set([
   'search',
@@ -86,8 +101,10 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
   /** Optional owner public-key trust-root JSON (never private keys). */
   readonly GATEWAY_TRUST_ROOT?: string;
   readonly QUOTA_TIMEOUT_MS?: string;
-  /** W6 metadata cache TTL in ms (default 180 s; 0 disables cache and single-flight). */
+  /** W6 metadata cache TTL in ms (default 300 s; 0 disables cache and single-flight). */
   readonly METADATA_CACHE_TTL_MS?: string;
+  /** Cover image edge cache TTL in ms (default 24 h; 0 disables cover caching). */
+  readonly COVER_CACHE_TTL_MS?: string;
   /** Durable Object namespace binding for strongly coordinated quotas. */
   readonly GATEWAY_QUOTA?: QuotaNamespaceLike;
 }
@@ -98,6 +115,8 @@ export interface GatewayDeps {
   readonly now?: () => number;
   /** Tests may provide their own owner policy artifact; production uses `policy.json`. */
   readonly policy?: unknown;
+  /** Tests may inject a Cache API stub or `null` to force the per-isolate Map fallback. */
+  readonly cacheApi?: CacheApiLike | null;
   readonly log?: (event: Record<string, unknown>) => void;
 }
 
@@ -137,11 +156,6 @@ interface QuotaClient {
     providerId: string,
   ): Promise<HostConsumeResult>;
   releaseHost(host: string, leaseId: string): Promise<void>;
-  checkPark(
-    providerId: string,
-    host: string,
-    endpoint: string,
-  ): Promise<{ readonly ok: true } | QuotaRefusal>;
   parkProvider(
     providerId: string,
     domains: readonly string[],
@@ -253,18 +267,6 @@ function createQuotaClient(ctx: {
     async releaseHost(host, leaseId) {
       const body = await call({ action: 'release', host, leaseId });
       if (body['ok'] !== true) throw new LimiterUnavailableError('quota_release_shape');
-    },
-    async checkPark(providerId, host, endpoint) {
-      const body = await call({ action: 'park_check', providerId, host, endpoint });
-      if (body['ok'] === true) return { ok: true };
-      if (
-        body['ok'] === false &&
-        body['kind'] === 'endpoint_parked' &&
-        typeof body['retryAfterMs'] === 'number'
-      ) {
-        return { ok: false, kind: 'endpoint_parked', retryAfterMs: body['retryAfterMs'] };
-      }
-      throw new LimiterUnavailableError('quota_park_check_shape');
     },
     async parkProvider(providerId, domains, host, endpoint, retryAfterMs) {
       const body = await call({
@@ -432,10 +434,17 @@ const PASSTHROUGH_HEADERS = [
   'last-modified',
 ] as const;
 
+function hasNonIdentityEncoding(headers: Headers): boolean {
+  const encoding = headers.get('content-encoding')?.trim().toLowerCase() ?? '';
+  return encoding.length > 0 && encoding !== 'identity';
+}
+
 /** Safe upstream headers plus the gateway's sandboxing headers (no CORS). */
 function upstreamHeaders(response: Response): Record<string, string> {
   const headers: Record<string, string> = {};
+  const encoded = hasNonIdentityEncoding(response.headers);
   for (const name of PASSTHROUGH_HEADERS) {
+    if (encoded && name === 'content-length') continue;
     const value = response.headers.get(name);
     if (value !== null) headers[name] = value;
   }
@@ -467,6 +476,7 @@ function gatewayResponseHeaders(response: Response): Record<string, string> {
 function bufferedResponse(
   cors: Readonly<Record<string, string>>,
   buffered: BufferedResponse,
+  cacheTtlMs = 0,
 ): Response {
   const headers: Record<string, string> = {
     ...cors,
@@ -474,6 +484,12 @@ function bufferedResponse(
     'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'none'; sandbox",
   };
+  if (buffered.cacheable && cacheTtlMs > 0) {
+    const maxAge = Math.max(1, Math.floor(cacheTtlMs / 1000));
+    headers['cache-control'] = `private, max-age=${maxAge}`;
+  } else {
+    headers['cache-control'] = 'no-store';
+  }
   const bodyless = buffered.status === 204 || buffered.status === 205 || buffered.status === 304;
   return new Response(bodyless ? null : buffered.body.slice(), {
     status: buffered.status,
@@ -528,6 +544,8 @@ async function readCappedBody(
   return { ok: true, bytes };
 }
 
+type CacheKind = 'metadata' | 'cover';
+
 function metadataResponseCacheable(response: Response, headers: Record<string, string>): boolean {
   if (response.status !== 200) return false;
   const control = (headers['cache-control'] ?? '').toLowerCase();
@@ -539,6 +557,39 @@ function metadataResponseCacheable(response: Response, headers: Record<string, s
     mediaType === 'text/html' ||
     mediaType === 'application/xhtml+xml'
   );
+}
+
+function coverResponseCacheable(
+  response: Response,
+  headers: Record<string, string>,
+  byteLength: number,
+): boolean {
+  if (response.status !== 200) return false;
+  if (byteLength <= 0 || byteLength > MAX_CACHED_COVER_BYTES) return false;
+  const control = (headers['cache-control'] ?? '').toLowerCase();
+  if (control.includes('no-store') || control.includes('private')) return false;
+  const mediaType = (headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+  return mediaType.startsWith('image/') && mediaType !== 'image/svg+xml';
+}
+
+function isCoverCacheEligible(
+  entry: CompiledPolicyEntry,
+  plan: CompiledOperationPlan,
+  operationParam: string,
+  targetUrl: URL,
+): boolean {
+  if (plan.name !== 'cover') return false;
+  if (operationParam === 'cover') return true;
+  if (operationParam.length > 0) return false;
+  const pagePlan = entry.document.resources.get('page');
+  if (pagePlan === undefined) return true;
+  // Untyped caller: only treat as a cover when the URL cannot also match `page`
+  // (e.g. MangaDex `/covers/...` vs `/data/...`), never on wildcard-tail providers
+  // where `cover` and `page` share `/{*path}`.
+  return !validatePlanIntent(entry.document, pagePlan, {
+    url: targetUrl.toString(),
+    method: 'GET',
+  }).ok;
 }
 
 /** Wraps a response body so an upstream concurrency lease is released on completion/cancel/error. */
@@ -584,8 +635,7 @@ function wrapWithRelease(
 /** Reads an upstream outcome into an independently-readable buffered result for cache/single-flight. */
 async function bufferOutcome(
   outcome: FetchOutcome,
-  maxBytes: number,
-  cacheableOperation: boolean,
+  cacheKind: CacheKind,
 ): Promise<BufferedResponse> {
   if (outcome.kind !== 'response') {
     const response = outcome.response;
@@ -615,7 +665,11 @@ async function bufferOutcome(
       return jsonErrorBuffered(502, { error: 'body_too_large', host: outcome.host });
     }
     const headers = upstreamHeaders(response);
-    const cacheable = cacheableOperation && metadataResponseCacheable(response, headers);
+    headers['content-length'] = String(read.bytes.byteLength);
+    const cacheable =
+      cacheKind === 'metadata'
+        ? metadataResponseCacheable(response, headers)
+        : coverResponseCacheable(response, headers, read.bytes.byteLength);
     return {
       status: response.status,
       headers,
@@ -802,7 +856,7 @@ async function fetchUpstream(
         const outboundHeaders: Record<string, string> = {
           'user-agent': entry.document.userAgent ?? USER_AGENT,
           accept: '*/*',
-          'accept-encoding': 'identity',
+          'accept-encoding': 'gzip, br',
         };
         if (plan.imageReferer === 'origin' && entry.document.sourceOrigin !== undefined) {
           outboundHeaders['referer'] = `${entry.document.sourceOrigin}/`;
@@ -992,10 +1046,15 @@ async function fetchUpstream(
 }
 
 function passThrough(ctx: RequestContext, upstream: UpstreamResult): Response {
-  const headers: Record<string, string> = { ...ctx.cors, ...upstreamHeaders(upstream.response) };
+  const headers: Record<string, string> = {
+    ...ctx.cors,
+    ...upstreamHeaders(upstream.response),
+    'cache-control': 'no-store',
+  };
   const declared = Number(upstream.response.headers.get('content-length') ?? Number.NaN);
+  const encoded = hasNonIdentityEncoding(upstream.response.headers);
   let body =
-    Number.isFinite(declared) && declared <= upstream.maxBytes
+    !encoded && Number.isFinite(declared) && declared <= upstream.maxBytes
       ? upstream.response.body
       : cappedBody(upstream.response.body, upstream.maxBytes);
   if (upstream.release !== undefined) {
@@ -1047,6 +1106,14 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   const cache = createMetadataCache({
     ttlMs: readNonNegativeInt(env.METADATA_CACHE_TTL_MS, DEFAULT_METADATA_CACHE_TTL_MS),
     now,
+    ...(deps.cacheApi !== undefined ? { cacheApi: deps.cacheApi } : {}),
+  });
+  const coverCache = createMetadataCache({
+    ttlMs: readNonNegativeInt(env.COVER_CACHE_TTL_MS, DEFAULT_COVER_CACHE_TTL_MS),
+    now,
+    maxMemoryEntries: 256,
+    maxMemoryBytes: 16 * 1024 * 1024,
+    ...(deps.cacheApi !== undefined ? { cacheApi: deps.cacheApi } : {}),
   });
 
   const limiterRefusal = (stage: string, cors: Readonly<Record<string, string>>): Response => {
@@ -1091,6 +1158,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       ...fallbackLimits,
       ...(status?.limits ?? {}),
       metadataCacheTtlMs: cache.ttlMs,
+      coverCacheTtlMs: coverCache.ttlMs,
     };
     const refusals = status?.refusals ?? {};
     const upstream = status?.upstream ?? {
@@ -1116,6 +1184,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
         minimumClientVersion: summary.minimumClientVersion,
         limits,
         cache: cache.stats(),
+        coverCache: coverCache.stats(),
         refusals,
         upstream,
       },
@@ -1165,15 +1234,21 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
         candidate.providerId === providerId && candidate.revision === Number(revisionRaw),
     );
     if (entry === undefined) return json({ error: 'not_found' }, 404, cors);
-    return json(
-      {
+    return new Response(
+      JSON.stringify({
         policyVersion: 1,
         minimumClientVersion: summary.minimumClientVersion,
         entry,
         signedDescriptor: gatewaySignedDescriptor(entry),
+      }),
+      {
+        status: 200,
+        headers: {
+          ...cors,
+          'content-type': 'application/json; charset=utf-8',
+          'cache-control': REGISTRY_CACHE_CONTROL,
+        },
       },
-      200,
-      cors,
     );
   }
 
@@ -1351,6 +1426,25 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       );
     }
 
+    if (invocation.budgetSpent) {
+      try {
+        await quota.recordRefusal('gateway_quota', 'budget');
+      } catch {
+        // Counter persistence is best-effort; the stop still applies.
+      }
+      log?.({
+        event: 'budget_refused',
+        source: 'gateway_quota',
+        scope: 'budget',
+        provider: entry.providerId,
+        operation: plan.name,
+        host: targetHost,
+        endpoint: targetEndpoint,
+        retryAfterMs: invocation.retryAfterMs,
+      });
+      return budgetResponse(cors, invocation.retryAfterMs);
+    }
+
     const ctx: RequestContext = {
       env,
       now,
@@ -1378,75 +1472,35 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       killState,
     };
 
-    const metadataEligible = cache.enabled && METADATA_CACHE_OPERATIONS.has(plan.name);
-    if (metadataEligible) {
-      if (invocation.budgetSpent) {
-        try {
-          await quota.recordRefusal('gateway_quota', 'budget');
-        } catch {
-          // Counter persistence is best-effort; the stop still applies.
-        }
-        log?.({
-          event: 'budget_refused',
-          source: 'gateway_quota',
-          scope: 'budget',
-          provider: entry.providerId,
-          operation: plan.name,
-          host: targetHost,
-          endpoint: targetEndpoint,
-          retryAfterMs: invocation.retryAfterMs,
-        });
-        return budgetResponse(cors, invocation.retryAfterMs);
-      }
-      let parked: { readonly ok: true } | QuotaRefusal;
-      try {
-        parked = await quota.checkPark(entry.providerId, targetHost, targetEndpoint);
-      } catch (error) {
-        return limiterRefusal(
-          error instanceof LimiterUnavailableError ? error.message : 'park_check',
-          cors,
-        );
-      }
-      if (!parked.ok) {
-        log?.({
-          event: 'quota_refused',
-          source: 'upstream_mangadex',
-          scope: 'endpoint_parked',
-          provider: entry.providerId,
-          operation: plan.name,
-          host: targetHost,
-          endpoint: targetEndpoint,
-          retryAfterMs: parked.retryAfterMs,
-        });
-        return rateLimitedResponse(
-          cors,
-          {
-            error: 'rate_limited',
-            source: 'upstream_mangadex',
-            scope: 'endpoint_parked',
-            host: targetHost,
-            endpoint: targetEndpoint,
-          },
-          parked.retryAfterMs,
-        );
-      }
-      const cacheKey = metadataCacheKey({
+    const cacheKind: CacheKind | undefined =
+      cache.enabled && METADATA_CACHE_OPERATIONS.has(plan.name)
+        ? 'metadata'
+        : coverCache.enabled && isCoverCacheEligible(entry, plan, operationParam, targetUrl)
+          ? 'cover'
+          : undefined;
+
+    if (cacheKind !== undefined) {
+      const activeCache = cacheKind === 'cover' ? coverCache : cache;
+      const cacheKey = (cacheKind === 'metadata' ? metadataCacheKey : coverCacheKey)({
         providerId: entry.providerId,
         version: entry.version,
         digest: entry.digest,
         operation: plan.name,
         url: targetUrl.toString(),
       });
+      // Cache hits and single-flight coalesced reads serve from edge storage
+      // without extra DO park/host RPCs or upstream calls. Cache misses still
+      // enforce parks, host rate limits and concurrency inside fetchUpstream.
       let buffered: BufferedResponse;
       try {
-        buffered = await cache.getOrFetch(cacheKey, async () => {
+        buffered = await activeCache.getOrFetch(cacheKey, async () => {
           const outcome = await fetchUpstream(ctx, targetUrl, planContext);
-          return bufferOutcome(outcome, effectiveMaxBytes, true);
+          return bufferOutcome(outcome, cacheKind);
         });
       } catch {
         return json({ error: 'upstream_error' }, 502, cors);
       }
-      return bufferedResponse(cors, buffered);
+      return bufferedResponse(cors, buffered, activeCache.ttlMs);
     }
 
     const upstream = await fetchUpstream(ctx, targetUrl, planContext);
@@ -1458,8 +1512,14 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     const path = new URL(request.url).pathname;
     const cors = corsHeaders(corsPolicy, request.headers.get('origin'));
     if (path === '/health') return handleHealth(request, cors);
+    // CORS preflights are answered at the edge without touching the global
+    // Quota Durable Object so every distinct URL does not pay a serialized RPC
+    // round-trip or double-count against the daily budget.
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: cors });
+    }
 
-    // Every fetch invocation, preflights and denials included, spends the
+    // Every non-preflight invocation, denials included, spends the
     // Workers daily allowance. The decision lives in the shared Durable Object;
     // a missing/failing limiter refuses closed instead of using isolate state.
     let invocation: InvocationDecision;
@@ -1472,9 +1532,6 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       );
     }
     if (path.startsWith('/registry/')) return handleRegistry(request, invocation, path, cors);
-    if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: cors });
-    }
     if (path === '/fetch') return handleFetch(request, invocation, cors);
     return json({ error: 'not_found' }, 404, cors);
   }

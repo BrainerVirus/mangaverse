@@ -106,7 +106,7 @@ describe('CachedCoverImage', () => {
     expect(fetchBytes).toHaveBeenNthCalledWith(
       1,
       'https://uploads.mangadex.org/covers/provider.jpg',
-      { providerId: 'p' },
+      { providerId: 'p', operation: 'cover' },
     );
     expect(fetchBytes).toHaveBeenNthCalledWith(2, 'https://example.com/custom.jpg', undefined);
 

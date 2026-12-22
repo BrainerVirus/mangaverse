@@ -795,4 +795,77 @@ describe('web gateway routing', () => {
     expect(result.error.code).toBe('platform.gateway-refused');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
+
+  it('uses default HTTP cache for metadata/covers and no-store for pages and 401 retries', async () => {
+    let tokenCalls = 0;
+    const fetchImpl = vi.fn<FetchFn>(async (input, init) => {
+      const url = String(input);
+      if (!url.startsWith('https://gateway.test/')) {
+        throw new TypeError('Failed to fetch');
+      }
+      const headers = new Headers(init?.headers);
+      if (url.includes('retry-401') && headers.get('authorization') === 'Bearer stale-token') {
+        return new Response(JSON.stringify({ error: 'unauthenticated' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
+      if (url.includes('uploads.mangadex.org')) {
+        return new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { 'content-type': 'image/jpeg' },
+        });
+      }
+      return new Response('{"ok":true}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({
+        preferGateway: true,
+        getAccessToken: () => {
+          tokenCalls += 1;
+          return tokenCalls === 1 ? 'stale-token' : 'fresh-token';
+        },
+      }),
+    });
+
+    // Metadata search uses default browser cache; 401 retry forces no-store.
+    const retried = await adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/manga?title=retry-401',
+      operation: 'search',
+    });
+    expect(retried.ok).toBe(true);
+    expect(fetchImpl.mock.calls[0]?.[1]?.cache).toBe('default');
+    expect(fetchImpl.mock.calls[1]?.[1]?.cache).toBe('no-store');
+
+    // `pages` operation always forces no-store.
+    await adapter.providerNetwork.request({
+      providerId: 'mangadex',
+      url: 'https://api.mangadex.org/at-home/server/ch-1',
+      operation: 'pages',
+    });
+    expect(fetchImpl.mock.calls[2]?.[1]?.cache).toBe('no-store');
+
+    // `cover` byte fetch forwards operation=cover and uses default browser cache.
+    await adapter.network.fetchBytes('https://uploads.mangadex.org/covers/m1/c.jpg', {
+      providerId: 'mangadex',
+      operation: 'cover',
+    });
+    const coverCall = fetchImpl.mock.calls[3];
+    expect(new URL(String(coverCall?.[0])).searchParams.get('operation')).toBe('cover');
+    expect(coverCall?.[1]?.cache).toBe('default');
+
+    // `page` byte fetch forwards operation=page and forces no-store.
+    await adapter.network.fetchBytes('https://uploads.mangadex.org/data/hash/1.jpg', {
+      providerId: 'mangadex',
+      operation: 'page',
+    });
+    const pageCall = fetchImpl.mock.calls[4];
+    expect(new URL(String(pageCall?.[0])).searchParams.get('operation')).toBe('page');
+    expect(pageCall?.[1]?.cache).toBe('no-store');
+  });
 });

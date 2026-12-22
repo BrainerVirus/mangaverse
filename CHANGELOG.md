@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Hosted gateway now caches covers at the edge for 24h, emits browser Cache-Control headers for cacheable metadata/covers, answers CORS preflights at the edge, and raises burst/concurrency limits to prevent 429s during Discover browsing.
 - Web routes reviewed releases of ManhwaUS, Asura Scans, ApollComics and MangaGoku (1.0.1 with cover Referer) through the gateway and marks unsupported recipes as desktop only.
 
 ### Fixed
