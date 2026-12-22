@@ -7311,7 +7311,7 @@ msgstr "移除作品"
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.description"
-msgstr "其阅读进度和收藏将从此设备移除。你可以随时重新添加该作品。"
+msgstr "在关闭或重新加载应用之前，撤销此操作或重新添加该作品，即可恢复其阅读进度和收藏。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx

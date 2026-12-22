@@ -10,7 +10,10 @@ export interface ConfirmRemoveFromLibraryDialogProps {
   onConfirm: () => void;
 }
 
-/** Removing a title deletes its entry, progress and favorite, so it asks first. */
+/**
+ * Removing a title deletes its entry, progress and favorite, so it asks first. They are kept in
+ * memory (`last-removed-entry.ts`), so the copy promises them back only until the page closes.
+ */
 export function ConfirmRemoveFromLibraryDialog(props: ConfirmRemoveFromLibraryDialogProps) {
   return (
     <LocaleScope>
@@ -42,7 +45,7 @@ function LocalizedConfirmRemoveFromLibraryDialog({
       description={t({
         id: 'library.removeDialog.description',
         message:
-          'Its reading progress and favorite are removed from this device. You can add the title back at any time.',
+          'Its reading progress and favorite come back if you undo this or add the title again before you close or reload the app.',
       })}
       cancelLabel={t({ id: 'library.removeDialog.cancel', message: 'Keep in library' })}
       actionLabel={t({ id: 'library.removeDialog.confirm', message: 'Remove title' })}

@@ -7311,7 +7311,7 @@ msgstr "Remover título"
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.description"
-msgstr "Seu progresso de leitura e favoritos são removidos deste dispositivo. Você pode adicionar o título novamente a qualquer momento."
+msgstr "O progresso de leitura e o favorito voltam se você desfizer a ação ou adicionar o título novamente antes de fechar ou recarregar o aplicativo."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx

@@ -208,37 +208,41 @@ describe('MangaCard', () => {
     },
   );
 
-  it('Given a poster with an action runner, When the heart is tapped, Then it asks to save or remove and never opens the title', async () => {
-    // The heart's pop reads the reduced-motion preference, which jsdom does not implement.
-    vi.stubGlobal('matchMedia', () => ({
-      matches: true,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    const user = userEvent.setup();
-    const onClick = vi.fn<() => void>();
-    const onAction = vi.fn<(action: string) => void>();
-    const card = (saved: boolean) => (
-      <MangaCard
-        manga={createMockManga()}
-        onClick={onClick}
-        onAction={onAction}
-        libraryItem={saved}
-      />
-    );
-    const { rerender } = render(card(false));
-    const heart = screen.getByRole('button', { name: 'Save to library: Test Manga' });
-    expect(heart).toHaveAttribute('aria-pressed', 'false');
-    await user.click(heart);
-    expect(onAction).toHaveBeenLastCalledWith('add-to-library');
+  it.each(['grid', 'list', 'compact'] as const)(
+    'Given a %s card with an action runner, When the heart is tapped, Then it asks to save or remove and never opens the title',
+    async (variant) => {
+      // The heart's pop reads the reduced-motion preference, which jsdom does not implement.
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const user = userEvent.setup();
+      const onClick = vi.fn<() => void>();
+      const onAction = vi.fn<(action: string) => void>();
+      const card = (saved: boolean) => (
+        <MangaCard
+          manga={createMockManga()}
+          variant={variant}
+          onClick={onClick}
+          onAction={onAction}
+          libraryItem={saved}
+        />
+      );
+      const { rerender } = render(card(false));
+      const heart = screen.getByRole('button', { name: 'Save to library: Test Manga' });
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+      await user.click(heart);
+      expect(onAction).toHaveBeenLastCalledWith('add-to-library');
 
-    rerender(card(true));
-    expect(heart).toHaveAttribute('aria-pressed', 'true');
-    await user.click(heart);
-    expect(onAction).toHaveBeenLastCalledWith('unheart');
-    expect(onClick).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-  });
+      rerender(card(true));
+      expect(heart).toHaveAttribute('aria-pressed', 'true');
+      await user.click(heart);
+      expect(onAction).toHaveBeenLastCalledWith('unheart');
+      expect(onClick).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    },
+  );
 
   it('Given a saved title, When its heart is held, Then it asks to peek and never to remove', () => {
     vi.useFakeTimers();
@@ -269,10 +273,13 @@ describe('MangaCard', () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 
-  it('Given no action runner, Then a poster shows no heart it could not honour', () => {
-    render(<MangaCard manga={createMockManga()} />);
-    expect(screen.queryByRole('button', { name: /^Save to library/ })).toBeNull();
-  });
+  it.each(['grid', 'list', 'compact'] as const)(
+    'Given no action runner, Then a %s card shows no heart it could not honour',
+    (variant) => {
+      render(<MangaCard manga={createMockManga()} variant={variant} />);
+      expect(screen.queryByRole('button', { name: /^Save to library/ })).toBeNull();
+    },
+  );
 
   it.each(['grid', 'list', 'compact'] as const)(
     'Given the %s variant, When it is hovered or focused, Then script never moves or scales the card',

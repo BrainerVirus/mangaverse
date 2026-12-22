@@ -7311,7 +7311,7 @@ msgstr "Hapus judul"
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.description"
-msgstr "Progres baca dan favoritnya dihapus dari perangkat ini. Judul dapat ditambahkan kembali kapan saja."
+msgstr "Progres baca dan favoritnya akan kembali jika Anda mengurungkan tindakan ini atau menambahkan judul lagi sebelum menutup atau memuat ulang aplikasi."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx

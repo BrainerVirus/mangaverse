@@ -90,7 +90,8 @@ test('Given a cover, When its heart is tapped, Then it fills in the same frame, 
   const cards = await openResults(page);
   const heart = cards.first().getByRole('button', { name: 'Save to library: Poster 1' });
   await expect(heart).toHaveAttribute('aria-pressed', 'false');
-  const target = (await heart.boundingBox())!;
+  // The results settle in with a small scale, which reads as 43.99998px until it ends.
+  const target = await settledBox(heart);
   expect(target.width).toBeGreaterThanOrEqual(44);
   expect(target.height).toBeGreaterThanOrEqual(44);
   const before = await settledBox(cards.first());
@@ -105,7 +106,7 @@ test('Given a cover, When its heart is tapped, Then it fills in the same frame, 
   await expect(page).toHaveURL(/\/search/);
   const undo = page.getByRole('button', { name: 'Undo' });
   await expect(undo).toBeVisible();
-  expect((await undo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await settledBox(undo)).height).toBeGreaterThanOrEqual(44);
   await undo.tap();
   await expect(heart).toHaveAttribute('aria-pressed', 'false');
   // Past the reload that follows a write: the data agrees and the heart does not flicker back.
@@ -328,9 +329,116 @@ test('Given 200 saved titles, When the grid is scrolled, Then its height never c
       return top > 80 && bottom < window.innerHeight - 100;
     }),
   );
-  await opened.nth(visible).tap();
-  await expect(page).toHaveURL(/\/manga\//);
-  await page.goBack();
-  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
-  await expect.poll(async () => Math.abs((await scrollTop(page)) - at)).toBeLessThanOrEqual(2);
+  // A slow phone and a quick Back: the URL moves on while the library is still on screen. The
+  // library must not remount while it is left; that wrote 0 over the place to come back to.
+  const cdp = await page.context().newCDPSession(page);
+  for (const rate of [1, 8, 8, 4]) {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate });
+    await opened.nth(visible).tap();
+    await expect(page).toHaveURL(/\/manga\//);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/library/);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+    // Past the return's own frames, so a late jump to the top is caught too.
+    await page.waitForTimeout(500);
+    expect(Math.abs((await scrollTop(page)) - at)).toBeLessThanOrEqual(2);
+  }
+});
+
+/** The rows start under the shelves, past a phone's fold. */
+const showRows = (page: Page) =>
+  page.evaluate(() => document.querySelector('main')?.scrollTo(0, 100_000));
+
+for (const layout of ['list', 'compact'] as const) {
+  test(`Given ${layout} rows, Then each has a 44px heart above its menu, clear of the title; it removes with Undo and holding it peeks`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }, testInfo) => {
+    await seedLibrary(page, 3);
+    await page.goto(`/library?layout=${layout}`);
+    const rows = page.locator('[data-library-card]');
+    await expect(rows.first()).toBeAttached({ timeout: 30_000 });
+    await showRows(page);
+    const row = rows.filter({ hasText: 'Seed Title 01' });
+    const heart = row.locator('[data-library-heart]');
+    await expect(heart).toHaveAttribute('aria-pressed', 'true');
+
+    const card = await settledBox(row);
+    const target = (await heart.boundingBox())!;
+    const menu = (await row
+      .getByRole('button', { name: 'More actions for Seed Title 01' })
+      .boundingBox())!;
+    const press = await row
+      .locator('[data-roving-index]')
+      .evaluate(
+        (face) =>
+          face.getBoundingClientRect().right - parseFloat(getComputedStyle(face).paddingInlineEnd),
+      );
+    for (const box of [target, menu]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(press);
+      expect(box.y + box.height).toBeLessThanOrEqual(card.y + card.height);
+    }
+    expect(menu.y).toBeGreaterThanOrEqual(target.y + target.height);
+    await page.screenshot({ path: testInfo.outputPath(`rows-${layout}.png`) });
+
+    const hold = await finger(page, heart);
+    await hold('touchStart');
+    await page.waitForTimeout(700);
+    await hold('touchEnd');
+    const sheet = page.getByRole('dialog', { name: /Actions for Seed Title 01/ });
+    await expect(sheet).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+    await expect(heart).toHaveAttribute('aria-pressed', 'true');
+
+    await heart.tap();
+    await expect(row).toHaveCount(0);
+    await expect(page).toHaveURL(/\/library/);
+    await page.getByRole('button', { name: 'Undo' }).tap();
+    await expect(row).toHaveCount(1);
+    await expect(heart).toHaveAttribute('aria-pressed', 'true');
+  });
+}
+
+test('Given Shōjo Bloom in light mode, Then a row heart clears 3:1 on its card', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}, testInfo) => {
+  await seedLibrary(page, 3);
+  await page.goto('/theme');
+  await page.getByRole('button', { name: 'Select Shōjo Bloom theme' }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Color mode' })
+    .getByRole('radio', { name: 'Light', exact: true })
+    .click();
+  await waitForPingQuiet(page);
+  await page.goto('/library?layout=list');
+  const heart = page.locator('[data-library-card] [data-library-heart]').first();
+  await expect(heart).toBeAttached({ timeout: 30_000 });
+  await showRows(page);
+  await settledBox(heart);
+  await page.screenshot({ path: testInfo.outputPath('rows-shojo-light.png') });
+  const ratio = await heart.evaluate((element) => {
+    const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+    const luminance = (color: string) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) => {
+        const c = value / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const ink = luminance(getComputedStyle(element.querySelector('svg')!).color);
+    const paper = luminance(
+      getComputedStyle(element.closest('[data-manga-card]')!).backgroundColor,
+    );
+    return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(3);
 });

@@ -57,7 +57,7 @@ export interface MangaCardProps {
   /** Offline availability for this title; omitted or none/unavailable renders no badge. */
   offline?: OfflineSummary;
   inLibrary?: boolean;
-  /** Runs a card action; a poster also gets its library heart from it. */
+  /** Runs a card action; the library heart needs it. */
   onAction?: (action: string) => void;
   menuItems?: readonly ActionMenuEntry[];
   showOverflow?: boolean;
@@ -420,7 +420,7 @@ function OverflowMenu({
         poster
           ? // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
             'top-11 right-1.75 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal'
-          : 'top-2 right-2 pointer-coarse:opacity-100',
+          : 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100',
       )}
     >
       <ActionMenu
@@ -472,6 +472,8 @@ interface CardPressAreaProps {
   offline: OfflineSummary | undefined;
   inLibrary: boolean;
   rating?: CardRating;
+  /** A row keeps its end clear for the heart and the menu button. */
+  hasControls: boolean;
   /** Opens the card's actions; omitted when the card has none. */
   onOpenMenu: (() => void) | undefined;
   onShiftClick?: (() => void) | undefined;
@@ -505,6 +507,7 @@ function CardPressArea({
   offline,
   inLibrary,
   rating,
+  hasControls,
   onOpenMenu,
   onShiftClick,
 }: CardPressAreaProps) {
@@ -576,6 +579,7 @@ function CardPressArea({
         poster
           ? 'press-poster poster-disc relative block size-full rounded-box focus-visible:ring-offset-background'
           : 'flex min-w-0 flex-1 flex-row items-center gap-3 rounded-control focus-visible:ring-offset-card',
+        !poster && hasControls && 'pe-11',
       )}
     >
       {poster ? <span className="poster-clip absolute inset-0">{content}</span> : content}
@@ -604,6 +608,36 @@ function optionalPressAreaProps(input: {
     ...(input.progressPercent === undefined ? {} : { progressPercent: input.progressPercent }),
     ...(input.rating === undefined ? {} : { rating: input.rating }),
   };
+}
+
+/** The card's library heart; without an action runner there is none it could honour. */
+function CardHeart({
+  manga,
+  saved,
+  poster,
+  tabIndex,
+  onAction,
+  onHold,
+}: {
+  readonly manga: MangaIdentity;
+  readonly saved: boolean;
+  readonly poster: boolean;
+  readonly tabIndex: number | undefined;
+  readonly onAction: ((action: string) => void) | undefined;
+  readonly onHold: (() => void) | undefined;
+}) {
+  if (onAction === undefined) return null;
+  return (
+    <LibraryHeart
+      mangaId={manga.id}
+      title={manga.canonicalTitle}
+      saved={saved}
+      tabIndex={tabIndex}
+      onToggle={(next) => onAction(next ? CARD_ACTION.addToLibrary : CARD_ACTION.unheart)}
+      onHold={onHold}
+      placement={poster ? 'poster' : 'row'}
+    />
+  );
 }
 
 export function MangaCard(props: MangaCardProps) {
@@ -667,6 +701,7 @@ function LocalizedMangaCard({
       })}
       offline={offline}
       inLibrary={inLibrary}
+      hasControls={showOverflow || onAction !== undefined}
       onOpenMenu={openMenu}
       onShiftClick={onShiftClick}
     />
@@ -688,6 +723,17 @@ function LocalizedMangaCard({
     />
   ) : null;
 
+  const heart = (
+    <CardHeart
+      manga={manga}
+      saved={saved}
+      poster={poster}
+      tabIndex={pressButtonProps?.tabIndex}
+      onAction={onAction}
+      onHold={openMenu}
+    />
+  );
+
   if (poster) {
     return (
       <div
@@ -696,16 +742,7 @@ function LocalizedMangaCard({
         className="group relative aspect-2/3 w-full rounded-box shadow-sm transition-shadow hover:shadow-md focus-within:shadow-md"
       >
         {pressArea}
-        {onAction !== undefined ? (
-          <LibraryHeart
-            mangaId={manga.id}
-            title={manga.canonicalTitle}
-            saved={saved}
-            tabIndex={pressButtonProps?.tabIndex}
-            onToggle={(next) => onAction(next ? CARD_ACTION.addToLibrary : CARD_ACTION.unheart)}
-            onHold={openMenu}
-          />
-        ) : null}
+        {heart}
         {overflow}
       </div>
     );
@@ -723,6 +760,7 @@ function LocalizedMangaCard({
         )}
       >
         {pressArea}
+        {heart}
         {overflow}
       </div>
     </div>

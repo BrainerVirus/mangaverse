@@ -17,11 +17,14 @@ export interface LibraryHeartProps {
   readonly onToggle: (inLibrary: boolean) => void;
   /** Holding the heart, or right-clicking it, peeks like the rest of the cover; never toggles. */
   readonly onHold?: (() => void) | undefined;
+  /** On a poster it sits on a disc over the art; a row has no art behind it, so it is plain. */
+  readonly placement?: 'poster' | 'row';
 }
 
 /**
- * The heart means "in my library" everywhere (DESIGN.md §7.3). A 30px solid disc on the art
- * inside a 44px target; it is the press area's sibling, so a tap never opens the title.
+ * The heart means "in my library" everywhere (DESIGN.md §7.3). A 30px mark inside a 44px target,
+ * on a solid disc over a poster's art. It is the press area's sibling, so a tap never opens the
+ * title. On a row it wears `progress-fill`, the primary walked to a visible contrast per theme.
  */
 export function LibraryHeart({
   mangaId,
@@ -30,11 +33,13 @@ export function LibraryHeart({
   tabIndex,
   onToggle,
   onHold,
+  placement = 'poster',
 }: LibraryHeartProps) {
   const { t } = useLingui();
   const inLibrary = useLibraryMembership(mangaId, saved);
   const longPress = useMemo(() => createLongPress(), []);
   const hold = () => onHold?.();
+  const row = placement === 'row';
   return (
     <button
       type="button"
@@ -46,7 +51,10 @@ export function LibraryHeart({
         message: `Save to library: ${title}`,
       })}
       {...(tabIndex === undefined ? {} : { tabIndex })}
-      className="group/heart absolute top-0 right-0 z-30 grid size-11 touch-hold cursor-pointer place-items-center focus-visible:outline-none"
+      className={cn(
+        'group/heart absolute z-30 grid size-11 touch-hold cursor-pointer place-items-center focus-visible:outline-none',
+        row ? 'top-1 right-1' : 'top-0 right-0',
+      )}
       onPointerDown={(event) => longPress.onPointerDown(event, hold)}
       onPointerMove={longPress.onPointerMove}
       onPointerUp={longPress.onPointerEnd}
@@ -65,10 +73,14 @@ export function LibraryHeart({
       <span
         className={cn(
           'grid size-7.5 place-items-center rounded-badge group-focus-visible/heart:ring-2 group-focus-visible/heart:ring-ring group-focus-visible/heart:ring-offset-2 group-focus-visible/heart:ring-offset-background',
-          inLibrary ? 'bg-primary text-primary-foreground' : 'poster-disc',
+          row && (inLibrary ? 'text-progress-fill' : 'text-muted-foreground'),
+          !row && (inLibrary ? 'bg-primary text-primary-foreground' : 'poster-disc'),
         )}
       >
-        <Heart aria-hidden="true" className={cn('size-4', inLibrary && 'fill-current')} />
+        <Heart
+          aria-hidden="true"
+          className={cn(row ? 'size-5' : 'size-4', inLibrary && 'fill-current')}
+        />
       </span>
     </button>
   );

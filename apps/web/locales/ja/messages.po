@@ -7311,7 +7311,7 @@ msgstr "作品を削除"
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.description"
-msgstr "閲覧の進捗とお気に入りがこのデバイスから削除されます。いつでも作品を再追加できます。"
+msgstr "アプリを閉じるか再読み込みする前に、元に戻すか作品を再追加すると、閲覧の進捗とお気に入りも元に戻ります。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx

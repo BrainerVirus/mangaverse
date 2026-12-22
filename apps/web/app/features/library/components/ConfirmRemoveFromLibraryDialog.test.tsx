@@ -19,7 +19,7 @@ describe('ConfirmRemoveFromLibraryDialog', () => {
     const dialog = screen.getByRole('alertdialog', { name: 'Remove “Berserk” from your library?' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveAccessibleDescription(
-      'Its reading progress and favorite are removed from this device. You can add the title back at any time.',
+      'Its reading progress and favorite come back if you undo this or add the title again before you close or reload the app.',
     );
   });
 
