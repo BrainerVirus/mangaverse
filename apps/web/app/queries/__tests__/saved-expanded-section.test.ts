@@ -8,23 +8,26 @@ import {
   removeFakeIndexedDb,
   type FakeIndexedDb,
 } from '../../lib/__tests__/fake-indexed-db.js';
+import { setAnswerDate } from '../../lib/answer-date.js';
 import type { ProviderSectionPage } from '../provider-discover.js';
 import { savedExpandedSection } from '../saved-expanded-section.js';
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 5));
 const queryKey = discoverQueryKeys.section('mangadex', 'latest', false, 'scope');
 
-function page(offset: number): ProviderSectionPage {
+function page(offset: number, name = `Title ${offset}`): ProviderSectionPage {
   const title = {
     id: `manga-${offset}`,
-    canonicalTitle: `Title ${offset}`,
+    canonicalTitle: name,
     alternativeTitles: [],
     authors: [],
     artists: [],
     tags: [],
     providerMappings: [],
   } as unknown as MangaIdentity;
-  return { results: [title], hasMore: true, offset };
+  const results = [title];
+  setAnswerDate(results, Date.now());
+  return { results, hasMore: true, offset };
 }
 
 function open(load: (offset: number) => Promise<ProviderSectionPage>) {
@@ -76,6 +79,40 @@ it('keeps the first page’s own date when a later page loads', async () => {
   await reload.observer.fetchNextPage();
   await flush();
   expect([...fake.rows.values()]).toMatchObject([{ savedAt }]);
+  vi.restoreAllMocks();
+});
+
+it('keeps the refreshed first page’s date when a later page loads after the refresh', async () => {
+  const HOUR = 3_600_000;
+  let now = 1_780_000_000_000;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  let name = 'Before';
+  const answers: ProviderSectionPage[] = [];
+  const { observer } = open((offset) => {
+    const answer = page(offset, name);
+    answers.push(answer);
+    return Promise.resolve(answer);
+  });
+  await flush();
+  now += HOUR;
+  const refreshedAt = now;
+  name = 'After';
+  await observer.refetch();
+  await flush();
+  // Query merged the refresh into its own copy, so the array the provider call dated is gone.
+  expect(observer.getCurrentResult().data?.pages[0]).toEqual(answers[1]);
+  expect(observer.getCurrentResult().data?.pages[0]?.results).not.toBe(answers[1]?.results);
+  now += 22.5 * HOUR;
+  await observer.fetchNextPage();
+  await flush();
+  expect([...fake.rows.values()]).toMatchObject([
+    { savedAt: refreshedAt, payload: expect.stringContaining('After') as string },
+  ]);
+
+  now = refreshedAt + 24 * HOUR;
+  const reload = open(() => Promise.reject(new Error('HTTP 503')));
+  await flush();
+  expect(reload.observer.getCurrentResult().data).toBeUndefined();
   vi.restoreAllMocks();
 });
 

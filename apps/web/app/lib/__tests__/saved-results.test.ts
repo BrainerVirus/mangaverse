@@ -46,11 +46,19 @@ let now: number;
 /** A page that has just been (re)loaded: nothing in memory, only what the device kept. */
 function open(
   source: () => Promise<Titles>,
-  { key = KEY, kind = 'discover' }: { key?: QueryKey; kind?: SavedResultsKind } = {},
+  {
+    key = KEY,
+    kind = 'discover',
+    ageMs = 0,
+  }: { key?: QueryKey; kind?: SavedResultsKind; ageMs?: number } = {},
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
-  const queryFn = vi.fn<() => Promise<Titles>>(source);
+  const queryFn = vi.fn<() => Promise<Titles>>(async () => {
+    const titles = await source();
+    setAnswerDate(titles, now - ageMs);
+    return titles;
+  });
   const observer = new QueryObserver<Titles>(client, {
     queryKey: key,
     queryFn,
@@ -150,14 +158,9 @@ describe('saved results on a reload', () => {
 });
 
 describe('an answer the gateway kept', () => {
-  const dated = (titles: Titles, ageMs: number) => () => {
-    setAnswerDate(titles, now - ageMs);
-    return Promise.resolve(titles);
-  };
-
   it('Given it is as old as the limit, or of unknown age, Then it is shown but not kept', async () => {
     for (const ageMs of [SAVED_RESULTS_MAX_AGE_MS, Number.POSITIVE_INFINITY]) {
-      const page = open(dated(['One Piece'], ageMs));
+      const page = open(() => Promise.resolve(['One Piece']), { ageMs });
       await flush();
       expect(page.result().data).toEqual(['One Piece']);
       expect(fake.rows.size).toBe(0);
@@ -169,7 +172,7 @@ describe('an answer the gateway kept', () => {
     const savedAt = now;
     now += STALE_MS + 1;
     for (const ageMs of [2 * STALE_MS, Number.POSITIVE_INFINITY]) {
-      open(dated(['One Piece'], ageMs));
+      open(() => Promise.resolve(['One Piece']), { ageMs });
       await flush();
       expect(fake.rows.get(hash(KEY))).toMatchObject({ savedAt, payload: '["Berserk"]' });
     }

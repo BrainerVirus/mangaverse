@@ -266,17 +266,17 @@ export function savedResults<T>({ kind, isUsable, select, resultsOf }: SavedResu
         return saved.data;
       }
     }
-    const askedAt = Date.now();
     const data = await queryFn(context);
     if (startedIn === generation) {
       const kept = select(data);
       const results = kept === undefined ? undefined : resultsOf(kept);
-      const savedAt = (results === undefined ? undefined : answerDate(results)) ?? askedAt;
-      void (
-        kept === undefined
-          ? removeSaved(query.queryHash)
-          : writeSaved(query.queryHash, kind, kept, savedAt)
-      ).catch(() => undefined);
+      // Query may have copied the array and lost its date; the call that fetched it already saved it.
+      const savedAt = results === undefined ? undefined : answerDate(results);
+      if (kept === undefined) {
+        void removeSaved(query.queryHash).catch(() => undefined);
+      } else if (savedAt !== undefined) {
+        void writeSaved(query.queryHash, kind, kept, savedAt).catch(() => undefined);
+      }
     }
     return data;
   };
