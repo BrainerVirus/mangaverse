@@ -1495,6 +1495,30 @@
       "dependencies": ["lucide-react"]
     },
     {
+      "name": "brand-mark",
+      "title": "Brand Mark",
+      "description": "The Peek logo on its own tile, with one head per theme pet and theme-painted colours.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/brand-mark.tsx",
+          "type": "registry:component"
+        },
+        {
+          "path": "packages/design-system/src/components/brand-art.ts",
+          "type": "registry:component"
+        }
+      ],
+      "meta": {
+        "version": "8e7c1a31",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/8e7c1a31/packages/design-system/src/components/brand-mark.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      },
+      "dependencies": []
+    },
+    {
       "name": "theme-pet",
       "title": "Theme Pet",
       "description": "Theme-aware inline-SVG pet family with moods and status/empty/onboarding scenes, plus the Broken Koma and Hanko-kun Seal error-page art and the three animation concepts.",

@@ -11,6 +11,7 @@ import {
   writeThemePaintSnapshot,
 } from './paint-snapshot.js';
 import { resolveThemeAppearance } from './resolve-theme.js';
+import { TAB_ICON_KEY } from './tab-icon.js';
 
 const sakura = { appearance: 'light', background: '#fff5f7', foreground: '#3b1f2b' } as const;
 const amoled = { appearance: 'dark', background: '#000000', foreground: '#f5f5f5' } as const;
@@ -122,8 +123,8 @@ describe('public/theme-boot.js', () => {
     async (snapshot) => {
       const { root, keysRead } = await runAgainstFakes(serializeThemePaintSnapshot(snapshot));
 
-      // The canvas paint reads its own key; the font preload reads the saved theme id.
-      expect(keysRead).toEqual([THEME_PAINT_SNAPSHOT_KEY, 'themeId']);
+      // The canvas paint reads its own key, then the tab icon and the font preload read theirs.
+      expect(keysRead).toEqual([THEME_PAINT_SNAPSHOT_KEY, TAB_ICON_KEY, 'themeId']);
       expect(root.dark).toEqual([snapshot.appearance === 'dark']);
       expect(root.properties).toEqual({
         '--background': snapshot.background,

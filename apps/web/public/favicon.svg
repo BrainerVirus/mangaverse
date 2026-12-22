@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#09090b"/>
-  <path d="M18 46V18h8l6 12 6-12h8v28h-7V30l-5 10h-4l-5-10v16h-7z" fill="#f4c430"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="tile"><rect width="64" height="64" rx="13"/></clipPath><g clip-path="url(#tile)"><rect class="brand-tile" width="64" height="64" rx="13" fill="#c8261b"/><g transform="translate(0.96 0.96) scale(0.97)"><path d="M32 2C28 13 12 20 12 37a20 20 0 0 0 40 0C52 20 36 13 32 2z" fill="#121010"/><ellipse cx="23.5" cy="31" rx="5.6" ry="7" fill="#fffaf0"/><ellipse cx="40.5" cy="31" rx="5.6" ry="7" fill="#fffaf0"/><path d="M32 46.5C26 40 14 38.5 4 41.5V60.5C14 57.5 26 58.5 32 63 38 58.5 50 57.5 60 60.5V41.5C50 38.5 38 40 32 46.5z" fill="#fffaf0" stroke="#c8261b" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke"/><path d="M32 47.5V62" stroke="#121010" stroke-width="3"/></g></g></svg>
