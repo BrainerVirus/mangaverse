@@ -7,16 +7,28 @@ import {
 } from '../shell/cover-morph.js';
 import { captureFlipReflow, flipReflowChangeCount, playFlipReflow } from '../shell/flip-reflow.js';
 
-const { gsapFromTo, flipGetState, flipFrom } = vi.hoisted(() => ({
-  gsapFromTo: vi.fn<(...args: unknown[]) => { kill: () => void }>(() => ({ kill: () => {} })),
-  flipGetState: vi.fn<(...args: unknown[]) => unknown>(() => ({ fake: 'flip-state' })),
-  flipFrom: vi.fn<(...args: unknown[]) => { kill: () => void }>(() => ({ kill: () => {} })),
-}));
+const { coverPlay, followPlay, gsapFromTo, delayedCall, flipGetState, flipFrom } = vi.hoisted(
+  () => {
+    const play = vi.fn<() => void>();
+    return {
+      coverPlay: play,
+      followPlay: vi.fn<() => void>(),
+      gsapFromTo: vi.fn<(...args: unknown[]) => void>(),
+      delayedCall: vi.fn<(delay: number, callback: () => void) => void>(),
+      flipGetState: vi.fn<(...args: unknown[]) => unknown>(() => ({ fake: 'flip-state' })),
+      flipFrom: vi.fn<(...args: unknown[]) => { kill: () => void; play: () => void }>(() => ({
+        kill: () => {},
+        play,
+      })),
+    };
+  },
+);
 
 vi.mock('gsap', () => ({
   gsap: {
     registerPlugin: vi.fn<(...args: unknown[]) => void>(),
-    fromTo: gsapFromTo,
+    timeline: () => ({ fromTo: gsapFromTo, play: followPlay }),
+    delayedCall,
   },
 }));
 
@@ -94,8 +106,31 @@ describe('cover morph (m7)', () => {
     expect(gsapFromTo).toHaveBeenCalledWith(
       follow,
       { y: 8, autoAlpha: 0 },
-      expect.objectContaining({ delay: 0.12, duration: 0.22 }),
+      expect.objectContaining({ duration: 0.22 }),
+      0.12,
     );
+  });
+
+  it('holds the start pose until a tick after the commit, then plays', () => {
+    captureCoverFlip(cover('m-1', 'ok'));
+    playCoverMorph(cover('m-1', 'ok'), consumeCoverFlip('m-1')!);
+    expect(flipFrom).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ paused: true }),
+    );
+    expect(coverPlay).not.toHaveBeenCalled();
+    delayedCall.mock.calls[0]![1]();
+    expect(coverPlay).toHaveBeenCalledOnce();
+    expect(followPlay).toHaveBeenCalledOnce();
+  });
+
+  it('cancelled while held, never plays the cover but still brings in the title', () => {
+    captureCoverFlip(cover('m-1', 'ok'));
+    playCoverMorph(cover('m-1', 'ok'), consumeCoverFlip('m-1')!);
+    cancelCoverMorph();
+    delayedCall.mock.calls[0]![1]();
+    expect(coverPlay).not.toHaveBeenCalled();
+    expect(followPlay).toHaveBeenCalledOnce();
   });
 
   it('does not morph under reduced motion', () => {

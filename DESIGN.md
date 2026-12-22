@@ -701,9 +701,11 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   (`data-stuck` sentinel); the bar is transparent at rest and fades in one `GlassSurface` only while
   stuck. The chapters toolbar is one non-wrapping row of matched 36px (44px coarse) controls —
   filter `SegmentedControl size="sm"`, sort `SelectTrigger size="sm"` and a ghost icon Download
-  menu — with no repeated "Chapters" heading. The summary line shares a wrapping row with
-  the chapter language chip (outline `Button size="sm"`: language and chapter count), shown only
-  when the title has a language choice. It opens a bottom `Sheet` on a coarse pointer or below
+  menu — with no repeated "Chapters" heading. The summary shares a row as tall as the chip with the
+  chapter language chip (outline `Button size="sm"`: language and chapter count), shown only when
+  the title has a language choice; the unread count and the chip's label come before the last-read
+  title. With large text (a row under 17em) the chip gets its own line, always held at two label
+  lines, so its late arrival never moves the list. It opens a bottom `Sheet` on a coarse pointer or below
   600px and a `Popover` elsewhere; saved languages show counts, the rest sit under "Load from the
   source" and are hidden offline with a note. While a language loads the chip is `aria-busy` with a
   spinner and never shows another language's rows. The loading skeleton reuses the loaded hero grid.

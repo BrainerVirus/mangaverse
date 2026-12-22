@@ -3,7 +3,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SignInForm } from './SignInForm.js';
 
@@ -134,6 +134,32 @@ describe('SignInForm email step', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
     expect(onRequestCode).toHaveBeenCalledTimes(2);
   });
+
+  it.each(['resolves', 'rejects'] as const)(
+    'unblocks verify and resend when the request %s before the parent ever renders busy',
+    async (outcome) => {
+      const onRequestCode = vi.fn<(email: string) => Promise<void>>(() =>
+        outcome === 'resolves' ? Promise.resolve() : Promise.reject(new Error('offline')),
+      );
+      const onSubmit = vi.fn<(input: SubmitInput) => void>();
+      const props = baseProps({ variant: 'gate', onRequestCode, onSubmit });
+      const { rerender } = render(<SignInForm {...props} />);
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'reader@test' } });
+      const send = screen.getByRole('button', { name: 'Email me a code' });
+      fireEvent.click(send);
+      fireEvent.click(send);
+      expect(onRequestCode).toHaveBeenCalledTimes(1);
+
+      // `isRequesting` never turned true: the answer beat the parent's render.
+      rerender(<SignInForm {...props} codeSent />);
+      expect(await screen.findByRole('button', { name: 'Resend code' })).toBeVisible();
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Resend code' })).toBeEnabled(),
+      );
+      await userEvent.type(screen.getByRole('textbox'), '123456');
+      expect(onSubmit).toHaveBeenCalledWith({ email: 'reader@test', code: '123456' });
+    },
+  );
 
   it('renders the gate step header, invite hint and full-width primary without unrequested focus', () => {
     render(<SignInForm {...baseProps({ variant: 'gate', autoFocusEmail: false })} />);
