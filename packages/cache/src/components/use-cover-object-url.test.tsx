@@ -458,4 +458,42 @@ describe('useCoverObjectUrl', () => {
 
     expect(mocks.resolve).toHaveBeenCalledTimes(3);
   });
+
+  it('Given a full cache of mounted covers, When one of two covers sharing a fetch unmounts first, Then the other keeps a live URL', async () => {
+    mocks.resolve.mockReset();
+    let release!: (value: unknown) => void;
+    const shared = new Promise((resolve) => {
+      release = resolve;
+    });
+    mocks.resolve.mockImplementation((input: unknown) => {
+      const { mangaId } = input as { mangaId: string };
+      return mangaId === 'shared'
+        ? shared
+        : Promise.resolve({ objectUrl: `blob:${mangaId}`, fromCache: true });
+    });
+    const { adapter, revoked } = createAdapter();
+    const active = mount(
+      wrap(
+        adapter,
+        Array.from({ length: 200 }, (_, index) => <Probe key={index} mangaId={`a-${index}`} />),
+      ),
+    );
+    await active.mountInitial();
+    const first = mount(wrap(adapter, <Probe mangaId="shared" />));
+    await first.mountInitial();
+    const second = mount(wrap(adapter, <Probe mangaId="shared" />));
+    await second.mountInitial();
+    await first.unmount();
+
+    await act(async () => {
+      release({ objectUrl: 'blob:shared', fromCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await flush();
+
+    expect(sources(second)).toEqual(['blob:shared']);
+    expect(revoked).not.toContain('blob:shared');
+    await second.unmount();
+    await active.unmount();
+  });
 });
