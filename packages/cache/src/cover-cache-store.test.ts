@@ -1350,7 +1350,11 @@ describe('cover cache store image referer', () => {
       expect(extensionSqls.length).toBeGreaterThan(selectsAfterFirst);
       expect(fetchBytes).toHaveBeenCalledTimes(4);
       for (const call of fetchBytes.mock.calls) {
-        expect(call[1]).toEqual({ providerId: 'mangagoku', referer: 'https://www.mangagoku.com/' });
+        expect(call[1]).toEqual({
+          providerId: 'mangagoku',
+          referer: 'https://www.mangagoku.com/',
+          operation: 'cover',
+        });
       }
     } finally {
       resetByteFetchScheduler();
