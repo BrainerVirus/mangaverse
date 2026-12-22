@@ -958,6 +958,12 @@ msgstr "筛选章节"
 msgid "chapters.language.all"
 msgstr "所有语言"
 
+#. All languages, on the small chapter language button; a chapter count follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.allShort"
+msgstr "全部"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
@@ -1015,10 +1021,11 @@ msgstr "章节语言"
 msgid "chapters.language.unknown"
 msgstr "未知语言"
 
+#. Unknown language, on the small chapter language button.
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.lastRead"
-msgstr "上次阅读：{lastReadTitle}"
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.unknownShort"
+msgstr "未知"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1106,6 +1113,11 @@ msgstr "已读"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.description"
+msgstr "更改此列表的顺序。"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "chapters.sort.latest"
 msgstr "最新"
@@ -1131,6 +1143,12 @@ msgstr "排序章节"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "章节"
+
+#. The one menu that holds both chapter sorting and downloads when text is large.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.tools.label"
+msgstr "排序和下载"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx

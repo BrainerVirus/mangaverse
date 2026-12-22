@@ -875,7 +875,6 @@ function MangaChaptersSection({
   onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined;
 }) {
   const { data, activeMappingId } = view;
-  const lastReadChapterId = data.libraryEntry?.lastReadChapterId;
   const localChapters =
     activeMappingId === undefined
       ? view.allChapters
@@ -898,7 +897,6 @@ function MangaChaptersSection({
       {...(downloads === undefined ? {} : { downloads })}
       {...(downloadProgress === undefined ? {} : { downloadProgress })}
       {...(activeMappingId === undefined ? {} : { mappingId: activeMappingId })}
-      {...(lastReadChapterId === undefined ? {} : { lastReadChapterId })}
       isPending={isPending}
       isLoading={isLoading}
       isDownloadPending={isDownloadPending}

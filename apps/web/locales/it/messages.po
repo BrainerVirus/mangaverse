@@ -958,6 +958,12 @@ msgstr "Filtra capitoli"
 msgid "chapters.language.all"
 msgstr "Tutte le lingue"
 
+#. All languages, on the small chapter language button; a chapter count follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.allShort"
+msgstr "Tutte"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
@@ -1015,10 +1021,11 @@ msgstr "Lingua dei capitoli"
 msgid "chapters.language.unknown"
 msgstr "Lingua sconosciuta"
 
+#. Unknown language, on the small chapter language button.
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.lastRead"
-msgstr "Ultima lettura: {lastReadTitle}"
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.unknownShort"
+msgstr "Sconosciuta"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1106,6 +1113,11 @@ msgstr "Leggi"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.description"
+msgstr "Cambia l’ordine di questo elenco."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "chapters.sort.latest"
 msgstr "Ultimi"
@@ -1131,6 +1143,12 @@ msgstr "Ordina i capitoli"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Capitoli"
+
+#. The one menu that holds both chapter sorting and downloads when text is large.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.tools.label"
+msgstr "Ordina e scarica"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx

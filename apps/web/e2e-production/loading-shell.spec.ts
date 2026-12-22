@@ -662,11 +662,31 @@ test.describe('mobile navigation paint', () => {
     await waitForPingQuiet(page);
 
     await observeLayoutShift(page);
+    // What each frame showed, so a pass also proves that the chip really came after the chapters.
+    await page.addInitScript(() => {
+      const frames = { withoutChip: 0, withChip: 0 };
+      Object.assign(window, { __chipFrames: frames });
+      const sample = () => {
+        if (document.querySelector('li[data-position]') !== null) {
+          const chip = document.querySelector('[data-chapter-language]');
+          frames[chip === null ? 'withoutChip' : 'withChip'] += 1;
+        }
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
     const client = await page.context().newCDPSession(page);
     await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
     await page.reload();
     await expect(page.locator('[data-chapter-language]')).toBeVisible({ timeout: 30_000 });
     await page.waitForTimeout(600);
+    const frames = await page.evaluate(
+      () =>
+        (window as unknown as { __chipFrames: { withoutChip: number; withChip: number } })
+          .__chipFrames,
+    );
+    expect(frames.withoutChip, 'chapters painted before the chip').toBeGreaterThan(0);
+    expect(frames.withChip).toBeGreaterThan(0);
     const shifts = await readShifts(page);
     expect(sumShifts(shifts), JSON.stringify(shifts)).toBe(0);
   });

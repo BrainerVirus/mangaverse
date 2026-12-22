@@ -114,9 +114,13 @@ for (const viewport of [
         await expect(picker(page)).toHaveCount(0);
 
         const expectEnglish = async () => {
-          await expect(chip(page)).toHaveText(/Inglés\s*6$/);
+          await expect(chip(page)).toHaveAccessibleName(
+            'Idioma de los capítulos: Inglés (EN), 6 capítulos',
+          );
+          await expect(chip(page)).toHaveText(/EN6$/);
           await expect(rows(page)).toHaveCount(6);
           await expect(page.getByTestId('chapter-summary')).toHaveText('6 sin leer');
+          await expect(page.getByRole('radio', { name: 'Sin leer 6' })).toBeVisible();
         };
         await expectEnglish();
         await expect(chip(page)).toBeFocused();
@@ -153,7 +157,7 @@ for (const viewport of [
         feed.release();
         await expect(rows(page)).toHaveCount(3);
         await expect(chip(page)).toHaveAttribute('aria-busy', 'false');
-        await expect(chip(page)).toHaveText(/Francés\s*3$/);
+        await expect(chip(page)).toHaveText(/Francés \(FR\), 3 capítulosFR3$/);
 
         await page.context().setOffline(true);
         await chip(page).click();
@@ -176,79 +180,179 @@ for (const viewport of [
 
 type TextSize = 'normal' | 'doubled text' | '32px browser font';
 
-/** Text-only zoom doubles every computed font size; a 32px browser font scales the rem unit. */
+/**
+ * Text-only zoom doubles every computed font size; a 32px browser font scales the rem unit. Call it
+ * again after new controls appear: elements that already doubled are left alone.
+ */
 async function applyTextSize(page: Page, size: TextSize) {
   if (size === '32px browser font') {
     await page.addStyleTag({ content: 'html { font-size: 32px !important; }' });
   }
   if (size === 'doubled text') {
     await page.evaluate(() => {
-      const elements = [...document.querySelectorAll<HTMLElement>('body, body *')];
+      const elements = [
+        ...document.querySelectorAll<HTMLElement>(
+          'body:not([data-doubled]), body *:not([data-doubled])',
+        ),
+      ];
       const sizes = elements.map((element) => parseFloat(getComputedStyle(element).fontSize));
       elements.forEach((element, index) => {
+        element.dataset['doubled'] = '';
         element.style.setProperty('font-size', `${sizes[index]! * 2}px`, 'important');
       });
     });
   }
 }
 
-test.describe('320px chip label', () => {
+/** Where the header's parts and the list sit, from the top of the controls. */
+async function headerGeometry(page: Page) {
+  return page.locator('[data-chapter-controls]').evaluate((controls: HTMLElement) => {
+    const top = controls.getBoundingClientRect().top;
+    const place = (element: Element) => {
+      const rect = element.getBoundingClientRect();
+      return { top: rect.top - top, height: rect.height, left: rect.left, right: rect.right };
+    };
+    const tools = controls.querySelector('[data-chapter-tools]')!;
+    return {
+      tools: place(tools),
+      buttons: [...tools.querySelectorAll('button:not([data-chapter-language])')]
+        .filter((button) => button.getClientRects().length > 0)
+        .map(place),
+      filter: place(controls.querySelector('[role="radiogroup"]')!),
+      list: place(document.querySelector('ol[aria-label="Capítulos"]')!),
+    };
+  });
+}
+
+const TEXT_SIZES = ['normal', 'doubled text', '32px browser font'] as const;
+
+for (const width of [320, 360, 390]) {
+  test.describe(`${width}px tool row`, () => {
+    test.use({ viewport: { width, height: 740 }, hasTouch: true, isMobile: true });
+
+    for (const size of TEXT_SIZES) {
+      test(
+        `Given Spanish and ${size}, When two languages show, Then the chip, tools and filters are whole and nothing overlaps`,
+        { tag: '@webkit' },
+        async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+          await serveLanguages(page);
+          await openMixedTitle(page);
+          await expect(chip(page)).toHaveAccessibleName(
+            /: Inglés, Español \(EN, ES\), 10 capítulos$/,
+          );
+          await applyTextSize(page, size);
+          await chip(page).scrollIntoViewIfNeeded();
+          await page.screenshot({ path: testInfo.outputPath('row.png') });
+
+          const large = size !== 'normal';
+          const merged = page.getByRole('button', { name: 'Ordenar y descargar' });
+          await expect(merged).toBeVisible({ visible: large });
+          await expect(page.getByRole('button', { name: /^Ordenar capítulos/ })).toBeVisible({
+            visible: !large,
+          });
+          await expect(page.getByRole('button', { name: 'Descargar capítulos' })).toBeVisible({
+            visible: !large,
+          });
+
+          const code = chip(page).locator('[data-chapter-language-code]');
+          await expect(code).toHaveText('EN, ES');
+          expect(await code.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(
+            1,
+          );
+
+          const { tools, buttons, filter, list } = await headerGeometry(page);
+          const chipBox = (await chip(page).boundingBox())!;
+          expect(chipBox.height).toBeGreaterThanOrEqual(44);
+          expect(chipBox.x).toBeGreaterThanOrEqual(0);
+          expect(buttons).toHaveLength(large ? 1 : 2);
+          for (const button of buttons) {
+            expect(button.height).toBeGreaterThanOrEqual(44);
+            expect(button.right - button.left).toBeGreaterThanOrEqual(44);
+            expect(button.left).toBeGreaterThanOrEqual(chipBox.x + chipBox.width);
+            expect(button.right).toBeLessThanOrEqual(width);
+            // Centred on the row: an inline wrapper would drop it by the text's descent.
+            const offset = button.top + button.height / 2 - (tools.top + tools.height / 2);
+            expect(Math.abs(offset)).toBeLessThanOrEqual(1);
+          }
+          expect(filter.top).toBeGreaterThanOrEqual(tools.top + tools.height);
+          expect(list.top).toBeGreaterThanOrEqual(filter.top + filter.height);
+
+          // Every filter label fits its own option, and each option scrolls into full view.
+          const radios = page
+            .getByRole('radiogroup', { name: 'Filtrar capítulos' })
+            .getByRole('radio');
+          await expect(radios).toHaveCount(3);
+          let previousRight = -Infinity;
+          for (const radio of await radios.all()) {
+            const fit = await radio.evaluate((el: HTMLElement) => {
+              const range = document.createRange();
+              range.selectNodeContents(el);
+              const text = range.getBoundingClientRect();
+              const box = el.getBoundingClientRect();
+              return {
+                before: text.left - box.left,
+                after: box.right - text.right,
+                left: el.offsetLeft,
+                right: el.offsetLeft + el.offsetWidth,
+                height: box.height,
+              };
+            });
+            expect(fit.before).toBeGreaterThanOrEqual(0);
+            expect(fit.after).toBeGreaterThanOrEqual(0);
+            expect(fit.left).toBeGreaterThanOrEqual(previousRight);
+            expect(fit.height).toBeGreaterThanOrEqual(44);
+            previousRight = fit.right;
+          }
+          await radios.last().click();
+          await expect(radios.last()).toBeChecked();
+          const last = (await radios.last().boundingBox())!;
+          expect(last.x).toBeGreaterThanOrEqual(0);
+          expect(last.x + last.width).toBeLessThanOrEqual(width);
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+          ).toBeLessThanOrEqual(0);
+          await page.screenshot({ path: testInfo.outputPath('last-filter.png') });
+        },
+      );
+
+      test(
+        `Given Spanish and ${size}, When a choice arrives after the chapters, Then the chip takes the plain text's place and nothing moves`,
+        { tag: '@webkit' },
+        async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+          // One saved language: offline there is nothing to choose, online the source has more.
+          await serveLanguages(page, undefined, { es: 4 });
+          await setAppContentLanguages(page, ['Spanish']);
+          await switchToSpanish(page);
+          await waitForPingQuiet(page);
+          await page.goto(MANGA_PATH);
+          await expect(rows(page)).toHaveCount(4, { timeout: 30_000 });
+          await expect(chip(page)).toBeVisible();
+          await page.context().setOffline(true);
+          const text = page.locator('[data-chapter-language-text]');
+          await expect(text).toHaveText(/Español \(ES\), 4 capítulosES4$/);
+          await expect(chip(page)).toHaveCount(0);
+          await applyTextSize(page, size);
+          await text.scrollIntoViewIfNeeded();
+          await page.screenshot({ path: testInfo.outputPath('text.png') });
+          const before = await headerGeometry(page);
+
+          await page.context().setOffline(false);
+          await expect(chip(page)).toBeVisible();
+          await expect(text).toHaveCount(0);
+          await applyTextSize(page, size === 'doubled text' ? size : 'normal');
+          await page.screenshot({ path: testInfo.outputPath('chip.png') });
+          expect(await headerGeometry(page)).toEqual(before);
+        },
+      );
+    }
+  });
+}
+
+test.describe('320px notice', () => {
   test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
 
-  for (const size of ['normal', 'doubled text', '32px browser font'] as const) {
-    test(
-      `Given Spanish and ${size}, When two languages show, Then the chip label is whole, on screen, and its place is held without it`,
-      { tag: '@webkit' },
-      async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
-        await serveLanguages(page);
-        await openMixedTitle(page);
-        await expect(chip(page)).toHaveText(/Inglés.*10$/);
-        await applyTextSize(page, size);
-        await chip(page).scrollIntoViewIfNeeded();
-        await page.screenshot({ path: testInfo.outputPath('chip.png') });
-
-        const measured = await chip(page).evaluate((button: HTMLElement) => {
-          const label = [...button.querySelectorAll('span')].find(
-            (span) => !span.classList.contains('sr-only') && /Inglés/.test(span.textContent),
-          )!;
-          const range = document.createRange();
-          range.selectNodeContents(label);
-          const text = range.getBoundingClientRect();
-          const box = label.getBoundingClientRect();
-          const chipBox = button.getBoundingClientRect();
-          const list = document.querySelector('ol[aria-label="Capítulos"]')!;
-          const summary = document.querySelector('[data-testid="chapter-summary"]')!;
-          const count = summary.firstElementChild!;
-          const tops = () => [list, summary].map((el) => el.getBoundingClientRect().top);
-          const withChip = tops();
-          button.style.display = 'none';
-          const withoutChip = tops();
-          button.style.display = '';
-          return {
-            hiddenWidth: Math.max(text.right - box.right, label.scrollWidth - label.clientWidth),
-            hiddenHeight: label.scrollHeight - label.clientHeight,
-            chip: { left: chipBox.left, right: chipBox.right },
-            // The label stays inside the chip's own box.
-            overflow: Math.max(box.right - chipBox.right, box.bottom - chipBox.bottom),
-            countHidden: count.scrollWidth - count.clientWidth,
-            withChip,
-            withoutChip,
-          };
-        });
-        const detail = JSON.stringify(measured);
-        expect(measured.hiddenWidth, detail).toBeLessThanOrEqual(1);
-        expect(measured.hiddenHeight, detail).toBeLessThanOrEqual(1);
-        expect(measured.overflow, detail).toBeLessThanOrEqual(0);
-        expect(measured.countHidden, detail).toBeLessThanOrEqual(1);
-        expect(measured.chip.left, detail).toBeGreaterThanOrEqual(0);
-        expect(measured.chip.right, detail).toBeLessThanOrEqual(320);
-        expect(measured.withChip, detail).toEqual(measured.withoutChip);
-      },
-    );
-  }
-
   test(
-    'Given a title with nothing in the chosen language, When the notice shows, Then it is as tall with the chip as without it',
+    'Given a title with nothing in the chosen language, When the notice shows, Then the chip stays in reach on a one-line tool row',
     { tag: '@webkit' },
     async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
       // Only French exists, and the app reads Spanish and English.
@@ -261,17 +365,47 @@ test.describe('320px chip label', () => {
       await choose(page, /^Francés/);
       await expect(rows(page)).toHaveCount(3);
       await choose(page, /^Igual que en mis ajustes/);
-      const summary = page.getByTestId('chapter-summary');
-      await expect(summary).toHaveText('No hay capítulos en los idiomas seleccionados.');
-      await expect(chip(page)).toContainText('Inglés, Español');
+      await expect(page.getByTestId('chapter-no-match')).toBeVisible();
+      await expect(page.getByTestId('chapter-summary')).toHaveText(
+        'No hay capítulos en los idiomas seleccionados.',
+      );
+      await expect(chip(page)).toHaveText(/Inglés, Español \(EN, ES\)EN, ES$/);
       await page.screenshot({ path: testInfo.outputPath('notice.png') });
-      const heights = await chip(page).evaluate((button: HTMLElement) => {
-        const row = document.querySelector('[data-testid="chapter-summary"]')!.parentElement!;
-        const withChip = row.getBoundingClientRect().height;
-        button.style.display = 'none';
-        return [withChip, row.getBoundingClientRect().height];
-      });
-      expect(heights).toEqual([44, 44]);
+      const row = await page.locator('[data-chapter-tools]').boundingBox();
+      expect(row!.height).toBe(44);
+    },
+  );
+});
+
+test.describe('large text tools', () => {
+  test.use({ viewport: { width: 320, height: 740 }, hasTouch: true, isMobile: true });
+
+  test(
+    'Given doubled text, When the one tools menu opens, Then its sheet names both groups and sorting applies',
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+      await serveLanguages(page, undefined, { es: 4 });
+      await setAppContentLanguages(page, ['Spanish']);
+      await switchToSpanish(page);
+      await waitForPingQuiet(page);
+      await page.goto(MANGA_PATH);
+      await expect(rows(page)).toHaveCount(4, { timeout: 30_000 });
+      await applyTextSize(page, 'doubled text');
+      const tools = page.getByRole('button', { name: 'Ordenar y descargar' });
+      await tools.click();
+      const sheet = page.getByRole('dialog', { name: 'Ordenar y descargar' });
+      const sorting = sheet.getByRole('list', { name: 'Ordenar capítulos' });
+      await expect(sheet.getByRole('list', { name: 'Descargar capítulos' })).toBeVisible();
+      await expect(sorting.getByRole('button', { name: 'Número' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      await page.screenshot({ path: testInfo.outputPath('tools.png') });
+      await sorting.getByRole('button').nth(1).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(tools).toBeFocused();
+      await tools.click();
+      await expect(sorting.getByRole('button').nth(1)).toHaveAttribute('aria-pressed', 'true');
     },
   );
 });
