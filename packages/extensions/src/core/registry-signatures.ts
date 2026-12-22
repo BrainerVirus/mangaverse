@@ -47,7 +47,7 @@ const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/;
 const BASE64URL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const RECIPE_PERMISSIONS = ['network.http', 'storage.local'] as const;
 
-const identifierSchema = z
+export const identifierSchema = z
   .string()
   .min(1)
   .max(128)
@@ -57,13 +57,13 @@ const providerIdSchema = z
   .min(1)
   .max(128)
   .regex(PROVIDER_ID_PATTERN, { error: 'must be a provider slug' });
-const versionSchema = z
+export const versionSchema = z
   .string()
   .regex(VERSION_PATTERN, { error: 'must be a three-part numeric version' });
-const digestSchema = z
+export const digestSchema = z
   .string()
   .regex(DIGEST_PATTERN, { error: 'must be a lowercase SHA-256 hex digest' });
-const timestampSchema = z
+export const timestampSchema = z
   .string()
   .min(1)
   .max(64)
@@ -77,13 +77,13 @@ const base64UrlBytesSchema = (byteLength: number) =>
       error: `must be base64url for ${byteLength} bytes`,
     });
 const publicKeySchema = base64UrlBytesSchema(32);
-const signatureSchema = base64UrlBytesSchema(64);
+export const signatureSchema = base64UrlBytesSchema(64);
 const domainSchema = z
   .string()
   .min(1)
   .max(253)
   .refine(isProviderDomainPattern, { error: 'must be a bare hostname or *.wildcard' });
-const httpsLocatorSchema = z
+export const httpsLocatorSchema = z
   .string()
   .min(1)
   .max(2048)
@@ -479,7 +479,7 @@ function decodeBase64Url(value: string): Uint8Array | null {
   return Uint8Array.from(out);
 }
 
-function encodeBase64Url(bytes: Uint8Array): string {
+export function encodeBase64Url(bytes: Uint8Array): string {
   let out = '';
   for (let index = 0; index < bytes.length; index += 3) {
     const b0 = bytes[index] ?? 0;
@@ -614,7 +614,7 @@ export function keyRotationSigningBytes(statement: KeyRotationStatement): Uint8A
 }
 
 /** Copy bytes into a fresh ArrayBuffer so WebCrypto's BufferSource types are exact. */
-function toBufferSource(bytes: Uint8Array): ArrayBuffer {
+export function toBufferSource(bytes: Uint8Array): ArrayBuffer {
   const copy = new ArrayBuffer(bytes.byteLength);
   new Uint8Array(copy).set(bytes);
   return copy;

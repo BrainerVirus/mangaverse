@@ -204,3 +204,26 @@ export type {
 } from './registry-signatures.js';
 export type { ExtensionTrustDependencies, RegistryEntryVerification } from './prepare-install.js';
 export { verifyExtensionRegistryEntries } from './registry-import.js';
+export {
+  SOURCE_CATALOG_FORMAT_VERSION,
+  SOURCE_CATALOG_ID,
+  SOURCE_CATALOG_MAX_BYTES,
+  SOURCE_CATALOG_PUBLIC_KEYS,
+  SOURCE_CATALOG_SIGNING_DOMAIN,
+  sealSourceCatalog,
+  sourceCatalogSigningText,
+  verifySourceCatalog,
+} from './catalog/index.js';
+export type {
+  CatalogSource,
+  LocalizedText,
+  RejectedCatalogSource,
+  SourceCatalogChannel,
+  SourceCatalogFloor,
+  SourceCatalogKeys,
+  SourceCatalogPublicKey,
+  SourceCatalogVerificationOptions,
+  SourceWebRelease,
+  VerifiedCatalogSource,
+  VerifiedSourceCatalog,
+} from './catalog/index.js';
