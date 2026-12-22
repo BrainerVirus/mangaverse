@@ -66,7 +66,7 @@ for (const theme of THEMES) {
       await showReaderControls(page);
       const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
       const plates = toolbar.locator('[data-glass-tier="stage"]');
-      await expect(plates).toHaveCount(2);
+      await expect(plates).toHaveCount(width < 768 ? 1 : 2);
       for (const plate of await plates.all())
         await expect(plate).toHaveCSS('border-radius', '24px');
       if (width >= 768) {

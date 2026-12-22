@@ -81,7 +81,7 @@ export async function showReaderControls(page: Page): Promise<void> {
 
 /**
  * The reader's page counter, whichever surface renders it: the title metadata on
- * `md` up, the text beside the phone rail, or the quiet hidden-chrome count
+ * `md` up, the phone deck's count, or the quiet hidden-chrome count
  * (DESIGN.md §7.6). Exactly one exists at any width and chrome state, so a
  * locator may assert on the union.
  */
@@ -94,7 +94,7 @@ export function readerPageCounter(page: Page): Locator {
 
 /**
  * Closes the reader from visible chrome: the title pill on `md` and up, or the
- * phone row's Chapters control, which is the phone's way out (§7.6). Call
+ * phone deck's own exit (§7.6). Call
  * `showReaderControls` first.
  */
 export async function closeReader(page: Page): Promise<void> {
@@ -103,7 +103,7 @@ export async function closeReader(page: Page): Promise<void> {
     await pill.click();
     return;
   }
-  await page.getByRole('button', { name: 'Chapters' }).click();
+  await page.getByRole('button', { name: 'Close reader', exact: true }).click();
 }
 
 /**

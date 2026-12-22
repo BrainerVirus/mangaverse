@@ -60,7 +60,7 @@ for (const { width, height } of WIDTHS) {
     const plateIds =
       width >= 768
         ? ['reader-chrome-plate-top', 'reader-chrome-plate-bottom']
-        : ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions'];
+        : ['reader-chrome-plate-phone-deck'];
     const chromePlates = async () =>
       Promise.all(
         plateIds.map(async (id) => {
@@ -87,8 +87,9 @@ for (const { width, height } of WIDTHS) {
     expect(await chromePlates()).toEqual(platesHidden);
     await page.screenshot({ path: testInfo.outputPath(`chrome-visible-${width}.png`) });
 
-    // Every chrome control fits the viewport and keeps a 44px target.
-    for (const button of await toolbar.getByRole('button').all()) {
+    // Every chrome control fits the viewport and keeps a 44px target. The filmstrip's frames scroll
+    // sideways past the edge, so the strip itself is what has to fit.
+    for (const button of await toolbar.locator('button:not(fieldset button)').all()) {
       if (!(await button.isVisible())) continue;
       const box = await settledBox(button);
       expect(box.x).toBeGreaterThanOrEqual(0);

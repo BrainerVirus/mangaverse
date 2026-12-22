@@ -27,6 +27,8 @@ export interface PageObjectUrlInput {
   readonly retention: 'read' | 'normal';
   /** Display downscale cap in pixels; absent shows the stored page as is. */
   readonly maxDisplayEdge?: number | undefined;
+  /** Only shows a page already on this device: a miss stays empty and never reaches the network. */
+  readonly cachedOnly?: boolean | undefined;
   readonly onMetric?: ((metric: CachedPageImageMetric) => void) | undefined;
 }
 
@@ -93,7 +95,8 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
   readonly reportFailed: () => void;
 } {
   const context = input.context;
-  const requestKey = `${String(input.providerId)}\u0000${String(input.mangaId)}\u0000${String(input.chapterId)}\u0000${String(input.pageIndex)}\u0000${input.remoteUrl}\u0000${input.retention}\u0000${String(input.maxDisplayEdge)}`;
+  const cachedOnly = input.cachedOnly === true;
+  const requestKey = `${String(input.providerId)}\u0000${String(input.mangaId)}\u0000${String(input.chapterId)}\u0000${String(input.pageIndex)}\u0000${input.remoteUrl}\u0000${input.retention}\u0000${String(input.maxDisplayEdge)}\u0000${String(cachedOnly)}`;
   const [src, setSrc] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<PageCacheFailure | undefined>(() =>
     failedPages.get(requestKey),
@@ -155,7 +158,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     // A retry asks the network for fresh bytes, so it owns a private URL; every
     // normal mount shares the page's registered URL with the decode pool and
     // with any other holder, and releases its reference on unmount.
-    const isRetry = attempt > 0 && navigator.onLine;
+    const isRetry = !cachedOnly && attempt > 0 && navigator.onLine;
     let release: (() => void) | undefined;
 
     void (async () => {
@@ -175,7 +178,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
       };
       const outcome = isRetry
         ? await resolvePageObjectUrlOutcome({ ...pageInput, refresh: true })
-        : await acquirePageObjectUrlOutcome(pageInput);
+        : await acquirePageObjectUrlOutcome(pageInput, { cachedOnly });
 
       if (cancelled) {
         if (outcome.kind === 'resolved') {
@@ -186,6 +189,11 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
       }
 
       if (outcome.kind !== 'resolved') {
+        // Not on this device yet is no failure to remember: the page may be saved later.
+        if (cachedOnly) {
+          setSrc(undefined);
+          return;
+        }
         const nextFailure = outcome.kind === 'failed' ? outcome.failure : GENERIC_PAGE_FAILURE;
         // Transient rate-limit refusals must not be pinned in `failedPages`, so
         // scrolling away and returning can recover once the host park clears.
@@ -213,7 +221,9 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
       loadRef.current.byteSize = result.byteSize;
       setSrc(result.objectUrl);
     })().catch(() => {
-      if (!cancelled) {
+      if (cancelled) return;
+      if (cachedOnly) setSrc(undefined);
+      else {
         rememberPageFailure(requestKey, GENERIC_PAGE_FAILURE);
         setFailure(GENERIC_PAGE_FAILURE);
         setSrc(undefined);
@@ -229,6 +239,7 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
     };
   }, [
     attempt,
+    cachedOnly,
     context,
     requestKey,
     input.chapterId,

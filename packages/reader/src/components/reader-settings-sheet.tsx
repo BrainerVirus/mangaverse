@@ -195,6 +195,8 @@ export interface ReaderSettingsSheetProps {
   onClose: () => void;
   settingsButtonRef?: RefObject<HTMLButtonElement | null> | undefined;
   moreSettingsLink?: ReactNode;
+  /** The reader's own sections (view tools, a phone's chapter actions), after the settings. */
+  extraSections?: ReactNode;
   /** Opens the `?` shortcuts help; the sheet closes first (top-layer stacking). */
   onOpenShortcuts?: (() => void) | undefined;
   /** The series being read, named in the title scope's help. */
@@ -397,6 +399,7 @@ export function ReaderSettingsSheet({
   onClose,
   settingsButtonRef,
   moreSettingsLink,
+  extraSections,
   onOpenShortcuts,
   seriesTitle,
   stripMode = false,
@@ -463,6 +466,7 @@ export function ReaderSettingsSheet({
           onChangeSettings={onChangeSettings}
           onResetTitleSettings={onResetTitleSettings}
           moreSettingsLink={moreSettingsLink}
+          extraSections={extraSections}
           onOpenShortcuts={onOpenShortcuts}
           onDone={() => handleOpenChange(false)}
           seriesTitle={seriesTitle}
@@ -751,6 +755,7 @@ function QuickSettings({
   onChangeSettings,
   onResetTitleSettings,
   moreSettingsLink,
+  extraSections,
   onOpenShortcuts,
   onDone,
   seriesTitle,
@@ -764,6 +769,7 @@ function QuickSettings({
   readonly onChangeSettings: ReaderSettingsChangeHandler | undefined;
   readonly onResetTitleSettings: (() => void) | undefined;
   readonly moreSettingsLink: ReactNode;
+  readonly extraSections: ReactNode;
   readonly onOpenShortcuts: (() => void) | undefined;
   readonly onDone: () => void;
   readonly seriesTitle: string | undefined;
@@ -814,9 +820,11 @@ function QuickSettings({
             <StripGapSection value={selected.verticalGapPx} change={change} copy={copy} />
           ) : null}
           <BackgroundSection value={selected.backgroundColor} change={change} copy={copy} />
-          {onOpenShortcuts || bindings.length > 0 ? (
+          {/* Phones have no keyboard to hint at; `?` still opens the help on an attached one. */}
+          {!grabHandle && (onOpenShortcuts || bindings.length > 0) ? (
             <KeyboardSection shortcuts={bindings} onOpenShortcuts={onOpenShortcuts} copy={copy} />
           ) : null}
+          {extraSections}
           {moreSettingsLink ? (
             <div className="*:w-full *:justify-center border-t border-stage-foreground/10 pt-3.5">
               {moreSettingsLink}
