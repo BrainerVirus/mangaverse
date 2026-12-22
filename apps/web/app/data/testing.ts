@@ -38,6 +38,7 @@ export {
   removeLibraryEntry,
   resetTitleReaderSettings,
   setLibraryEntriesStatus,
+  setMangaChapterSelection,
   setLibraryEntryActiveProviderMapping,
   setLibraryEntryCategories,
   setLibraryEntryFavorite,

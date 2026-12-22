@@ -1746,6 +1746,29 @@ describe('apply full-record defaults and validation edges', () => {
       ),
     ).toEqual([['Named', JSON.stringify({ title: 'Custom' }), JSON.stringify(['old'])]]);
 
+    // The title's chapter languages arrive with the identity; a device on an older version sends
+    // no key and must not clear them, while an explicit null does.
+    const identityWith = (extra: Record<string, unknown>) =>
+      applyPulledRecord(
+        harness.db,
+        session,
+        record({
+          collection: 'manga_identities',
+          record_key: 'm-min',
+          payload: { id: 'm-min', canonicalTitle: 'Named', ...extra },
+        }),
+        NOW,
+      );
+    const storedLanguages = () =>
+      rows(harness, "SELECT chapter_selection_json FROM manga_identities WHERE id = 'm-min'");
+    const english = { kind: 'only', tags: ['en'] };
+    await identityWith({ chapterSelection: english });
+    expect(storedLanguages()).toEqual([[JSON.stringify(english)]]);
+    await identityWith({});
+    expect(storedLanguages()).toEqual([[JSON.stringify(english)]]);
+    await identityWith({ chapterSelection: null });
+    expect(storedLanguages()).toEqual([[null]]);
+
     // Category without id writes nothing; id-only uses defaults.
     expect(
       await applyPulledRecord(

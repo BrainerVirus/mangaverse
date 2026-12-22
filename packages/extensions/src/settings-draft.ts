@@ -10,7 +10,7 @@ import {
   ALL_CONTENT_LANGUAGES,
   createAppError,
   INHERIT_CONTENT_SELECTION,
-  normalizeContentLanguages,
+  normalizeDeclaredLanguages,
   onlyContentLanguages,
   resolveContentSelection,
 } from '@app/shared';
@@ -140,7 +140,7 @@ export function providerSettingsSelectionPreview(
       source: 'app',
       languages: appSelection.kind === 'only' ? appSelection.tags : undefined,
       noMatch: false,
-      available: normalizeContentLanguages(manifestLanguages),
+      available: normalizeDeclaredLanguages(manifestLanguages),
     };
   }
   return resolveContentSelection({

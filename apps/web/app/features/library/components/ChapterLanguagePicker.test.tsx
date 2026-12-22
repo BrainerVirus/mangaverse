@@ -1,0 +1,139 @@
+/**
+ * @vitest-environment jsdom
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  toChapterId,
+  toMangaId,
+  toProviderMappingId,
+  type Chapter,
+  type ContentSelection,
+} from '@app/shared';
+import type { ChapterLanguageChoice } from '../types.js';
+import { MangaChapterList } from './MangaChapterList.js';
+
+const MAPPING = toProviderMappingId('map-1');
+
+function chapter(id: string, index: number, language: string): Chapter {
+  return {
+    id: toChapterId(id),
+    mangaId: toMangaId('manga-1'),
+    providerMappingId: MAPPING,
+    title: id,
+    index,
+    language,
+    pages: [],
+  };
+}
+
+const LOCAL = [chapter('es-1', 1, 'es'), chapter('es-2', 2, 'es'), chapter('en-1', 1, 'en')];
+
+function setup(overrides: Partial<ChapterLanguageChoice> = {}, loadError?: string) {
+  const onChoose = vi.fn<(selection: ContentSelection | undefined) => void>();
+  const onOpenChapter = vi.fn<(id: string) => void>();
+  const onRetryLoad = vi.fn<() => void>();
+  render(
+    <MangaChapterList
+      chapters={LOCAL.filter((item) => item.language === 'es')}
+      localChapters={LOCAL}
+      mappingId={MAPPING}
+      onOpenChapter={onOpenChapter}
+      onRetryLoad={onRetryLoad}
+      {...(loadError === undefined ? {} : { loadError })}
+      language={{
+        selection: { kind: 'only', tags: ['es'] },
+        title: { kind: 'only', tags: ['es'] },
+        settings: { kind: 'only', tags: ['en', 'es'] },
+        options: [{ tag: 'es', count: 2 }, { tag: 'en', count: 1 }, { tag: 'fr' }],
+        offline: false,
+        loading: false,
+        onChoose,
+        ...overrides,
+      }}
+    />,
+  );
+  return { onChoose, onOpenChapter, onRetryLoad, user: userEvent.setup() };
+}
+
+const chip = () => screen.getByRole('button', { name: /^Chapter language:/ });
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe('ChapterLanguagePicker', () => {
+  it('names the language and its count, and lists saved languages apart from the rest', async () => {
+    const { user } = setup();
+    expect(chip()).toHaveTextContent('Spanish');
+    expect(chip()).toHaveTextContent('2');
+
+    await user.click(chip());
+    const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });
+    const saved = within(dialog).getByRole('list', { name: 'On this device' });
+    expect(within(saved).getByRole('button', { name: /Spanish/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(saved).getByRole('button', { name: /English/ })).toHaveTextContent('1 chapter');
+    const source = within(dialog).getByRole('list', { name: 'Load from the source' });
+    // Never fetched: its count is unknown, so none is shown.
+    expect(within(source).getByRole('button')).toHaveAccessibleName('French');
+  });
+
+  it.each([
+    [/^English/, { kind: 'only', tags: ['en'] }],
+    [/^All languages/, { kind: 'all' }],
+    [/^Same as my settings/, undefined],
+  ] as const)('chooses %s, closes and returns focus to the chip', async (name, expected) => {
+    const { user, onChoose } = setup();
+    await user.click(chip());
+    const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });
+    await user.click(within(dialog).getByRole('button', { name }));
+    expect(onChoose).toHaveBeenCalledExactlyOnceWith(expected);
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await vi.waitFor(() => expect(chip()).toHaveFocus());
+  });
+
+  it('opens a titled, described sheet on a touch device', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('coarse'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { user } = setup();
+    await user.click(chip());
+    const sheet = await screen.findByRole('dialog', { name: 'Chapter language' });
+    expect(sheet).toHaveAttribute('data-sheet-layout', 'fixed');
+    expect(sheet).toHaveAccessibleDescription(/Only for this title/);
+  });
+
+  it('says why the list is short when offline, and marks the chip busy while loading', async () => {
+    const { user } = setup({ offline: true, loading: true, options: [{ tag: 'es', count: 2 }] });
+    expect(chip()).toHaveAttribute('aria-busy', 'true');
+    await user.click(chip());
+    const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });
+    expect(dialog).toHaveTextContent("You're offline, so only saved languages are listed.");
+    expect(within(dialog).queryByRole('list', { name: 'Load from the source' })).toBeNull();
+  });
+
+  it('keeps saved chapters listed with a retry when loading more languages fails', async () => {
+    const { user, onRetryLoad } = setup({}, 'The source did not answer.');
+    expect(screen.getByRole('button', { name: 'Open es-1' })).toBeInTheDocument();
+    expect(screen.getByText('The source did not answer.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetryLoad).toHaveBeenCalledOnce();
+  });
+
+  it('reads one chapter in another language from its own menu, only where it exists', async () => {
+    const { user, onOpenChapter, onChoose } = setup();
+    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Read in English' }));
+    expect(onOpenChapter).toHaveBeenCalledWith('en-1');
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'More actions for chapter 2' })).toBeNull();
+  });
+});

@@ -13,7 +13,9 @@ import {
   toProviderId,
   toProviderMappingId,
 } from '@app/shared';
+import type { ContentSelection } from '@app/shared';
 import type * as LibraryModule from '@/features/library';
+import type { ChapterLanguageChoice } from '@/features/library';
 import type * as HelpersModule from '../../queries/manga-detail-route-helpers.js';
 import type * as ExtensionsModule from '@app/extensions';
 
@@ -63,6 +65,7 @@ const mocks = vi.hoisted(() => ({
   runProviderAction: vi.fn<(...args: never[]) => Promise<void>>(),
   runCoverAction: vi.fn<(...args: never[]) => Promise<void>>(),
   runChapterAction: vi.fn<(...args: never[]) => Promise<void>>(),
+  runChapterLanguageAction: vi.fn<(...args: any[]) => Promise<void>>(),
   notifyFailure: vi.fn<(...args: any[]) => any>(),
   failureMessage: vi.fn<(error: unknown, fallback: string) => string>(),
   addLibraryEntry: vi.fn<(...args: never[]) => Promise<void>>(),
@@ -188,6 +191,7 @@ vi.mock('../../queries/manga-detail-route-helpers.js', async (importOriginal) =>
     runProviderAction: mocks.runProviderAction,
     runCoverAction: mocks.runCoverAction,
     runChapterAction: mocks.runChapterAction,
+    runChapterLanguageAction: mocks.runChapterLanguageAction,
   };
 });
 
@@ -204,7 +208,8 @@ vi.mock('../../providers/local-db-provider.js', () => ({
   useLocalDbRetry: () => mocks.retryDb,
 }));
 
-vi.mock('@app/design-system', () => ({
+vi.mock('@app/design-system', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   notify: { failure: (args: unknown) => mocks.notifyFailure(args) },
 }));
 
@@ -352,6 +357,7 @@ beforeEach(() => {
   mocks.runProviderAction.mockResolvedValue(undefined);
   mocks.runCoverAction.mockResolvedValue(undefined);
   mocks.runChapterAction.mockResolvedValue(undefined);
+  mocks.runChapterLanguageAction.mockResolvedValue(undefined);
   mocks.failureMessage.mockImplementation((error: unknown, fallback: string) =>
     error instanceof Error ? error.message : fallback,
   );
@@ -493,7 +499,11 @@ describe('/manga/$id route', () => {
     mocks.chapterWindow = { rows: [], isLoading: true, isError: false };
     const { unmount } = renderRoute();
     await waitFor(() => expect(mocks.captured?.data).not.toBeNull());
-    expect(mocks.captured?.chapterWindow).toBeUndefined();
+    // The saved snapshot stands in until the window has rows.
+    await waitFor(() =>
+      expect(mocks.captured?.chapterWindow).toMatchObject({ chapters: [{ id: 'ch-1' }] }),
+    );
+    expect(mocks.captured?.chapterWindow).not.toHaveProperty('isLoading');
     unmount();
 
     mocks.chapterWindow = { rows: [{ id: 'ch-1' }], isLoading: true, isError: false };
@@ -523,6 +533,103 @@ describe('/manga/$id route', () => {
         filteredByLanguage: true,
       }),
     );
+  });
+
+  describe('chapter language', () => {
+    const language = () =>
+      (mocks.captured?.chapterWindow as { language?: ChapterLanguageChoice } | undefined)?.language;
+    /** The active source declares three languages; English is saved. */
+    function mixedSource(chapterSelection?: ContentSelection) {
+      mocks.providerInfo = [{ ...PROVIDER_INFO[0], languages: ['en', 'es', 'fr'] }];
+      const data = makeData();
+      mocks.detail = {
+        ...data,
+        manga: { ...data.manga, ...(chapterSelection === undefined ? {} : { chapterSelection }) },
+      };
+    }
+
+    it('Given a source with one language, Then there is no language choice', async () => {
+      renderRoute();
+      await waitFor(() => expect(mocks.captured?.chapterWindow).toBeDefined());
+      expect(language()).toBeUndefined();
+    });
+
+    it('Given saved and never-fetched languages, Then only the saved one has a count', async () => {
+      mixedSource();
+      renderRoute();
+      await waitFor(() => expect(language()).toBeDefined());
+      expect(language()).toMatchObject({ settings: { kind: 'all' }, offline: false });
+      expect(language()?.title).toBeUndefined();
+      expect(language()?.options).toEqual([{ tag: 'en', count: 1 }, { tag: 'es' }, { tag: 'fr' }]);
+      expect(mocks.hydrateProviderChaptersForMapping).not.toHaveBeenCalled();
+    });
+
+    it('Given a never-fetched language, When it is chosen, Then it is saved first, fetched next and shown as loading throughout', async () => {
+      mixedSource();
+      let saved!: () => void;
+      let fetched!: (count: number) => void;
+      mocks.runChapterLanguageAction.mockReturnValue(new Promise<void>((done) => (saved = done)));
+      mocks.hydrateProviderChaptersForMapping.mockReturnValue(
+        new Promise<number>((done) => (fetched = done)),
+      );
+      const { client } = renderRoute();
+      await waitFor(() => expect(language()).toBeDefined());
+
+      const spanish = { kind: 'only', tags: ['es'] } as const;
+      act(() => {
+        language()!.onChoose(spanish);
+      });
+      await waitFor(() => expect(language()?.selection).toEqual(spanish));
+      expect(language()?.loading).toBe(true);
+      expect(mocks.captured?.isChaptersLoading).toBe(true);
+      expect(mocks.hydrateProviderChaptersForMapping).not.toHaveBeenCalled();
+
+      const data = makeData();
+      client.setQueryData(['local-detail', 'manga-1'], {
+        ...data,
+        manga: { ...data.manga, chapterSelection: spanish },
+      });
+      await act(async () => saved());
+      await waitFor(() => expect(mocks.hydrateProviderChaptersForMapping).toHaveBeenCalledOnce());
+      expect(language()?.loading).toBe(true);
+
+      await act(async () => fetched(2));
+      await waitFor(() => expect(language()?.loading).toBe(false));
+    });
+
+    it('Given one saved language, When All is chosen, Then the source is asked for the rest', async () => {
+      mixedSource({ kind: 'only', tags: ['en'] });
+      renderRoute();
+      await waitFor(() => expect(language()?.title).toBeDefined());
+      expect(mocks.hydrateProviderChaptersForMapping).not.toHaveBeenCalled();
+      act(() => {
+        language()!.onChoose({ kind: 'all' });
+      });
+      mixedSource({ kind: 'all' });
+      cleanup();
+      // A reload with All saved reads locally: it does not ask the source on every visit.
+      renderRoute();
+      await waitFor(() => expect(language()?.title).toEqual({ kind: 'all' }));
+      expect(mocks.hydrateProviderChaptersForMapping).not.toHaveBeenCalled();
+      act(() => {
+        language()!.onChoose({ kind: 'all' });
+      });
+      await waitFor(() => expect(mocks.hydrateProviderChaptersForMapping).toHaveBeenCalledOnce());
+    });
+
+    it('Given the device is offline, Then only saved languages can be chosen and nothing is fetched', async () => {
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      mixedSource({ kind: 'only', tags: ['en'] });
+      renderRoute();
+      await waitFor(() => expect(language()).toBeDefined());
+      expect(language()).toMatchObject({ offline: true, options: [{ tag: 'en', count: 1 }] });
+      act(() => {
+        language()!.onChoose({ kind: 'all' });
+      });
+      await waitFor(() => expect(mocks.runChapterLanguageAction).toHaveBeenCalled());
+      expect(mocks.hydrateProviderChaptersForMapping).not.toHaveBeenCalled();
+      online.mockRestore();
+    });
   });
 
   it('runs all download commands and reports rejected actions', async () => {

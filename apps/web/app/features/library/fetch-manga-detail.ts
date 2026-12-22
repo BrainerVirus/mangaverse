@@ -9,7 +9,7 @@ import {
   listChapterReadStatesForManga,
   listChaptersForManga,
 } from '@/data/manga-detail-repository';
-import type { Chapter, ChapterId, MangaId } from '@app/shared';
+import { contentSelectionLanguages, type Chapter, type ChapterId, type MangaId } from '@app/shared';
 import { nextUnreadChapter } from './chapter-list.js';
 import type { MangaDetailData } from './types.js';
 
@@ -72,7 +72,12 @@ export async function fetchNextUnreadChapter(
     entry?.activeProviderMappingId ??
     manga.preferredChapterSourceId ??
     manga.defaultProviderMappingId;
+  const languages =
+    manga.chapterSelection === undefined
+      ? undefined
+      : contentSelectionLanguages(manga.chapterSelection);
   return nextUnreadChapter(chapters, readStates, {
+    languages,
     mappingId,
     lastReadChapterId: entry?.lastReadChapterId,
   });

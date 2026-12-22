@@ -10,10 +10,13 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   chapterRowToChapter,
+  chaptersForMapping,
+  chaptersInLanguages,
   findDuplicateCandidates,
   libraryQueryKeys,
   MangaDetailPage,
   useChapterWindow,
+  type ChapterLanguageChoice,
   type ChapterWindowProps,
   type ChapterWindowState,
   type DuplicateCandidatesState,
@@ -42,13 +45,15 @@ import {
 import {
   toLibraryEntryId,
   toMangaId,
+  type Chapter,
   type ChapterId,
+  type ContentSelection,
   type ContentSelectionResolution,
   type MangaId,
   type MangaProviderMapping,
   type ProviderMappingId,
 } from '@app/shared';
-import { notify } from '@app/design-system';
+import { notify, useStateReducer } from '@app/design-system';
 import {
   createAddToLibraryMutationOptions,
   createLibraryOrganizationMutationOptions,
@@ -71,7 +76,7 @@ import {
   canLoadRelated,
   categoriesChangeHandler,
   chapterHydrationQueryKey,
-  countChaptersForMapping,
+  chapterLanguageOptions,
   detailOrNull,
   detailSelectionFor,
   goBackOrLibrary,
@@ -87,6 +92,7 @@ import {
   queryErrorMessage,
   relatedQueryKey,
   runChapterAction,
+  runChapterLanguageAction,
   runCoverAction,
   runProviderAction,
   sourceLoadError,
@@ -96,6 +102,7 @@ import { readerSessionState } from '../lib/navigation-history.js';
 import { failureMessage } from '../lib/app-feedback.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
+import { useOnlineStatus } from '../lib/use-online-status.js';
 import { useLocalDb, useLocalDbRetry, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 
@@ -147,26 +154,36 @@ function chapterWindowPropsFor(
   selection: ContentSelectionResolution | undefined,
   window: ChapterWindowState,
   chaptersLoadMessage: string,
+  localChapters: readonly Chapter[],
+  language: ChapterLanguageChoice | undefined,
 ): ChapterWindowProps | undefined {
   if (selection === undefined) return undefined;
   const filteredByLanguage = selection.selection.kind === 'only';
+  const languageProps = language === undefined ? {} : { language };
   if (selection.noMatch) {
     return {
       chapters: [],
       noMatch: { available: selection.available },
       availableLanguages: selection.available,
       filteredByLanguage,
+      ...languageProps,
     };
   }
   // Keep the local detail snapshot visible until the live window has rows:
   // a transient empty override unmounts the hero Continue action and remounts
-  // it under the sticky observer.
-  if (window.isLoading && window.rows.length === 0) return undefined;
+  // it under the sticky observer. It is filtered like the window, so changing
+  // language never flashes the other ones.
+  const chapters =
+    window.isLoading && window.rows.length === 0
+      ? chaptersInLanguages(localChapters, selection.languages)
+      : window.rows.map(chapterRowToChapter);
+  const isLoading = window.isLoading && (window.rows.length > 0 || chapters.length === 0);
   return {
-    chapters: window.rows.map(chapterRowToChapter),
+    chapters,
     availableLanguages: selection.available,
     filteredByLanguage,
-    ...(window.isLoading ? { isLoading: true } : {}),
+    ...languageProps,
+    ...(isLoading ? { isLoading: true } : {}),
     ...(window.isError ? { error: chaptersLoadMessage } : {}),
   };
 }
@@ -179,10 +196,9 @@ function useDetailChapterWindow(input: {
   readonly activeProvider: ProviderUiInfo | undefined;
   readonly providerInfo: readonly ProviderUiInfo[] | undefined;
   readonly localLanguages: readonly string[];
-}): {
-  readonly chapterWindowProps: ChapterWindowProps | undefined;
-  readonly selectionScopeKey: string;
-} {
+  /** The title's own chapter languages, including one still being saved. */
+  readonly title: ContentSelection | undefined;
+}) {
   const { t } = useLingui();
   const activeProviderId =
     input.activeMapping === undefined ? undefined : String(input.activeMapping.providerId);
@@ -195,14 +211,16 @@ function useDetailChapterWindow(input: {
     queryFn: () => loadProviderSettings(input.db!, activeProviderId!),
     enabled: input.ready && input.db !== null && activeProviderId !== undefined,
   });
-  const selection = detailSelectionFor({
+  const settingsInput = {
     appSettings: appSettingsQuery.data?.settings,
     providerInfo: input.providerInfo,
     providerSettings: providerSettingsQuery.data,
     mapping: input.activeMapping,
     provider: input.activeProvider,
     localLanguages: input.localLanguages,
-  });
+  };
+  const settingsSelection = detailSelectionFor(settingsInput);
+  const selection = detailSelectionFor({ ...settingsInput, title: input.title });
   const noMatch = selection?.noMatch === true;
   const window = useChapterWindow({
     db: input.ready ? input.db : null,
@@ -213,20 +231,30 @@ function useDetailChapterWindow(input: {
     languages: selection !== undefined && !noMatch ? selection.languages : undefined,
     enabled: input.ready && selection !== undefined && !noMatch,
   });
-  const selectionScopeKey =
-    selection === undefined
+  const scopeKeyFor = (resolution: ContentSelectionResolution | undefined) =>
+    resolution === undefined
       ? 'unresolved'
       : providerQueryScopeKey({
           approvalRevision: input.activeProvider?.approvalRevision ?? 'missing',
-          resolution: selection,
+          resolution,
         });
   return {
-    chapterWindowProps: chapterWindowPropsFor(
-      selection,
-      window,
-      t({ id: 'chapters.loadFailedMessage', message: 'Could not load chapters.' }),
-    ),
-    selectionScopeKey,
+    selection,
+    settingsSelection,
+    selectionScopeKey: scopeKeyFor(selection),
+    /** Related titles follow the settings: a title's chapter language does not change them. */
+    settingsScopeKey: scopeKeyFor(settingsSelection),
+    windowPropsWith: (
+      localChapters: readonly Chapter[],
+      language: ChapterLanguageChoice | undefined,
+    ) =>
+      chapterWindowPropsFor(
+        selection,
+        window,
+        t({ id: 'chapters.loadFailedMessage', message: 'Could not load chapters.' }),
+        localChapters,
+        language,
+      ),
   };
 }
 
@@ -240,6 +268,156 @@ function MangaDetailRoute() {
 
 function LocalizedMangaDetailRoute() {
   return useMangaDetailRouteElement();
+}
+
+/** The title's saved chapter language; a pick shows at once, while it is being saved. */
+function useTitleLanguage(
+  db: ReturnType<typeof useLocalDb>,
+  mangaId: MangaId,
+  data: MangaDetailData | null | undefined,
+) {
+  const { t } = useLingui();
+  const queryClient = useQueryClient();
+  const languageMutation = useMutation({
+    meta: saveFeedback(
+      t({
+        id: 'chapters.language.saveError',
+        message: 'Could not save the chapter language.',
+      }),
+    ),
+    mutationFn: (next: ContentSelection | undefined) => runChapterLanguageAction(db, mangaId, next),
+    onMutate: () => queryClient.cancelQueries({ queryKey: libraryQueryKeys.all }),
+    onSettled: async () => {
+      // Awaited: the pick stays on screen until the saved row replaces it.
+      await queryClient.invalidateQueries({
+        queryKey: libraryQueryKeys.detail(mangaId),
+        exact: true,
+      });
+      invalidateMangaCaches(queryClient);
+    },
+  });
+  const titleSelection = languageMutation.isPending
+    ? languageMutation.variables
+    : data?.manga.chapterSelection;
+  return { titleSelection, isSaving: languageMutation.isPending, save: languageMutation.mutate };
+}
+
+/** No choice before the settings load, or when there is one language and nothing to undo. */
+function languageChoiceFor({
+  selection,
+  settings,
+  ...choice
+}: Omit<ChapterLanguageChoice, 'selection' | 'settings'> & {
+  readonly selection: ContentSelection | undefined;
+  readonly settings: ContentSelection | undefined;
+}): ChapterLanguageChoice | undefined {
+  if (selection === undefined || settings === undefined) return undefined;
+  if (choice.options.length < 2 && choice.title === undefined) return undefined;
+  return { ...choice, selection, settings };
+}
+
+/** The title's chapters in its own language: the saved choice, the visible rows and their fetch. */
+function useTitleChapters({
+  db,
+  ready,
+  mangaId,
+  data,
+  activeMapping,
+  activeProvider,
+  providerInfo,
+  isDetailRefreshing,
+}: {
+  readonly db: ReturnType<typeof useLocalDb>;
+  readonly ready: boolean;
+  readonly mangaId: MangaId;
+  readonly data: MangaDetailData | null | undefined;
+  readonly activeMapping: MangaProviderMapping | undefined;
+  readonly activeProvider: ProviderUiInfo | undefined;
+  readonly providerInfo: readonly ProviderUiInfo[] | undefined;
+  readonly isDetailRefreshing: boolean;
+}) {
+  const chapters = data?.chapters ?? [];
+  const queryClient = useQueryClient();
+  const localChapterLanguages = localChapterLanguagesFor(chapters, activeMapping?.id);
+
+  const { titleSelection, isSaving, save } = useTitleLanguage(db, mangaId, data);
+  const online = useOnlineStatus();
+  const canFetchLanguages = online && providerCapability(activeProvider, 'metadata.chapters');
+  // Saved rows cannot say whether every language was ever fetched, so picking All asks the source.
+  const [allRequestedFor, setAllRequestedFor] = useStateReducer<string | null, string | null>(
+    (_, next) => next,
+    null,
+  );
+
+  const { selection, settingsSelection, selectionScopeKey, settingsScopeKey, windowPropsWith } =
+    useDetailChapterWindow({
+      db,
+      ready,
+      mangaId,
+      activeMapping,
+      activeProvider,
+      providerInfo,
+      localLanguages: localChapterLanguages,
+      title: titleSelection,
+    });
+  const allScope = `${mangaId}:${activeMapping?.id ?? 'none'}`;
+  const savedInSelection = chaptersInLanguages(
+    chaptersForMapping(chapters, activeMapping?.id),
+    titleSelection === undefined ? undefined : selection?.languages,
+  ).length;
+  const hasSelectedChapters =
+    savedInSelection > 0 && !(titleSelection?.kind === 'all' && allRequestedFor === allScope);
+
+  const chapterHydrationQuery = useQuery({
+    queryKey: chapterHydrationQueryKey(mangaId, activeMapping, selectionScopeKey),
+    queryFn: async ({ signal }) => {
+      const written = await hydrateProviderChaptersForMapping(db!, mangaId, activeMapping!, signal);
+      // The badge, not only the detail list, changed with the hydrated rows.
+      await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
+      return written;
+    },
+    meta: { feedback: { surface: 'inline' }, providerNetwork: true },
+    enabled:
+      canHydrateChapters(activeProvider, activeMapping, ready, hasSelectedChapters) &&
+      // The source is asked with the saved choice, so the save lands first.
+      !isSaving &&
+      !isDetailRefreshing,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+
+  const loadsLanguage =
+    titleSelection !== undefined &&
+    canFetchLanguages &&
+    !hasSelectedChapters &&
+    (isSaving || isDetailRefreshing);
+  const isLanguageLoading = chapterHydrationQuery.isFetching || loadsLanguage;
+  const languageOptions = chapterLanguageOptions({
+    chapters,
+    mappingId: activeMapping?.id,
+    declared: activeProvider?.languages ?? [],
+    canFetch: canFetchLanguages,
+  });
+  const languageChoice = languageChoiceFor({
+    selection: selection?.selection,
+    settings: settingsSelection?.selection,
+    title: titleSelection,
+    options: languageOptions,
+    offline: !online,
+    loading: isLanguageLoading,
+    onChoose: (next) => {
+      setAllRequestedFor(next?.kind === 'all' && canFetchLanguages ? allScope : null);
+      save(next);
+    },
+  });
+
+  return {
+    chapterHydrationQuery,
+    chapterWindowProp: windowPropsWith(chapters, languageChoice),
+    isLanguageLoading,
+    settingsScopeKey,
+  };
 }
 
 /** Route model + element; the component above only publishes the result. */
@@ -351,20 +529,20 @@ function useMangaDetailRouteElement() {
   const activeProvider = providerInfoQuery.data?.find(
     (provider) => provider.id === activeMapping?.providerId,
   );
-  const localChapterLanguages = localChapterLanguagesFor(data?.chapters ?? [], activeMapping?.id);
-
-  const { chapterWindowProps: chapterWindowProp, selectionScopeKey } = useDetailChapterWindow({
-    db,
-    ready,
-    mangaId,
-    activeMapping,
-    activeProvider,
-    providerInfo: providerInfoQuery.data,
-    localLanguages: localChapterLanguages,
-  });
+  const { chapterHydrationQuery, chapterWindowProp, isLanguageLoading, settingsScopeKey } =
+    useTitleChapters({
+      db,
+      ready,
+      mangaId,
+      data,
+      activeMapping,
+      activeProvider,
+      providerInfo: providerInfoQuery.data,
+      isDetailRefreshing: detailRefreshQuery.isFetching,
+    });
 
   const recommendationsQuery = useQuery({
-    queryKey: relatedQueryKey(mangaId, 'recommendations', activeMapping, selectionScopeKey),
+    queryKey: relatedQueryKey(mangaId, 'recommendations', activeMapping, settingsScopeKey),
     queryFn: ({ signal }) =>
       fetchProviderRelatedTitles(db!, activeMapping!, 'recommendations', signal),
     enabled: canLoadRelated(activeProvider, activeMapping, 'recommendations', ready),
@@ -373,33 +551,12 @@ function useMangaDetailRouteElement() {
   });
 
   const relatedTitlesQuery = useQuery({
-    queryKey: relatedQueryKey(mangaId, 'related', activeMapping, selectionScopeKey),
+    queryKey: relatedQueryKey(mangaId, 'related', activeMapping, settingsScopeKey),
     queryFn: ({ signal }) =>
       fetchProviderRelatedTitles(db!, activeMapping!, 'relatedTitles', signal),
     enabled: canLoadRelated(activeProvider, activeMapping, 'relatedTitles', ready),
     retry: false,
     meta: { providerNetwork: true },
-  });
-
-  const chapterHydrationQuery = useQuery({
-    queryKey: chapterHydrationQueryKey(mangaId, activeMapping, selectionScopeKey),
-    queryFn: async ({ signal }) => {
-      const written = await hydrateProviderChaptersForMapping(db!, mangaId, activeMapping!, signal);
-      // The badge, not only the detail list, changed with the hydrated rows.
-      await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.all });
-      return written;
-    },
-    meta: { feedback: { surface: 'inline' }, providerNetwork: true },
-    enabled:
-      canHydrateChapters(
-        activeProvider,
-        activeMapping,
-        ready,
-        countChaptersForMapping(data, activeMapping) > 0,
-      ) && !detailRefreshQuery.isFetching,
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
   });
 
   const addMutation = useMutation(createAddToLibraryMutationOptions(db, queryClient, mangaId));
@@ -532,7 +689,7 @@ function useMangaDetailRouteElement() {
         providerMutation.mutateAsync({ type: 'preferred', mappingId })
       }
       isChapterActionPending={chapterMutation.isPending}
-      isChaptersLoading={chapterHydrationQuery.isFetching}
+      isChaptersLoading={isLanguageLoading}
       chapterWindow={chapterWindowProp}
       {...(chaptersError === undefined ? {} : { chaptersError })}
       onRetryChapters={() => void chapterHydrationQuery.refetch()}

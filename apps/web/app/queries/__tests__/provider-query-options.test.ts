@@ -281,9 +281,28 @@ describe('fetchProviderMangaDetail', () => {
   it('Given local data fresh enough to skip the refresh, Then no provider call happens', async () => {
     mocks.shouldRefreshMangaDetail.mockReturnValue(false);
     await expect(
-      fetchProviderMangaDetail(db, binding as never, MANGA_ID, {} as never),
+      fetchProviderMangaDetail(db, binding as never, MANGA_ID, { manga: {} } as never),
     ).resolves.toBeNull();
     expect(provider.getDetails).not.toHaveBeenCalled();
+  });
+
+  it("Given a title with its own chapter language, Then only the chapter feed uses it, not the title's name", async () => {
+    provider = makeProvider();
+    Object.assign(provider.manifest, { languages: ['en', 'fr'] });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+    const french = { kind: 'only', tags: ['fr'] };
+    await fetchProviderMangaDetail(db, binding as never, MANGA_ID, {
+      manga: { chapterSelection: french },
+    } as never);
+
+    expect(provider.getChapters).toHaveBeenCalledWith(
+      expect.objectContaining({ contentSelection: french }),
+      'remote-1',
+    );
+    expect(provider.getDetails).not.toHaveBeenCalledWith(
+      expect.objectContaining({ contentSelection: french }),
+      'remote-1',
+    );
   });
 
   it('fetches details and chapters, persists the remote detail and returns the refreshed local read', async () => {

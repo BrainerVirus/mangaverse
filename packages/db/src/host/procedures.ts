@@ -199,6 +199,11 @@ const chapterReadState = z
   })
   .loose();
 
+const contentSelection = z.union([
+  z.object({ kind: z.literal('all') }),
+  z.object({ kind: z.literal('only'), tags: z.array(text) }),
+]);
+
 const mangaIdentity = z
   .object({
     id,
@@ -472,6 +477,7 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   ]),
   setDefaultProviderMapping: z.tuple([id, id]),
   setPreferredChapterSource: z.tuple([id, id.optional()]),
+  setMangaChapterSelection: z.tuple([id, contentSelection.optional()]),
   setMangaCoverOverride: z.tuple([id, text.optional()]),
   markIdentityMerged: z.tuple([id, ids]),
   clearIdentityMergeMetadata: z.tuple([id]),

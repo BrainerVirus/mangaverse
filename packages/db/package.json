@@ -55,7 +55,8 @@
     "./migrations/0016_release_events.sql": "./migrations/0016_release_events.sql",
     "./migrations/0017_theme_appearance_pet.sql": "./migrations/0017_theme_appearance_pet.sql",
     "./migrations/0018_theme_status_style.sql": "./migrations/0018_theme_status_style.sql",
-    "./migrations/0019_chapter_page_referer.sql": "./migrations/0019_chapter_page_referer.sql"
+    "./migrations/0019_chapter_page_referer.sql": "./migrations/0019_chapter_page_referer.sql",
+    "./migrations/0020_manga_chapter_selection.sql": "./migrations/0020_manga_chapter_selection.sql"
   },
   "scripts": {
     "clean": "rm -rf dist",

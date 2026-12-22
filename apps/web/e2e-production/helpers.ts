@@ -178,6 +178,10 @@ export async function setAppContentLanguages(page: Page, names: readonly string[
   const input = page.getByRole('combobox', { name: 'Add a language' });
   await expect(input).toBeVisible();
   for (const name of names) {
+    // Picking a language that is already on (the English seed) would turn it off.
+    if (await page.getByRole('button', { name: `Remove ${name}`, exact: true }).isVisible()) {
+      continue;
+    }
     await input.click();
     await page.keyboard.type(name);
     await page

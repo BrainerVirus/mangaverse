@@ -779,6 +779,12 @@ msgstr "Marcar como leído"
 msgid "chapters.action.markUnread"
 msgstr "Marcar como no leído"
 
+#. Opens this one chapter in another language; the language name follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.action.readIn"
+msgstr "Leer en {language}"
+
 #. Accessible name of a chapter row actions menu; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
@@ -945,6 +951,61 @@ msgstr "Sin leer"
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filterLabel"
 msgstr "Filtrar capítulos"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.all"
+msgstr "Todos los idiomas"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.count"
+msgstr "{count, plural, one {# capítulo} other {# capítulos}}"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.description"
+msgstr "Solo para este título. Tu ajuste general no cambia."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.language.empty"
+msgstr "Esta fuente no tiene capítulos en este idioma. Elige otro arriba."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.fromSource"
+msgstr "Cargar desde la fuente"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.offline"
+msgstr "Estás sin conexión: solo aparecen los idiomas guardados."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.saved"
+msgstr "En este dispositivo"
+
+#. js-lingui-explicit-id
+#: app/routes/manga.$id.lazy.tsx
+msgid "chapters.language.saveError"
+msgstr "No se pudo guardar el idioma de los capítulos."
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.settings"
+msgstr "Igual que en mis ajustes"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.title"
+msgstr "Idioma de los capítulos"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/ChapterLanguagePicker.tsx
+msgid "chapters.language.unknown"
+msgstr "Idioma desconocido"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx

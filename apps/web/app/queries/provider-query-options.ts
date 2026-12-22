@@ -25,6 +25,7 @@ import type { MangaDetailData } from '@/features/library';
 import type {
   ChapterId,
   ChapterPage,
+  ContentSelection,
   MangaId,
   MangaIdentity,
   MangaProviderMapping,
@@ -102,6 +103,7 @@ async function providerContext(
   signal?: AbortSignal,
   explicitContent = false,
   searchLanguage?: string,
+  title?: ContentSelection,
 ): Promise<{ ctx: ProviderContext; provider: ProviderContract } | null> {
   // Job-start check (S15): a held or revoked provider rejects typed here
   // (resolveInstalledProvider); stored chapters never reach this seam.
@@ -118,6 +120,7 @@ async function providerContext(
     manifestLanguages: provider.manifest.languages,
     settings,
     ...(searchLanguage === undefined ? {} : { searchLanguage }),
+    title,
   });
   const ctx: ProviderContext = {
     manifest: provider.manifest,
@@ -217,8 +220,15 @@ export async function fetchProviderMangaDetail(
   const retryKey = detailRetryKey(binding.providerId, String(providerMangaId));
   const cachedDetails = recentDetailsFor(retryKey);
   const getChapters = context.provider.getChapters;
+  // The title's own language is for its chapters only: its name and synopsis follow the settings.
+  const title = local?.manga.chapterSelection;
+  const chaptersCtx =
+    title === undefined
+      ? context.ctx
+      : ((await providerContext(db, binding.providerId, signal, false, undefined, title))?.ctx ??
+        context.ctx);
   const canFetchChapters =
-    getChapters !== undefined && context.ctx.contentSelectionResolution?.noMatch !== true;
+    getChapters !== undefined && chaptersCtx.contentSelectionResolution?.noMatch !== true;
 
   const detailsPromise: Promise<ProviderDetails> =
     cachedDetails !== undefined
@@ -227,7 +237,7 @@ export async function fetchProviderMangaDetail(
         Promise.resolve(cachedDetails)
       : context.provider.getDetails(context.ctx, providerId);
   const chaptersPromise: Promise<readonly ProviderChapter[]> = canFetchChapters
-    ? getChapters.call(context.provider, context.ctx, providerId)
+    ? getChapters.call(context.provider, chaptersCtx, providerId)
     : Promise.resolve([]);
 
   const [detailsOutcome, chaptersOutcome] = await Promise.allSettled([
@@ -336,7 +346,8 @@ export async function ensureProviderChaptersForMapping(
   const binding = getProviderBinding(String(mapping.providerId));
   if (binding === null) return 0;
 
-  const context = await providerContext(db, binding.providerId, signal);
+  const title = (await getMangaIdentity(db, mangaId))?.chapterSelection;
+  const context = await providerContext(db, binding.providerId, signal, false, undefined, title);
   if (context === null || context.provider.getChapters === undefined) return 0;
   if (!hasProviderCapability(context.provider.manifest, 'metadata.chapters')) return 0;
   if (context.ctx.contentSelectionResolution?.noMatch === true) return 0;

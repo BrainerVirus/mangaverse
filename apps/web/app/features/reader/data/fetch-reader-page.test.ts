@@ -7,6 +7,7 @@ import {
   createMangaIdentityWithInitialMapping,
   createSqlJsHarness,
   resetTitleReaderSettings,
+  setMangaChapterSelection,
   upsertChapterWithPages,
   upsertInstalledExtension,
   upsertReaderSettings,
@@ -258,5 +259,13 @@ describe('fetchReaderPage', () => {
     const spanishOnly = await fetchReaderPage(db, toChapterId('ch-es-3'));
     expect(spanishOnly?.nextChapterId).toBeUndefined();
     expect(spanishOnly?.previousChapterId).toBe(toChapterId('ch-es-1'));
+
+    // The title's own language beats the app's, from a chapter in either language.
+    await setMangaChapterSelection(db, mangaId, { kind: 'only', tags: ['en'] });
+    const fromSpanish = await fetchReaderPage(db, toChapterId('ch-es-1'));
+    expect(fromSpanish?.nextChapterId).toBe(toChapterId('ch-en-2'));
+    const fromEnglish = await fetchReaderPage(db, toChapterId('ch-en-2'));
+    expect(fromEnglish?.nextChapterId).toBe(toChapterId('ch-en-4'));
+    expect(fromEnglish?.previousChapterId).toBeUndefined();
   });
 });

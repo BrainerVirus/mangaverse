@@ -366,6 +366,10 @@ export const setLibraryEntryFavorite = route(
   'setLibraryEntryFavorite',
   procedures.setLibraryEntryFavorite,
 );
+export const setMangaChapterSelection = route(
+  'setMangaChapterSelection',
+  procedures.setMangaChapterSelection,
+);
 export const setMangaCoverOverride = route(
   'setMangaCoverOverride',
   procedures.setMangaCoverOverride,
@@ -600,6 +604,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'setLibraryEntryActiveProviderMapping',
   'setLibraryEntryCategories',
   'setLibraryEntryFavorite',
+  'setMangaChapterSelection',
   'setMangaCoverOverride',
   'setPreferredChapterSource',
   'signOutSync',

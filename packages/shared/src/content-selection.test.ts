@@ -104,6 +104,53 @@ describe('content selection', () => {
 });
 
 describe('content selection resolution', () => {
+  it("Given a title's own languages, Then they beat the source and app choices but not a search filter", () => {
+    const input = {
+      app: { kind: 'only', tags: ['es'] },
+      override: { kind: 'only', tags: ['fr'] },
+      title: { kind: 'only', tags: ['en'] },
+      declaredLanguages: ['en', 'es', 'fr', 'ja'],
+    } as const;
+    expect(resolveContentSelection(input)).toMatchObject({ source: 'title', languages: ['en'] });
+    expect(resolveContentSelection({ ...input, title: { kind: 'all' } })).toMatchObject({
+      source: 'title',
+      languages: undefined,
+    });
+    expect(resolveContentSelection({ ...input, searchLanguage: 'ja' })).toMatchObject({
+      source: 'search',
+      languages: ['ja'],
+    });
+  });
+
+  it('Given a source that declares more languages than a selection may hold, Then its last ones still resolve', () => {
+    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const many = Array.from(
+      { length: 38 },
+      (_, index) => `q${letters[index % 26]}${index < 26 ? '' : 'x'}`,
+    );
+    const resolved = resolveContentSelection({
+      app: { kind: 'all' },
+      title: { kind: 'only', tags: ['te'] },
+      declaredLanguages: [...many, 'te'],
+    });
+    expect(resolved).toMatchObject({ languages: ['te'], noMatch: false });
+    expect(resolved.available).toHaveLength(39);
+  });
+
+  it('Given a full selection, Then added variants never push out a chosen language or pass the filter limit', () => {
+    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const rest = Array.from(
+      { length: 30 },
+      (_, index) => `q${letters[index % 26]}${index < 26 ? '' : 'x'}`,
+    );
+    const tags = ['zh', ...rest];
+    const { languages } = resolveContentSelection({
+      app: { kind: 'only', tags },
+      declaredLanguages: ['zh', 'zh-HK', 'zh-TW', ...rest],
+    });
+    expect(languages).toEqual(['zh', 'zh-HK', ...rest]);
+  });
+
   const app = { kind: 'only', tags: ['en', 'ja'] } as const;
 
   it('uses the app choice when the provider inherits or has no override', () => {

@@ -639,7 +639,7 @@ export function ProviderSettingsForm({
       ? renderContentNoMatch({
           label: manifest.name,
           available: selectionPreview.available,
-          source: selectionPreview.source === 'search' ? 'app' : selectionPreview.source,
+          source: selectionPreview.source === 'provider' ? 'provider' : 'app',
           onUseAvailable: () =>
             update({
               contentSelection: 'only',

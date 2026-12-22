@@ -27,10 +27,10 @@ function seedRichSource(raw: SqlJsHarness['raw']): void {
     INSERT INTO manga_identities
       (id, canonical_title, status, content_rating, language, description, cover_image_url,
        merged, merged_from_ids_json, user_overrides_json, default_provider_mapping_id,
-       preferred_chapter_source_id, created_at, updated_at)
+       preferred_chapter_source_id, chapter_selection_json, created_at, updated_at)
     VALUES
       ('m-rich', 'Rich Title', 'ongoing', 'safe', 'ja', 'Rich description', 'https://covers/rich.jpg',
-       1, '["m-old"]', '{"title":"Custom"}', 'map-rich', 'map-rich',
+       1, '["m-old"]', '{"title":"Custom"}', 'map-rich', 'map-rich', '{"kind":"only","tags":["en"]}',
        '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z');
     INSERT INTO manga_provider_mappings
       (id, manga_id, provider_id, provider_manga_id, provider_title, provider_url, last_synced_at)
@@ -111,6 +111,29 @@ function toLegacyDocument(doc: BackupDocumentV5, version: 1 | 2 | 3 | 4): Record
 }
 
 describe('backup restore apply optional fields', () => {
+  it('Given a backup with a malformed title language, When validated, Then it is refused; without one it restores', async () => {
+    const source = await createSqlJsHarness();
+    seedRichSource(source.raw);
+    const doc = await exportBackupDocumentV1(source.db, METADATA);
+    const edited = (chapterSelection: unknown) => {
+      const copy = structuredClone(doc) as unknown as {
+        mangaIdentities: { chapterSelection?: unknown }[];
+      };
+      if (chapterSelection === undefined) delete copy.mangaIdentities[0]!.chapterSelection;
+      else copy.mangaIdentities[0]!.chapterSelection = chapterSelection;
+      return copy;
+    };
+    expect(validateBackupDocument(edited({ kind: 'only', tags: [] })).ok).toBe(false);
+    expect(validateBackupDocument(edited({ kind: 'only', tags: ['not a tag'] })).ok).toBe(false);
+
+    const target = await createSqlJsHarness();
+    const restored = await applyBackupRestore(target.db, edited(undefined));
+    expect(restored.ok).toBe(true);
+    expect(
+      target.raw.exec('SELECT chapter_selection_json FROM manga_identities')[0]?.values,
+    ).toEqual([[null]]);
+  });
+
   it('round-trips every optional identity, library, category, chapter and progress field', async () => {
     const source = await createSqlJsHarness();
     seedRichSource(source.raw);
@@ -132,6 +155,7 @@ describe('backup restore apply optional fields', () => {
       description: 'Rich description',
       coverImageUrl: 'https://covers/rich.jpg',
       preferredChapterSourceId: 'map-rich',
+      chapterSelection: { kind: 'only', tags: ['en'] },
       userOverrides: { title: 'Custom' },
       mergedFromIds: ['m-old'],
       createdAt: '2026-01-01T00:00:00.000Z',

@@ -1,3 +1,5 @@
+import type { ContentSelection } from './content-selection.js';
+
 /** Branded string IDs for manga domain. */
 
 declare const mangaIdBrand: unique symbol;
@@ -92,6 +94,8 @@ export interface MangaIdentity {
   readonly defaultProviderMappingId: ProviderMappingId;
   /** Preferred provider mapping for reading chapters. */
   readonly preferredChapterSourceId?: ProviderMappingId;
+  /** The title's own chapter languages; absent follows the source and app settings. */
+  readonly chapterSelection?: ContentSelection;
   readonly description?: string;
   readonly coverImageUrl?: string;
   /** True when this identity was merged from multiple provider results. */
