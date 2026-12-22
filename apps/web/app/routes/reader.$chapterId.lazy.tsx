@@ -284,12 +284,10 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         if (isOnline) {
           await ensureProviderChapterPages(db, nextChapterId);
         }
-        const nextData = await queryClient.fetchQuery({
-          queryKey: readerQueryKeys.chapter(nextChapterId),
-          queryFn: async () => (await ports.pageSource(nextChapterId)) ?? null,
-          staleTime: 60_000,
-        });
-        if (nextData === null || coverCache === null || nextData.settings.dataSaver) return;
+        // Read past the query cache: an entry under the reader's key would outlive
+        // its `gcTime: 0` and reopen the chapter at a stale page.
+        const nextData = await ports.pageSource(nextChapterId);
+        if (nextData === undefined || coverCache === null || nextData.settings.dataSaver) return;
         const firstPages = nextData.chapter.pages.slice(0, 3).map((page) => ({
           pageIndex: page.index,
           remoteUrl: page.image.url,
@@ -314,7 +312,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
         // its full load and error UI if this fails.
       });
     },
-    [coverCache, db, isOnline, ports, queryClient],
+    [coverCache, db, isOnline, ports],
   );
   // The first decode's Auto-to-strip decision survives chapter refetches: the
   // dimension write may not have landed, and stored ordinary pages must not

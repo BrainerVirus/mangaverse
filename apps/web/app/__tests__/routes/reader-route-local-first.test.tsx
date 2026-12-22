@@ -245,4 +245,48 @@ describe('/reader/$chapterId local-first hydration', () => {
     act(() => root.unmount());
     container.remove();
   });
+
+  it('Given a warmed next chapter, When it is reopened after reading on, Then no stale page is cached', async () => {
+    const next = 'dev-md-ch-next';
+    let savedPage = 0;
+    fetchReaderPage.mockImplementation(async (_db, id) => ({
+      ...readerData(20, String(id)),
+      initialPageIndex: id === next ? savedPage : 0,
+    }));
+    const current = await renderRoute();
+    const { client } = current;
+    await waitForReader(() => screenProps.data !== undefined);
+    await act(async () => {
+      (screenProps.onWarmNextChapter as (id: string) => void)(next);
+    });
+    await settle();
+    expect(fetchReaderPage).toHaveBeenCalledWith(expect.anything(), next);
+    expect(client.getQueryCache().find({ queryKey: ['reader', 'chapter', next] })).toBeUndefined();
+    act(() => current.root.unmount());
+
+    vi.spyOn(Route, 'useParams' as never).mockReturnValue({ chapterId: next } as never);
+    const open = async () => {
+      screenProps = {};
+      const root = createRoot(current.container);
+      await act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <Route.options.component />
+          </QueryClientProvider>,
+        );
+      });
+      await waitForReader(() => screenProps.data !== undefined);
+      return root;
+    };
+    const first = await open();
+    savedPage = 10;
+    act(() => first.unmount());
+    await settle();
+    expect(client.getQueryData(['reader', 'chapter', next])).toBeUndefined();
+
+    const second = await open();
+    expect((screenProps.data as { initialPageIndex: number }).initialPageIndex).toBe(10);
+    act(() => second.unmount());
+    current.container.remove();
+  });
 });
