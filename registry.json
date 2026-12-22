@@ -1510,8 +1510,8 @@
         }
       ],
       "meta": {
-        "version": "8e7c1a31",
-        "source": "https://github.com/BrainerVirus/mangaverse/blob/8e7c1a31/packages/design-system/src/components/brand-mark.tsx",
+        "version": "a384be33",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/a384be33/packages/design-system/src/components/brand-mark.tsx",
         "license": "MIT",
         "licensePath": "License.md",
         "provenance": "local"
