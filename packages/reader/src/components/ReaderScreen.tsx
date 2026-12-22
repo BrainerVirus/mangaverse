@@ -13,7 +13,7 @@ import { TriangleAlert } from 'lucide-react';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { READER_STAGE_FILLED_BUTTON_CLASS } from '../ui/stage-button.js';
 import { useReducedMotion } from '@app/design-system/motion';
-import { defaultKeyboardShortcuts, type ReaderSettings } from '@app/shared';
+import { defaultKeyboardShortcuts, type ChapterId, type ReaderSettings } from '@app/shared';
 import { useCoverCacheContext } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
 import {
@@ -376,6 +376,8 @@ export interface ReaderScreenProps {
   onMarkPreviousRead?: (() => void | Promise<void>) | undefined;
   /** A page's natural size once its image decodes, from the paged layer or the strip. */
   onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
+  /** Called once near the end of a chapter (~75%) so the host can warm N+1. */
+  onWarmNextChapter?: ((nextChapterId: ChapterId) => void) | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   labels?: Partial<ReaderScreenLabels> | undefined;
 }
@@ -509,6 +511,7 @@ function ReaderReadyView({
   onMarkRead,
   onMarkPreviousRead,
   onPageMeasured,
+  onWarmNextChapter,
   labels: copy,
 }: ReaderReadyProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -558,6 +561,7 @@ function ReaderReadyView({
     readerState.activePageIndex,
     diagnostics.recordPrefetch,
     decodeAhead.warm,
+    onWarmNextChapter,
   );
   useScreenWakeLock(data.settings.keepScreenOn);
   const { toggleFullscreen } = useReaderFullscreen({

@@ -11,6 +11,7 @@ import {
   replaceChapterPageLocators,
   updateChapterPageDimensions,
   upsertChapterMetadata,
+  upsertChaptersBatch,
   upsertChapterWithPages,
 } from './chapters.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
@@ -1005,6 +1006,147 @@ describe('chapter page locator persistence', () => {
     expect(badExpiry.ok).toBe(false);
     const missingChapter = await replaceChapterPageLocators(db, toChapterId('missing'), []);
     expect(missingChapter.ok).toBe(false);
+    raw.close();
+  });
+});
+
+describe('upsertChaptersBatch', () => {
+  it('persists a batch of chapters in one SQLite transaction and skips chapter_pages deletes when pages are empty', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Batch fixture',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-batch'),
+      providerMangaId: 'batch-1',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+
+    // Seed chapter 1 with an existing hydrated page so we can verify hydration preserves it.
+    const existingChapterId = toChapterId('ch-batch-1');
+    const seeded = await upsertChapterWithPages(db, {
+      chapterId: existingChapterId,
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-batch',
+      providerChapterId: 'rel-1',
+      releaseId: 'rel-1',
+      title: 'Chapter 1',
+      index: 1,
+      pages: [
+        {
+          id: toChapterPageId('ch-batch-1-p0'),
+          index: 0,
+          image: { url: 'https://cdn.example/1-0.jpg' },
+        },
+      ],
+    });
+    expect(seeded.ok).toBe(true);
+
+    const statements: string[] = [];
+    const canSpyRaw = typeof raw.prepare === 'function' && typeof raw.run === 'function';
+    if (canSpyRaw) {
+      const runOrig = raw.run.bind(raw);
+      const prepareOrig = raw.prepare.bind(raw);
+      raw.run = ((sql: string, params?: unknown) => {
+        statements.push(sql);
+        return runOrig(sql, params as never);
+      }) as typeof raw.run;
+      raw.prepare = ((sql: string) => {
+        statements.push(sql);
+        return prepareOrig(sql);
+      }) as typeof raw.prepare;
+    }
+
+    const batch = Array.from({ length: 25 }, (_, i) => ({
+      chapterId: toChapterId(`ch-batch-${i + 1}`),
+      mangaId,
+      providerMappingId: mappingId,
+      providerId: 'prov-batch',
+      providerChapterId: `rel-${i + 1}`,
+      releaseId: `rel-${i + 1}`,
+      title: `Chapter ${i + 1} Refreshed`,
+      index: i + 1,
+      pages: [],
+    }));
+    const written = await upsertChaptersBatch(db, batch);
+    expect(written.ok).toBe(true);
+    if (!written.ok) return;
+    expect(written.value).toHaveLength(25);
+
+    const begins = statements.filter((sql) => /^\s*begin\b/i.test(sql));
+    const pageDeletes = statements.filter((sql) => /delete\s+from\s+"?chapter_pages"?/i.test(sql));
+    expect(canSpyRaw ? begins : [null]).toHaveLength(1);
+    expect(canSpyRaw ? pageDeletes : []).toHaveLength(0);
+
+    // Chapter 1 kept its hydrated page while updating its title.
+    const chapter1 = await getChapter(db, existingChapterId);
+    expect(chapter1?.title).toBe('Chapter 1 Refreshed');
+    expect(chapter1?.pages).toHaveLength(1);
+    expect(chapter1?.pages[0]?.image.url).toBe('https://cdn.example/1-0.jpg');
+    expect(await listChapterWindow(db, { mangaId, limit: 50 })).toHaveLength(25);
+    raw.close();
+  });
+
+  it('replaces chapter pages when non-empty pages are included and rolls back atomically on error', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    const created = await createMangaIdentityWithInitialMapping(db, {
+      canonicalTitle: 'Batch rollback fixture',
+      status: 'ongoing',
+      contentRating: 'safe',
+      providerId: toProviderId('prov-batch'),
+      providerMangaId: 'batch-2',
+    });
+    if (!created.ok) throw new Error(created.error.message);
+    const { mangaId, mappingId } = created.value;
+
+    const withPages = await upsertChaptersBatch(db, [
+      {
+        chapterId: toChapterId('ch-pages-1'),
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-batch',
+        providerChapterId: 'rel-p1',
+        releaseId: 'rel-p1',
+        title: 'Chapter 1',
+        index: 1,
+        pages: [
+          {
+            id: toChapterPageId('p-0'),
+            index: 0,
+            image: { url: 'https://cdn.example/p0.jpg' },
+          },
+        ],
+      },
+    ]);
+    expect(withPages.ok).toBe(true);
+    expect((await getChapter(db, toChapterId('ch-pages-1')))?.pages).toHaveLength(1);
+
+    // Second item targets a non-existent mapping: entire batch must roll back.
+    const failed = await upsertChaptersBatch(db, [
+      {
+        chapterId: toChapterId('ch-should-rollback'),
+        mangaId,
+        providerMappingId: mappingId,
+        providerId: 'prov-batch',
+        providerChapterId: 'rel-rb',
+        releaseId: 'rel-rb',
+        title: 'Should Roll Back',
+        index: 2,
+      },
+      {
+        chapterId: toChapterId('ch-bad-mapping'),
+        mangaId,
+        providerMappingId: 'missing-mapping' as typeof mappingId,
+        providerId: 'prov-batch',
+        title: 'Bad Mapping',
+        index: 3,
+      },
+    ]);
+    expect(failed.ok).toBe(false);
+    expect(failed.ok ? undefined : failed.error.code).toBe('db.chapters.mapping_missing');
+    expect(await getChapter(db, toChapterId('ch-should-rollback'))).toBeUndefined();
     raw.close();
   });
 });

@@ -3,7 +3,6 @@ import {
   getCacheEntryByKey,
   listInstalledExtensions,
   summarizeCacheStorage,
-  touchCacheEntry,
   upsertCacheEntry,
 } from '@app/db';
 import type { PlatformAdapter } from '@app/platform';
@@ -17,6 +16,7 @@ import {
 } from './constants.js';
 import { withBlobWrite } from './blob-writes.js';
 import { scheduleByteFetch } from './byte-fetch-scheduler.js';
+import { touchCacheEntryThrottled } from './touch-throttle.js';
 import {
   gateCachedImageBytes,
   gateCachedImageMetadata,
@@ -74,13 +74,41 @@ function coverImageReferer(manifest: ProviderManifest | undefined): string | und
   return `${source.origin}/`;
 }
 
+const REFERER_CACHE_TTL_MS = 60_000;
+
+interface ProviderRefererSnapshot {
+  readonly expiresAt: number;
+  readonly promise: Promise<ReadonlyMap<string, string | undefined>>;
+}
+
+const providerRefererCache = new WeakMap<AppDrizzleDb, ProviderRefererSnapshot>();
+
 async function resolveProviderImageReferer(
   db: AppDrizzleDb,
   providerId: string,
 ): Promise<string | undefined> {
-  const installed = await listInstalledExtensions(db);
-  const entry = installed.find((row) => String(row.id) === providerId);
-  return coverImageReferer(entry?.manifest);
+  const now = Date.now();
+  let snapshot = providerRefererCache.get(db);
+  if (snapshot === undefined || now >= snapshot.expiresAt) {
+    const promise = listInstalledExtensions(db)
+      .then((installed) => {
+        const map = new Map<string, string | undefined>();
+        for (const row of installed) {
+          map.set(String(row.id), coverImageReferer(row.manifest));
+        }
+        return map as ReadonlyMap<string, string | undefined>;
+      })
+      .catch((error: unknown) => {
+        if (providerRefererCache.get(db)?.promise === promise) {
+          providerRefererCache.delete(db);
+        }
+        throw error;
+      });
+    snapshot = { expiresAt: now + REFERER_CACHE_TTL_MS, promise };
+    providerRefererCache.set(db, snapshot);
+  }
+  const map = await snapshot.promise;
+  return map.get(providerId);
 }
 
 type StoredCoverUrl =
@@ -146,7 +174,7 @@ export async function getCachedCoverObjectUrlOutcome(
   }
   if (storedUrl.kind === 'missing') return { kind: 'miss' };
   if (storedUrl.kind === 'resolved') {
-    await touchCacheEntry(input.db, entry.id);
+    await touchCacheEntryThrottled(input.db, entry.id);
     return { kind: 'resolved', result: { objectUrl: storedUrl.url, fromCache: true } };
   }
 
@@ -176,7 +204,7 @@ export async function getCachedCoverObjectUrlOutcome(
     };
   }
 
-  await touchCacheEntry(input.db, entry.id);
+  await touchCacheEntryThrottled(input.db, entry.id);
   return { kind: 'resolved', result: { objectUrl, fromCache: true } };
 }
 

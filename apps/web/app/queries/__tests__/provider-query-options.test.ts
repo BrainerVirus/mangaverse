@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   getLibraryEntryForManga: vi.fn<(...args: never[]) => Promise<unknown>>(),
   getMangaIdentity: vi.fn<(...args: never[]) => Promise<unknown>>(),
   refreshLibraryUnreadCount: vi.fn<(...args: never[]) => Promise<unknown>>(),
-  upsertChapterWithPages: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  upsertChaptersBatch: vi.fn<(...args: never[]) => Promise<unknown>>(),
 }));
 
 vi.mock('../../lib/provider-registry.js', () => ({
@@ -53,7 +53,7 @@ vi.mock('@app/db/browser', () => ({
   getLibraryEntryForManga: mocks.getLibraryEntryForManga,
   getMangaIdentity: mocks.getMangaIdentity,
   refreshLibraryUnreadCount: mocks.refreshLibraryUnreadCount,
-  upsertChapterWithPages: mocks.upsertChapterWithPages,
+  upsertChaptersBatch: mocks.upsertChaptersBatch,
 }));
 
 vi.mock('@/features/library', () => ({
@@ -165,7 +165,7 @@ beforeEach(() => {
   mocks.getLibraryEntryForManga.mockReset().mockResolvedValue(undefined);
   mocks.getMangaIdentity.mockReset().mockResolvedValue(undefined);
   mocks.refreshLibraryUnreadCount.mockReset().mockResolvedValue(undefined);
-  mocks.upsertChapterWithPages.mockReset().mockResolvedValue(ok(undefined));
+  mocks.upsertChaptersBatch.mockReset().mockResolvedValue(ok([]));
 });
 
 describe('fetchProviderSearchIdentities', () => {
@@ -367,6 +367,42 @@ describe('fetchProviderMangaDetail', () => {
     expect(provider.getDetails).toHaveBeenCalledTimes(1);
     expect(mocks.persistMangaDetailToDb).not.toHaveBeenCalled();
   });
+  it('runs getDetails and getChapters in parallel before either settles', async () => {
+    let releaseDetails!: (value: unknown) => void;
+    let releaseChapters!: (value: unknown) => void;
+    let detailsStarted = false;
+    let chaptersStarted = false;
+
+    provider = makeProvider({
+      getDetails: vi.fn<() => Promise<unknown>>(
+        () =>
+          new Promise((resolve) => {
+            detailsStarted = true;
+            releaseDetails = resolve;
+          }),
+      ),
+      getChapters: vi.fn<() => Promise<unknown>>(
+        () =>
+          new Promise((resolve) => {
+            chaptersStarted = true;
+            releaseChapters = resolve;
+          }),
+      ),
+    });
+    mocks.resolveInstalledProvider.mockResolvedValue(provider);
+    mocks.fetchMangaDetail.mockResolvedValue({ manga: { id: 'parallel' } });
+
+    const pending = fetchProviderMangaDetail(db, binding as never, MANGA_ID, null);
+    await vi.waitFor(() => {
+      expect(detailsStarted).toBe(true);
+      expect(chaptersStarted).toBe(true);
+    });
+
+    releaseDetails({ title: 'Parallel Title' });
+    releaseChapters([{ providerChapterId: 'pch-1' }]);
+    await expect(pending).resolves.toEqual({ manga: { id: 'parallel' } });
+  });
+
   it('a rate-limited chapters failure keeps the details for the next retry', async () => {
     const rateLimited = createAppError({
       code: 'platform.gateway-refused',
@@ -467,22 +503,33 @@ describe('ensureProviderChaptersForMapping gaps', () => {
 
     await expect(ensureProviderChaptersForMapping(db, MANGA_ID, MAPPING)).resolves.toBe(2);
 
-    expect(mocks.upsertChapterWithPages).toHaveBeenCalledWith(db, {
-      chapterId: 'ch-1',
-      mangaId: MANGA_ID,
-      providerMappingId: MAPPING.id,
-      providerId: 'fake',
-      providerChapterId: 'pch-1',
-      title: 'One',
-      index: 1,
-      volume: 2,
-      publishedAt: '2026-01-01',
-      pages: [],
-    });
-    const second = (mocks.upsertChapterWithPages.mock.calls[1]?.[1] ?? {}) as Record<
+    expect(mocks.upsertChaptersBatch).toHaveBeenCalledTimes(1);
+    expect(mocks.upsertChaptersBatch).toHaveBeenCalledWith(db, [
+      {
+        chapterId: 'ch-1',
+        mangaId: MANGA_ID,
+        providerMappingId: MAPPING.id,
+        providerId: 'fake',
+        providerChapterId: 'pch-1',
+        title: 'One',
+        index: 1,
+        volume: 2,
+        publishedAt: '2026-01-01',
+      },
+      {
+        chapterId: 'ch-2',
+        mangaId: MANGA_ID,
+        providerMappingId: MAPPING.id,
+        providerId: 'fake',
+        title: 'Two',
+        index: 2,
+      },
+    ]);
+    const batch = (mocks.upsertChaptersBatch.mock.calls[0]?.[1] ?? []) as readonly Record<
       string,
       unknown
-    >;
+    >[];
+    const second = batch[1] ?? {};
     expect(second).not.toHaveProperty('providerChapterId');
     expect(second).not.toHaveProperty('volume');
     expect(second).not.toHaveProperty('publishedAt');
@@ -495,7 +542,7 @@ describe('ensureProviderChaptersForMapping gaps', () => {
     ]);
     mocks.resolveInstalledProvider.mockResolvedValue(provider);
     binding.toChapter = vi.fn<() => unknown>(() => ({ id: 'ch-1', title: 'One', index: 1 }));
-    mocks.upsertChapterWithPages.mockResolvedValue(
+    mocks.upsertChaptersBatch.mockResolvedValue(
       err({ code: 'db.write', message: 'write exploded' }),
     );
 

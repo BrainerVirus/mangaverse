@@ -143,7 +143,7 @@ describe('useCoverObjectUrl', () => {
     await view.unmount();
   });
 
-  it('Given a cached cover, When it resolves, Then the URL is shown without maintenance and revoked on unmount', async () => {
+  it('Given a cached cover, When it resolves and remounts, Then the URL stays live in the LRU cache for 0ms synchronous reuse without refetching', async () => {
     mocks.resolve.mockReset();
     mocks.requestMaintenance.mockReset();
     mocks.resolve.mockResolvedValue({ objectUrl: 'blob:cover-1', fromCache: true });
@@ -171,7 +171,70 @@ describe('useCoverObjectUrl', () => {
     expect(mocks.requestMaintenance).toHaveBeenCalledTimes(1);
 
     await view.unmount();
-    expect(revoked).toEqual(['blob:cover-1']);
+    // Kept alive in the bounded LRU cache so returning renders in 0ms.
+    expect(revoked).toEqual([]);
+
+    // Remounting renders synchronously from memory on the very first commit
+    // without calling resolveCoverObjectUrlOutcome again.
+    mocks.resolve.mockClear();
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => {
+      root.render(
+        <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
+          <Probe />
+        </CoverCacheProvider>,
+      );
+    });
+    expect(container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:cover-1');
+    expect(mocks.resolve).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it('Given more than 200 distinct covers, When new covers resolve, Then the least-recently-used URL is evicted and revoked', async () => {
+    mocks.resolve.mockReset();
+    mocks.requestMaintenance.mockReset();
+    mocks.resolve.mockImplementation(async (input: unknown) => {
+      const { mangaId } = input as { mangaId: string };
+      return { objectUrl: `blob:${mangaId}`, fromCache: true };
+    });
+    const { adapter, revoked } = createAdapter();
+    const db = { id: 'db' } as never;
+
+    const view = mount(
+      <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe mangaId="m-0" remoteUrl="https://example.test/0.jpg" />
+      </CoverCacheProvider>,
+    );
+    await view.mountInitial();
+
+    for (let index = 1; index < 200; index += 1) {
+      await view.render(
+        <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
+          <Probe mangaId={`m-${index}`} remoteUrl={`https://example.test/${index}.jpg`} />
+        </CoverCacheProvider>,
+      );
+    }
+    expect(revoked).toEqual([]);
+
+    // Touch m-0 so m-1 becomes the oldest entry in the 200-entry LRU.
+    await view.render(
+      <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe mangaId="m-0" remoteUrl="https://example.test/0.jpg" />
+      </CoverCacheProvider>,
+    );
+    expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:m-0');
+
+    // Resolving a 201st cover evicts and revokes m-1 (not m-0).
+    await view.render(
+      <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe mangaId="m-200" remoteUrl="https://example.test/200.jpg" />
+      </CoverCacheProvider>,
+    );
+    expect(revoked).toEqual(['blob:m-1']);
+    await view.unmount();
   });
 
   it('Given a fetched cover, When it resolves, Then a maintenance pass is requested with the cache limit', async () => {
@@ -286,7 +349,7 @@ describe('useCoverObjectUrl', () => {
     await view.unmount();
   });
 
-  it('Given a resolved cover, When the cache context changes, Then the old URL is revoked and the cover resolves again', async () => {
+  it('Given a resolved cover, When the cache context changes to a new adapter, Then the cover resolves against the new adapter without reusing the old adapter cache', async () => {
     mocks.resolve.mockReset();
     mocks.requestMaintenance.mockReset();
     mocks.resolve.mockResolvedValueOnce({ objectUrl: 'blob:first', fromCache: true });
@@ -309,9 +372,90 @@ describe('useCoverObjectUrl', () => {
       </CoverCacheProvider>,
     );
 
-    expect(first.revoked).toEqual(['blob:first']);
+    expect(mocks.resolve).toHaveBeenCalledTimes(2);
     expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:second');
     await view.unmount();
-    expect(second.revoked).toEqual(['blob:second']);
+  });
+
+  const db = { id: 'db' } as never;
+  const wrap = (adapter: CoverCacheContextValue['adapter'], node: ReactNode) => (
+    <CoverCacheProvider db={db} adapter={adapter} cacheLimitBytes={4096}>
+      {node}
+    </CoverCacheProvider>
+  );
+  const sources = (view: { container: HTMLElement }) =>
+    [...view.container.querySelectorAll('[data-testid="src"]')].map((node) => node.textContent);
+
+  it('Given two covers missing together, When each creates a URL, Then both share the first and only the duplicate is revoked', async () => {
+    mocks.resolve.mockReset();
+    const releases: ((value: unknown) => void)[] = [];
+    mocks.resolve.mockImplementation(() => new Promise((resolve) => releases.push(resolve)));
+    const { adapter, revoked } = createAdapter();
+    const view = mount(
+      wrap(
+        adapter,
+        <>
+          <Probe />
+          <Probe />
+        </>,
+      ),
+    );
+    await view.mountInitial();
+
+    for (const [index, release] of releases.entries()) {
+      release({ objectUrl: `blob:${index}`, fromCache: true });
+      await flush();
+    }
+
+    expect(sources(view)).toEqual(['blob:0', 'blob:0']);
+    expect(revoked).toEqual(['blob:1']);
+    await view.unmount();
+  });
+
+  it('Given a mounted memory hit, When the LRU overflows, Then its URL survives until it unmounts', async () => {
+    mocks.resolve.mockReset();
+    mocks.resolve.mockImplementation(async (input: unknown) => ({
+      objectUrl: `blob:${(input as { mangaId: string }).mangaId}`,
+      fromCache: true,
+    }));
+    const { adapter, revoked } = createAdapter();
+    const warm = mount(wrap(adapter, <Probe mangaId="x" />));
+    await warm.mountInitial();
+    await warm.unmount();
+    const card = mount(wrap(adapter, <Probe mangaId="x" />));
+    await card.mountInitial();
+
+    const other = mount(wrap(adapter, <Probe mangaId="o-0" />));
+    await other.mountInitial();
+    for (let index = 1; index <= 200; index += 1) {
+      await other.render(wrap(adapter, <Probe mangaId={`o-${index}`} />));
+    }
+    await card.render(wrap(adapter, <Probe mangaId="x" />));
+
+    expect(sources(card)).toEqual(['blob:x']);
+    expect(revoked).not.toContain('blob:x');
+
+    // Released, it is an ordinary entry again and ages out.
+    await card.unmount();
+    for (let index = 201; index <= 400; index += 1) {
+      await other.render(wrap(adapter, <Probe mangaId={`o-${index}`} />));
+    }
+    expect(revoked).toContain('blob:x');
+    await other.unmount();
+  });
+
+  it('Given a page:// cover, When the source goes A, B, A, Then A resolves again instead of hitting memory', async () => {
+    mocks.resolve.mockReset();
+    mocks.resolve.mockResolvedValue({ objectUrl: 'page://store/key', fromCache: true });
+    const { adapter } = createAdapter();
+
+    for (const remoteUrl of ['A', 'B', 'A']) {
+      const view = mount(wrap(adapter, <Probe remoteUrl={remoteUrl} />));
+      await view.mountInitial();
+      expect(sources(view)).toEqual(['page://store/key']);
+      await view.unmount();
+    }
+
+    expect(mocks.resolve).toHaveBeenCalledTimes(3);
   });
 });

@@ -356,6 +356,9 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   // chapters
   upsertChapterMetadata: z.tuple([chapterMetadata]),
   upsertChapterWithPages: z.tuple([chapterMetadata.extend({ pages: z.array(chapterPage) })]),
+  upsertChaptersBatch: z.tuple([
+    z.array(chapterMetadata.extend({ pages: z.array(chapterPage).optional() })).max(10_000),
+  ]),
   listChapterHeadersForMapping: z.tuple([id]),
   getChapter: z.tuple([id]),
   getChapterPageLocator: z.tuple([id, z.number().int().nonnegative()]),

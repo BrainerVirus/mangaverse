@@ -187,7 +187,11 @@ export function usePageObjectUrl(input: PageObjectUrlInput): {
 
       if (outcome.kind !== 'resolved') {
         const nextFailure = outcome.kind === 'failed' ? outcome.failure : GENERIC_PAGE_FAILURE;
-        rememberPageFailure(requestKey, nextFailure);
+        // Transient rate-limit refusals must not be pinned in `failedPages`, so
+        // scrolling away and returning can recover once the host park clears.
+        if (nextFailure.rateLimited !== true) {
+          rememberPageFailure(requestKey, nextFailure);
+        }
         setFailure(nextFailure);
         setSrc(undefined);
         emitFailure();

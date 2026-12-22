@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   evictCacheToLimit,
   holdReaderLocks,
@@ -7,9 +7,15 @@ import {
   prefetchChapterPages,
   type CoverCacheContextValue,
 } from '@app/cache';
+import type { ChapterId } from '@app/shared';
 import { createPreloadPlan } from '../core/preload.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { resolveScrollPreloadAhead } from '../core/scroll-layout.js';
+
+/** Run cache eviction once on chapter open and after every N newly fetched pages. */
+const EVICT_EVERY_FETCHED_PAGES = 10;
+/** Fraction through a chapter where the next chapter starts warming in the background. */
+const NEXT_CHAPTER_WARM_PROGRESS = 0.75;
 
 /**
  * A rejected reader lock leaves this tab invisible to other tabs' eviction
@@ -35,6 +41,8 @@ export function useChapterPrefetch(
   }) => void,
   /** Fires after a sweep settles, so decode-ahead can warm newly cached pages. */
   onSweepComplete?: () => void,
+  /** Fires once when reading enters the last ~25% of the chapter so N+1 can warm. */
+  onWarmNextChapter?: (nextChapterId: ChapterId) => void,
 ): void {
   // Depend on the chapter's page array, ids, and budget — not on `data`, which
   // is replaced whenever a reader setting changes. A settings toggle must not
@@ -43,6 +51,7 @@ export function useChapterPrefetch(
   const providerId = data?.providerId;
   const mangaId = data?.mangaId;
   const chapterId = data?.chapterId;
+  const nextChapterId = data?.nextChapterId;
   const budgetBytes = data?.settings.prefetchBudgetBytes ?? 0;
   const preloadAhead = data?.settings.preloadAhead ?? 0;
   const preloadBehind = data?.engineSettings.preloadBehind ?? 1;
@@ -69,6 +78,15 @@ export function useChapterPrefetch(
   const onSweepCompleteRef = useEffectEvent(() => {
     onSweepComplete?.();
   });
+  const onWarmNextChapterRef = useEffectEvent((targetChapterId: ChapterId) => {
+    onWarmNextChapter?.(targetChapterId);
+  });
+  const evictionRef = useRef<{
+    chapterKey: string;
+    evictedOnce: boolean;
+    fetchedSinceEvict: number;
+  }>({ chapterKey: '', evictedOnce: false, fetchedSinceEvict: 0 });
+  const warmedNextRef = useRef<string | undefined>(undefined);
 
   // The locks live as long as this chapter is open, not as long as one prefetch
   // sweep: a settings change releases and re-runs the sweep below, and a gap
@@ -92,6 +110,18 @@ export function useChapterPrefetch(
       preloadCount === 0
     ) {
       return;
+    }
+
+    if (
+      nextChapterId !== undefined &&
+      pages.length > 0 &&
+      (activePageIndex + 1) / pages.length >= NEXT_CHAPTER_WARM_PROGRESS
+    ) {
+      const warmKey = `${chapterId}\u0000${nextChapterId}`;
+      if (warmedNextRef.current !== warmKey) {
+        warmedNextRef.current = warmKey;
+        onWarmNextChapterRef(nextChapterId);
+      }
     }
 
     const controller = new AbortController();
@@ -126,21 +156,38 @@ export function useChapterPrefetch(
       // Unmounting cancels the sweep; the rows it already wrote are still a
       // valid prefetch, but no cleanup may run against a route that is gone.
       if (controller.signal.aborted) return;
+      const fetchedPages = outcome?.fetchedPages ?? 0;
       onPrefetchMetricRef({
-        pages:
-          (outcome?.cachedPages ?? 0) + (outcome?.fetchedPages ?? 0) + (outcome?.failedPages ?? 0),
+        pages: (outcome?.cachedPages ?? 0) + fetchedPages + (outcome?.failedPages ?? 0),
         failures: outcome?.failedPages ?? 0,
         bytes: outcome?.downloadedBytes ?? 0,
         durationMs: performance.now() - startedAt,
       });
-      await markChapterPagesAsRead(cacheContext.db, { providerId, mangaId, chapterId });
-      if (controller.signal.aborted) return;
-      await evictCacheToLimit(cacheContext.db, cacheContext.adapter, {
-        limitBytes: cacheContext.cacheLimitBytes,
-        // The chapter being read stays cached even when it alone is over budget.
-        protectChapter: { providerId, mangaId, chapterId },
-      });
-      if (controller.signal.aborted) return;
+
+      const chapterKey = `${providerId}\u0000${mangaId}\u0000${chapterId}`;
+      if (evictionRef.current.chapterKey !== chapterKey) {
+        evictionRef.current = { chapterKey, evictedOnce: false, fetchedSinceEvict: 0 };
+      }
+      const isFirstSweepForChapter = !evictionRef.current.evictedOnce;
+      if (isFirstSweepForChapter || fetchedPages > 0) {
+        await markChapterPagesAsRead(cacheContext.db, { providerId, mangaId, chapterId });
+        if (controller.signal.aborted) return;
+      }
+
+      evictionRef.current.fetchedSinceEvict += fetchedPages;
+      if (
+        isFirstSweepForChapter ||
+        evictionRef.current.fetchedSinceEvict >= EVICT_EVERY_FETCHED_PAGES
+      ) {
+        evictionRef.current.evictedOnce = true;
+        evictionRef.current.fetchedSinceEvict = 0;
+        await evictCacheToLimit(cacheContext.db, cacheContext.adapter, {
+          limitBytes: cacheContext.cacheLimitBytes,
+          // The chapter being read stays cached even when it alone is over budget.
+          protectChapter: { providerId, mangaId, chapterId },
+        });
+        if (controller.signal.aborted) return;
+      }
       onSweepCompleteRef();
     });
 
@@ -154,6 +201,7 @@ export function useChapterPrefetch(
     chapterId,
     lowMemoryMode,
     mangaId,
+    nextChapterId,
     pages,
     preloadBehind,
     preloadCount,

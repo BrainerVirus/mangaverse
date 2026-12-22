@@ -570,4 +570,40 @@ describe('usePageObjectUrl lifecycle and failures', () => {
     expect(mocks.acquire).toHaveBeenCalledTimes(1);
     await oldest.unmount();
   });
+
+  it('Given a transient rate-limited page failure, When unmounting and remounting, Then it is not pinned in failedPages and recovers automatically', async () => {
+    mocks.acquire.mockResolvedValueOnce({
+      kind: 'failed',
+      failure: {
+        code: 'network',
+        message: 'Rate limited',
+        rateLimited: true,
+        retryAfterMs: 2_000,
+      },
+    });
+    mocks.acquire.mockResolvedValueOnce({
+      objectUrl: 'blob:recovered-page',
+      fromCache: false,
+      byteSize: 64,
+    });
+    const { context } = createHookContext();
+
+    const first = mountPage(
+      <PageProbe context={context} remoteUrl="https://example.test/rate-limited.jpg" />,
+    );
+    await first.mountInitial();
+    expect(first.container.querySelector('[data-testid="failed"]')?.textContent).toBe('true');
+    await first.unmount();
+
+    const second = mountPage(
+      <PageProbe context={context} remoteUrl="https://example.test/rate-limited.jpg" />,
+    );
+    await second.mountInitial();
+    expect(mocks.acquire).toHaveBeenCalledTimes(2);
+    expect(second.container.querySelector('[data-testid="failed"]')?.textContent).toBe('false');
+    expect(second.container.querySelector('[data-testid="src"]')?.textContent).toBe(
+      'blob:recovered-page',
+    );
+    await second.unmount();
+  });
 });

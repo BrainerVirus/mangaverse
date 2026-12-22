@@ -6,10 +6,11 @@ import type { AppError, AppResult } from '@app/shared';
  * so one cold screen or an open chapter cannot burst a host faster than the
  * provider tolerates:
  *
- * - at most `maxConcurrentPerHost` requests in flight per host (default 2)
- * - starts spaced at least `minSpacingMs` apart per host (default 300ms, ~3/s)
- * - a rate-limit refusal parks the host for the reported horizon (default 60s)
- *   and queued calls in that window are refused fast instead of retried
+ * - at most `maxConcurrentPerHost` requests in flight per host (default 5)
+ * - starts spaced at least `minSpacingMs` apart per host (default 60ms)
+ * - short transient rate-limit parks (`<= 10s`) pause the host queue and resume
+ *   automatically once the horizon passes; longer parks (default 60s) fail
+ *   queued and arriving calls fast until the horizon ends
  *
  * FIFO within a priority class; foreground work (the visible page or card) is
  * dispatched before queued background prefetch work. The store-level in-flight
@@ -24,10 +25,16 @@ export interface ByteFetchSchedulerOptions {
 }
 
 export const DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS: ByteFetchSchedulerOptions = {
-  maxConcurrentPerHost: 2,
-  minSpacingMs: 300,
+  maxConcurrentPerHost: 5,
+  minSpacingMs: 60,
   defaultParkMs: 60_000,
 };
+
+/**
+ * Parks up to this duration pause queued work and resume on a timer instead of
+ * draining and permanently failing every queued cover/page.
+ */
+const SHORT_PARK_PAUSE_MAX_MS = 10_000;
 
 const MAX_PARK_MS = 60 * 60 * 1000;
 
@@ -46,6 +53,7 @@ interface HostState {
   active: number;
   lastStartedAt: number | undefined;
   parkedUntil: number;
+  failFastPark: boolean;
   queue: ScheduleEntry<unknown>[];
   timer: ReturnType<typeof setTimeout> | undefined;
   timerAt: number | undefined;
@@ -195,15 +203,38 @@ function pickNextEntry(host: HostState): ScheduleEntry<unknown> | undefined {
   return entry;
 }
 
-function parkHost(host: HostState, addedParkMs: number): void {
+function parkHost(hostName: string, host: HostState, addedParkMs: number): void {
   const now = nowMs();
-  host.parkedUntil = Math.max(host.parkedUntil, now + addedParkMs);
-  clearHostTimer(host);
+  const previousUntil = host.parkedUntil;
+  host.parkedUntil = Math.max(previousUntil, now + addedParkMs);
   const remaining = Math.max(0, host.parkedUntil - now);
-  for (const entry of host.queue) {
-    settleQueuedAsRateLimited(entry as ScheduleEntry<unknown>, remaining);
+
+  if (remaining > SHORT_PARK_PAUSE_MAX_MS) {
+    host.failFastPark = true;
+    clearHostTimer(host);
+    for (const entry of host.queue) {
+      settleQueuedAsRateLimited(entry as ScheduleEntry<unknown>, remaining);
+    }
+    host.queue = [];
+    return;
   }
-  host.queue = [];
+
+  if (now >= previousUntil) {
+    host.failFastPark = false;
+  }
+  if (host.failFastPark) {
+    clearHostTimer(host);
+    for (const entry of host.queue) {
+      settleQueuedAsRateLimited(entry as ScheduleEntry<unknown>, remaining);
+    }
+    host.queue = [];
+    return;
+  }
+
+  clearHostTimer(host);
+  if (host.queue.length > 0) {
+    wakeHostTimer(hostName, host, host.parkedUntil);
+  }
 }
 
 function finishEntry<T>(
@@ -228,7 +259,7 @@ function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>)
     (result) => {
       if (!result.ok) {
         const parkMs = rateLimitRetryAfterMs(result.error, options.defaultParkMs);
-        if (parkMs !== undefined) parkHost(host, parkMs);
+        if (parkMs !== undefined) parkHost(hostName, host, parkMs);
       }
       finishEntry(hostName, host, entry, result);
     },
@@ -255,6 +286,13 @@ function pumpHost(hostName: string, host: HostState): void {
   const now = nowMs();
   if (now < host.parkedUntil) {
     const remaining = host.parkedUntil - now;
+    if (!host.failFastPark) {
+      if (host.timerAt === undefined || host.timerAt < host.parkedUntil) {
+        clearHostTimer(host);
+        wakeHostTimer(hostName, host, host.parkedUntil);
+      }
+      return;
+    }
     for (const entry of host.queue) {
       settleQueuedAsRateLimited(entry as ScheduleEntry<unknown>, remaining);
     }
@@ -262,6 +300,7 @@ function pumpHost(hostName: string, host: HostState): void {
     clearHostTimer(host);
     return;
   }
+  host.failFastPark = false;
 
   while (host.queue.length > 0) {
     if (host.active >= options.maxConcurrentPerHost) return;
@@ -290,6 +329,7 @@ function hostStateFor(hostName: string): HostState {
       active: 0,
       lastStartedAt: undefined,
       parkedUntil: 0,
+      failFastPark: false,
       queue: [],
       timer: undefined,
       timerAt: undefined,
@@ -316,7 +356,7 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
   const hostName = hostOf(input.url);
   const host = hostStateFor(hostName);
   const now = nowMs();
-  if (now < host.parkedUntil) {
+  if (now < host.parkedUntil && host.failFastPark) {
     return Promise.resolve(rateLimitedResult<T>(host.parkedUntil - now));
   }
 
@@ -374,6 +414,7 @@ export function resetByteFetchScheduler(): void {
     host.queue = [];
     host.active = 0;
     host.parkedUntil = 0;
+    host.failFastPark = false;
   }
   hosts.clear();
   options = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };

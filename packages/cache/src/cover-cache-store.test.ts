@@ -1282,4 +1282,128 @@ describe('cover cache store image referer', () => {
       { url: 'https://example.com/custom.jpg', key: 'page:cover:mangagoku:custom-referer' },
     ]);
   });
+
+  it('Given multiple uncached covers for the same db, Then installed_extensions is queried once via the memoized referer cache', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+      configureByteFetchScheduler({ minSpacingMs: 0 });
+      const { db, raw } = await createSqlJsHarness();
+      await installProvider(db, {
+        id: 'mangagoku',
+        sourceUrl: 'https://www.mangagoku.com',
+        imageReferer: 'origin',
+      });
+      const base = createMockAdapter();
+      const fetchBytes = vi.fn<
+        (
+          url: string,
+          options?: PlatformNetworkFetchOptions,
+        ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+      >(async () => ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
+      const adapter: PlatformAdapter = { ...base, network: { fetchBytes } };
+
+      const extensionSqls: string[] = [];
+      const prepare = raw.prepare.bind(raw);
+      raw.prepare = (sql: string) => {
+        if (sql.includes('installed_extensions')) extensionSqls.push(sql);
+        return prepare(sql);
+      };
+
+      await resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangagoku',
+        mangaId: 'memo-1',
+        remoteUrl: 'https://img-r1.2xstorage.com/thumb/1.webp',
+      });
+      const selectsAfterFirst = extensionSqls.length;
+      expect(selectsAfterFirst).toBeGreaterThan(0);
+
+      await Promise.all([
+        resolveCoverObjectUrl({
+          db,
+          adapter,
+          providerId: 'mangagoku',
+          mangaId: 'memo-2',
+          remoteUrl: 'https://img-r1.2xstorage.com/thumb/2.webp',
+        }),
+        resolveCoverObjectUrl({
+          db,
+          adapter,
+          providerId: 'mangagoku',
+          mangaId: 'memo-3',
+          remoteUrl: 'https://img-r1.2xstorage.com/thumb/3.webp',
+        }),
+      ]);
+      expect(extensionSqls).toHaveLength(selectsAfterFirst);
+
+      // After the 60s memo TTL expires, the next uncached cover refreshes once.
+      vi.setSystemTime(new Date('2026-01-01T00:01:01.000Z'));
+      await resolveCoverObjectUrl({
+        db,
+        adapter,
+        providerId: 'mangagoku',
+        mangaId: 'memo-4',
+        remoteUrl: 'https://img-r1.2xstorage.com/thumb/4.webp',
+      });
+      expect(extensionSqls.length).toBeGreaterThan(selectsAfterFirst);
+      expect(fetchBytes).toHaveBeenCalledTimes(4);
+      for (const call of fetchBytes.mock.calls) {
+        expect(call[1]).toEqual({
+          providerId: 'mangagoku',
+          referer: 'https://www.mangagoku.com/',
+          operation: 'cover',
+        });
+      }
+    } finally {
+      resetByteFetchScheduler();
+      vi.useRealTimers();
+    }
+  });
+
+  it('Given repeated cover cache hits within 5 minutes, Then touchCacheEntry writes only once until the throttle window expires', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+      const { db, raw } = await createSqlJsHarness();
+      const adapter = createMockAdapter();
+      await storeCoverInCache({
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'touch-throttle',
+        remoteUrl: 'https://uploads.mangadex.org/covers/throttled.jpg',
+        data: jpegBytes(),
+        mimeType: 'image/jpeg',
+      });
+
+      let touchUpdates = 0;
+      const prepare = raw.prepare.bind(raw);
+      raw.prepare = (sql: string) => {
+        if (sql.includes('update "cache_entries" set "last_access_at"')) touchUpdates += 1;
+        return prepare(sql);
+      };
+
+      const lookup = {
+        db,
+        adapter,
+        providerId: 'mangadex',
+        mangaId: 'touch-throttle',
+        remoteUrl: 'https://uploads.mangadex.org/covers/throttled.jpg',
+      };
+      expect(await getCachedCoverObjectUrl(lookup)).toMatchObject({ fromCache: true });
+      expect(touchUpdates).toBe(1);
+
+      vi.setSystemTime(new Date('2026-01-01T00:04:59.000Z'));
+      expect(await getCachedCoverObjectUrl(lookup)).toMatchObject({ fromCache: true });
+      expect(touchUpdates).toBe(1);
+
+      vi.setSystemTime(new Date('2026-01-01T00:05:00.000Z'));
+      expect(await getCachedCoverObjectUrl(lookup)).toMatchObject({ fromCache: true });
+      expect(touchUpdates).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

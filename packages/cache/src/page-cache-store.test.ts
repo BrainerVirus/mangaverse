@@ -138,7 +138,7 @@ describe('page cache store', () => {
 
     await prefetchChapterPages({ db, adapter, ...CHAPTER, pages });
 
-    expect(peakFetches()).toBeLessThanOrEqual(2);
+    expect(peakFetches()).toBeLessThanOrEqual(4);
     // Bounded must not mean truncated: the whole chapter still ends up local.
     expect(await listCachedChapterPageIndexes(db, CHAPTER)).toEqual(pages.map((p) => p.pageIndex));
   });
@@ -190,9 +190,9 @@ describe('page cache store', () => {
       },
     });
 
-    // Only the two fetches already in flight when the budget is hit are issued.
-    expect(resolved).toEqual([0, 1]);
-    expect(outcome.downloadedBytes).toBe(2 * 1024);
+    // Only the four fetches already in flight when the budget is hit are issued.
+    expect(resolved).toEqual([0, 1, 2, 3]);
+    expect(outcome.downloadedBytes).toBe(4 * 1024);
   });
 
   it('Given mixed outcomes, When prefetching, Then cached, fetched and failed pages are counted', async () => {
@@ -239,10 +239,10 @@ describe('page cache store', () => {
       },
     });
 
-    expect(resolved).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(resolved).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
     // 4 cached pages at 100 kB each would be 400 kB; only the fresh pages count,
-    // and two workers can overshoot the 1500-byte budget by at most one 1 kB page.
-    expect(outcome.downloadedBytes).toBe(2 * 1000);
+    // and four workers can overshoot the 1500-byte budget with the 4 in-flight pages.
+    expect(outcome.downloadedBytes).toBe(4 * 1000);
   });
 
   it('Given a page fetched once, When resolving it again, Then both paths report the cache flag and byte size', async () => {
@@ -1040,7 +1040,7 @@ describe('page cache store error, dedupe and retention semantics', () => {
     expect(outcome.fetchedPages).toBe(0);
   });
 
-  it('Given a rate-limited page fetch, When prefetching a chapter, Then remaining pages stop and the park is reported', async () => {
+  it('Given a long rate-limited page fetch, When prefetching a chapter, Then remaining pages stop and the park is reported', async () => {
     const { db } = await createSqlJsHarness();
     configureByteFetchScheduler({ minSpacingMs: 0, maxConcurrentPerHost: 1 });
     const base = createPageAdapter();
@@ -1050,21 +1050,21 @@ describe('page cache store error, dedupe and retention semantics', () => {
       err({
         code: 'platform.gateway-refused',
         message: 'The shared gateway is busy or at its limit.',
-        details: { status: 429, retryAfterMs: 5_000 },
+        details: { status: 429, retryAfterMs: 15_000 },
       }),
     );
     const adapter = { ...base.adapter, network: { fetchBytes } };
-    const pages = Array.from({ length: 4 }, (_value, pageIndex) => ({
+    const pages = Array.from({ length: 6 }, (_value, pageIndex) => ({
       pageIndex,
       remoteUrl: `https://uploads.mangadex.org/rate-limited-${pageIndex}.jpg`,
     }));
 
     const outcome = await prefetchChapterPages({ db, adapter, ...CHAPTER, pages });
 
-    // The parked host is not asked for pages 2/3, and the queued worker was
+    // The parked host is not asked for pages 4/5, and the 3 queued workers were
     // refused fast rather than left waiting on a timer.
     expect(fetchBytes).toHaveBeenCalledTimes(1);
-    expect(outcome).toMatchObject({ failedPages: 2, rateLimited: true, retryAfterMs: 5_000 });
+    expect(outcome).toMatchObject({ failedPages: 4, rateLimited: true, retryAfterMs: 15_000 });
     expect(outcome.failures.every((failure) => failure.code === 'network')).toBe(true);
   });
 

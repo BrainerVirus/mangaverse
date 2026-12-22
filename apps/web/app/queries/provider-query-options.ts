@@ -6,7 +6,7 @@ import {
   getMangaIdentity,
   refreshLibraryUnreadCount,
   replaceChapterPageLocators,
-  upsertChapterWithPages,
+  upsertChaptersBatch,
 } from '@app/db/browser';
 import {
   applyExplicitContentGate,
@@ -215,51 +215,60 @@ export async function fetchProviderMangaDetail(
 
   const providerId = toProviderMangaId(providerMangaId);
   const retryKey = detailRetryKey(binding.providerId, String(providerMangaId));
-  let details: ProviderDetails;
   const cachedDetails = recentDetailsFor(retryKey);
-  if (cachedDetails !== undefined) {
-    // The metadata succeeded on the previous attempt; only the chapter feed
-    // failed (for example a rate limit), so do not redo the detail request.
-    details = cachedDetails;
-  } else {
-    try {
-      details = await context.provider.getDetails(context.ctx, providerId);
-      markProviderReachable(binding.providerId);
-      cacheRecentDetails(retryKey, details);
-    } catch (error) {
-      await recordProviderFailure(db, {
-        providerId: binding.providerId,
-        operation: 'details',
-        error,
-        ...(signal !== undefined ? { signal } : {}),
-      });
-      throw providerCallError(error, binding.providerId);
-    }
+  const getChapters = context.provider.getChapters;
+  const canFetchChapters =
+    getChapters !== undefined && context.ctx.contentSelectionResolution?.noMatch !== true;
+
+  const detailsPromise: Promise<ProviderDetails> =
+    cachedDetails !== undefined
+      ? // The metadata succeeded on the previous attempt; only the chapter feed
+        // failed (for example a rate limit), so do not redo the detail request.
+        Promise.resolve(cachedDetails)
+      : context.provider.getDetails(context.ctx, providerId);
+  const chaptersPromise: Promise<readonly ProviderChapter[]> = canFetchChapters
+    ? getChapters.call(context.provider, context.ctx, providerId)
+    : Promise.resolve([]);
+
+  const [detailsOutcome, chaptersOutcome] = await Promise.allSettled([
+    detailsPromise,
+    chaptersPromise,
+  ]);
+
+  if (detailsOutcome.status === 'rejected') {
+    await recordProviderFailure(db, {
+      providerId: binding.providerId,
+      operation: 'details',
+      error: detailsOutcome.reason,
+      ...(signal !== undefined ? { signal } : {}),
+    });
+    throw providerCallError(detailsOutcome.reason, binding.providerId);
   }
-  let chapters: readonly ProviderChapter[] = [];
-  if (
-    context.provider.getChapters !== undefined &&
-    context.ctx.contentSelectionResolution?.noMatch !== true
-  ) {
-    try {
-      chapters = await context.provider.getChapters(context.ctx, providerId);
-      markProviderReachable(binding.providerId);
-      recentDetails.delete(retryKey);
-    } catch (error) {
-      // Keep the metadata only across a rate-limited retry; an ordinary
-      // transient failure re-fetches both halves on the next attempt.
-      if (rateLimitFailureOf(error) === undefined) recentDetails.delete(retryKey);
-      await recordProviderFailure(db, {
-        providerId: binding.providerId,
-        operation: 'chapters',
-        error,
-        ...(signal !== undefined ? { signal } : {}),
-      });
-      throw providerCallError(error, binding.providerId);
-    }
-  } else {
-    recentDetails.delete(retryKey);
+
+  const details = detailsOutcome.value;
+  if (cachedDetails === undefined) {
+    markProviderReachable(binding.providerId);
+    cacheRecentDetails(retryKey, details);
   }
+
+  if (chaptersOutcome.status === 'rejected') {
+    // Keep the metadata only across a rate-limited retry; an ordinary
+    // transient failure re-fetches both halves on the next attempt.
+    if (rateLimitFailureOf(chaptersOutcome.reason) === undefined) recentDetails.delete(retryKey);
+    await recordProviderFailure(db, {
+      providerId: binding.providerId,
+      operation: 'chapters',
+      error: chaptersOutcome.reason,
+      ...(signal !== undefined ? { signal } : {}),
+    });
+    throw providerCallError(chaptersOutcome.reason, binding.providerId);
+  }
+
+  if (canFetchChapters) {
+    markProviderReachable(binding.providerId);
+  }
+  recentDetails.delete(retryKey);
+  const chapters = chaptersOutcome.value;
 
   const remote = binding.toMangaDetailData(providerMangaId, details, chapters);
   await persistMangaDetailToDb(db, remote);
@@ -335,10 +344,9 @@ export async function ensureProviderChaptersForMapping(
   try {
     const chapters = await context.provider.getChapters(context.ctx, mapping.providerMangaId);
     markProviderReachable(binding.providerId);
-    for (const chapter of chapters) {
+    const batch = chapters.map((chapter) => {
       const mapped = binding.toChapter(String(mapping.providerMangaId), chapter);
-      // oxlint-disable-next-line react-doctor/async-await-in-loop -- one row per chapter against the browser-SQLite runtime; parallel writes would contend for the same write lock
-      const written = await upsertChapterWithPages(db, {
+      return {
         chapterId: mapped.id,
         mangaId,
         providerMappingId: mapping.id,
@@ -352,8 +360,12 @@ export async function ensureProviderChaptersForMapping(
         index: mapped.index,
         ...(mapped.volume !== undefined ? { volume: mapped.volume } : {}),
         ...(mapped.publishedAt !== undefined ? { publishedAt: mapped.publishedAt } : {}),
-        pages: [],
-      });
+      };
+    });
+    for (let start = 0; start < batch.length; start += 10_000) {
+      // oxlint-disable-next-line eslint/no-await-in-loop
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- chunked to stay within the data-host procedure cap (10,000 rows per batch)
+      const written = await upsertChaptersBatch(db, batch.slice(start, start + 10_000));
       if (!written.ok) throw new Error(written.error.message);
     }
     return chapters.length;

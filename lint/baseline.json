@@ -131,7 +131,7 @@
     "no-try-catch": 1
   },
   "apps/web/app/queries/provider-query-options.ts": {
-    "no-try-catch": 6
+    "no-try-catch": 4
   },
   "apps/web/app/queries/use-migration-controller.ts": {
     "no-use-state": 7

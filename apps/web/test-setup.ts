@@ -89,6 +89,13 @@ if (typeof document !== 'undefined' && !('checkVisibility' in Element.prototype)
   });
 }
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // `@ui-sdk/core` `guardFrames` schedules an uncancelled `setTimeout(watch)` on
+  // `blur`/`focusout` that reads `HTMLIFrameElement`. Drain it before jsdom tears down.
+  if (typeof document !== 'undefined' && !vi.isFakeTimers()) {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+  }
 });

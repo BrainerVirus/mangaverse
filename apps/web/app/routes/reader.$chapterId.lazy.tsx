@@ -22,7 +22,7 @@ import {
   type ReaderProgressEvent,
   type ReaderSettingsScope,
 } from '@app/reader/core';
-import { PageLocatorRefreshProvider } from '@app/cache';
+import { PageLocatorRefreshProvider, prefetchChapterPages, useCoverCacheContext } from '@app/cache';
 import { cn } from '@app/design-system';
 import { READER_STAGE_OUTLINE_BUTTON_CLASS } from '@app/reader/ui';
 import { toChapterId, type ChapterId } from '@app/shared';
@@ -276,6 +276,44 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
     void queryClient.invalidateQueries({ queryKey: readerQueryKeys.chapter(chapterId) });
   }, [chapterId, dbStatus, hydrationFailed, queryClient, retryDb, retryHydration, shouldHydrate]);
   const chapterActions = useReaderChapterActions(data ?? undefined, db, queryClient);
+  const coverCache = useCoverCacheContext();
+  const handleWarmNextChapter = useCallback(
+    (nextChapterId: ChapterId) => {
+      if (!db || !ports) return;
+      void (async () => {
+        if (isOnline) {
+          await ensureProviderChapterPages(db, nextChapterId);
+        }
+        // Read past the query cache: an entry under the reader's key would outlive
+        // its `gcTime: 0` and reopen the chapter at a stale page.
+        const nextData = await ports.pageSource(nextChapterId);
+        if (nextData === undefined || coverCache === null || nextData.settings.dataSaver) return;
+        const firstPages = nextData.chapter.pages.slice(0, 3).map((page) => ({
+          pageIndex: page.index,
+          remoteUrl: page.image.url,
+          ...(page.image.referer !== undefined ? { referer: page.image.referer } : {}),
+          ...(page.image.locatorExpiresAt !== undefined
+            ? { locatorExpiresAt: page.image.locatorExpiresAt }
+            : {}),
+        }));
+        if (firstPages.length === 0) return;
+        await prefetchChapterPages({
+          db: coverCache.db,
+          adapter: coverCache.adapter,
+          providerId: nextData.providerId,
+          mangaId: nextData.mangaId,
+          chapterId: nextData.chapterId,
+          pages: firstPages,
+          retention: 'read',
+          budgetBytes: nextData.settings.prefetchBudgetBytes,
+        });
+      })().catch(() => {
+        // Best-effort background warm-up: navigating to Chapter N+1 still runs
+        // its full load and error UI if this fails.
+      });
+    },
+    [coverCache, db, isOnline, ports],
+  );
   // The first decode's Auto-to-strip decision survives chapter refetches: the
   // dimension write may not have landed, and stored ordinary pages must not
   // outvote what the reader already saw.
@@ -330,6 +368,7 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
             ) : undefined
           }
           onPageMeasured={handlePageMeasured}
+          onWarmNextChapter={handleWarmNextChapter}
           isOffline={!isOnline}
           onRetry={handleRetry}
           {...chapterActions}
