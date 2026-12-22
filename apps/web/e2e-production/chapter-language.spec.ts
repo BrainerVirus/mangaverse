@@ -24,14 +24,14 @@ const MANGA_PATH = `/manga/${MANGADEX_APP_MANGA_ID}`;
 const CHAPTERS: Record<string, number> = { es: 4, en: 6, fr: 3 };
 
 /** Serves one feed per language and can hold one language back until it is released. */
-async function serveLanguages(page: Page, held?: string) {
+async function serveLanguages(page: Page, held?: string, counts = CHAPTERS) {
   const requested: string[] = [];
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
   await routeMangaDex(page, 'all', async (route, target) => {
     if (!/\/manga\/[^/?]+\/feed/.test(target)) return route.fallback();
     const asked = new URL(target).searchParams.getAll('translatedLanguage[]');
-    const languages = Object.keys(CHAPTERS).filter(
+    const languages = Object.keys(counts).filter(
       (tag) => asked.length === 0 || asked.includes(tag),
     );
     requested.push(asked.join(','));
@@ -42,7 +42,7 @@ async function serveLanguages(page: Page, held?: string) {
     };
     const template = feed.data[0]!;
     feed.data = languages.flatMap((tag) =>
-      Array.from({ length: CHAPTERS[tag]! }, (_, index) => ({
+      Array.from({ length: counts[tag]! }, (_, index) => ({
         ...template,
         id: `${tag}-chapter-${index + 1}`,
         attributes: {
@@ -173,6 +173,108 @@ for (const viewport of [
     );
   });
 }
+
+type TextSize = 'normal' | 'doubled text' | '32px browser font';
+
+/** Text-only zoom doubles every computed font size; a 32px browser font scales the rem unit. */
+async function applyTextSize(page: Page, size: TextSize) {
+  if (size === '32px browser font') {
+    await page.addStyleTag({ content: 'html { font-size: 32px !important; }' });
+  }
+  if (size === 'doubled text') {
+    await page.evaluate(() => {
+      const elements = [...document.querySelectorAll<HTMLElement>('body, body *')];
+      const sizes = elements.map((element) => parseFloat(getComputedStyle(element).fontSize));
+      elements.forEach((element, index) => {
+        element.style.setProperty('font-size', `${sizes[index]! * 2}px`, 'important');
+      });
+    });
+  }
+}
+
+test.describe('320px chip label', () => {
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true });
+
+  for (const size of ['normal', 'doubled text', '32px browser font'] as const) {
+    test(
+      `Given Spanish and ${size}, When two languages show, Then the chip label is whole, on screen, and its place is held without it`,
+      { tag: '@webkit' },
+      async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+        await serveLanguages(page);
+        await openMixedTitle(page);
+        await expect(chip(page)).toHaveText(/Inglés.*10$/);
+        await applyTextSize(page, size);
+        await chip(page).scrollIntoViewIfNeeded();
+        await page.screenshot({ path: testInfo.outputPath('chip.png') });
+
+        const measured = await chip(page).evaluate((button: HTMLElement) => {
+          const label = [...button.querySelectorAll('span')].find(
+            (span) => !span.classList.contains('sr-only') && /Inglés/.test(span.textContent),
+          )!;
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const text = range.getBoundingClientRect();
+          const box = label.getBoundingClientRect();
+          const chipBox = button.getBoundingClientRect();
+          const list = document.querySelector('ol[aria-label="Capítulos"]')!;
+          const summary = document.querySelector('[data-testid="chapter-summary"]')!;
+          const count = summary.firstElementChild!;
+          const tops = () => [list, summary].map((el) => el.getBoundingClientRect().top);
+          const withChip = tops();
+          button.style.display = 'none';
+          const withoutChip = tops();
+          button.style.display = '';
+          return {
+            hiddenWidth: Math.max(text.right - box.right, label.scrollWidth - label.clientWidth),
+            hiddenHeight: label.scrollHeight - label.clientHeight,
+            chip: { left: chipBox.left, right: chipBox.right },
+            // The label stays inside the chip's own box.
+            overflow: Math.max(box.right - chipBox.right, box.bottom - chipBox.bottom),
+            countHidden: count.scrollWidth - count.clientWidth,
+            withChip,
+            withoutChip,
+          };
+        });
+        const detail = JSON.stringify(measured);
+        expect(measured.hiddenWidth, detail).toBeLessThanOrEqual(1);
+        expect(measured.hiddenHeight, detail).toBeLessThanOrEqual(1);
+        expect(measured.overflow, detail).toBeLessThanOrEqual(0);
+        expect(measured.countHidden, detail).toBeLessThanOrEqual(1);
+        expect(measured.chip.left, detail).toBeGreaterThanOrEqual(0);
+        expect(measured.chip.right, detail).toBeLessThanOrEqual(320);
+        expect(measured.withChip, detail).toEqual(measured.withoutChip);
+      },
+    );
+  }
+
+  test(
+    'Given a title with nothing in the chosen language, When the notice shows, Then it is as tall with the chip as without it',
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+      // Only French exists, and the app reads Spanish and English.
+      await serveLanguages(page, undefined, { fr: 3 });
+      await setAppContentLanguages(page, ['Spanish', 'English']);
+      await switchToSpanish(page);
+      await waitForPingQuiet(page);
+      await page.goto(MANGA_PATH);
+      await expect(chip(page)).toBeVisible({ timeout: 30_000 });
+      await choose(page, /^Francés/);
+      await expect(rows(page)).toHaveCount(3);
+      await choose(page, /^Igual que en mis ajustes/);
+      const summary = page.getByTestId('chapter-summary');
+      await expect(summary).toHaveText('No hay capítulos en los idiomas seleccionados.');
+      await expect(chip(page)).toContainText('Inglés, Español');
+      await page.screenshot({ path: testInfo.outputPath('notice.png') });
+      const heights = await chip(page).evaluate((button: HTMLElement) => {
+        const row = document.querySelector('[data-testid="chapter-summary"]')!.parentElement!;
+        const withChip = row.getBoundingClientRect().height;
+        button.style.display = 'none';
+        return [withChip, row.getBoundingClientRect().height];
+      });
+      expect(heights).toEqual([44, 44]);
+    },
+  );
+});
 
 test('Given a desktop, When the chip is used from the keyboard, Then a popover picks All and one chapter opens in another language', async ({
   page,
