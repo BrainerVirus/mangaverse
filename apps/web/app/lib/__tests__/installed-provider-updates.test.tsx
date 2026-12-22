@@ -38,7 +38,7 @@ vi.mock('../provider-registry.js', () => ({
 }));
 vi.mock('../provider-selection.js', () => ({ loadProviderCallSelection: vi.fn<() => void>() }));
 
-import { useInstalledProviderUpdates } from '../provider-operations.js';
+import { useInstalledProviderUpdates, useProviderUpdate } from '../provider-operations.js';
 
 const db = { id: 'fake-db' } as never;
 const PROVIDERS = [{ id: 'demo', version: '1.0.0' } as InstalledProviderSummary];
@@ -103,9 +103,12 @@ describe('useInstalledProviderUpdates', () => {
   it('defers while offline and checks when the connection returns', async () => {
     setOnline(false);
     const { result } = mount();
-    act(() => result.current.onCheckAll());
+    act(() => {
+      result.current.onCheckAll();
+    });
     expect(mocks.checkAll).not.toHaveBeenCalled();
     expect(result.current.error).toBeNull();
+    expect(result.current.checkSummary).toBe('offline');
 
     setOnline(true);
     act(() => {
@@ -115,12 +118,71 @@ describe('useInstalledProviderUpdates', () => {
     await waitFor(() => expect(mocks.checkAll).toHaveBeenCalledTimes(1));
   });
 
+  it.each([
+    ['up-to-date', 'up-to-date'],
+    ['network-error', 'failed'],
+  ])('summarizes a manual check that ends %s', async (status, summary) => {
+    mocks.checkAll.mockResolvedValue([available({ status })]);
+    const { result } = mount();
+    await waitFor(() => expect(result.current.checks['demo']).toBeDefined());
+    expect(result.current.checkSummary).toBeNull();
+
+    act(() => {
+      result.current.onCheckAll();
+    });
+
+    await waitFor(() => expect(result.current.checkSummary).toBe(summary));
+  });
+
+  it('tells a failed check apart from a failed update', async () => {
+    mocks.apply.mockResolvedValue({ ok: false, error: new Error('Disk full.') });
+    const { result } = mount();
+    await waitFor(() => expect(result.current.checks['demo']).toBeDefined());
+    mocks.checkAll.mockRejectedValueOnce(new Error('No database.'));
+
+    act(() => {
+      result.current.onCheckAll();
+    });
+    await waitFor(() => expect(result.current.error).not.toBeNull());
+    expect(result.current.errorKind).toBe('check');
+
+    act(() => {
+      result.current.onApplyUpdate('demo');
+    });
+    await waitFor(() => expect(result.current.errorKind).toBe('update'));
+  });
+
+  it('does not offer the detail page a version that is already installed', async () => {
+    const list = mount();
+    await waitFor(() => expect(list.result.current.checks['demo']).toBeDefined());
+
+    const detail = (version: string) =>
+      renderHook(() => useProviderUpdate(db, 'demo', true, version), { wrapper }).result.current
+        .state.check;
+
+    expect(detail('1.0.0')?.remoteVersion).toBe('1.1.0');
+    expect(detail('1.1.0')).toBeNull();
+  });
+
+  it('prefers the newest cached check over an older available one', async () => {
+    client.setQueryData(['extension-updates', 'old'], { demo: available() });
+    client.setQueryData(['extension-updates', 'new'], {
+      demo: available({ status: 'up-to-date', checkedAt: '2026-02-01T00:00:00Z' }),
+    });
+
+    const { result } = renderHook(() => useProviderUpdate(db, 'demo', true, '1.0.0'), { wrapper });
+
+    expect(result.current.state.check).toBeNull();
+  });
+
   it('applies the freshly reviewed manifest, syncs hosts and invalidates', async () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { result } = mount();
     await waitFor(() => expect(result.current.checks['demo']).toBeDefined());
 
-    act(() => result.current.onApplyUpdate('demo'));
+    act(() => {
+      result.current.onApplyUpdate('demo');
+    });
 
     await waitFor(() => expect(mocks.apply).toHaveBeenCalledWith('demo', MANIFEST, { db }));
     await waitFor(() => expect(result.current.checks['demo']).toBeUndefined());
@@ -138,7 +200,9 @@ describe('useInstalledProviderUpdates', () => {
     const { result } = mount(onReview);
     await waitFor(() => expect(result.current.checks['demo']).toBeDefined());
 
-    act(() => result.current.onApplyUpdate('demo'));
+    act(() => {
+      result.current.onApplyUpdate('demo');
+    });
 
     expect(onReview).toHaveBeenCalledWith('demo');
     expect(mocks.checkOne).not.toHaveBeenCalled();
@@ -151,7 +215,9 @@ describe('useInstalledProviderUpdates', () => {
     const { result } = mount(onReview);
     await waitFor(() => expect(result.current.checks['demo']).toBeDefined());
 
-    act(() => result.current.onApplyUpdate('demo'));
+    act(() => {
+      result.current.onApplyUpdate('demo');
+    });
 
     await waitFor(() => expect(onReview).toHaveBeenCalledWith('demo'));
     expect(mocks.apply).not.toHaveBeenCalled();

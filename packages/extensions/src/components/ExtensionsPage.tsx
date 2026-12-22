@@ -45,6 +45,21 @@ import {
   type ProviderTrustBadgeLabels,
 } from './ProviderTrustNotice.js';
 import { withLabelDefaults } from './label-defaults.js';
+import { defaultPermissionLabel } from './provider-data-labels.js';
+import {
+  DEFAULT_UPDATE_REVIEW_REASON_LABELS,
+  UpdateReviewList,
+  type ContentFlagNames,
+} from './UpdateReviewList.js';
+
+/** What a check the user asked for found, announced once it finishes. */
+export type ExtensionsUpdateCheckSummary =
+  | 'up-to-date'
+  | 'available'
+  | 'partial'
+  | 'failed'
+  | 'nothing'
+  | 'offline';
 
 /** Update discovery across installed providers; the host owns the checks. */
 export interface ExtensionsUpdateState {
@@ -52,6 +67,8 @@ export interface ExtensionsUpdateState {
   readonly isChecking: boolean;
   readonly applyingProviderId?: string | undefined;
   readonly error?: string | null | undefined;
+  readonly errorKind?: 'check' | 'update' | undefined;
+  readonly checkSummary?: ExtensionsUpdateCheckSummary | null | undefined;
   readonly onCheckAll: () => void;
   readonly onApplyUpdate: (providerId: string) => void;
   readonly onReviewUpdate: (providerId: string) => void;
@@ -138,7 +155,11 @@ export interface ExtensionsPageLabels {
   readonly reviewUpdate: string;
   readonly updatingProvider: string;
   readonly updateFailedTitle: string;
+  readonly updateCheckFailedTitle: string;
   readonly updateReviewReasons: Readonly<Record<ProviderUpdateReviewReason, string>>;
+  readonly permissionLabel: (key: string) => string;
+  readonly contentFlagNames: ContentFlagNames;
+  readonly updateCheckSummary: Readonly<Record<ExtensionsUpdateCheckSummary, string>>;
 }
 
 export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
@@ -202,12 +223,17 @@ export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
   reviewUpdate: 'Review update',
   updatingProvider: 'Updating…',
   updateFailedTitle: 'Update failed',
-  updateReviewReasons: {
-    domains: 'It reaches new network domains.',
-    permissions: 'It requests new permissions.',
-    'content-flags': 'It adds content flags.',
-    'publisher-key': 'Its publisher key changed or cannot be matched to the installed one.',
-    'provider-refused': 'This provider is on hold or revoked.',
+  updateCheckFailedTitle: 'Update check failed',
+  updateReviewReasons: DEFAULT_UPDATE_REVIEW_REASON_LABELS,
+  permissionLabel: defaultPermissionLabel,
+  contentFlagNames: { nsfw: 'NSFW', suggestive: 'Suggestive', violence: 'Violence' },
+  updateCheckSummary: {
+    'up-to-date': 'All providers are up to date.',
+    available: 'Updates are available.',
+    partial: 'Some providers could not be checked.',
+    failed: 'Could not check any provider for updates.',
+    nothing: 'No installed provider records a manifest URL to check.',
+    offline: 'You are offline. Check again when you reconnect.',
   },
 };
 
@@ -305,20 +331,20 @@ function ProviderNavigation({
                     {provider.isRecipe ? ` · ${labels.recipeSuffix}` : ''}
                     {provider.recipeWebBlocked ? ` · ${labels.unavailableOnWebSuffix}` : ''}
                   </span>
-                </span>
-                <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-                  <Badge variant={healthBadgeVariant(provider.health)}>
-                    {labels.health[provider.health]}
-                  </Badge>
-                  <ProviderTrustBadge trust={provider.trust} labels={labels.trustBadge} />
-                  {updates?.checks[provider.id]?.status === 'available' ? (
-                    <Badge variant="soft">{labels.updateAvailable}</Badge>
-                  ) : null}
-                  {providerFailures[provider.id] !== undefined ? (
-                    <Badge variant="destructive">
-                      {labels.unreachable(providerFailures[provider.id]!)}
+                  <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <Badge variant={healthBadgeVariant(provider.health)}>
+                      {labels.health[provider.health]}
                     </Badge>
-                  ) : null}
+                    <ProviderTrustBadge trust={provider.trust} labels={labels.trustBadge} />
+                    {updates?.checks[provider.id]?.status === 'available' ? (
+                      <Badge variant="soft">{labels.updateAvailable}</Badge>
+                    ) : null}
+                    {providerFailures[provider.id] !== undefined ? (
+                      <Badge variant="destructive">
+                        {labels.unreachable(providerFailures[provider.id]!)}
+                      </Badge>
+                    ) : null}
+                  </span>
                 </span>
               </button>
               <Switch
@@ -351,11 +377,12 @@ function ProviderUpdateAction({
     <div className="flex flex-col items-start gap-2">
       {check.requiresConfirmation ? (
         <>
-          <ul className="list-disc pl-5 text-sm text-muted-foreground">
-            {(check.reviewReasons ?? []).map((reason) => (
-              <li key={reason}>{labels.updateReviewReasons[reason]}</li>
-            ))}
-          </ul>
+          <UpdateReviewList
+            check={check}
+            reasonLabels={labels.updateReviewReasons}
+            permissionLabel={labels.permissionLabel}
+            contentFlagNames={labels.contentFlagNames}
+          />
           <Button type="button" onClick={() => updates.onReviewUpdate(providerId)}>
             {labels.reviewUpdate}
           </Button>
@@ -753,6 +780,25 @@ function RegistriesSection({
   );
 }
 
+/** Always mounted, so screen readers hear the result of a manual check. */
+function UpdateCheckStatus({
+  updates,
+  labels,
+}: {
+  updates: ExtensionsUpdateState;
+  labels: ExtensionsPageLabels;
+}) {
+  const summary = updates.isChecking ? null : updates.checkSummary;
+  return (
+    <output
+      aria-live="polite"
+      className={summary ? 'block text-sm text-muted-foreground' : 'sr-only'}
+    >
+      {summary ? labels.updateCheckSummary[summary] : ''}
+    </output>
+  );
+}
+
 export function ExtensionsPage({
   data,
   isLoading,
@@ -796,7 +842,7 @@ export function ExtensionsPage({
                   type="button"
                   variant="secondary"
                   onClick={updates.onCheckAll}
-                  disabled={updates.isChecking}
+                  disabled={updates.isChecking || updates.checkSummary === 'offline'}
                 >
                   {updates.isChecking ? copy.checkingForUpdates : copy.checkForUpdates}
                 </Button>
@@ -821,12 +867,16 @@ export function ExtensionsPage({
 
         {updates?.error ? (
           <Alert variant="destructive">
-            <AlertTitle>{copy.updateFailedTitle}</AlertTitle>
+            <AlertTitle>
+              {updates.errorKind === 'check' ? copy.updateCheckFailedTitle : copy.updateFailedTitle}
+            </AlertTitle>
             <AlertDescription>{updates.error}</AlertDescription>
           </Alert>
         ) : null}
 
         <p className="-mt-4 text-sm text-muted-foreground">{copy.thirdPartyWarning}</p>
+
+        {updates !== undefined ? <UpdateCheckStatus updates={updates} labels={copy} /> : null}
 
         {isLoading ? <ProviderGridSkeleton labels={copy} /> : null}
 

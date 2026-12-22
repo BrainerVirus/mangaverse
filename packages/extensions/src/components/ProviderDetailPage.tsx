@@ -41,6 +41,7 @@ import type {
   ProviderHealthCheckStatus,
   ProviderHealthStatus,
   ProviderUpdateCheck,
+  ProviderUpdateReviewReason,
   ProviderUpdateStatus,
 } from '../core/index.js';
 import type {
@@ -75,6 +76,7 @@ import {
   type ProviderTrustNoticeLabels,
 } from './ProviderTrustNotice.js';
 import { withLabelDefaults } from './label-defaults.js';
+import { DEFAULT_UPDATE_REVIEW_REASON_LABELS, UpdateReviewList } from './UpdateReviewList.js';
 
 export type ActivityLevelFilter = 'all' | ExtensionLogLevel;
 
@@ -272,6 +274,7 @@ export interface ProviderDetailPageLabels {
   readonly noUpdateCheckYet: string;
   readonly updateConfirmTitle: (providerName: string, version: string | undefined) => string;
   readonly updateConfirmBody: string;
+  readonly updateReviewReasons: Readonly<Record<ProviderUpdateReviewReason, string>>;
   readonly updating: string;
   readonly updateProvider: string;
   readonly filterByLevel: string;
@@ -392,6 +395,7 @@ export const DEFAULT_PROVIDER_DETAIL_PAGE_LABELS: ProviderDetailPageLabels = {
   updateConfirmTitle: (providerName, version) => `Update ${providerName} to v${version}?`,
   updateConfirmBody:
     'The provider manifest is replaced with the validated remote manifest. Enabled state and saved settings stay as they are.',
+  updateReviewReasons: DEFAULT_UPDATE_REVIEW_REASON_LABELS,
   updating: 'Updating…',
   updateProvider: 'Update provider',
   filterByLevel: 'Filter activity by level',
@@ -711,6 +715,15 @@ function UpdateSection({
 }) {
   const hasManifestUrl = data.provider.manifestUrl !== undefined;
   const available = update.check?.remoteManifest;
+  const review =
+    update.check?.status === 'available' ? (
+      <UpdateReviewList
+        check={update.check}
+        reasonLabels={labels.updateReviewReasons}
+        permissionLabel={labels.permissionLabel}
+        contentFlagNames={labels.contentFlagNames}
+      />
+    ) : null;
   return (
     <SettingsSection title={labels.updatesTitle} description={labels.updatesDescription}>
       <div className="flex flex-col gap-3">
@@ -753,6 +766,7 @@ function UpdateSection({
         ) : (
           <p className="text-sm text-muted-foreground">{labels.noUpdateCheckYet}</p>
         )}
+        {review}
       </div>
 
       <Dialog open={confirmOpen} onOpenChange={onConfirmOpenChange}>
@@ -761,6 +775,7 @@ function UpdateSection({
             <DialogTitle>{labels.updateConfirmTitle(providerName, available?.version)}</DialogTitle>
             <DialogDescription>{labels.updateConfirmBody}</DialogDescription>
           </DialogHeader>
+          {review}
           <DialogFooter>
             <Button
               type="button"

@@ -98,6 +98,7 @@ export { buildRecipeTransportPolicy } from './recipe-transport.js';
 export type {
   ProviderUpdateCheck,
   ProviderUpdateDependencies,
+  ProviderUpdateAdditions,
   ProviderUpdateReviewReason,
   ProviderUpdateStatus,
 } from './update-check.js';

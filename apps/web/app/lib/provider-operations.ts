@@ -11,6 +11,7 @@ import {
   loadProviderSettings,
   runProviderHealthCheck,
   type ActivityLevelFilter,
+  type ExtensionsUpdateCheckSummary,
   type ExtensionsUpdateState,
   type InstalledProviderSummary,
   type ProviderActivityState,
@@ -228,6 +229,29 @@ function setCachedUpdateCheck(
   );
 }
 
+const FAILED_CHECKS: ReadonlySet<string> = new Set(['network-error', 'invalid', 'cancelled']);
+
+/** Checks that still describe the installed version of each provider. */
+function currentChecks(
+  data: ProviderUpdateChecks | undefined,
+  providers: readonly InstalledProviderSummary[],
+): ProviderUpdateChecks {
+  const checks: Record<string, ProviderUpdateCheck> = {};
+  for (const provider of providers) {
+    const check = data?.[provider.id];
+    if (check?.currentVersion === provider.version) checks[provider.id] = check;
+  }
+  return checks;
+}
+
+function summarizeChecks(checks: readonly ProviderUpdateCheck[]): ExtensionsUpdateCheckSummary {
+  const failed = checks.filter((check) => FAILED_CHECKS.has(check.status)).length;
+  if (checks.length === 0) return 'nothing';
+  if (failed === checks.length) return 'failed';
+  if (failed > 0) return 'partial';
+  return checks.some((check) => check.status === 'available') ? 'available' : 'up-to-date';
+}
+
 /** Installs an already reviewed manifest and hands the new host set to main. */
 async function installReviewedUpdate(
   db: AppDrizzleDb,
@@ -286,11 +310,17 @@ export function useInstalledProviderUpdates(
   });
 
   // A kept-previous result can describe a version that is no longer installed.
-  const checks: Record<string, ProviderUpdateCheck> = {};
-  for (const provider of providers) {
-    const check = query.data?.[provider.id];
-    if (check?.currentVersion === provider.version) checks[provider.id] = check;
-  }
+  const checks = currentChecks(query.data, providers);
+
+  // A check the user asked for reports its outcome; automatic ones stay quiet.
+  const manual = useMutation({
+    mutationFn: async (): Promise<ExtensionsUpdateCheckSummary | null> => {
+      const result = await query.refetch();
+      // A thrown check already shows its own error.
+      if (result.isError) return null;
+      return summarizeChecks(Object.values(currentChecks(result.data, providers)));
+    },
+  });
 
   const apply = useMutation({
     mutationFn: async (providerId: string) => {
@@ -336,11 +366,17 @@ export function useInstalledProviderUpdates(
     isChecking: query.isFetching,
     applyingProviderId: apply.isPending ? apply.variables : undefined,
     error: failure === null ? null : actionFailureMessage(failure, 'Provider operation failed.'),
+    errorKind: apply.error === null ? 'check' : 'update',
+    // Offline is a standing state, not a result: the list says so without a tap.
+    checkSummary: online ? (manual.data ?? null) : 'offline',
     onCheckAll: () => {
-      if (db !== null && online) void query.refetch();
+      if (db === null || !online) return;
+      apply.reset();
+      manual.mutate();
     },
     onApplyUpdate: (providerId) => {
       if (apply.isPending) return;
+      manual.reset();
       if (checks[providerId]?.requiresConfirmation !== false) {
         options.onReviewUpdate(providerId);
         return;
@@ -359,17 +395,31 @@ export function useProviderUpdate(
   db: AppDrizzleDb | null,
   providerId: string,
   enabled: boolean,
+  installedVersion?: string,
 ): ProviderUpdateOperations {
   const queryClient = useQueryClient();
   const [checkResult, setCheckResult] = useState<ProviderUpdateCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   // What this page checked, else what the list already discovered, so "Review
   // update" lands on the finding instead of an empty section.
+  const isCurrent = (found: ProviderUpdateCheck) =>
+    installedVersion === undefined || found.currentVersion === installedVersion;
+  // Several cached batches can name this provider; the newest one wins.
   const discovered = queryClient
     .getQueriesData<ProviderUpdateChecks>({ queryKey: extensionsQueryKeys.updates() })
-    .map(([, checks]) => checks?.[providerId])
-    .find((found) => found?.status === 'available');
-  const shown = checkResult?.providerId === providerId ? checkResult : (discovered ?? null);
+    .flatMap(([, checks]) => checks?.[providerId] ?? [])
+    .filter(isCurrent)
+    .reduce<ProviderUpdateCheck | undefined>(
+      (newest, found) =>
+        newest === undefined || found.checkedAt > newest.checkedAt ? found : newest,
+      undefined,
+    );
+  const shown =
+    checkResult?.providerId === providerId && isCurrent(checkResult)
+      ? checkResult
+      : discovered?.status === 'available'
+        ? discovered
+        : null;
 
   const check = useMutation({
     mutationFn: async () => {

@@ -5187,6 +5187,36 @@ msgstr "{count} declarado"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.available"
+msgstr "Há atualizações disponíveis."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.failed"
+msgstr "Não foi possível verificar atualizações de nenhum provedor."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.nothing"
+msgstr "Nenhum provedor instalado tem uma URL de manifesto para verificar."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.offline"
+msgstr "Você está offline. Verifique novamente quando reconectar."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.partial"
+msgstr "Não foi possível verificar alguns provedores."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.upToDate"
+msgstr "Todos os provedores estão atualizados."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.chooseProviderPrompt"
 msgstr "Escolha um provedor para revisar sua origem, versão, recursos, idiomas e status."
 
@@ -5319,6 +5349,11 @@ msgstr "Este provedor está em espera ou revogado."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.reviewReason.publisherKey"
 msgstr "A chave do editor mudou ou não pode ser comparada com a instalada."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.webAccess"
+msgstr "Esta versão não está aprovada para o app web, então o provedor deixaria de funcionar aqui."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

@@ -5187,6 +5187,36 @@ msgstr "{count} deklariert"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.available"
+msgstr "Updates sind verfügbar."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.failed"
+msgstr "Kein Anbieter konnte auf Updates geprüft werden."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.nothing"
+msgstr "Kein installierter Anbieter hat eine Manifest-URL zum Prüfen."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.offline"
+msgstr "Du bist offline. Prüfe erneut, sobald du wieder verbunden bist."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.partial"
+msgstr "Einige Anbieter konnten nicht geprüft werden."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.upToDate"
+msgstr "Alle Anbieter sind aktuell."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.chooseProviderPrompt"
 msgstr "Wählen Sie einen Anbieter aus, um dessen Quelle, Version, Funktionen, Sprachen und Status zu überprüfen."
 
@@ -5319,6 +5349,11 @@ msgstr "Dieser Anbieter ist angehalten oder widerrufen."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.reviewReason.publisherKey"
 msgstr "Der Herausgeberschlüssel wurde geändert oder lässt sich nicht mit dem installierten abgleichen."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.webAccess"
+msgstr "Diese Version ist nicht für die Web-App freigegeben, daher würde der Anbieter hier nicht mehr funktionieren."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

@@ -1087,3 +1087,44 @@ describe('ProviderDetailPage affected titles (source health)', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ProviderDetailPage update review', () => {
+  it('names what the update adds in the section and the confirmation', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <ProviderDetailPage
+        providerId="audit-provider"
+        data={data}
+        isLoading={false}
+        isError={false}
+        onToggleEnabled={vi.fn<(enabled: boolean) => void>()}
+        onSaveSettings={() => {}}
+        onRemove={() => {}}
+        update={{
+          check: {
+            providerId: 'audit-provider',
+            status: 'available',
+            currentVersion: '1.0.0',
+            remoteVersion: '1.1.0',
+            checkedAt: '2026-01-01T00:00:00Z',
+            requiresConfirmation: true,
+            reviewReasons: ['domains'],
+            additions: { domains: ['api.example.org'], permissions: [], contentFlags: [] },
+          },
+          isChecking: false,
+          error: null,
+          onCheck: () => {},
+          onApply: () => {},
+          isApplying: false,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('api.example.org')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Update to v1.1.0' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('It reaches new network domains.');
+    expect(dialog).toHaveTextContent('api.example.org');
+  });
+});

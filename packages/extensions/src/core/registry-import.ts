@@ -19,6 +19,7 @@ import { confirmExtensionInstall } from './confirm-install.js';
 import {
   loadTrustStateFor,
   saveTrustStateFor,
+  withCatalogTrustLock,
   verificationOptionsFor,
 } from './catalog-trust-store.js';
 import {
@@ -717,12 +718,13 @@ export async function importExtensionRegistry(
   const parsed = parseExtensionRegistryDocument(input.document);
   if (!parsed.ok) return parsed;
   const context: ExtensionTrustDependencies = { ...trust, db: trust.db ?? deps.db };
-  const verified = await verifyExtensionRegistryEntries(parsed.value.entries, context);
+  const verified = await withCatalogTrustLock(context.db ?? deps.db, async () => {
+    const checked = await verifyExtensionRegistryEntries(parsed.value.entries, context);
+    if (!checked.ok || checked.value.trustState === undefined) return checked;
+    const saved = await saveTrustStateFor(context, checked.value.trustState);
+    return saved.ok ? checked : saved;
+  });
   if (!verified.ok) return verified;
-  if (verified.value.trustState !== undefined) {
-    const saved = await saveTrustStateFor(context, verified.value.trustState);
-    if (!saved.ok) return saved;
-  }
 
   await upsertExtensionRegistry(deps.db, parsed.value.registry);
   return ok({ ...parsed.value, entries: verified.value.entries });

@@ -2,6 +2,7 @@ export {
   ExtensionsPage,
   DEFAULT_EXTENSIONS_PAGE_LABELS,
   type ExtensionsUpdateState,
+  type ExtensionsUpdateCheckSummary,
   type ExtensionsPageLabels,
   type ExtensionsPageProps,
 } from './components/ExtensionsPage.js';
@@ -113,6 +114,7 @@ export {
   type ProviderHealthCheckStatus,
   type ProviderHealthStatus,
   type ProviderUpdateCheck,
+  type ProviderUpdateAdditions,
   type ProviderUpdateReviewReason,
   type ProviderUpdateStatus,
 } from './core/index.js';

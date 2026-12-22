@@ -593,7 +593,8 @@ export async function confirmRecipeInstall(
   }
 
   let keyTrust: PublisherKeyTrustInfo | null = null;
-  let pendingTrust: CatalogTrustState | undefined;
+  // Set for an add-link install, whose publisher pin is saved after the write.
+  let pendingPin: (() => Promise<AppResult<void>>) | undefined;
   if (expected.descriptor !== null) {
     const reverified = await verifySignedRecipe(
       expected.descriptor,
@@ -612,7 +613,14 @@ export async function confirmRecipeInstall(
           }),
         );
       }
-      pendingTrust = reverified.value.nextTrustState;
+      const descriptor = expected.descriptor;
+      const linkRecord = expected.linkKey.record;
+      // Verify again at save time: the state may have moved since the check above.
+      pendingPin = () =>
+        withCatalogTrustLock(deps.db, async () => {
+          const latest = await verifySignedRecipe(descriptor, recipe, deps, [linkRecord]);
+          return latest.ok ? saveCatalogTrustState(deps.db, latest.value.nextTrustState) : latest;
+        });
     }
   }
 
@@ -673,8 +681,8 @@ export async function confirmRecipeInstall(
     return write;
   }
 
-  if (pendingTrust !== undefined) {
-    const saved = await saveCatalogTrustState(deps.db, pendingTrust);
+  if (pendingPin !== undefined) {
+    const saved = await pendingPin();
     if (!saved.ok) {
       // The install above is already written and verified, so this failure
       // must not fail the confirm: reporting an error here would strand an

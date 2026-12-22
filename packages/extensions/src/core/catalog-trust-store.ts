@@ -71,6 +71,8 @@ const trustStateQueues = new WeakMap<AppDrizzleDb, Promise<unknown>>();
 /**
  * Serializes a read-verify-write of the trust state. The state is one stored
  * value, so two overlapping writers would drop each other's pins and floors.
+ * Every writer loads, verifies and saves inside one task. Not re-entrant: never
+ * call a locking function from inside a task, and keep network I/O out of it.
  */
 export function withCatalogTrustLock<T>(db: AppDrizzleDb, task: () => Promise<T>): Promise<T> {
   const next = (trustStateQueues.get(db) ?? Promise.resolve()).then(task, task);
@@ -349,6 +351,20 @@ export async function trustCustomPublisherKey(
       ),
     );
   }
+  return withCatalogTrustLock(db, () =>
+    trustVerifiedKey(db, input, record, fingerprint.value, nowMs),
+  );
+}
+
+/** The read-verify-write of `trustCustomPublisherKey`; runs under the trust lock. */
+async function trustVerifiedKey(
+  db: AppDrizzleDb,
+  input: TrustCustomPublisherKeyInput,
+  record: PublisherKeyRecord,
+  fingerprint: string,
+  nowMs: number,
+): Promise<AppResult<PublisherKeyTrustInfo>> {
+  const subtle = input.subtle;
   const rootResult = validateCatalogTrustRoot(input.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT);
   if (!rootResult.ok) return rootResult;
   const trustRoot = rootResult.value;
@@ -362,7 +378,7 @@ export async function trustCustomPublisherKey(
       official.algorithm === record.algorithm &&
       official.publicKey === record.publicKey
     ) {
-      return ok(buildPublisherKeyTrustInfo(record, fingerprint.value, 'official'));
+      return ok(buildPublisherKeyTrustInfo(record, fingerprint, 'official'));
     }
     const officialFingerprint = await publisherKeyFingerprint(official, subtle);
     return err(
@@ -372,10 +388,8 @@ export async function trustCustomPublisherKey(
         {
           keyId: record.keyId,
           publisherId: record.publisherId,
-          officialFingerprint: officialFingerprint.ok
-            ? officialFingerprint.value
-            : fingerprint.value,
-          presentedFingerprint: fingerprint.value,
+          officialFingerprint: officialFingerprint.ok ? officialFingerprint.value : fingerprint,
+          presentedFingerprint: fingerprint,
         },
       ),
     );
@@ -384,7 +398,7 @@ export async function trustCustomPublisherKey(
     record.status === 'revoked' ||
     (trustRoot.revokedKeys ?? []).includes(record.keyId) ||
     trustState.revokedKeyIds.includes(record.keyId) ||
-    trustState.revokedKeyFingerprints.includes(fingerprint.value)
+    trustState.revokedKeyFingerprints.includes(fingerprint)
   ) {
     return err(
       keyTrustError('extensions.catalog.key_revoked', 'The publisher key has been revoked.', {
@@ -406,7 +420,14 @@ export async function trustCustomPublisherKey(
  * a chain-verified rotation). Never marks a first-use key trusted; use
  * `trustCustomPublisherKey` for explicit out-of-band verification.
  */
-export async function pinCustomPublisherKey(
+export function pinCustomPublisherKey(
+  db: AppDrizzleDb,
+  input: PinCustomPublisherKeyInput,
+): Promise<AppResult<PublisherKeyTrustInfo>> {
+  return withCatalogTrustLock(db, () => pinKeyLocked(db, input));
+}
+
+async function pinKeyLocked(
   db: AppDrizzleDb,
   input: PinCustomPublisherKeyInput,
 ): Promise<AppResult<PublisherKeyTrustInfo>> {

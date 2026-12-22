@@ -5187,6 +5187,36 @@ msgstr "已声明 {count} 项"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.available"
+msgstr "有可用更新。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.failed"
+msgstr "无法检查任何提供方的更新。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.nothing"
+msgstr "没有已安装的提供方记录了可检查的清单网址。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.offline"
+msgstr "你已离线。重新连接后请再次检查。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.partial"
+msgstr "部分提供方无法检查。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.upToDate"
+msgstr "所有提供方均已是最新版本。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.chooseProviderPrompt"
 msgstr "选择一个提供方以检查其来源、版本、能力、语言和状态。"
 
@@ -5319,6 +5349,11 @@ msgstr "此提供方已暂停或已撤销。"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.reviewReason.publisherKey"
 msgstr "发布者密钥已更改，或无法与已安装的密钥匹配。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.webAccess"
+msgstr "此版本未获准用于网页应用，因此该提供方在此处将无法使用。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

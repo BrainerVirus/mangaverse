@@ -15,6 +15,7 @@ import { isPreparedRecipeManifest } from './prepare-install.js';
 import {
   loadTrustStateFor,
   saveTrustStateFor,
+  withCatalogTrustLock,
   verificationOptionsFor,
 } from './catalog-trust-store.js';
 import { clearUninstallIntent } from './install-lifecycle.js';
@@ -63,17 +64,23 @@ export async function confirmExtensionInstall(
       ...(deps.now !== undefined ? { now: deps.now } : {}),
       ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
     };
-    const stateResult = await loadTrustStateFor(trustContext);
-    if (!stateResult.ok) return stateResult;
-    const verified = await verifySignedRecipeDescriptor(
-      session.signedDescriptor,
-      verificationOptionsFor(trustContext, stateResult.value),
-    );
-    if (!verified.ok) return verified;
-    const agreement = await verifyDescriptorAgainstRecipe(verified.value.descriptor, recipe.value);
-    if (!agreement.ok) return agreement;
-    const saved = await saveTrustStateFor(trustContext, verified.value.trustState);
-    if (!saved.ok) return saved;
+    const descriptor = session.signedDescriptor;
+    const trusted = await withCatalogTrustLock(deps.db, async () => {
+      const stateResult = await loadTrustStateFor(trustContext);
+      if (!stateResult.ok) return stateResult;
+      const verified = await verifySignedRecipeDescriptor(
+        descriptor,
+        verificationOptionsFor(trustContext, stateResult.value),
+      );
+      if (!verified.ok) return verified;
+      const agreement = await verifyDescriptorAgainstRecipe(
+        verified.value.descriptor,
+        recipe.value,
+      );
+      if (!agreement.ok) return agreement;
+      return saveTrustStateFor(trustContext, verified.value.trustState);
+    });
+    if (!trusted.ok) return trusted;
   }
   const origin = validateManifestOrigin(session.source.manifestUrl);
   if (!origin.ok) return origin;

@@ -110,7 +110,12 @@ function ProviderDetailRouteContent() {
     lastCheckedAt: activity.lastHealthCheckAt,
     explicitContent: appSettings.data?.settings.explicitContent ?? false,
   });
-  const update = useProviderUpdate(db, providerId, dbStatus === 'ready');
+  const update = useProviderUpdate(
+    db,
+    providerId,
+    dbStatus === 'ready',
+    data?.provider.installedVersion,
+  );
   const unreachable = useProviderUnreachable(providerId);
 
   const toggleEnabledMutation = useMutation({

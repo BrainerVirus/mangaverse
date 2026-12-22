@@ -560,6 +560,35 @@ const D = {
     id: 'extensions.page.reviewReason.providerRefused',
     message: 'This provider is on hold or revoked.',
   }),
+  pageReviewWebAccess: msg({
+    id: 'extensions.page.reviewReason.webAccess',
+    message:
+      'This version is not approved for the web app, so the provider would stop working here.',
+  }),
+  pageCheckUpToDate: msg({
+    id: 'extensions.page.checkSummary.upToDate',
+    message: 'All providers are up to date.',
+  }),
+  pageCheckAvailable: msg({
+    id: 'extensions.page.checkSummary.available',
+    message: 'Updates are available.',
+  }),
+  pageCheckPartial: msg({
+    id: 'extensions.page.checkSummary.partial',
+    message: 'Some providers could not be checked.',
+  }),
+  pageCheckFailed: msg({
+    id: 'extensions.page.checkSummary.failed',
+    message: 'Could not check any provider for updates.',
+  }),
+  pageCheckNothing: msg({
+    id: 'extensions.page.checkSummary.nothing',
+    message: 'No installed provider records a manifest URL to check.',
+  }),
+  pageCheckOffline: msg({
+    id: 'extensions.page.checkSummary.offline',
+    message: 'You are offline. Check again when you reconnect.',
+  }),
 
   // Provider detail page.
   detailReportOk: msg({ id: 'extensions.detail.reportStatus.ok', message: 'ok' }),
@@ -1405,6 +1434,15 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     trustKeyHelp: t(D.keyTrustTrustKeyHelp),
   };
 
+  const updateReviewReasons = {
+    domains: t(D.pageReviewDomains),
+    permissions: t(D.pageReviewPermissions),
+    'content-flags': t(D.pageReviewContentFlags),
+    'publisher-key': t(D.pageReviewPublisherKey),
+    'provider-refused': t(D.pageReviewRefused),
+    'web-access': t(D.pageReviewWebAccess),
+  };
+
   const trustBadge: ProviderTrustBadgeLabels = {
     revoked: t(D.trustBadgeRevoked),
     held: t(D.trustBadgeHeld),
@@ -1567,12 +1605,21 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     reviewUpdate: t(D.pageReviewUpdate),
     updatingProvider: t(D.detailUpdating),
     updateFailedTitle: t(D.pageUpdateFailed),
-    updateReviewReasons: {
-      domains: t(D.pageReviewDomains),
-      permissions: t(D.pageReviewPermissions),
-      'content-flags': t(D.pageReviewContentFlags),
-      'publisher-key': t(D.pageReviewPublisherKey),
-      'provider-refused': t(D.pageReviewRefused),
+    updateCheckFailedTitle: t(D.detailUpdateCheckFailed),
+    updateReviewReasons,
+    permissionLabel: extensionPermissionLabel,
+    contentFlagNames: {
+      nsfw: t(D.flagsNsfw),
+      suggestive: t(D.flagsSuggestive),
+      violence: t(D.flagsViolence),
+    },
+    updateCheckSummary: {
+      'up-to-date': t(D.pageCheckUpToDate),
+      available: t(D.pageCheckAvailable),
+      partial: t(D.pageCheckPartial),
+      failed: t(D.pageCheckFailed),
+      nothing: t(D.pageCheckNothing),
+      offline: t(D.pageCheckOffline),
     },
   };
 
@@ -1648,6 +1695,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     updateConfirmTitle: (providerName, version) =>
       tv(D.detailUpdateConfirmTitle, { providerName, version }),
     updateConfirmBody: t(D.detailUpdateConfirmBody),
+    updateReviewReasons,
     updating: t(D.detailUpdating),
     updateProvider: t(D.detailUpdateProvider),
     filterByLevel: t(D.detailFilterByLevel),

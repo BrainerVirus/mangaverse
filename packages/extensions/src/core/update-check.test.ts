@@ -330,6 +330,20 @@ describe('requiresConfirmation', () => {
     });
   });
 
+  it('lists exactly what the update adds', async () => {
+    const result = await checkAgainst({
+      network: { domains: ['api.example.org'] },
+      permissions: [...manifestV1.permissions, 'storage.local'],
+      contentFlags: { ...manifestV1.contentFlags, violence: true },
+    });
+
+    expect(result.additions).toEqual({
+      domains: ['api.example.org'],
+      permissions: ['storage.local'],
+      contentFlags: ['violence'],
+    });
+  });
+
   it.each([
     ['domains', { network: { domains: ['api.example.org'] } }],
     ['permissions', { permissions: ['network.http', 'storage.local'] }],

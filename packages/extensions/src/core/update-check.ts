@@ -8,7 +8,11 @@ import { recordExtensionLog, sanitizeLogMessage } from './extension-logs.js';
 import { compareSemver } from './health-check.js';
 import { fetchAndValidateManifestFromUrl } from './manifest-fetch.js';
 import { updateInstalledProviderManifest } from './providers-ops.js';
-import { validateManifestInstallPolicy, type ExtensionInstallPolicy } from './install-policy.js';
+import {
+  currentExtensionInstallPolicy,
+  validateManifestInstallPolicy,
+  type ExtensionInstallPolicy,
+} from './install-policy.js';
 import {
   checkInstalledRecipe,
   confirmRecipeInstall,
@@ -34,15 +38,17 @@ export type ProviderUpdateReviewReason =
   | 'permissions'
   | 'content-flags'
   | 'publisher-key'
-  | 'provider-refused';
+  | 'provider-refused'
+  | 'web-access';
 
-const REVIEW_REASON_MESSAGES: Readonly<Record<ProviderUpdateReviewReason, string>> = {
-  domains: 'It reaches new network domains.',
-  permissions: 'It requests new permissions.',
-  'content-flags': 'It adds content flags.',
-  'publisher-key': 'Its publisher key changed or cannot be matched to the installed one.',
-  'provider-refused': 'This provider is on hold or revoked.',
-};
+type ContentFlag = 'nsfw' | 'suggestive' | 'violence';
+
+/** Exactly what an update adds over the installed row. */
+export interface ProviderUpdateAdditions {
+  readonly domains: readonly string[];
+  readonly permissions: readonly string[];
+  readonly contentFlags: readonly ContentFlag[];
+}
 
 export interface ProviderUpdateCheck {
   readonly providerId: string;
@@ -56,6 +62,12 @@ export interface ProviderUpdateCheck {
   /** Set when `status` is `available`: true when one tap must not apply it. */
   readonly requiresConfirmation?: boolean;
   readonly reviewReasons?: readonly ProviderUpdateReviewReason[];
+  readonly additions?: ProviderUpdateAdditions;
+}
+
+interface UpdateReview {
+  readonly reviewReasons: readonly ProviderUpdateReviewReason[];
+  readonly additions: ProviderUpdateAdditions;
 }
 
 export interface ProviderUpdateDependencies {
@@ -85,29 +97,32 @@ const NETWORK_CODES = new Set([
   'extensions.core.fetch.http_error',
 ]);
 
-function adds(next: readonly string[], previous: readonly string[]): boolean {
+function added(next: readonly string[], previous: readonly string[]): readonly string[] {
   const known = new Set(previous);
-  return next.some((value) => !known.has(value));
+  return next.filter((value) => !known.has(value));
 }
 
 /**
  * What widens between the installed row and the remote manifest. Anything that
  * cannot be proven unchanged counts as changed.
  */
-async function reviewReasonsFor(
+async function reviewUpdate(
   installed: ExtensionInstallMetadata,
   remote: ProviderManifest,
   recipe: RecipeInstallReview | undefined,
   deps: ProviderUpdateDependencies,
-): Promise<readonly ProviderUpdateReviewReason[]> {
+): Promise<UpdateReview> {
   const previous = installed.manifest;
   const reasons: ProviderUpdateReviewReason[] = [];
-  if (adds(remote.network?.domains ?? [], previous.network?.domains ?? [])) reasons.push('domains');
-  if (adds(remote.permissions, previous.permissions)) reasons.push('permissions');
   const flags = ['nsfw', 'suggestive', 'violence'] as const;
-  if (flags.some((flag) => remote.contentFlags[flag] && !previous.contentFlags[flag])) {
-    reasons.push('content-flags');
-  }
+  const additions: ProviderUpdateAdditions = {
+    domains: added(remote.network?.domains ?? [], previous.network?.domains ?? []),
+    permissions: added(remote.permissions, previous.permissions),
+    contentFlags: flags.filter((flag) => remote.contentFlags[flag] && !previous.contentFlags[flag]),
+  };
+  if (additions.domains.length > 0) reasons.push('domains');
+  if (additions.permissions.length > 0) reasons.push('permissions');
+  if (additions.contentFlags.length > 0) reasons.push('content-flags');
   const providerId = String(installed.id);
   let keyChanged =
     recipe?.authenticity.status === 'verified'
@@ -127,7 +142,17 @@ async function reviewReasonsFor(
   if (!lifecycles.ok || lifecycles.value.get(providerId)?.refusal !== null) {
     reasons.push('provider-refused');
   }
-  return reasons;
+  // The web app runs only approved releases. Losing approval drops the provider
+  // there, and the revision floor then blocks going back.
+  if (
+    (deps.policy ?? currentExtensionInstallPolicy()).runtime === 'web' &&
+    lifecycles.ok &&
+    lifecycles.value.get(providerId)?.webGateway !== undefined &&
+    (recipe === undefined || recipe.desktopOnly !== false)
+  ) {
+    reasons.push('web-access');
+  }
+  return { reviewReasons: reasons, additions };
 }
 
 /**
@@ -148,7 +173,7 @@ export async function checkProviderUpdate(
       readonly remoteVersion?: string;
       readonly message?: string;
       readonly remoteManifest?: ProviderManifest;
-      readonly reviewReasons?: readonly ProviderUpdateReviewReason[];
+      readonly review?: UpdateReview;
     } = {},
   ): Promise<ProviderUpdateCheck> => {
     if (status !== 'cancelled') {
@@ -173,10 +198,11 @@ export async function checkProviderUpdate(
       ...(extra.remoteVersion !== undefined ? { remoteVersion: extra.remoteVersion } : {}),
       ...(extra.message !== undefined ? { message: extra.message } : {}),
       ...(extra.remoteManifest !== undefined ? { remoteManifest: extra.remoteManifest } : {}),
-      ...(extra.reviewReasons !== undefined
+      ...(extra.review !== undefined
         ? {
-            requiresConfirmation: extra.reviewReasons.length > 0,
-            reviewReasons: extra.reviewReasons,
+            requiresConfirmation: extra.review.reviewReasons.length > 0,
+            reviewReasons: extra.review.reviewReasons,
+            additions: extra.review.additions,
           }
         : {}),
     };
@@ -268,23 +294,20 @@ export async function checkProviderUpdate(
         installed: metadata,
         recipe: remote,
       });
-      const reviewReasons = await reviewReasonsFor(metadata, remoteManifest, remote, deps);
-      const added = remote.update?.domainsAdded ?? [];
+      const review = await reviewUpdate(metadata, remoteManifest, remote, deps);
+      const domainsAdded = remote.update?.domainsAdded ?? [];
       const removed = remote.update?.domainsRemoved ?? [];
       return finish('available', {
         remoteVersion: remote.version,
         message: [
           `Update available: v${remote.version}.`,
-          added.length > 0 ? `Network domains added: ${added.join(', ')}.` : '',
+          domainsAdded.length > 0 ? `Network domains added: ${domainsAdded.join(', ')}.` : '',
           removed.length > 0 ? `Network domains removed: ${removed.join(', ')}.` : '',
-          ...reviewReasons
-            .filter((reason) => reason !== 'domains')
-            .map((reason) => REVIEW_REASON_MESSAGES[reason]),
         ]
           .filter(Boolean)
           .join(' '),
         remoteManifest,
-        reviewReasons,
+        review,
       });
     }
     const remoteManifest = withoutRecipeFields(remote);
@@ -292,15 +315,12 @@ export async function checkProviderUpdate(
       reviewed: canonicalDocumentJson(remoteManifest),
       installed: metadata,
     });
-    const reviewReasons = await reviewReasonsFor(metadata, remoteManifest, undefined, deps);
+    const review = await reviewUpdate(metadata, remoteManifest, undefined, deps);
     return finish('available', {
       remoteVersion: remote.version,
-      message: [
-        `Update available: v${remote.version}.`,
-        ...reviewReasons.map((reason) => REVIEW_REASON_MESSAGES[reason]),
-      ].join(' '),
+      message: `Update available: v${remote.version}.`,
       remoteManifest,
-      reviewReasons,
+      review,
     });
   }
   if (comparison < 0) {

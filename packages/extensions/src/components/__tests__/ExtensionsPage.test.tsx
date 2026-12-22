@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import type { InstalledProviderSummary } from '../../types.js';
 import type { ProviderUpdateCheck } from '../../core/update-check.js';
 import { ExtensionsPage, type ExtensionsUpdateState } from '../ExtensionsPage.js';
+import { defaultPermissionLabel } from '../provider-data-labels.js';
 
 const INSTALLED: InstalledProviderSummary = {
   id: 'demo',
@@ -381,6 +382,44 @@ describe('ExtensionsPage update discovery', () => {
 
     expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
     expect(screen.getByText('Disk full.')).toBeInTheDocument();
+  });
+
+  it('names what a reviewed update adds', () => {
+    renderPage({
+      updates: updates({
+        requiresConfirmation: true,
+        reviewReasons: ['domains', 'permissions', 'content-flags'],
+        additions: {
+          domains: ['api.example.org'],
+          permissions: ['storage.local'],
+          contentFlags: ['violence'],
+        },
+      }),
+    });
+
+    expect(screen.getByText('api.example.org')).toBeInTheDocument();
+    expect(screen.getByText('Violence')).toBeInTheDocument();
+    expect(screen.getByText(defaultPermissionLabel('storage.local'))).toBeInTheDocument();
+  });
+
+  it('announces the result of a manual check', () => {
+    renderPage({ updates: updates({ status: 'up-to-date' }, { checkSummary: 'up-to-date' }) });
+
+    expect(screen.getByRole('status')).toHaveTextContent('All providers are up to date.');
+  });
+
+  it('disables the check and says why while offline', () => {
+    renderPage({ updates: updates({}, { checkSummary: 'offline' }) });
+
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('You are offline.');
+  });
+
+  it('titles a failed check as a check, not an update', () => {
+    renderPage({ updates: updates({}, { error: 'Disk full.', errorKind: 'check' }) });
+
+    expect(screen.getByText('Update check failed')).toBeInTheDocument();
+    expect(screen.queryByText('Update failed')).toBeNull();
   });
 
   it('has no check button with no installed provider', () => {

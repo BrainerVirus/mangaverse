@@ -5187,6 +5187,36 @@ msgstr "{count} dinyatakan"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.available"
+msgstr "Pembaruan tersedia."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.failed"
+msgstr "Tidak ada penyedia yang dapat diperiksa pembaruannya."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.nothing"
+msgstr "Tidak ada penyedia terpasang yang memiliki URL manifes untuk diperiksa."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.offline"
+msgstr "Anda sedang luring. Periksa lagi setelah tersambung."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.partial"
+msgstr "Beberapa penyedia tidak dapat diperiksa."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.upToDate"
+msgstr "Semua penyedia sudah versi terbaru."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.chooseProviderPrompt"
 msgstr "Pilih penyedia untuk meninjau sumber, versi, kemampuan, bahasa, dan statusnya."
 
@@ -5319,6 +5349,11 @@ msgstr "Penyedia ini ditahan atau dicabut."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.reviewReason.publisherKey"
 msgstr "Kunci penerbit berubah atau tidak dapat dicocokkan dengan yang terpasang."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.webAccess"
+msgstr "Versi ini belum disetujui untuk aplikasi web, sehingga penyedia akan berhenti berfungsi di sini."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
