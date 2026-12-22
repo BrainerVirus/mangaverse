@@ -9,7 +9,7 @@
     "test:e2e:production": "turbo run test:e2e:production",
     "test:sync": "node scripts/sync/run-tests.mjs",
     "test:sync-client": "SYNC_LOCAL_STACK=1 pnpm --filter @app/db exec vitest run --config vitest.config.ts src/sync/local-stack.integration.test.ts src/sync/local-stack-auth.integration.test.ts",
-    "recipe:test": "turbo run build --filter=@app/platform --filter=@app/extensions-sdk --output-logs=errors-only 1>&2 && node scripts/recipe-test.mjs",
+    "recipe:test": "(turbo run build --filter=@app/platform --filter=@app/extensions-sdk --output-logs=errors-only 1>&2 || exit 1) && node scripts/recipe-test.mjs",
     "test:gateway": "node --test gateway/test/*.test.mjs",
     "test:watch": "vitest watch",
     "test:stories": "vitest run --config storybook/vitest.config.mts",

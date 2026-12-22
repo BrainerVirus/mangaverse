@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { GATEWAY_NOTE, main, parseCommand } from "./recipe-test.mjs";
+import { createRecorder, GATEWAY_NOTE, main, parseCommand, RECORDING_NOTE } from "./recipe-test.mjs";
 
 const run = promisify(execFile);
 const sdk = new URL("../packages/extensions-sdk/src/recipe/", import.meta.url);
@@ -128,6 +128,105 @@ test("a recording replays with no network and holds no headers", async () => {
   await command([...base, "--op", "search", "--record", directory]);
   assert.deepEqual((await readdir(directory)).sort(), ["01-search.html", "recording.json"]);
 });
+
+test("a blocked step keeps the good recording, even when the recipe has a problem too", async () => {
+  const directory = path.join(folder, "blocked");
+  assert.equal((await command([...base, "--record", directory])).code, 0);
+  const contents = async () => {
+    const names = (await readdir(directory)).sort();
+    return Promise.all(
+      names.map(async (name) => [name, await readFile(path.join(directory, name), "utf8")]),
+    );
+  };
+  const good = await contents();
+
+  const recipe = JSON.parse(await readFile(recipeFile, "utf8"));
+  recipe.operations.search.map.coverUrl.selector = "img.no-such-cover";
+  const file = path.join(folder, "broken-cover.json");
+  await writeFile(file, JSON.stringify(recipe));
+  let requests = 0;
+  const { code, output } = await command([file, "--query", "one", "--record", directory], {
+    hop: () => {
+      requests += 1;
+      return requests === 1 ? page() : page(Buffer.from("Blocked. Your IP: 203.0.113.7"), 403);
+    },
+  });
+
+  assert.equal(requests, 2);
+  assert.equal(code, 1);
+  assert.match(output, /coverUrl is missing in 2 of 2/);
+  assert.match(output, /Responses not saved/);
+  assert.deepEqual(await contents(), good);
+});
+
+test("an answer that refuses the reader is never recorded", async () => {
+  const recordedStatuses = async (statuses) => {
+    const queue = [...statuses];
+    const recorder = createRecorder(async () => ({
+      ok: true,
+      value: { status: queue.shift(), headers: {}, bodyText: "Your IP: 203.0.113.7" },
+    }));
+    for (const _ of statuses) await recorder.send({ operation: "search", stepIndex: 0 });
+    return recorder.responses.map(({ status }) => status);
+  };
+  assert.deepEqual(await recordedStatuses([401, 403, 408, 425, 429, 451, 500, 503, 520]), []);
+  assert.deepEqual(await recordedStatuses([200, 404]), [200, 404]);
+});
+
+test("saving a recording says to check it before committing", async () => {
+  const text = await command([...base, "--record", path.join(folder, "note-text")]);
+  assert.ok(text.output.includes(RECORDING_NOTE));
+  // With --json, stdout stays one JSON document.
+  const json = await command([...base, "--json", "--record", path.join(folder, "note-json")]);
+  assert.equal(JSON.parse(json.output).outcome, "pass");
+  assert.ok(json.errors.includes(RECORDING_NOTE));
+  assert.ok(!(await command(base)).output.includes(RECORDING_NOTE));
+});
+
+test("a replay reads regular files only", async () => {
+  const directory = path.join(folder, "links");
+  assert.equal((await command([...base, "--record", directory])).code, 0);
+  const replaceWithLink = async (name) => {
+    const target = path.join(folder, `outside-${name}`);
+    await rename(path.join(directory, name), target);
+    await symlink(target, path.join(directory, name));
+  };
+  await replaceWithLink("01-search.html");
+  const body = await command([recipeFile, "--replay", directory]);
+  assert.equal(body.code, 1);
+  assert.match(body.output, /01-search\.html is missing or is not a regular file/);
+
+  await replaceWithLink("recording.json");
+  const index = await command([recipeFile, "--replay", directory]);
+  assert.equal(index.code, 1);
+  assert.match(index.errors, /No recording found/);
+});
+
+test(
+  "a failed build exits 1, not the code for an unreachable site",
+  { skip: process.platform === "win32" },
+  async () => {
+    const manifest = JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    const bin = await mkdtemp(path.join(folder, "bin-"));
+    const exitCode = async (turbo, node) => {
+      for (const [name, code] of Object.entries({ turbo, node })) {
+        await writeFile(path.join(bin, name), `#!/bin/sh\nexit ${code}\n`);
+        await chmod(path.join(bin, name), 0o755);
+      }
+      return run("/bin/sh", ["-c", manifest.scripts["recipe:test"]], {
+        env: { PATH: bin },
+      }).then(
+        () => 0,
+        (error) => error.code,
+      );
+    };
+    assert.equal(await exitCode(2, 0), 1);
+    assert.equal(await exitCode(0, 2), 2);
+    assert.equal(await exitCode(0, 0), 0);
+  },
+);
 
 test("a recording cannot name files outside its folder", async () => {
   const directory = await mkdtemp(path.join(folder, "bad-"));

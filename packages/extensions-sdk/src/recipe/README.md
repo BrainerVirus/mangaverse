@@ -646,11 +646,14 @@ the desktop app's transport, with its declared-domain and private-address checks
 - `--query <text>` changes the search (default `one`). `--op <name>` tests one
   operation; the steps it needs run first.
 - `--record <dir>` saves the response bodies and `--replay <dir>` runs from them with
-  no network, for CI. Headers are not saved. An unreachable site never replaces a
-  recording.
+  no network, for CI. Nothing is saved when the site refuses or fails any step, so a
+  blocked run never replaces a recording. A replay reads regular files only, not links.
+- Check a recording before you commit it. Headers are not saved, but bodies are saved
+  as the site sent them and may hold your IP address, a session token or a nonce.
 - A missing required field fails. A declared optional field, or a chapter number,
   fails when no result has it (of two or more) and is a warning otherwise.
-- Exit codes: 0 pass, 1 recipe problem, 2 site unreachable. HTTP 401, 403, 408, 425,
+- Exit codes: 0 pass, 1 recipe problem (also a wrong argument or a failed build),
+  2 site unreachable. HTTP 401, 403, 408, 425,
   429, 451 and 5xx count as unreachable; other failed statuses count as a recipe problem.
 - Requests start at least 2 seconds apart, redirects included. A 429, or a 503 with
   `Retry-After`, is retried once after the wait, up to two minutes.

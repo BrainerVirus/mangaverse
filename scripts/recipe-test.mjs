@@ -15,7 +15,7 @@
  */
 import { lookup } from "node:dns/promises";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -29,12 +29,16 @@ import {
 import {
   RECIPE_TEST_DEFAULT_QUERY,
   RECIPE_TEST_PACE_MS,
+  isSiteStatus,
   runRecipeTest,
 } from "../packages/extensions-sdk/dist/recipe-test.js";
 
 export const EXIT = { pass: 0, "recipe-problem": 1, "site-unreachable": 2 };
 export const GATEWAY_NOTE =
   "This ran from your computer's IP address. It does not prove the site works through the web gateway.";
+
+export const RECORDING_NOTE =
+  "Responses are saved as the site sent them. They may hold your IP address, a session token or a nonce. Check the files before you commit them.";
 
 const INDEX_FILE = "recording.json";
 const BODY_FILE = /^\d{2,3}-[A-Za-z]+\.(?:json|html)$/;
@@ -173,14 +177,14 @@ function requestKey({ operation, stepIndex, method, url, body }) {
 }
 
 /** Wraps `send` and keeps each usable response. Headers are never saved. */
-function createRecorder(send) {
+export function createRecorder(send) {
   const responses = [];
   return {
     responses,
     send: async (request, waitForTurn) => {
       const result = await send(request, waitForTurn);
-      // A "slow down" answer is retried, so only the answer that followed it is worth replaying.
-      if (result.ok && result.value.status !== 429 && result.value.status !== 503) {
+      // A page that refuses the reader often shows their IP, and is no use in a replay.
+      if (result.ok && !isSiteStatus(result.value.status)) {
         const { operation, stepIndex, method, url, body } = request;
         const { status, bodyText } = result.value;
         responses.push({ operation, stepIndex, method, url, body, status, bodyText });
@@ -190,10 +194,16 @@ function createRecorder(send) {
   };
 }
 
+/** A recording may come from someone else, so a link in it must not lead to another file. */
+async function readRegularFile(file) {
+  if (!(await lstat(file)).isFile()) throw new Error(`${file} is not a regular file.`);
+  return readFile(file, "utf8");
+}
+
 async function readIndex(directory) {
   let text;
   try {
-    text = await readFile(path.join(directory, INDEX_FILE), "utf8");
+    text = await readRegularFile(path.join(directory, INDEX_FILE));
   } catch {
     throw new CommandError(`No recording found in ${directory}. Make one with --record.`);
   }
@@ -265,10 +275,13 @@ function createReplaySend(directory, index) {
       );
     }
     try {
-      const bodyText = await readFile(path.join(directory, entry.file), "utf8");
+      const bodyText = await readRegularFile(path.join(directory, entry.file));
       return { ok: true, value: { status: entry.status, headers: {}, bodyText } };
     } catch {
-      return failure("recipe-test.not-recorded", `The recording is missing ${entry.file}.`);
+      return failure(
+        "recipe-test.not-recorded",
+        `${entry.file} is missing or is not a regular file. Record it again.`,
+      );
     }
   };
 }
@@ -371,8 +384,12 @@ export async function main(argv, { print = console.log, printError = console.err
     });
 
     let recorded = false;
-    // An unreachable site must not replace a good recording.
-    if (recorder !== undefined && report.outcome !== "site-unreachable") {
+    // A run the site cut short must not replace a good recording. The outcome does not tell:
+    // it is "recipe-problem" when an earlier step had a recipe error too.
+    const cutShort = report.operations.some(({ problems }) =>
+      problems.some(({ severity, cause }) => severity === "error" && cause === "site"),
+    );
+    if (recorder !== undefined && !cutShort) {
       await writeRecording(command.record, recipe, command, recorder.responses);
       recorded = true;
     }
@@ -393,11 +410,13 @@ export async function main(argv, { print = console.log, printError = console.err
           2,
         ),
       );
+      if (recorded) printError(RECORDING_NOTE);
       return exitCode;
     }
     if (report.skipped.length > 0) say(`Not run: ${report.skipped.join(", ")}`);
     if (recorder !== undefined) {
       say(recorded ? `Responses saved in ${command.record}` : "Responses not saved.");
+      if (recorded) say(RECORDING_NOTE);
     }
     say(VERDICT[report.outcome]);
     if (live) say(GATEWAY_NOTE);
