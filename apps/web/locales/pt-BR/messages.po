@@ -2744,11 +2744,6 @@ msgid "discover.titlesLabel"
 msgstr "títulos"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.trending"
-msgstr "Tendências"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/DnsSettingsSection.tsx
 msgid "dns.active"
 msgstr "Resolvedor DNS ativo: {resolver}."
@@ -12659,7 +12654,7 @@ msgstr "Resumo da configuração"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.tapZones.body"
-msgstr "Toque na borda para avançar e no meio para mostrar os controles. Setas e gestos também funcionam."
+msgstr "Toque na borda para avançar e no meio para mostrar os controles. As setas do teclado também funcionam."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx

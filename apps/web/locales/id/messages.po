@@ -2744,11 +2744,6 @@ msgid "discover.titlesLabel"
 msgstr "judul"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.trending"
-msgstr "Sedang tren"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/DnsSettingsSection.tsx
 msgid "dns.active"
 msgstr "Resolver DNS aktif: {resolver}."
@@ -12659,7 +12654,7 @@ msgstr "Ringkasan pengaturan"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.tapZones.body"
-msgstr "Ketuk tepi untuk maju dan tengah untuk menampilkan kontrol. Tombol panah dan geser juga berfungsi."
+msgstr "Ketuk tepi untuk maju dan tengah untuk menampilkan kontrol. Tombol panah juga berfungsi."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx

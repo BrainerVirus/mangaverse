@@ -879,7 +879,7 @@ msgstr "Supprimer"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.download.resume"
-msgstr "CV"
+msgstr "Reprendre"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -934,7 +934,7 @@ msgstr "Tout"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.filter.read"
-msgstr "Lire"
+msgstr "Lus"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1032,7 +1032,7 @@ msgstr "Les URL des pages sont mises en cache sur cet appareil"
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.read"
-msgstr "Lire"
+msgstr "Lu"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -2742,11 +2742,6 @@ msgstr "Découvrez"
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.titlesLabel"
 msgstr "titres"
-
-#. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.trending"
-msgstr "Tendance"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/DnsSettingsSection.tsx
@@ -12659,7 +12654,7 @@ msgstr "Résumé de la configuration"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.tapZones.body"
-msgstr "Touchez le bord pour avancer et le milieu pour afficher les contrôles. Les flèches et les gestes fonctionnent aussi."
+msgstr "Touchez le bord pour avancer et le milieu pour afficher les contrôles. Les flèches du clavier fonctionnent aussi."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx

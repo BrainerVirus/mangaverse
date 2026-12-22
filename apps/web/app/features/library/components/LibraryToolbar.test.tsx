@@ -89,6 +89,9 @@ describe('LibraryToolbar', () => {
     const toolbar = screen.getByTestId('library-toolbar');
     expect(toolbar).toHaveAttribute('data-glass-tier', 'regular');
     expect(toolbar).toHaveClass('sticky', 'top-0', 'z-10');
+    // Never `static`: without blur the glass layer would lose its box and frame the screen.
+    expect(toolbar).toHaveClass('max-sm:relative');
+    expect(toolbar).not.toHaveClass('max-sm:static');
 
     const layout = screen.getByRole('radiogroup', { name: 'Library layout' });
     expect(within(layout).getByRole('radio', { name: 'Grid' })).toHaveAttribute(

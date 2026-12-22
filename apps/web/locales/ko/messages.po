@@ -2744,11 +2744,6 @@ msgid "discover.titlesLabel"
 msgstr "작품"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.trending"
-msgstr "인기 급상승"
-
-#. js-lingui-explicit-id
 #: app/features/settings/components/DnsSettingsSection.tsx
 msgid "dns.active"
 msgstr "활성 DNS 확인자: {resolver}."
@@ -12659,7 +12654,7 @@ msgstr "설정 요약"
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.tapZones.body"
-msgstr "가장자리를 탭하면 앞으로 가고 가운데를 탭하면 컨트롤이 표시됩니다. 화살표 키와 스와이프도 작동합니다."
+msgstr "가장자리를 탭하면 앞으로 가고 가운데를 탭하면 컨트롤이 표시됩니다. 화살표 키도 작동합니다."
 
 #. js-lingui-explicit-id
 #: app/features/onboarding/components/OnboardingPage.tsx

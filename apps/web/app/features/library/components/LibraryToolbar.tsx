@@ -635,7 +635,7 @@ function LocalizedLibraryToolbar({
       <GlassSurface
         level="regular"
         data-testid="library-toolbar"
-        className="sticky top-0 z-10 max-sm:static"
+        className="sticky top-0 z-10 max-sm:relative"
       >
         <div className="flex flex-wrap items-center gap-2 p-2">
           <div className="relative w-full sm:w-auto sm:min-w-0 sm:flex-1">

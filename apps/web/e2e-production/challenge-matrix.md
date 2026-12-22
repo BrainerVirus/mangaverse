@@ -14,13 +14,13 @@ and may only be declared, never blanket-ignored).
 
 ## Engines and projects
 
-| Project           | Engine                      | Profile                                         | Specs                       |
-| ----------------- | --------------------------- | ----------------------------------------------- | --------------------------- |
-| `chromium`        | Chromium (desktop)          | 1280×720                                        | every `challenge-*.spec.ts` |
-| `chromium-mobile` | Chromium (Pixel 7)          | 412×915, mobile, touch                          | every `challenge-*.spec.ts` |
-| `webkit-mobile`   | WebKit (iPhone 14 Pro)      | 393×852, mobile, touch, service workers blocked | `challenge-smoke.spec.ts`   |
-| `firefox`         | Firefox (desktop)           | 1280×720                                        | `challenge-smoke.spec.ts`   |
-| `firefox-mobile`  | Firefox with phone viewport | 390×844, touch (no `isMobile` in Firefox)       | `challenge-smoke.spec.ts`   |
+| Project           | Engine                      | Profile                                         | Specs                                                                         |
+| ----------------- | --------------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| `chromium`        | Chromium (desktop)          | 1280×720                                        | every `challenge-*.spec.ts`                                                   |
+| `chromium-mobile` | Chromium (Pixel 7)          | 412×915, mobile, touch                          | every `challenge-*.spec.ts`                                                   |
+| `webkit-mobile`   | WebKit (iPhone 14 Pro)      | 393×852, mobile, touch, service workers blocked | `challenge-smoke.spec.ts`, plus the `@webkit` tests of `mobile-shell.spec.ts` |
+| `firefox`         | Firefox (desktop)           | 1280×720                                        | `challenge-smoke.spec.ts`                                                     |
+| `firefox-mobile`  | Firefox with phone viewport | 390×844, touch (no `isMobile` in Firefox)       | `challenge-smoke.spec.ts`                                                     |
 
 CI installs Chromium, WebKit and Firefox before the shards (`ci.yml`), so all
 five projects above run there; locally the three engines come from

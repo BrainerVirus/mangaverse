@@ -477,8 +477,9 @@ const HERO_TITLE =
 
 /**
  * The title block beside the cover: eyebrow (source · status), the title in the theme's display
- * face (it wraps, never truncates), the alternative titles clamped to two lines with the full
- * text on hover, then the badges. The hero sits on the canvas: no plate behind it.
+ * face (four lines at most beside a phone-width cover, so the actions stay on the first screen;
+ * unclamped from the tablet container class), the alternative titles clamped to two lines, both
+ * with the full text on hover, then the badges. The hero sits on the canvas: no plate behind it.
  */
 function MangaTitleBlock({
   manga,
@@ -508,7 +509,10 @@ function MangaTitleBlock({
         // keeps its height meanwhile, so the title and everything under it never drop.
         <p className="type-eyebrow min-h-lh text-muted-foreground">{sourceLine}</p>
       ) : null}
-      <h1 className="type-title @2xl:type-display-lg break-words text-balance">
+      <h1
+        className="type-title @2xl:type-display-lg -mb-1 line-clamp-4 pb-1 break-words text-balance @2xl:mb-0 @2xl:line-clamp-none @2xl:pb-0"
+        title={manga.canonicalTitle}
+      >
         {manga.canonicalTitle}
       </h1>
       {alternativeTitles !== '' ? (

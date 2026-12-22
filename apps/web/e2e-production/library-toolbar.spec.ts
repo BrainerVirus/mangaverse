@@ -355,7 +355,7 @@ test('Given full glass and reading progress, When the library renders, Then the 
   await expect(toolbar).toHaveCSS('position', 'sticky');
 
   // 390px keeps the bar and its controls on screen without horizontal overflow. The bar is
-  // static below `sm`, so drop the test spacer and start from the top of the page.
+  // in flow below `sm`, so drop the test spacer and start from the top of the page.
   await page.locator('main').evaluate((element) => {
     element.querySelector('[data-e2e-scroll-spacer]')?.remove();
     element.scrollTop = 0;

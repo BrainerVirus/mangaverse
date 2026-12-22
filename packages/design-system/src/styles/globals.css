@@ -1202,7 +1202,7 @@
   font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.006em;
-  line-height: 1;
+  line-height: 1.25;
 }
 
 /* `type-stage-label` is declared before `type-label`, while SegmentedControl stage items

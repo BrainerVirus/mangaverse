@@ -385,7 +385,7 @@ function DiscoverSectionPreview({
  * Reserves a two-line title box inside every rail card (and its skeleton), so a one-line or
  * two-line title never changes the rail height when the loading skeleton is replaced by results.
  */
-const RAIL_CARD_TITLE_RESERVE_CLASSES = '[&_.type-label]:min-h-7';
+const RAIL_CARD_TITLE_RESERVE_CLASSES = '[&_.type-label]:min-h-8.75';
 
 /**
  * A section while its preview loads: the same one-row rail geometry it will be replaced by,
@@ -545,8 +545,10 @@ function DiscoverSpotlight({
               message: `Spotlight · ${sectionTitle}`,
             })}
           </span>
-          <CardTitle level={2} className="break-words">
-            {manga.canonicalTitle}
+          <CardTitle level={2} className="break-words" title={manga.canonicalTitle}>
+            {/* The padding keeps a display face's descenders inside the clamp; the margin takes it
+                back, so the card stays as tall as its skeleton. */}
+            <span className="-mb-1 line-clamp-3 pb-1">{manga.canonicalTitle}</span>
           </CardTitle>
           {synopsis === undefined || synopsis === '' ? null : (
             <p className="line-clamp-3 type-body text-muted-foreground">{synopsis}</p>
@@ -896,7 +898,11 @@ function LoadMoreFailure({
 /** The Spotlight's loading frame: same card, cover and text rhythm it will replace. */
 function DiscoverSpotlightSkeleton() {
   return (
-    <Card aria-hidden="true" className="relative overflow-hidden">
+    <Card
+      aria-hidden="true"
+      data-testid="discover-spotlight-skeleton"
+      className="relative overflow-hidden"
+    >
       <div className="texture-hero absolute inset-x-0 top-0 h-7" />
       <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
         <Skeleton className="mt-3 aspect-2/3 w-30 shrink-0" />
@@ -1364,7 +1370,20 @@ function sharedSectionFailureValue<T>(
   return rest.every((section) => pick(section) === value) ? value : undefined;
 }
 
-/** The Spotlight slot: a loading frame while Trending settles, then the real Spotlight. */
+/**
+ * The section the Spotlight draws from: Trending, or for a source without one the first section
+ * in page order that is loading or has titles. Waiting for an earlier section that is still
+ * loading keeps the Spotlight from changing title once shown; `undefined` when every section
+ * settled without titles, so the skeleton always ends.
+ */
+function spotlightSection(sections: readonly DiscoverSection[]): DiscoverSection | undefined {
+  return (
+    sections.find((section) => section.id === 'trending') ??
+    sections.find((section) => section.status === 'loading' || section.results.length > 0)
+  );
+}
+
+/** The Spotlight slot: a loading frame while its section settles, then the real Spotlight. */
 function DiscoverSpotlightSlot({
   provider,
   onOpenManga,
@@ -1376,19 +1395,16 @@ function DiscoverSpotlightSlot({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
-  const { t } = useLingui();
-  const trendingSection = provider.sections.find((section) => section.id === 'trending');
-  const spotlightManga = trendingSection?.results[0];
-  if (
-    spotlightManga === undefined &&
-    (trendingSection === undefined || trendingSection.status === 'loading')
-  ) {
+  const section = spotlightSection(provider.sections);
+  const spotlightManga = section?.results[0];
+  if (section === undefined) return null;
+  if (spotlightManga === undefined && section.status === 'loading') {
     return <DiscoverSpotlightSkeleton />;
   }
   return (
     <DiscoverSpotlight
       manga={spotlightManga}
-      sectionTitle={trendingSection?.title ?? t({ id: 'discover.trending', message: 'Trending' })}
+      sectionTitle={section.title}
       onOpenManga={onOpenManga}
       {...(onResultAction === undefined ? {} : { onResultAction })}
       inLibrary={spotlightManga !== undefined && (libraryMangaIds?.has(spotlightManga.id) ?? false)}

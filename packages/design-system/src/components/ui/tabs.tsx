@@ -215,7 +215,8 @@ type TabsListProps = Omit<BehaviorTabsListProps, 'ref'> & {
   /**
    * `scroll` (N6 ScrollTabs): the list keeps one line and scrolls sideways, with the shared
    * edge-fade cues and a trailing "N more" control while tabs are out of view. The selected tab
-   * scrolls into view on change (smoothly; at once under reduced motion).
+   * scrolls into view on change (smoothly; at once under reduced motion). The `line` variant
+   * always scrolls: its labels never wrap, so a long translation would widen the page.
    */
   overflow?: 'none' | 'scroll' | undefined;
   /**
@@ -281,7 +282,7 @@ const LIST = 'relative h-10 items-center rounded-control bg-muted p-1 text-muted
 
 // Redesign foundation: trackless line tabs (manga detail sections).
 const LINE_LIST =
-  'relative flex h-11 items-center gap-6 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground';
+  'relative h-11 items-center gap-6 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground';
 
 const LINE_INDICATOR =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform only; there is no token for that property list.
@@ -370,6 +371,7 @@ function observeSelection(scroller: HTMLElement): () => void {
 
 type ScrollTabsListProps = Omit<TabsListProps, 'activateOnFocus' | 'overflow'> & {
   readonly listRef: React.ForwardedRef<HTMLDivElement>;
+  readonly variant: TabsVariant;
 };
 
 /**
@@ -381,11 +383,13 @@ function ScrollTabsList({
   className,
   children,
   listRef,
+  variant,
   renderOverflow,
   onOverflowOpen,
   overflowLabel = defaultOverflowLabel,
   ...props
 }: ScrollTabsListProps) {
+  const line = variant === 'line';
   const [hiddenCount, setHiddenCount] = useStateReducer((_: number, next: number) => next, 0);
   const observeFrame = React.useCallback(
     (frame: HTMLDivElement | null) => {
@@ -425,22 +429,27 @@ function ScrollTabsList({
       <div
         ref={observeFrame}
         data-slot="scroll-tabs-frame"
-        className={cn('min-w-0 flex-1', SCROLL_EDGE_CUE)}
+        // Line triggers have no inline padding: the 4px bleed keeps their focus ring unclipped.
+        className={cn('min-w-0 flex-1', line && '-m-1', SCROLL_EDGE_CUE)}
       >
         {/* The wrapper scrolls, not the tablist: the behavior's own reveal then stands aside
             (it writes scrollLeft and scrollTop in turn, which cancels a smooth scroll), and
             `revealTab` owns the motion. */}
         <div
           data-slot="scroll-tabs-scroller"
-          className={cn('overflow-x-auto overscroll-x-contain scrollbar-none', SCROLL_EDGE_PADDING)}
+          className={cn(
+            'overflow-x-auto overscroll-x-contain scrollbar-none',
+            line && 'p-1',
+            SCROLL_EDGE_PADDING,
+          )}
         >
           <BehaviorTabsList
             ref={listRef}
-            className={cn(LIST, 'flex w-max min-w-full', className)}
+            className={cn(line ? LINE_LIST : LIST, 'flex w-max min-w-full', className)}
             {...props}
           >
             {children}
-            <BehaviorTabsIndicator className={INDICATOR} />
+            <BehaviorTabsIndicator className={line ? LINE_INDICATOR : INDICATOR} />
           </BehaviorTabsList>
         </div>
       </div>
@@ -463,15 +472,12 @@ const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
       ...props
     },
     ref,
-  ) =>
-    React.use(TabsVariantContext) === 'line' ? (
-      <BehaviorTabsList ref={ref} className={cn(LINE_LIST, className)} {...props}>
-        {children}
-        <BehaviorTabsIndicator className={LINE_INDICATOR} />
-      </BehaviorTabsList>
-    ) : overflow === 'scroll' ? (
+  ) => {
+    const variant = React.use(TabsVariantContext);
+    return variant === 'line' || overflow === 'scroll' ? (
       <ScrollTabsList
         listRef={ref}
+        variant={variant}
         className={className}
         renderOverflow={renderOverflow}
         onOverflowOpen={onOverflowOpen}
@@ -492,7 +498,8 @@ const TabsList = React.forwardRef<HTMLDivElement, TabsListProps>(
             none when reduced. */}
         <BehaviorTabsIndicator className={INDICATOR} />
       </BehaviorTabsList>
-    ),
+    );
+  },
 );
 TabsList.displayName = 'TabsList';
 
