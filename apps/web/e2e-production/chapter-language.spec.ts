@@ -115,7 +115,7 @@ for (const viewport of [
 
         const expectEnglish = async () => {
           await expect(chip(page)).toHaveAccessibleName(
-            'Idioma de los capítulos: Inglés, 6 capítulos',
+            'Idioma de los capítulos: Inglés (EN), 6 capítulos',
           );
           await expect(chip(page)).toHaveText(/EN6$/);
           await expect(rows(page)).toHaveCount(6);
@@ -157,7 +157,7 @@ for (const viewport of [
         feed.release();
         await expect(rows(page)).toHaveCount(3);
         await expect(chip(page)).toHaveAttribute('aria-busy', 'false');
-        await expect(chip(page)).toHaveText(/Francés, 3 capítulosFR3$/);
+        await expect(chip(page)).toHaveText(/Francés \(FR\), 3 capítulosFR3$/);
 
         await page.context().setOffline(true);
         await chip(page).click();
@@ -237,7 +237,9 @@ for (const width of [320, 360, 390]) {
         async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
           await serveLanguages(page);
           await openMixedTitle(page);
-          await expect(chip(page)).toHaveAccessibleName(/: Inglés, Español, 10 capítulos$/);
+          await expect(chip(page)).toHaveAccessibleName(
+            /: Inglés, Español \(EN, ES\), 10 capítulos$/,
+          );
           await applyTextSize(page, size);
           await chip(page).scrollIntoViewIfNeeded();
           await page.screenshot({ path: testInfo.outputPath('row.png') });
@@ -268,6 +270,9 @@ for (const width of [320, 360, 390]) {
             expect(button.right - button.left).toBeGreaterThanOrEqual(44);
             expect(button.left).toBeGreaterThanOrEqual(chipBox.x + chipBox.width);
             expect(button.right).toBeLessThanOrEqual(width);
+            // Centred on the row: an inline wrapper would drop it by the text's descent.
+            const offset = button.top + button.height / 2 - (tools.top + tools.height / 2);
+            expect(Math.abs(offset)).toBeLessThanOrEqual(1);
           }
           expect(filter.top).toBeGreaterThanOrEqual(tools.top + tools.height);
           expect(list.top).toBeGreaterThanOrEqual(filter.top + filter.height);
@@ -324,7 +329,7 @@ for (const width of [320, 360, 390]) {
           await expect(chip(page)).toBeVisible();
           await page.context().setOffline(true);
           const text = page.locator('[data-chapter-language-text]');
-          await expect(text).toHaveText(/Español, 4 capítulosES4$/);
+          await expect(text).toHaveText(/Español \(ES\), 4 capítulosES4$/);
           await expect(chip(page)).toHaveCount(0);
           await applyTextSize(page, size);
           await text.scrollIntoViewIfNeeded();
@@ -364,7 +369,7 @@ test.describe('320px notice', () => {
       await expect(page.getByTestId('chapter-summary')).toHaveText(
         'No hay capítulos en los idiomas seleccionados.',
       );
-      await expect(chip(page)).toHaveText(/Inglés, EspañolEN, ES$/);
+      await expect(chip(page)).toHaveText(/Inglés, Español \(EN, ES\)EN, ES$/);
       await page.screenshot({ path: testInfo.outputPath('notice.png') });
       const row = await page.locator('[data-chapter-tools]').boundingBox();
       expect(row!.height).toBe(44);

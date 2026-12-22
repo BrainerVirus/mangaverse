@@ -66,14 +66,14 @@ afterEach(() => {
 
 describe('ChapterLanguagePicker', () => {
   it.each([
-    [{ kind: 'only', tags: ['es'] }, 'ES2', 'Chapter language: Spanish, 2 chapters'],
+    [{ kind: 'only', tags: ['es'] }, 'ES2', 'Chapter language: Spanish (ES), 2 chapters'],
     [{ kind: 'all' }, 'All2', 'Chapter language: All languages, 2 chapters'],
     [
       { kind: 'only', tags: ['pt-BR', 'en', 'fr', 'de'] },
       'PT-BR, EN +22',
-      /^Chapter language: Brazilian Portuguese, English, French, German, 2 chapters$/,
+      'Chapter language: Brazilian Portuguese, English, French, German (PT-BR, EN +2), 2 chapters',
     ],
-    [{ kind: 'only', tags: ['und'] }, 'Unknown2', /Unknown language/],
+    [{ kind: 'only', tags: ['und'] }, 'Unknown2', 'Chapter language: Unknown language, 2 chapters'],
   ] as const)('shows %j as a short code and names it in full', (selection, shown, name) => {
     setup({ selection });
     const visible = [...chip().querySelectorAll('span[aria-hidden]')].map((el) => el.textContent);
@@ -92,7 +92,7 @@ describe('ChapterLanguagePicker', () => {
     );
     const { container, rerender } = render(list());
     const text = container.querySelector('[data-chapter-language-text]');
-    expect(text).toHaveTextContent('Chapter language: Spanish, 2 chaptersES2');
+    expect(text).toHaveTextContent('Chapter language: Spanish (ES), 2 chaptersES2');
     expect(screen.queryByRole('button', { name: /^Chapter language:/ })).toBeNull();
     const row = text!.parentElement;
 
@@ -113,7 +113,7 @@ describe('ChapterLanguagePicker', () => {
 
   it('names the language and its count, and lists saved languages apart from the rest', async () => {
     const { user } = setup();
-    expect(chip()).toHaveAccessibleName('Chapter language: Spanish, 2 chapters');
+    expect(chip()).toHaveAccessibleName('Chapter language: Spanish (ES), 2 chapters');
 
     await user.click(chip());
     const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });

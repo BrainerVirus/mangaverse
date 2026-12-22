@@ -1466,7 +1466,7 @@ function ChapterTools({
         ) : null}
       </div>
       {hasDownloads ? (
-        <div className="@min-[12em]:hidden">
+        <div className="flex @min-[12em]:hidden">
           <ActionMenu
             items={[
               { type: 'separator', label: sortLabel },

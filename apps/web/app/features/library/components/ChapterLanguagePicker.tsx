@@ -75,7 +75,8 @@ function useShortSelectionName(): (selection: ContentSelection) => string {
 
 /**
  * What the chip and the plain text share: a short code and a count for the eye, the full language
- * name and count for a screen reader.
+ * name and count for a screen reader. The spoken name also holds the visible code, so voice control
+ * finds the chip by what it shows (WCAG 2.5.3).
  */
 function LanguageSummary({
   selection,
@@ -90,11 +91,16 @@ function LanguageSummary({
   const selectionName = useSelectionName();
   const shortName = useShortSelectionName();
   const count = chapterCount;
+  const name = selectionName(selection);
+  const code = shortName(selection);
+  // "All" and "Unknown" are already words of their full names.
+  const hasCode =
+    selection.kind === 'only' && selection.tags.some((tag) => tag !== UNKNOWN_LANGUAGE_TAG);
   return (
     <>
       <span className="sr-only">
         {t({ id: 'chapters.language.title', message: 'Chapter language' })}:{' '}
-        {selectionName(selection)}
+        {hasCode ? `${name} (${code})` : name}
         {count > 0
           ? `, ${t({
               id: 'chapters.language.count',
@@ -103,7 +109,7 @@ function LanguageSummary({
           : null}
       </span>
       <span aria-hidden data-chapter-language-code="" className="min-w-0 truncate">
-        {shortName(selection)}
+        {code}
       </span>
       {count > 0 ? (
         <span aria-hidden className={cn('text-muted-foreground tabular-nums', countClassName)}>
