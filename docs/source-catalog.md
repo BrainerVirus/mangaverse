@@ -75,6 +75,11 @@ it was meant to stop. Only fields that are safe to ignore may be added to format
 Optional. An expired catalogue is refused from the cache too, so a device that stays offline past that date loses
 the store and its web approvals. Leave it out unless that is wanted.
 
+## Publishing
+
+`scripts/sync/publish-catalog.mjs` verifies a signed envelope with the app's code and keys, then uploads it. The
+server side is in [`supabase/README.md`](../supabase/README.md#source-catalogue).
+
 ## Creating the keys (owner only)
 
 Each channel has its own two keys, so whoever can sign for nightly cannot sign for stable:
@@ -140,9 +145,11 @@ Whoever holds the leaked key can sign the highest possible revision, so a higher
 instead: a device accepts a backup-signed catalogue over any active-signed one, and from then on refuses the active key
 as `key_retired`. The other channel has its own keys and is not affected. Backup-signed catalogues follow the normal revision rules among themselves.
 
-1. Remove the attacker's catalogue from the server, so its high revision does not block the next publish.
-2. Publish with the backup key of that channel. Use a revision above your last real one. Every later catalogue
-   must be signed with the backup key too.
+1. Remove the attacker's catalogues from the server, so a high revision does not block the next publish. The SQL is in
+   [`supabase/README.md`](../supabase/README.md#source-catalogue). Note the revisions you remove.
+2. Publish with the backup key of that channel. Use a revision above your last real one that none of the removed
+   catalogues used: a device that already holds that number is told nothing changed. Every later catalogue must be
+   signed with the backup key too.
 3. Ship an app version without the leaked key. Give the old backup key the role `active` and add a new offline key as
    `backup`. Do not add a new `active` key while the old backup keeps its role: devices that recovered would refuse it.
 

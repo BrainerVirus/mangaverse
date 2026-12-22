@@ -34,6 +34,7 @@ RPCs stay in `sync` and are exposed through PostgREST.
 | `sync.devices`        | Per-account cursor and last-seen time; never synced.                                   |
 | `sync.accounts`       | One row per provisioned user; `generation` guards a pending outbox.                    |
 | `sync.invites`        | Dormant: the old invite-code flow. Kept for now; the client never calls it.            |
+| `sync.catalogs`       | Signed source catalogues by channel and revision; reached only through the two RPCs.   |
 | `sync.usage`          | RLS-scoped bytes/rows per user/table for the 500 MB free tier.                         |
 
 Stable keys follow `08-sync.md`: UUIDs created once by a device for identities, categories,
@@ -82,6 +83,8 @@ account columns, but not on `generation`, and `sync.delete_my_data()` is its onl
 | `sync.session_state()`                                    | authenticated       | `{ status, required }` for the caller's own verified session — the broker/gateway read. Revoked is definitive; outages must fail closed.                                                         |
 | `sync.set_session_access_required(p_required)`            | service role        | Flips the S5 cutover flag (see below).                                                                                                                                                           |
 | `sync.purge_revoked_sessions(p_before)`                   | service role        | Only way revocation history dies; refuses a cutoff inside the 30-day retention floor.                                                                                                            |
+| `sync.get_catalog(p_channel, p_known_revision)`           | authenticated       | Newest signed source catalogue of a channel, or `unchanged` / `empty` (see below). Session-gated.                                                                                                |
+| `sync.publish_catalog(p_channel, p_revision, p_envelope)` | service role        | Stores a signed catalogue; `SG003` refuses a revision that is not higher.                                                                                                                        |
 
 `pull`/`push` are security invoker, so RLS and the explicit `auth.uid()` checks both
 apply. `delete_my_data`, `redeem_invite` and the owner helpers are security definer with
@@ -119,6 +122,42 @@ substitute a client-supplied id. Once clients register on sign-in/sync, flip wit
 unregistered claims are then refused everywhere privileged, and stale clients must
 upgrade or sign in again (a fresh OTP registers a new session). Flip back with
 `false` to roll back to the registration phase.
+
+### Source catalogue
+
+The provider store reads one signed catalogue per channel (`stable`, `nightly`); format and keys are in
+[`docs/source-catalog.md`](../docs/source-catalog.md). The server stores the exact envelope text and does not check
+the signature: the publish script and every device do. No role has direct access to `sync.catalogs`, not even the
+service role.
+
+`sync.get_catalog` answers one of:
+
+- `{ "status": "current", "revision", "published_at", "envelope" }`
+- `{ "status": "unchanged", "revision" }`, only when `p_known_revision` equals the newest revision. A device that is
+  ahead of the server gets the envelope, because that is how it receives a recovery catalogue.
+- `{ "status": "empty" }`, when nothing was published on that channel.
+
+A removed account or revoked session gets `42501`. Any signed-in account may ask for either channel; the app refuses
+a catalogue that is not for its own.
+
+`sync.publish_catalog` also refuses (`22023`) an envelope over 512 KiB, or one whose own `channel` or `revision`
+differs from the parameters. Publish with the script, which first verifies the envelope with the app's code and keys:
+
+```sh
+pnpm exec turbo run build --filter=@app/extensions
+node scripts/sync/publish-catalog.mjs --channel nightly --file catalog.json            # local stack
+node scripts/sync/publish-catalog.mjs --hosted --channel nightly --file catalog.json   # hosted project
+```
+
+`--hosted` reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` like the provisioning script below. The script refuses
+every catalogue until the owner adds the public keys to `public-keys.ts`.
+
+Old revisions are kept. To remove a catalogue after a key leak, run this as the database owner in the SQL editor, then
+publish the recovery catalogue (see [Recovering from a leak](../docs/source-catalog.md#recovering-from-a-leak)):
+
+```sql
+delete from sync.catalogs where channel = 'stable' and revision > 42; -- your last real revision
+```
 
 ### Push input
 
@@ -288,7 +327,7 @@ The tests create their own fixtures in a transaction and roll back, so they are 
 run against a reset local database. `run-tests.mjs` needs no host `psql`; it pipes each
 file into the database container. The auth-level check (`scripts/sync/auth-signup.mjs`)
 asks the local Auth endpoint to confirm an uninvited sign-up is refused, and
-`scripts/sync/postgrest-rpc.mjs` calls `sync.pull` through PostgREST with a signed JWT.
+`scripts/sync/postgrest-rpc.mjs` calls `sync.pull` and the catalogue RPCs through PostgREST with signed JWTs.
 
 PostgREST calls the `sync` functions with `Content-Profile: sync` (or
 `Accept-Profile: sync` for a GET); the default profile is `public`.

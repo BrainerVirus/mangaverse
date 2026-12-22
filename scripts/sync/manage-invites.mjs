@@ -36,7 +36,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const COMMANDS = new Set(["list", "invite", "resend", "disable", "enable", "remove"]);
 
-function readLocalStatus() {
+export function readLocalStatus() {
   const output = execFileSync("supabase", ["status", "-o", "env"], {
     cwd: repoRoot,
     encoding: "utf8",
@@ -45,7 +45,7 @@ function readLocalStatus() {
   return parseEnvLines(output);
 }
 
-function readDotEnv(path) {
+export function readDotEnv(path) {
   if (!existsSync(path)) return {};
   return parseEnvLines(readFileSync(path, "utf8"));
 }
