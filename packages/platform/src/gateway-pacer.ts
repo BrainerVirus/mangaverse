@@ -64,12 +64,17 @@ export function createGatewayPacer(): GatewayPacer {
           lane.waiting.push(resolve);
           pump(lane);
         });
-        const result = await send().finally(() => {
+        const attempt = async () => {
+          const result = await send();
+          const wait = shortRefusalMs(result);
+          if (wait !== undefined) lane.pausedUntil = Math.max(lane.pausedUntil, Date.now() + wait);
+          return { result, wait };
+        };
+        // A rejected send frees its slot too, or the requests queued behind it would never start.
+        const { result, wait } = await attempt().finally(() => {
           lane.active -= 1;
+          pump(lane);
         });
-        const wait = shortRefusalMs(result);
-        if (wait !== undefined) lane.pausedUntil = Math.max(lane.pausedUntil, Date.now() + wait);
-        pump(lane);
         if (wait === undefined || holds >= MAX_HOLDS_PER_REQUEST) return result;
       }
     },

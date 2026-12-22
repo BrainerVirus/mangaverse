@@ -70,6 +70,34 @@ describe('gateway pacer', () => {
     expect(await pacer.run(API, async () => ok('next'))).toEqual(ok('next'));
   });
 
+  it('Given sends that reject or throw with requests queued behind them, Then the queue still drains', async () => {
+    const pacer = createGatewayPacer();
+    const fail: (() => void)[] = [];
+    const failing = Array.from({ length: 4 }, (_, index) =>
+      pacer.run<string>(
+        API,
+        () =>
+          new Promise((_resolve, reject) => {
+            fail.push(() => reject(new Error(`boom ${index}`)));
+          }),
+      ),
+    );
+    const throwing = pacer.run<string>(API, () => {
+      throw new Error('sync boom');
+    });
+    const queued = Array.from({ length: 5 }, (_, index) => pacer.run(API, async () => ok(index)));
+    const settled = Promise.allSettled([...failing, throwing, ...queued]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fail).toHaveLength(4);
+    for (const reject of fail) reject();
+    await vi.advanceTimersByTimeAsync(0);
+    const results = await settled;
+    expect(results.slice(0, 5).every((entry) => entry.status === 'rejected')).toBe(true);
+    expect(results.slice(5)).toEqual(
+      [0, 1, 2, 3, 4].map((index) => ({ status: 'fulfilled', value: ok(index) })),
+    );
+  });
+
   it('Given refusals that never clear, Then the holds are bounded', async () => {
     const pacer = createGatewayPacer();
     const send = vi.fn<() => Promise<AppResult<string>>>(async () => refused(1_000));

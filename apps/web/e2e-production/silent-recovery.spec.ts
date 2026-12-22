@@ -275,6 +275,16 @@ for (const engine of ['chromium', 'webkit'] as const) {
         await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
         await expectSamePlace(page, before);
         await shoot(page, `${engine}-quiet-note`);
+        // The first background attempt (15s later) runs behind the note: it never leaves the slot.
+        await note.evaluate((node) => Reflect.set(globalThis, '__note', node));
+        const calls = gateway.apiTimes.length;
+        await expect
+          .poll(() => gateway.apiTimes.length, { timeout: 30_000 })
+          .toBeGreaterThan(calls);
+        await page.waitForTimeout(1_000);
+        expect(
+          await page.evaluate(() => (Reflect.get(globalThis, '__note') as Element).isConnected),
+        ).toBe(true);
         gateway.api = () => 'ok';
         await note.getByRole('button', { name: 'Reintentar' }).click();
         await expectSettled(page, before);
@@ -295,6 +305,8 @@ for (const engine of ['chromium', 'webkit'] as const) {
         });
         await page.locator('a[href="/library"]:visible').first().click();
         await expect(page).toHaveURL(/\/library/);
+        // The URL changes before the page does; a return before Discover unmounts refreshes nothing.
+        await expect(page.locator('[data-discover-section-rail]')).toHaveCount(0);
         // Six minutes later the previews are stale, so returning refreshes them.
         await page.evaluate(() => {
           const now = Date.now.bind(Date);

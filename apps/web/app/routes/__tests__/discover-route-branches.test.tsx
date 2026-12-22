@@ -518,6 +518,76 @@ describe('/discover route callbacks and branches', () => {
     });
   });
 
+  it.each([
+    ['a section', {}],
+    ['the expanded section', { provider: 'prov-a', section: 'latest' }],
+  ])(
+    'keeps the calm note of %s through a background recovery, and Retry clears it',
+    async (_label, search) => {
+      mocks.search = search;
+      // A horizon this long skips the retries inside a load, so one rejection is one failed load.
+      const limited = Object.assign(new Error('HTTP 429'), {
+        code: 'platform.gateway-refused',
+        details: { status: 429, gatewayError: 'rate_limited', retryAfterMs: 60_000 },
+      });
+      const page = { results: [{ id: 'manga-1', canonicalTitle: 'One' }], offset: 0 };
+      const loads: { fail: () => void; succeed: () => void }[] = [];
+      const load = () =>
+        new Promise<unknown>((resolve, reject) => {
+          loads.push({ fail: () => reject(limited), succeed: () => resolve(page) });
+        });
+      mocks.previewFns = { latest: load, popular: async () => ({ results: [] }) };
+      mocks.sectionPageFn.mockImplementation(load);
+      const { client } = renderRoute();
+      const expanded = 'section' in search;
+      const queryKey = expanded ? ['discover', 'section'] : ['preview', 'prov-a', 'latest'];
+      const view = () => {
+        type View = { error?: { transient?: boolean }; results: unknown[] } | undefined;
+        const data = mocks.captured?.data as { providers: { sections: View[] }[] } | undefined;
+        const shown = expanded
+          ? (mocks.captured?.expandedSectionState as View)
+          : data?.providers[0]?.sections[0];
+        return { note: shown?.error?.transient === true, titles: shown?.results.length };
+      };
+      const settle = async (index: number, outcome: 'fail' | 'succeed') => {
+        await waitFor(() => expect(loads).toHaveLength(index + 1));
+        await act(async () => loads[index]![outcome]());
+        await waitFor(() => expect(client.isFetching({ queryKey })).toBe(0));
+      };
+      const recover = async (index: number) => {
+        // What the recovery interval does.
+        act(() => void client.refetchQueries({ queryKey }));
+        await waitFor(() => expect(loads).toHaveLength(index + 1));
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        expect(client.isFetching({ queryKey })).toBe(1);
+      };
+
+      await settle(0, 'fail');
+      await waitFor(() => expect(view()).toEqual({ note: true, titles: 0 }));
+      for (const attempt of [1, 2]) {
+        await recover(attempt);
+        expect(view()).toEqual({ note: true, titles: 0 });
+        await settle(attempt, 'fail');
+        expect(view()).toEqual({ note: true, titles: 0 });
+      }
+
+      // Retry pressed while a background attempt is in flight starts over behind the skeleton.
+      await recover(3);
+      act(() => {
+        if (expanded) (mocks.captured!.onRetryExpandedSection as () => void)();
+        else (mocks.captured!.onRetrySection as (id: string) => void)('latest');
+      });
+      await waitFor(() => expect(loads).toHaveLength(5));
+      await waitFor(() => expect(view()).toEqual({ note: false, titles: 0 }));
+      await settle(4, 'fail');
+      await waitFor(() => expect(view()).toEqual({ note: true, titles: 0 }));
+
+      await recover(5);
+      await settle(5, 'succeed');
+      await waitFor(() => expect(view()).toEqual({ note: false, titles: 1 }));
+    },
+  );
+
   it('keeps the titles on screen when a refresh of a loaded section fails', async () => {
     const latest = vi
       .fn<() => Promise<unknown>>()
