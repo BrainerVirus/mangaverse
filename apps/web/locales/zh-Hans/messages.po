@@ -5297,6 +5297,36 @@ msgstr "存储在此设备上的注册表文档。其条目尚未安装；请从
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.contentFlags"
+msgstr "会新增内容标记。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.domains"
+msgstr "会访问新的网络域名。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.permissions"
+msgstr "会请求新的权限。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.providerRefused"
+msgstr "此提供方已暂停或已撤销。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.publisherKey"
+msgstr "发布者密钥已更改，或无法与已安装的密钥匹配。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewUpdate"
+msgstr "查看更新"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.sourceUrl"
 msgstr "来源 URL"
 
@@ -5324,6 +5354,16 @@ msgstr "Web 端不可用"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.unreachable"
 msgstr "无法访问：{phrase}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateAvailable"
+msgstr "有可用更新"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateFailedTitle"
+msgstr "更新失败"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts

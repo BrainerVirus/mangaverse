@@ -5297,6 +5297,36 @@ msgstr "Documentos de registro salvos neste dispositivo. Suas entradas não est�
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.contentFlags"
+msgstr "Adiciona sinalizadores de conteúdo."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.domains"
+msgstr "Acessa novos domínios de rede."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.permissions"
+msgstr "Solicita novas permissões."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.providerRefused"
+msgstr "Este provedor está em espera ou revogado."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.publisherKey"
+msgstr "A chave do editor mudou ou não pode ser comparada com a instalada."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewUpdate"
+msgstr "Revisar atualização"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.sourceUrl"
 msgstr "URL de origem"
 
@@ -5324,6 +5354,16 @@ msgstr "Indisponível na web"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.unreachable"
 msgstr "Inacessível: {phrase}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateAvailable"
+msgstr "Atualização disponível"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateFailedTitle"
+msgstr "Falha na atualização"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts

@@ -5297,6 +5297,36 @@ msgstr "Registry documents saved on this device. Their entries are not installed
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.contentFlags"
+msgstr "It adds content flags."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.domains"
+msgstr "It reaches new network domains."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.permissions"
+msgstr "It requests new permissions."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.providerRefused"
+msgstr "This provider is on hold or revoked."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.publisherKey"
+msgstr "Its publisher key changed or cannot be matched to the installed one."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewUpdate"
+msgstr "Review update"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.sourceUrl"
 msgstr "Source URL"
 
@@ -5324,6 +5354,16 @@ msgstr "Unavailable on web"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.unreachable"
 msgstr "Unreachable: {phrase}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateAvailable"
+msgstr "Update available"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateFailedTitle"
+msgstr "Update failed"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts

@@ -534,6 +534,33 @@ const D = {
     message: 'Unavailable on web',
   }),
 
+  pageUpdateAvailable: msg({
+    id: 'extensions.page.updateAvailable',
+    message: 'Update available',
+  }),
+  pageReviewUpdate: msg({ id: 'extensions.page.reviewUpdate', message: 'Review update' }),
+  pageUpdateFailed: msg({ id: 'extensions.page.updateFailedTitle', message: 'Update failed' }),
+  pageReviewDomains: msg({
+    id: 'extensions.page.reviewReason.domains',
+    message: 'It reaches new network domains.',
+  }),
+  pageReviewPermissions: msg({
+    id: 'extensions.page.reviewReason.permissions',
+    message: 'It requests new permissions.',
+  }),
+  pageReviewContentFlags: msg({
+    id: 'extensions.page.reviewReason.contentFlags',
+    message: 'It adds content flags.',
+  }),
+  pageReviewPublisherKey: msg({
+    id: 'extensions.page.reviewReason.publisherKey',
+    message: 'Its publisher key changed or cannot be matched to the installed one.',
+  }),
+  pageReviewRefused: msg({
+    id: 'extensions.page.reviewReason.providerRefused',
+    message: 'This provider is on hold or revoked.',
+  }),
+
   // Provider detail page.
   detailReportOk: msg({ id: 'extensions.detail.reportStatus.ok', message: 'ok' }),
   detailReportDegraded: msg({ id: 'extensions.detail.reportStatus.degraded', message: 'degraded' }),
@@ -1533,6 +1560,20 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     extensionsTitle: t(D.pageExtensionsTitle),
     thirdPartyWarning: t(D.pageThirdPartyWarning),
     installProvider: t(D.pageInstallProvider),
+    updateAvailable: t(D.pageUpdateAvailable),
+    checkForUpdates: t(D.detailCheckForUpdates),
+    checkingForUpdates: t(D.detailChecking),
+    updateToVersion: (version) => tv(D.detailUpdateToVersion, { version }),
+    reviewUpdate: t(D.pageReviewUpdate),
+    updatingProvider: t(D.detailUpdating),
+    updateFailedTitle: t(D.pageUpdateFailed),
+    updateReviewReasons: {
+      domains: t(D.pageReviewDomains),
+      permissions: t(D.pageReviewPermissions),
+      'content-flags': t(D.pageReviewContentFlags),
+      'publisher-key': t(D.pageReviewPublisherKey),
+      'provider-refused': t(D.pageReviewRefused),
+    },
   };
 
   const detail: ProviderDetailPageLabels = {

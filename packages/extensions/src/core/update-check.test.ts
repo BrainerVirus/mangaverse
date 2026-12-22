@@ -10,7 +10,12 @@ import type { ExtensionInstallPreview } from './install-types.js';
 import { getProviderSettings, saveProviderSettings } from './settings-persistence.js';
 import { listInstalledProviders } from './providers-ops.js';
 import { listProviderActivity } from './extension-logs.js';
-import { applyProviderUpdate, checkProviderUpdate } from './update-check.js';
+import { declineUnverifiedInstall } from './install-lifecycle.js';
+import {
+  applyProviderUpdate,
+  checkAllProviderUpdates,
+  checkProviderUpdate,
+} from './update-check.js';
 
 const manifestV1: ProviderManifest = {
   id: toProviderId('update-demo'),
@@ -208,4 +213,134 @@ describe('applyProviderUpdate', () => {
     );
     expect(older.ok).toBe(false);
   });
+});
+
+/** Installs `count` code providers, each with its own id and manifest URL. */
+async function installMany(db: AppDrizzleDb, ids: readonly string[]): Promise<void> {
+  for (const id of ids) {
+    const manifest = { ...manifestV1, id: toProviderId(id) };
+    const url = `https://example.com/${id}.json`;
+    let session = createExtensionInstallSession();
+    session = transitionExtensionInstall(session, { type: 'startFromManualUrl', url });
+    session = transitionExtensionInstall(session, {
+      type: 'manifestFetched',
+      manifest,
+      preview: { ...preview(manifest), manifestUrl: url },
+      source: { kind: 'manual', manifestUrl: url },
+    });
+    expect((await confirmExtensionInstall(session, { db })).ok).toBe(true);
+  }
+}
+
+/** Serves a newer manifest for whichever provider URL is asked for. */
+function fleetFetch(extra: Partial<ProviderManifest> = {}) {
+  return async (input: RequestInfo | URL): Promise<Response> => {
+    const id = String(input).split('/').at(-1)!.replace('.json', '');
+    if (id === 'offline-one') throw new Error('offline');
+    return new Response(JSON.stringify({ ...manifestV1, id, version: '1.1.0', ...extra }), {
+      status: 200,
+    });
+  };
+}
+
+describe('checkAllProviderUpdates', () => {
+  it('checks each provider with a manifest URL and isolates the ones that fail', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    await installMany(db, ['alpha', 'offline-one', 'bundled']);
+    raw.run("UPDATE installed_extensions SET manifest_url = NULL WHERE id = 'bundled'");
+
+    const results = await checkAllProviderUpdates({ db, fetch: fleetFetch() });
+
+    const byId = Object.fromEntries(results.map((result) => [result.providerId, result.status]));
+    expect(byId).toEqual({ alpha: 'available', 'offline-one': 'network-error' });
+  });
+
+  it('never runs more checks at once than the concurrency bound', async () => {
+    const { db } = await createSqlJsHarness();
+    await installMany(db, ['a', 'b', 'c', 'd', 'e']);
+    let running = 0;
+    let peak = 0;
+    const serve = fleetFetch();
+
+    const results = await checkAllProviderUpdates({
+      db,
+      concurrency: 2,
+      fetch: async (input) => {
+        peak = Math.max(peak, ++running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running -= 1;
+        return serve(input);
+      },
+    });
+
+    expect(results).toHaveLength(5);
+    expect(peak).toBe(2);
+  });
+
+  it('fetches nothing once the signal is aborted', async () => {
+    const { db } = await createSqlJsHarness();
+    await installMany(db, ['alpha', 'beta']);
+    const controller = new AbortController();
+    controller.abort();
+    let calls = 0;
+
+    const results = await checkAllProviderUpdates({
+      db,
+      signal: controller.signal,
+      fetch: async () => {
+        calls += 1;
+        return new Response('{}');
+      },
+    });
+
+    expect(results.map((result) => result.status)).toEqual(['cancelled', 'cancelled']);
+    expect(calls).toBe(0);
+  });
+});
+
+describe('requiresConfirmation', () => {
+  async function checkAgainst(extra: Partial<ProviderManifest>) {
+    const { db } = await createSqlJsHarness();
+    await install(db);
+    return checkProviderUpdate(providerId, {
+      db,
+      fetch: remoteFetch({ ...manifestV1, version: '1.1.0', ...extra }),
+    });
+  }
+
+  it('is false for a same-scope version bump on a kept provider', async () => {
+    const { db } = await createSqlJsHarness();
+    await install(db);
+    // An unsigned row is held until the user keeps it.
+    expect((await declineUnverifiedInstall(providerId, { db })).ok).toBe(true);
+
+    const result = await checkProviderUpdate(providerId, {
+      db,
+      fetch: remoteFetch({ ...manifestV1, version: '1.1.0' }),
+    });
+
+    expect(result).toMatchObject({ requiresConfirmation: false, reviewReasons: [] });
+  });
+
+  it('is true for a held-by-default row, which one tap would otherwise unhold', async () => {
+    const result = await checkAgainst({});
+    expect(result).toMatchObject({
+      requiresConfirmation: true,
+      reviewReasons: ['provider-refused'],
+    });
+  });
+
+  it.each([
+    ['domains', { network: { domains: ['api.example.org'] } }],
+    ['permissions', { permissions: ['network.http', 'storage.local'] }],
+    ['content-flags', { contentFlags: { nsfw: true, suggestive: false, violence: false } }],
+    ['publisher-key', { source: { url: manifestV1.source.url, publisher: 'someone-new' } }],
+  ] satisfies ReadonlyArray<readonly [string, Partial<ProviderManifest>]>)(
+    'names %s when the update widens it',
+    async (reason, extra) => {
+      const result = await checkAgainst(extra);
+      expect(result.requiresConfirmation).toBe(true);
+      expect(result.reviewReasons).toContain(reason);
+    },
+  );
 });

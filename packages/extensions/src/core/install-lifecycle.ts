@@ -374,6 +374,16 @@ export interface InstallLifecycleDependencies {
   readonly now?: () => number;
 }
 
+/** Fingerprint of the publisher key recorded at the last confirmed install, or null. */
+export async function loadRecordedKeyFingerprint(
+  db: AppDrizzleDb,
+  providerId: string,
+): Promise<AppResult<string | null>> {
+  const state = await loadInstallLifecycleState(db);
+  if (!state.ok) return state;
+  return ok(state.value.provenance[providerId]?.fingerprint ?? null);
+}
+
 /** Classifies every given row against the current device trust state and decisions. */
 export async function loadInstallLifecycles(
   deps: InstallLifecycleDependencies,

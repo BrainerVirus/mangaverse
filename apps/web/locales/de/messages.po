@@ -5297,6 +5297,36 @@ msgstr "Auf diesem Gerät gespeicherte Registrierungsdokumente. Ihre Einträge w
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.contentFlags"
+msgstr "Es fügt Inhaltskennzeichnungen hinzu."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.domains"
+msgstr "Es greift auf neue Netzwerkdomains zu."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.permissions"
+msgstr "Es fordert neue Berechtigungen an."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.providerRefused"
+msgstr "Dieser Anbieter ist angehalten oder widerrufen."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.publisherKey"
+msgstr "Der Herausgeberschlüssel wurde geändert oder lässt sich nicht mit dem installierten abgleichen."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewUpdate"
+msgstr "Update prüfen"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.sourceUrl"
 msgstr "Quell-URL"
 
@@ -5324,6 +5354,16 @@ msgstr "Im Internet nicht verfügbar"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.unreachable"
 msgstr "Nicht erreichbar: {phrase}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateAvailable"
+msgstr "Update verfügbar"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateFailedTitle"
+msgstr "Update fehlgeschlagen"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts

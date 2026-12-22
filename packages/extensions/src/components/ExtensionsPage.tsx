@@ -38,12 +38,24 @@ import type {
   InstalledProviderSummary,
   ProviderUnreachableCauses,
 } from '../types.js';
+import type { ProviderUpdateCheck, ProviderUpdateReviewReason } from '../core/update-check.js';
 import {
   DEFAULT_PROVIDER_TRUST_BADGE_LABELS,
   ProviderTrustBadge,
   type ProviderTrustBadgeLabels,
 } from './ProviderTrustNotice.js';
 import { withLabelDefaults } from './label-defaults.js';
+
+/** Update discovery across installed providers; the host owns the checks. */
+export interface ExtensionsUpdateState {
+  readonly checks: Readonly<Record<string, ProviderUpdateCheck>>;
+  readonly isChecking: boolean;
+  readonly applyingProviderId?: string | undefined;
+  readonly error?: string | null | undefined;
+  readonly onCheckAll: () => void;
+  readonly onApplyUpdate: (providerId: string) => void;
+  readonly onReviewUpdate: (providerId: string) => void;
+}
 
 export interface ExtensionsPageProps {
   data: ExtensionsPageData | undefined;
@@ -67,6 +79,7 @@ export interface ExtensionsPageProps {
   exportError?: string | null;
   exportWarnings?: readonly string[];
   importWarnings?: readonly string[];
+  updates?: ExtensionsUpdateState | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   labels?: Partial<ExtensionsPageLabels> | undefined;
 }
@@ -118,6 +131,14 @@ export interface ExtensionsPageLabels {
   readonly extensionsTitle: string;
   readonly thirdPartyWarning: string;
   readonly installProvider: string;
+  readonly updateAvailable: string;
+  readonly checkForUpdates: string;
+  readonly checkingForUpdates: string;
+  readonly updateToVersion: (version: string) => string;
+  readonly reviewUpdate: string;
+  readonly updatingProvider: string;
+  readonly updateFailedTitle: string;
+  readonly updateReviewReasons: Readonly<Record<ProviderUpdateReviewReason, string>>;
 }
 
 export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
@@ -174,6 +195,20 @@ export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
   extensionsTitle: 'Extensions',
   thirdPartyWarning: 'Sources run third-party code. Only add sources you trust.',
   installProvider: 'Install provider',
+  updateAvailable: 'Update available',
+  checkForUpdates: 'Check for updates',
+  checkingForUpdates: 'Checking…',
+  updateToVersion: (version) => `Update to v${version}`,
+  reviewUpdate: 'Review update',
+  updatingProvider: 'Updating…',
+  updateFailedTitle: 'Update failed',
+  updateReviewReasons: {
+    domains: 'It reaches new network domains.',
+    permissions: 'It requests new permissions.',
+    'content-flags': 'It adds content flags.',
+    'publisher-key': 'Its publisher key changed or cannot be matched to the installed one.',
+    'provider-refused': 'This provider is on hold or revoked.',
+  },
 };
 
 function healthBadgeVariant(
@@ -232,12 +267,14 @@ function ProviderNavigation({
   selectedProviderId,
   onOpenProvider,
   onToggleEnabled,
+  updates,
   labels,
 }: {
   providers: readonly InstalledProviderSummary[];
   providerFailures: ProviderUnreachableCauses;
   pendingProviderId: string | undefined;
   selectedProviderId: string | undefined;
+  updates: ExtensionsUpdateState | undefined;
   onOpenProvider: (providerId: string) => void;
   onToggleEnabled: (providerId: string, enabled: boolean) => void;
   labels: ExtensionsPageLabels;
@@ -274,6 +311,9 @@ function ProviderNavigation({
                     {labels.health[provider.health]}
                   </Badge>
                   <ProviderTrustBadge trust={provider.trust} labels={labels.trustBadge} />
+                  {updates?.checks[provider.id]?.status === 'available' ? (
+                    <Badge variant="soft">{labels.updateAvailable}</Badge>
+                  ) : null}
                   {providerFailures[provider.id] !== undefined ? (
                     <Badge variant="destructive">
                       {labels.unreachable(providerFailures[provider.id]!)}
@@ -295,14 +335,56 @@ function ProviderNavigation({
   );
 }
 
+function ProviderUpdateAction({
+  providerId,
+  updates,
+  labels,
+}: {
+  providerId: string;
+  updates: ExtensionsUpdateState | undefined;
+  labels: ExtensionsPageLabels;
+}) {
+  const check = updates?.checks[providerId];
+  if (updates === undefined || check?.status !== 'available') return null;
+  const applying = updates.applyingProviderId;
+  return (
+    <div className="flex flex-col items-start gap-2">
+      {check.requiresConfirmation ? (
+        <>
+          <ul className="list-disc pl-5 text-sm text-muted-foreground">
+            {(check.reviewReasons ?? []).map((reason) => (
+              <li key={reason}>{labels.updateReviewReasons[reason]}</li>
+            ))}
+          </ul>
+          <Button type="button" onClick={() => updates.onReviewUpdate(providerId)}>
+            {labels.reviewUpdate}
+          </Button>
+        </>
+      ) : (
+        <Button
+          type="button"
+          disabled={applying !== undefined}
+          onClick={() => updates.onApplyUpdate(providerId)}
+        >
+          {applying === providerId
+            ? labels.updatingProvider
+            : labels.updateToVersion(check.remoteVersion ?? '')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function ExtensionsProviderDetail({
   provider,
   unreachableCause,
   isPending,
   onOpenProvider,
   onToggleEnabled,
+  updates,
   labels,
 }: {
+  updates: ExtensionsUpdateState | undefined;
   provider: InstalledProviderSummary;
   unreachableCause: NetworkCause | undefined;
   isPending: boolean;
@@ -356,6 +438,7 @@ function ExtensionsProviderDetail({
             <dd>{provider.languages.join(', ') || labels.noLanguagesDeclared}</dd>
           </div>
         </dl>
+        <ProviderUpdateAction providerId={provider.id} updates={updates} labels={labels} />
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="secondary" onClick={() => onOpenProvider(provider.id)}>
             {labels.providerSettingsAndOperations}
@@ -524,8 +607,10 @@ function ProviderDetailPane({
   detailContent,
   onOpenProvider,
   onToggleEnabled,
+  updates,
   labels,
 }: {
+  updates: ExtensionsUpdateState | undefined;
   providers: readonly InstalledProviderSummary[];
   providerFailures: ProviderUnreachableCauses;
   pendingProviderId: string | undefined;
@@ -557,6 +642,7 @@ function ProviderDetailPane({
         isPending={pendingProviderId === selected.id}
         onOpenProvider={onOpenProvider}
         onToggleEnabled={onToggleEnabled}
+        updates={updates}
         labels={labels}
       />
     </div>
@@ -592,8 +678,10 @@ function MasterDetailSection({
   hasDetailRoute,
   onOpenProvider,
   onToggleEnabled,
+  updates,
   labels,
 }: {
+  updates: ExtensionsUpdateState | undefined;
   isLoading: boolean;
   isError: boolean;
   providers: readonly InstalledProviderSummary[];
@@ -617,6 +705,7 @@ function MasterDetailSection({
           selectedProviderId={selectedProviderId}
           onOpenProvider={onOpenProvider}
           onToggleEnabled={onToggleEnabled}
+          updates={updates}
           labels={labels}
         />
       </div>
@@ -628,6 +717,7 @@ function MasterDetailSection({
         detailContent={detailContent}
         onOpenProvider={onOpenProvider}
         onToggleEnabled={onToggleEnabled}
+        updates={updates}
         labels={labels}
       />
     </div>
@@ -684,6 +774,7 @@ export function ExtensionsPage({
   exportError = null,
   exportWarnings = NO_WARNINGS,
   importWarnings = NO_WARNINGS,
+  updates,
   labels,
 }: ExtensionsPageProps) {
   const copy = withLabelDefaults(DEFAULT_EXTENSIONS_PAGE_LABELS, labels);
@@ -699,13 +790,25 @@ export function ExtensionsPage({
           title={copy.extensionsTitle}
           description={providerCountDescription(isLoading, providerCount, copy)}
           actions={
-            <AddSourceMenu
-              onInstallProvider={onInstallProvider}
-              onInstallRecipe={onInstallRecipe}
-              onImportRegistry={onImportRegistry}
-              onTrustPublisherKey={onTrustPublisherKey}
-              labels={copy}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {updates !== undefined && providerCount > 0 ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={updates.onCheckAll}
+                  disabled={updates.isChecking}
+                >
+                  {updates.isChecking ? copy.checkingForUpdates : copy.checkForUpdates}
+                </Button>
+              ) : null}
+              <AddSourceMenu
+                onInstallProvider={onInstallProvider}
+                onInstallRecipe={onInstallRecipe}
+                onImportRegistry={onImportRegistry}
+                onTrustPublisherKey={onTrustPublisherKey}
+                labels={copy}
+              />
+            </div>
           }
         />
 
@@ -715,6 +818,13 @@ export function ExtensionsPage({
           importWarnings={importWarnings}
           labels={copy}
         />
+
+        {updates?.error ? (
+          <Alert variant="destructive">
+            <AlertTitle>{copy.updateFailedTitle}</AlertTitle>
+            <AlertDescription>{updates.error}</AlertDescription>
+          </Alert>
+        ) : null}
 
         <p className="-mt-4 text-sm text-muted-foreground">{copy.thirdPartyWarning}</p>
 
@@ -742,6 +852,7 @@ export function ExtensionsPage({
           hasDetailRoute={hasDetailRoute}
           onOpenProvider={onOpenProvider}
           onToggleEnabled={onToggleEnabled}
+          updates={updates}
           labels={copy}
         />
 

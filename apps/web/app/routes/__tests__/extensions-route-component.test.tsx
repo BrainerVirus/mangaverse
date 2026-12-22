@@ -79,6 +79,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 vi.mock('@app/extensions', () => ({
   extensionsQueryKeys: {
+    updates: () => ['extension-updates'],
     all: ['extensions'],
     page: () => ['extensions', 'page'],
     providerSettings: (providerId: string) => ['extensions', 'settings', providerId],

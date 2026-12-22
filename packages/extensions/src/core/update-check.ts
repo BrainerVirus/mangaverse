@@ -17,6 +17,7 @@ import {
 } from './recipe-install.js';
 import { canonicalDocumentJson, recipeToManifest } from './recipe-manifest.js';
 import type { CatalogTrustRoot } from './registry-signatures.js';
+import { loadInstallLifecycles, loadRecordedKeyFingerprint } from './install-lifecycle.js';
 
 export type ProviderUpdateStatus =
   | 'available'
@@ -27,6 +28,22 @@ export type ProviderUpdateStatus =
   | 'network-error'
   | 'cancelled';
 
+/** Why an available update must be read before it is applied. */
+export type ProviderUpdateReviewReason =
+  | 'domains'
+  | 'permissions'
+  | 'content-flags'
+  | 'publisher-key'
+  | 'provider-refused';
+
+const REVIEW_REASON_MESSAGES: Readonly<Record<ProviderUpdateReviewReason, string>> = {
+  domains: 'It reaches new network domains.',
+  permissions: 'It requests new permissions.',
+  'content-flags': 'It adds content flags.',
+  'publisher-key': 'Its publisher key changed or cannot be matched to the installed one.',
+  'provider-refused': 'This provider is on hold or revoked.',
+};
+
 export interface ProviderUpdateCheck {
   readonly providerId: string;
   readonly status: ProviderUpdateStatus;
@@ -36,6 +53,9 @@ export interface ProviderUpdateCheck {
   readonly message?: string;
   /** Present only when the remote manifest is valid and newer. */
   readonly remoteManifest?: ProviderManifest;
+  /** Set when `status` is `available`: true when one tap must not apply it. */
+  readonly requiresConfirmation?: boolean;
+  readonly reviewReasons?: readonly ProviderUpdateReviewReason[];
 }
 
 export interface ProviderUpdateDependencies {
@@ -65,6 +85,51 @@ const NETWORK_CODES = new Set([
   'extensions.core.fetch.http_error',
 ]);
 
+function adds(next: readonly string[], previous: readonly string[]): boolean {
+  const known = new Set(previous);
+  return next.some((value) => !known.has(value));
+}
+
+/**
+ * What widens between the installed row and the remote manifest. Anything that
+ * cannot be proven unchanged counts as changed.
+ */
+async function reviewReasonsFor(
+  installed: ExtensionInstallMetadata,
+  remote: ProviderManifest,
+  recipe: RecipeInstallReview | undefined,
+  deps: ProviderUpdateDependencies,
+): Promise<readonly ProviderUpdateReviewReason[]> {
+  const previous = installed.manifest;
+  const reasons: ProviderUpdateReviewReason[] = [];
+  if (adds(remote.network?.domains ?? [], previous.network?.domains ?? [])) reasons.push('domains');
+  if (adds(remote.permissions, previous.permissions)) reasons.push('permissions');
+  const flags = ['nsfw', 'suggestive', 'violence'] as const;
+  if (flags.some((flag) => remote.contentFlags[flag] && !previous.contentFlags[flag])) {
+    reasons.push('content-flags');
+  }
+  const providerId = String(installed.id);
+  let keyChanged =
+    recipe?.authenticity.status === 'verified'
+      ? previous.signature === undefined ||
+        previous.source.publisher !== recipe.authenticity.publisherId
+      : previous.source.publisher !== remote.source.publisher;
+  if (!keyChanged && recipe?.authenticity.status === 'verified') {
+    const recorded = await loadRecordedKeyFingerprint(deps.db, providerId);
+    keyChanged = !recorded.ok || recorded.value !== recipe.authenticity.keyTrust.fingerprint;
+  }
+  if (keyChanged) reasons.push('publisher-key');
+  // A confirmed install records Keep or clears a hold, so a refused row is never one tap.
+  const lifecycles = await loadInstallLifecycles(
+    { db: deps.db, ...(deps.trustRoot === undefined ? {} : { trustRoot: deps.trustRoot }) },
+    [installed],
+  );
+  if (!lifecycles.ok || lifecycles.value.get(providerId)?.refusal !== null) {
+    reasons.push('provider-refused');
+  }
+  return reasons;
+}
+
 /**
  * Checks the stored manifest URL through the same validated fetch path as an
  * install. Never executes provider code and never writes installation state.
@@ -83,6 +148,7 @@ export async function checkProviderUpdate(
       readonly remoteVersion?: string;
       readonly message?: string;
       readonly remoteManifest?: ProviderManifest;
+      readonly reviewReasons?: readonly ProviderUpdateReviewReason[];
     } = {},
   ): Promise<ProviderUpdateCheck> => {
     if (status !== 'cancelled') {
@@ -107,6 +173,12 @@ export async function checkProviderUpdate(
       ...(extra.remoteVersion !== undefined ? { remoteVersion: extra.remoteVersion } : {}),
       ...(extra.message !== undefined ? { message: extra.message } : {}),
       ...(extra.remoteManifest !== undefined ? { remoteManifest: extra.remoteManifest } : {}),
+      ...(extra.reviewReasons !== undefined
+        ? {
+            requiresConfirmation: extra.reviewReasons.length > 0,
+            reviewReasons: extra.reviewReasons,
+          }
+        : {}),
     };
   };
 
@@ -196,6 +268,7 @@ export async function checkProviderUpdate(
         installed: metadata,
         recipe: remote,
       });
+      const reviewReasons = await reviewReasonsFor(metadata, remoteManifest, remote, deps);
       const added = remote.update?.domainsAdded ?? [];
       const removed = remote.update?.domainsRemoved ?? [];
       return finish('available', {
@@ -204,10 +277,14 @@ export async function checkProviderUpdate(
           `Update available: v${remote.version}.`,
           added.length > 0 ? `Network domains added: ${added.join(', ')}.` : '',
           removed.length > 0 ? `Network domains removed: ${removed.join(', ')}.` : '',
+          ...reviewReasons
+            .filter((reason) => reason !== 'domains')
+            .map((reason) => REVIEW_REASON_MESSAGES[reason]),
         ]
           .filter(Boolean)
           .join(' '),
         remoteManifest,
+        reviewReasons,
       });
     }
     const remoteManifest = withoutRecipeFields(remote);
@@ -215,10 +292,15 @@ export async function checkProviderUpdate(
       reviewed: canonicalDocumentJson(remoteManifest),
       installed: metadata,
     });
+    const reviewReasons = await reviewReasonsFor(metadata, remoteManifest, undefined, deps);
     return finish('available', {
       remoteVersion: remote.version,
-      message: `Update available: v${remote.version}.`,
+      message: [
+        `Update available: v${remote.version}.`,
+        ...reviewReasons.map((reason) => REVIEW_REASON_MESSAGES[reason]),
+      ].join(' '),
       remoteManifest,
+      reviewReasons,
     });
   }
   if (comparison < 0) {
@@ -231,6 +313,53 @@ export async function checkProviderUpdate(
     remoteVersion: remote.version,
     message: `Provider is up to date at v${remote.version}.`,
   });
+}
+
+const DEFAULT_CHECK_CONCURRENCY = 3;
+
+/**
+ * Checks every installed provider that records a manifest URL, a few at a time.
+ * Each goes through `checkProviderUpdate`; one failure never fails the batch.
+ */
+export async function checkAllProviderUpdates(
+  deps: ProviderUpdateDependencies & { readonly concurrency?: number },
+): Promise<readonly ProviderUpdateCheck[]> {
+  const installed = await listInstalledExtensions(deps.db);
+  const queue = installed.filter((entry) => entry.manifestUrl !== undefined);
+  const results: ProviderUpdateCheck[] = [];
+  let next = 0;
+
+  const unchecked = (
+    entry: ExtensionInstallMetadata,
+    status: 'cancelled' | 'invalid',
+    message?: string,
+  ): ProviderUpdateCheck => ({
+    providerId: String(entry.id),
+    status,
+    currentVersion: entry.installedVersion,
+    checkedAt: (deps.now ?? (() => new Date()))().toISOString(),
+    ...(message === undefined ? {} : { message }),
+  });
+
+  const worker = async (): Promise<void> => {
+    for (let index = next++; index < queue.length; index = next++) {
+      const entry = queue[index]!;
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- each worker is one slot of the bounded pool.
+      results[index] = deps.signal?.aborted
+        ? unchecked(entry, 'cancelled')
+        : await checkProviderUpdate(String(entry.id), deps).catch((cause: unknown) =>
+            unchecked(
+              entry,
+              'invalid',
+              sanitizeLogMessage(cause instanceof Error ? cause.message : 'Update check failed.'),
+            ),
+          );
+    }
+  };
+
+  const slots = Math.max(1, Math.floor(deps.concurrency ?? DEFAULT_CHECK_CONCURRENCY));
+  await Promise.all(Array.from({ length: Math.min(slots, queue.length) }, worker));
+  return results;
 }
 
 /**

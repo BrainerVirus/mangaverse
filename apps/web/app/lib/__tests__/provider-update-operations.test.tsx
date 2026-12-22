@@ -33,6 +33,7 @@ vi.mock('@app/extensions', () => ({
   checkProviderUpdate: mocks.checkProviderUpdate,
   clearProviderActivity: vi.fn<() => Promise<void>>(),
   extensionsQueryKeys: {
+    updates: () => ['extension-updates'],
     all: ['extensions'],
     activity: (providerId: string) => ['extensions', 'activity', providerId],
   },

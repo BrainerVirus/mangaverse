@@ -66,6 +66,18 @@ export function loadCatalogTrustState(db: AppDrizzleDb): Promise<AppResult<Catal
   );
 }
 
+const trustStateQueues = new WeakMap<AppDrizzleDb, Promise<unknown>>();
+
+/**
+ * Serializes a read-verify-write of the trust state. The state is one stored
+ * value, so two overlapping writers would drop each other's pins and floors.
+ */
+export function withCatalogTrustLock<T>(db: AppDrizzleDb, task: () => Promise<T>): Promise<T> {
+  const next = (trustStateQueues.get(db) ?? Promise.resolve()).then(task, task);
+  trustStateQueues.set(db, next);
+  return next;
+}
+
 /** Persists the next monotonic trust state. */
 export function saveCatalogTrustState(
   db: AppDrizzleDb,

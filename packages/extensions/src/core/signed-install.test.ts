@@ -25,7 +25,11 @@ import {
 import { prepareRegistryExtensionInstall } from './prepare-install.js';
 import { confirmExtensionInstall } from './confirm-install.js';
 import { checkInstalledRecipe } from './recipe-install.js';
-import { applyProviderUpdate, checkProviderUpdate } from './update-check.js';
+import {
+  applyProviderUpdate,
+  checkAllProviderUpdates,
+  checkProviderUpdate,
+} from './update-check.js';
 import {
   descriptorSigningText,
   type CatalogTrustRoot,
@@ -398,6 +402,77 @@ describe('signed recipe install and update', () => {
       verificationNow: () => FIXED_NOW,
     });
     expect(downgrade).toMatchObject({ status: 'invalid' });
+  });
+
+  async function installSignedFromUrl(ids: readonly string[]) {
+    const { db } = await createSqlJsHarness();
+    const key = await createTestKey();
+    const routes: Record<string, unknown> = {};
+    const { fetch } = jsonFetch(routes);
+    const deps = { db, policy, trustRoot: rootFor([key]), now: () => FIXED_NOW };
+    const publish = async (
+      id: string,
+      overrides: Record<string, unknown>,
+      revision: number,
+      signer: TestKey = key,
+    ) => {
+      const recipe = baseRecipe({ id, ...overrides });
+      const artifactLocator = `https://catalog.example/recipes/${id}.json`;
+      routes[`https://catalog.example/${id}.json`] = await signedRecipeDescriptor(signer, recipe, {
+        revision,
+        artifactLocator,
+      });
+      routes[artifactLocator] = recipe;
+    };
+    for (const id of ids) {
+      await publish(id, {}, 1);
+      const prepared = await prepareRecipeInstallFromUrl(
+        `https://catalog.example/${id}.json`,
+        { fetch },
+        deps,
+      );
+      if (!prepared.ok) throw new Error(prepared.error.message);
+      expect(await confirmRecipeInstall(prepared.value, deps)).toMatchObject({ ok: true });
+    }
+    const check = {
+      db,
+      fetch,
+      policy,
+      trustRoot: rootFor([key]),
+      verificationNow: () => FIXED_NOW,
+    };
+    return { db, key, publish, check };
+  }
+
+  it('keeps every provider revision floor when signed checks run concurrently', async () => {
+    const ids = ['one-recipe', 'two-recipe', 'three-recipe'];
+    const { db, publish, check } = await installSignedFromUrl(ids);
+    for (const id of ids) await publish(id, { version: '1.1.0' }, 5);
+
+    const results = await checkAllProviderUpdates(check);
+
+    expect(results.map((result) => result.status)).toEqual(['available', 'available', 'available']);
+    expect(results.map((result) => result.requiresConfirmation)).toEqual([false, false, false]);
+    const state = await loadCatalogTrustState(db);
+    if (!state.ok) throw new Error(state.error.message);
+    expect(JSON.stringify(state.value).match(/"revision":5/g)).toHaveLength(3);
+  });
+
+  it('asks for confirmation when a signed update rotates to another publisher key', async () => {
+    const { publish, check, key } = await installSignedFromUrl(['one-recipe']);
+    const next = await createTestKey('next-key', key.publisherId);
+    await publish('one-recipe', { version: '1.1.0' }, 2, next);
+
+    const [result] = await checkAllProviderUpdates({
+      ...check,
+      trustRoot: rootFor([key, next]),
+    });
+
+    expect(result).toMatchObject({
+      status: 'available',
+      requiresConfirmation: true,
+      reviewReasons: ['publisher-key'],
+    });
   });
 
   it('rejects a replayed older signed descriptor after a newer revision is accepted', async () => {
