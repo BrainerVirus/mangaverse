@@ -11,11 +11,13 @@ import {
   DEFAULT_CHAPTER_NUMBER_LABEL,
   type ChapterNumberLabel,
 } from '../ui/reading-label.js';
+import { ReaderPhoneDeckSpacer } from '../ui/reader-phone-deck.js';
 import { resolvePagedFitInput } from '../core/page-fit.js';
 import { pendingVisiblePages } from '../core/pending-pages.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { readerStageTone } from '../stage-tone.js';
 import type { ReaderSessionInput, ReaderState } from '../core/types.js';
+import type { ReaderChromeInsets } from './use-reader-chrome-insets.js';
 import { ReaderPagedLayer } from './ReaderPagedLayer.js';
 import { ReaderScrollLayer } from './ReaderScrollLayer.js';
 
@@ -52,6 +54,8 @@ export interface ReaderPendingSession {
   readonly data: ReaderPageData;
   readonly readerState: ReaderState;
   readonly sessionInput: ReaderSessionInput;
+  /** The band the loaded page will leave for the chrome. */
+  readonly chrome: ReaderChromeInsets;
 }
 
 const noop = () => {};
@@ -102,6 +106,22 @@ export function ReaderPendingStage({
       aria-busy="true"
     >
       {session === null ? null : <PendingPages session={session} reducedMotion={reducedMotion} />}
+      {session?.chrome.deckPinned ? (
+        // Laid out but never painted: its measured height is the one the loaded deck will take.
+        <div
+          ref={session.chrome.deckRef}
+          aria-hidden="true"
+          data-testid="reader-deck-spacer"
+          className="safe-area-x safe-area-bottom pointer-events-none invisible absolute inset-x-0 bottom-0"
+        >
+          <ReaderPhoneDeckSpacer
+            chapterTitle={session.data.chapter.title}
+            seriesTitle={session.data.seriesTitle}
+            chapterLanguage={session.data.chapterLanguage}
+            chapterNumber={copy.chapterNumber}
+          />
+        </div>
+      ) : null}
       <ReaderStageHeader
         title={title}
         seriesTitle={session?.data.seriesTitle}
@@ -169,7 +189,7 @@ export function ReaderStageHeader({
 
 /** The first page slot(s) the loaded chapter will show, through the loaded layers. */
 function PendingPages({
-  session: { data, readerState, sessionInput },
+  session: { data, readerState, sessionInput, chrome },
   reducedMotion,
 }: {
   readonly session: ReaderPendingSession;
@@ -200,7 +220,9 @@ function PendingPages({
         viewport: sessionInput.viewport,
         fitMode: readerState.settings.fitMode,
         pageCount: pages.length,
+        insets: chrome.insets,
       })}
+      reservedInsets={chrome.deckPinned ? chrome.insets : undefined}
       cacheContext={null}
       imageSmoothing={data.engineSettings.imageSmoothing !== false}
       setPagedLayer={noop}

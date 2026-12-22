@@ -386,8 +386,14 @@ describe('ReaderScreen strip next-chapter threshold', () => {
     }
   }
 
-  function renderStrip(overrides: Partial<ReaderSettings> = {}) {
-    const mounted = renderScreen({ data: buildData({ readingMode: 'vertical', ...overrides }) });
+  function renderStrip(
+    overrides: Partial<ReaderSettings> = {},
+    props: Partial<Parameters<typeof ReaderScreen>[0]> = {},
+  ) {
+    const mounted = renderScreen({
+      data: buildData({ readingMode: 'vertical', ...overrides }),
+      ...props,
+    });
     const strip = mounted.container.querySelector<HTMLElement>(
       '[data-testid="reader-scroll-view"]',
     );
@@ -430,7 +436,7 @@ describe('ReaderScreen strip next-chapter threshold', () => {
 
   it('Given the settings sheet or the chapter menu is open, When the strip scrolls past the threshold, Then the transition stays closed', async () => {
     for (const opener of ['Settings', 'More reader controls']) {
-      const { root, container, strip } = renderStrip();
+      const { root, container, strip } = renderStrip({}, { onMarkRead: () => {} });
 
       act(() => buttonNamed(document, opener).click());
       expect(hasDialog()).toBe(true);

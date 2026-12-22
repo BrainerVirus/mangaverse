@@ -954,6 +954,7 @@ msgstr "Kapitel filtern"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "Alle Sprachen"
 
@@ -965,11 +966,13 @@ msgstr "Alle"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {# Kapitel} other {# Kapitel}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "Nur für diesen Titel. Deine allgemeine Einstellung bleibt gleich."
 
@@ -980,11 +983,13 @@ msgstr "Diese Quelle hat keine Kapitel in dieser Sprache. Wähle oben eine ander
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
 msgstr "Von der Quelle laden"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "Du bist offline. Nur gespeicherte Sprachen werden angezeigt."
 
@@ -994,17 +999,20 @@ msgid "chapters.language.saved"
 msgstr "Auf diesem Gerät"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.language.saveError"
 msgstr "Die Kapitelsprache konnte nicht gespeichert werden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "Wie in meinen Einstellungen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.title"
 msgstr "Kapitelsprache"
 
@@ -1025,6 +1033,7 @@ msgid "chapters.loadError"
 msgstr "Kapitel konnten nicht geladen werden"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.loadFailedMessage"
 msgstr "Kapitel konnten nicht geladen werden."
@@ -1131,6 +1140,7 @@ msgstr "Kapitel sortieren"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Kapitel"
 
@@ -1223,6 +1233,7 @@ msgstr "Versuchen Sie es mit einem VPN."
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "Schließen"
@@ -10081,11 +10092,6 @@ msgstr "Kapitel als ungelesen markieren"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.actions.pageGroup"
-msgstr "Seite"
-
-#. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
 msgid "reader.actions.progressGroup"
 msgstr "Fortschritt"
 
@@ -10100,9 +10106,15 @@ msgid "reader.chapterNumber"
 msgstr "Kap. {number}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "reader.chapters.noneInLanguage"
+msgstr "Keine gespeicherten Kapitel in dieser Sprache."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chapters"
-msgstr "Kapitel"
+msgid "reader.chrome.chaptersAndLanguage"
+msgstr "Kapitel und Sprache"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10133,6 +10145,16 @@ msgstr "Einzeln"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.moreControls"
 msgstr "Mehr Leserkontrollen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pageNumber"
+msgstr "Seite {page}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pages"
+msgstr "Seiten"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10537,6 +10559,26 @@ msgstr "Der Lesestatus konnte nicht aktualisiert werden. Versuchen Sie es erneut
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.menu"
+msgstr "Steuerung"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.next"
+msgstr "Weiter"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.previous"
+msgstr "Zurück"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.strip"
+msgstr "Zum Lesen wischen · in die Mitte tippen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "Zurück zum Kapitel"
 
@@ -10594,6 +10636,11 @@ msgstr "Bereit für das nächste Kapitel?"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.title"
 msgstr "Kapitel abgeschlossen"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.view.showTapZones"
+msgstr "Tippzonen anzeigen"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts

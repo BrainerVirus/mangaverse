@@ -65,7 +65,7 @@ const CHALLENGE_ALL = /challenge-.*\.spec\.ts$/;
 const CHALLENGE_SMOKE = /challenge-smoke\.spec\.ts$/;
 // Phone layout is judged by the engine phones use: the `@webkit` tests of the mobile shell and
 // chapter language specs also run on WebKit. `grep` reads the file name with the title, so the smoke file stays whole.
-const PHONE_SPECS = /(?:mobile-shell|chapter-language)\.spec\.ts$/;
+const PHONE_SPECS = /(?:mobile-shell|chapter-language|reader-thumb-deck)\.spec\.ts$/;
 const WEBKIT_TESTS = /challenge-smoke\.spec\.ts|@webkit/;
 
 const projects = [

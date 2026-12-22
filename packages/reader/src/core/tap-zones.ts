@@ -189,59 +189,53 @@ function buildGridZones(
   ];
 }
 
+/**
+ * Halves above and below, thirds across the middle: the centre cell is the way back to the
+ * controls, so every tap elsewhere still turns a page. The cells tile the stage without overlap.
+ */
 function buildLShapedZones(
   input: ReaderSessionInput,
   insets: ReaderOverlayInsets,
   zoomState: ZoomStateSummary | undefined,
 ): TapZoneRegion[] {
   const { leftAction, rightAction } = getNavigationMapping(input);
-  const { width, height } = input.viewport;
+  const width = Math.max(0, input.viewport.width - insets.left - insets.right);
+  const height = Math.max(0, input.viewport.height - insets.top - insets.bottom);
+  const zoomed = zoomState !== undefined && zoomState.scale > 1;
+  const half = Math.floor(width / 2);
+  const third = Math.floor(width / 3);
+  const row = Math.floor(height / 3);
+  const left = insets.left;
+  const top = insets.top;
 
-  if (zoomState && zoomState.scale > 1) {
-    return [
-      { id: 'top-left', x: 0, y: 0, width: 0, height: 0, action: { type: 'none' } },
-      { id: 'top-right', x: 0, y: 0, width: 0, height: 0, action: { type: 'none' } },
-      { id: 'bottom-left', x: 0, y: 0, width: 0, height: 0, action: { type: 'none' } },
-      { id: 'bottom-right', x: 0, y: 0, width: 0, height: 0, action: { type: 'none' } },
-    ];
-  }
-
-  const halfWidth = Math.floor((width - insets.left - insets.right) / 2);
-  const halfHeight = Math.floor((height - insets.top - insets.bottom) / 2);
+  const zone = (
+    id: string,
+    box: Pick<TapZoneRegion, 'x' | 'y' | 'width' | 'height'>,
+    action: TapZoneAction,
+  ): TapZoneRegion =>
+    zoomed
+      ? { id, x: 0, y: 0, width: 0, height: 0, action: { type: 'none' } }
+      : { id, ...box, action };
+  const halves = (name: string, y: number, rowHeight: number): TapZoneRegion[] => [
+    zone(`${name}-left`, { x: left, y, width: half, height: rowHeight }, leftAction),
+    zone(
+      `${name}-right`,
+      { x: left + half, y, width: width - half, height: rowHeight },
+      rightAction,
+    ),
+  ];
+  const middle = { y: top + row, height: height - 2 * row };
 
   return [
-    {
-      id: 'top-left',
-      x: insets.left,
-      y: insets.top,
-      width: halfWidth,
-      height: halfHeight,
-      action: leftAction,
-    },
-    {
-      id: 'top-right',
-      x: insets.left + halfWidth,
-      y: insets.top,
-      width: halfWidth,
-      height: halfHeight,
-      action: rightAction,
-    },
-    {
-      id: 'bottom-left',
-      x: insets.left,
-      y: insets.top + halfHeight,
-      width: halfWidth,
-      height: halfHeight,
-      action: leftAction,
-    },
-    {
-      id: 'bottom-right',
-      x: insets.left + halfWidth,
-      y: insets.top + halfHeight,
-      width: halfWidth,
-      height: halfHeight,
-      action: rightAction,
-    },
+    ...halves('top', top, row),
+    zone('middle-left', { x: left, width: third, ...middle }, leftAction),
+    zone(
+      'center',
+      { x: left + third, width: width - 2 * third, ...middle },
+      { type: 'toggleChrome' },
+    ),
+    zone('middle-right', { x: left + width - third, width: third, ...middle }, rightAction),
+    ...halves('bottom', top + height - row, row),
   ];
 }
 
@@ -261,6 +255,30 @@ export function calculateTapZones(
     default:
       return buildLeftRightZones(input, insets, zoomState);
   }
+}
+
+/** The zone under a point of the reader surface. Hit testing and the tap hint share this list. */
+export function findTapZone(
+  zones: readonly TapZoneRegion[],
+  x: number,
+  y: number,
+): TapZoneRegion | undefined {
+  return zones.find(
+    (zone) =>
+      zone.width > 0 &&
+      zone.height > 0 &&
+      x >= zone.x &&
+      x < zone.x + zone.width &&
+      y >= zone.y &&
+      y < zone.y + zone.height,
+  );
+}
+
+/** What the tap hint remembers: two settings that tap alike share one key. */
+export function tapZoneHintKey(settings: ReaderSessionInput['settings']): string {
+  // The strip scrolls; no layout or direction gives its sides an action.
+  if (settings.readingMode === 'vertical') return 'vertical';
+  return [settings.readingMode, settings.navigationDirection, settings.tapZoneLayout].join(':');
 }
 
 export function resolveTapZoneAction(

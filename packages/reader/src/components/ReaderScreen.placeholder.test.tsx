@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createRoot, type Root } from 'react-dom/client';
 import { act, type ReactNode } from 'react';
 import type { CachedPageImageProps } from '../ui/CachedPageImage.js';
@@ -61,6 +61,7 @@ import type { ReaderPageData } from '../core/reader-page-data.js';
 /** Every element reports this box: the reader surface and the strip's scroller alike. */
 const viewport = { width: 1280, height: 800 };
 const LANDSCAPE = { width: 1280, height: 800 } as const;
+const PHONE = { width: 390, height: 844 } as const;
 const PORTRAIT = { width: 800, height: 1280 } as const;
 
 const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
@@ -157,6 +158,8 @@ const POSITION_STYLES = [
   'transform-origin',
   'width',
   'margin',
+  'padding-top',
+  'padding-bottom',
 ];
 
 function positionStyles(element: HTMLElement): string {
@@ -253,7 +256,13 @@ function openChapter(
     readonly initialPageIndex?: number;
     readonly chromeVisible?: boolean;
   },
-): { readonly pending: Box[]; readonly loaded: Box[]; readonly container: HTMLElement } {
+): {
+  readonly pending: Box[];
+  readonly loaded: Box[];
+  /** Whether the pending stage held the phone deck's spacer. */
+  readonly pendingSpacer: boolean;
+  readonly container: HTMLElement;
+} {
   viewport.width = options.viewport.width;
   viewport.height = options.viewport.height;
   const initialPageIndex = options.initialPageIndex ?? 0;
@@ -266,11 +275,12 @@ function openChapter(
   const stage = container.querySelector('[data-testid="reader-hydrating"]');
   if (stage === null) throw new Error('the pending stage did not render');
   const pending = strip ? [stripRow(container, 0)] : pagedBoxes(container);
+  const pendingSpacer = stage.querySelector('[data-testid="reader-deck-spacer"]') !== null;
 
   container = render(screen(full, { hydrating: false, chromeVisible }));
   expect(container.querySelector('[data-testid="reader-hydrating"]')).toBeNull();
   const loaded = strip ? [stripRow(container, initialPageIndex)] : pagedBoxes(container);
-  return { pending, loaded, container };
+  return { pending, loaded, pendingSpacer, container };
 }
 
 describe('ReaderScreen page placeholder geometry', () => {
@@ -408,6 +418,40 @@ describe('ReaderScreen page placeholder geometry', () => {
         { width: `${(656 * 2) / 3}px`, height: '656px' },
         { width: `${(656 * 2) / 3}px`, height: '656px' },
       ]);
+    },
+  );
+
+  it.each([
+    // No layout: the default deck height stands in.
+    ['always', 'auto', 196],
+    // A home indicator or larger text makes the deck taller: its measured height wins.
+    ['always', '230px', 230],
+    // Scaled text leaves a fraction: rounded up, or the page would end under the deck.
+    ['always', '291.25px', 292],
+    ['auto', '230px', 112],
+  ] as const)(
+    'Given a phone with chrome %s and a deck %s tall, Then the page and its placeholder are laid out above %d px',
+    (chromeVisibility, measured, reserved) => {
+      // The deck and the spacer standing in for it share this class.
+      const layout = document.createElement('style');
+      layout.textContent = `.safe-area-bottom { height: ${measured}; }`;
+      document.head.append(layout);
+      onTestFinished(() => layout.remove());
+      const { pending, loaded, pendingSpacer } = openChapter(
+        { readingMode: 'ltr', pageLayout: 'single', fitMode: 'height', chromeVisibility },
+        { viewport: PHONE, chromeVisible: true },
+      );
+      const layer = mounted!.container.querySelector<HTMLElement>(
+        '[data-testid="reader-zoom-layer"]',
+      )!;
+      // Only a pinned deck moves the page's centre; an overlaying one leaves it on the stage's.
+      const pinned = chromeVisibility === 'always';
+      expect(layer.style.paddingBottom).toBe(pinned ? `${reserved}px` : '');
+      expect(layer.style.paddingTop).toBe(pinned ? '64px' : '');
+      expect(loaded.map((box) => box.height)).toEqual([`${844 - 64 - reserved}px`]);
+      expect(pending).toEqual(loaded);
+      // Only a pinned deck needs its height before it is there.
+      expect(pendingSpacer).toBe(pinned);
     },
   );
 

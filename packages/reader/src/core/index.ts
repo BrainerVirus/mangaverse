@@ -35,7 +35,13 @@ export { createReaderState } from './state.js';
 export { calculatePageSlots, calculateSpreadPlan, resolveInitialPageIndex } from './spreads.js';
 
 // Tap zone functions
-export { calculateTapZones, resolveTapZoneAction, createTapZoneDebugModel } from './tap-zones.js';
+export {
+  calculateTapZones,
+  createTapZoneDebugModel,
+  findTapZone,
+  resolveTapZoneAction,
+  tapZoneHintKey,
+} from './tap-zones.js';
 
 // Navigation functions
 export {

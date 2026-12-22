@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The reader's controls on phones are now one deck at the bottom, within thumb reach: title, chapters and language, settings and exit, a filmstrip of pages, and the previous and next chapter. The phone More menu is gone; its actions are in reader settings. Chapters opens a list with the title's languages instead of leaving the reader, and the reader's top bar on wider screens has equal padding on every side (#774).
 - the chapter language button now sits with Sort and Download, the unread count moved into the filter, and titles without a language choice no longer leave a blank line.
 - on phones (<600px), tapping Theme inside the More bottom sheet now opens a second page in the same sheet with Back navigation, all themes and color modes, and a capped scrollable desktop/tablet popover; also straightens More row dividers, removes the Default theme badge, and wraps page header actions.
 - Hosted gateway now caches covers at the edge for 24h, emits browser Cache-Control headers for cacheable metadata/covers, answers CORS preflights at the edge, and raises burst/concurrency limits to prevent 429s during Discover browsing.
@@ -17,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The "L-shaped" tap layout can open the reader controls again: its centre was covered by page-turn zones (#774).
 - The installed web app (iPhone and iPad Home Screen, Android, desktop) keeps every route in its own window instead of opening browser bars, with its own icons and a status bar colour that follows the theme. An existing Home Screen icon has to be removed and added again (#765).
 - the sign-in code buttons no longer stay disabled after a very fast reply, and an opening settings section no longer scrolls under a tap.
 - the chapter list no longer jumps down when the chapter language button appears, and a cover opened on a slow device travels all the way from its card instead of starting near the end.
@@ -29,6 +31,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - groundwork for the provider store: a signed source catalogue format that the app verifies before trusting.
+- The first time a reading mode is opened, the reader briefly shows what each part of the page does when tapped. The first tap already works and hides it, and reader settings can show it again (#774).
 - Each title can have its own chapter language: a chip on the title page names the language and its chapter count, and opens a picker (a bottom sheet on phones) with the saved languages, the ones the source can load and All languages. The list, the unread count, Continue, the reader's next chapter and update checks follow the choice, which is saved with the library and included in backups and sync. A chapter that exists in several languages can also be opened in another one from its menu.
 - Discover and Search keep their last results on this device: a reload shows them at once and refreshes behind them, and they stay for up to 24 hours when a source rate-limits or is down. They are capped in number and size, left out of backups and sync, and forgotten when the account session changes or storage is cleared. The gateway likewise answers with its last metadata copy (up to 24 hours old) when a source refuses or fails (#766).
 - Installed recipe providers now check for signed updates on /extensions, show an update badge and summary card, and support one-tap updates (with explicit review when domains, permissions, flags, or trust state change).

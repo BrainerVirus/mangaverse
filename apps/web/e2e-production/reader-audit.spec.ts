@@ -224,12 +224,10 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await waitForPingQuiet(page);
 
   await openReader(page);
+  // Phones turn pages on the page itself; the deck repeats no page steps.
   const nextPage = async () => {
-    await page.getByRole('button', { name: 'More reader controls' }).click();
-    await page
-      .getByRole('dialog', { name: 'Chapter actions' })
-      .getByRole('button', { name: 'Next page', exact: true })
-      .click();
+    const surface = (await page.getByTestId('reader-surface').boundingBox())!;
+    await page.mouse.click(surface.x + surface.width * 0.9, surface.y + surface.height * 0.4);
   };
   await page.screenshot({ path: testInfo.outputPath('mobile-chrome.png') });
 
@@ -245,9 +243,8 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await page.screenshot({ path: testInfo.outputPath('chapter-transition.png') });
   await endCard.getByRole('button', { name: 'Read Ch. 2' }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
-  // On phones the chrome is the two bottom rows (§7.6): no title pill. The phone
-  // counter back at page 1 and the now-enabled Previous chapter button prove the
-  // new chapter landed.
+  // The phone deck has no title pill: its counter back at page 1 and the now-enabled Previous
+  // chapter button prove the new chapter landed.
   const phoneCount = page.getByTestId('reader-phone-page-count');
   await showReaderControls(page);
   await expect(phoneCount).toBeVisible();
@@ -270,8 +267,7 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
   await expect(page.getByText('37 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
-  // The phone return path is the Chapters control (the pill is desktop/tablet).
-  await toolbar.getByRole('button', { name: 'Chapters' }).click();
+  await toolbar.getByRole('button', { name: 'Close reader' }).click();
   await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`));
 });
 

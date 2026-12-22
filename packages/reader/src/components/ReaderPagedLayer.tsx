@@ -8,7 +8,7 @@ import { resolvePageFit, type PageFitInput } from '../core/page-fit.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { isWidePage } from '../core/spreads.js';
-import type { ReaderPage, ReaderState } from '../core/types.js';
+import type { ReaderOverlayInsets, ReaderPage, ReaderState } from '../core/types.js';
 import { pageSketchSeed, READER_PAGE_PLATE_CLASS } from './page-placeholder.js';
 
 const OBJECT_FIT_CLASS = {
@@ -22,6 +22,8 @@ export interface ReaderPagedLayerProps {
   readonly visiblePages: readonly ReaderPage[];
   readonly data: ReaderPageData;
   readonly fitInput: PageFitInput;
+  /** Bands the page is centred and scrolled between; absent centres it on the whole stage. */
+  readonly reservedInsets?: ReaderOverlayInsets | undefined;
   readonly cacheContext: CoverCacheContextValue | null;
   readonly imageSmoothing: boolean;
   readonly setPagedLayer: (node: HTMLDivElement | null) => void;
@@ -48,6 +50,7 @@ export function ReaderPagedLayer({
   visiblePages,
   data,
   fitInput,
+  reservedInsets,
   cacheContext,
   imageSmoothing,
   setPagedLayer,
@@ -78,6 +81,8 @@ export function ReaderPagedLayer({
         transform: `translate(${readerState.zoom.translateX}px, ${readerState.zoom.translateY}px) scale(${readerState.zoom.scale})`,
         transformOrigin: 'top left',
         touchAction: readerState.zoom.scale > 1 ? 'none' : 'pan-x pan-y',
+        paddingTop: reservedInsets?.top,
+        paddingBottom: reservedInsets?.bottom,
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
