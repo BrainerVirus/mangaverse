@@ -186,6 +186,7 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
       ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
       ...(ctx.timeoutMs !== undefined ? { timeoutMs: ctx.timeoutMs } : {}),
       ...(ctx.maxGateWaitMs !== undefined ? { maxGateWaitMs: ctx.maxGateWaitMs } : {}),
+      ...(ctx.onAnswerAge !== undefined ? { onAnswerAge: ctx.onAnswerAge } : {}),
       maxRequestsPerSecond: MANGADEX_MAX_REQUESTS_PER_SECOND,
       ...(ctx.settings?.rateLimitOverrideRpm !== undefined
         ? { requestsPerMinute: ctx.settings.rateLimitOverrideRpm }

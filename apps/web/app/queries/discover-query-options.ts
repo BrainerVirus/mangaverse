@@ -6,12 +6,14 @@ import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { readSyncConfig } from '@/features/sync/config';
 import { loadSyncOverview } from '@/features/sync/status';
 import { readGatewayConfig } from '../lib/gateway-routing';
+import { isResultsPage, savedResults } from '../lib/saved-results.js';
 import { warmRouteQuery } from '../lib/route-data.js';
 import {
   retryTransient,
   transientRecoveryInterval,
   transientRetryDelay,
 } from './transient-retry.js';
+import type { DiscoverSection } from '@/features/search';
 import { fetchDiscoverProviders, fetchProviderSectionPreview } from './provider-discover.js';
 
 /**
@@ -51,6 +53,14 @@ export function discoverProvidersQueryOptions(db: AppDrizzleDb) {
 export const DISCOVER_PREVIEW_STALE_MS = 5 * 60 * 1000;
 export const DISCOVER_PREVIEW_GC_MS = 30 * 60 * 1000;
 
+/** Rails survive a reload: the saved titles paint first and refresh behind themselves. */
+const savedPreview = savedResults<DiscoverSection>({
+  kind: 'discover',
+  isUsable: (data): data is DiscoverSection => isResultsPage(data),
+  select: (section) => (section.results.length > 0 ? section : undefined),
+  resultsOf: (section) => section.results,
+});
+
 export function discoverPreviewQueryOptions(
   db: AppDrizzleDb,
   providerId: string,
@@ -62,6 +72,7 @@ export function discoverPreviewQueryOptions(
     queryKey: discoverQueryKeys.preview(providerId, sectionId, explicitContent, selectionScopeKey),
     queryFn: ({ signal }) =>
       fetchProviderSectionPreview(db, providerId, sectionId, signal, explicitContent),
+    persister: savedPreview,
     retry: retryTransient,
     retryDelay: transientRetryDelay,
     refetchInterval: transientRecoveryInterval,

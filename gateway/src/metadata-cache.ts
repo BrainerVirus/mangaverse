@@ -14,6 +14,11 @@
  * ephemeral store; when it is unavailable (local tests/Node) an in-isolate
  * TTL Map is used. Every read hands out its own Response body copy so
  * concurrent callers never share a consumed stream.
+ *
+ * The Cache API ignores `stale-while-revalidate` and `stale-if-error`, so stale
+ * serving is explicit here: past `ttlMs` an entry is no longer an answer, but it
+ * is kept until `maxStaleAgeMs` and handed out only when the refresh reports a
+ * transient failure. An answer from the source itself replaces or drops it.
  */
 
 export interface CacheApiLike {
@@ -24,6 +29,8 @@ export interface CacheApiLike {
 
 export interface CacheOptions {
   readonly ttlMs: number;
+  /** Oldest total age a copy may be served at when a refresh fails (default 0: never stale). */
+  readonly maxStaleAgeMs?: number;
   readonly now: () => number;
   /** Tests may pass `null` to force the in-isolate fallback. */
   readonly cacheApi?: CacheApiLike | null;
@@ -38,10 +45,22 @@ export interface BufferedResponse {
   readonly headers: Record<string, string>;
   readonly body: Uint8Array;
   readonly cacheable: boolean;
+  /** The source refused or failed in a way that usually clears; an older copy may answer instead. */
+  readonly transient?: boolean;
+  /** The source itself answered, so an older copy no longer speaks for it. */
+  readonly answered?: boolean;
+}
+
+export interface CachedResponse extends BufferedResponse {
+  /** Set when an expired copy answers for a failed refresh. */
+  readonly staleAgeMs?: number;
 }
 
 interface CacheEntry extends BufferedResponse {
+  /** Fresh until this time. */
   readonly expiresAt: number;
+  /** Usable after a failed refresh until this time; never before `expiresAt`. */
+  readonly staleUntil: number;
 }
 
 export interface CacheStats {
@@ -51,6 +70,8 @@ export interface CacheStats {
   readonly misses: number;
   readonly coalesced: number;
   readonly stores: number;
+  readonly maxStaleAgeMs: number;
+  readonly staleServed: number;
   readonly inFlight: number;
 }
 
@@ -64,7 +85,13 @@ const SAFE_CACHE_HEADERS = [
   'cache-control',
 ];
 const EXPIRES_HEADER = 'x-gateway-cache-expires-at';
+const STALE_UNTIL_HEADER = 'x-gateway-cache-stale-until';
 const ORIGINAL_CACHE_CONTROL_HEADER = 'x-gateway-cache-original-control';
+
+/** RFC 9111 §4.2.4: these directives forbid answering with an expired copy. */
+function forbidsStale(headers: Readonly<Record<string, string>>): boolean {
+  return /\b(?:must-revalidate|proxy-revalidate|no-cache)\b/i.test(headers['cache-control'] ?? '');
+}
 
 function defaultCacheApi(): CacheApiLike | undefined {
   const container = (globalThis as { caches?: { default?: CacheApiLike } }).caches;
@@ -99,13 +126,14 @@ export function coverCacheKey(input: CacheKeyInput): string {
 export function createMetadataCache(options: CacheOptions) {
   const now = options.now;
   const ttlMs = Math.max(0, options.ttlMs);
+  const maxStaleAgeMs = Math.max(0, options.maxStaleAgeMs ?? 0);
   const enabled = ttlMs > 0;
   const maxMemoryEntries = Math.max(1, options.maxMemoryEntries ?? DEFAULT_MAX_MEMORY_ENTRIES);
   const maxMemoryBytes = Math.max(1, options.maxMemoryBytes ?? DEFAULT_MAX_MEMORY_BYTES);
   const memory = new Map<string, CacheEntry>();
   let memoryBytes = 0;
-  const inFlight = new Map<string, Promise<BufferedResponse>>();
-  const stats = { hits: 0, misses: 0, coalesced: 0, stores: 0 };
+  const inFlight = new Map<string, Promise<CachedResponse>>();
+  const stats = { hits: 0, misses: 0, coalesced: 0, stores: 0, staleServed: 0 };
 
   function api(): CacheApiLike | undefined {
     if (options.cacheApi === null) return undefined;
@@ -123,7 +151,7 @@ export function createMetadataCache(options: CacheOptions) {
   function memoryGet(key: string, current: number): CacheEntry | undefined {
     const entry = memory.get(key);
     if (entry === undefined) return undefined;
-    if (entry.expiresAt <= current) {
+    if (entry.staleUntil <= current) {
       memoryDelete(key);
       return undefined;
     }
@@ -136,7 +164,7 @@ export function createMetadataCache(options: CacheOptions) {
     if (memory.size >= maxMemoryEntries || memoryBytes + entry.body.byteLength > maxMemoryBytes) {
       const current = now();
       for (const [candidateKey, candidate] of memory) {
-        if (candidate.expiresAt <= current) memoryDelete(candidateKey);
+        if (candidate.staleUntil <= current) memoryDelete(candidateKey);
       }
       while (
         memory.size >= maxMemoryEntries ||
@@ -151,7 +179,15 @@ export function createMetadataCache(options: CacheOptions) {
     memoryBytes += entry.body.byteLength;
   }
 
-  async function apiGet(key: string, current: number): Promise<BufferedResponse | undefined> {
+  async function apiDelete(key: string): Promise<void> {
+    try {
+      await api()?.delete?.(new Request(key, { method: 'GET' }));
+    } catch {
+      // Best effort: a copy that outlives this still expires on its own.
+    }
+  }
+
+  async function apiGet(key: string, current: number): Promise<CacheEntry | undefined> {
     const cache = api();
     if (cache === undefined) return undefined;
     let hit: Response | undefined;
@@ -162,13 +198,11 @@ export function createMetadataCache(options: CacheOptions) {
     }
     if (hit === undefined) return undefined;
     const expiresAt = Number(hit.headers.get(EXPIRES_HEADER) ?? Number.NaN);
-    if (!Number.isFinite(expiresAt) || expiresAt <= current) {
+    // A copy stored before stale serving existed has no second horizon: fresh use only.
+    const staleUntil = Number(hit.headers.get(STALE_UNTIL_HEADER) ?? expiresAt);
+    if (!Number.isFinite(expiresAt) || !Number.isFinite(staleUntil) || staleUntil <= current) {
       await hit.body?.cancel().catch(() => undefined);
-      try {
-        await cache.delete?.(new Request(key, { method: 'GET' }));
-      } catch {
-        // Best-effort eviction of an expired entry.
-      }
+      await apiDelete(key);
       return undefined;
     }
     let body: Uint8Array;
@@ -188,19 +222,16 @@ export function createMetadataCache(options: CacheOptions) {
     if (originalControl !== null && originalControl.length > 0) {
       headers['cache-control'] = originalControl;
     }
-    const entry: CacheEntry = {
-      status: hit.status,
-      headers,
-      body,
-      cacheable: true,
-      expiresAt,
-    };
-    memorySet(key, entry);
-    return entry;
+    return { status: hit.status, headers, body, cacheable: true, expiresAt, staleUntil };
   }
 
-  async function store(key: string, outcome: BufferedResponse, expiresAt: number): Promise<void> {
-    const entry: CacheEntry = { ...outcome, expiresAt };
+  async function store(key: string, outcome: BufferedResponse): Promise<void> {
+    const current = now();
+    const expiresAt = current + ttlMs;
+    const staleUntil = forbidsStale(outcome.headers)
+      ? expiresAt
+      : Math.max(expiresAt, current + maxStaleAgeMs);
+    const entry: CacheEntry = { ...outcome, expiresAt, staleUntil };
     memorySet(key, entry);
     stats.stores += 1;
     const cache = api();
@@ -216,9 +247,10 @@ export function createMetadataCache(options: CacheOptions) {
       }
       headers.set(name, value);
     }
-    const ttlSeconds = Math.max(1, Math.ceil(ttlMs / 1000));
+    const ttlSeconds = Math.max(1, Math.ceil((staleUntil - current) / 1000));
     headers.set('cache-control', `public, max-age=${ttlSeconds}`);
     headers.set(EXPIRES_HEADER, String(expiresAt));
+    headers.set(STALE_UNTIL_HEADER, String(staleUntil));
     if (originalControl !== undefined) {
       headers.set(ORIGINAL_CACHE_CONTROL_HEADER, originalControl);
     }
@@ -232,30 +264,48 @@ export function createMetadataCache(options: CacheOptions) {
     }
   }
 
-  async function lookupEntry(key: string): Promise<BufferedResponse | undefined> {
-    if (!enabled) return undefined;
+  /** The newest usable copy, fresh or expired; another isolate may have refreshed the shared one. */
+  async function lookupEntry(key: string): Promise<CacheEntry | undefined> {
     const current = now();
-    const memoryHit = memoryGet(key, current);
-    if (memoryHit !== undefined) {
-      stats.hits += 1;
-      return memoryHit;
+    const local = memoryGet(key, current);
+    if (local !== undefined && local.expiresAt > current) return local;
+    const shared = await apiGet(key, current);
+    // A refresh may have finished during that read, so compare with what is held now.
+    const held = memoryGet(key, now());
+    if (shared === undefined || (held !== undefined && held.expiresAt >= shared.expiresAt)) {
+      return held;
     }
-    const apiHit = await apiGet(key, current);
-    if (apiHit !== undefined) {
-      stats.hits += 1;
-      return apiHit;
+    memorySet(key, shared);
+    return shared;
+  }
+
+  async function refresh(
+    key: string,
+    expired: CacheEntry | undefined,
+    producer: (hasStale: boolean) => Promise<BufferedResponse>,
+  ): Promise<CachedResponse> {
+    const outcome = await producer(expired !== undefined);
+    if (outcome.cacheable) {
+      await store(key, outcome);
+      return outcome;
     }
-    const existing = inFlight.get(key);
-    if (existing !== undefined) {
-      stats.coalesced += 1;
-      return existing;
+    if (expired === undefined) return outcome;
+    if (outcome.answered === true) {
+      // Gone, refused or now private.
+      memoryDelete(key);
+      await apiDelete(key);
     }
-    return undefined;
+    if (outcome.transient !== true) return outcome;
+    const current = now();
+    if (expired.staleUntil <= current) return outcome;
+    stats.staleServed += 1;
+    return { ...expired, staleAgeMs: Math.max(0, current - (expired.expiresAt - ttlMs)) };
   }
 
   return {
     enabled,
     ttlMs,
+    maxStaleAgeMs,
     stats(): CacheStats {
       return {
         ttlMs,
@@ -264,19 +314,28 @@ export function createMetadataCache(options: CacheOptions) {
         misses: stats.misses,
         coalesced: stats.coalesced,
         stores: stats.stores,
+        maxStaleAgeMs,
+        staleServed: stats.staleServed,
         inFlight: inFlight.size,
       };
     },
+    /**
+     * A fresh copy, or the producer's answer. `producer` learns whether an expired copy
+     * stands by, so it can give up on a slow source while the client is still waiting.
+     */
     async getOrFetch(
       key: string,
-      producer: () => Promise<BufferedResponse>,
-    ): Promise<BufferedResponse> {
+      producer: (hasStale: boolean) => Promise<BufferedResponse>,
+    ): Promise<CachedResponse> {
       if (!enabled) {
         stats.misses += 1;
-        return producer();
+        return producer(false);
       }
-      const hit = await lookupEntry(key);
-      if (hit !== undefined) return hit;
+      const found = await lookupEntry(key);
+      if (found !== undefined && found.expiresAt > now()) {
+        stats.hits += 1;
+        return found;
+      }
       const inflight = inFlight.get(key);
       if (inflight !== undefined) {
         stats.coalesced += 1;
@@ -284,13 +343,7 @@ export function createMetadataCache(options: CacheOptions) {
       }
       stats.misses += 1;
       const promise = Promise.resolve()
-        .then(producer)
-        .then(async (outcome) => {
-          if (outcome.cacheable) {
-            await store(key, outcome, now() + ttlMs);
-          }
-          return outcome;
-        })
+        .then(() => refresh(key, found, producer))
         .finally(() => {
           inFlight.delete(key);
         });
@@ -302,14 +355,7 @@ export function createMetadataCache(options: CacheOptions) {
       memory.clear();
       memoryBytes = 0;
       inFlight.clear();
-      const cache = api();
-      for (const key of keys) {
-        try {
-          await cache?.delete?.(new Request(key, { method: 'GET' }));
-        } catch {
-          // ignore
-        }
-      }
+      for (const key of keys) await apiDelete(key);
     },
   };
 }

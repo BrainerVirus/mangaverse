@@ -505,7 +505,10 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **Transient failures stay quiet.** A rate limit, timeout or server error keeps the slot's exact
   placeholder while the app retries. Only when those retries run out does the placeholder stop
   pulsing and carry one calm note with Retry, overlaid in the first affected slot: no countdown,
-  no alert, no layout shift. Loaded titles never leave the screen because a refresh failed. A
+  no alert, no layout shift. Loaded titles never leave the screen because a refresh failed.
+  Discover and Search also keep their last titles on the device: a reload paints them at once and
+  refreshes behind them with no pending mark, for up to 24 hours while a source fails. Past that
+  the placeholder returns. No label shows their age. A
   cover that replaces its placeholder fades in with `motion-safe:image-arrive`. Failures the user
   must act on (DNS, TLS, a blocked or refused source) keep the error surfaces above.
 - **Discover loading is the real grid.** A section skeleton is the browse grid itself
