@@ -1476,7 +1476,7 @@ function DiscoverSpotlightSlot({
   if (spotlightManga === undefined && section.status === 'loading') {
     return <DiscoverSpotlightSkeleton />;
   }
-  if (spotlightManga === undefined && trendingSection?.error?.transient === true) {
+  if (spotlightManga === undefined && section.error?.transient === true) {
     return (
       <div className={STILL_PLACEHOLDER_CLASSES}>
         <DiscoverSpotlightSkeleton />
