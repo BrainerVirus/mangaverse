@@ -1,0 +1,85 @@
+{
+  "note": "Made outside the app code with throwaway keys that were never written to disk.",
+  "catalogPublicKey": "RJWaJVTRMcyF3_bnKH9ZibQtauj_aHYJZJMV7_YJFE4",
+  "signingTextDigest": "ACWNgwgv12TopqN7R1XqetBSXkM0cfKqHFgEflQqnvU",
+  "envelope": {
+    "formatVersion": 1,
+    "catalogId": "mangaverse",
+    "channel": "stable",
+    "revision": 42,
+    "issuedAt": "2027-01-04T10:00:00Z",
+    "keyId": "golden-catalog-key",
+    "publisherKeys": [
+      {
+        "keyId": "golden-family-key",
+        "publisherId": "golden-publisher",
+        "algorithm": "Ed25519",
+        "publicKey": "ijAi90mRqQSA6Pv9lApZ6bvbLWhfsJ7LjkA2kdQ4U_s",
+        "status": "active"
+      }
+    ],
+    "revokedKeys": [],
+    "revokedDigests": [],
+    "sources": [
+      {
+        "id": "kumo-scans",
+        "name": "Kumo Scans",
+        "kind": "manhwa",
+        "pitch": {
+          "en": "Manhwa in Spanish",
+          "es": "Manhwa en español"
+        },
+        "description": {
+          "en": "A test source.\nNot a real site.",
+          "es": "Una fuente de prueba.\nNo es un sitio real."
+        },
+        "releaseNotes": {
+          "en": "First version",
+          "es": "Primera versión"
+        },
+        "palette": {
+          "sky": "#101820",
+          "glow": "#f2aa4c",
+          "light": "#ffe8c2",
+          "mid": "#7a4b2a",
+          "ink": "#0b0b0b"
+        },
+        "publishedAt": "2027-01-02T00:00:00Z",
+        "updatedAt": "2027-01-04T00:00:00Z",
+        "status": "available",
+        "platforms": ["desktop", "web"],
+        "bundleUrl": "https://golden.example/signed/kumo-scans.json",
+        "descriptor": {
+          "formatVersion": 2,
+          "descriptorType": "recipe",
+          "registryId": "golden",
+          "publisherId": "golden-publisher",
+          "providerId": "kumo-scans",
+          "version": "1.2.0",
+          "revision": 3,
+          "keyId": "golden-family-key",
+          "digest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+          "artifactLocator": "https://golden.example/recipes/kumo-scans.json",
+          "declaredDomains": ["golden.example"],
+          "permissions": ["network.http", "storage.local"],
+          "operations": ["search", "detail"],
+          "languages": ["es"],
+          "contentFlags": {
+            "nsfw": false,
+            "suggestive": true,
+            "violence": false
+          },
+          "signature": "_lYkRO-fyVKxSgbF6B_UJC4szypGGnGYWMPNWKAfJhNeUgZ3LcFdmff6R0h1yYM99Yo9ZJImvnlw6IdJY_-yBQ"
+        },
+        "webReleases": [
+          {
+            "recipeDigest": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+            "gatewayVersion": "1.0.0",
+            "gatewayDigest": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2"
+          }
+        ]
+      }
+    ],
+    "signature": "oo10G7zNoetD_-M5zp2TPlZh1fiwHmQSgV2DF2-jbfwPX6DdIzUhV1Smwv5B-Sg3UTPw2K2E5mirpp04PVttDw"
+  }
+}
