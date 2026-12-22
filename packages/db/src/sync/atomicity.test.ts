@@ -14,6 +14,7 @@ import {
   clearIdentityMergeMetadata,
   setDefaultProviderMapping,
   setMangaCoverOverride,
+  setMangaChapterSelection,
   setPreferredChapterSource,
 } from '../repositories/identities.js';
 import {
@@ -245,6 +246,25 @@ const cases: readonly AtomicCase[] = [
     assertCommitted: (h) => {
       expect(scalar(h, 'SELECT default_provider_mapping_id FROM manga_identities LIMIT 1')).toBe(
         scalar(h, 'SELECT id FROM manga_provider_mappings ORDER BY provider_manga_id DESC LIMIT 1'),
+      );
+    },
+    outboxRows: 1,
+  },
+  {
+    name: 'setMangaChapterSelection',
+    setup: async (h) => {
+      await seedIdentity(h, 'atomic-language');
+    },
+    run: async (h) => {
+      const mangaId = String(scalar(h, 'SELECT id FROM manga_identities LIMIT 1')) as MangaId;
+      return setMangaChapterSelection(h.db, mangaId, { kind: 'only', tags: ['en'] });
+    },
+    assertRolledBack: (h) => {
+      expect(scalar(h, 'SELECT chapter_selection_json FROM manga_identities LIMIT 1')).toBeNull();
+    },
+    assertCommitted: (h) => {
+      expect(scalar(h, 'SELECT chapter_selection_json FROM manga_identities LIMIT 1')).toBe(
+        '{"kind":"only","tags":["en"]}',
       );
     },
     outboxRows: 1,

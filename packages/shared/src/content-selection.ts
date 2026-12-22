@@ -23,6 +23,7 @@ import {
   MAX_CONTENT_LANGUAGES,
   MAX_LANGUAGE_TAG_LENGTH,
   normalizeContentLanguages,
+  normalizeDeclaredLanguages,
   normalizeLanguageTag,
 } from './language-tags.js';
 import { createAppError, type AppError } from './result.js';
@@ -170,6 +171,8 @@ export interface ContentSelectionResolutionInput {
   readonly app: ContentSelection;
   /** A provider's stored override, if any. Absent means inherit. */
   readonly override?: ProviderContentSelection | undefined;
+  /** One title's own chapter languages, if chosen. It wins over the source and the app. */
+  readonly title?: ContentSelection | undefined;
   /** Languages the provider/manifest declares; empty means "unknown, do not narrow". */
   readonly declaredLanguages?: readonly string[] | undefined;
   /**
@@ -183,7 +186,7 @@ export interface ContentSelectionResolution {
   /** The winning selection with `inherit` already collapsed. */
   readonly selection: ContentSelection;
   /** Where the winning value came from, for settings copy and diagnostics. */
-  readonly source: 'app' | 'provider' | 'search';
+  readonly source: 'app' | 'provider' | 'title' | 'search';
   /**
    * The effective filter: `undefined` means every language (`all`), an empty
    * list means the explicit choice has no overlap with the source.
@@ -217,8 +220,8 @@ function declaredLanguageMatches(declared: string, requested: string): boolean {
 }
 
 /**
- * One resolution used by every consumer (proposal §5 precedence): a provider's
- * explicit override wins, otherwise the app choice. The temporary search filter
+ * One resolution used by every consumer (proposal §5 precedence): a title's own
+ * choice wins, then a provider's explicit override, otherwise the app choice. The temporary search filter
  * is applied by the search surface on top of this result, never inside it.
  */
 export function resolveContentSelection(
@@ -229,25 +232,41 @@ export function resolveContentSelection(
   );
   const providerChoice =
     input.override !== undefined && input.override.kind !== 'inherit' ? input.override : undefined;
-  const selection = searchChoice ?? providerChoice ?? input.app;
+  const selection = searchChoice ?? input.title ?? providerChoice ?? input.app;
   const source: ContentSelectionResolution['source'] =
-    searchChoice !== undefined ? 'search' : providerChoice !== undefined ? 'provider' : 'app';
-  const available = normalizeContentLanguages(input.declaredLanguages ?? []);
+    searchChoice !== undefined
+      ? 'search'
+      : input.title !== undefined
+        ? 'title'
+        : providerChoice !== undefined
+          ? 'provider'
+          : 'app';
+  const available = normalizeDeclaredLanguages(input.declaredLanguages ?? []);
   if (selection.kind === 'all') {
     return { selection, source, languages: undefined, noMatch: false, available };
   }
   if (available.length === 0) {
     return { selection, source, languages: selection.tags, noMatch: false, available };
   }
+  const chosen = selection.tags.filter((tag) =>
+    available.some((declared) => declaredLanguageMatches(declared, tag)),
+  );
+  // Filters carry at most MAX_CONTENT_LANGUAGES tags, so added variants only use the room
+  // left by the user's own choices and never push one of them out.
+  let room = MAX_CONTENT_LANGUAGES - chosen.length;
   const effective = new Set<string>();
-  for (const tag of selection.tags) {
-    if (!available.some((declared) => declaredLanguageMatches(declared, tag))) continue;
+  for (const tag of chosen) {
     effective.add(tag);
     // Sources that distinguish a base code from its variants need each code
     // on the wire. Keep the original choice intact for storage and precedence.
     if (!tag.includes('-') && available.includes(tag)) {
       for (const declared of available) {
-        if (contentLanguageMatches(tag, declared)) effective.add(declared);
+        if (!contentLanguageMatches(tag, declared) || effective.has(declared)) continue;
+        if (!chosen.includes(declared)) {
+          if (room <= 0) continue;
+          room -= 1;
+        }
+        effective.add(declared);
       }
     }
   }

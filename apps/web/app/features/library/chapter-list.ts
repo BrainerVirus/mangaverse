@@ -1,5 +1,7 @@
 import {
   chapterGroupKey,
+  chapterLanguageAllowed,
+  normalizeChapterLanguage,
   type Chapter,
   type ChapterId,
   type ChapterReadState,
@@ -23,6 +25,38 @@ export function chaptersForMapping(
 ): readonly Chapter[] {
   if (mappingId === undefined) return chapters;
   return chapters.filter((chapter) => chapter.providerMappingId === mappingId);
+}
+
+/** The chapters a language filter lets through; `undefined` is every language. */
+export function chaptersInLanguages(
+  chapters: readonly Chapter[],
+  languages: readonly string[] | undefined,
+): readonly Chapter[] {
+  if (languages === undefined) return chapters;
+  return chapters.filter((chapter) =>
+    chapterLanguageAllowed(languages, normalizeChapterLanguage(chapter.language)),
+  );
+}
+
+/**
+ * Where to go on reading after the title moved to another language: the same number when it was
+ * left unfinished, else the next one. A translation that stops earlier gives its last chapter,
+ * never its first.
+ */
+export function continueInOtherLanguage(
+  chapters: readonly Chapter[],
+  lastRead: Chapter,
+  readIds: ReadonlySet<ChapterId>,
+): Chapter | undefined {
+  const ordered = sortChapters(chapters, 'number', readIds);
+  const finished = readIds.has(lastRead.id);
+  return (
+    ordered.find(
+      (chapter) =>
+        !readIds.has(chapter.id) &&
+        (finished ? chapter.index > lastRead.index : chapter.index >= lastRead.index),
+    ) ?? ordered.at(-1)
+  );
 }
 
 export function countUnreadChapters(
@@ -117,14 +151,17 @@ export function nextUnreadChapter(
   input: {
     readonly mappingId: ProviderMappingId | undefined;
     readonly lastReadChapterId: ChapterId | undefined;
+    /** The title's own chapter languages; the last read chapter may be in another one. */
+    readonly languages?: readonly string[] | undefined;
   },
 ): Chapter | undefined {
   const readIds = readChapterIds(readStates);
-  const ordered = sortChapters(chaptersForMapping(chapters, input.mappingId), 'number', readIds);
+  const mapped = chaptersForMapping(chapters, input.mappingId);
+  const ordered = sortChapters(chaptersInLanguages(mapped, input.languages), 'number', readIds);
   const lastReadIndex =
     input.lastReadChapterId === undefined
       ? undefined
-      : ordered.find((chapter) => chapter.id === input.lastReadChapterId)?.index;
+      : mapped.find((chapter) => chapter.id === input.lastReadChapterId)?.index;
   if (lastReadIndex !== undefined) {
     const afterLastRead = ordered.find(
       (chapter) => !readIds.has(chapter.id) && chapter.index > lastReadIndex,

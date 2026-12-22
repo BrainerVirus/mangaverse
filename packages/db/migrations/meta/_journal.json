@@ -141,6 +141,13 @@
       "when": 1796256000000,
       "tag": "0019_chapter_page_referer",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1796342400000,
+      "tag": "0020_manga_chapter_selection",
+      "breakpoints": true
     }
   ]
 }

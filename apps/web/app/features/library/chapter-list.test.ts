@@ -10,6 +10,7 @@ import {
 } from '@app/shared';
 import {
   chaptersForMapping,
+  continueInOtherLanguage,
   countUnreadChapters,
   nextUnreadChapter,
   readChapterIds,
@@ -52,6 +53,38 @@ const chapters = [
   chapter('c-2', 2, MAPPING_B, '2024-02-01T00:00:00Z'),
   chapter('c-4', 4, MAPPING_A),
 ];
+
+describe('continueInOtherLanguage', () => {
+  const inLanguage = (id: string, index: number, language: string) => ({
+    ...chapter(id, index, MAPPING_A),
+    language,
+  });
+  const spanishTwo = inLanguage('es-2', 2, 'es');
+  const english = [3, 1, 2].map((index) => inLanguage(`en-${index}`, index, 'en'));
+  const read = (...ids: string[]) => new Set(ids.map(toChapterId));
+
+  it('repeats an unfinished number and moves past a finished one', () => {
+    expect(continueInOtherLanguage(english, spanishTwo, read())?.id).toBe('en-2');
+    expect(continueInOtherLanguage(english, spanishTwo, read('es-2'))?.id).toBe('en-3');
+    expect(continueInOtherLanguage(english, spanishTwo, read('es-2', 'en-3'))?.id).toBe('en-3');
+  });
+
+  it('gives the last chapter when the translation stops earlier, and nothing for an empty one', () => {
+    const spanishNine = inLanguage('es-9', 9, 'es');
+    expect(continueInOtherLanguage(english, spanishNine, read())?.id).toBe('en-3');
+    expect(continueInOtherLanguage([], spanishNine, read())).toBeUndefined();
+  });
+
+  it('finds the next unread chapter in the chosen language after one read in another', () => {
+    expect(
+      nextUnreadChapter([spanishTwo, ...english], [readState('es-2', true)], {
+        mappingId: MAPPING_A,
+        lastReadChapterId: spanishTwo.id,
+        languages: ['en'],
+      })?.id,
+    ).toBe('en-3');
+  });
+});
 
 describe('chapter list selection', () => {
   it('filters to the active provider mapping', () => {

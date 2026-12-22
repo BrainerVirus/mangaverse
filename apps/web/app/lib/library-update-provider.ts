@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db/browser';
-import { listInstalledExtensions } from '@app/db/browser';
+import { getMangaIdentity, listInstalledExtensions } from '@app/db/browser';
 import {
   applyExplicitContentGate,
   loadProviderSettings,
@@ -41,7 +41,7 @@ export function createLibraryUpdateProviderResolver(
   let installedOnce: Promise<ExtensionInstallMetadata[]> | undefined;
   const installed = () => (installedOnce ??= listInstalledExtensions(db));
 
-  return async (providerId) => {
+  return async (providerId, mangaId) => {
     const entry = (await installed()).find(
       (candidate) => String(candidate.manifest.id) === String(providerId),
     );
@@ -81,12 +81,16 @@ export function createLibraryUpdateProviderResolver(
     if (!(rpm > 0)) {
       return { status: 'unavailable', reason: 'Provider rate limit is set to zero.' };
     }
+    const title =
+      mangaId === undefined ? undefined : (await getMangaIdentity(db, mangaId))?.chapterSelection;
     const selection = await loadProviderCallSelection({
       db,
       manifestLanguages: entry.manifest.languages,
       settings,
+      title,
     });
-    if (selection.resolution.noMatch) {
+    // Only a title can say no: its own languages may match where the settings do not.
+    if (mangaId !== undefined && selection.resolution.noMatch) {
       return {
         status: 'unavailable',
         reason: 'No chapters match the selected content languages for this provider.',
@@ -111,6 +115,8 @@ export function createLibraryUpdateProviderResolver(
           markProviderReachable(String(providerId));
           return chapters.map((chapter) => ({
             id: chapter.id,
+            // Without it a new chapter is stored as unknown and hidden by a language choice.
+            ...(chapter.language === undefined ? {} : { language: chapter.language }),
             // Keep the binding's app chapter id so a chapter first discovered by an
             // update check opens in the reader like one listed on the title page.
             appChapterId: binding.toChapter(providerMangaId, chapter).id,

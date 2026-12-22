@@ -155,6 +155,14 @@ export function normalizeContentLanguages(
 }
 
 /**
+ * The languages a source declares or a title has saved. Unlike a selection they are not bounded:
+ * dropping one would report "no chapters" for a language the source does have.
+ */
+export function normalizeDeclaredLanguages(raw: readonly unknown[]): string[] {
+  return normalizeContentLanguages(raw, { max: Number.POSITIVE_INFINITY });
+}
+
+/**
  * A filter tag matches itself and its script/region variants (`pt` matches
  * `pt-BR`), never a different base language. A specific tag (`pt-BR`) matches
  * only itself. `und` matches only `und`, so unknown sources are not hidden by an

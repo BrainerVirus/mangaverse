@@ -11,6 +11,7 @@ import {
 } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
 import type { ProviderUiInfo } from '@app/extensions';
+import { MANGADEX_MANIFEST } from '@app/extensions/mangadex/manifest';
 import type { MangaDetailData } from '@/features/library';
 import {
   toCategoryId,
@@ -36,7 +37,6 @@ import {
   canHydrateChapters,
   canLoadRelated,
   categoriesChangeHandler,
-  countChaptersForMapping,
   detailOrNull,
   detailSelectionFor,
   goBackOrLibrary,
@@ -226,24 +226,6 @@ describe('chapter hydration helpers', () => {
     expect(canHydrateChapters(undefined, mapping, true, false)).toBe(false);
     expect(canHydrateChapters({ ...provider, enabled: false }, mapping, true, false)).toBe(false);
     expect(canHydrateChapters(provider, undefined, true, false)).toBe(false);
-  });
-
-  it('counts only the chapters attached to the given mapping', async () => {
-    const { mappingA, mappingB } = await seedHarness();
-    const data = detailFor(
-      [mappingA, mappingB],
-      [
-        chapterFor(mappingA, 'c-a1', 1),
-        chapterFor(mappingB, 'c-b1', 1),
-        chapterFor(mappingB, 'c-b2', 2),
-      ],
-      undefined,
-    );
-
-    expect(countChaptersForMapping(data, mappingA)).toBe(1);
-    expect(countChaptersForMapping(data, mappingB)).toBe(2);
-    expect(countChaptersForMapping(data, undefined)).toBe(0);
-    expect(countChaptersForMapping(undefined, mappingA)).toBe(0);
   });
 
   it('keeps the hydration key outside the library invalidations it triggers', async () => {
@@ -759,6 +741,20 @@ describe('detail content selection', () => {
       languages: ['en'],
       available: ['en', 'ja', 'und'],
     });
+
+    // MangaDex declares more languages than one selection may hold; its last one is still asked for.
+    expect(MANGADEX_MANIFEST.languages.length).toBeGreaterThan(32);
+    const mangaDex: ProviderUiInfo = { ...provider, languages: MANGADEX_MANIFEST.languages };
+    const lastDeclared = detailSelectionFor({
+      appSettings: getDefaultAppSettings(),
+      providerInfo: [mangaDex],
+      providerSettings: {},
+      mapping,
+      provider: mangaDex,
+      localLanguages,
+      title: { kind: 'only', tags: ['te'] },
+    });
+    expect(lastDeclared).toMatchObject({ noMatch: false, languages: ['te'] });
 
     const unknownOnly = detailSelectionFor({
       appSettings: {

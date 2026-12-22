@@ -239,6 +239,24 @@ describe('runLibraryUpdateQueue', () => {
     expect(listChapters).not.toHaveBeenCalled();
   });
 
+  it('Given one title its source cannot serve, Then it is skipped with the reason and the other is checked', async () => {
+    const { db } = await createSqlJsHarness();
+    const alpha = await addTitle(db, 'Alpha Series');
+    await addTitle(db, 'Beta Chronicles');
+    const reason = 'No chapters match the selected content languages for this provider.';
+
+    const report = await runLibraryUpdateQueue(db, {
+      resolveProvider: async (_providerId, mangaId) =>
+        mangaId === alpha.mangaId
+          ? { status: 'unavailable', reason }
+          : { status: 'available', provider: provider(() => [chapter(1)]) },
+    });
+
+    const byTitle = new Map(report.items.map((item) => [item.title, item]));
+    expect(byTitle.get('Alpha Series')).toMatchObject({ status: 'skipped', reason });
+    expect(byTitle.get('Beta Chronicles')).toMatchObject({ status: 'done', newChapterCount: 1 });
+  });
+
   it('cancels mid-run and leaves the remaining titles cancelled', async () => {
     const { db } = await createSqlJsHarness();
     await addTitle(db, 'Alpha Series', 'prov-a');

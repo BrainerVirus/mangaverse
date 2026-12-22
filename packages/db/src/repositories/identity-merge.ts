@@ -14,6 +14,7 @@ import {
   type ProviderMappingId,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
+import { countUnreadChapters } from '../library-unread.js';
 import { withTransaction } from '../transactions.js';
 import {
   cacheEntries,
@@ -1074,6 +1075,7 @@ export async function mergeMangaIdentities(
           ...(optionalText(preferredChapterSourceId) !== undefined
             ? { preferredChapterSourceId }
             : {}),
+          chapterSelectionJson: target.chapterSelectionJson ?? source.chapterSelectionJson,
           ...(mergedOverrides !== undefined ? { userOverridesJson: mergedOverrides } : {}),
           updatedAt: new Date().toISOString(),
         })
@@ -1087,14 +1089,8 @@ export async function mergeMangaIdentities(
         .run();
       tx.delete(mangaIdentities).where(eq(mangaIdentities.id, sourceId)).run();
 
-      const unreadRows = tx
-        .select({ completed: chapterReadState.completed })
-        .from(chapters)
-        .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
-        .where(eq(chapters.mangaId, targetId))
-        .all();
       tx.update(libraryEntries)
-        .set({ unreadCount: unreadRows.filter((row) => row.completed !== true).length })
+        .set({ unreadCount: countUnreadChapters(tx, targetId) })
         .where(eq(libraryEntries.mangaId, targetId))
         .run();
 
@@ -1502,14 +1498,8 @@ export async function unmergeProviderMapping(
             .run();
         }
 
-        const unreadRows = tx
-          .select({ completed: chapterReadState.completed })
-          .from(chapters)
-          .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
-          .where(eq(chapters.mangaId, mangaId))
-          .all();
         tx.update(libraryEntries)
-          .set({ unreadCount: unreadRows.filter((row) => row.completed !== true).length })
+          .set({ unreadCount: countUnreadChapters(tx, mangaId) })
           .where(eq(libraryEntries.id, entry.id))
           .run();
       }

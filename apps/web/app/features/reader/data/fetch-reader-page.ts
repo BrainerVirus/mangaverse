@@ -12,6 +12,7 @@ import { loadProviderSettings } from '@app/extensions';
 import {
   chapterLanguageAllowed,
   getDefaultAppSettings,
+  normalizeChapterLanguage,
   resolveContentSelection,
   selectNextChapter,
   selectPreviousChapter,
@@ -69,7 +70,14 @@ export async function fetchReaderPage(
   const resolution = resolveContentSelection({
     app: appSettings.contentLanguages,
     override: providerSettings.contentSelection,
-    declaredLanguages: sourceExtension?.manifest.languages ?? [],
+    title: identity?.chapterSelection,
+    // Saved languages count as offered, as on the title page: the choice came from that list.
+    declaredLanguages: [
+      ...(sourceExtension?.manifest.languages ?? []),
+      ...(identity?.chapterSelection === undefined
+        ? []
+        : sourceChapters.map((item) => normalizeChapterLanguage(item.language))),
+    ],
   });
   const eligibleChapters = resolution.noMatch
     ? []

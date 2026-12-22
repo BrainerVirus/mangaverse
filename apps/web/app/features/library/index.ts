@@ -28,6 +28,7 @@ export {
 export { MangaRelatedTitles } from './components/MangaRelatedTitles.js';
 export {
   chaptersForMapping,
+  chaptersInLanguages,
   countUnreadChapters,
   filterChapters,
   nextUnreadChapter,
@@ -154,6 +155,8 @@ export {
   type ShelvesSettingsPageProps,
 } from './components/ShelvesSettingsPage.js';
 export type {
+  ChapterLanguageChoice,
+  ChapterLanguageOption,
   ChapterWindowProps,
   LibraryItem,
   LibraryOrganizationAction,

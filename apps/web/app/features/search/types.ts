@@ -1,5 +1,5 @@
 import type { SearchHistoryEntry } from '@/data/search-repository';
-import type { ContentRating, MangaIdentity } from '@app/shared';
+import type { ContentRating, ContentSelectionResolution, MangaIdentity } from '@app/shared';
 
 export type SearchSort = 'relevance' | 'title' | 'latest';
 
@@ -39,7 +39,7 @@ export interface SearchLanguageScope {
   readonly label: string;
   readonly available: readonly string[];
   readonly noMatch: boolean;
-  readonly source: 'app' | 'provider' | 'search';
+  readonly source: ContentSelectionResolution['source'];
 }
 
 export interface SearchContentNoMatchState {

@@ -1,4 +1,4 @@
-import type { ThemeDefinition } from '@app/shared';
+import type { ContentSelection, ThemeDefinition } from '@app/shared';
 import { sql } from 'drizzle-orm';
 import {
   index,
@@ -73,6 +73,10 @@ export const mangaIdentities = sqliteTable(
     > | null>(),
     defaultProviderMappingId: text('default_provider_mapping_id').notNull(),
     preferredChapterSourceId: text('preferred_chapter_source_id'),
+    /** The title's own chapter languages; null follows the source and app settings. */
+    chapterSelectionJson: text('chapter_selection_json', {
+      mode: 'json',
+    }).$type<ContentSelection | null>(),
     createdAt: text('created_at'),
     updatedAt: text('updated_at'),
   },

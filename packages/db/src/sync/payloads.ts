@@ -43,6 +43,7 @@ export function identityPayload(row: IdentityRow): Record<string, unknown> {
     userOverrides: row.userOverridesJson,
     defaultProviderMappingId: row.defaultProviderMappingId,
     preferredChapterSourceId: row.preferredChapterSourceId,
+    chapterSelection: row.chapterSelectionJson,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

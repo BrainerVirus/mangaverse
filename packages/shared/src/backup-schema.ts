@@ -18,6 +18,7 @@ import { validateLibraryViewName } from './library-views.js';
 import {
   legacyContentSelection,
   parseProviderContentSelection,
+  parseStrictContentSelection,
   parseStrictProviderContentSelection,
 } from './content-selection.js';
 import type { ExtensionInstallMetadata } from './extension-install.js';
@@ -150,6 +151,20 @@ const trackingLinkSchema = z.object({
   lastSyncedAt: optionalText,
 });
 
+/** A title's own chapter languages; refused, never narrowed, when malformed. */
+const chapterSelectionSchema = z.unknown().transform((value, ctx) => {
+  const parsed = parseStrictContentSelection(value);
+  if (parsed === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      message:
+        'Title chapter languages must be all languages or a non-empty bounded list of language codes.',
+    });
+    return z.NEVER;
+  }
+  return parsed;
+});
+
 const mangaIdentitySchema = z.object({
   id: nonEmptyString,
   canonicalTitle: nonEmptyString,
@@ -175,6 +190,7 @@ const mangaIdentitySchema = z.object({
   providerMappings: z.array(providerMappingSchema),
   defaultProviderMappingId: nonEmptyString,
   preferredChapterSourceId: optionalString,
+  chapterSelection: chapterSelectionSchema.exactOptional(),
   description: optionalText,
   coverImageUrl: optionalText,
   merged: z.boolean(),

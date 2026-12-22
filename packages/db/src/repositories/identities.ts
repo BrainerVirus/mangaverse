@@ -4,11 +4,13 @@ import {
   createAppError,
   err,
   ok,
+  parseContentSelection,
   providerMappingKey,
   toMangaId,
   toProviderId,
   toProviderMappingId,
   toProviderMangaId,
+  type ContentSelection,
   type MangaIdentity,
   type MangaPerson,
   type MangaProviderMapping,
@@ -109,6 +111,8 @@ function buildMangaIdentity(
       ? row.mergedFromIdsJson.map((id) => toMangaId(id))
       : undefined;
 
+  const chapterSelection = parseContentSelection(row.chapterSelectionJson);
+
   return {
     id: toMangaId(row.id),
     canonicalTitle: row.canonicalTitle,
@@ -135,6 +139,7 @@ function buildMangaIdentity(
     row.preferredChapterSourceId !== ''
       ? { preferredChapterSourceId: toProviderMappingId(row.preferredChapterSourceId) }
       : {}),
+    ...(chapterSelection !== undefined ? { chapterSelection } : {}),
     ...(row.userOverridesJson !== null && row.userOverridesJson !== undefined
       ? { userOverrides: row.userOverridesJson as UserTitleOverride }
       : {}),
@@ -484,6 +489,50 @@ export async function setPreferredChapterSource(
     enqueueIdentity(tx, mangaId);
   });
 
+  return ok(undefined);
+}
+
+/**
+ * Sets one title's chapter languages; `undefined` follows the source and app settings again.
+ * The library's unread count follows the languages the title is read in.
+ */
+export async function setMangaChapterSelection(
+  db: AppDrizzleDb,
+  mangaId: MangaId,
+  selection: ContentSelection | undefined,
+): Promise<AppResult<void>> {
+  const parsed = selection === undefined ? null : parseContentSelection(selection);
+  if (parsed === undefined) {
+    return err(
+      createAppError({
+        code: 'db.identity.chapter_selection_invalid',
+        message: 'Chapter languages must be all languages or a list of language codes.',
+      }),
+    );
+  }
+
+  const updated = withTransaction(db, (tx) => {
+    const row = tx
+      .select({ id: mangaIdentities.id })
+      .from(mangaIdentities)
+      .where(eq(mangaIdentities.id, mangaId))
+      .get();
+    if (row === undefined) return false;
+    tx.update(mangaIdentities)
+      .set({ chapterSelectionJson: parsed, updatedAt: new Date().toISOString() })
+      .where(eq(mangaIdentities.id, mangaId))
+      .run();
+    enqueueIdentity(tx, mangaId);
+    return true;
+  });
+  if (!updated) {
+    return err(
+      createAppError({ code: 'db.identity.not_found', message: 'Manga identity does not exist.' }),
+    );
+  }
+
+  const entry = await getLibraryEntryForManga(db, mangaId);
+  if (entry !== undefined) await recomputeLibraryUnreadCounts(db, [entry]);
   return ok(undefined);
 }
 

@@ -3,6 +3,7 @@ import type {
   Chapter,
   ChapterId,
   ChapterReadState,
+  ContentSelection,
   LibraryCategory,
   LibraryEntry,
   LibraryEntryId,
@@ -49,6 +50,32 @@ export interface ChapterWindowProps {
   readonly availableLanguages?: readonly string[];
   /** True when an explicit `only` selection is filtering this window. */
   readonly filteredByLanguage?: boolean;
+  /** Set once the choice is resolved; absent when the source has a single language. */
+  readonly language?: ChapterLanguageChoice;
+}
+
+/** One language in the title's chapter language picker. */
+export interface ChapterLanguageOption {
+  readonly tag: string;
+  /** Chapters saved in it; absent when it was never fetched, so its count is unknown. */
+  readonly count?: number;
+}
+
+/** The title's chapter language: what it shows now, what it can show, and how to change it. */
+export interface ChapterLanguageChoice {
+  /** The languages in effect, wherever they come from. */
+  readonly selection: ContentSelection;
+  /** The title's own choice; absent while it follows the source and app settings. */
+  readonly title: ContentSelection | undefined;
+  /** What the title shows without a choice of its own. */
+  readonly settings: ContentSelection;
+  readonly options: readonly ChapterLanguageOption[];
+  /** Only saved languages can be chosen: the device is offline. */
+  readonly offline: boolean;
+  /** Chapters in the chosen language are on their way. */
+  readonly loading: boolean;
+  /** `undefined` follows the settings again. */
+  readonly onChoose: (selection: ContentSelection | undefined) => void;
 }
 
 /** Every write the library page can trigger, applied by `applyLibraryOrganizationAction`. */

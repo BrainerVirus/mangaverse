@@ -2,6 +2,7 @@ import { eq, inArray } from 'drizzle-orm';
 import type { ChapterId, LibraryEntry, LibraryEntryId, ProviderMappingId } from '@app/shared';
 import { toChapterId, toProviderMappingId } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
+import { titleLanguageFilter } from '../library-unread.js';
 import { readIdChunks } from '../read-id-chunks.js';
 import { withTransaction } from '../transactions.js';
 import { chapterReadState, chapters, libraryEntries, mangaIdentities } from '../schema.js';
@@ -29,6 +30,7 @@ interface ChapterRow {
   readonly id: string;
   readonly mangaId: string;
   readonly providerMappingId: string;
+  readonly language: string | null;
   readonly title: string;
   readonly index: number;
   readonly publishedAt: string | null;
@@ -73,6 +75,7 @@ export async function getLibraryChapterStats(
         id: chapters.id,
         mangaId: chapters.mangaId,
         providerMappingId: chapters.providerMappingId,
+        language: chapters.language,
         title: chapters.title,
         index: chapters.chapterIndex,
         publishedAt: chapters.publishedAt,
@@ -98,17 +101,18 @@ export async function getLibraryChapterStats(
   );
   const readStateByChapterId = new Map(readRows.map((row) => [row.chapterId, row]));
 
-  const defaultMappingByMangaId = new Map(
+  const identityByMangaId = new Map(
     readIdChunks(mangaIds, (chunk) =>
       db
         .select({
           id: mangaIdentities.id,
           defaultProviderMappingId: mangaIdentities.defaultProviderMappingId,
+          chapterSelectionJson: mangaIdentities.chapterSelectionJson,
         })
         .from(mangaIdentities)
         .where(inArray(mangaIdentities.id, chunk))
         .all(),
-    ).map((row) => [row.id, row.defaultProviderMappingId]),
+    ).map((row) => [row.id, row]),
   );
 
   const chaptersByMangaId = new Map<string, ChapterRow[]>();
@@ -120,12 +124,14 @@ export async function getLibraryChapterStats(
 
   for (const entry of entries) {
     const all = chaptersByMangaId.get(entry.mangaId) ?? [];
-    const sourceMappingId =
-      entry.activeProviderMappingId ?? defaultMappingByMangaId.get(entry.mangaId);
+    const identity = identityByMangaId.get(entry.mangaId);
+    const isChosen = titleLanguageFilter(identity?.chapterSelectionJson);
+    const eligible = all.filter((row) => isChosen(row.language));
+    const sourceMappingId = entry.activeProviderMappingId ?? identity?.defaultProviderMappingId;
     // A freshly switched provider has no local chapters yet; fall back to every
     // mapping so the title still shows its known chapters instead of zero.
-    const scoped = all.filter((row) => row.providerMappingId === sourceMappingId);
-    const rows = scoped.length > 0 ? scoped : all;
+    const scoped = eligible.filter((row) => row.providerMappingId === sourceMappingId);
+    const rows = scoped.length > 0 ? scoped : eligible;
 
     const latest = newestByIndex(rows);
     const lastReadChapter = all.find((row) => row.id === entry.lastReadChapterId);

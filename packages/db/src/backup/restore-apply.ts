@@ -82,6 +82,9 @@ function insertMangaIdentitySync(tx: AppDrizzleDb, identity: MangaIdentity): voi
       ...(identity.preferredChapterSourceId !== undefined
         ? { preferredChapterSourceId: identity.preferredChapterSourceId }
         : {}),
+      ...(identity.chapterSelection !== undefined
+        ? { chapterSelectionJson: identity.chapterSelection }
+        : {}),
       ...(identity.userOverrides !== undefined
         ? { userOverridesJson: identity.userOverrides as Record<string, unknown> }
         : {}),

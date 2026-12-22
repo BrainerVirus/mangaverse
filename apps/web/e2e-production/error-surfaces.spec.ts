@@ -350,7 +350,7 @@ test('Given someone is reading, When a chapter cannot load, Then the reader says
 }) => {
   await routeMangaDex(page, 'pages', (route) => route.abort('failed'));
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  const chapter = page.getByRole('button', { name: /^Chapter|Ch\./ }).first();
+  const chapter = page.getByRole('button', { name: /^Open .*(Chapter|Ch\.)/ }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page.getByText('Could not load chapter')).toBeVisible({ timeout: 30_000 });
