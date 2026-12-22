@@ -90,12 +90,14 @@ function releaseCoverMemoryEntry(
   adapter: PlatformAdapter,
   key: string,
   entry: CoverMemoryEntry,
+  deferTrim = false,
 ): void {
   entry.refs -= 1;
   const map = coverMemoryByAdapter.get(adapter);
   if (map?.get(key) !== entry) return;
   touchCoverEntry(map, key, entry);
-  trimCoverMemory(adapter, map);
+  if (deferTrim) setTimeout(() => trimCoverMemory(adapter, map), 0);
+  else trimCoverMemory(adapter, map);
 }
 
 interface CoverObjectUrlInput {
@@ -233,8 +235,9 @@ export function useCoverObjectUrl({
       if (src?.startsWith('blob:')) {
         const entry = retainCoverMemoryUrl(adapter, memoryKey, src);
         src = entry.url;
-        // An unmounted consumer only warms the cache.
-        if (cancelled) releaseCoverMemoryEntry(adapter, memoryKey, entry);
+        // An unmounted consumer only warms the cache. Others sharing this fetch
+        // have not retained the entry yet, so trimming waits for them.
+        if (cancelled) releaseCoverMemoryEntry(adapter, memoryKey, entry, true);
         else held = entry;
       }
 
