@@ -28,6 +28,8 @@ import {
   createSqlJsHarness,
   getLibraryEntryForManga,
   getMangaIdentity,
+  setLibraryEntryCategories,
+  setLibraryEntryFavorite,
   updateLibraryEntryReadingProgress,
   upsertChapterReadState,
   upsertChapterWithPages,
@@ -36,6 +38,8 @@ import {
 import { listLibraryEntries, listLibraryCategories } from '@/data/library-repository';
 import { libraryQueryKeys } from '@/features/library/query-keys.js';
 import type { LibraryOrganizationAction } from '@/features/library/types.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
+import { LibraryHeart } from '@/components/manga/LibraryHeart.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { useMangaCardActions, type MangaCardActions } from '../use-manga-card-actions.js';
 
@@ -312,6 +316,78 @@ describe('card quick actions with the real repositories', () => {
     await waitFor(async () => {
       expect(await getLibraryEntryForManga(db, mangaId)).toBeUndefined();
     });
+  });
+
+  it('unhearts at once and Undo brings back the same entry, not a fresh one', async () => {
+    const { mangaId, manga } = await seedTitle(db, 'Undo Card');
+    const category = await createLibraryCategory(db, { name: 'Fantasy' });
+    if (!category.ok) throw new Error('category seed failed');
+    const seeded = await getLibraryEntryForManga(db, mangaId);
+    if (seeded === undefined) throw new Error('entry missing');
+    await setLibraryEntryFavorite(db, seeded.id, true);
+    await setLibraryEntryCategories(db, seeded.id, [category.value]);
+    await updateLibraryEntryReadingProgress(db, { mangaId, progressPercent: 42 });
+    const before = await getLibraryEntryForManga(db, mangaId);
+    const undoable = vi.spyOn(notify, 'undoable').mockImplementation(() => {});
+    render(
+      <LocaleScope>
+        <Probe db={db} queryClient={queryClient} actionsRef={actionsRef} />
+        <LibraryHeart mangaId={mangaId} title="Undo Card" saved tabIndex={0} onToggle={() => {}} />
+      </LocaleScope>,
+    );
+    const heart = screen.getByRole('button', { name: 'Save to library: Undo Card' });
+
+    act(() => actionsRef.current?.runAction(manga, 'unheart', seeded));
+    // Same frame: the heart is off and Undo is offered before the save has run.
+    expect(heart).toHaveAttribute('aria-pressed', 'false');
+    expect(undoable).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Removed from library', undoLabel: 'Undo' }),
+    );
+    await waitFor(async () => {
+      expect(await getLibraryEntryForManga(db, mangaId)).toBeUndefined();
+    });
+
+    act(() => undoable.mock.calls[0]?.[0].onUndo());
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(async () => {
+      expect(await getLibraryEntryForManga(db, mangaId)).toBeDefined();
+    });
+    const { updatedAt: _now, ...restored } = (await getLibraryEntryForManga(db, mangaId))!;
+    const { updatedAt: _then, ...original } = before!;
+    expect(restored).toEqual(original);
+    expect(undoable).toHaveBeenCalledTimes(1);
+    undoable.mockRestore();
+  });
+
+  it('turns the heart back and drops the Undo offer when the save fails', async () => {
+    const manga = providerOnlySnapshot();
+    const undoable = vi.spyOn(notify, 'undoable').mockImplementation(() => {});
+    const dismiss = vi.spyOn(notify, 'dismissUndoable').mockImplementation(() => {});
+    const broken = new Proxy(db, {
+      get() {
+        throw new Error('disk is full');
+      },
+    });
+    render(
+      <LocaleScope>
+        <Probe db={broken} queryClient={queryClient} actionsRef={actionsRef} />
+        <LibraryHeart
+          mangaId={manga.id}
+          title="Broken"
+          saved={false}
+          tabIndex={0}
+          onToggle={() => {}}
+        />
+      </LocaleScope>,
+    );
+    const heart = screen.getByRole('button', { name: 'Save to library: Broken' });
+    act(() => actionsRef.current?.runAction(manga, 'add-to-library'));
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(heart).toHaveAttribute('aria-pressed', 'false'));
+    expect(dismiss).toHaveBeenCalledWith(manga.id);
+    expect(notifyFailure).toHaveBeenCalledTimes(1);
+    undoable.mockRestore();
+    dismiss.mockRestore();
   });
 
   it('downloads the next unread chapter after the last read, enqueues once and toasts', async () => {

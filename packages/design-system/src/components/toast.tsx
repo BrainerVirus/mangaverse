@@ -17,7 +17,14 @@ const SEMANTIC_TOKENS = {
  * stylesheet is unlayered and fixes a 1px border and its own shadow, which no variable reaches,
  * so these two win by importance; colours and radius still come through the variables above.
  */
-const TOAST_CLASS_NAMES = { toast: 'edge! shadow-lg!' };
+const TOAST_CLASS_NAMES = {
+  toast: 'edge! shadow-lg!',
+  // Sonner fixes its action at 24px; a finger needs 44 (DESIGN.md §6).
+  actionButton: 'pointer-coarse:h-11! pointer-coarse:px-4!',
+};
+
+/** Long enough to read, decide and reach the button; hovering or focusing the toast pauses it. */
+const UNDO_DURATION_MS = 8_000;
 
 /**
  * The app's only toast host. Sonner's stylesheet removes all motion for
@@ -52,6 +59,13 @@ export interface NotifyFailureInput {
   readonly retryLabel?: string;
 }
 
+export interface NotifyUndoableInput {
+  readonly key: string;
+  readonly message: string;
+  readonly undoLabel: string;
+  readonly onUndo: () => void;
+}
+
 // react-doctor-disable-next-line react-doctor/only-export-components -- ruling: toast-single-module: spec F4 keeps Sonner behind one wrapper file, and no fast-refresh boundary depends on this module.
 export const notify = {
   /** Sonner replaces a toast that keeps its id, which is what deduplicates. */
@@ -66,6 +80,18 @@ export const notify = {
   },
   success(this: void, message: string): void {
     sonner.success(message, { id: `success:${message}` });
+  },
+  /** An action that already happened on screen, with a way back. One toast per `key`. */
+  undoable(this: void, { key, message, undoLabel, onUndo }: NotifyUndoableInput): void {
+    sonner.success(message, {
+      id: `undo:${key}`,
+      duration: UNDO_DURATION_MS,
+      action: { label: undoLabel, onClick: onUndo },
+    });
+  },
+  /** The action did not hold (its save failed), so there is nothing left to undo. */
+  dismissUndoable(this: void, key: string): void {
+    sonner.dismiss(`undo:${key}`);
   },
   /** `label` is the localised "Saving…"; English when omitted. */
   saving(this: void, label = 'Saving…'): void {

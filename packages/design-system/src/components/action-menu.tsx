@@ -21,6 +21,22 @@ interface ActionMenuAction {
   readonly destructive?: boolean | undefined;
   /** Shown, reachable and announced as unavailable, but it does not run. */
   readonly disabled?: boolean | undefined;
+  /**
+   * With a `peek`, the sheet shows this action as one of its (at most four) large tiles instead
+   * of a row. The value is the tile's short visible label; the menu ignores it.
+   */
+  readonly quickLabel?: string | undefined;
+}
+
+/** What a held cover shows above its actions: the art itself, large, with its title on it. */
+interface ActionMenuPeek {
+  /** A cover that fills its box (`size-full object-cover`). */
+  readonly art: React.ReactNode;
+  readonly title: string;
+  /** One quiet line under the title. */
+  readonly meta?: string | undefined;
+  /** The saved synopsis; without one the sheet shows the cover alone. */
+  readonly synopsis?: string | undefined;
 }
 
 /** A divider between groups of actions. */
@@ -52,6 +68,8 @@ interface ActionMenuProps {
    * pointer or below 600px wide. `menu` and `sheet` force one presentation.
    */
   readonly presentation?: ActionMenuPresentation | undefined;
+  /** Turns the sheet into a lifted preview: large art, then quick tiles, then the other rows. */
+  readonly peek?: ActionMenuPeek | undefined;
   /** Menu placement against the trigger. */
   readonly align?: 'start' | 'center' | 'end' | undefined;
   readonly side?: 'top' | 'right' | 'bottom' | 'left' | undefined;
@@ -148,7 +166,86 @@ function ActionMenuSheetRow({
   );
 }
 
-function ActionMenuSheet({ items, onAction, trigger, label, description }: ActionMenuProps) {
+const SHEET_TILE =
+  'flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 rounded-control bg-muted px-0.5 py-1 text-center type-meta font-semibold text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [&_svg]:size-5 [&_svg]:shrink-0';
+
+/** The peek's large actions: four across, or two by two where a label would break mid-word. */
+function ActionMenuTiles({
+  actions,
+  onChoose,
+}: {
+  readonly actions: readonly ActionMenuAction[];
+  readonly onChoose: (value: string) => void;
+}) {
+  if (actions.length === 0) return null;
+  return (
+    <div className="@container">
+      <div className="grid grid-cols-2 gap-2 @xs:grid-cols-4">
+        {actions.map((action) => (
+          <button
+            key={action.value}
+            type="button"
+            data-slot="action-menu-tile"
+            aria-label={action.label}
+            aria-disabled={action.disabled === true ? true : undefined}
+            className={SHEET_TILE}
+            onClick={() => {
+              if (action.disabled !== true) onChoose(action.value);
+            }}
+          >
+            {action.icon !== undefined ? <span aria-hidden="true">{action.icon}</span> : null}
+            <span className="max-w-full wrap-anywhere">{action.quickLabel}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The sheet's heading: plain, or the held cover with its title where the art dissolves. */
+function ActionMenuSheetHeading({
+  label,
+  description,
+  peek,
+}: Pick<ActionMenuProps, 'label' | 'description' | 'peek'>) {
+  if (peek === undefined) {
+    return (
+      <SheetHeader>
+        <SheetTitle>{label}</SheetTitle>
+        {description !== undefined ? <SheetDescription>{description}</SheetDescription> : null}
+      </SheetHeader>
+    );
+  }
+  return (
+    <div data-slot="action-menu-peek" className="flex flex-col gap-2">
+      <div className="relative -mx-6 -mt-6 overflow-hidden rounded-t-glass">
+        <div aria-hidden="true" className="peek-art">
+          {peek.art}
+        </div>
+        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 px-6">
+          <SheetTitle>
+            <span className="sr-only">{label}</span>
+            <span aria-hidden="true" className="line-clamp-2 wrap-anywhere">
+              {peek.title}
+            </span>
+          </SheetTitle>
+          {peek.meta !== undefined ? (
+            <p className="truncate type-meta text-foreground">{peek.meta}</p>
+          ) : null}
+        </div>
+      </div>
+      {peek.synopsis !== undefined ? (
+        <SheetDescription>
+          <span className="line-clamp-2">{peek.synopsis}</span>
+        </SheetDescription>
+      ) : description !== undefined ? (
+        <SheetDescription className="sr-only">{description}</SheetDescription>
+      ) : null}
+    </div>
+  );
+}
+
+function ActionMenuSheet({ items, onAction, trigger, label, description, peek }: ActionMenuProps) {
   const [open, setOpen] = useStateReducer<boolean, boolean>((_, next) => next, false);
   const triggerProps = trigger.props;
   const sheetTrigger = React.cloneElement(trigger, {
@@ -160,31 +257,29 @@ function ActionMenuSheet({ items, onAction, trigger, label, description }: Actio
     },
   });
 
+  const choose = (value: string) => {
+    // Close first: the sheet returns focus to the trigger, and an action that opens a dialog or
+    // navigates then moves it on from there.
+    setOpen(false);
+    onAction(value);
+  };
+  const isTile = (entry: ActionMenuEntry): entry is ActionMenuAction =>
+    peek !== undefined && !isSeparator(entry) && entry.quickLabel !== undefined;
+
   return (
     <>
       {sheetTrigger}
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle>{label}</SheetTitle>
-            {description !== undefined ? <SheetDescription>{description}</SheetDescription> : null}
-          </SheetHeader>
+        <SheetContent side="bottom" closeOnArt={peek !== undefined}>
+          <ActionMenuSheetHeading label={label} description={description} peek={peek} />
+          <ActionMenuTiles actions={items.filter(isTile)} onChoose={choose} />
           <div className="flex flex-col gap-2">
-            {groupActions(items).map((group, index) => (
+            {groupActions(items.filter((entry) => !isTile(entry))).map((group, index) => (
               <React.Fragment key={group[0]?.value}>
                 {index > 0 ? <Separator decorative /> : null}
                 <DividedList>
                   {group.map((action) => (
-                    <ActionMenuSheetRow
-                      key={action.value}
-                      action={action}
-                      onChoose={(value) => {
-                        // Close first: the sheet returns focus to the trigger, and an action that
-                        // opens a dialog or navigates then moves it on from there.
-                        setOpen(false);
-                        onAction(value);
-                      }}
-                    />
+                    <ActionMenuSheetRow key={action.value} action={action} onChoose={choose} />
                   ))}
                 </DividedList>
               </React.Fragment>
@@ -208,4 +303,4 @@ function ActionMenu({ presentation = 'auto', ...props }: ActionMenuProps) {
 }
 
 export { ActionMenu };
-export type { ActionMenuEntry };
+export type { ActionMenuEntry, ActionMenuPeek };

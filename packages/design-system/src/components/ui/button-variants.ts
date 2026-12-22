@@ -26,6 +26,8 @@ export const buttonVariants = {
   outline: `${buttonBase} ${solidMaterial} bg-surface text-foreground hover:bg-accent hover:text-accent-foreground`,
   secondary: `${buttonBase} ${solidMaterial} bg-secondary text-secondary-foreground hover:bg-secondary/80`,
   ghost: `${buttonBase} hover:bg-accent hover:text-accent-foreground`,
+  /** A small control over artwork: a solid disc, never blurred or translucent. */
+  poster: `${buttonBase} poster-disc hover:bg-primary hover:text-primary-foreground`,
   link: `${buttonBase} text-foreground underline underline-offset-4`,
 } as const;
 
@@ -34,4 +36,6 @@ export const buttonSizes = {
   sm: 'h-9 px-3',
   lg: 'h-11 px-8',
   icon: 'size-10',
+  /** 30px, the disc on a poster card; the coarse-pointer floor still makes it 44px. */
+  disc: 'size-7.5 rounded-badge',
 } as const;

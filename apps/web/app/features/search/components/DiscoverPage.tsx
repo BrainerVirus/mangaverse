@@ -32,6 +32,7 @@ import { RailControls, TabsList } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { MangaCardSkeleton } from '@/components/manga/manga-card.js';
+import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
 import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -425,12 +426,6 @@ function DiscoverSectionPreview({
 }
 
 /**
- * Reserves a two-line title box inside every rail card (and its skeleton), so a one-line or
- * two-line title never changes the rail height when the loading skeleton is replaced by results.
- */
-const RAIL_CARD_TITLE_RESERVE_CLASSES = '[&_.type-label]:min-h-8.75';
-
-/**
  * A section while its preview loads: the same one-row rail geometry it will be replaced by,
  * filled with MangaCardSkeleton cards in the same cover slots, so the page does not move.
  */
@@ -440,9 +435,7 @@ function DiscoverRailSkeleton() {
       <Rail size="cover-md">
         {Array.from({ length: DISCOVER_PREVIEW_SIZE }, (_, index) => (
           <RailItem key={index}>
-            <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
-              <MangaCardSkeleton />
-            </div>
+            <MangaCardSkeleton />
           </RailItem>
         ))}
       </Rail>
@@ -501,33 +494,27 @@ function DiscoverSectionRail({
       <Rail controller={controller} size="cover-md" labelledBy={`discover-section-${section.id}`}>
         {section.results.map((manga) => (
           <RailItem key={manga.id}>
-            <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
-              <ResultCard
-                manga={manga}
-                sourceLabel={providerName}
-                onOpen={() => onOpenManga(manga.id)}
-                inLibrary={libraryMangaIds?.has(manga.id) ?? false}
-                {...(onResultAction === undefined
-                  ? {}
-                  : { onAction: (action: string) => onResultAction(manga, action) })}
-              />
-            </div>
+            <ResultCard
+              manga={manga}
+              sourceLabel={providerName}
+              onOpen={() => onOpenManga(manga.id)}
+              inLibrary={libraryMangaIds?.has(manga.id) ?? false}
+              {...(onResultAction === undefined
+                ? {}
+                : { onAction: (action: string) => onResultAction(manga, action) })}
+            />
           </RailItem>
         ))}
         {isFetchingNextPage
           ? Array.from({ length: DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT }, (_, index) => (
               <RailItem key={`loading-${index}`} aria-hidden="true">
-                <div className={RAIL_CARD_TITLE_RESERVE_CLASSES}>
-                  <MangaCardSkeleton />
-                </div>
+                <MangaCardSkeleton />
               </RailItem>
             ))
           : null}
         {section.nextPageError?.transient === true ? (
           <RailItem>
-            <div
-              className={`relative ${RAIL_CARD_TITLE_RESERVE_CLASSES} ${STILL_PLACEHOLDER_CLASSES}`}
-            >
+            <div className={`relative ${STILL_PLACEHOLDER_CLASSES}`}>
               <MangaCardSkeleton />
               <div className="absolute inset-0 flex items-center justify-center">
                 <Button
@@ -564,16 +551,16 @@ function DiscoverSpotlight({
   sectionTitle,
   onOpenManga,
   onResultAction,
-  inLibrary,
+  inLibrary: saved,
 }: {
-  manga: MangaIdentity | undefined;
+  manga: MangaIdentity;
   sectionTitle: string;
   onOpenManga: (mangaId: MangaId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   inLibrary: boolean;
 }) {
   const { t } = useLingui();
-  if (manga === undefined) return null;
+  const inLibrary = useLibraryMembership(manga.id, saved);
   const coverUrl = getMangaCoverUrl(manga);
   const synopsis = manga.description?.trim();
   return (
@@ -1483,13 +1470,14 @@ function DiscoverSpotlightSlot({
       </div>
     );
   }
+  if (spotlightManga === undefined) return null;
   return (
     <DiscoverSpotlight
       manga={spotlightManga}
       sectionTitle={section.title}
       onOpenManga={onOpenManga}
       {...(onResultAction === undefined ? {} : { onResultAction })}
-      inLibrary={spotlightManga !== undefined && (libraryMangaIds?.has(spotlightManga.id) ?? false)}
+      inLibrary={libraryMangaIds?.has(spotlightManga.id) ?? false}
     />
   );
 }

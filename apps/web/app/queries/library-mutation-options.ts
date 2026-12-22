@@ -7,13 +7,15 @@ import {
   optimisticallyAddMangaToLibrary,
   optimisticallyApplyLibraryOrganizationAction,
   optimisticallyRemoveMangaFromLibrary,
+  optimisticallyRestoreLibraryEntry,
   optimisticallySetMangaFavorite,
   removeMangaFromLibrary,
+  restoreMangaToLibrary,
   setMangaFavorite,
   type LibraryOrganizationAction,
   type MangaDetailData,
 } from '@/features/library';
-import type { LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
+import type { LibraryEntry, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { i18n } from '@/i18n/runtime';
 import { feedback } from '../lib/app-feedback.js';
@@ -37,6 +39,7 @@ export function createAddToLibraryMutationOptions(
   queryClient: QueryClient,
   mangaId: MangaId,
   manga?: MangaIdentity,
+  { announce = true }: { readonly announce?: boolean } = {},
 ) {
   return {
     meta: saveFeedback(
@@ -46,7 +49,8 @@ export function createAddToLibraryMutationOptions(
           message: 'Could not add this title to your library.',
         }),
       ),
-      i18n._(msg({ id: 'library.added', message: 'Added to library' })),
+      // A caller with its own toast (the one that offers Undo) does not need a second one.
+      announce ? i18n._(msg({ id: 'library.added', message: 'Added to library' })) : undefined,
     ),
     mutationFn: async (entryId: LibraryEntryId) => {
       assertDb(db);
@@ -77,8 +81,9 @@ export function createAddToLibraryMutationOptions(
       const detail = queryClient.getQueryData<MangaDetailData | null>(
         libraryQueryKeys.detail(mangaId),
       );
-      if (detail !== undefined && detail !== null) {
-        optimisticallyAddMangaToLibrary(queryClient, mangaId, detail.manga, entryId);
+      const identity = detail?.manga ?? manga;
+      if (identity !== undefined) {
+        optimisticallyAddMangaToLibrary(queryClient, mangaId, identity, entryId);
       }
     },
     onError: () => {
@@ -132,6 +137,40 @@ export function createRemoveFromLibraryMutationOptions(
       if (db !== null) {
         invalidateLibraryQueries(queryClient);
       }
+    },
+  };
+}
+
+/** Undo of a removal: the same entry again, with its progress, status, favorite and categories. */
+export function createRestoreToLibraryMutationOptions(
+  db: AppDrizzleDb | null,
+  queryClient: QueryClient,
+) {
+  return {
+    meta: saveFeedback(
+      i18n._(
+        msg({
+          id: 'library.addError',
+          message: 'Could not add this title to your library.',
+        }),
+      ),
+    ),
+    mutationFn: async (entry: LibraryEntry) => {
+      assertDb(db);
+      const result = await restoreMangaToLibrary(db, entry);
+      if (!result.ok) {
+        throw new Error(result.error.message);
+      }
+    },
+    onMutate: async (entry: LibraryEntry) => {
+      await queryClient.cancelQueries({ queryKey: libraryQueryKeys.all });
+      optimisticallyRestoreLibraryEntry(queryClient, entry);
+    },
+    onError: (_error: unknown, entry: LibraryEntry) => {
+      optimisticallyRemoveMangaFromLibrary(queryClient, entry.mangaId);
+    },
+    onSettled: () => {
+      invalidateLibraryQueries(queryClient);
     },
   };
 }

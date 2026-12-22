@@ -3,6 +3,7 @@ import type {
   AppResult,
   CategoryId,
   ChapterId,
+  LibraryEntry,
   LibraryEntryId,
   LibraryStatus,
   MangaId,
@@ -44,6 +45,15 @@ export async function removeMangaFromLibrary(
 
   await removeLibraryEntry(db, entry.id);
   return ok(undefined);
+}
+
+/** Puts back an entry `removeMangaFromLibrary` took out, exactly as it was. */
+export async function restoreMangaToLibrary(
+  db: LocalDataHandle,
+  { updatedAt: _updatedAt, ...entry }: LibraryEntry,
+): Promise<AppResult<LibraryEntryId>> {
+  const { restoreLibraryEntry } = await import('@/data/library-repository');
+  return restoreLibraryEntry(db, entry);
 }
 
 export async function setMangaFavorite(

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, type HTMLAttributes } from 'react';
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual';
 import { useLingui } from '@lingui/react/macro';
-import { BROWSE_GRID_CLASSES, useRovingGrid } from '@app/design-system';
+import { BROWSE_GRID_CLASSES, getCoverGridRowHeight, useRovingGrid } from '@app/design-system';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { ResultCard } from './ResultCard.js';
@@ -14,7 +14,6 @@ import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
 import {
-  estimateSearchRowHeight,
   getSearchColumnCount,
   getSearchRowCount,
   getSearchRowGap,
@@ -72,10 +71,10 @@ function LocalizedVirtualSearchGrid({
   const scrollMargin = useScrollMargin(containerRef, scrollParent);
 
   const columnCount = getSearchColumnCount(containerWidth, tabletOrDesktop);
-  const rowGap = getSearchRowGap();
+  const rowGap = getSearchRowGap(tabletOrDesktop);
   const rowCount = getSearchRowCount(results.length, columnCount);
   const estimateRowSize = useMemo(
-    () => estimateSearchRowHeight(containerWidth, columnCount, rowGap),
+    () => getCoverGridRowHeight(containerWidth, columnCount, rowGap),
     [containerWidth, columnCount, rowGap],
   );
   const shouldVirtualize =

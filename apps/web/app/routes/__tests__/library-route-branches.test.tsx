@@ -113,12 +113,18 @@ vi.mock('../../queries/settings-query-options.js', () => ({
   }),
 }));
 
+vi.mock('@/data/library-repository', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLibraryEntryForManga: async () => ({ id: 'entry-1', mangaId: 'm1' }),
+}));
+
 vi.mock('../../queries/library-mutation-options.js', () => ({
   createAddToLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
   createLibraryOrganizationMutationOptions: (...args: unknown[]) => {
     mocks.createOrganizeMutation(...(args as never[]));
     return { mutationFn: (...a: unknown[]) => mocks.organizeMutationFn(...(a as never[])) };
   },
+  createRestoreToLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
   createRemoveFromLibraryMutationOptions: (...args: unknown[]) => {
     mocks.createRemoveMutation(...(args as never[]));
     return { mutationFn: (...a: unknown[]) => mocks.removeMutationFn(...(a as never[])) };

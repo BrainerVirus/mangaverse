@@ -286,12 +286,9 @@ describe('browse pages while their rows load', () => {
     expect(loadedRail?.querySelector('[data-slot="rail-item"]')?.className).toBe(
       placeholderItemClass,
     );
-    // Both skeletons and loaded cards reserve the same two-line title box, so a wrapping
-    // title cannot change the rail height when results replace the skeleton.
-    const placeholderTitleBox = placeholderRail?.querySelector('[data-slot="rail-item"] > div');
-    const loadedTitleBox = loadedRail?.querySelector('[data-slot="rail-item"] > div');
-    expect(placeholderTitleBox?.className).toContain('[&_.type-label]:min-h-8.75');
-    expect(loadedTitleBox?.className).toBe(placeholderTitleBox?.className);
+    // A poster is a 2:3 box with its title inside, so the placeholder is the same box.
+    expect(placeholderRail?.querySelector('[data-manga-card-skeleton]')).toHaveClass('aspect-2/3');
+    expect(loadedRail?.querySelector('[data-manga-card]')).toHaveClass('aspect-2/3');
     expect(loadedRail?.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(1);
   });
 

@@ -181,10 +181,16 @@ vi.mock('../../queries/library-query-options.js', () => ({
     },
   }),
 }));
+vi.mock('@/data/library-repository', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLibraryEntryForManga: async () => undefined,
+}));
+
 vi.mock('../../queries/library-mutation-options.js', () => ({
   createAddToLibraryMutationOptions: (...args: unknown[]) =>
     mocks.createAddToLibraryMutationOptions(...(args as never[])),
   createLibraryOrganizationMutationOptions: () => ({ mutationFn: async () => undefined }),
+  createRestoreToLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
   createRemoveFromLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
 }));
 vi.mock('../../providers/local-db-provider.js', () => ({
@@ -463,6 +469,7 @@ describe('/search route internal branches', () => {
       expect.any(QueryClient),
       MANGA.id,
       MANGA,
+      { announce: false },
     );
     expect(build).toHaveBeenCalled();
     mocks.runSourceActionResult = true;

@@ -389,6 +389,21 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - Library uses the cover grid for browsing and list/compact modes for management; keep search
   discoverable and bulk mode distinct. Give covers priority; keep titles, source, unread count and
   progress legible. Identify multi-source and content warnings without relying on colour or hover.
+- **A cover card is a poster.** The 2:3 cover is the whole card (`rounded-box`, no frame, nothing
+  under it), and everything it says sits inside: unread at top start, and offline, a two-line
+  title, one meta line (rating glyph + word, source, status) and progress on `poster-fade`. That
+  ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
+  never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
+  Covers sit 8px apart on phones and 16px from the tablet class. List and compact stay framed rows.
+- **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
+  `primary` when saved; never blurred) in a 44px target at the poster's top end, and it never opens
+  the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
+  reason if the save fails. Undoing a removal restores the whole entry. *Favorite* is a star.
+- **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens
+  the card's actions as a sheet with the art large, its synopsis when one is saved and four quick
+  actions above the rest. Right-click, the menu key and Shift+F10 open the same actions. A fine
+  pointer also sees the menu button on hover or focus; on touch the art stays clear, and the button
+  remains for screen readers and appears with keyboard focus.
 
 ### 7.4. Controls, overlays and feedback
 
@@ -512,10 +527,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   cover that replaces its placeholder fades in with `motion-safe:image-arrive`. Failures the user
   must act on (DNS, TLS, a blocked or refused source) keep the error surfaces above.
 - **Discover loading is the real grid.** A section skeleton is the browse grid itself
-  (`BROWSE_PREVIEW_GRID_CLASSES`, the same tracks as loaded cards: 148px phone / 168px tablet and
+  (`BROWSE_PREVIEW_GRID_CLASSES`, the same tracks as loaded cards: 140px phone / 168px tablet and
   desktop minimum, so 2 columns at 390, 3 at 834 and 6 at 1440; never shrink cards to force a
-  fourth column) filled with `MangaCardSkeleton` cards (the real card frame, 2:3 cover and the
-  title and source line boxes), clamped to exactly two rows so loading and loaded heights match.
+  fourth column) filled with `MangaCardSkeleton` cards (the poster's own 2:3 box), clamped to exactly two rows so loading and loaded heights match.
   Provider and section titles are real immediately (a still-loading section keeps its real
   heading while its grid shows the loading cards); skeletons are `aria-hidden`; one polite
   "Loading Discover from …" status per page, suppressed while the in-context offline note is the

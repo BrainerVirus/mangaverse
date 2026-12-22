@@ -124,12 +124,14 @@ export {
   markPreviousChaptersRead,
   removeMangaFromLibrary,
   setChapterRead,
+  restoreMangaToLibrary,
   setMangaFavorite,
 } from './library-actions.js';
 export {
   optimisticallyAddMangaToLibrary,
   optimisticallyApplyLibraryOrganizationAction,
   optimisticallyRemoveMangaFromLibrary,
+  optimisticallyRestoreLibraryEntry,
   optimisticallySetMangaFavorite,
 } from './optimistic-library-cache.js';
 export { libraryQueryKeys } from './query-keys.js';

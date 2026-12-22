@@ -1687,6 +1687,7 @@ msgid "detail.fact.lastUpdated"
 msgstr "上次更新"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
@@ -2541,7 +2542,6 @@ msgid "diagnostics.yes"
 msgstr "是"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
@@ -2667,6 +2667,7 @@ msgid "discover.offline.title"
 msgstr "发现需要网络连接"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.open"
 msgstr "打开"
@@ -6435,6 +6436,11 @@ msgid "feedback.saving"
 msgstr "正在保存…"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
+msgid "feedback.undo"
+msgstr "撤销"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6826,6 +6832,7 @@ msgid "library.activity"
 msgstr "活动"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
 #: app/queries/library-mutation-options.ts
 msgid "library.added"
 msgstr "已添加到书库"
@@ -7256,6 +7263,11 @@ msgstr "下一个最近更新的作品"
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.recentlyUpdated.previous"
 msgstr "上一个最近更新的作品"
+
+#. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
+msgid "library.removed"
+msgstr "已从书库移除"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
@@ -7910,6 +7922,7 @@ msgid "library.unreadCount"
 msgstr "{count} 个未读"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8225,6 +8238,12 @@ msgstr "已添加到收藏"
 msgid "mangaCard.favoriteRemoved"
 msgstr "已从收藏中移除"
 
+#. Toggle button on a cover: pressed means the title is in the library.
+#. js-lingui-explicit-id
+#: app/components/manga/LibraryHeart.tsx
+msgid "mangaCard.libraryHeart"
+msgstr "保存到书库：{title}"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8245,16 +8264,26 @@ msgid "mangaCard.offlinePartial"
 msgstr "{offlineChapters}/{totalChapters} 离线"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
 msgstr "打开来源"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openTitle"
 msgstr "打开作品"
+
+#. Short tile label under a download icon; downloads the next unread chapter.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.quick.download"
+msgstr "下载"
+
+#. Short tile label under a heart icon; saves the title to the library.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.quick.save"
+msgstr "保存"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8286,7 +8315,6 @@ msgid "mangaCard.readingProgress"
 msgstr "{0} 的阅读进度"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
@@ -10035,7 +10063,6 @@ msgid "quickLook.sheetDescription"
 msgstr "无需离开网格即可预览此标题。"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/quick-look/components/QuickLookHost.tsx
 msgid "quickLook.title"

@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ActionMenuEntry } from '@app/design-system';
 import {
@@ -13,6 +13,7 @@ import {
   type MangaIdentity,
 } from '@app/shared';
 import { i18n } from '@/i18n/runtime';
+import { LONG_PRESS_MS } from '@/lib/long-press.js';
 import { MangaCard } from '@/components/manga/manga-card.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { buildCardMenuItems, CARD_ACTION, statusFromCardAction } from '../card-menu.js';
@@ -233,7 +234,7 @@ describe('MangaCard overflow menu interactions', () => {
     expect(onClick).not.toHaveBeenCalled();
   });
 
-  it('Given a coarse pointer, Then the overflow is always visible and the same actions open as a sheet whose choice returns focus to the trigger', async () => {
+  it('Given a coarse pointer, Then the poster keeps its art clear and the same actions open as a sheet whose choice returns focus to the trigger', async () => {
     stubMatchMedia(true);
     const user = userEvent.setup();
     const onAction = vi.fn<(action: string) => void>();
@@ -244,15 +245,14 @@ describe('MangaCard overflow menu interactions', () => {
         menuItems={actionEntries(makeEntry({ unreadCount: 1 }))}
       />,
     );
-    const wrapper = container.querySelector('.pointer-coarse\\:opacity-100');
-    expect(wrapper).toHaveClass(
-      'opacity-0',
-      'pointer-coarse:opacity-100',
-      'group-hover:opacity-100',
+    // Still in the accessibility tree and the tab order, and it appears with keyboard focus.
+    expect(container.querySelector('[data-manga-card-menu]')).toHaveClass(
+      'pointer-coarse:not-has-focus-visible:sr-only',
+      'group-focus-within:opacity-100',
     );
     const trigger = screen.getByRole('button', { name: 'More actions for Card Title' });
     await user.click(trigger);
-    const sheet = await screen.findByRole('dialog', { name: 'Actions for Card Title' });
+    const sheet = await screen.findByRole('dialog', { name: /Actions for Card Title/ });
     const rows = Array.from(
       sheet.querySelectorAll<HTMLButtonElement>('[data-slot="action-menu-row"]'),
     );
@@ -261,6 +261,37 @@ describe('MangaCard overflow menu interactions', () => {
     expect(onAction).toHaveBeenCalledWith(CARD_ACTION.quickLook);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('Given a held poster, Then the peek sheet shows the title, its synopsis and four large actions', async () => {
+    stubMatchMedia(true);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onClick = vi.fn<() => void>();
+    render(
+      <MangaCard
+        manga={{ ...MANGA, description: 'A long road north.' }}
+        onClick={onClick}
+        menuItems={actionEntries(makeEntry({ unreadCount: 1 }))}
+      />,
+    );
+    const face = screen.getByRole('button', { name: 'Card Title' });
+    fireEvent.pointerDown(face, { pointerType: 'touch', isPrimary: true, clientX: 9, clientY: 9 });
+    act(() => {
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+    });
+    // The finger lifts: the click that ends a hold must not open the title.
+    fireEvent.pointerUp(face, { pointerType: 'touch' });
+    fireEvent.click(face, { detail: 1 });
+    vi.useRealTimers();
+
+    const sheet = await screen.findByRole('dialog', { name: /Actions for Card Title/ });
+    expect(sheet).toHaveTextContent('A long road north.');
+    expect(
+      Array.from(sheet.querySelectorAll('[data-slot="action-menu-tile"]'), (tile) =>
+        tile.getAttribute('aria-label'),
+      ),
+    ).toEqual(['Open title', 'Favorite', 'Download next unread', 'Open source']);
+    expect(onClick).not.toHaveBeenCalled();
   });
 
   it('Given a standalone card with no action runner, When Quick look is chosen from the default menu, Then the store target opens', async () => {

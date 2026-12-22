@@ -770,6 +770,49 @@ export async function removeLibraryEntry(db: AppDrizzleDb, entryId: LibraryEntry
   });
 }
 
+/** What Undo hands back: the removed entry as it was read before the delete. */
+export type LibraryEntrySnapshot = Omit<LibraryEntry, 'updatedAt'>;
+
+/**
+ * Puts a removed entry back with its favorite, status, progress, source, notes, date added and
+ * categories (a category deleted meanwhile is left out). Refuses when the title is already saved.
+ */
+export async function restoreLibraryEntry(
+  db: AppDrizzleDb,
+  entry: LibraryEntrySnapshot,
+): Promise<AppResult<LibraryEntryId>> {
+  const added = await addLibraryEntry(db, {
+    mangaId: entry.mangaId,
+    status: entry.status,
+    id: entry.id,
+  });
+  if (!added.ok) return added;
+  const categoryIds = readIdChunks(entry.categoryIds, (chunk) =>
+    db.select({ id: categories.id }).from(categories).where(inArray(categories.id, chunk)).all(),
+  ).map((category) => category.id);
+  withTransaction(db, (tx) => {
+    tx.update(libraryEntries)
+      .set({
+        favorite: entry.favorite,
+        unreadCount: entry.unreadCount,
+        lastReadChapterId: entry.lastReadChapterId ?? null,
+        activeProviderMappingId: entry.activeProviderMappingId ?? null,
+        progressPercent: entry.progressPercent ?? null,
+        notes: entry.notes ?? null,
+        ...(entry.addedAt === undefined ? {} : { addedAt: entry.addedAt }),
+      })
+      .where(eq(libraryEntries.id, entry.id))
+      .run();
+    if (categoryIds.length > 0) {
+      tx.insert(libraryCategoryMemberships)
+        .values(categoryIds.map((categoryId) => ({ libraryEntryId: entry.id, categoryId })))
+        .run();
+    }
+    enqueueEntryWithMemberships(tx, entry.mangaId, entry.id, []);
+  });
+  return ok(entry.id);
+}
+
 export async function setLibraryEntryFavorite(
   db: AppDrizzleDb,
   entryId: LibraryEntryId,

@@ -6,7 +6,7 @@ import { setInAppReducedMotionPreference } from '../src/motion/index.js';
 import { keysOf } from './keys-of.js';
 
 const variants = keysOf(buttonVariants);
-const sizes = keysOf(buttonSizes).filter((size) => size !== 'icon');
+const sizes = keysOf(buttonSizes).filter((size) => size !== 'icon' && size !== 'disc');
 
 const meta = {
   title: 'Primitives/Button',

@@ -15,6 +15,7 @@ import {
   listLibraryRecentlyUpdated,
   removeLibraryEntriesFromCategories,
   removeLibraryEntry,
+  restoreLibraryEntry,
   setLibraryCategoryPinned,
   setLibraryEntriesFavorite,
   setLibraryEntriesStatus,
@@ -521,5 +522,33 @@ describe('library entry and category edge paths', () => {
       ok: false,
       error: { code: 'db.library.entry_missing' },
     });
+  });
+});
+
+describe('restoreLibraryEntry', () => {
+  it('brings back everything the removal took, once, minus a category deleted meanwhile', async () => {
+    const { db } = await createSqlJsHarness();
+    const mangaId = await createManga(db, 'restore-1');
+    const added = await addLibraryEntry(db, { mangaId, status: 'reading' });
+    const kept = await createLibraryCategory(db, { name: 'Kept' });
+    const gone = await createLibraryCategory(db, { name: 'Gone' });
+    if (!added.ok || !kept.ok || !gone.ok) throw new Error('seed failed');
+    await setLibraryEntryFavorite(db, added.value, true);
+    await setLibraryEntryCategories(db, added.value, [kept.value, gone.value]);
+    const before = await getLibraryEntry(db, added.value);
+    if (before === undefined) throw new Error('entry missing');
+
+    await removeLibraryEntry(db, added.value);
+    await deleteLibraryCategory(db, gone.value);
+    expect(await restoreLibraryEntry(db, before)).toMatchObject({ ok: true, value: added.value });
+
+    expect(await getLibraryEntry(db, added.value)).toMatchObject({
+      favorite: true,
+      status: 'reading',
+      addedAt: before.addedAt,
+      categoryIds: [kept.value],
+    });
+    // The title is saved again, so a second Undo changes nothing.
+    expect(await restoreLibraryEntry(db, before)).toMatchObject({ ok: false });
   });
 });

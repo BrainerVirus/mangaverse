@@ -19,8 +19,9 @@ interface GridGeometry {
 
 /** The shared browse-role formula, mirrored from `getCoverGridColumnCount('browse', …)`. */
 function expectedColumns(width: number, viewportWidth: number): number {
-  const minCoverWidth = viewportWidth >= 600 ? 168 : 148;
-  return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
+  const phone = viewportWidth < 600;
+  const gap = phone ? 8 : 16;
+  return Math.max(1, Math.min(8, Math.floor((width + gap) / ((phone ? 140 : 168) + gap))));
 }
 
 async function liveGridGeometry(page: Page, selector: string): Promise<GridGeometry> {

@@ -1,7 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
-  estimateGridRowHeight,
   estimateRowHeight,
   getColumnCount,
   getLibraryRowCount,
@@ -10,7 +9,7 @@ import {
 
 describe('library layout metrics', () => {
   it('derives browse columns from content width and the named cover-width role', () => {
-    expect(getColumnCount('grid', 320, false)).toBe(2);
+    expect(getColumnCount('grid', 288, false)).toBe(2);
     expect(getColumnCount('grid', 390, false)).toBe(2);
     expect(getColumnCount('grid', 768, true)).toBe(4);
     expect(getColumnCount('grid', 1000, true)).toBe(5);
@@ -33,24 +32,23 @@ describe('library layout metrics', () => {
     expect(getLibraryRowCount(0, 3)).toBe(0);
   });
 
-  it('estimates grid row height from card aspect ratio', () => {
-    const gap = getRowGap('grid');
-    const height = estimateGridRowHeight(1200, 6, gap);
-    const itemWidth = (1200 - gap * 5) / 6;
-
-    expect(height).toBe(Math.ceil(((itemWidth - 12) * 4) / 3 + 76));
-  });
-
   it('returns stable row height estimates per layout', () => {
     expect(estimateRowHeight('list', 800, 1, getRowGap('list'))).toBe(132);
     expect(estimateRowHeight('compact', 800, 2, getRowGap('compact'))).toBe(102);
   });
 
-  it('estimates the library grid row with in-frame metadata headroom', () => {
-    const width = 390;
-    const columns = getColumnCount('grid', width, false);
-    const rowHeight = estimateRowHeight('grid', width, columns, getRowGap('grid'));
-    const cardWidth = (width - getRowGap('grid') * (columns - 1)) / columns;
-    expect(rowHeight).toBe(Math.ceil(((cardWidth - 12) * 4) / 3 + 76));
-  });
+  it.each([
+    [288, false],
+    [358, false],
+    [802, true],
+    [1160, true],
+  ])(
+    'estimates a %ipx grid row as the 2:3 poster it renders, in whole pixels',
+    (width, tabletOrDesktop) => {
+      const gap = getRowGap('grid', tabletOrDesktop);
+      const columns = getColumnCount('grid', width, tabletOrDesktop);
+      const posterWidth = (width - gap * (columns - 1)) / columns;
+      expect(estimateRowHeight('grid', width, columns, gap)).toBe(Math.round(posterWidth * 1.5));
+    },
+  );
 });

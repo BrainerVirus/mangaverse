@@ -2,12 +2,7 @@ import { useRef } from 'react';
 import { useStateReducer, notify } from '@app/design-system';
 import { msg } from '@lingui/core/macro';
 import type { QueryClient } from '@tanstack/react-query';
-import {
-  toLibraryEntryId,
-  type LibraryCategory,
-  type LibraryEntry,
-  type MangaIdentity,
-} from '@app/shared';
+import { type LibraryCategory, type LibraryEntry, type MangaIdentity } from '@app/shared';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { i18n } from '@/i18n/runtime';
 import { useDownloadEngine } from '@/features/downloads/downloads-provider.js';
@@ -16,15 +11,12 @@ import { localizeLibraryStatus } from '@/features/library/status-labels.js';
 import type { LibraryOrganizationAction } from '@/features/library/types.js';
 import { ConfirmRemoveFromLibraryDialog } from '@/features/library/components/ConfirmRemoveFromLibraryDialog.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
-import {
-  createAddToLibraryMutationOptions,
-  createLibraryOrganizationMutationOptions,
-  createRemoveFromLibraryMutationOptions,
-} from '../../queries/library-mutation-options.js';
+import { createLibraryOrganizationMutationOptions } from '../../queries/library-mutation-options.js';
 import { runSourceAction } from '../../lib/manga-source.js';
 import { feedback } from '../../lib/app-feedback.js';
 import { saveFeedback } from '../../lib/feedback.js';
 import { CARD_ACTION, statusFromCardAction } from './card-menu.js';
+import { setLibraryMembership } from './library-membership.js';
 import { EntryCategoriesDialog } from './EntryCategoriesDialog.js';
 
 export interface UseMangaCardActionsOptions {
@@ -96,21 +88,10 @@ export function useMangaCardActions(options: UseMangaCardActionsOptions): MangaC
     return mutation.execute(action).then(() => undefined);
   }
 
-  function runRemove(manga: MangaIdentity): void {
+  /** Heart, menu and confirmed removal all save the same way: at once, with Undo. */
+  function setMembership(manga: MangaIdentity, inLibrary: boolean): void {
     if (db === null) return;
-    const mutation = queryClient
-      .getMutationCache()
-      .build(queryClient, createRemoveFromLibraryMutationOptions(db, queryClient, manga.id));
-    void mutation.execute(undefined).catch(() => undefined);
-  }
-
-  function addToLibrary(manga: MangaIdentity): void {
-    if (db === null) return;
-    // The snapshot lets a provider-only result persist its manga identity before the entry.
-    const mutation = queryClient
-      .getMutationCache()
-      .build(queryClient, createAddToLibraryMutationOptions(db, queryClient, manga.id, manga));
-    void mutation.execute(toLibraryEntryId(globalThis.crypto.randomUUID())).catch(() => undefined);
+    setLibraryMembership({ db, queryClient, manga, inLibrary });
   }
 
   function toggleFavorite(entry: LibraryEntry): void {
@@ -217,7 +198,11 @@ export function useMangaCardActions(options: UseMangaCardActionsOptions): MangaC
       return;
     }
     if (action === CARD_ACTION.addToLibrary) {
-      addToLibrary(manga);
+      setMembership(manga, true);
+      return;
+    }
+    if (action === CARD_ACTION.unheart) {
+      setMembership(manga, false);
       return;
     }
     if (action === CARD_ACTION.downloadNextUnread) {
@@ -256,7 +241,7 @@ export function useMangaCardActions(options: UseMangaCardActionsOptions): MangaC
             onConfirm={() => {
               const target = removeTarget;
               setRemoveTarget(null);
-              runRemove(target);
+              setMembership(target, false);
             }}
           />
         ) : null}

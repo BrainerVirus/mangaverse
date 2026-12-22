@@ -169,4 +169,33 @@ describe('ActionMenu', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
     await screen.findByRole('dialog');
   });
+
+  it('Given a peek, When the actions open as a sheet, Then quick actions are tiles and the rest stay rows', async () => {
+    stubMedia(true);
+    const user = userEvent.setup();
+    const { onAction } = renderActionMenu({
+      items: [
+        { value: 'open', label: 'Open title', quickLabel: 'Open' },
+        { value: 'share', label: 'Share title', quickLabel: 'Share', disabled: true },
+        { type: 'separator' },
+        { value: 'remove', label: 'Remove from library', destructive: true },
+      ],
+      peek: { art: <img alt="" src="cover.jpg" />, title: 'Solo Leveling', synopsis: 'A hunter.' },
+    });
+    await user.click(screen.getByRole('button', { name: 'More actions for Solo Leveling' }));
+
+    const sheet = await screen.findByRole('dialog', { name: /Solo Leveling/ });
+    expect(sheet).toHaveAccessibleDescription('A hunter.');
+    const rows = sheet.querySelectorAll('[data-slot="action-menu-row"]');
+    expect(Array.from(rows, (row) => row.textContent)).toEqual(['Remove from library']);
+    // A tile shows its short label and is announced by its full one.
+    const open = screen.getByRole('button', { name: 'Open title' });
+    expect(open).toHaveTextContent(/^Open$/);
+
+    await user.click(screen.getByRole('button', { name: 'Share title' }));
+    expect(onAction).not.toHaveBeenCalled();
+    await user.click(open);
+    expect(onAction).toHaveBeenCalledWith('open');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });

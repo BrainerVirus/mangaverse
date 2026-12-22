@@ -608,8 +608,9 @@ function LibraryCollection({
       {overview !== undefined ? (
         <RecentlyUpdatedSection
           items={overview.recentlyUpdated}
-          {...(offlineByManga === undefined ? {} : { offlineByManga })}
+          offlineByManga={offlineByManga}
           onOpenManga={onOpenManga}
+          onCardAction={selection.selectionMode ? undefined : onCardAction}
         />
       ) : null}
       <BulkEditBar
@@ -645,7 +646,7 @@ function LibraryCollection({
         items={items}
         layout={layout}
         onOpenManga={onOpenManga}
-        {...(onCardAction === undefined ? {} : { onCardAction })}
+        onCardAction={onCardAction}
         selectionMode={selection.selectionMode}
         selectedIds={selection.selectedIds}
         onToggleSelected={selection.toggleSelected}

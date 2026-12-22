@@ -323,6 +323,7 @@ export const resetTitleReaderSettings = route(
   'resetTitleReaderSettings',
   procedures.resetTitleReaderSettings,
 );
+export const restoreLibraryEntry = route('restoreLibraryEntry', procedures.restoreLibraryEntry);
 export const restoreSyncAfterGenerationStop = route(
   'restoreSyncAfterGenerationStop',
   procedures.restoreSyncAfterGenerationStop,
@@ -591,6 +592,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'replaceChapterPageLocators',
   'requestSyncSignInCode',
   'resetTitleReaderSettings',
+  'restoreLibraryEntry',
   'restoreSyncAfterGenerationStop',
   'revokeSyncSessionByRef',
   'rewriteCacheBlobKeys',

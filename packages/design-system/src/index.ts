@@ -170,6 +170,8 @@ export {
   coverGridRowCellClass,
   getBrowseGridColumnCount,
   getCoverGridColumnCount,
+  getCoverGridGap,
+  getCoverGridRowHeight,
 } from './components/loading-grid.js';
 export { ErrorState } from './components/error-state.js';
 export { Toaster, notify } from './components/toast.js';
@@ -245,7 +247,7 @@ export {
   MenuSeparator,
   MenuShortcut,
 } from './components/ui/menu.js';
-export { ActionMenu, type ActionMenuEntry } from './components/action-menu.js';
+export { ActionMenu, type ActionMenuEntry, type ActionMenuPeek } from './components/action-menu.js';
 export {
   Combobox,
   ComboboxChips,

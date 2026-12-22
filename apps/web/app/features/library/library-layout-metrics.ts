@@ -1,8 +1,12 @@
 import type { LibraryLayoutMode } from '@app/shared';
-import { getBrowseGridColumnCount } from '@app/design-system';
+import {
+  getBrowseGridColumnCount,
+  getCoverGridGap,
+  getCoverGridRowHeight,
+} from '@app/design-system';
 
 /**
- * Content-column widths (not the viewport). The named browse role applies 148px phone or 168px
+ * Content-column widths (not the viewport). The named browse role applies 140px phone or 168px
  * tablet/desktop minimum tracks in both the library virtualizer and design-system CSS.
  */
 const BREAKPOINTS = {
@@ -31,31 +35,15 @@ export function getColumnCount(
   return getBrowseGridColumnCount(width, tabletOrDesktop);
 }
 
-export function getRowGap(layout: LibraryLayoutMode): number {
+export function getRowGap(layout: LibraryLayoutMode, tabletOrDesktop = true): number {
   switch (layout) {
     case 'grid':
-      return 16;
+      return getCoverGridGap(tabletOrDesktop);
     case 'list':
       return 12;
     case 'compact':
       return 8;
   }
-}
-
-export function estimateGridRowHeight(
-  containerWidth: number,
-  columnCount: number,
-  gap: number,
-): number {
-  if (containerWidth <= 0 || columnCount <= 0) {
-    return 280;
-  }
-
-  const itemWidth = (containerWidth - gap * (columnCount - 1)) / columnCount;
-  // Frame v2: the cover is inset by the 6px frame matte on each side, and the title (≤2 lines),
-  // meta row, progress and frame padding sit below it inside the card (~76px). The virtualizer
-  // measures the real row on mount; this only needs to land close enough to avoid a settle jump.
-  return Math.ceil(((itemWidth - 12) * 4) / 3 + 76);
 }
 
 function estimateListRowHeight(): number {
@@ -78,7 +66,7 @@ export function estimateRowHeight(
 ): number {
   switch (layout) {
     case 'grid':
-      return estimateGridRowHeight(containerWidth, columnCount, gap);
+      return getCoverGridRowHeight(containerWidth, columnCount, gap);
     case 'list':
       return estimateListRowHeight();
     case 'compact':

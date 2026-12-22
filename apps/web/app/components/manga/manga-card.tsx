@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -11,12 +11,20 @@ import {
   Progress,
   Skeleton,
   type ActionMenuEntry,
+  type ActionMenuPeek,
 } from '@app/design-system';
-import { captureCoverFlip } from '@app/design-system/motion';
+import {
+  captureCoverFlip,
+  getReducedMotionPreference,
+  posterLift,
+} from '@app/design-system/motion';
 import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
+import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
+import { createLongPress } from '@/lib/long-press.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
+import { LibraryHeart } from './LibraryHeart.js';
 import { OfflineBadge } from './OfflineBadge.js';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
@@ -38,6 +46,8 @@ export interface MangaCardProps {
   pressButtonProps?: MangaCardPressButtonProps;
   variant?: 'grid' | 'rail' | 'list' | 'compact';
   coverSlot?: React.ReactNode;
+  /** The cover for the peek sheet, filling its box; omitted falls back to the plain image. */
+  peekArt?: React.ReactNode;
   /** Unread chapter count; omitted or zero renders nothing. */
   unreadCount?: number;
   /** Provider display name for the meta row; the caller resolves it (no registry reach). */
@@ -47,9 +57,11 @@ export interface MangaCardProps {
   /** Offline availability for this title; omitted or none/unavailable renders no badge. */
   offline?: OfflineSummary;
   inLibrary?: boolean;
+  /** Runs a card action; a poster also gets its library heart from it. */
   onAction?: (action: string) => void;
   menuItems?: readonly ActionMenuEntry[];
   showOverflow?: boolean;
+  /** The card shows a library entry: saved, without the row's "In library" badge. */
   libraryItem?: boolean;
   /** Shift+Click shortcut on the press button; plain click still runs `onClick`. */
   onShiftClick?: (() => void) | undefined;
@@ -85,13 +97,27 @@ function ratingFor(manga: MangaIdentity, i18n: I18n): CardRating | undefined {
   }
 }
 
-const COVER_DENSITIES: readonly Density[] = ['grid', 'rail'];
-
-function isCoverDensity(density: Density): boolean {
-  return COVER_DENSITIES.includes(density);
+/** Grid and rail cards are posters: the 2:3 cover is the whole card. List and compact are rows. */
+function isPoster(density: Density): boolean {
+  return density === 'grid' || density === 'rail';
 }
 
-/** The inset cover. `texture-cover` exists only on the no-art placeholder (DESIGN.md §2.6). */
+function PlainCover({ manga }: { manga: MangaIdentity }) {
+  const url = getMangaCoverUrl(manga);
+  return url ? (
+    <img
+      src={url}
+      alt=""
+      className="h-full w-full object-cover"
+      loading="lazy"
+      referrerPolicy="no-referrer"
+    />
+  ) : (
+    <div data-cover-placeholder className="texture-cover h-full w-full bg-muted" aria-hidden />
+  );
+}
+
+/** The cover. `texture-cover` exists only on the no-art placeholder (DESIGN.md §2.6). */
 function CoverArt({
   manga,
   slot,
@@ -101,33 +127,18 @@ function CoverArt({
   slot?: React.ReactNode;
   density: Density;
 }) {
-  const url = getMangaCoverUrl(manga);
-  const coverClass = cn(
-    'relative overflow-hidden rounded-control bg-muted',
-    isCoverDensity(density)
-      ? 'aspect-2/3 w-full'
-      : density === 'list'
-        ? 'h-20 w-14 shrink-0'
-        : 'h-16 w-12 shrink-0',
-  );
-  const fallback = url ? (
-    <img
-      src={url}
-      alt=""
-      className="h-full w-full object-cover"
-      loading="lazy"
-      referrerPolicy="no-referrer"
-    />
-  ) : (
-    <div
-      data-cover-placeholder
-      className="texture-cover h-full w-full rounded-control bg-muted"
-      aria-hidden
-    />
-  );
   return (
-    <div className={coverClass} data-flip-id={manga.id} data-manga-cover>
-      {slot ?? fallback}
+    <div
+      className={cn(
+        'overflow-hidden bg-muted',
+        isPoster(density)
+          ? 'absolute inset-0'
+          : cn('relative shrink-0 rounded-control', density === 'list' ? 'h-20 w-14' : 'h-16 w-12'),
+      )}
+      data-flip-id={manga.id}
+      data-manga-cover
+    >
+      {slot ?? <PlainCover manga={manga} />}
     </div>
   );
 }
@@ -135,39 +146,6 @@ function CoverArt({
 /** Whether the offline badge renders for this summary. */
 function hasOfflineBadge(offline: OfflineSummary | undefined): offline is OfflineSummary {
   return offline !== undefined && (offline.state === 'complete' || offline.state === 'partial');
-}
-
-/**
- * Cover badge plates. Never takes a tap. The offline glyph sits bottom-end: top-end is the
- * overflow button's spot (z-30), so a top-end plate would sit under the menu trigger; unread
- * stays top-start, opposite the offline badge.
- */
-function CoverBadges({
-  unreadCount,
-  offline,
-}: {
-  unreadCount?: number;
-  offline: OfflineSummary | undefined;
-}) {
-  const { t } = useLingui();
-  const count = unreadCount ?? 0;
-  const hasUnread = unreadCount !== undefined && unreadCount > 0;
-  const showOffline = hasOfflineBadge(offline);
-  if (!hasUnread && !showOffline) return null;
-  return (
-    <>
-      {hasUnread ? (
-        <div className="pointer-events-none absolute left-2 top-2 z-20">
-          <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
-        </div>
-      ) : null}
-      {showOffline ? (
-        <div className="pointer-events-none absolute right-2 bottom-2 z-20">
-          <OfflineBadge summary={offline} />
-        </div>
-      ) : null}
-    </>
-  );
 }
 
 /** Content rating in the meta row as `caution` (DESIGN.md §7.3): glyph + word, never colour alone. */
@@ -190,7 +168,6 @@ function InLibraryBadge() {
 }
 
 interface MetaRowProps {
-  density: Density;
   sourceLabel?: string;
   statusLabel?: string;
   inLibrary: boolean;
@@ -199,17 +176,8 @@ interface MetaRowProps {
   offline?: OfflineSummary | undefined;
 }
 
-/** Cover cards carry the offline badge over the cover; row densities put it in the meta row. */
-function metaOffline(
-  density: Density,
-  offline: OfflineSummary | undefined,
-): OfflineSummary | undefined {
-  return isCoverDensity(density) ? undefined : offline;
-}
-
-/** Source · status · in-library · unread (row densities) · offline (row densities) · rating. */
+/** A row's meta line: source · status · in-library · unread · offline · rating. */
 function MetaRow({
-  density,
   sourceLabel,
   statusLabel,
   inLibrary,
@@ -241,7 +209,7 @@ function MetaRow({
       </span>,
     );
   if (inLibrary) push(<InLibraryBadge key="in-library" />);
-  if (!isCoverDensity(density) && unreadCount !== undefined && unreadCount > 0) {
+  if (unreadCount !== undefined && unreadCount > 0) {
     const count = unreadCount;
     push(
       <Badge key="unread" as="span" size="meta">
@@ -268,13 +236,29 @@ interface CardTextProps {
   statusLabel?: string;
   inLibrary: boolean;
   unreadCount?: number;
-  rating?: CardRating;
+  rating?: CardRating | undefined;
   progressPercent?: number;
   offline?: OfflineSummary | undefined;
 }
 
-/** Title and meta inside the frame. Rail is title-only; compact clamps to one line. */
-function CardText({
+function CardProgress({ manga, value }: { manga: MangaIdentity; value: number }) {
+  const { t } = useLingui();
+  return (
+    <Progress
+      size="xs"
+      tone="primary"
+      value={Math.min(100, Math.max(0, value))}
+      aria-label={t({
+        id: 'mangaCard.readingProgress',
+        comment: 'Accessible name of the reading progress bar on a title card.',
+        message: `${manga.canonicalTitle} reading progress`,
+      })}
+    />
+  );
+}
+
+/** Title and meta beside a row's cover; compact clamps the title to one line. */
+function RowText({
   manga,
   density,
   sourceLabel,
@@ -285,11 +269,8 @@ function CardText({
   progressPercent,
   offline,
 }: CardTextProps) {
-  const { t } = useLingui();
-  const coverDensity = isCoverDensity(density);
-  const showTags = manga.tags.length > 0 && density !== 'compact' && density !== 'rail';
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1', coverDensity && 'w-full px-1 pb-1')}>
+    <div className="flex min-w-0 flex-col gap-1">
       <span
         data-manga-card-title
         className={cn(
@@ -299,18 +280,15 @@ function CardText({
       >
         {manga.canonicalTitle}
       </span>
-      {density !== 'rail' ? (
-        <MetaRow
-          density={density}
-          {...(sourceLabel === undefined ? {} : { sourceLabel })}
-          {...(statusLabel === undefined ? {} : { statusLabel })}
-          inLibrary={inLibrary}
-          {...(unreadCount === undefined ? {} : { unreadCount })}
-          {...(rating === undefined ? {} : { rating })}
-          offline={metaOffline(density, offline)}
-        />
-      ) : null}
-      {showTags ? (
+      <MetaRow
+        {...(sourceLabel === undefined ? {} : { sourceLabel })}
+        {...(statusLabel === undefined ? {} : { statusLabel })}
+        inLibrary={inLibrary}
+        {...(unreadCount === undefined ? {} : { unreadCount })}
+        {...(rating === undefined ? {} : { rating })}
+        offline={offline}
+      />
+      {manga.tags.length > 0 && density !== 'compact' ? (
         <span className="flex flex-wrap gap-1">
           {manga.tags.slice(0, 3).map((tag) => (
             <Badge key={tag.label} as="span" size="meta" variant="outline">
@@ -319,19 +297,92 @@ function CardText({
           ))}
         </span>
       ) : null}
-      {density !== 'rail' && progressPercent !== undefined ? (
-        <Progress
-          size="xs"
-          tone="primary"
-          value={Math.min(100, Math.max(0, progressPercent))}
-          aria-label={t({
-            id: 'mangaCard.readingProgress',
-            comment: 'Accessible name of the reading progress bar on a title card.',
-            message: `${manga.canonicalTitle} reading progress`,
-          })}
-        />
+      {progressPercent !== undefined ? (
+        <CardProgress manga={manga} value={progressPercent} />
       ) : null}
     </div>
+  );
+}
+
+/** One quiet line under a poster's title: rating (glyph + word), source, status. Never wraps. */
+function PosterMeta({
+  rating,
+  sourceLabel,
+  statusLabel,
+}: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel'>) {
+  if (rating === undefined && sourceLabel === undefined && statusLabel === undefined) return null;
+  const RatingIcon = rating?.explicit === true ? ShieldAlert : EyeOff;
+  return (
+    <span className="flex min-w-0 items-center gap-1.5 type-meta">
+      {rating !== undefined ? (
+        <span className="flex shrink-0 items-center gap-1">
+          <RatingIcon aria-hidden="true" className="size-3" />
+          <span>{rating.label}</span>
+        </span>
+      ) : null}
+      {rating !== undefined && (sourceLabel !== undefined || statusLabel !== undefined) ? (
+        <span aria-hidden="true">·</span>
+      ) : null}
+      {/* One run of text, so a narrow poster cuts its end instead of every part of it. */}
+      <span className="truncate">
+        {sourceLabel}
+        {sourceLabel !== undefined && statusLabel !== undefined ? (
+          <span aria-hidden="true"> · </span>
+        ) : null}
+        {statusLabel !== undefined ? <span data-manga-card-status>{statusLabel}</span> : null}
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Everything a poster says sits inside its cover (DESIGN.md §7.3): unread at the top start,
+ * opposite the heart, and offline, title, meta and progress on the bottom fade. It is absolute,
+ * so no title length or late data can change the card's box.
+ */
+function PosterText({
+  manga,
+  density,
+  sourceLabel,
+  statusLabel,
+  unreadCount,
+  rating,
+  progressPercent,
+  offline,
+}: CardTextProps) {
+  const { t } = useLingui();
+  const count = unreadCount ?? 0;
+  const rail = density === 'rail';
+  return (
+    <>
+      <span aria-hidden="true" className="poster-fade absolute inset-0" />
+      {count > 0 ? (
+        <span className="pointer-events-none absolute top-2 left-2 flex">
+          <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
+        </span>
+      ) : null}
+      <span
+        data-poster-text
+        className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col gap-1 p-2.5 text-stage-foreground"
+      >
+        {hasOfflineBadge(offline) ? (
+          <span className="flex">
+            <OfflineBadge summary={offline} size="meta" />
+          </span>
+        ) : null}
+        <span data-manga-card-title className="line-clamp-2 type-label font-bold wrap-anywhere">
+          {manga.canonicalTitle}
+        </span>
+        <PosterMeta
+          rating={rating}
+          {...(rail || sourceLabel === undefined ? {} : { sourceLabel })}
+          {...(rail || statusLabel === undefined ? {} : { statusLabel })}
+        />
+        {!rail && progressPercent !== undefined ? (
+          <CardProgress manga={manga} value={progressPercent} />
+        ) : null}
+      </span>
+    </>
   );
 }
 
@@ -340,18 +391,40 @@ interface OverflowMenuProps {
   items: readonly ActionMenuEntry[];
   onAction: (action: string) => void;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
+  poster: boolean;
+  tabIndex: number | undefined;
+  peek: ActionMenuPeek;
 }
 
 /**
- * The one overflow button (DESIGN.md §6): always shown on a coarse pointer, revealed on
- * hover/focus-within on a fine one, and reachable from the card by Shift+F10, the menu key
- * or right-click (see the card button's handlers).
+ * The one overflow button (DESIGN.md §6), revealed on hover/focus-within on a fine pointer and
+ * reachable from the card by holding it, Shift+F10, the menu key or right-click. On a coarse
+ * pointer a row shows it; a poster keeps its art clear, so there the button is for screen
+ * readers and keyboards and appears only with keyboard focus.
  */
-function OverflowMenu({ title, items, onAction, triggerRef }: OverflowMenuProps) {
+function OverflowMenu({
+  title,
+  items,
+  onAction,
+  triggerRef,
+  poster,
+  tabIndex,
+  peek,
+}: OverflowMenuProps) {
   const { t } = useLingui();
   return (
-    <div className="pointer-coarse:opacity-100 absolute right-2 top-2 z-30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+    <div
+      data-manga-card-menu
+      className={cn(
+        'absolute z-30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100',
+        poster
+          ? // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
+            'top-11 right-1.75 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal'
+          : 'top-2 right-2 pointer-coarse:opacity-100',
+      )}
+    >
       <ActionMenu
+        peek={peek}
         items={items}
         onAction={onAction}
         label={t({
@@ -368,8 +441,9 @@ function OverflowMenu({ title, items, onAction, triggerRef }: OverflowMenuProps)
           <Button
             ref={triggerRef}
             type="button"
-            variant="ghost"
-            size="icon"
+            variant={poster ? 'poster' : 'ghost'}
+            size={poster ? 'disc' : 'icon'}
+            {...(tabIndex === undefined ? {} : { tabIndex })}
             aria-label={t({
               id: 'mangaCard.moreActions',
               comment: 'Overflow button accessible name; title follows.',
@@ -381,35 +455,6 @@ function OverflowMenu({ title, items, onAction, triggerRef }: OverflowMenuProps)
           </Button>
         }
       />
-    </div>
-  );
-}
-
-/** The cover and its badge plates, relative so plates can pin to cover corners. */
-function CoverSection({
-  manga,
-  density,
-  coverSlot,
-  unreadCount,
-  offline,
-}: {
-  manga: MangaIdentity;
-  density: Density;
-  coverSlot?: React.ReactNode;
-  unreadCount?: number;
-  offline: OfflineSummary | undefined;
-}) {
-  const coverDensity = isCoverDensity(density);
-  return (
-    <div className={cn('relative min-w-0', coverDensity && 'min-h-0')}>
-      <CoverArt
-        manga={manga}
-        {...(coverSlot === undefined ? {} : { slot: coverSlot })}
-        density={density}
-      />
-      {coverDensity ? (
-        <CoverBadges {...(unreadCount === undefined ? {} : { unreadCount })} offline={offline} />
-      ) : null}
     </div>
   );
 }
@@ -427,7 +472,8 @@ interface CardPressAreaProps {
   offline: OfflineSummary | undefined;
   inLibrary: boolean;
   rating?: CardRating;
-  menuTrigger: React.RefObject<HTMLButtonElement | null>;
+  /** Opens the card's actions; omitted when the card has none. */
+  onOpenMenu: (() => void) | undefined;
   onShiftClick?: (() => void) | undefined;
 }
 
@@ -443,8 +489,8 @@ function buttonRovingProps(props: MangaCardProps['pressButtonProps']) {
 }
 
 /**
- * The pressable card face: cover, title and meta take one tap to open. Shift+F10, the menu
- * key and right-click open the sibling overflow menu instead of the title.
+ * The pressable card face: cover, title and meta take one tap to open. Holding it, Shift+F10,
+ * the menu key and right-click open the sibling overflow menu instead of the title.
  */
 function CardPressArea({
   manga,
@@ -459,11 +505,13 @@ function CardPressArea({
   offline,
   inLibrary,
   rating,
-  menuTrigger,
+  onOpenMenu,
   onShiftClick,
 }: CardPressAreaProps) {
-  const coverDensity = isCoverDensity(density);
-  const openMenu = () => menuTrigger.current?.click();
+  const poster = isPoster(density);
+  const longPress = useMemo(() => createLongPress(), []);
+  const openMenu = () => onOpenMenu?.();
+  const Text = poster ? PosterText : RowText;
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
       event.preventDefault();
@@ -474,6 +522,7 @@ function CardPressArea({
   // The cover morph (m7): capture this cover's Flip state on press, before the route
   // commits, so the detail hero can land from here. Capture never blocks the press.
   const handlePress = (event: React.MouseEvent<HTMLButtonElement>) => {
+    if (longPress.swallowsClick(event)) return;
     if (event.shiftKey && onShiftClick !== undefined) {
       event.preventDefault();
       onShiftClick();
@@ -483,30 +532,14 @@ function CardPressArea({
     if (cover !== null) captureCoverFlip(cover);
     onClick?.();
   };
-  return (
-    <button
-      type="button"
-      onClick={handlePress}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        openMenu();
-      }}
-      {...buttonRovingProps(pressButtonProps)}
-      onKeyDown={handleKeyDown}
-      className={cn(
-        'flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card',
-        coverDensity && 'min-h-0',
-        (density === 'list' || density === 'compact') && 'flex-row items-center gap-3',
-      )}
-    >
-      <CoverSection
+  const content = (
+    <>
+      <CoverArt
         manga={manga}
+        {...(coverSlot === undefined ? {} : { slot: coverSlot })}
         density={density}
-        {...(coverSlot === undefined ? {} : { coverSlot })}
-        {...(unreadCount === undefined ? {} : { unreadCount })}
-        offline={offline}
       />
-      <CardText
+      <Text
         manga={manga}
         density={density}
         {...(sourceLabel === undefined ? {} : { sourceLabel })}
@@ -517,6 +550,35 @@ function CardPressArea({
         {...(progressPercent === undefined ? {} : { progressPercent })}
         offline={offline}
       />
+    </>
+  );
+  return (
+    <button
+      type="button"
+      onClick={handlePress}
+      onPointerDown={(event) => {
+        if (onOpenMenu === undefined) return;
+        const card = event.currentTarget.closest('[data-manga-card]');
+        longPress.onPointerDown(event, () => {
+          posterLift(card, { reducedMotion: getReducedMotionPreference() });
+          openMenu();
+        });
+      }}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerEnd}
+      onPointerCancel={longPress.onPointerEnd}
+      onPointerLeave={longPress.onPointerEnd}
+      onContextMenu={(event) => longPress.onContextMenu(event, openMenu)}
+      {...buttonRovingProps(pressButtonProps)}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        'touch-hold cursor-pointer text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        poster
+          ? 'press-poster poster-disc relative block size-full rounded-box focus-visible:ring-offset-background'
+          : 'flex min-w-0 flex-1 flex-row items-center gap-3 rounded-control focus-visible:ring-offset-card',
+      )}
+    >
+      {poster ? <span className="poster-clip absolute inset-0">{content}</span> : content}
     </button>
   );
 }
@@ -558,6 +620,7 @@ function LocalizedMangaCard({
   pressButtonProps,
   variant = 'grid',
   coverSlot,
+  peekArt,
   unreadCount,
   sourceLabel,
   statusLabel,
@@ -570,40 +633,81 @@ function LocalizedMangaCard({
   libraryItem = false,
   onShiftClick,
 }: MangaCardProps) {
-  const { t, i18n } = useLingui();
+  const { i18n } = useLingui();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rating = ratingFor(manga, i18n);
-  const defaultActions: readonly ActionMenuEntry[] = [
-    { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
-    { value: 'quick-look', label: t({ id: 'quickLook.title', message: 'Quick look' }) },
-    { type: 'separator' },
-    {
-      value: 'add-to-library',
-      label: t({ id: 'discover.addToLibrary', message: 'Add to library' }),
-    },
-    { value: 'open-source', label: t({ id: 'mangaCard.openSource', message: 'Open source' }) },
-  ];
-  const libraryActions: readonly ActionMenuEntry[] = [
-    { value: 'open', label: t({ id: 'mangaCard.openTitle', message: 'Open title' }) },
-    { value: 'quick-look', label: t({ id: 'quickLook.title', message: 'Quick look' }) },
-    { type: 'separator' },
-    {
-      value: 'remove-from-library',
-      label: t({ id: 'mangaCard.removeFromLibrary', message: 'Remove from library' }),
-      destructive: true,
-    },
-    { value: 'open-source', label: t({ id: 'mangaCard.openSource', message: 'Open source' }) },
-  ];
+  const poster = isPoster(variant);
+  const saved = inLibrary || libraryItem;
+  const synopsis = manga.description?.trim();
+  const peekMeta = [sourceLabel, statusLabel].filter((part) => part !== undefined).join(' · ');
   const openAction = (action: string) => {
-    if (action === 'open') onClick?.();
+    if (action === CARD_ACTION.open) onClick?.();
     // A caller-supplied handler owns Quick look (it knows the library entry id);
     // standalone cards still open the store target themselves.
-    if (action === 'quick-look' && onAction === undefined) {
+    if (action === CARD_ACTION.quickLook && onAction === undefined) {
       useQuickLookStore.getState().open({ mangaId: manga.id, manga });
     }
     onAction?.(action);
   };
 
+  const pressArea = (
+    <CardPressArea
+      manga={manga}
+      density={variant}
+      {...optionalPressAreaProps({
+        onClick,
+        pressButtonProps,
+        coverSlot,
+        unreadCount,
+        sourceLabel,
+        statusLabel,
+        progressPercent,
+        rating,
+      })}
+      offline={offline}
+      inLibrary={inLibrary}
+      onOpenMenu={showOverflow ? () => menuTrigger.current?.click() : undefined}
+      onShiftClick={onShiftClick}
+    />
+  );
+  const overflow = showOverflow ? (
+    <OverflowMenu
+      title={manga.canonicalTitle}
+      items={menuItems ?? buildCardMenuItems(i18n, { inLibrary: saved })}
+      onAction={openAction}
+      triggerRef={menuTrigger}
+      poster={poster}
+      tabIndex={pressButtonProps?.tabIndex}
+      peek={{
+        art: peekArt ?? <PlainCover manga={manga} />,
+        title: manga.canonicalTitle,
+        ...(peekMeta === '' ? {} : { meta: peekMeta }),
+        ...(synopsis === undefined || synopsis === '' ? {} : { synopsis }),
+      }}
+    />
+  ) : null;
+
+  if (poster) {
+    return (
+      <div
+        data-manga-card
+        data-density={variant}
+        className="group relative aspect-2/3 w-full rounded-box shadow-sm transition-shadow hover:shadow-md focus-within:shadow-md"
+      >
+        {pressArea}
+        {onAction !== undefined ? (
+          <LibraryHeart
+            mangaId={manga.id}
+            title={manga.canonicalTitle}
+            saved={saved}
+            tabIndex={pressButtonProps?.tabIndex}
+            onToggle={(next) => onAction(next ? CARD_ACTION.addToLibrary : CARD_ACTION.unheart)}
+          />
+        ) : null}
+        {overflow}
+      </div>
+    );
+  }
   return (
     <div
       data-manga-card
@@ -612,66 +716,26 @@ function LocalizedMangaCard({
     >
       <div
         className={cn(
-          'group relative flex w-full flex-col overflow-hidden rounded-box p-1.5',
-          variant === 'rail' && 'w-36',
-          (variant === 'list' || variant === 'compact') && 'flex-row items-center gap-3',
-          variant === 'list' && 'min-h-32',
-          variant === 'compact' && 'min-h-24',
+          'group relative flex w-full flex-row items-center gap-3 overflow-hidden rounded-box p-1.5',
+          variant === 'list' ? 'min-h-32' : 'min-h-24',
         )}
       >
-        <CardPressArea
-          manga={manga}
-          density={variant}
-          {...optionalPressAreaProps({
-            onClick,
-            pressButtonProps,
-            coverSlot,
-            unreadCount,
-            sourceLabel,
-            statusLabel,
-            progressPercent,
-            rating,
-          })}
-          offline={offline}
-          inLibrary={inLibrary}
-          menuTrigger={menuTrigger}
-          onShiftClick={onShiftClick}
-        />
-        {showOverflow ? (
-          <OverflowMenu
-            title={manga.canonicalTitle}
-            items={menuItems ?? (libraryItem ? libraryActions : defaultActions)}
-            onAction={openAction}
-            triggerRef={menuTrigger}
-          />
-        ) : null}
+        {pressArea}
+        {overflow}
       </div>
     </div>
   );
 }
 
 /**
- * A grid card in its loading state: the real card frame (edge, padding, 3:4 cover) and the same
- * two text lines (a `type-label` title, a `type-meta` source line) so its box matches a loaded
- * card's. Decorative: the section announces loading once, so every placeholder is aria-hidden.
- * The pulse is opacity only (1.6s) and static under reduced motion.
+ * A poster card in its loading state: the same 2:3 box, so nothing moves when the card lands.
+ * Decorative: the section announces loading once, so every placeholder is aria-hidden. The pulse
+ * is opacity only (1.6s) and static under reduced motion.
  */
 export function MangaCardSkeleton() {
   return (
-    <div
-      aria-hidden="true"
-      data-manga-card-skeleton
-      className="rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm"
-    >
-      <div className="flex w-full flex-col overflow-hidden rounded-box p-1.5">
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <Skeleton className="aspect-2/3 w-full" />
-          <div className="flex w-full min-w-0 flex-col gap-1 px-1 pb-1">
-            <Skeleton className="type-label block w-4/5">&#8203;</Skeleton>
-            <Skeleton className="type-meta block w-1/2">&#8203;</Skeleton>
-          </div>
-        </div>
-      </div>
+    <div aria-hidden="true" data-manga-card-skeleton className="aspect-2/3 w-full">
+      <Skeleton className="size-full rounded-box" />
     </div>
   );
 }

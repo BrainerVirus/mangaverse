@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
+import { ResultCard } from '@/features/search/components/ResultCard.js';
 import { EmptyNote, LoadingState, RELATED_GRID_CLASSES } from '@app/design-system';
 import { ErrorState } from '@/components/LocalizedStates';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -48,6 +48,8 @@ export interface MangaRelatedTitlesProps {
   readonly error?: string;
   onRetry?: () => void;
   onOpenManga: (mangaId: MangaId) => void;
+  /** Runs a card's heart and menu actions; omitted shows covers that only open. */
+  onCardAction?: ((manga: MangaIdentity, action: string) => void) | undefined;
 }
 
 export function MangaRelatedTitles(props: MangaRelatedTitlesProps) {
@@ -65,6 +67,7 @@ function LocalizedMangaRelatedTitles({
   error,
   onRetry,
   onOpenManga,
+  onCardAction,
 }: MangaRelatedTitlesProps) {
   const { i18n: active } = useLingui();
   const copy = RELATED_COPY[kind];
@@ -89,12 +92,14 @@ function LocalizedMangaRelatedTitles({
         <div className="@container w-full">
           <div className={RELATED_GRID_CLASSES}>
             {items.map((manga) => (
-              <CachedMangaCard
+              <ResultCard
                 key={manga.id}
                 manga={manga}
-                variant="rail"
-                showOverflow={false}
-                onClick={() => onOpenManga(manga.id)}
+                density="rail"
+                onOpen={() => onOpenManga(manga.id)}
+                {...(onCardAction === undefined
+                  ? {}
+                  : { onAction: (action: string) => onCardAction(manga, action) })}
               />
             ))}
           </div>

@@ -44,10 +44,10 @@ import {
   EyeOff,
   Heart,
   Image,
-  Library,
   MoreHorizontal,
   Play,
   Settings,
+  Star,
   ShieldAlert,
   SlidersHorizontal,
   Trash2,
@@ -156,6 +156,8 @@ export interface MangaDetailPageProps {
   recommendations?: MangaDetailRelatedState;
   relatedTitles?: MangaDetailRelatedState;
   onOpenRelatedManga?: (mangaId: MangaId) => void;
+  /** Runs a related card's heart and menu actions. */
+  onRelatedCardAction?: ((manga: MangaIdentity, action: string) => void) | undefined;
   /** Local duplicate review; omitted when the caller does not run detection. */
   duplicates?: DuplicateCandidatesState;
   isMergePending?: boolean;
@@ -524,7 +526,7 @@ function MangaTitleBlock({
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
         {inLibrary ? (
-          <Badge variant="default" icon={<Check aria-hidden="true" />}>
+          <Badge variant="default" icon={<Heart aria-hidden="true" className="fill-current" />}>
             {t({ id: 'discover.inLibrary', message: 'In library' })}
           </Badge>
         ) : null}
@@ -926,19 +928,31 @@ function MangaRelatedSections({
   recommendations,
   relatedTitles,
   onOpenRelatedManga,
+  onRelatedCardAction,
 }: {
   readonly recommendations: MangaDetailRelatedState | undefined;
   readonly relatedTitles: MangaDetailRelatedState | undefined;
   onOpenRelatedManga: ((mangaId: MangaId) => void) | undefined;
+  onRelatedCardAction: ((manga: MangaIdentity, action: string) => void) | undefined;
 }) {
   const openManga = onOpenRelatedManga ?? (() => {});
   return (
     <>
       {recommendations === undefined ? null : (
-        <MangaRelatedTitles kind="recommendations" {...recommendations} onOpenManga={openManga} />
+        <MangaRelatedTitles
+          kind="recommendations"
+          {...recommendations}
+          onOpenManga={openManga}
+          onCardAction={onRelatedCardAction}
+        />
       )}
       {relatedTitles === undefined ? null : (
-        <MangaRelatedTitles kind="related" {...relatedTitles} onOpenManga={openManga} />
+        <MangaRelatedTitles
+          kind="related"
+          {...relatedTitles}
+          onOpenManga={openManga}
+          onCardAction={onRelatedCardAction}
+        />
       )}
     </>
   );
@@ -1067,6 +1081,7 @@ function DetailTabs({
             recommendations={props.recommendations}
             relatedTitles={props.relatedTitles}
             onOpenRelatedManga={props.onOpenRelatedManga}
+            onRelatedCardAction={props.onRelatedCardAction}
           />
         </div>
       </TabsContent>
@@ -1322,7 +1337,7 @@ function buildDetailMenuItems(
       label: entry.favorite
         ? i18n._(msg({ id: 'detail.removeFavorite', message: 'Remove favorite' }))
         : i18n._(msg({ id: 'library.favorite', message: 'Favorite' })),
-      icon: <Heart className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />,
+      icon: <Star className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />,
       disabled: isLibraryPending,
     });
   }
@@ -1469,7 +1484,7 @@ function LibraryToggleAction({
         disabled={disabled}
         onClick={onAddToLibrary}
       >
-        <Library aria-hidden className="size-4" />
+        <Heart aria-hidden className="size-4" />
         {t({ id: 'discover.addToLibrary', message: 'Add to library' })}
       </Button>
     );
@@ -1485,7 +1500,7 @@ function LibraryToggleAction({
       aria-pressed={entry.favorite}
       onClick={onToggleFavorite}
     >
-      <Heart aria-hidden className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />
+      <Star aria-hidden className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />
       {entry.favorite
         ? t({ id: 'detail.favorited', message: 'Favorited' })
         : t({ id: 'library.favorite', message: 'Favorite' })}

@@ -221,24 +221,36 @@ test('Given a library card, When status and favorite are changed from its overfl
   const card = page.locator('[data-library-card]').filter({ hasText: TITLE }).first();
   await expect(card).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await expect(page.getByRole('menuitem', { name: 'Status: Planned (current)' })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Status: Reading' }).click();
   await expect(page.getByText('Status set to Reading').first()).toBeVisible({ timeout: 10_000 });
   await expect(card.locator('[data-manga-card-status]')).toHaveText('Reading');
   await expect(page.getByRole('menu')).toHaveCount(0);
 
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await page.getByRole('menuitem', { name: 'Categories' }).click();
   const categoriesDialog = page.getByRole('dialog', { name: 'Categories' });
   await expect(categoriesDialog).toBeVisible();
   await categoriesDialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(categoriesDialog).toHaveCount(0);
 
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await page.getByRole('menuitem', { name: 'Favorite' }).click();
   await expect(page.getByText('Added to favorites').first()).toBeVisible({ timeout: 10_000 });
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await expect(page.getByRole('menuitem', { name: 'Remove favorite' })).toBeVisible();
   await page.keyboard.press('Escape');
   await waitForPingQuiet(page);
@@ -249,7 +261,10 @@ test('Given a library card, When status and favorite are changed from its overfl
   await expect(reloadedCard.locator('[data-manga-card-status]')).toHaveText('Reading', {
     timeout: 20_000,
   });
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await expect(page.getByRole('menuitem', { name: 'Remove favorite' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Status: Reading (current)' })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -428,7 +443,10 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
   await addToLibrary(page);
 
   // Set the title to Reading so the default shelf rule matches it.
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await page.getByRole('menuitem', { name: 'Status: Reading' }).click();
   await expect(page.getByText('Status set to Reading').first()).toBeVisible({ timeout: 10_000 });
   await waitForPingQuiet(page);
@@ -466,7 +484,10 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
   await expect(chip).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
 
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await page.getByRole('menuitem', { name: 'Status: Completed' }).click();
   await expect(page.getByText('Status set to Completed').first()).toBeVisible({
     timeout: 10_000,
@@ -497,7 +518,10 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
 
   await page.getByRole('button', { name: 'Clear shelf' }).first().click();
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
-  await page.getByRole('button', { name: `More actions for ${TITLE}` }).click();
+  await page
+    .locator('[data-library-card]')
+    .getByRole('button', { name: `More actions for ${TITLE}` })
+    .click();
   await page.getByRole('menuitem', { name: 'Favorite' }).click();
   await expect(page.getByText('Added to favorites').first()).toBeVisible({ timeout: 10_000 });
   await waitForPingQuiet(page);
