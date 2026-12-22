@@ -2,7 +2,8 @@
  * Source catalogue document, format 1 (docs/source-catalog.md).
  *
  * Objects defined here drop unknown fields instead of refusing them, so an
- * added optional field does not break older apps. They only ever run on a
+ * added optional field does not break older apps. A field that restricts
+ * something needs a new format version instead. These schemas only ever run on a
  * document whose signature was already checked over every field, known or not.
  * The nested publisher keys and descriptors keep their strict schemas.
  */
@@ -86,11 +87,16 @@ const sourceFields = z.object({
     }),
 });
 
-export const catalogSourceSchema = z.discriminatedUnion('status', [
-  sourceFields.extend({ status: z.literal('available') }),
-  sourceFields.extend({ status: z.literal('paused'), pausedReason: localizedText(300) }),
-  sourceFields.extend({ status: z.literal('draft') }),
-]);
+export const catalogSourceSchema = z
+  .discriminatedUnion('status', [
+    sourceFields.extend({ status: z.literal('available') }),
+    sourceFields.extend({ status: z.literal('paused'), pausedReason: localizedText(300) }),
+    sourceFields.extend({ status: z.literal('draft') }),
+  ])
+  .refine((source) => source.webReleases.length === 0 || source.platforms.includes('web'), {
+    path: ['webReleases'],
+    error: 'must be empty for a desktop-only source',
+  });
 
 const channelSchema = z.enum(['stable', 'nightly']);
 
@@ -99,6 +105,13 @@ export const signedCatalogHeadSchema = z.object({
   formatVersion: z.number().int().min(1),
   keyId: identifierSchema,
   signature: signatureSchema,
+});
+
+/** The last accepted catalogue, as read back from storage. */
+export const sourceCatalogFloorSchema = z.object({
+  revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+  digest: z.string().regex(/^[\w-]{43}$/, { error: 'must be a base64url SHA-256 digest' }),
+  keyId: identifierSchema,
 });
 
 export const catalogEnvelopeSchema = z.object({

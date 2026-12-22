@@ -15,6 +15,8 @@ import {
   sealSourceCatalog,
   sourceCatalogSigningText,
   verifySourceCatalog,
+  type SourceCatalogFloor,
+  type SourceCatalogKeys,
   type SourceCatalogPublicKey,
   type SourceCatalogVerificationOptions,
 } from './index.js';
@@ -28,18 +30,29 @@ let active: SignedTestKey;
 let backup: SignedTestKey;
 let family: SignedTestKey;
 let descriptor: SignedRecipeDescriptor;
-let keys: SourceCatalogPublicKey[];
+let nightly: SignedTestKey;
+let nightlyBackup: SignedTestKey;
+let keys: SourceCatalogKeys;
 
 beforeAll(async () => {
   active = await createSignedTestKey('catalog-active');
   backup = await createSignedTestKey('catalog-backup');
+  nightly = await createSignedTestKey('nightly-active');
+  nightlyBackup = await createSignedTestKey('nightly-backup');
   family = await createSignedTestKey('family-key', 'family-publisher');
   descriptor = await describeSource('edge-recipe');
-  keys = [
-    { keyId: active.keyId, role: 'active', publicKey: active.keyRecord.publicKey },
-    { keyId: backup.keyId, role: 'backup', publicKey: backup.keyRecord.publicKey },
-  ];
+  keys = {
+    stable: [publicKey(active, 'active'), publicKey(backup, 'backup')],
+    nightly: [publicKey(nightly, 'active'), publicKey(nightlyBackup, 'backup')],
+  };
 });
+
+function publicKey(
+  key: SignedTestKey,
+  role: SourceCatalogPublicKey['role'],
+): SourceCatalogPublicKey {
+  return { keyId: key.keyId, role, publicKey: key.keyRecord.publicKey };
+}
 
 function describeSource(id: string, overrides: Json = {}, key = family) {
   const recipe = validateRecipeDocument(recipeEdgeDocument({ id }));
@@ -105,9 +118,10 @@ async function refusal(envelope: string, options?: Partial<SourceCatalogVerifica
 
 /** Seals a catalogue with these entries and returns why each hidden one was refused. */
 async function hidden(entries: readonly unknown[], envelope: Json = {}) {
-  const value = await accept(await seal(catalog({ ...envelope, sources: entries })), {
-    channel: envelope['channel'] === 'nightly' ? 'nightly' : 'stable',
-  });
+  const channel = envelope['channel'] === 'nightly' ? 'nightly' : 'stable';
+  const key = channel === 'nightly' ? nightly : active;
+  const document = catalog({ ...envelope, keyId: key.keyId, sources: entries });
+  const value = await accept(await seal(document, key), { channel });
   expect(value.sources.length + value.rejected.length).toBe(entries.length);
   return value.rejected.map((item) =>
     item.code.replace(/^extensions\.(source_catalog|catalog)\./, ''),
@@ -115,9 +129,10 @@ async function hidden(entries: readonly unknown[], envelope: Json = {}) {
 }
 
 describe('golden catalogue', () => {
-  const goldenKeys: SourceCatalogPublicKey[] = [
-    { keyId: 'golden-catalog-key', role: 'active', publicKey: golden.catalogPublicKey },
-  ];
+  const goldenKeys: SourceCatalogKeys = {
+    stable: [{ keyId: 'golden-catalog-key', role: 'active', publicKey: golden.catalogPublicKey }],
+    nightly: [],
+  };
 
   it('accepts a catalogue signed by an independent implementation', async () => {
     const value = await accept(JSON.stringify(golden.envelope), { keys: goldenKeys });
@@ -126,7 +141,7 @@ describe('golden catalogue', () => {
       revision: 42,
       keyId: 'golden-catalog-key',
       rejected: [],
-      floor: { revision: 42, digest: golden.signingTextDigest },
+      floor: { revision: 42, digest: golden.signingTextDigest, keyId: 'golden-catalog-key' },
     });
     expect(value.sources).toMatchObject([
       { id: 'kumo-scans', status: 'available', publisherKey: { keyId: 'golden-family-key' } },
@@ -202,12 +217,15 @@ describe('authenticity', () => {
     });
   });
 
-  it('ships at most one active and one backup key, each a distinct 32-byte key', () => {
-    const roles = SOURCE_CATALOG_PUBLIC_KEYS.map((key) => key.role);
-    const values = SOURCE_CATALOG_PUBLIC_KEYS.flatMap((key) => [key.keyId, key.publicKey]);
-    expect(new Set(roles).size).toBe(roles.length);
+  it('ships at most one active and one backup key per channel, all of them distinct', () => {
+    const { stable, nightly: nightlyKeys } = SOURCE_CATALOG_PUBLIC_KEYS;
+    for (const list of [stable, nightlyKeys]) {
+      expect(new Set(list.map((key) => key.role)).size).toBe(list.length);
+    }
+    const shipped = [...stable, ...nightlyKeys];
+    const values = shipped.flatMap((key) => [key.keyId, key.publicKey]);
     expect(new Set(values).size).toBe(values.length);
-    for (const key of SOURCE_CATALOG_PUBLIC_KEYS) {
+    for (const key of shipped) {
       expect(Buffer.from(key.publicKey, 'base64url')).toHaveLength(32);
     }
   });
@@ -229,12 +247,32 @@ describe('envelope limits', () => {
     expect(codes).toEqual(inputs.map(() => 'invalid'));
   });
 
-  it('refuses another channel in both directions', async () => {
-    const stable = await seal(catalog());
-    const nightly = await seal(catalog({ channel: 'nightly' }));
-    expect(await refusal(stable, { channel: 'nightly' })).toBe('wrong_channel');
-    expect(await refusal(nightly)).toBe('wrong_channel');
-    expect(await refusal(nightly, { channel: 'nightly' })).toBe('accepted');
+  it("refuses the other channel's keys, whatever channel the catalogue names", async () => {
+    const signedBy = (key: SignedTestKey, channel: string) =>
+      seal(catalog({ keyId: key.keyId, channel }), key);
+    for (const key of [nightly, nightlyBackup]) {
+      expect(await refusal(await signedBy(key, 'nightly'), { channel: 'nightly' })).toBe(
+        'accepted',
+      );
+      expect(await refusal(await signedBy(key, 'stable'))).toBe('key_unknown');
+      expect(await refusal(await signedBy(key, 'nightly'))).toBe('key_unknown');
+    }
+    for (const key of [active, backup]) {
+      expect(await refusal(await signedBy(key, 'stable'))).toBe('accepted');
+      expect(await refusal(await signedBy(key, 'nightly'), { channel: 'nightly' })).toBe(
+        'key_unknown',
+      );
+    }
+    // Using the other channel's key id does not help either.
+    const impostor = await seal(catalog({ keyId: active.keyId }), nightly);
+    expect(await refusal(impostor)).toBe('signature_invalid');
+  });
+
+  it('refuses a catalogue that names another channel than its key', async () => {
+    const stable = await seal(catalog({ channel: 'nightly' }));
+    expect(await refusal(stable)).toBe('wrong_channel');
+    const other = await seal(catalog({ keyId: nightly.keyId }), nightly);
+    expect(await refusal(other, { channel: 'nightly' })).toBe('wrong_channel');
   });
 
   it('asks for a newer app only when a newer format is authentic', async () => {
@@ -290,9 +328,84 @@ describe('revision floor', () => {
     );
   });
 
-  it('refuses when the stored floor is damaged', async () => {
-    const floor = { revision: Number.NaN, digest: '' };
-    expect(await refusal(await seal(catalog()), { floor })).toBe('revision_rollback');
+  it('works the same after the floor was saved as JSON', async () => {
+    const { floor } = await accept(await seal(catalog()));
+    const stored = JSON.stringify(floor);
+    const saved = JSON.parse(stored) as SourceCatalogFloor;
+    expect(saved).toEqual(floor);
+    expect(await refusal(await seal(catalog()), { floor: saved })).toBe('accepted');
+    expect(await refusal(await seal(catalog({ revision: 9 })), { floor: saved })).toBe(
+      'revision_rollback',
+    );
+  });
+
+  it('refuses a damaged floor instead of treating it as absent', async () => {
+    const envelope = await seal(catalog());
+    const { floor } = await accept(envelope);
+    const storedNaN = JSON.stringify({ ...floor, revision: Number.NaN });
+    const damaged: unknown[] = [
+      undefined,
+      {},
+      ...[null, '5', undefined, 0, -1, 1.5, 2 ** 53].map((revision) => ({ ...floor, revision })),
+      ...[null, undefined, '', 5].map((digest) => ({ ...floor, digest })),
+      ...[null, undefined, ''].map((keyId) => ({ ...floor, keyId })),
+      // NaN becomes null in JSON.
+      JSON.parse(storedNaN),
+    ];
+    const codes = await Promise.all(
+      damaged.map((item) => refusal(envelope, { floor: item as SourceCatalogFloor })),
+    );
+    expect(codes).toEqual(damaged.map(() => 'floor_invalid'));
+  });
+});
+
+describe('recovery with the backup key', () => {
+  const recovery = (overrides: Json = {}) =>
+    seal(catalog({ keyId: backup.keyId, revision: 11, ...overrides }), backup);
+  const poison = () => seal(catalog({ revision: Number.MAX_SAFE_INTEGER, sources: [] }));
+
+  it('replaces a poisoned revision and then refuses the leaked key', async () => {
+    const poisoned = await accept(await poison());
+    const recovered = await accept(await recovery(), { floor: poisoned.floor });
+    expect(recovered.floor).toMatchObject({ revision: 11, keyId: backup.keyId });
+    expect(recovered.sources).toHaveLength(1);
+
+    const { floor } = recovered;
+    expect(await refusal(await poison(), { floor })).toBe('key_retired');
+    expect(await refusal(await seal(catalog({ revision: 12 })), { floor })).toBe('key_retired');
+  });
+
+  it('does not let a backup catalogue be rolled back or replaced', async () => {
+    const { floor } = await accept(await recovery());
+    expect(await refusal(await recovery({ revision: 10 }), { floor })).toBe('revision_rollback');
+    expect(await refusal(await recovery({ sources: [] }), { floor })).toBe('revision_conflict');
+    expect(await refusal(await recovery(), { floor })).toBe('accepted');
+    expect(await refusal(await recovery({ revision: 12 }), { floor })).toBe('accepted');
+  });
+
+  it('needs a real backup signature to override', async () => {
+    const { floor } = await accept(await poison());
+    const forged = await seal(catalog({ keyId: backup.keyId, revision: 11 }));
+    expect(await refusal(forged, { floor })).toBe('signature_invalid');
+  });
+
+  it('continues in an app version that makes the backup the active key', async () => {
+    const promoted: SourceCatalogKeys = {
+      ...keys,
+      stable: [publicKey(backup, 'active'), publicKey(family, 'backup')],
+    };
+    const { floor: recovered } = await accept(await recovery());
+    const { floor: poisoned } = await accept(await poison());
+    const next = await recovery({ revision: 12 });
+    expect(await refusal(next, { keys: promoted, floor: recovered })).toBe('accepted');
+    expect(
+      await refusal(await recovery({ revision: 10 }), { keys: promoted, floor: recovered }),
+    ).toBe('revision_rollback');
+    // Updated while poisoned, without ever seeing the recovery.
+    expect(await refusal(next, { keys: promoted, floor: poisoned })).toBe('accepted');
+    // The new backup can recover from a leak of the promoted key too.
+    const second = await seal(catalog({ keyId: family.keyId, revision: 1 }), family);
+    expect(await refusal(second, { keys: promoted, floor: recovered })).toBe('accepted');
   });
 });
 
@@ -347,11 +460,20 @@ describe('source entries', () => {
     ['direction override', { description: text('abc\u202Edef') }],
     ['colour that is not hex', { palette: { sky: 'url(https://evil.example)' } }],
     ['web without desktop', { platforms: ['web'] }],
+    [
+      'web releases on a desktop-only source',
+      {
+        webReleases: [
+          { recipeDigest: OTHER_DIGEST, gatewayVersion: '1.0.0', gatewayDigest: OTHER_DIGEST },
+        ],
+      },
+    ],
     ['insecure bundle address', { bundleUrl: 'http://family.example/a.json' }],
     ['script bundle address', { bundleUrl: 'javascript:alert(1)' }],
     [
       'repeated web release',
       {
+        platforms: ['desktop', 'web'],
         webReleases: Array.from({ length: 2 }, () => ({
           recipeDigest: OTHER_DIGEST,
           gatewayVersion: '1.0.0',
@@ -402,6 +524,7 @@ describe('source entries', () => {
     });
     const paused = source({
       status: 'paused',
+      platforms: ['desktop', 'web'],
       pausedReason: text('Site is moving'),
       webReleases: [release(descriptor.digest), release(OTHER_DIGEST)],
     });

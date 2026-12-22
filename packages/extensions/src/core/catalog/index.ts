@@ -1,5 +1,5 @@
 export { SOURCE_CATALOG_PUBLIC_KEYS } from './public-keys.js';
-export type { SourceCatalogPublicKey } from './public-keys.js';
+export type { SourceCatalogKeys, SourceCatalogPublicKey } from './public-keys.js';
 export {
   SOURCE_CATALOG_FORMAT_VERSION,
   SOURCE_CATALOG_ID,

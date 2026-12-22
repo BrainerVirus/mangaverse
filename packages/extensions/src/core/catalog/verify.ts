@@ -18,13 +18,18 @@ import {
   type CatalogTrustRoot,
   type PublisherKeyRecord,
 } from '../registry-signatures.js';
-import { SOURCE_CATALOG_PUBLIC_KEYS, type SourceCatalogPublicKey } from './public-keys.js';
+import {
+  SOURCE_CATALOG_PUBLIC_KEYS,
+  type SourceCatalogKeys,
+  type SourceCatalogPublicKey,
+} from './public-keys.js';
 import {
   catalogEnvelopeSchema,
   catalogSourceSchema,
   signedCatalogHeadSchema,
   SOURCE_CATALOG_FORMAT_VERSION,
   SOURCE_CATALOG_MAX_BYTES,
+  sourceCatalogFloorSchema,
   type CatalogSource,
   type SourceCatalogChannel,
 } from './schema.js';
@@ -35,6 +40,8 @@ export interface SourceCatalogFloor {
   readonly revision: number;
   /** base64url SHA-256 of the signing text. */
   readonly digest: string;
+  /** The catalogue key that signed it; its role decides who may replace it. */
+  readonly keyId: string;
 }
 
 export interface SourceCatalogVerificationOptions {
@@ -42,8 +49,8 @@ export interface SourceCatalogVerificationOptions {
   readonly channel: SourceCatalogChannel;
   /** Required, so a caller cannot forget it. `null` only when none was ever accepted. */
   readonly floor: SourceCatalogFloor | null;
-  /** Defaults to the shipped catalogue keys. */
-  readonly keys?: readonly SourceCatalogPublicKey[];
+  /** Defaults to the shipped catalogue keys. Only the list for `channel` is used. */
+  readonly keys?: SourceCatalogKeys;
   readonly nowMs?: number;
   /** Injection seam for tests; defaults to globalThis.crypto.subtle. */
   readonly subtle?: SubtleCrypto | null;
@@ -109,9 +116,10 @@ export async function verifySourceCatalog(
       ? refuse('too_large', 'The catalogue is larger than the supported size.')
       : refuse('invalid', 'The catalogue is not valid JSON.');
   }
-  const authentic = await authenticate(parsed.value, options);
+  const keys = (options.keys ?? SOURCE_CATALOG_PUBLIC_KEYS)[options.channel];
+  const authentic = await authenticate(parsed.value, keys, options.subtle);
   if (!authentic.ok) return authentic;
-  const { document, formatVersion, keyId, digest } = authentic.value;
+  const { document, formatVersion, key, digest } = authentic.value;
 
   if (formatVersion !== SOURCE_CATALOG_FORMAT_VERSION) {
     return refuse('format_unsupported', 'This catalogue needs a newer version of the app.', {
@@ -134,18 +142,8 @@ export async function verifySourceCatalog(
   if (envelope.expiresAt !== undefined && nowMs >= Date.parse(envelope.expiresAt)) {
     return refuse('expired', 'The catalogue has expired.');
   }
-  if (options.floor !== null) {
-    const { revision, digest: acceptedDigest } = options.floor;
-    // Negated so a damaged floor (NaN) refuses instead of letting anything through.
-    if (!(envelope.revision >= revision)) {
-      return refuse('revision_rollback', 'A newer catalogue was already accepted.', {
-        incomingRevision: envelope.revision,
-      });
-    }
-    if (envelope.revision === revision && digest !== acceptedDigest) {
-      return refuse('revision_conflict', 'Another catalogue already uses this revision.');
-    }
-  }
+  const allowed = checkFloor(options.floor, { revision: envelope.revision, digest, key }, keys);
+  if (!allowed.ok) return allowed;
   const conflict = findKeyConflict(envelope.publisherKeys);
   if (conflict !== undefined) {
     return refuse('key_conflict', 'The catalogue reuses a publisher key id.', { keyId: conflict });
@@ -169,34 +167,35 @@ export async function verifySourceCatalog(
     revision: envelope.revision,
     issuedAt: envelope.issuedAt,
     ...(envelope.expiresAt !== undefined ? { expiresAt: envelope.expiresAt } : {}),
-    keyId,
+    keyId: key.keyId,
     trustRoot,
     sources,
     rejected,
-    floor: { revision: envelope.revision, digest },
+    floor: { revision: envelope.revision, digest, keyId: key.keyId },
   });
 }
 
 interface AuthenticDocument {
   readonly document: Readonly<Record<string, unknown>>;
   readonly formatVersion: number;
-  readonly keyId: string;
+  readonly key: SourceCatalogPublicKey;
   readonly digest: string;
 }
 
 /** Checks the signature over the whole document, unknown fields included. */
 async function authenticate(
   document: unknown,
-  options: SourceCatalogVerificationOptions,
+  keys: readonly SourceCatalogPublicKey[],
+  injectedSubtle: SubtleCrypto | null | undefined,
 ): Promise<AppResult<AuthenticDocument>> {
   const head = signedCatalogHeadSchema.safeParse(document);
   if (!isPlainObject(document) || !head.success) {
     return refuse('invalid', 'The catalogue has no readable format, key id or signature.');
   }
   const { formatVersion, keyId, signature } = head.data;
-  const key = (options.keys ?? SOURCE_CATALOG_PUBLIC_KEYS).find((item) => item.keyId === keyId);
+  const key = keys.find((item) => item.keyId === keyId);
   if (key === undefined) {
-    return refuse('key_unknown', 'The catalogue is not signed by a known catalogue key.', {
+    return refuse('key_unknown', 'The catalogue is not signed by a known key for this channel.', {
       keyId,
     });
   }
@@ -205,13 +204,53 @@ async function authenticate(
     publicKey: key.publicKey,
     signature,
     message,
-    ...(options.subtle !== undefined ? { subtle: options.subtle } : {}),
+    ...(injectedSubtle !== undefined ? { subtle: injectedSubtle } : {}),
   });
   if (!valid.ok) return valid;
   if (!valid.value) return refuse('signature_invalid', 'The catalogue signature is invalid.');
-  const subtle = options.subtle ?? globalThis.crypto.subtle;
+  const subtle = injectedSubtle ?? globalThis.crypto.subtle;
   const hash = await subtle.digest('SHA-256', toBufferSource(message));
-  return ok({ document, formatVersion, keyId, digest: encodeBase64Url(new Uint8Array(hash)) });
+  return ok({ document, formatVersion, key, digest: encodeBase64Url(new Uint8Array(hash)) });
+}
+
+/**
+ * Refuses a catalogue older than the accepted one. The backup key replaces any
+ * catalogue signed by the active key, whatever its revision, because a leaked
+ * active key can sign the highest one. From then on the active key is refused.
+ */
+function checkFloor(
+  stored: SourceCatalogFloor | null,
+  incoming: Pick<SourceCatalogFloor, 'revision' | 'digest'> & {
+    readonly key: SourceCatalogPublicKey;
+  },
+  keys: readonly SourceCatalogPublicKey[],
+): AppResult<void> {
+  if (stored === null) return ok(undefined);
+  // It comes from storage, so its type proves nothing.
+  const parsed = sourceCatalogFloorSchema.safeParse(stored);
+  if (!parsed.success) {
+    return refuse('floor_invalid', 'The saved catalogue revision is damaged.');
+  }
+  const floor = parsed.data;
+  const floorKey = keys.find((item) => item.keyId === floor.keyId);
+  // This app version no longer trusts that key, so its revision counts for nothing.
+  if (floorKey === undefined) return ok(undefined);
+  if (floorKey.role !== incoming.key.role) {
+    return incoming.key.role === 'backup'
+      ? ok(undefined)
+      : refuse('key_retired', 'The backup key has replaced the key that signed this catalogue.', {
+          keyId: incoming.key.keyId,
+        });
+  }
+  if (incoming.revision < floor.revision) {
+    return refuse('revision_rollback', 'A newer catalogue was already accepted.', {
+      incomingRevision: incoming.revision,
+    });
+  }
+  if (incoming.revision === floor.revision && incoming.digest !== floor.digest) {
+    return refuse('revision_conflict', 'Another catalogue already uses this revision.');
+  }
+  return ok(undefined);
 }
 
 /** A key id listed twice, or one that redefines a key shipped in the app. */

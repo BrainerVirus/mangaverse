@@ -358,12 +358,11 @@ The extension runtime should use a staged install process:
 - Fetch provider code only after user confirmation.
 - Store manifest, source URL, checksum, and install metadata.
 - Load provider in the safest available runtime for the platform.
+- Run health check.
+- Enable provider only after successful validation.
 
 The provider store reads one owner-signed source catalogue. Its format, verification order and signing
 keys are in [`source-catalog.md`](source-catalog.md); the code is `packages/extensions/src/core/catalog`.
-
-- Run health check.
-- Enable provider only after successful validation.
 
 Runtime safety layers:
 

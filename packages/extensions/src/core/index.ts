@@ -220,6 +220,7 @@ export type {
   RejectedCatalogSource,
   SourceCatalogChannel,
   SourceCatalogFloor,
+  SourceCatalogKeys,
   SourceCatalogPublicKey,
   SourceCatalogVerificationOptions,
   SourceWebRelease,
