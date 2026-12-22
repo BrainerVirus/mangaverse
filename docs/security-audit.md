@@ -747,7 +747,7 @@ this branch; `filed-ready` means a proposed follow-up title the lead can file an
 | WEB-042 | `envPrefix` limits inlined env to exact public names                       | ok       | —    | `apps/web/vite.config.ts`                                         |
 | WEB-043 | The web build's `/health`-style admin surface is absent                    | ok       | —    | no route; Electron's local server was removed                     |
 | WEB-044 | The SW does not intercept Supabase auth or gateway fetches                 | ok       | —    | `WEB-SW-01`                                                       |
-| WEB-045 | The SW's unhashed-asset rule is limited to two known files                 | ok       | —    | `sw.js` path check                                                |
+| WEB-045 | The SW's unhashed-asset rule is limited to the listed shell files          | ok       | —    | `sw.js` path check                                                |
 | WEB-046 | A cached navigation cannot leak another user's page across accounts        | accepted | —    | same-origin storage; sign-out clears identity, cache is the shell |
 
 ### Surface 8 — Supply chain and config (56 checks)

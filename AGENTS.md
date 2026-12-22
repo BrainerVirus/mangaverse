@@ -103,9 +103,20 @@ Tests: `node --test lint/ui-conventions.test.mjs` (a red and a green fixture per
 
 Critical flows: add/search provider, add manga, open details, start/continue reading, reader mode, tap zones, switch/migrate provider, backup, restore, theme, reduced motion.
 
+## Environments and Release
+
+**Nightly is the pre-production stage.** Every change is checked live on nightly before a release to prod. Never promote to prod something that has not been proven on nightly.
+
+- Order: merge to `main` with green CI (check `main`'s own run after the merge, not only the PR's) → nightly (`nightly.yml`: 04:17 UTC, or manual dispatch with `force`) → live check → prod (`web-release.yml`: a release tag or manual promotion; a merge does not deploy prod).
+- Nightly may be used freely for testing. Infra changes there (deploys, database migrations, config) are pre-approved by the owner; apply a change to nightly first, and take care with prod data.
+- Spaces: the web app has separate Vercel projects (`mangaverse-web-nightly`, `mangaverse-web`). The Supabase project and the Cloudflare gateway are still **shared** with prod (2026-12-22). Planned before the next nightly check: a second free Supabase project and a second gateway Worker for nightly (a gateway verifies sign-ins against one Supabase project, so they go together), with a lower nightly `DAILY_BUDGET` because the free daily request allowance is per Cloudflare account. Until then, treat both as prod.
+- Gateway deploys are manual (`wrangler`); no workflow does it. Tools: Vercel and Supabase MCP servers, and a logged-in `wrangler` for Cloudflare.
+- Everything stays on free plans; check cost before creating anything.
+- Details: [`docs/nightly.md`](docs/nightly.md), [`docs/release.md`](docs/release.md), [`docs/vercel-deploy.md`](docs/vercel-deploy.md).
+
 ## Current State
 
-The redesign pass has landed (December 2026): display fonts and 7 theme pets, Ink Spine navigation, required Focused Flow onboarding, Hero + Action Card landing/sign-in, Canvas Hero + Sticky Cover detail, Split Plates reader, status pages with theme pets/Broken Koma/Hanko-kun and 3 animations, settings appearance/pet/status/language pickers, quiet offline UX, exact-geometry Discover loading, typography/CLS durability and the design QA pass. Desktop version is 0.1.0 preview; hosted web is live at https://mangaverse-web.vercel.app on Vercel (Git-linked auto-deploy) with the Cloudflare gateway deployed and `GATEWAY_URL` set. Milestones 1, 2 and 4 landed; 3 awaits owner-approved recipes; owner-gated: Vercel domain/Resend, gateway legal review, signing/packaged Windows-Linux proof, 1.0.0 maturity. Order and issues: `docs/overhaul/roadmap.md`; current state: `docs/overhaul/handoff.md`.
+The redesign pass has landed (December 2026): display fonts and 7 theme pets, Ink Spine navigation, required Focused Flow onboarding, Hero + Action Card landing/sign-in, Canvas Hero + Sticky Cover detail, Split Plates reader, status pages with theme pets/Broken Koma/Hanko-kun and 3 animations, settings appearance/pet/status/language pickers, quiet offline UX, exact-geometry Discover loading, typography/CLS durability and the design QA pass. Desktop version is 0.1.0 preview; hosted web is live at https://mangaverse-web.vercel.app on Vercel (prod deploys on a release tag or manual promotion; see Environments and Release) with the Cloudflare gateway deployed and `GATEWAY_URL` set. Milestones 1, 2 and 4 landed; 3 awaits owner-approved recipes; owner-gated: Vercel domain/Resend, gateway legal review, signing/packaged Windows-Linux proof, 1.0.0 maturity. Order and issues: `docs/overhaul/roadmap.md`; current state: `docs/overhaul/handoff.md`.
 
 ## Effect Rules
 
