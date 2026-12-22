@@ -13,6 +13,8 @@ export interface RecipeRuntimeRunContext {
   /** Interactive surfaces bound how long they wait for a rate-limit slot. */
   readonly timeoutMs?: number;
   readonly maxGateWaitMs?: number;
+  /** Told how old each response says it is; stays on the host, never sent to the worker. */
+  readonly onAnswerAge?: (ageMs: number) => void;
   /** The user's per-request rate override, applied by the host's gate. */
   readonly requestsPerMinute?: number;
   /**

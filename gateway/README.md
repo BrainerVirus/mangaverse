@@ -236,7 +236,8 @@ refuses `crypto_unsupported` and the client refuses typed
 | Per-host concurrency      | 4 in-flight upstream requests, expiring leases                   | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
 | Shared daily budget       | 100,000 (minus reserve)                                          | `DAILY_BUDGET` var                                                                                                                   |
 | Budget reserve            | 5,000 (5% of a small budget)                                     | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
-| Metadata cache TTL        | 180 s (0 disables cache and single-flight)                       | `METADATA_CACHE_TTL_MS` var                                                                                                          |
+| Metadata cache TTL        | 300 s (0 disables cache and single-flight)                       | `METADATA_CACHE_TTL_MS` var                                                                                                          |
+| Metadata stale limit      | 24 h total age, only while the source fails (0 disables)         | `METADATA_STALE_MAX_AGE_MS` var                                                                                                      |
 | Limiter timeout           | 5 s                                                              | `QUOTA_TIMEOUT_MS` var                                                                                                               |
 | Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
 | Upstream timeout          | 10 s default (`wrangler.jsonc` sets 20 s; plan may lower)        | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
@@ -323,12 +324,40 @@ caller bearer token.
   stored. Upstream fetches advertise `Accept-Encoding: gzip, br` and strip stale
   compressed `Content-Length` headers on pass-through streams.
 
+**Stale copies when the source fails (#766).** The Cloudflare Cache API ignores
+`stale-while-revalidate` and `stale-if-error`, so the Worker does it explicitly.
+A metadata copy stops being an answer after `METADATA_CACHE_TTL_MS`, but is kept
+until its total age reaches `METADATA_STALE_MAX_AGE_MS` (default 24 h, 0 disables).
+
+- Past its fresh lifetime the source is always asked first. The old copy answers
+  only when that refresh is rate-limited (an upstream 429, a park, or the host
+  allowance), times out, fails in transport, or returns a 5xx. During a park this
+  costs no upstream request.
+- While a copy stands by, the upstream timeout drops to 5 s, because the web client
+  stops waiting after 15 s.
+- Auth, invite/session, kill switch, plan, account quota and daily budget still run
+  first and are never hidden by a stale copy. Neither is a limiter outage, a refused
+  redirect, a wrong content type or an over-cap body.
+- When the source itself answers with something that is not cacheable (404, 403,
+  `private`, `no-store`), the old copy is dropped. Upstream `no-cache`,
+  `must-revalidate` and `proxy-revalidate` opt a response out of stale use.
+- A stale answer carries `Age` (exposed through CORS) and `Cache-Control: no-store`, so
+  a browser never stores it as fresh. The web client dates its own saved copy by that
+  age, so the two 24 h limits do not add up. It also logs `stale_served` (`provider`, `operation`, `host`,
+  `endpoint`, `ageMs`). `/health` reports `cache.staleServed`.
+- Covers have no stale window: their fresh lifetime is already 24 h. MangaDex's
+  "read this at MangaDex" picture arrives as `private, no-store` and is never stored.
+- The Cache API is per data centre and may evict early, so a quiet region can still
+  miss. Refreshes are single-flight per isolate, not across isolates.
+
 **`/health` monitoring summary.** With the `x-health-token` secret, `/health`
 returns non-secret limiter configuration and day-scoped metrics (404 when no
 health token is configured, 401 when the token is wrong; never spends the fetch
 budget): `limits` (steady rpm, bursts, share percent, concurrency, lease ms,
-daily budget/reserve, `metadataCacheTtlMs`, `coverCacheTtlMs`), `cache` and
-`coverCache` (TTL, enabled, hits, misses, coalesced, stores, in-flight),
+daily budget/reserve, `metadataCacheTtlMs`, `metadataStaleMaxAgeMs`,
+`coverCacheTtlMs`), `cache` and
+`coverCache` (TTL, enabled, hits, misses, coalesced, stores, stale limit and
+stale served, in-flight),
 `refusals` by `source` and `scope` (`gateway_quota` vs `upstream_mangadex`), `upstream` (`rateLimited429`, `parks`,
 `byHost`, active `parkHorizons` with remaining ms/domains), `budgetRemaining`,
 `effectiveBudget`, plus the existing auth/policy/limiter fields. Refusal and
@@ -386,7 +415,8 @@ battery (encoded separators, ports, semicolons, fragments, undeclared
 query/header/language, method), cross-provider/forged-ID refusal with zero
 upstream fetch, quota cross-isolate races and storage restart, smooth token
 burst/refill bounds, per-host concurrency leases and expiry, per-account host
-fairness, W6 metadata cache hit/miss/TTL expiry, single-flight coalescing,
+fairness, W6 metadata cache hit/miss/TTL expiry,
+stale copies on 429/park/5xx/timeout and their 24 h limit, single-flight coalescing,
 non-cacheable/no-store/private/non-JSON/error exclusions, cache bypass on
 auth/kill/plan/park checks, provider-wide 429 parking and recovery with injected
 clock, structured refusal/park logs without URL/query/token, `/health` config and
@@ -504,8 +534,8 @@ kill switch.
   redirect edges are the primary control; review production origins and egress
   guarantees before enabling a source.
 - Metadata caching (`W6`) is implemented for validated JSON metadata only
-  (`search`, `detail`, `chapters`) with a short configurable TTL and
-  single-flight coalescing; page/image bodies, at-home JSON, errors and
+  (`search`, `detail`, `chapters`) with a short configurable TTL, a bounded stale
+  copy for source failures and single-flight coalescing; page/image bodies, at-home JSON, errors and
   `private`/`no-store` responses are never stored. No persistent page storage or
   shared page cache exists.
 - The client still does not fetch `/registry/<id>/<revision>` to learn owner

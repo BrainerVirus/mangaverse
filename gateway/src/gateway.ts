@@ -43,6 +43,7 @@ import {
   metadataCacheKey,
   type BufferedResponse,
   type CacheApiLike,
+  type CachedResponse,
 } from './metadata-cache.ts';
 import {
   contentTypeAllowed,
@@ -69,6 +70,13 @@ const DEFAULT_QUOTA_HOLD_MS = 3_000;
 /** Shortest re-check while holding, so a near-full bucket cannot spin the Durable Object. */
 const MIN_HOLD_STEP_MS = 50;
 const DEFAULT_METADATA_CACHE_TTL_MS = 300_000;
+/** Oldest metadata copy that may answer while the source refuses or fails. */
+const DEFAULT_METADATA_STALE_MAX_AGE_MS = 86_400_000;
+/**
+ * With a stale copy standing by, a hung source is given up on this early: the web client
+ * stops waiting after 15 s, before the ordinary upstream timeout would let the copy answer.
+ */
+const STALE_FALLBACK_TIMEOUT_MS = 5_000;
 const DEFAULT_COVER_CACHE_TTL_MS = 86_400_000;
 /** Covers above 2 MiB still stream through on a miss, just never enter the cache. */
 const MAX_CACHED_COVER_BYTES = 2 * 1024 * 1024;
@@ -109,6 +117,8 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
   readonly QUOTA_HOLD_MS?: string;
   /** W6 metadata cache TTL in ms (default 300 s; 0 disables cache and single-flight). */
   readonly METADATA_CACHE_TTL_MS?: string;
+  /** Oldest metadata copy served while the source refuses or fails (default 24 h; 0 disables). */
+  readonly METADATA_STALE_MAX_AGE_MS?: string;
   /** Cover image edge cache TTL in ms (default 24 h; 0 disables cover caching). */
   readonly COVER_CACHE_TTL_MS?: string;
   /** Durable Object namespace binding for strongly coordinated quotas. */
@@ -382,7 +392,8 @@ function corsHeaders(policy: CorsPolicy, requestOrigin: string | null): Record<s
   const headers: Record<string, string> = {
     'access-control-allow-methods': 'GET, OPTIONS',
     'access-control-allow-headers': 'authorization, x-health-token',
-    'access-control-expose-headers': 'retry-after',
+    // `Age` lets the web client date a stale copy by when the source gave it.
+    'access-control-expose-headers': 'retry-after, age',
     // Browsers cap this (Chromium at 2 h); it saves a preflight only for a repeated URL.
     'access-control-max-age': '7200',
     vary: 'Origin',
@@ -511,7 +522,7 @@ function gatewayResponseHeaders(response: Response): Record<string, string> {
 
 function bufferedResponse(
   cors: Readonly<Record<string, string>>,
-  buffered: BufferedResponse,
+  buffered: CachedResponse,
   cacheTtlMs = 0,
 ): Response {
   const headers: Record<string, string> = {
@@ -520,7 +531,12 @@ function bufferedResponse(
     'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'none'; sandbox",
   };
-  if (buffered.cacheable && cacheTtlMs > 0) {
+  if (buffered.staleAgeMs !== undefined) {
+    // The browser must not hold an old copy as if it were fresh.
+    // Rounded up, so a copy never looks newer than it is.
+    headers['age'] = String(Math.ceil(buffered.staleAgeMs / 1000));
+    headers['cache-control'] = 'no-store';
+  } else if (buffered.cacheable && cacheTtlMs > 0) {
     const maxAge = Math.max(1, Math.floor(cacheTtlMs / 1000));
     headers['cache-control'] = `private, max-age=${maxAge}`;
   } else {
@@ -687,6 +703,7 @@ async function bufferOutcome(
       headers: gatewayResponseHeaders(response),
       body: bytes,
       cacheable: false,
+      ...(outcome.transient === true ? { transient: true } : {}),
     };
   }
   const response = outcome.response;
@@ -695,7 +712,10 @@ async function bufferOutcome(
     try {
       read = await readCappedBody(response.body, outcome.maxBytes);
     } catch {
-      return jsonErrorBuffered(502, { error: 'upstream_error', host: outcome.host });
+      return {
+        ...jsonErrorBuffered(502, { error: 'upstream_error', host: outcome.host }),
+        transient: true,
+      };
     }
     if (!read.ok) {
       return jsonErrorBuffered(502, { error: 'body_too_large', host: outcome.host });
@@ -711,6 +731,7 @@ async function bufferOutcome(
       headers,
       body: read.bytes,
       cacheable,
+      answered: true,
     };
   } finally {
     await outcome.release?.();
@@ -750,8 +771,15 @@ interface UpstreamResult {
 
 type FetchOutcome =
   | UpstreamResult
-  | { readonly kind: 'refused'; readonly response: Response }
-  | { readonly kind: 'error'; readonly response: Response };
+  | {
+      readonly kind: 'refused' | 'error';
+      readonly response: Response;
+      /**
+       * A rate limit, timeout, transport failure or 5xx. Policy refusals, kills, limiter
+       * outages and broken bounds are not transient: a stale copy must never mask those.
+       */
+      readonly transient?: true;
+    };
 
 interface FetchPlanContext {
   readonly entry: CompiledPolicyEntry;
@@ -872,6 +900,7 @@ async function fetchUpstream(
       });
       return {
         kind: 'refused',
+        transient: true,
         response: rateLimitedResponse(
           ctx.cors,
           {
@@ -917,6 +946,7 @@ async function fetchUpstream(
         });
         return {
           kind: 'error',
+          transient: true,
           response: json(
             { error: timeout ? 'upstream_timeout' : 'upstream_error', host },
             502,
@@ -1030,6 +1060,7 @@ async function fetchUpstream(
         });
         return {
           kind: 'refused',
+          transient: true,
           response: rateLimitedResponse(
             ctx.cors,
             {
@@ -1048,6 +1079,7 @@ async function fetchUpstream(
         await response.body?.cancel().catch(() => undefined);
         return {
           kind: 'error',
+          transient: true,
           response: json({ error: 'upstream_error', status: response.status, host }, 502, ctx.cors),
         };
       }
@@ -1147,6 +1179,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   );
   const cache = createMetadataCache({
     ttlMs: readNonNegativeInt(env.METADATA_CACHE_TTL_MS, DEFAULT_METADATA_CACHE_TTL_MS),
+    maxStaleAgeMs: readNonNegativeInt(
+      env.METADATA_STALE_MAX_AGE_MS,
+      DEFAULT_METADATA_STALE_MAX_AGE_MS,
+    ),
     now,
     ...(deps.cacheApi !== undefined ? { cacheApi: deps.cacheApi } : {}),
   });
@@ -1200,6 +1236,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       ...fallbackLimits,
       ...(status?.limits ?? {}),
       metadataCacheTtlMs: cache.ttlMs,
+      metadataStaleMaxAgeMs: cache.maxStaleAgeMs,
       coverCacheTtlMs: coverCache.ttlMs,
     };
     const refusals = status?.refusals ?? {};
@@ -1534,14 +1571,30 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       // Cache hits and single-flight coalesced reads serve from edge storage
       // without extra DO park/host RPCs or upstream calls. Cache misses still
       // enforce parks, host rate limits and concurrency inside fetchUpstream.
-      let buffered: BufferedResponse;
+      let buffered: CachedResponse;
       try {
-        buffered = await activeCache.getOrFetch(cacheKey, async () => {
-          const outcome = await fetchUpstream(ctx, targetUrl, planContext);
+        buffered = await activeCache.getOrFetch(cacheKey, async (hasStale) => {
+          const outcome = await fetchUpstream(
+            ctx,
+            targetUrl,
+            hasStale
+              ? { ...planContext, timeoutMs: Math.min(effectiveTimeout, STALE_FALLBACK_TIMEOUT_MS) }
+              : planContext,
+          );
           return bufferOutcome(outcome, cacheKind);
         });
       } catch {
         return json({ error: 'upstream_error' }, 502, cors);
+      }
+      if (buffered.staleAgeMs !== undefined) {
+        log?.({
+          event: 'stale_served',
+          provider: entry.providerId,
+          operation: plan.name,
+          host: targetHost,
+          endpoint: targetEndpoint,
+          ageMs: buffered.staleAgeMs,
+        });
       }
       return bufferedResponse(cors, buffered, activeCache.ttlMs);
     }

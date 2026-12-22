@@ -138,6 +138,23 @@ describe('createProviderRequestClient', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [undefined, []],
+    ['61', [61_000]],
+    ['0', [0]],
+    ['-5', [Number.POSITIVE_INFINITY]],
+    ['1.5', [Number.POSITIVE_INFINITY]],
+    ['61, 61', [Number.POSITIVE_INFINITY]],
+    ['soon', [Number.POSITIVE_INFINITY]],
+  ])('Given Age %s, Then the caller is told %j', async (age, told) => {
+    const ages: number[] = [];
+    const client = createProviderRequestClient({
+      fetchImpl: async () => new Response('{}', { headers: age === undefined ? {} : { Age: age } }),
+    });
+    await client.request({ url: 'https://example.com/x', onAnswerAge: (ms) => ages.push(ms) });
+    expect(ages).toEqual(told);
+  });
+
   it('Given a 429, Then the gate records Retry-After and the error carries retryAfterMs', async () => {
     let nowMs = 1_000;
     const fetchImpl = vi.fn<(...args: unknown[]) => Promise<Response>>(

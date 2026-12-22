@@ -27,6 +27,7 @@ import { readSyncConfig } from '../features/sync/config.js';
 import { connectGatewayAccess, readGatewayConfig } from '../lib/gateway-routing.js';
 import { localDataProbe } from '../lib/local-data-probe.js';
 import { setRouteDataDb } from '../lib/route-data.js';
+import { startSavedResults } from '../lib/saved-results.js';
 
 export type LocalDbStatus = 'loading' | 'ready' | 'error';
 
@@ -108,6 +109,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     let stopRefreshQueue: (() => void) | undefined;
     let stopSyncScheduler: (() => void) | undefined;
+    const stopSavedResults = startSavedResults();
     const stopDns = watchDesktopDns(queryClient);
     // Start the lazy provider/queue graphs beside the database open, not after it.
     const firstPartyProviders = loadFirstPartyProviders();
@@ -185,6 +187,7 @@ export function LocalDbProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
       stopDns?.();
+      stopSavedResults();
       stopRefreshQueue?.();
       stopSyncScheduler?.();
       connectGatewayAccess(undefined);

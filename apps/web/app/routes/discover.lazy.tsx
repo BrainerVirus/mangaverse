@@ -57,6 +57,7 @@ import {
   transientRecoveryInterval,
   transientRetryDelay,
 } from '../queries/transient-retry.js';
+import { savedExpandedSection } from '../queries/saved-expanded-section.js';
 import { useHeldFailures } from '../queries/use-held-failures.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
@@ -224,6 +225,7 @@ function useExpandedSection(
         signal,
         explicitContent,
       ),
+    persister: savedExpandedSection,
     initialPageParam: 0,
     getNextPageParam: (lastPage) =>
       lastPage.hasMore ? lastPage.offset + PROVIDER_SECTION_PAGE_SIZE : undefined,

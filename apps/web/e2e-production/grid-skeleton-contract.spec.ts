@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { seedLibrary, test } from './helpers.js';
+import { forgetSavedResults, seedLibrary, test } from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 /**
@@ -114,6 +114,8 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
     callsGate = new Promise<void>((resolve) => {
       releaseCalls = resolve;
     });
+    // Titles saved at the previous size would paint instead of the skeleton.
+    await forgetSavedResults(page);
     await page.goto('/discover');
     await expect(page.getByRole('heading', { name: 'Latest updates' })).toBeVisible({
       timeout: 30_000,

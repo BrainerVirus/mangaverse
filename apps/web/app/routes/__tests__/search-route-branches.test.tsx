@@ -3,7 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { toMangaId, type MangaIdentity } from '@app/shared';
 import type * as SearchModule from '@/features/search';
@@ -335,6 +335,26 @@ describe('/search route internal branches', () => {
       showProviderErrors: true,
       explicitContent: false,
     });
+  });
+
+  it('keeps answered titles settled while they refresh and when that refresh fails', async () => {
+    mocks.search = { q: 'one' };
+    mocks.localPage = { results: [], recentSearches: [], viewState: { query: 'one' } };
+    let refuse: (error: Error) => void = () => undefined;
+    mocks.providerQuery.mockImplementationOnce(
+      () => new Promise<never>((_resolve, reject) => (refuse = reject)),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const key = ['search', 'provider', 'prov-a', 'one', false, 'scope-a'];
+    client.setQueryData(key, [MANGA], { updatedAt: 1 });
+    renderRoute(client);
+    const settled = [{ providerId: 'prov-a', label: 'Provider A', pending: false }];
+    await waitFor(() => expect(client.getQueryState(key)?.fetchStatus).toBe('fetching'));
+    expect(mocks.captured?.providerStatuses).toEqual(settled);
+    act(() => refuse(Object.assign(new Error('HTTP 429'), { status: 429 })));
+    await waitFor(() => expect(client.getQueryState(key)?.status).toBe('error'));
+    expect(mocks.captured?.providerStatuses).toEqual(settled);
+    expect(mocks.captured?.data).toMatchObject({ results: [MANGA] });
   });
 
   it('records typed terms once, skips errors and blank refreshes after pending writes', async () => {

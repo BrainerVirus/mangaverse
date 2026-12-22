@@ -190,8 +190,12 @@ function useProviderSearch({
     return {
       providerId: provider.providerId,
       label: provider.label,
-      pending: termSettling || (query?.isFetching ?? false),
-      ...(query?.isError === true
+      // Titles this source already answered with stay as they are while they refresh, and
+      // when that refresh fails: nothing about them is pending or broken for the reader.
+      pending:
+        termSettling ||
+        (query?.isFetching === true && (query.data === undefined || query.isPlaceholderData)),
+      ...(query?.isError === true && query.data === undefined
         ? { failure: describeProviderFailure(query.error, 'Provider search failed.') }
         : {}),
     };
