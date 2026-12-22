@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useId, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { withLabelDefaults } from './label-defaults.js';
 import { useGSAP } from '@gsap/react';
 import {
@@ -6,7 +6,6 @@ import {
   ChevronsLeft,
   ChevronsRight,
   Columns2,
-  Keyboard,
   List,
   Maximize2,
   MoreHorizontal,
@@ -16,21 +15,8 @@ import {
   SkipBack,
   SkipForward,
 } from 'lucide-react';
-import {
-  Button,
-  cn,
-  GlassSurface,
-  Kbd,
-  Separator,
-  ToggleGroup,
-  ToggleGroupItem,
-  Tooltip,
-} from '@app/design-system';
-import {
-  formatKeyboardShortcut,
-  type KeyboardShortcut,
-  type KeyboardShortcutAction,
-} from '@app/shared';
+import { cn, Separator, ToggleGroup, ToggleGroupItem, Tooltip } from '@app/design-system';
+import type { KeyboardShortcut } from '@app/shared';
 import {
   chromeShow,
   chromeHide,
@@ -43,6 +29,8 @@ import {
   DEFAULT_READER_PROGRESS_RAIL_LABELS,
   type ReaderProgressRailLabels,
 } from './reader-progress-rail.js';
+import { ReaderPhoneDeck } from './reader-phone-deck.js';
+import { StageIconButton, StagePlate } from './stage-controls.js';
 import { DEFAULT_READER_BACK_PILL_LABELS, type ReaderBackPillLabels } from './reader-back-pill.js';
 import {
   chapterNumberLabel,
@@ -66,9 +54,12 @@ export interface ReaderChromeLabels extends ReaderBackPillLabels, ReaderProgress
   readonly controls: string;
   readonly previousChapter: string;
   readonly settings: string;
+  /** Opens the chapter list and the title's chapter language. */
   readonly chapters: string;
   readonly moreControls: string;
-  readonly keyboardShortcuts: string;
+  /** The phone filmstrip's group name. */
+  readonly pages: string;
+  readonly pageNumber: (page: number) => string;
   readonly maximize: string;
   readonly nextChapter: string;
   readonly previousPage: string;
@@ -88,9 +79,10 @@ export const DEFAULT_READER_CHROME_LABELS: ReaderChromeLabels = {
   controls: 'Reader controls',
   previousChapter: 'Previous chapter',
   settings: 'Settings',
-  chapters: 'Chapters',
+  chapters: 'Chapters and language',
   moreControls: 'More reader controls',
-  keyboardShortcuts: 'Keyboard shortcuts',
+  pages: 'Pages',
+  pageNumber: (page) => `Page ${page}`,
   maximize: 'Maximize',
   nextChapter: 'Next chapter',
   previousPage: 'Previous page',
@@ -112,33 +104,40 @@ export interface ReaderChromeProps {
   offline?: boolean;
   currentPage: number;
   totalPages: number;
-  /** The "3 / 20" counter in the title metadata (the phone rail counter below `md`). */
+  /** The "3 / 20" counter in the title metadata (the phone deck counter below `md`). */
   showPageNumber?: boolean;
   onPageChange?: (page: number) => void;
   mode?: ReaderMode;
   onModeChange?: (mode: ReaderMode) => void;
   onOpenSettings?: () => void;
-  onOpenChapterActions?: () => void;
+  onOpenChapterActions?: (() => void) | undefined;
   onToggleFullscreen?: () => void;
   /** Jump to the previous chapter; disabled when absent. */
   onPreviousChapter?: (() => void) | undefined;
   /** Jump to the next chapter; disabled when absent. */
   onNextChapter?: (() => void) | undefined;
-  /** Desktop top bar: open the keyboard shortcuts help (`?`). */
-  onOpenShortcuts?: (() => void) | undefined;
+  /** Open the chapter list and language picker; its button is absent without one. */
+  onOpenChapters?: (() => void) | undefined;
+  /** The open chapter's language tag, shown beside its number on phones. */
+  chapterLanguage?: string | undefined;
+  /** A page's filmstrip thumbnail; nothing for a page that is not on this device yet. */
+  renderPageThumbnail?: ((page: number) => ReactNode) | undefined;
   /** The configured bindings (defaults filled in) behind the Kbd hints. */
   shortcuts?: readonly KeyboardShortcut[];
   /**
    * The phone class (< `md`) from the host's measured viewport. It picks the layout: the
-   * two-row bottom band on phones, the single split plate from `md` up. The CSS anchors the
+   * thumb deck on phones, the single split plate from `md` up. The CSS anchors the
    * toolbar on the same `md` split, so exactly one layout (and one counter) exists at any width.
    */
   phoneLayout?: boolean;
+  /** The phone deck's box down to the screen edge, safe inset included. */
+  phoneDeckRef?: React.Ref<HTMLDivElement> | undefined;
   /** Small page thumbnail for the rail's hover/drag preview. */
   renderPagePreview?: (page: number) => ReactNode;
   /** Ref for the settings button so sheets can restore focus to it on close. */
   settingsButtonRef?: React.Ref<HTMLButtonElement>;
   chapterActionsButtonRef?: React.Ref<HTMLButtonElement>;
+  chaptersButtonRef?: React.Ref<HTMLButtonElement> | undefined;
   onClose?: (() => void) | undefined;
   onChapterEnd?: (() => void) | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
@@ -160,112 +159,12 @@ function ReaderModeIcon({ mode }: { readonly mode: ReaderChromeMode }) {
 }
 
 /**
- * Flat stage chrome buttons (§7.6): stage ink, a white-tint plate fill on hover, the stage ink
- * focus ring, and a `scale .96` press only, never a translate, so tap geometry never shifts.
- */
-const STAGE_BUTTON =
-  'size-11 text-stage-foreground transition-transform [&_svg]:size-5 hover:bg-stage-foreground/10 hover:text-stage-foreground active:scale-96 focus-visible:ring-stage-foreground focus-visible:ring-offset-transparent disabled:opacity-30 motion-reduce:active:scale-100';
-
-/**
  * One view toggle item: the same flat stage button, the pressed mode a brighter plate fill plus
  * `aria-pressed` (no trough, no pill-in-pill, no morphing highlight). Icons on tablets, icon and
  * label from `desktop` (1100px).
  */
 const READER_VIEW_ITEM =
   'inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-control px-2.5 type-label text-stage-foreground outline-none transition-transform hover:bg-stage-foreground/10 focus-visible:ring-2 focus-visible:ring-stage-foreground active:scale-96 data-[pressed]:bg-stage-foreground/20 motion-reduce:active:scale-100';
-
-function shortcutFor(
-  shortcuts: readonly KeyboardShortcut[] | undefined,
-  action: KeyboardShortcutAction,
-): KeyboardShortcut | undefined {
-  return shortcuts?.find((shortcut) => shortcut.action === action);
-}
-
-/** `Shift+ArrowRight` for `aria-keyshortcuts`; absent when the action has no binding. */
-function ariaKeyShortcuts(shortcut: KeyboardShortcut | undefined): string | undefined {
-  if (shortcut === undefined) return undefined;
-  return [...(shortcut.modifiers ?? []), shortcut.key].join('+');
-}
-
-/** A stage tooltip face: the label plus its key hint as a `Kbd`. */
-function stageTooltipLabel(label: string, hint: string | undefined): ReactNode {
-  if (hint === undefined) return label;
-  return (
-    <span className="flex items-center gap-2">
-      {label}
-      <Kbd tone="stage">{hint}</Kbd>
-    </span>
-  );
-}
-
-interface StageIconButtonProps {
-  readonly label: string;
-  /** The bound action whose key the tooltip and `aria-keyshortcuts` carry. */
-  readonly action?: KeyboardShortcutAction | undefined;
-  /** A literal key hint (the `?` help button); wins over `action`. */
-  readonly hint?: string | undefined;
-  readonly shortcuts?: readonly KeyboardShortcut[] | undefined;
-  readonly side?: 'top' | 'bottom' | undefined;
-  readonly disabled?: boolean | undefined;
-  readonly hasPopup?: boolean | undefined;
-  readonly onClick?: (() => void) | undefined;
-  readonly children: ReactNode;
-}
-
-/** One chrome icon button: stage tooltip (fine pointers) with its Kbd hint, scale press. */
-const StageIconButton = forwardRef<HTMLButtonElement, StageIconButtonProps>(
-  function StageIconButton(
-    { label, action, hint, shortcuts, side, disabled, hasPopup, onClick, children },
-    ref,
-  ) {
-    const shortcut = action === undefined ? undefined : shortcutFor(shortcuts, action);
-    const hintText =
-      hint ?? (shortcut === undefined ? undefined : formatKeyboardShortcut(shortcut));
-    return (
-      <Tooltip side={side ?? 'top'} tone="reader" content={stageTooltipLabel(label, hintText)}>
-        <Button
-          ref={ref}
-          size="icon"
-          variant="ghost"
-          className={STAGE_BUTTON}
-          aria-label={label}
-          aria-keyshortcuts={ariaKeyShortcuts(shortcut)}
-          {...(hasPopup ? { 'aria-haspopup': 'dialog' as const } : {})}
-          {...(disabled !== undefined ? { disabled } : {})}
-          onClick={onClick}
-        >
-          {children}
-        </Button>
-      </Tooltip>
-    );
-  },
-);
-
-/**
- * The stage plate behind a chrome block; content sits beside it, never inside a second glass.
- * `bleed` pulls the plate 4px past its content on every side (the split plates), so a hover or
- * pressed fill never touches the plate's rounded edge while the controls keep their anchors.
- */
-function StagePlate({
-  bleed = false,
-  alignTop = false,
-}: {
-  readonly bleed?: boolean;
-  /** The top plate keeps its row's own equal top and bottom padding, with 4px side overhang. */
-  readonly alignTop?: boolean;
-}) {
-  return (
-    <GlassSurface
-      level="stage"
-      tone="reader"
-      aria-hidden="true"
-      className={cn(
-        'pointer-events-none absolute -z-10',
-        alignTop ? 'inset-y-0 -inset-x-1' : bleed ? '-inset-1' : 'inset-0',
-      )}
-    />
-  );
-}
 
 export function ReaderChrome({
   visible,
@@ -284,12 +183,16 @@ export function ReaderChrome({
   onToggleFullscreen,
   onPreviousChapter,
   onNextChapter,
-  onOpenShortcuts,
+  onOpenChapters,
+  chapterLanguage,
+  renderPageThumbnail,
   shortcuts,
   phoneLayout = false,
+  phoneDeckRef,
   renderPagePreview,
   settingsButtonRef,
   chapterActionsButtonRef,
+  chaptersButtonRef,
   onClose,
   onChapterEnd,
   labels,
@@ -312,11 +215,13 @@ export function ReaderChrome({
     onClose,
     onOpenSettings,
     onOpenChapterActions,
+    onOpenChapters,
     onPreviousChapter,
     onNextChapter,
     shortcuts,
     settingsButtonRef,
     chapterActionsButtonRef,
+    chaptersButtonRef,
     labels: copy,
   };
 
@@ -325,7 +230,7 @@ export function ReaderChrome({
       <div
         ref={ref}
         className={cn(
-          // Phones anchor the two-row chrome to the bottom (§7.6, O5). From `md` up the toolbar
+          // Phones anchor the thumb deck to the bottom (§7.6). From `md` up the toolbar
           // spans the stage below the desktop title bar (`--title-bar-height`, 0 on the web and
           // in fullscreen) and passes pointers through: only its two plates (top plate, bottom
           // plate) take them, so the page tap zones between stay live.
@@ -343,8 +248,28 @@ export function ReaderChrome({
           bar, with the same inset on both sides.
         */}
         {phoneLayout ? (
-          <div className="safe-area-x safe-area-bottom">
-            <PhoneChrome {...rail} {...actions} visible={visible} showPageNumber={showPageNumber} />
+          <div ref={phoneDeckRef} className="safe-area-x safe-area-bottom">
+            <ReaderPhoneDeck
+              visible={visible}
+              chapterTitle={chapterTitle}
+              seriesTitle={seriesTitle}
+              chapterLanguage={chapterLanguage}
+              currentPage={currentPage}
+              totalPages={totalPages}
+              showPageNumber={showPageNumber}
+              reducedMotion={reducedMotion}
+              renderPageThumbnail={renderPageThumbnail}
+              onPageChange={onPageChange}
+              onOpenChapters={onOpenChapters}
+              onOpenSettings={onOpenSettings}
+              onClose={onClose}
+              onPreviousChapter={onPreviousChapter}
+              onNextChapter={onNextChapter}
+              shortcuts={shortcuts}
+              settingsButtonRef={settingsButtonRef}
+              chaptersButtonRef={chaptersButtonRef}
+              labels={copy}
+            />
           </div>
         ) : (
           <SplitPlateChrome
@@ -358,7 +283,6 @@ export function ReaderChrome({
             showPageNumber={showPageNumber}
             mode={mode}
             onModeChange={onModeChange}
-            onOpenShortcuts={onOpenShortcuts}
             onToggleFullscreen={onToggleFullscreen}
           />
         )}
@@ -395,11 +319,13 @@ interface ActionProps {
   readonly onClose: (() => void) | undefined;
   readonly onOpenSettings: (() => void) | undefined;
   readonly onOpenChapterActions: (() => void) | undefined;
+  readonly onOpenChapters: (() => void) | undefined;
   readonly onPreviousChapter: (() => void) | undefined;
   readonly onNextChapter: (() => void) | undefined;
   readonly shortcuts: readonly KeyboardShortcut[] | undefined;
   readonly settingsButtonRef: React.Ref<HTMLButtonElement> | undefined;
   readonly chapterActionsButtonRef: React.Ref<HTMLButtonElement> | undefined;
+  readonly chaptersButtonRef: React.Ref<HTMLButtonElement> | undefined;
   readonly labels: ReaderChromeLabels;
 }
 
@@ -424,91 +350,6 @@ function ProgressRail({
   );
 }
 
-/**
- * Phones (§7.6, O5): two bottom rows on two inset stage plates, 112px plus the safe inset. Row 1
- * is the full-width rail with its page counter; row 2 the five 44px controls. The way out is the
- * floating round exit at the top, not a bar.
- */
-function PhoneChrome({
-  visible,
-  showPageNumber,
-  ...props
-}: RailProps & ActionProps & { readonly visible: boolean; readonly showPageNumber: boolean }) {
-  const {
-    currentPage,
-    totalPages,
-    onClose,
-    onOpenSettings,
-    onOpenChapterActions,
-    onPreviousChapter,
-    onNextChapter,
-    shortcuts,
-    settingsButtonRef,
-    chapterActionsButtonRef,
-    labels: copy,
-  } = props;
-  return (
-    <div className="flex flex-col gap-2 pb-2">
-      <div
-        data-testid="reader-chrome-plate-phone-rail"
-        data-reader-chrome-row="rail"
-        className="relative isolate flex items-center gap-3 px-4 py-1"
-      >
-        <StagePlate />
-        <ProgressRail {...props} />
-        {showPageNumber && visible ? (
-          <span
-            className="type-meta shrink-0 text-stage-muted-foreground tabular-nums"
-            data-testid="reader-phone-page-count"
-          >
-            {currentPage} / {totalPages}
-          </span>
-        ) : null}
-      </div>
-      <div
-        data-testid="reader-chrome-plate-phone-actions"
-        data-reader-chrome-row="actions"
-        className="relative isolate flex items-center justify-between px-2 py-1"
-      >
-        <StagePlate />
-        <StageIconButton
-          label={copy.previousChapter}
-          action="prevChapter"
-          shortcuts={shortcuts}
-          disabled={!onPreviousChapter}
-          onClick={onPreviousChapter}
-        >
-          <ChevronsLeft className="size-5" />
-        </StageIconButton>
-        <StageIconButton label={copy.settings} onClick={onOpenSettings} ref={settingsButtonRef}>
-          <Settings className="size-5" />
-        </StageIconButton>
-        <StageIconButton label={copy.chapters} disabled={!onClose} onClick={onClose}>
-          <List className="size-5" />
-        </StageIconButton>
-        <StageIconButton
-          label={copy.moreControls}
-          hasPopup
-          disabled={!onOpenChapterActions}
-          onClick={onOpenChapterActions}
-          ref={chapterActionsButtonRef}
-        >
-          <MoreHorizontal className="size-5" />
-        </StageIconButton>
-        <StageIconButton
-          label={copy.nextChapter}
-          action="nextChapter"
-          shortcuts={shortcuts}
-          disabled={!onNextChapter}
-          onClick={onNextChapter}
-        >
-          <ChevronsRight className="size-5" />
-        </StageIconButton>
-      </div>
-    </div>
-  );
-}
-
 interface SplitPlateChromeProps extends RailProps, ActionProps {
   readonly visible: boolean;
   readonly chapterTitle: string | undefined;
@@ -518,14 +359,13 @@ interface SplitPlateChromeProps extends RailProps, ActionProps {
   readonly showPageNumber: boolean;
   readonly mode: ReaderMode;
   readonly onModeChange: ((mode: ReaderMode) => void) | undefined;
-  readonly onOpenShortcuts: (() => void) | undefined;
   readonly onToggleFullscreen: (() => void) | undefined;
 }
 
 /**
  * `md` and up (§7.6, Split Plates): one stage plate per bar. The top plate sits under the title
- * bar with the title control, the view toggle, a hairline, then settings, chapters, more,
- * shortcuts and fullscreen. A separate bottom plate sits at the bottom edge with the chapter
+ * bar with the title control, the view toggle, a hairline, then settings, chapters, more and
+ * fullscreen. A separate bottom plate sits at the bottom edge with the chapter
  * and page steps around the slider and its end counters. Nothing joins them: the stage between
  * stays clear for the tap zones.
  */
@@ -544,11 +384,12 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
     onClose,
     onOpenSettings,
     onOpenChapterActions,
-    onOpenShortcuts,
+    onOpenChapters,
     onToggleFullscreen,
     shortcuts,
     settingsButtonRef,
     chapterActionsButtonRef,
+    chaptersButtonRef,
     labels: copy,
   } = props;
   return (
@@ -598,14 +439,17 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
               >
                 <Settings className="size-5" />
               </StageIconButton>
-              <StageIconButton
-                label={copy.chapters}
-                side="bottom"
-                disabled={!onClose}
-                onClick={onClose}
-              >
-                <List className="size-5" />
-              </StageIconButton>
+              {onOpenChapters ? (
+                <StageIconButton
+                  label={copy.chapters}
+                  side="bottom"
+                  hasPopup
+                  onClick={onOpenChapters}
+                  ref={chaptersButtonRef}
+                >
+                  <List className="size-5" />
+                </StageIconButton>
+              ) : null}
               {onOpenChapterActions ? (
                 <StageIconButton
                   label={copy.moreControls}
@@ -615,16 +459,6 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
                   ref={chapterActionsButtonRef}
                 >
                   <MoreHorizontal className="size-5" />
-                </StageIconButton>
-              ) : null}
-              {onOpenShortcuts ? (
-                <StageIconButton
-                  label={copy.keyboardShortcuts}
-                  hint="?"
-                  side="bottom"
-                  onClick={onOpenShortcuts}
-                >
-                  <Keyboard className="size-5" />
                 </StageIconButton>
               ) : null}
               {onToggleFullscreen ? (

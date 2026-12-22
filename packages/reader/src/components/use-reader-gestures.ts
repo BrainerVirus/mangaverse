@@ -5,7 +5,7 @@ import {
   pointerDistance,
   resolveGestureThresholds,
 } from '../core/gestures.js';
-import { calculateTapZones } from '../core/tap-zones.js';
+import { calculateTapZones, findTapZone } from '../core/tap-zones.js';
 import {
   applyDoubleTapZoom,
   applyPan,
@@ -18,26 +18,9 @@ import type {
   ReaderOverlayInsets,
   ReaderSessionInput,
   ReaderState,
-  TapZoneRegion,
 } from '../core/types.js';
 import type { ReaderZoomController } from './use-reader-zoom.js';
 import { measureZoomBox, type ZoomBox } from './zoom-box.js';
-
-function findTapZone(
-  zones: readonly TapZoneRegion[],
-  x: number,
-  y: number,
-): TapZoneRegion | undefined {
-  return zones.find(
-    (zone) =>
-      zone.width > 0 &&
-      zone.height > 0 &&
-      x >= zone.x &&
-      x < zone.x + zone.width &&
-      y >= zone.y &&
-      y < zone.y + zone.height,
-  );
-}
 
 interface ActivePointer {
   readonly x: number;

@@ -54,6 +54,8 @@ export {
 export { editEntriesOptimistically } from './library-collections.js';
 export { chooseAnotherSourceSearch, providerHasAlternateSource } from './source-switch.js';
 export { useLibraryList, type LibraryList } from './hooks/use-library-list.js';
+export { useChapterVirtualizer } from './hooks/use-chapter-virtualizer.js';
+export { useChapterLanguageName } from './components/ChapterLanguagePicker.js';
 export { useChapterWindow, type ChapterWindowState } from './hooks/use-chapter-window.js';
 export { chapterRowToChapter } from './chapter-collection.js';
 export {

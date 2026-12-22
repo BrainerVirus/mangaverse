@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toChapterPageId } from '@app/shared';
-import { calculateTapZones } from './tap-zones.js';
+import { calculateTapZones, findTapZone } from './tap-zones.js';
 import type { ReaderSessionInput } from './types.js';
 
 const sessionInput: ReaderSessionInput = {
@@ -33,18 +33,6 @@ const sessionInput: ReaderSessionInput = {
     verticalGapPx: 8,
   },
 };
-
-function findTapZone(zones: ReturnType<typeof calculateTapZones>, x: number, y: number) {
-  return zones.find(
-    (zone) =>
-      zone.width > 0 &&
-      zone.height > 0 &&
-      x >= zone.x &&
-      x < zone.x + zone.width &&
-      y >= zone.y &&
-      y < zone.y + zone.height,
-  );
-}
 
 describe('reader tap zone hit testing', () => {
   it('maps right-side taps to next page in ltr mode', () => {

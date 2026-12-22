@@ -16,14 +16,118 @@ import {
   resolveContentSelection,
   selectNextChapter,
   selectPreviousChapter,
+  toProviderId,
+  UNKNOWN_LANGUAGE_TAG,
+  type Chapter,
   type ChapterId,
-  type ProviderSettingsValues,
+  type ContentSelection,
+  type MangaId,
+  type MangaProviderMapping,
+  type ProviderContentSelection,
 } from '@app/shared';
 import {
   mapChapterToReaderChapter,
   toReaderEngineSettings,
   type ReaderPageData,
 } from '@app/reader/core';
+
+type InstalledExtensions = Awaited<ReturnType<typeof listInstalledExtensions>>;
+
+async function loadSourceSelection(
+  db: LocalDataHandle,
+  providerId: Chapter['providerId'],
+): Promise<ProviderContentSelection | undefined> {
+  const source = String(providerId ?? '');
+  return source.length > 0 ? (await loadProviderSettings(db, source)).contentSelection : undefined;
+}
+
+/** One source's chapters and the ones its languages let through: what Next, Previous and the list use. */
+function resolveSourceChapters(input: {
+  readonly chapters: readonly Chapter[];
+  readonly providerId: string;
+  readonly installed: InstalledExtensions;
+  readonly app: ContentSelection;
+  readonly override: ProviderContentSelection | undefined;
+  readonly title: ContentSelection | undefined;
+}) {
+  const sourceChapters = input.chapters.filter(
+    (item) => String(item.providerId ?? '') === input.providerId,
+  );
+  const sourceExtension = input.installed.find(
+    (extension) => String(extension.manifest.id) === input.providerId,
+  );
+  const resolution = resolveContentSelection({
+    app: input.app,
+    override: input.override,
+    title: input.title,
+    // Saved languages count as offered, as on the title page: the choice came from that list.
+    declaredLanguages: [
+      ...(sourceExtension?.manifest.languages ?? []),
+      ...(input.title === undefined
+        ? []
+        : sourceChapters.map((item) => normalizeChapterLanguage(item.language))),
+    ],
+  });
+  const eligibleChapters = resolution.noMatch
+    ? []
+    : sourceChapters.filter((item) =>
+        chapterLanguageAllowed(resolution.languages, item.language ?? 'und'),
+      );
+  return { sourceChapters, sourceExtension, resolution, eligibleChapters };
+}
+
+export interface ReaderChapterList {
+  /** The chapters in the title's language, in reading order. */
+  readonly chapters: readonly Chapter[];
+  /** Every chapter this source has saved, in any language. */
+  readonly saved: readonly Chapter[];
+  readonly mapping: MangaProviderMapping | undefined;
+  /** The title's own language choice; absent while it follows the settings. */
+  readonly title: ContentSelection | undefined;
+  /** The languages in effect, wherever they come from. */
+  readonly selection: ContentSelection;
+  readonly declared: readonly string[];
+  /** The source is on and can list chapters, so an unsaved language can be asked for. */
+  readonly canFetch: boolean;
+}
+
+/** What the reader's chapter picker lists: the open chapter's source, in the title's languages. */
+export async function fetchReaderChapters(
+  db: LocalDataHandle,
+  input: { readonly mangaId: MangaId; readonly providerId: string },
+): Promise<ReaderChapterList> {
+  const [chapters, installed, identity, appSettings, override] = await Promise.all([
+    listChaptersForManga(db, input.mangaId),
+    listInstalledExtensions(db),
+    getMangaIdentity(db, input.mangaId),
+    getAppSettings(db),
+    loadSourceSelection(db, toProviderId(input.providerId)),
+  ]);
+  const title = identity?.chapterSelection;
+  const { sourceChapters, sourceExtension, resolution, eligibleChapters } = resolveSourceChapters({
+    chapters,
+    providerId: input.providerId,
+    installed,
+    app: appSettings.contentLanguages,
+    override,
+    title,
+  });
+  return {
+    chapters: [...eligibleChapters].sort(
+      (left, right) => left.index - right.index || left.id.localeCompare(right.id),
+    ),
+    saved: sourceChapters,
+    mapping: identity?.providerMappings.find(
+      (mapping) => String(mapping.providerId) === input.providerId,
+    ),
+    title,
+    selection: resolution.selection,
+    declared: sourceExtension?.manifest.languages ?? [],
+    canFetch:
+      sourceExtension?.enabled === true &&
+      sourceExtension.manifest.capabilities['metadata.chapters'] === true,
+  };
+}
 
 export async function fetchReaderPage(
   db: LocalDataHandle,
@@ -59,34 +163,19 @@ export async function fetchReaderPage(
     tags: titleTags,
     pages: readerChapter.pages,
   });
-  const sourceChapters = chapters.filter((item) => item.providerId === chapter.providerId);
-  const sourceProviderId = String(chapter.providerId ?? '');
-  const sourceExtension = installed.find(
-    (extension) => String(extension.manifest.id) === sourceProviderId,
-  );
   const appSettings = await getAppSettings(db).catch(() => getDefaultAppSettings());
-  const providerSettings: ProviderSettingsValues =
-    sourceProviderId.length > 0 ? await loadProviderSettings(db, sourceProviderId) : {};
-  const resolution = resolveContentSelection({
+  const { sourceExtension, eligibleChapters } = resolveSourceChapters({
+    chapters,
+    providerId: String(chapter.providerId ?? ''),
+    installed,
     app: appSettings.contentLanguages,
-    override: providerSettings.contentSelection,
+    override: await loadSourceSelection(db, chapter.providerId),
     title: identity?.chapterSelection,
-    // Saved languages count as offered, as on the title page: the choice came from that list.
-    declaredLanguages: [
-      ...(sourceExtension?.manifest.languages ?? []),
-      ...(identity?.chapterSelection === undefined
-        ? []
-        : sourceChapters.map((item) => normalizeChapterLanguage(item.language))),
-    ],
   });
-  const eligibleChapters = resolution.noMatch
-    ? []
-    : sourceChapters.filter((item) =>
-        chapterLanguageAllowed(resolution.languages, item.language ?? 'und'),
-      );
   const nextChapter = selectNextChapter(chapter, eligibleChapters);
   const previousChapter = selectPreviousChapter(chapter, eligibleChapters);
   const sourceName = sourceExtension?.manifest.name;
+  const language = normalizeChapterLanguage(chapter.language);
 
   return {
     chapter: readerChapter,
@@ -95,6 +184,7 @@ export async function fetchReaderPage(
     providerId: String(chapter.providerId ?? 'unknown'),
     ...(sourceName !== undefined && sourceName !== '' ? { sourceName } : {}),
     ...(identity?.canonicalTitle ? { seriesTitle: identity.canonicalTitle } : {}),
+    ...(language === UNKNOWN_LANGUAGE_TAG ? {} : { chapterLanguage: language }),
     initialPageIndex,
     initialCompleted: readState?.progress.completed === true,
     settings,

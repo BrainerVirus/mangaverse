@@ -125,7 +125,7 @@ describe('reader UI label props', () => {
         onModeChange={() => {}}
         onOpenChapterActions={() => {}}
         onToggleFullscreen={() => {}}
-        onOpenShortcuts={() => {}}
+        onOpenChapters={() => {}}
         onPreviousChapter={() => {}}
         onNextChapter={() => {}}
         labels={{
@@ -134,7 +134,6 @@ describe('reader UI label props', () => {
           settings: 'Ajustes',
           chapters: 'Capítulos',
           moreControls: 'Más controles del lector',
-          keyboardShortcuts: 'Atajos de teclado',
           maximize: 'Maximizar',
           nextChapter: 'Capítulo siguiente',
           previousPage: 'Página anterior',
@@ -156,7 +155,6 @@ describe('reader UI label props', () => {
       'Ajustes',
       'Capítulos',
       'Más controles del lector',
-      'Atajos de teclado',
       'Maximizar',
       'Capítulo siguiente',
       'Página anterior',

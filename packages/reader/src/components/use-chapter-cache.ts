@@ -7,6 +7,7 @@ import {
   prefetchChapterPages,
   type CoverCacheContextValue,
 } from '@app/cache';
+import { useStateReducer } from '@app/design-system';
 import type { ChapterId } from '@app/shared';
 import { createPreloadPlan } from '../core/preload.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
@@ -207,6 +208,48 @@ export function useChapterPrefetch(
     preloadCount,
     providerId,
   ]);
+}
+
+/**
+ * The pages already on this device, for pictures that must never start a download (the phone
+ * filmstrip). Read when `enabled` turns on and after each turn, which is when more arrive.
+ */
+export function useCachedPageIndexes({
+  data,
+  cacheContext,
+  activePageIndex,
+  enabled,
+}: {
+  readonly data: ReaderPageData;
+  readonly cacheContext: CoverCacheContextValue | null;
+  readonly activePageIndex: number;
+  readonly enabled: boolean;
+}): ReadonlySet<number> {
+  const [cached, setCached] = useStateReducer<ReadonlySet<number>, ReadonlySet<number>>(
+    (current, next) =>
+      current.size === next.size && [...next].every((index) => current.has(index)) ? current : next,
+    () => new Set<number>(),
+  );
+  const { providerId, mangaId, chapterId } = data;
+
+  // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: the cached-page lookup is a DB read
+  useEffect(() => {
+    if (!enabled || cacheContext === null) return;
+    let cancelled = false;
+    // Metadata only: verifying every blob on each turn would read whole pages back.
+    void listCachedChapterPageIndexes(cacheContext.db, { providerId, mangaId, chapterId }).then(
+      (indexes) => {
+        if (!cancelled) setCached(new Set(indexes));
+      },
+      // The filmstrip keeps its numbered frames; reading does not depend on it.
+      () => undefined,
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [activePageIndex, cacheContext, chapterId, enabled, mangaId, providerId, setCached]);
+
+  return cached;
 }
 
 /**
