@@ -31,6 +31,8 @@
     "QUOTA_HOLD_MS": "3000",
     "GATEWAY_TIMEOUT_MS": "20000",
     "METADATA_CACHE_TTL_MS": "300000",
+    // Oldest metadata copy served only while the source rate-limits or fails (24 h; 0 disables).
+    "METADATA_STALE_MAX_AGE_MS": "86400000",
     "COVER_CACHE_TTL_MS": "86400000",
     "DAILY_BUDGET": "100000",
   },

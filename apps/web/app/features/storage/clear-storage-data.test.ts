@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clearStorageData } from './clear-storage-data.js';
 import {
@@ -46,6 +46,11 @@ function createBlobAdapter(failingKeys: readonly string[] = []) {
   return { adapter, blobs, failures };
 }
 
+const { clearSavedResults } = vi.hoisted(() => ({
+  clearSavedResults: vi.fn<(kind?: string) => Promise<void>>(() => Promise.resolve()),
+}));
+vi.mock('@/lib/saved-results', () => ({ clearSavedResults }));
+
 describe('clearStorageData', () => {
   let restoreLocks: () => void;
 
@@ -72,6 +77,16 @@ describe('clearStorageData', () => {
 
   afterEach(() => {
     restoreLocks();
+  });
+
+  it('forgets saved provider results with the cache, and saved searches with the history', async () => {
+    const { db } = await createSqlJsHarness();
+    const { adapter } = createBlobAdapter();
+    await clearStorageData({ db, adapter, target: 'search_history' });
+    expect(clearSavedResults.mock.calls).toEqual([['search']]);
+    clearSavedResults.mockClear();
+    await clearStorageData({ db, adapter, target: 'provider_cache' });
+    expect(clearSavedResults.mock.calls).toEqual([[]]);
   });
 
   it('deletes provider cache blobs with their rows and leaves unrelated blobs alone', async () => {

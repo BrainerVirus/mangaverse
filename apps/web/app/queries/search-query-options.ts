@@ -2,8 +2,9 @@ import type { AppDrizzleDb } from '@app/db';
 import { listSavedSearches } from '@app/db/browser';
 import { DEFAULT_SEARCH_VIEW_STATE, fetchSearchPage, searchQueryKeys } from '@/features/search';
 import type { SearchViewState } from '@/features/search';
-import { rateLimitFailureOf } from '@app/shared';
+import { rateLimitFailureOf, type MangaIdentity } from '@app/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { isMangaIdentityList, savedResults } from '../lib/saved-results.js';
 import { QUERY_GC_TIMES, QUERY_STALE_TIMES } from './query-timing.js';
 import { fetchProviderSearchIdentities, listSearchProviders } from './provider-query-options.js';
 
@@ -79,6 +80,12 @@ export function shouldRetryProviderSearch(failureCount: number, error: unknown):
   return failureCount < 1 && !isRateLimitFailure(error);
 }
 
+const savedSearch = savedResults<readonly MangaIdentity[]>({
+  kind: 'search',
+  isUsable: isMangaIdentityList,
+  select: (results) => (results.length > 0 ? results : undefined),
+});
+
 /**
  * Provider identities for the typed query, one query per provider so a failure
  * or a retry stays local to that provider. Disabled for blank queries.
@@ -107,6 +114,7 @@ export function searchProviderQueryOptions(
             explicitContent,
             searchLanguage,
           ),
+    persister: savedSearch,
     staleTime: QUERY_STALE_TIMES.search,
     gcTime: QUERY_GC_TIMES.search,
     // A local-database change must not rerun the fan-out; only Retry or a new query does.

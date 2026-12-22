@@ -46,6 +46,7 @@
         "e2e-production/extensions-recipes.spec.ts",
         "e2e-production/offline-confidence.spec.ts",
         "e2e-production/reader-features.spec.ts",
+        "e2e-production/saved-results.spec.ts",
         "e2e-production/select-close-frame.spec.ts",
         "e2e-production/settings-onboarding.spec.ts",
         "e2e-production/shell-glass-settings.spec.ts",

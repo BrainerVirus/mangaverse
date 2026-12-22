@@ -810,3 +810,15 @@ export async function keepUnsignedProvider(page: Page, providerId: string): Prom
   await notice.getByRole('button', { name: 'Keep as is' }).click();
   await expect(notice).toContainText('Kept as unverified', { timeout: 20_000 });
 }
+
+/** Forgets the Discover and search results kept on the device, so the next load starts empty. */
+export function forgetSavedResults(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.deleteDatabase('mangaverse-saved-results');
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error ?? new Error('delete'));
+      }),
+  );
+}

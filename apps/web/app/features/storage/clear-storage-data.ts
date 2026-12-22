@@ -6,6 +6,7 @@ import {
   PAGE_CACHE_KIND,
 } from '@app/cache';
 import { i18n } from '@/i18n/runtime';
+import { clearSavedResults } from '@/lib/saved-results';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import type { PlatformAdapter, PlatformCapabilities } from '@app/platform';
 import type { AppResult } from '@app/shared';
@@ -21,6 +22,7 @@ export async function clearStorageData(input: {
   const { adapter, db, target } = input;
 
   if (target === 'provider_cache') {
+    await clearSavedResults();
     const { deleteCacheEntries, listAllCacheEntries } = await import('@/data/storage-repository');
     // A download is the user's offline copy, not cache: clearing provider cache keeps it.
     const entries = (await listAllCacheEntries(db)).filter(
@@ -60,6 +62,8 @@ export async function clearStorageData(input: {
     };
   }
 
+  // Saved answers are filed under the words that were searched for.
+  await clearSavedResults('search');
   const { clearSearchHistory } = await import('@/data/storage-repository');
   const clearedCount = await clearSearchHistory(db);
   return { target, clearedCount, failedCount: 0, reclaimedBlobs: 0 };
