@@ -281,7 +281,7 @@ reports `limiterAvailable`. The daily budget counts every non-preflight fetch
 invocation and stops at `DAILY_BUDGET - reserve`; `OPTIONS` CORS preflights
 still count as Worker invocations at the platform layer but answer 204 at the
 edge without touching the Quota Durable Object or `DAILY_BUDGET`.
-Durable Object, and `/health` itself never counts and stays exempt.
+`/health` itself never counts and stays exempt.
 
 **Metadata & cover cache and single-flight (W6).** Validated JSON and HTML
 metadata GETs for the reviewed `search`, `browseLatest`, `browsePopular`,
