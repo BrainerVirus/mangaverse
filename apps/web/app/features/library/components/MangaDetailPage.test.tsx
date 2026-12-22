@@ -978,7 +978,7 @@ describe('MangaDetailPage', () => {
     expect(surface?.querySelectorAll('[data-glass-tier]')).toHaveLength(1);
   });
 
-  it('Given chapters, Then the toolbar has no repeated heading and one non-wrapping row of matched controls', () => {
+  it('Given chapters, Then the toolbar has no repeated heading, one non-wrapping tool row and the filter outside it', () => {
     render(
       <MangaDetailPage
         mangaId={MANGA_ID}
@@ -996,12 +996,16 @@ describe('MangaDetailPage', () => {
       />,
     );
     expect(screen.queryByRole('heading', { level: 2, name: 'Chapters' })).toBeNull();
-    const controls = document.querySelector<HTMLElement>('[data-chapter-controls]');
-    expect(controls?.className).toContain('flex-nowrap');
+    const tools = document.querySelector<HTMLElement>(
+      '[data-chapter-controls] [data-chapter-tools]',
+    );
+    expect(tools?.className).toContain('flex-nowrap');
     const filter = screen.getByRole('radiogroup', { name: 'Filter chapters' });
     expect(within(filter).getAllByRole('radio')).toHaveLength(3);
-    expect(screen.getByLabelText('Sort chapters')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Download chapters' })).toBeInTheDocument();
+    expect(tools).not.toContainElement(filter);
+    for (const name of [/^Sort chapters/, 'Download chapters']) {
+      expect(tools).toContainElement(screen.getByRole('button', { name }));
+    }
   });
 });
 

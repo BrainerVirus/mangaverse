@@ -205,22 +205,24 @@ for (const variant of VARIANTS) {
         'true',
       );
 
-      // The chapters toolbar is one row of matched controls (36px on a fine pointer).
+      // The chapters toolbar is matched controls (36px on a fine pointer): the language, Sort and
+      // Download on one row, with the filter under it on a phone and beside it from the tablet.
       const controls = page.locator('[data-chapter-controls]');
       await expect(controls).toBeVisible();
-      const parts = [
-        page.getByRole('radiogroup', { name: 'Filter chapters' }),
-        page
-          .getByRole('combobox', { name: 'Sort chapters' })
-          .or(page.getByRole('button', { name: 'Sort chapters' })),
-        page.getByRole('button', { name: 'Download chapters' }),
-      ];
-      const boxes = [] as { y: number; height: number }[];
-      for (const part of parts) boxes.push(await box(part));
-      const rowTop = boxes[0]!.y;
-      for (const part of boxes) {
-        expect(Math.abs(part.y - rowTop)).toBeLessThanOrEqual(1.5);
+      const language = await box(controls.locator('[data-chapter-language]'));
+      const sort = await box(page.getByRole('button', { name: /^Sort chapters/ }));
+      const download = await box(page.getByRole('button', { name: 'Download chapters' }));
+      const filter = await box(page.getByRole('radiogroup', { name: 'Filter chapters' }));
+      for (const part of [language, sort, download, filter]) {
         expect(Math.abs(part.height - 36)).toBeLessThanOrEqual(1.5);
+      }
+      for (const part of [sort, download]) {
+        expect(Math.abs(part.y - language.y)).toBeLessThanOrEqual(1.5);
+      }
+      if (viewport.name === 'phone') {
+        expect(filter.y).toBeGreaterThanOrEqual(language.y + language.height);
+      } else {
+        expect(Math.abs(filter.y - language.y)).toBeLessThanOrEqual(1.5);
       }
       if (viewport.name === 'phone') {
         // Phone: the toolbar scrolls with the list, not the tab bar.

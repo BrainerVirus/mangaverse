@@ -1301,6 +1301,9 @@
         }
       ],
       "registryDependencies": ["menu", "sheet", "separator", "divided-list"],
+      "dependencies": [
+        "lucide-react"
+      ],
       "meta": {
         "version": "01590ba6",
         "source": "https://github.com/BrainerVirus/mangaverse/blob/01590ba6/packages/design-system/src/components/action-menu.tsx",

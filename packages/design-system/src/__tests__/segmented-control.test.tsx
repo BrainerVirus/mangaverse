@@ -178,6 +178,43 @@ describe('SegmentedControl', () => {
     expect(radio('Grid')).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('Given a count, Then it follows the label and is part of the name', () => {
+    render(
+      <SegmentedControl
+        label="Filter"
+        value="all"
+        options={[
+          { value: 'all', label: 'All' },
+          { value: 'unread', label: 'Unread', count: 12 },
+        ]}
+        onChange={() => {}}
+      />,
+    );
+    expect(radio('Unread 12')).toHaveTextContent('Unread12');
+    expect(radio('All')).toHaveTextContent(/^All$/);
+  });
+
+  it('Given scroll, Then options keep their label width inside a scroller with the shared fade', () => {
+    render(
+      <SegmentedControl
+        label="Filter"
+        value="grid"
+        options={options}
+        onChange={() => {}}
+        size="sm"
+        scroll
+      />,
+    );
+    const group = screen.getByRole('radiogroup', { name: 'Filter' });
+    const frame = group.closest('[data-slot="segmented-control-scroll"]');
+    // Nothing is cut off in jsdom, so both ends report reached and no fade shows.
+    expect(frame).toHaveAttribute('data-at-x-start');
+    expect(frame).toHaveAttribute('data-at-x-end');
+    expect(group.parentElement).toHaveClass('overflow-x-auto');
+    expect(radio('Compact')).toHaveClass('min-w-max');
+    expect(radio('Compact')).not.toHaveClass('min-w-0');
+  });
+
   it('stacks vertically when asked', () => {
     render(
       <SegmentedControl
