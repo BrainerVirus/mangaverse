@@ -261,7 +261,9 @@ describe('refreshProviderChapterPageLocator', () => {
     });
 
     expect(outcome).toMatchObject({ kind: 'resolved', result: { fromCache: false } });
-    expect(seen).toEqual([{ providerId: PROVIDER_ID, referer: 'https://www.mangagoku.com/' }]);
+    expect(seen).toEqual([
+      { providerId: PROVIDER_ID, referer: 'https://www.mangagoku.com/', operation: 'page' },
+    ]);
     expect(await getChapterPageLocator(db, CHAPTER_ID, 0)).toEqual({
       pageId: PAGE_ID,
       pageIndex: 0,
