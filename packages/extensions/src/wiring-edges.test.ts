@@ -233,11 +233,8 @@ describe('display, policy, settings draft and persistence edges', () => {
     const previous = global.mangaversePlatform;
     try {
       global.mangaversePlatform = undefined;
-      expect(currentExtensionInstallPolicy()).toMatchObject({
-        runtime: 'web',
-        appVersion: '0.0.1',
-      });
-      global.mangaversePlatform = { getCapabilities: () => ({}) };
+      expect(currentExtensionInstallPolicy()).toEqual({ runtime: 'web' });
+      global.mangaversePlatform = { getCapabilities: () => ({}), appVersion: '0.0.3' };
       expect(currentExtensionInstallPolicy()).toMatchObject({
         runtime: 'desktop',
         appVersion: '0.0.3',

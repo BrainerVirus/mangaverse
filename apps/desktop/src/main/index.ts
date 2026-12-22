@@ -19,7 +19,9 @@ import {
 } from 'electron';
 import { hidesApplicationMenu } from './application-menu.js';
 import { createAuthVault } from './auth-vault.js';
+import { releaseChannelOf } from '@app/shared';
 import {
+  appVersionArgument,
   detectElectronCapabilities,
   isSafeExternalUrl,
   NETWORK_DNS_STATE_IPC,
@@ -169,6 +171,7 @@ function createWindow(url: string) {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: [appVersionArgument(app.getVersion())],
     },
     show: false,
     ...windowChromeOptions(process.platform),
@@ -415,7 +418,7 @@ void app.whenReady().then(async () => {
 
     // After the window and the data host exist: checks are delayed and quiet (#215).
     const scriptUpdater =
-      app.getVersion().includes('-nightly.') && hasScriptInstall()
+      releaseChannelOf(app.getVersion()) === 'nightly' && hasScriptInstall()
         ? createScriptUpdater({
             currentVersion: app.getVersion(),
             resourcesPath: process.resourcesPath,

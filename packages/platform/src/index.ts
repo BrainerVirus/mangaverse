@@ -17,4 +17,5 @@ export * from './network-fetch.js';
 export * from './gateway.js';
 export * from './provider-transport.js';
 export * from './app-adapter.js';
+export * from './app-version-argument.js';
 export * from './window-chrome.js';

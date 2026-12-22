@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 
+import { setWebAppVersion } from './host-version.js';
 import { prepareManualExtensionInstall, prepareRegistryExtensionInstall } from './prepare-install';
 import type { ExtensionInstallPolicy } from './install-policy.js';
 
@@ -158,6 +159,8 @@ describe('policy enforcement', () => {
   });
 
   it('enforces the current app version when no policy override is passed', async () => {
+    setWebAppVersion('0.2.1');
+    onTestFinished(() => setWebAppVersion(undefined));
     const fetch = vi.fn<(input: unknown, init?: unknown) => Promise<Response>>(
       async () =>
         new Response(

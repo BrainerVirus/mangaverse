@@ -464,7 +464,7 @@ describe('recipe install signed and review edges', () => {
     const global = globalThis as { mangaversePlatform?: unknown };
     const previous = global.mangaversePlatform;
     try {
-      global.mangaversePlatform = { getCapabilities: () => ({}) };
+      global.mangaversePlatform = { getCapabilities: () => ({}), appVersion: '0.0.3' };
       const descriptor = await buildSignedDescriptor(key, recipeValue, { minHostVersion: '0.0.2' });
       expect(
         await prepareRecipeInstall(
@@ -674,7 +674,11 @@ describe('prepare install signed registry paths', () => {
         { runtime: 'desktop', appVersion: 'bad' },
         'extensions.catalog.host_version_invalid',
       ],
-      ['0.0.2', { runtime: 'desktop', appVersion: '99999999999999999999' }, null],
+      [
+        '0.0.2',
+        { runtime: 'desktop', appVersion: '99999999999999999999' },
+        'extensions.catalog.host_version_invalid',
+      ],
       ['0.0.2', { runtime: 'desktop', appVersion: '0.0.1' }, 'extensions.catalog.host_too_old'],
       ['0.0.2', { runtime: 'desktop', appVersion: '0.0.3' }, null],
       ['0.0.2', { runtime: 'desktop', appVersion: '0.0.4' }, null],
