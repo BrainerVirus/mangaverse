@@ -489,6 +489,12 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   translate (`--transition-duration-quick`), instant under reduced motion. A fully saved chapter
   read offline names its state in the reader chrome metadata ("Downloaded · Offline"); a partial
   chapter keeps the missing-pages note. Never add an offline page, takeover or redirect.
+- **Transient failures stay quiet.** A rate limit, timeout or server error keeps the slot's exact
+  placeholder while the app retries. Only when those retries run out does the placeholder stop
+  pulsing and carry one calm note with Retry, overlaid in the first affected slot: no countdown,
+  no alert, no layout shift. Loaded titles never leave the screen because a refresh failed. A
+  cover that replaces its placeholder fades in with `motion-safe:image-arrive`. Failures the user
+  must act on (DNS, TLS, a blocked or refused source) keep the error surfaces above.
 - **Discover loading is the real grid.** A section skeleton is the browse grid itself
   (`BROWSE_PREVIEW_GRID_CLASSES`, the same tracks as loaded cards: 148px phone / 168px tablet and
   desktop minimum, so 2 columns at 390, 3 at 834 and 6 at 1440; never shrink cards to force a

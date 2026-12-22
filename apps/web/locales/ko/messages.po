@@ -2621,11 +2621,10 @@ msgstr "{providerName}에서 탐색을 불러오지 못했습니다"
 msgid "discover.providers"
 msgstr "탐색 제공자"
 
-#. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
-#: app/routes/discover.lazy.tsx
-msgid "discover.rateLimited"
-msgstr "{providerName}의 요청이 제한되고 있습니다. {seconds}초 후에 다시 시도하세요."
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.retryMore"
+msgstr "작품 더 불러오기 다시 시도"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -2726,10 +2725,11 @@ msgstr "로그인하여 제공자 둘러보기"
 msgid "discover.spotlight"
 msgstr "스포트라이트 · {sectionTitle}"
 
+#. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
-msgid "discover.thisProvider"
-msgstr "이 제공자"
+msgid "discover.takingLonger"
+msgstr "작품을 불러오는 데 평소보다 시간이 걸리고 있습니다."
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts

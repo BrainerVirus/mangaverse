@@ -7,7 +7,7 @@ import {
   TINY_JPEG,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -18,8 +18,7 @@ const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
  * partially cached: those pages never reach the page cache.
  */
 async function failPages(page: Page, pageTokens: readonly string[]) {
-  await page.route('**/*.mangadex.network/**', async (route) => {
-    const url = route.request().url();
+  await routeMangaDexImages(page, 'pages', async (route, url) => {
     if (pageTokens.some((token) => url.includes(`/x${token}-`))) {
       await route.abort('failed');
       return;
@@ -66,7 +65,7 @@ test('Given a partially cached chapter, When reopened offline, Then the missing 
   await page.goBack();
   await page.context().setOffline(true);
   await routeMangaDex(page, 'all', (route) => route.abort('failed'));
-  await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
+  await routeMangaDexImages(page, 'pages', (route) => route.abort('failed'));
 
   await page.goForward();
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);

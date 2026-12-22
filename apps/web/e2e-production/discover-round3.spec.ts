@@ -9,6 +9,7 @@ import {
   type Route,
 } from '@playwright/test';
 import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './helpers.js';
+import { isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * Discover as a storefront, round 3 (mobile audit round 2).
@@ -20,10 +21,9 @@ import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './
  *
  * - signed in: a segmented pill group with 44px targets, cover rails directly on
  *   the page background and the tight spacing rhythm;
- * - signed in, source broken: when every section fails, one page-level error
- *   replaces the section rows and its Retry retries every failed section,
- *   settling without a refetch loop (partial failure keeps per-section rows,
- *   proven in DiscoverPage unit tests);
+ * - signed in, source down: every section keeps its placeholder under one calm
+ *   note whose Retry retries every failed section, settling without a refetch
+ *   loop (a failure that needs the user keeps its error, see error-surfaces);
  * - signed out: the account gate keeps the landing for Discover and Search, so
  *   no provider surface paints and no provider request fires;
  * - Search while a provider is in flight: the heading never claims 0 results.
@@ -79,8 +79,8 @@ async function phoneContext(
 /** Images never leave the machine; no scenario asserts on cover bytes. */
 async function serveImages(context: BrowserContext): Promise<void> {
   await Promise.all(
-    ['**/uploads.mangadex.org/**', '**/*.mangadex.network/**'].map((pattern) =>
-      context.route(pattern, (route) =>
+    (['covers', 'pages'] as const).map((kind) =>
+      routeMangaDexImages(context, kind, (route) =>
         route.fulfill({
           status: 200,
           headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
@@ -148,6 +148,7 @@ async function fakeGateway(
       const request = route.request();
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
       const url = new URL(request.url());
+      if (isMangaDexImage(url)) return route.fallback();
       const target = url.searchParams.get('url') ?? '';
       if (url.pathname !== '/fetch' || !target.startsWith('https://api.mangadex.org/')) {
         return json(route, { error: 'not_available' }, 404);
@@ -370,7 +371,7 @@ for (const engine of ENGINES) {
       }
     });
 
-    test('Given every section fails, When Discover settles, Then one page error replaces section rows and Retry retries all failures', async ({
+    test('Given every section fails, When Discover settles, Then the placeholders stay under one note and Retry retries all failures', async ({
       browser,
       baseURL,
     }) => {
@@ -384,14 +385,14 @@ for (const engine of ENGINES) {
         await finishOnboarding(page);
         await page.goto('/discover');
 
-        const error = page.getByTestId('discover-all-sections-error');
-        await expect(error).toBeVisible({
+        const note = page.getByTestId('discover-quiet-note');
+        await expect(note).toBeVisible({
           timeout: 30_000,
         });
-        // One page-level error replaces every per-section error row.
-        await expect(page.locator('[data-testid$="-error"]')).toHaveCount(1);
-        await expect(page.locator('section[aria-labelledby^="discover-section-"]')).toHaveCount(0);
-        await expect(error.getByRole('button', { name: 'Retry' })).toBeVisible();
+        await expect(note).toHaveCount(1);
+        await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
+        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        await expect(note.getByRole('button', { name: 'Retry' })).toBeVisible();
 
         await page.waitForTimeout(1_000);
         const gatewayBefore = gateway.count();
@@ -402,7 +403,7 @@ for (const engine of ENGINES) {
         expect(direct.count() - directBefore).toBe(0);
 
         // Retry retries every failed section (the gateway is hit again).
-        await error.getByRole('button', { name: 'Retry' }).click();
+        await note.getByRole('button', { name: 'Retry' }).click();
         await expect
           .poll(() => gateway.count() + direct.count(), { timeout: 15_000 })
           .toBeGreaterThan(gatewayBefore + directBefore);

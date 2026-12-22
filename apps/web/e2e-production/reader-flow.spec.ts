@@ -11,7 +11,7 @@ import {
   waitForNewPing,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -123,8 +123,8 @@ test('Given a cached chapter, When the network is gone and the reader is reopene
   await page.goBack();
   await page.context().setOffline(true);
   await routeMangaDex(page, 'all', (route) => route.abort('failed'));
-  await page.route('**/uploads.mangadex.org/**', (route) => route.abort('failed'));
-  await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
+  await routeMangaDexImages(page, 'covers', (route) => route.abort('failed'));
+  await routeMangaDexImages(page, 'pages', (route) => route.abort('failed'));
 
   await page.goForward();
   // Prove the environment, not just the assertions: the browser reports offline

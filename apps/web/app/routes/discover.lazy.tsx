@@ -44,6 +44,12 @@ import {
   discoverProvidersQueryOptions,
   discoverSettingsQueryOptions,
 } from '../queries/discover-query-options.js';
+import {
+  isTransientFailure,
+  retryTransient,
+  transientRecoveryInterval,
+  transientRetryDelay,
+} from '../queries/transient-retry.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
 import { goBackIfMarked, readerSessionState } from '../lib/navigation-history.js';
@@ -99,55 +105,29 @@ function resolveExpandedSectionMeta(
   return title === null ? null : { binding, title, sectionId: expandedSection.sectionId };
 }
 
-/** Reads the remaining rate-limit horizon out of the normalized failure chain. */
-function retryAfterMsOf(error: unknown): number | undefined {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
-    const details = (current as { readonly details?: unknown }).details;
-    if (typeof details === 'object' && details !== null) {
-      const value = (details as { readonly retryAfterMs?: unknown }).retryAfterMs;
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
-    }
-    current = (current as { readonly cause?: unknown }).cause;
-  }
-  return undefined;
-}
-
 /**
- * A rate-limited source gets its real horizon in the copy; everything else uses
- * the shared classifier, so offline, database and provider failures never share
- * one static sentence.
+ * A failure that usually clears on its own keeps the section's placeholder with one calm
+ * sentence; everything else uses the shared classifier, so offline, database and provider
+ * failures never share one static sentence.
  */
-function describeSectionFailure(
-  error: unknown,
-  providerName: string,
-  i18n: I18n,
-): DiscoverSectionFailure {
+function describeSectionFailure(error: unknown, i18n: I18n): DiscoverSectionFailure {
   const failure = describeProviderFailure(error);
-  const retryAfterMs = failure.retryAfterMs ?? retryAfterMsOf(error);
-  const seconds = Math.ceil((retryAfterMs ?? 0) / 1000);
-  // A gateway quota or upstream park already has source-aware copy with the
-  // horizon; only a plain provider 429 is described with the provider's name.
-  const gatewayManaged =
-    failure.rateLimit?.source === 'gateway_quota' ||
-    failure.rateLimit?.source === 'upstream_mangadex';
-  const message =
-    failure.kind === 'rate-limited' && retryAfterMs !== undefined && !gatewayManaged
-      ? i18n._(
-          msg({
-            id: 'discover.rateLimited',
-            comment: 'Provider name, then the remaining rate-limit wait in seconds.',
-            message: `${providerName} is limiting requests. Try again in ${seconds}s.`,
-          }),
-        )
-      : failure.message;
+  const transient = isTransientFailure(failure);
   return {
     kind: failure.kind,
-    message,
+    message: transient
+      ? i18n._(
+          msg({
+            id: 'discover.takingLonger',
+            comment: 'Calm note over a section placeholder after silent retries did not succeed.',
+            message: 'Titles are taking longer than usual to load.',
+          }),
+        )
+      : failure.message,
     details: failure.details,
+    ...(transient ? { transient: true } : {}),
     ...(failure.networkCause !== undefined ? { networkCause: failure.networkCause } : {}),
     ...(failure.dnsHostname !== undefined ? { dnsHostname: failure.dnsHostname } : {}),
-    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };
 }
 
@@ -218,7 +198,6 @@ function useExpandedSection(
   meta: ExpandedSectionMeta | null,
   activeProviderId: string | null,
   providerEnabled: boolean,
-  providerName: string,
   explicitContent: boolean,
   selectionScopeKey: string,
 ) {
@@ -239,8 +218,9 @@ function useExpandedSection(
     getNextPageParam: (lastPage) =>
       lastPage.hasMore ? lastPage.offset + PROVIDER_SECTION_PAGE_SIZE : undefined,
     meta: { feedback: { surface: 'inline' }, providerNetwork: true },
-    // Interactive: never queue a second request behind a parked gate or timeout.
-    retry: false,
+    retry: retryTransient,
+    retryDelay: transientRetryDelay,
+    refetchInterval: transientRecoveryInterval,
     enabled: canLoadExpandedSection(
       providerEnabled,
       dbStatus,
@@ -257,12 +237,10 @@ function useExpandedSection(
   );
 
   const error =
-    query.isError && results.length === 0
-      ? describeSectionFailure(query.error, providerName, i18n)
-      : undefined;
+    query.isError && results.length === 0 ? describeSectionFailure(query.error, i18n) : undefined;
 
   const nextPageError = query.isFetchNextPageError
-    ? describeSectionFailure(query.error, providerName, i18n)
+    ? describeSectionFailure(query.error, i18n)
     : undefined;
 
   // A failed next page retries only that page; a failed first page starts over.
@@ -362,13 +340,7 @@ function buildDiscoverData(
         providerId: provider.providerId,
         providerName: provider.providerName,
         sections: provider.sections.map((section, index) =>
-          toDiscoverSection(
-            provider.providerName,
-            section,
-            sectionQueries[index],
-            i18n,
-            railSections[index],
-          ),
+          toDiscoverSection(section, sectionQueries[index], i18n, railSections[index]),
         ),
       };
     }),
@@ -376,7 +348,6 @@ function buildDiscoverData(
 }
 
 function toDiscoverSection(
-  providerName: string,
   section: DiscoverProviderDescriptor['sections'][number],
   query: DiscoverSectionQuery | undefined,
   i18n: I18n,
@@ -385,12 +356,13 @@ function toDiscoverSection(
   if (query === undefined || query.isPending) {
     return { ...section, results: [], status: 'loading' };
   }
-  if (query.isError) {
+  // Titles already loaded stay on screen when a refresh fails.
+  if (query.isError && query.data === undefined) {
     return {
       ...section,
       results: [],
       status: 'error',
-      error: describeSectionFailure(query.error, providerName, i18n),
+      error: describeSectionFailure(query.error, i18n),
     };
   }
   const results = uniqueTitles(query.data?.results ?? []);
@@ -401,7 +373,7 @@ function toDiscoverSection(
     hasMore: query.data?.hasMore === true,
     ...(rail?.isFetching ? { isFetchingNextPage: true } : {}),
     ...(rail?.error != null && !rail.isFetching
-      ? { nextPageError: describeSectionFailure(rail.error, providerName, i18n) }
+      ? { nextPageError: describeSectionFailure(rail.error, i18n) }
       : {}),
   };
 }
@@ -575,13 +547,11 @@ function useDiscoverActiveProvider(
 ) {
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
-  const { t, i18n } = useLingui();
+  const { i18n } = useLingui();
   const activeProvider =
     providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
   const activeSections = activeProvider?.sections ?? [];
-  const activeProviderName =
-    activeProvider?.providerName ?? t({ id: 'discover.thisProvider', message: 'This provider' });
 
   const selectionScopeKey = activeProvider?.selectionScopeKey ?? 'unresolved';
   const previews = activeSections.map((section) => ({
@@ -607,7 +577,8 @@ function useDiscoverActiveProvider(
       return {
         queryKey: [...queryKey, 'rail', offset],
         enabled: false,
-        retry: false,
+        retry: retryTransient,
+        retryDelay: transientRetryDelay,
         meta: meta ?? { feedback: { surface: 'inline' }, providerNetwork: true },
         queryFn: ({ signal }: { signal: AbortSignal }) =>
           fetchProviderSectionPage(
@@ -651,7 +622,6 @@ function useDiscoverActiveProvider(
   return {
     activeProviderId,
     activeSections,
-    activeProviderName,
     stageSelectionScopeKey: selectionScopeKey,
     sectionQueries,
     loadMoreRailSection,
@@ -672,7 +642,6 @@ function useDiscoverFeed(
   const {
     activeProviderId,
     activeSections,
-    activeProviderName,
     stageSelectionScopeKey,
     sectionQueries,
     loadMoreRailSection,
@@ -704,7 +673,6 @@ function useDiscoverFeed(
     expandedSectionMeta,
     activeProviderId,
     providerEnabled,
-    activeProviderName,
     sources.explicitContent,
     stageSelectionScopeKey,
   );
@@ -715,7 +683,6 @@ function useDiscoverFeed(
     providerEnabled,
     activeProviderId,
     activeSections,
-    activeProviderName,
     sectionQueries,
     loadMoreRailSection,
     data,

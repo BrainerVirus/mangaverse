@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 
 import { artifactPath, horizontalOverflow, test } from './challenge-helpers.js';
 import { MANGADEX_APP_MANGA_ID } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * #492 Discover/search sweep: the provider fixture path must render cards and
@@ -129,7 +129,7 @@ test('Given a secret-bearing provider body, When a signed-out profile opens Disc
       body: JSON.stringify({ result: 'error', token: 'SECRET_TOKEN', errors: [{ status: 403 }] }),
     });
   });
-  await page.route('**/uploads.mangadex.org/**', (route) =>
+  await routeMangaDexImages(page, 'covers', (route) =>
     route.fulfill({ status: 403, headers: { 'access-control-allow-origin': '*' }, body: '{}' }),
   );
 

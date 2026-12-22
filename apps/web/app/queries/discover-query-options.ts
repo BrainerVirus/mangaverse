@@ -7,12 +7,17 @@ import { readSyncConfig } from '@/features/sync/config';
 import { loadSyncOverview } from '@/features/sync/status';
 import { readGatewayConfig } from '../lib/gateway-routing';
 import { warmRouteQuery } from '../lib/route-data.js';
+import {
+  retryTransient,
+  transientRecoveryInterval,
+  transientRetryDelay,
+} from './transient-retry.js';
 import { fetchDiscoverProviders, fetchProviderSectionPreview } from './provider-discover.js';
 
 /**
- * Discover's reads. None retries on its own and none reruns a failure when the page mounts: a
- * failure the route loader met reaches the page as its inline error with Retry, and only Retry,
- * or the next visit's loader, asks again.
+ * Discover's reads. None reruns a failure when the page mounts: a failure the route loader met
+ * reaches the page as it is. The local reads do not retry. A preview retries a transient failure
+ * behind its skeleton, then on a slow bounded interval, before only Retry or the next visit asks.
  */
 
 /**
@@ -57,7 +62,9 @@ export function discoverPreviewQueryOptions(
     queryKey: discoverQueryKeys.preview(providerId, sectionId, explicitContent, selectionScopeKey),
     queryFn: ({ signal }) =>
       fetchProviderSectionPreview(db, providerId, sectionId, signal, explicitContent),
-    retry: false,
+    retry: retryTransient,
+    retryDelay: transientRetryDelay,
+    refetchInterval: transientRecoveryInterval,
     retryOnMount: false,
     // Explicit freshness: a return to Discover within the window reuses the
     // rail instead of refetching every section after the global 30s.

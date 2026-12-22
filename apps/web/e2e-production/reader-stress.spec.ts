@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
 import { pagePng } from './raster-page.js';
 import { READER_PAGE_COUNT, pageCounter, scrollStripToPage } from './reader-strip-helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -16,7 +17,7 @@ test('Given a tall-raster strip, When the reader jumps end to end repeatedly, Th
   mockMangaDex,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: TALL_PAGE }),
   );
   const errors: string[] = [];
@@ -69,7 +70,7 @@ test('Given a cached chapter, When turns fire without waiting for paint, Then th
   mockMangaDex,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: pagePng(800, 1200) }),
   );
   const errors: string[] = [];

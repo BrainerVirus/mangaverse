@@ -228,16 +228,16 @@ test('Given each theme and width, When Discover loads from its skeletons, Then t
   testInfo.annotations.push({ type: 'discover-cls-themes', description: JSON.stringify(measured) });
 });
 
-test('Given every provider call fails, When Discover settles, Then one page-level error shows and the rails are gone', async ({
+test('Given every provider call fails, When Discover settles, Then the placeholders stay with one calm note and no error', async ({
   page,
   quickOnboarding,
   mockMangaDex,
 }) => {
   await routeMangaDex(page, 'search', (route) => route.fulfill({ status: 503, body: 'down' }));
   await page.goto('/discover');
-  await expect(page.getByTestId('discover-all-sections-error')).toHaveCount(1, { timeout: 30_000 });
-  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(1);
-  await expect(page.locator(SKELETON)).toHaveCount(0);
+  await expect(page.getByTestId('discover-quiet-note')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
+  await expect(page.locator(SKELETON)).toHaveCount(5);
 });
 
 test('Given one section still loads while another arrives, Then the real titles stay and only the settling section keeps its skeleton and one polite status', async ({

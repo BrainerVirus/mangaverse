@@ -64,6 +64,10 @@ const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 /** An upstream 429 without `Retry-After` parks its host for this long. */
 const DEFAULT_UPSTREAM_PARK_MS = 60_000;
 const DEFAULT_QUOTA_TIMEOUT_MS = 5_000;
+/** A burst whose bucket or slot frees within this is held, not refused. */
+const DEFAULT_QUOTA_HOLD_MS = 3_000;
+/** Shortest re-check while holding, so a near-full bucket cannot spin the Durable Object. */
+const MIN_HOLD_STEP_MS = 50;
 const DEFAULT_METADATA_CACHE_TTL_MS = 300_000;
 const DEFAULT_COVER_CACHE_TTL_MS = 86_400_000;
 /** Covers above 2 MiB still stream through on a miss, just never enter the cache. */
@@ -101,6 +105,8 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
   /** Optional owner public-key trust-root JSON (never private keys). */
   readonly GATEWAY_TRUST_ROOT?: string;
   readonly QUOTA_TIMEOUT_MS?: string;
+  /** Longest a rate-limited burst is held before it is refused (default 3 s; 0 refuses at once). */
+  readonly QUOTA_HOLD_MS?: string;
   /** W6 metadata cache TTL in ms (default 300 s; 0 disables cache and single-flight). */
   readonly METADATA_CACHE_TTL_MS?: string;
   /** Cover image edge cache TTL in ms (default 24 h; 0 disables cover caching). */
@@ -113,6 +119,8 @@ export interface GatewayDeps {
   /** Injected in tests; defaults to the Worker's global `fetch`. */
   readonly fetchImpl?: typeof fetch;
   readonly now?: () => number;
+  /** Injected in tests; waits while a short burst is held. */
+  readonly sleep?: (ms: number) => Promise<void>;
   /** Tests may provide their own owner policy artifact; production uses `policy.json`. */
   readonly policy?: unknown;
   /** Tests may inject a Cache API stub or `null` to force the per-isolate Map fallback. */
@@ -129,6 +137,33 @@ interface RequestContext {
   readonly killSwitch: ReturnType<typeof createKillSwitch>;
   readonly policy: ReturnType<typeof createPolicyRegistry>;
   readonly quota: QuotaClient;
+  readonly hold: HoldBurst;
+}
+
+type HoldBurst = <T extends { readonly ok: true } | QuotaRefusal>(
+  ask: (holdMs: number) => Promise<T>,
+) => Promise<T>;
+
+/**
+ * Holds a request through a short account/host rate wait instead of refusing it, so a
+ * page's opening burst is smoothed rather than answered 429. Upstream parks and the
+ * daily limits are never held: waiting cannot clear those.
+ */
+function createBurstHold(maxHoldMs: number, sleep: (ms: number) => Promise<void>): HoldBurst {
+  return async (ask) => {
+    let remaining = maxHoldMs;
+    for (;;) {
+      const budget = remaining >= MIN_HOLD_STEP_MS ? remaining : 0;
+      const decision = await ask(budget);
+      if (decision.ok || (decision.kind !== 'user_rate' && decision.kind !== 'host_rate')) {
+        return decision;
+      }
+      if (decision.retryAfterMs > budget) return decision;
+      const wait = Math.max(MIN_HOLD_STEP_MS, decision.retryAfterMs);
+      await sleep(wait);
+      remaining -= wait;
+    }
+  };
 }
 
 class LimiterUnavailableError extends Error {
@@ -148,12 +183,13 @@ interface QuotaStatusSnapshot {
 
 interface QuotaClient {
   countInvocation(): Promise<InvocationDecision>;
-  consumeUser(userId: string): Promise<{ readonly ok: true } | QuotaRefusal>;
+  consumeUser(userId: string, holdMs: number): Promise<{ readonly ok: true } | QuotaRefusal>;
   consumeHost(
     host: string,
     endpoint: string,
     userId: string,
     providerId: string,
+    holdMs: number,
   ): Promise<HostConsumeResult>;
   releaseHost(host: string, leaseId: string): Promise<void>;
   parkProvider(
@@ -230,8 +266,8 @@ function createQuotaClient(ctx: {
         retryAfterMs: body['retryAfterMs'],
       };
     },
-    async consumeUser(userId) {
-      const body = await call({ action: 'user', userId });
+    async consumeUser(userId, holdMs) {
+      const body = await call({ action: 'user', userId, holdMs });
       if (body['ok'] === true) return { ok: true };
       if (
         body['ok'] === false &&
@@ -246,8 +282,8 @@ function createQuotaClient(ctx: {
       }
       throw new LimiterUnavailableError('quota_user_shape');
     },
-    async consumeHost(host, endpoint, userId, providerId) {
-      const body = await call({ action: 'host', host, endpoint, userId, providerId });
+    async consumeHost(host, endpoint, userId, providerId, holdMs) {
+      const body = await call({ action: 'host', host, endpoint, userId, providerId, holdMs });
       if (body['ok'] === true && typeof body['leaseId'] === 'string') {
         return { ok: true, leaseId: body['leaseId'] };
       }
@@ -808,7 +844,9 @@ async function fetchUpstream(
     }
     let hostDecision: HostConsumeResult;
     try {
-      hostDecision = await quota.consumeHost(host, endpoint, userId, entry.providerId);
+      hostDecision = await ctx.hold((holdMs) =>
+        quota.consumeHost(host, endpoint, userId, entry.providerId, holdMs),
+      );
     } catch (error) {
       log?.({
         event: 'limiter_unavailable',
@@ -1103,6 +1141,10 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   const maxBytes = readPositiveInt(env.GATEWAY_MAX_BYTES, DEFAULT_MAX_BYTES);
   const quotaTimeoutMs = readPositiveInt(env.QUOTA_TIMEOUT_MS, DEFAULT_QUOTA_TIMEOUT_MS);
   const quota = createQuotaClient({ env, now, timeoutMs: quotaTimeoutMs });
+  const hold = createBurstHold(
+    readNonNegativeInt(env.QUOTA_HOLD_MS, DEFAULT_QUOTA_HOLD_MS),
+    deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+  );
   const cache = createMetadataCache({
     ttlMs: readNonNegativeInt(env.METADATA_CACHE_TTL_MS, DEFAULT_METADATA_CACHE_TTL_MS),
     now,
@@ -1379,7 +1421,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
 
     let userDecision: { readonly ok: true } | QuotaRefusal;
     try {
-      userDecision = await quota.consumeUser(userId);
+      userDecision = await hold((holdMs) => quota.consumeUser(userId, holdMs));
     } catch (error) {
       return limiterRefusal(
         error instanceof LimiterUnavailableError ? error.message : 'user',
@@ -1454,6 +1496,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       killSwitch,
       policy,
       quota,
+      hold,
     };
     const effectiveTimeout = Math.min(timeoutMs, entry.document.timeoutMs ?? timeoutMs);
     const effectiveMaxBytes = Math.min(maxBytes, entry.document.maxBytes ?? maxBytes);

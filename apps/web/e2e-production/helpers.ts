@@ -11,7 +11,7 @@ import {
   type Route,
 } from '@playwright/test';
 import { broker } from '../server/auth-broker.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 export const fixturesDir = fileURLToPath(
   new URL('../../../packages/extensions/src/mangadex/fixtures/', import.meta.url),
@@ -149,14 +149,14 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
       body,
     });
   });
-  await page.route('**/uploads.mangadex.org/**', async (route) => {
+  await routeMangaDexImages(page, 'covers', async (route) => {
     await route.fulfill({
       status: 200,
       headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
       body: TINY_JPEG,
     });
   });
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     await route.fulfill({
       status: 200,
       headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },

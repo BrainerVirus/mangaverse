@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { grayscalePng, MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -30,7 +31,7 @@ async function openReader(page: Page) {
 
 /** A portrait source, so the strip's row ratio is the served page's own. */
 async function servePortraitPages(page: Page) {
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'image/png',

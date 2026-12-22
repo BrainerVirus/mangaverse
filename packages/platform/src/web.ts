@@ -18,6 +18,7 @@ import {
   type CheckedRedirectOutcome,
 } from './network-fetch.js';
 import { fetchThroughGateway } from './gateway.js';
+import { createGatewayPacer } from './gateway-pacer.js';
 import {
   isStorageFullFailure,
   platformGatewayRefused,
@@ -57,6 +58,8 @@ const providerDomainsByProvider = new Map<string, readonly string[]>();
 /** Providers whose registration names a reviewed gateway identity (S14). */
 type GatewayIdentity = NonNullable<ProviderNetworkRegistration['gateway']>;
 const gatewayByProvider = new Map<string, GatewayIdentity>();
+/** Shared by every adapter instance: the gateway counts one account, not one adapter. */
+const gatewayPacer = createGatewayPacer();
 
 function requiresGateway(providerId: string): boolean {
   return gatewayByProvider.get(normalizeProviderId(providerId))?.required === true;
@@ -1050,11 +1053,7 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
           return err(platformInvalidUrl('Provider may not reach this host.'));
         }
         const gateway = gatewayConfigFor(input.providerId);
-        if (
-          requiresGateway(input.providerId) ||
-          gateway?.config.preferGateway === true ||
-          gateway?.config.preferGatewayApi === true
-        ) {
+        if (requiresGateway(input.providerId) || gateway?.config.preferGateway === true) {
           if (!gateway)
             return err(platformGatewayRefused('This source requires a configured gateway.'));
           // MangaDex's edge refuses non-localhost browser origins, so the direct
@@ -1069,7 +1068,7 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
               }),
             );
           }
-          return providerRequestThroughGateway(input, access);
+          return gatewayPacer.run(input.url, () => providerRequestThroughGateway(input, access));
         }
 
         const fetchImpl =

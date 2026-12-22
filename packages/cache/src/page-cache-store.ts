@@ -33,6 +33,7 @@ import { isBlobWriteInFlight, withBlobWrite } from './blob-writes.js';
 import { scheduleByteFetch, type ByteFetchPriority } from './byte-fetch-scheduler.js';
 import { deleteBlobKeys } from './blob-deletes.js';
 import { downscaleForDisplay } from './display-downscale.js';
+import { isPlaceholderImage, PLACEHOLDER_IMAGE_FAILURE } from './placeholder-images.js';
 import { touchCacheEntryThrottled } from './touch-throttle.js';
 import {
   gateCachedImageBytes,
@@ -186,6 +187,16 @@ async function resolveStoredPageUrl(
 }
 
 /**
+ * The page on screen waits out a short refusal behind its placeholder and then loads. Prefetch
+ * and downloads get the refusal back at once, because they stop their whole run on it.
+ */
+const VISIBLE_PAGE_PARK_WAIT_MS = 10_000;
+
+function visiblePageWait(priority: ByteFetchPriority): { readonly maxParkWaitMs?: number } {
+  return priority === 'foreground' ? { maxParkWaitMs: VISIBLE_PAGE_PARK_WAIT_MS } : {};
+}
+
+/**
  * Desktop path: main fetches the image under the provider's allowlist and writes it
  * to the page store, so no page bytes enter this process. `unsupported` means the
  * adapter has no main store and the caller should fall back to fetching bytes.
@@ -215,6 +226,7 @@ async function storeRemotePageInMain(
     const result = await scheduleByteFetch({
       url: input.remoteUrl,
       priority: options.priority,
+      ...visiblePageWait(options.priority),
       ...(options.signal !== undefined ? { signal: options.signal } : {}),
       run: () =>
         store({
@@ -346,6 +358,7 @@ async function fetchRemotePage(
   const result = await scheduleByteFetch({
     url: remoteUrl,
     priority: options.priority,
+    ...visiblePageWait(options.priority),
     ...(options.signal !== undefined ? { signal: options.signal } : {}),
     run: () =>
       adapter.network.fetchBytes(remoteUrl, {
@@ -443,6 +456,8 @@ export async function getCachedPageObjectUrlOutcome(
   if (!blobResult.ok || blobResult.value === undefined) {
     return { kind: 'miss' };
   }
+  // Stored before this check existed: fetch the real page over it.
+  if (await isPlaceholderImage(blobResult.value.data)) return { kind: 'miss' };
 
   const gated = gateCachedImageBytes(
     blobResult.value.data,
@@ -493,6 +508,9 @@ async function storePageBlob(
   const chapterId = String(input.chapterId);
   const blobKey = buildPageBlobKey(providerId, mangaId, chapterId, input.pageIndex);
   const entryId = buildPageCacheEntryId(providerId, mangaId, chapterId, input.pageIndex);
+  if (await isPlaceholderImage(input.data)) {
+    return { kind: 'failed', failure: PLACEHOLDER_IMAGE_FAILURE };
+  }
   const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
   const gated = gateCachedImageBytes(input.data, input.mimeType, capabilities);
   if (!gated.ok) {

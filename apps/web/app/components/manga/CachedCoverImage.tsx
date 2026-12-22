@@ -66,7 +66,7 @@ export function CachedCoverImage({
 }: CachedCoverImageProps) {
   const { i18n } = useLingui();
   const { containerRef, visible } = useCoverInViewport();
-  const { src, failed, failure, cacheReady } = useCoverObjectUrl({
+  const { src, arrived, failed, failure, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
     remoteUrl,
@@ -80,8 +80,8 @@ export function CachedCoverImage({
       ? ''
       : readerFormatFailureText(formatFailure.code, formatFailure.message, i18n);
   // The placeholder is static: a pulse cut off mid-cycle when the cover resolves reads as an
-  // opacity dip, and it would keep looping under reduced motion. The image paints the same muted
-  // ground until it decodes, so placeholder -> image never shows a bare frame. An unsupported
+  // opacity dip, and it would keep looping under reduced motion. An arriving image fades in over
+  // the slot's own muted ground, so placeholder -> image never shows a bare frame. An unsupported
   // or mislabeled cover bytes refusal is surfaced as the typed format state instead.
   if (!cacheReady || failed || src === undefined) {
     if (formatFailure !== undefined) {
@@ -108,7 +108,7 @@ export function CachedCoverImage({
       ref={containerRef}
       src={src}
       alt={alt}
-      className={cn('bg-muted', className)}
+      className={cn('bg-muted', arrived && 'motion-safe:image-arrive', className)}
       loading="lazy"
       decoding="async"
       data-cover-url={remoteUrl}

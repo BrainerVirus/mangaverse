@@ -16,6 +16,7 @@ import {
 } from './constants.js';
 import { withBlobWrite } from './blob-writes.js';
 import { scheduleByteFetch } from './byte-fetch-scheduler.js';
+import { isPlaceholderImage, PLACEHOLDER_IMAGE_FAILURE } from './placeholder-images.js';
 import { touchCacheEntryThrottled } from './touch-throttle.js';
 import {
   gateCachedImageBytes,
@@ -56,6 +57,12 @@ export interface CoverCacheUsageSummary {
   readonly totalBytes: number;
   readonly totalCount: number;
 }
+
+/**
+ * How long a cover stays queued behind a rate-limit park. Its slot already shows the quiet
+ * placeholder, so it waits and then loads; only a park longer than this counts as a failure.
+ */
+const COVER_PARK_WAIT_MS = 15 * 60_000;
 
 const inFlightFetches = new Map<string, Promise<CoverCacheLookupOutcome>>();
 
@@ -182,6 +189,8 @@ export async function getCachedCoverObjectUrlOutcome(
   if (!blobResult.ok || blobResult.value === undefined) {
     return { kind: 'miss' };
   }
+  // Stored before this check existed: fetch the real cover over it.
+  if (await isPlaceholderImage(blobResult.value.data)) return { kind: 'miss' };
 
   const gated = gateCachedImageBytes(
     blobResult.value.data,
@@ -225,6 +234,9 @@ async function storeCoverInCacheOutcome(
   const mangaId = String(input.mangaId);
   const blobKey = buildCoverBlobKey(providerId, mangaId);
   const entryId = buildCoverCacheEntryId(providerId, mangaId);
+  if (await isPlaceholderImage(input.data)) {
+    return { kind: 'failed', failure: PLACEHOLDER_IMAGE_FAILURE };
+  }
   const capabilities = await imageDecodeCapabilities(input.imageCapabilities);
   const gated = gateCachedImageBytes(input.data, input.mimeType, capabilities);
   if (!gated.ok) {
@@ -324,6 +336,7 @@ async function storeCoverInMain(
     const result = await scheduleByteFetch({
       url: input.remoteUrl,
       priority: 'foreground',
+      maxParkWaitMs: COVER_PARK_WAIT_MS,
       run: runFetch,
     });
     if (result === undefined) {
@@ -387,6 +400,7 @@ async function fetchRemoteCover(
   const result = await scheduleByteFetch({
     url: remoteUrl,
     priority: 'foreground',
+    maxParkWaitMs: COVER_PARK_WAIT_MS,
     run: () =>
       adapter.network.fetchBytes(
         remoteUrl,

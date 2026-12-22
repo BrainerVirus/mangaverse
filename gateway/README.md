@@ -252,9 +252,14 @@ heavy account cannot drain a shared host allowance while other users still need
 it; the per-account `USER_RPM` cap remains in force. Before an upstream fetch,
 the Durable Object grants a per-host in-flight lease (`HOST_CONCURRENCY`, default
 4); excess in-flight fetches are refused `429 source: gateway_quota, scope:
-host_rate` without upstream traffic, and a lease is released when headers/body
+host_rate` without upstream traffic once the burst hold below runs out, and a lease is released when headers/body
 handling finishes (stream close/cancel/error) or expires after
 `HOST_CONCURRENCY_LEASE_MS`, so a crashed request cannot deadlock a host.
+
+**Burst hold.** An account or host rate wait that fits in `QUOTA_HOLD_MS`
+(default 3 s in total per check, `0` refuses at once) is held and asked again
+instead of answered `429`, so a page's opening burst is smoothed. A held request
+is not counted as a refusal. Upstream parks and daily budgets are never held.
 
 **Provider-wide upstream 429 parks.** MangaDex documents that a 429 applies to
 all `*.mangadex.org` until the rate recovers, and persisting through 429 can
@@ -439,9 +444,16 @@ replace advice.
 
 `packages/platform/src/web.ts` keeps the gateway as a transport option:
 
-- Requests go local data → direct → gateway (spec W4). The direct attempt stays
-  first where the browser allows CORS; the gateway is used when the direct
-  request fails with CORS/network error, answers 403, or hides a redirect.
+- The web build sets `preferGateway`: every MangaDex request, covers and chapter
+  pages included, goes local data → gateway. MangaDex refuses cross-origin API
+  calls and answers a cross-origin image request with a `200` placeholder
+  picture, which no fallback can detect from the status. Image bytes therefore
+  count against the account, host and daily limits above.
+- Without `preferGateway`, requests go local data → direct → gateway (spec W4):
+  the gateway is used when the direct request fails with a CORS/network error,
+  answers 403, or hides a redirect.
+- The client keeps at most 4 requests in flight per upstream host and waits out
+  a short refusal once for all of them.
 - A provider is gateway-eligible only when its `ProviderNetworkRegistration`
   carries explicit `gateway: { version, digest? }` metadata (the bundled
   MangaDex registration from `provider-allowlist-sync` does). No hard-coded

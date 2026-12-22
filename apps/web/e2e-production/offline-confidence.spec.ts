@@ -8,7 +8,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -70,7 +70,7 @@ async function mockTwoChapterTitle(page: Page): Promise<{ failImages: (failed: b
     }
     return route.fallback();
   });
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     if (failImages) return route.abort('failed');
     return route.fallback();
   });

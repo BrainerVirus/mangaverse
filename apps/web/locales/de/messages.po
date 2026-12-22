@@ -2621,11 +2621,10 @@ msgstr "{providerName} konnte Entdecken nicht laden."
 msgid "discover.providers"
 msgstr "Anbieter in Entdecken"
 
-#. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
-#: app/routes/discover.lazy.tsx
-msgid "discover.rateLimited"
-msgstr "{providerName} schränkt Anfragen ein. Versuchen Sie es in {seconds}s noch einmal."
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.retryMore"
+msgstr "Laden weiterer Titel erneut versuchen"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -2726,10 +2725,11 @@ msgstr "Melden Sie sich an, um nach Anbietern zu suchen"
 msgid "discover.spotlight"
 msgstr "Spotlight · {sectionTitle}"
 
+#. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
-msgid "discover.thisProvider"
-msgstr "Dieser Anbieter"
+msgid "discover.takingLonger"
+msgstr "Das Laden der Titel dauert länger als gewöhnlich."
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts

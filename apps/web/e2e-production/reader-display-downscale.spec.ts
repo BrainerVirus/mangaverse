@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { grayscalePng, MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -32,7 +33,7 @@ test('Given a 2400x3600 page, When display downscale is Auto then Off, Then the 
 }) => {
   const large = grayscalePng(LARGE_WIDTH, LARGE_HEIGHT);
   // Registered after the shared mock, so it answers the image CDN instead.
-  await page.route('**/*.mangadex.network/**', (route) =>
+  const unrouteLarge = await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: large }),
   );
 
@@ -49,8 +50,8 @@ test('Given a 2400x3600 page, When display downscale is Auto then Off, Then the 
 
   // Off, with the image CDN unreachable: the page can only come from the stored
   // blob, so its full size proves Auto never rewrote it.
-  await page.unroute('**/*.mangadex.network/**');
-  await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
+  await unrouteLarge();
+  await routeMangaDexImages(page, 'pages', (route) => route.abort('failed'));
   const off = await openFirstPage(page);
   expect(off).toEqual({ width: LARGE_WIDTH, height: LARGE_HEIGHT });
 });

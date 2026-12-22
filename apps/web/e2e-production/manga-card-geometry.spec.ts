@@ -3,7 +3,7 @@ import { crc32, deflateSync } from 'node:zlib';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -47,7 +47,7 @@ function orangePng(width: number, height: number): Buffer {
 
 /** Six titles, so the grid has neighbours in the same row and in the row below. */
 async function stubCovers(page: Page): Promise<void> {
-  await page.route('**/uploads.mangadex.org/**', (route) =>
+  await routeMangaDexImages(page, 'covers', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: orangePng(256, 384) }),
   );
   await routeMangaDex(page, 'search', (route) => {

@@ -314,6 +314,105 @@ test("an abandoned in-flight lease expires so a crashed request cannot deadlock 
   quotaReleaseHost(state, "api.mangadex.org", recovered.leaseId, now + 5_200);
 });
 
+// --- Short burst holds --------------------------------------------------------
+
+test("a cold Discover burst is held through short waits instead of refused", async () => {
+  const waits = [];
+  const clock = createClock();
+  const harness = await createHarness({
+    clock,
+    sleep: async (ms) => {
+      waits.push(ms);
+      clock.advance(ms);
+    },
+    env: {
+      HEALTH_TOKEN: "hold-health",
+      USER_RPM: "240",
+      USER_BURST: "30",
+      HOST_RPM: "120",
+      HOST_BURST: "4",
+      HOST_CONCURRENCY: "4",
+      QUOTA_HOLD_MS: "3000",
+      METADATA_CACHE_TTL_MS: "0",
+    },
+    handler: () => jsonResponse({ ok: true }),
+  });
+  const statuses = [];
+  for (let index = 0; index < 7; index += 1) {
+    const response = await harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
+    statuses.push(response.status);
+    await response.arrayBuffer();
+  }
+  assert.deepEqual(statuses, Array(7).fill(200));
+  assert.ok(waits.length > 0);
+  assert.ok(waits.every((ms) => ms <= 3_000));
+  const health = await harness.gateway.handle(healthRequest("hold-health"));
+  assert.equal((await health.json()).refusals.gateway_quota, undefined, "a hold is not a refusal");
+});
+
+test("a hold is bounded and never waits out an upstream park", async () => {
+  const waits = [];
+  const clock = createClock();
+  const options = {
+    clock,
+    sleep: async (ms) => {
+      waits.push(ms);
+      clock.advance(ms);
+    },
+    handler: () => jsonResponse({ ok: true }),
+  };
+  const slow = await createHarness({
+    ...options,
+    env: { ...HIGH_LIMITS, USER_RPM: "1", USER_BURST: "1", QUOTA_HOLD_MS: "3000" },
+  });
+  const send = (harness) => harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
+  await (await send(slow)).arrayBuffer();
+  assert.equal((await send(slow)).status, 429);
+  assert.deepEqual(waits, [], "a 60 s wait is refused at once");
+
+  const parked = await createHarness({
+    ...options,
+    env: { ...HIGH_LIMITS, QUOTA_HOLD_MS: "3000", METADATA_CACHE_TTL_MS: "0" },
+    handler: () => new Response("slow down", { status: 429, headers: { "retry-after": "1" } }),
+  });
+  assert.equal((await send(parked)).status, 429);
+  const second = await send(parked);
+  assert.equal(second.status, 429);
+  assert.equal((await second.json()).scope, "endpoint_parked");
+  assert.deepEqual(waits, []);
+});
+
+test("MangaDex image fetches never forward the page's Origin or Referer", async () => {
+  const cover = "https://uploads.mangadex.org/covers/manga-1/cover.jpg";
+  const page = "https://node-1.mangadex.network/data/hash-1/1-page.jpg";
+  const harness = await createHarness({
+    env: { ...HIGH_LIMITS },
+    handler: () =>
+      new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+        status: 200,
+        headers: { "content-type": "image/jpeg" },
+      }),
+  });
+  for (const [target, operation] of [
+    [cover, "cover"],
+    [page, "page"],
+  ]) {
+    const response = await harness.gateway.handle(
+      targetRequest(
+        target,
+        harness.token,
+        { headers: { origin: "https://app.test", referer: "https://app.test/discover" } },
+        { operation },
+      ),
+    );
+    assert.equal(response.status, 200);
+    await response.arrayBuffer();
+    const [call] = harness.calls.filter((entry) => entry.url === target);
+    assert.equal(call.headers.get("origin"), null);
+    assert.equal(call.headers.get("referer"), null);
+  }
+});
+
 // --- Metadata cache + single-flight ------------------------------------------
 
 test("metadata cache covers search, detail and chapters, and never pages or images", async () => {

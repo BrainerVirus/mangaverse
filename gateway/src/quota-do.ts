@@ -57,7 +57,12 @@ export interface DurableObjectStateLike {
 
 type QuotaAction =
   | { readonly action: 'count'; readonly now: number }
-  | { readonly action: 'user'; readonly now: number; readonly userId: string }
+  | {
+      readonly action: 'user';
+      readonly now: number;
+      readonly userId: string;
+      readonly holdMs?: number;
+    }
   | {
       readonly action: 'host';
       readonly now: number;
@@ -65,6 +70,7 @@ type QuotaAction =
       readonly endpoint: string;
       readonly userId: string;
       readonly providerId?: string;
+      readonly holdMs?: number;
     }
   | {
       readonly action: 'release';
@@ -146,6 +152,11 @@ function readString(value: unknown, maxLength: number): string | undefined {
     : undefined;
 }
 
+/** An absent or malformed hold counts every refusal, as before holds existed. */
+function readHoldMs(value: unknown): { readonly holdMs?: number } {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? { holdMs: value } : {};
+}
+
 function parseAction(value: unknown): QuotaAction | undefined {
   if (!isRecord(value)) return undefined;
   const action = value['action'];
@@ -155,7 +166,7 @@ function parseAction(value: unknown): QuotaAction | undefined {
   if (action === 'user') {
     const userId = readString(value['userId'], 128);
     if (userId === undefined) return undefined;
-    return { action, now, userId };
+    return { action, now, userId, ...readHoldMs(value['holdMs']) };
   }
   if (action === 'host') {
     const host = readString(value['host'], 253);
@@ -172,6 +183,7 @@ function parseAction(value: unknown): QuotaAction | undefined {
       endpoint,
       userId,
       ...(providerId !== undefined ? { providerId } : {}),
+      ...readHoldMs(value['holdMs']),
     };
   }
   if (action === 'release') {
@@ -249,7 +261,10 @@ function applyAction(
     return { action: 'status', ok: true, ...quotaStatus(state, config, action.now) };
   }
   if (action.action === 'user') {
-    return { action: 'user', ...quotaConsumeUser(state, config, action.userId, action.now) };
+    return {
+      action: 'user',
+      ...quotaConsumeUser(state, config, action.userId, action.now, action.holdMs),
+    };
   }
   if (action.action === 'host') {
     const input: HostConsumeInput = {
@@ -258,6 +273,7 @@ function applyAction(
       userId: action.userId,
       ...(action.providerId !== undefined ? { providerId: action.providerId } : {}),
       now: action.now,
+      ...(action.holdMs !== undefined ? { holdMs: action.holdMs } : {}),
     };
     return { action: 'host', ...quotaConsumeHost(state, config, input) };
   }

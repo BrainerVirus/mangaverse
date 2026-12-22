@@ -6,11 +6,15 @@ import type { AppError, AppResult } from '@app/shared';
  * so one cold screen or an open chapter cannot burst a host faster than the
  * provider tolerates:
  *
- * - at most `maxConcurrentPerHost` requests in flight per host (default 5)
+ * - at most `maxConcurrentPerHost` requests in flight per host (default 4, the web
+ *   gateway's reviewed baseline for one upstream host)
  * - starts spaced at least `minSpacingMs` apart per host (default 60ms)
  * - short transient rate-limit parks (`<= 10s`) pause the host queue and resume
- *   automatically once the horizon passes; longer parks (default 60s) fail
- *   queued and arriving calls fast until the horizon ends
+ *   automatically once the horizon passes
+ * - a longer park (default 60s) fails queued and arriving calls fast until the horizon
+ *   ends, except calls whose `maxParkWaitMs` covers it (covers: their placeholder is
+ *   already on screen, so waiting is quieter than failing). A refused call that set it
+ *   goes back in line for a bounded number of attempts
  *
  * FIFO within a priority class; foreground work (the visible page or card) is
  * dispatched before queued background prefetch work. The store-level in-flight
@@ -25,7 +29,7 @@ export interface ByteFetchSchedulerOptions {
 }
 
 export const DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS: ByteFetchSchedulerOptions = {
-  maxConcurrentPerHost: 5,
+  maxConcurrentPerHost: 4,
   minSpacingMs: 60,
   defaultParkMs: 60_000,
 };
@@ -36,6 +40,9 @@ export const DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS: ByteFetchSchedulerOptions = {
  */
 const SHORT_PARK_PAUSE_MAX_MS = 10_000;
 
+/** Starts one call may use: the first, then a quiet return after each pause. */
+const MAX_ATTEMPTS = 3;
+
 const MAX_PARK_MS = 60 * 60 * 1000;
 
 let options: ByteFetchSchedulerOptions = { ...DEFAULT_BYTE_FETCH_SCHEDULER_OPTIONS };
@@ -45,6 +52,10 @@ interface ScheduleEntry<T> {
   readonly run: () => Promise<AppResult<T>>;
   readonly resolve: (result: AppResult<T>) => void;
   readonly reject: (reason: unknown) => void;
+  readonly maxParkWaitMs: number;
+  readonly retryRefused: boolean;
+  readonly signal: AbortSignal | undefined;
+  attempts: number;
   settled: boolean;
   cleanup: (() => void) | undefined;
 }
@@ -203,38 +214,49 @@ function pickNextEntry(host: HostState): ScheduleEntry<unknown> | undefined {
   return entry;
 }
 
+/** Whether a call stays in line through the host's current park. */
+function waitsOutPark(maxParkWaitMs: number, host: HostState, remaining: number): boolean {
+  return maxParkWaitMs > SHORT_PARK_PAUSE_MAX_MS ? remaining <= maxParkWaitMs : !host.failFastPark;
+}
+
+/** Fails the calls that will not wait for a park and wakes the host for those that will. */
+function holdQueueForPark(hostName: string, host: HostState, remaining: number): void {
+  const waiting: ScheduleEntry<unknown>[] = [];
+  for (const entry of host.queue) {
+    if (waitsOutPark(entry.maxParkWaitMs, host, remaining)) waiting.push(entry);
+    else settleQueuedAsRateLimited(entry, remaining);
+  }
+  host.queue = waiting;
+  clearHostTimer(host);
+  if (waiting.length > 0) wakeHostTimer(hostName, host, host.parkedUntil);
+}
+
 function parkHost(hostName: string, host: HostState, addedParkMs: number): void {
   const now = nowMs();
   const previousUntil = host.parkedUntil;
   host.parkedUntil = Math.max(previousUntil, now + addedParkMs);
   const remaining = Math.max(0, host.parkedUntil - now);
+  if (remaining > SHORT_PARK_PAUSE_MAX_MS) host.failFastPark = true;
+  else if (now >= previousUntil) host.failFastPark = false;
+  holdQueueForPark(hostName, host, remaining);
+}
 
-  if (remaining > SHORT_PARK_PAUSE_MAX_MS) {
-    host.failFastPark = true;
-    clearHostTimer(host);
-    for (const entry of host.queue) {
-      settleQueuedAsRateLimited(entry as ScheduleEntry<unknown>, remaining);
-    }
-    host.queue = [];
-    return;
+/** Puts a refused call back at the head of the line when it may still wait and try again. */
+function requeueRefused<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>): boolean {
+  const remaining = Math.max(0, host.parkedUntil - nowMs());
+  if (
+    entry.settled ||
+    !entry.retryRefused ||
+    entry.signal?.aborted === true ||
+    entry.attempts >= MAX_ATTEMPTS ||
+    !waitsOutPark(entry.maxParkWaitMs, host, remaining)
+  ) {
+    return false;
   }
-
-  if (now >= previousUntil) {
-    host.failFastPark = false;
-  }
-  if (host.failFastPark) {
-    clearHostTimer(host);
-    for (const entry of host.queue) {
-      settleQueuedAsRateLimited(entry as ScheduleEntry<unknown>, remaining);
-    }
-    host.queue = [];
-    return;
-  }
-
-  clearHostTimer(host);
-  if (host.queue.length > 0) {
-    wakeHostTimer(hostName, host, host.parkedUntil);
-  }
+  host.queue.unshift(entry as ScheduleEntry<unknown>);
+  host.active = Math.max(0, host.active - 1);
+  pumpHost(hostName, host);
+  return true;
 }
 
 function finishEntry<T>(
@@ -254,12 +276,16 @@ function finishEntry<T>(
 
 function runEntry<T>(hostName: string, host: HostState, entry: ScheduleEntry<T>): void {
   host.active += 1;
+  entry.attempts += 1;
   host.lastStartedAt = nowMs();
   void entry.run().then(
     (result) => {
       if (!result.ok) {
         const parkMs = rateLimitRetryAfterMs(result.error, options.defaultParkMs);
-        if (parkMs !== undefined) parkHost(hostName, host, parkMs);
+        if (parkMs !== undefined) {
+          parkHost(hostName, host, parkMs);
+          if (requeueRefused(hostName, host, entry)) return;
+        }
       }
       finishEntry(hostName, host, entry, result);
     },
@@ -285,19 +311,7 @@ function pumpHost(hostName: string, host: HostState): void {
 
   const now = nowMs();
   if (now < host.parkedUntil) {
-    const remaining = host.parkedUntil - now;
-    if (!host.failFastPark) {
-      if (host.timerAt === undefined || host.timerAt < host.parkedUntil) {
-        clearHostTimer(host);
-        wakeHostTimer(hostName, host, host.parkedUntil);
-      }
-      return;
-    }
-    for (const entry of host.queue) {
-      settleQueuedAsRateLimited(entry as ScheduleEntry<unknown>, remaining);
-    }
-    host.queue = [];
-    clearHostTimer(host);
+    holdQueueForPark(hostName, host, host.parkedUntil - now);
     return;
   }
   host.failFastPark = false;
@@ -343,20 +357,26 @@ export interface ScheduleByteFetchInput<T> {
   readonly url: string;
   readonly priority?: ByteFetchPriority;
   readonly signal?: AbortSignal | undefined;
+  /**
+   * Longest park this call waits out, whether queued behind it or refused itself. Without it a
+   * queued call waits out short parks only and a refusal is returned to the caller.
+   */
+  readonly maxParkWaitMs?: number;
   readonly run: () => Promise<AppResult<T>>;
 }
 
 /**
- * Runs one byte fetch under the shared per-host pacing gate. The result is
- * returned verbatim (including failures) and slots are released in `finally`;
- * a rate-limit failure never retries automatically.
+ * Runs one byte fetch under the shared per-host pacing gate. The result is returned
+ * verbatim, failures included. With `maxParkWaitMs` a rate-limit refusal is retried after
+ * its horizon, never before it, and at most `MAX_ATTEMPTS` times in all; no other failure is retried.
  */
 export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<AppResult<T>> {
   if (input.signal?.aborted === true) return Promise.resolve(cancelledResult<T>());
   const hostName = hostOf(input.url);
   const host = hostStateFor(hostName);
   const now = nowMs();
-  if (now < host.parkedUntil && host.failFastPark) {
+  const maxParkWaitMs = input.maxParkWaitMs ?? SHORT_PARK_PAUSE_MAX_MS;
+  if (now < host.parkedUntil && !waitsOutPark(maxParkWaitMs, host, host.parkedUntil - now)) {
     return Promise.resolve(rateLimitedResult<T>(host.parkedUntil - now));
   }
 
@@ -366,6 +386,10 @@ export function scheduleByteFetch<T>(input: ScheduleByteFetchInput<T>): Promise<
       run: input.run,
       resolve,
       reject,
+      maxParkWaitMs,
+      retryRefused: input.maxParkWaitMs !== undefined,
+      signal: input.signal,
+      attempts: 0,
       settled: false,
       cleanup: undefined,
     };

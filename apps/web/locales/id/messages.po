@@ -2621,11 +2621,10 @@ msgstr "{providerName} tidak dapat memuat Jelajahi"
 msgid "discover.providers"
 msgstr "Penyedia Jelajahi"
 
-#. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
-#: app/routes/discover.lazy.tsx
-msgid "discover.rateLimited"
-msgstr "{providerName} membatasi permintaan. Coba lagi dalam {seconds} detik."
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.retryMore"
+msgstr "Coba muat judul lainnya lagi"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -2726,10 +2725,11 @@ msgstr "Masuk untuk menjelajahi penyedia"
 msgid "discover.spotlight"
 msgstr "Sorotan · {sectionTitle}"
 
+#. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
-msgid "discover.thisProvider"
-msgstr "Penyedia ini"
+msgid "discover.takingLonger"
+msgstr "Judul memerlukan waktu lebih lama dari biasanya untuk dimuat."
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts

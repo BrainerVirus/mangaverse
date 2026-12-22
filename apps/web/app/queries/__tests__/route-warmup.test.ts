@@ -57,6 +57,7 @@ import {
   discoverPreviewQueryOptions,
   warmDiscover,
 } from '../discover-query-options.js';
+import { retryTransient } from '../transient-retry.js';
 import {
   localMangaDetailQueryOptions,
   mangaDetailRefreshQueryOptions,
@@ -218,7 +219,8 @@ describe('the Discover loader warm-up', () => {
     expect(options.gcTime).toBe(DISCOVER_PREVIEW_GC_MS);
     expect(DISCOVER_PREVIEW_STALE_MS).toBeGreaterThanOrEqual(5 * 60_000);
     expect(DISCOVER_PREVIEW_STALE_MS).toBeLessThanOrEqual(15 * 60_000);
-    expect(options.retry).toBe(false);
+    // Only a transient failure is retried, and a mount never reruns a settled one.
+    expect(options.retry).toBe(retryTransient);
     expect(options.retryOnMount).toBe(false);
   });
 });
