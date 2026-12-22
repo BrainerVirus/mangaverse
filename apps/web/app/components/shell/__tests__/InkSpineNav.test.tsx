@@ -422,26 +422,61 @@ describe('Ink Spine navigation', () => {
       expect(await screen.findByRole('dialog', { name: 'More' })).toBeVisible();
     });
 
-    it("When Android's Back closes the engine's watcher, Then it returns to More", async () => {
-      const watchers: EventTarget[] = [];
-      vi.stubGlobal(
-        'CloseWatcher',
-        class extends EventTarget {
-          constructor() {
-            super();
-            watchers.push(this);
-          }
-          destroy() {}
-        },
-      );
-      const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 15');
-      await openThemePage();
-      act(() => {
-        watchers.at(-1)?.dispatchEvent(new Event('close'));
+    describe('on Android, where Back closes the newest live watcher', () => {
+      const live: EventTarget[] = [];
+      const androidBack = () => {
+        const watcher = live.pop();
+        expect(watcher, 'a watcher takes Back before the history does').toBeDefined();
+        act(() => {
+          watcher?.dispatchEvent(new Event('close'));
+        });
+      };
+
+      beforeEach(() => {
+        live.length = 0;
+        vi.stubGlobal(
+          'CloseWatcher',
+          class extends EventTarget {
+            constructor() {
+              super();
+              live.push(this);
+            }
+            destroy() {
+              const index = live.indexOf(this);
+              if (index !== -1) live.splice(index, 1);
+            }
+          },
+        );
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 15');
       });
-      expect(await moreThemeRow()).toHaveFocus();
-      agent.mockRestore();
-      vi.unstubAllGlobals();
+      afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+      });
+
+      it('When Back is pressed twice, Then it returns to More and then closes the sheet', async () => {
+        await openThemePage();
+        androidBack();
+        expect(await moreThemeRow()).toHaveFocus();
+        androidBack();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(live).toHaveLength(0);
+      });
+
+      it("When the sheet's own Back returned to More, Then one Android Back closes it", async () => {
+        const page = await openThemePage();
+        fireEvent.click(within(page).getByRole('button', { name: 'Back' }));
+        await moreThemeRow();
+        expect(live).toHaveLength(1);
+        androidBack();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      });
+
+      it('When Close is pressed, Then no watcher is left to hold Back', async () => {
+        const page = await openThemePage();
+        fireEvent.click(within(page).getByRole('button', { name: 'Close' }));
+        expect(live).toHaveLength(0);
+      });
     });
   });
 });

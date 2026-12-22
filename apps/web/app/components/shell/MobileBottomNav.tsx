@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
@@ -25,6 +25,7 @@ import { ALL_THEMES_CLASS, ThemeOptions, ThemeSwatch, useThemeSummary } from './
 // SheetNavLinks renders both the theme row (leading) and the destination rows.
 import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
+import { watchAndroidBack } from './watch-android-back.js';
 
 /**
  * One tab cell: a 56px column whose icon pill and 12px label fit the bar's
@@ -79,14 +80,17 @@ function LocalizedMobileBottomNav() {
     flushSync(() => setSheet({ open: true, page: 'theme' }));
     backRef.current?.focus();
   };
-  const showMorePage = () => {
+  const showMorePage = useCallback(() => {
     flushSync(() => setSheet({ open: true, page: 'more' }));
     themeRowRef.current?.focus();
-  };
+  }, []);
+  // A ref callback: the open Theme page takes Android's Back for as long as it is mounted, above
+  // the sheet's own watcher, which stays live for the Back that closes More.
+  const takeAndroidBack = useCallback(() => watchAndroidBack(showMorePage), [showMorePage]);
 
-  /** Escape and Android's Back step from Theme to More; Close and an outside press leave both. */
+  /** Escape steps from Theme to More; Close and an outside press leave both. */
   const onSheetOpenChange = (open: boolean, details: SheetOpenChangeDetails) => {
-    if (!open && themePage && (details.reason === 'escape-key' || details.reason === 'back')) {
+    if (!open && themePage && details.reason === 'escape-key') {
       details.cancel();
       showMorePage();
       return;
@@ -143,7 +147,11 @@ function LocalizedMobileBottomNav() {
                 </SheetDescription>
               </SheetHeader>
               <SheetBody>
-                <div className="flex flex-col gap-1 p-1">
+                <div
+                  // Not while the sheet slides out: a Back then must not reopen it.
+                  ref={sheet.open ? takeAndroidBack : undefined}
+                  className="flex flex-col gap-1 p-1"
+                >
                   <ThemeOptions layout="sheet" />
                   <button
                     type="button"

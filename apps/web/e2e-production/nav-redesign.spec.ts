@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { devices, expect, type Locator, type Page } from '@playwright/test';
 
 import { stubCapableHardware, switchToSpanish, test } from './helpers.js';
 
@@ -472,6 +472,74 @@ for (const viewport of [
     });
   });
 }
+
+// Without its `defaultBrowserType`, which Playwright refuses inside a describe.
+const { userAgent, viewport, deviceScaleFactor, isMobile, hasTouch } = devices['Pixel 7'];
+
+test.describe('Given an Android phone whose first history entry is the library (#768)', () => {
+  test.use({ userAgent, viewport, deviceScaleFactor, isMobile, hasTouch });
+
+  test('When Back is pressed twice from Theme, Then it returns to More, then closes the sheet on the same page', async ({
+    context,
+    quickOnboarding,
+  }) => {
+    // A fresh tab: the only entry behind the library is the blank page, outside the app.
+    const page = await context.newPage();
+    // Android's Back runs the browser's close-watcher steps, and the history only when no watcher
+    // took it. Escape runs those same steps on desktop Chromium, so it stands in for Back here,
+    // hidden from the page: Android sends no key.
+    await page.addInitScript(() => {
+      const scope = globalThis as unknown as {
+        CloseWatcher: new () => EventTarget;
+        watchersClosed: number;
+      };
+      scope.watchersClosed = 0;
+      scope.CloseWatcher = class extends scope.CloseWatcher {
+        constructor() {
+          super();
+          this.addEventListener('close', () => {
+            scope.watchersClosed += 1;
+          });
+        }
+      };
+      for (const type of ['keydown', 'keyup']) {
+        window.addEventListener(
+          type,
+          (event) => {
+            if ((event as KeyboardEvent).key === 'Escape') event.stopImmediatePropagation();
+          },
+          { capture: true },
+        );
+      }
+    });
+    const closed = () =>
+      page.evaluate(() => (globalThis as unknown as { watchersClosed: number }).watchersClosed);
+    const androidBack = async () => {
+      const before = await closed();
+      await page.keyboard.press('Escape');
+      if ((await closed()) === before) await page.goBack();
+    };
+
+    await page.goto('/library');
+    const more = page.getByRole('dialog', { name: 'More' });
+    const theme = page.getByRole('dialog', { name: 'Theme' });
+    const themeRow = more.getByRole('button', { name: /^Theme: / });
+    // Twice, so the sheet takes Back again after it reopens.
+    for (const round of [1, 2]) {
+      await page.getByRole('button', { name: 'Open navigation menu' }).tap();
+      await themeRow.tap();
+      await expect(theme).toBeVisible();
+
+      await androidBack();
+      await expect(themeRow, `round ${round}: the first Back returns to More`).toBeFocused();
+      await expect(theme).toHaveCount(0);
+
+      await androidBack();
+      await expect(page.getByRole('dialog'), `round ${round}: the second closes`).toHaveCount(0);
+      await expect(page).toHaveURL(/\/library$/);
+    }
+  });
+});
 
 test('Given short desktop and tablet windows, When the theme popover opens, Then it stays on screen and scrolls to every control', async ({
   page,
