@@ -144,6 +144,7 @@ CI runs both after the build; run both before reporting a change.
 - Dev: `pnpm dev` (web), `pnpm dev:web`, `pnpm dev:desktop`
 - Checks: `pnpm lint` / `lint:fix` / `lint:baseline` / `lint:ui-baseline`, `pnpm format` / `format:check` (oxfmt), `pnpm typecheck`, `pnpm test`, `pnpm run doctor`, `pnpm knip`
 - Builds: `pnpm build`, `pnpm --filter @app/web build`, `pnpm --filter @app/desktop build`; clean with `pnpm clean`
+- Recipe test: `pnpm recipe:test <file> [--query text] [--op search] [--record dir] [--replay dir] [--json]` runs a recipe against its real site (one request every 2 s) or a recording. Exit codes: 0 pass, 1 recipe problem, 2 site unreachable. It uses your own IP, so a pass does not prove the site works through the gateway. Use `pnpm --silent` with `--json`.
 - Electron smoke (after a desktop build): `pnpm --filter @app/desktop test:e2e:electron`. The packaged proof runs `pnpm --filter @app/desktop package:mac` first, then `pnpm --filter @app/desktop test:e2e:packaged`.
 
 Update this file when the canonical commands change.
