@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
+import { LONG_PRESS_MS } from '@/lib/long-press.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
+import { LibraryHeart } from '../LibraryHeart.js';
 import { MangaCard } from '../manga-card.js';
 import type {
   MangaId,
@@ -235,6 +238,35 @@ describe('MangaCard', () => {
     expect(onAction).toHaveBeenLastCalledWith('unheart');
     expect(onClick).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it('Given a saved title, When its heart is held, Then it asks to peek and never to remove', () => {
+    vi.useFakeTimers();
+    const onToggle = vi.fn<(inLibrary: boolean) => void>();
+    const onHold = vi.fn<() => void>();
+    const manga = createMockManga();
+    render(
+      <LocaleScope>
+        <LibraryHeart
+          mangaId={manga.id}
+          title="Test Manga"
+          saved
+          tabIndex={0}
+          onToggle={onToggle}
+          onHold={onHold}
+        />
+      </LocaleScope>,
+    );
+    const heart = screen.getByRole('button', { name: 'Save to library: Test Manga' });
+
+    fireEvent.pointerDown(heart, { pointerType: 'touch', isPrimary: true });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    fireEvent.pointerUp(heart, { pointerType: 'touch', isPrimary: true });
+    fireEvent.click(heart, { detail: 1 });
+    vi.useRealTimers();
+
+    expect(onHold).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
   });
 
   it('Given no action runner, Then a poster shows no heart it could not honour', () => {

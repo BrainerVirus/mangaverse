@@ -3,6 +3,7 @@ import type { AppDrizzleDb } from '@app/db';
 import {
   addMangaToLibrary,
   applyLibraryOrganizationAction,
+  lastRemovedEntry,
   libraryQueryKeys,
   optimisticallyAddMangaToLibrary,
   optimisticallyApplyLibraryOrganizationAction,
@@ -10,12 +11,11 @@ import {
   optimisticallyRestoreLibraryEntry,
   optimisticallySetMangaFavorite,
   removeMangaFromLibrary,
-  restoreMangaToLibrary,
   setMangaFavorite,
   type LibraryOrganizationAction,
   type MangaDetailData,
 } from '@/features/library';
-import type { LibraryEntry, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
+import type { LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import type { QueryClient } from '@tanstack/react-query';
 import { i18n } from '@/i18n/runtime';
 import { feedback } from '../lib/app-feedback.js';
@@ -78,6 +78,12 @@ export function createAddToLibraryMutationOptions(
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.all });
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.detail(mangaId) });
 
+      // A title removed a moment ago comes back as it was, so show that, not a blank entry.
+      const removed = lastRemovedEntry(db, mangaId);
+      if (removed !== undefined) {
+        optimisticallyRestoreLibraryEntry(queryClient, removed);
+        return;
+      }
       const detail = queryClient.getQueryData<MangaDetailData | null>(
         libraryQueryKeys.detail(mangaId),
       );
@@ -137,40 +143,6 @@ export function createRemoveFromLibraryMutationOptions(
       if (db !== null) {
         invalidateLibraryQueries(queryClient);
       }
-    },
-  };
-}
-
-/** Undo of a removal: the same entry again, with its progress, status, favorite and categories. */
-export function createRestoreToLibraryMutationOptions(
-  db: AppDrizzleDb | null,
-  queryClient: QueryClient,
-) {
-  return {
-    meta: saveFeedback(
-      i18n._(
-        msg({
-          id: 'library.addError',
-          message: 'Could not add this title to your library.',
-        }),
-      ),
-    ),
-    mutationFn: async (entry: LibraryEntry) => {
-      assertDb(db);
-      const result = await restoreMangaToLibrary(db, entry);
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
-    },
-    onMutate: async (entry: LibraryEntry) => {
-      await queryClient.cancelQueries({ queryKey: libraryQueryKeys.all });
-      optimisticallyRestoreLibraryEntry(queryClient, entry);
-    },
-    onError: (_error: unknown, entry: LibraryEntry) => {
-      optimisticallyRemoveMangaFromLibrary(queryClient, entry.mangaId);
-    },
-    onSettled: () => {
-      invalidateLibraryQueries(queryClient);
     },
   };
 }

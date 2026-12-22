@@ -398,7 +398,8 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
   `primary` when saved; never blurred) in a 44px target at the poster's top end, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
-  reason if the save fails. Undoing a removal restores the whole entry. *Favorite* is a star.
+  reason if the save fails. Undo or a second tap after a removal restores the whole entry. Holding
+  it peeks and never toggles. *Favorite* is a star.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens
   the card's actions as a sheet with the art large, its synopsis when one is saved and four quick
   actions above the rest. Right-click, the menu key and Shift+F10 open the same actions. A fine

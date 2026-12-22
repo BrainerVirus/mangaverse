@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toCategoryId, toLibraryEntryId, toProviderId } from '@app/shared';
+import { setSyncSession } from '../sync/local-state.js';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
 import {
@@ -527,7 +528,7 @@ describe('library entry and category edge paths', () => {
 
 describe('restoreLibraryEntry', () => {
   it('brings back everything the removal took, once, minus a category deleted meanwhile', async () => {
-    const { db } = await createSqlJsHarness();
+    const { db, raw } = await createSqlJsHarness();
     const mangaId = await createManga(db, 'restore-1');
     const added = await addLibraryEntry(db, { mangaId, status: 'reading' });
     const kept = await createLibraryCategory(db, { name: 'Kept' });
@@ -535,6 +536,7 @@ describe('restoreLibraryEntry', () => {
     if (!added.ok || !kept.ok || !gone.ok) throw new Error('seed failed');
     await setLibraryEntryFavorite(db, added.value, true);
     await setLibraryEntryCategories(db, added.value, [kept.value, gone.value]);
+    raw.run('UPDATE library_entries SET notes = ?, progress_percent = 42', ['Reread vol. 3']);
     const before = await getLibraryEntry(db, added.value);
     if (before === undefined) throw new Error('entry missing');
 
@@ -545,10 +547,52 @@ describe('restoreLibraryEntry', () => {
     expect(await getLibraryEntry(db, added.value)).toMatchObject({
       favorite: true,
       status: 'reading',
+      notes: 'Reread vol. 3',
+      progressPercent: 42,
       addedAt: before.addedAt,
       categoryIds: [kept.value],
     });
     // The title is saved again, so a second Undo changes nothing.
     expect(await restoreLibraryEntry(db, before)).toMatchObject({ ok: false });
   });
+
+  it.each(['library_category_memberships', 'sync_outbox'])(
+    'leaves no blank entry to keep or sync when writing %s fails, and a retry restores it all',
+    async (table) => {
+      const { db, raw } = await createSqlJsHarness();
+      setSyncSession(db, { accountId: 'account', deviceId: 'device', expectedGeneration: 0 });
+      const mangaId = await createManga(db, 'restore-rollback');
+      const added = await addLibraryEntry(db, { mangaId, status: 'reading' });
+      const category = await createLibraryCategory(db, { name: 'Kept' });
+      if (!added.ok || !category.ok) throw new Error('seed failed');
+      await setLibraryEntryCategories(db, added.value, [category.value]);
+      raw.run('UPDATE library_entries SET favorite = 1, notes = ?', ['Mine']);
+      const before = await getLibraryEntry(db, added.value);
+      if (before === undefined) throw new Error('entry missing');
+      await removeLibraryEntry(db, added.value);
+      const outbox = () =>
+        raw.exec(
+          'SELECT collection, record_key, op, payload_json FROM sync_outbox ORDER BY 1, 2',
+        )[0]?.values;
+      const queued = outbox();
+
+      raw.run(
+        `CREATE TRIGGER broken BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT, 'disk is full'); END`,
+      );
+      await expect(restoreLibraryEntry(db, before)).rejects.toThrow(/disk is full|Failed to run/);
+      expect(await getLibraryEntry(db, added.value)).toBeUndefined();
+      expect(outbox()).toEqual(queued);
+
+      raw.run('DROP TRIGGER broken');
+      expect(await restoreLibraryEntry(db, before)).toMatchObject({ ok: true });
+      expect(await getLibraryEntry(db, added.value)).toMatchObject({
+        favorite: true,
+        notes: 'Mine',
+        categoryIds: [category.value],
+      });
+      const entryRow = outbox()?.find(([collection]) => collection === 'library_entries');
+      expect(entryRow?.[2]).toBe('upsert');
+      expect(JSON.parse(String(entryRow?.[3]))).toMatchObject({ favorite: true, notes: 'Mine' });
+    },
+  );
 });

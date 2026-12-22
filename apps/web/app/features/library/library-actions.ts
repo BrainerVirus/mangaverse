@@ -3,15 +3,23 @@ import type {
   AppResult,
   CategoryId,
   ChapterId,
-  LibraryEntry,
   LibraryEntryId,
   LibraryStatus,
   MangaId,
   MangaIdentity,
 } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
+import {
+  forgetRemovedEntry,
+  lastRemovedEntry,
+  rememberRemovedEntry,
+} from './last-removed-entry.js';
 import type { LibraryOrganizationAction } from './types.js';
 
+/**
+ * Saves a title. One removed since the page opened comes back as it was (`status` and `entryId`
+ * are for a new entry only); a failed restore keeps the removed entry for the next try.
+ */
 export async function addMangaToLibrary(
   db: LocalDataHandle,
   mangaId: MangaId,
@@ -23,12 +31,21 @@ export async function addMangaToLibrary(
     const { persistMangaLocally } = await import('@/lib/manga-detail-persist.js');
     await persistMangaLocally(db, manga);
   }
-  const { addLibraryEntry } = await import('@/data/library-repository');
-  return addLibraryEntry(db, {
-    mangaId,
-    status,
-    ...(entryId === undefined ? {} : { id: entryId }),
-  });
+  const { addLibraryEntry, restoreLibraryEntry } = await import('@/data/library-repository');
+  const removed = lastRemovedEntry(db, mangaId);
+  if (removed === undefined) {
+    return addLibraryEntry(db, {
+      mangaId,
+      status,
+      ...(entryId === undefined ? {} : { id: entryId }),
+    });
+  }
+  const { updatedAt: _updatedAt, ...snapshot } = removed;
+  const restored = await restoreLibraryEntry(db, snapshot);
+  if (restored.ok || restored.error.code === 'db.library.duplicate') {
+    forgetRemovedEntry(db, mangaId);
+  }
+  return restored;
 }
 
 export async function removeMangaFromLibrary(
@@ -43,17 +60,10 @@ export async function removeMangaFromLibrary(
     );
   }
 
+  // Before the delete: it may commit even when its answer never arrives.
+  rememberRemovedEntry(db, entry);
   await removeLibraryEntry(db, entry.id);
   return ok(undefined);
-}
-
-/** Puts back an entry `removeMangaFromLibrary` took out, exactly as it was. */
-export async function restoreMangaToLibrary(
-  db: LocalDataHandle,
-  { updatedAt: _updatedAt, ...entry }: LibraryEntry,
-): Promise<AppResult<LibraryEntryId>> {
-  const { restoreLibraryEntry } = await import('@/data/library-repository');
-  return restoreLibraryEntry(db, entry);
 }
 
 export async function setMangaFavorite(

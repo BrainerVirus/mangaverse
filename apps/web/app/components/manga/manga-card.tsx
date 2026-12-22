@@ -650,6 +650,7 @@ function LocalizedMangaCard({
     onAction?.(action);
   };
 
+  const openMenu = showOverflow ? () => menuTrigger.current?.click() : undefined;
   const pressArea = (
     <CardPressArea
       manga={manga}
@@ -666,7 +667,7 @@ function LocalizedMangaCard({
       })}
       offline={offline}
       inLibrary={inLibrary}
-      onOpenMenu={showOverflow ? () => menuTrigger.current?.click() : undefined}
+      onOpenMenu={openMenu}
       onShiftClick={onShiftClick}
     />
   );
@@ -702,6 +703,7 @@ function LocalizedMangaCard({
             saved={saved}
             tabIndex={pressButtonProps?.tabIndex}
             onToggle={(next) => onAction(next ? CARD_ACTION.addToLibrary : CARD_ACTION.unheart)}
+            onHold={openMenu}
           />
         ) : null}
         {overflow}

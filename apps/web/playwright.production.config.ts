@@ -64,8 +64,8 @@ const webServerCommand = 'node e2e-production/serve-production.mjs';
 const CHALLENGE_ALL = /challenge-.*\.spec\.ts$/;
 const CHALLENGE_SMOKE = /challenge-smoke\.spec\.ts$/;
 // Phone layout is judged by the engine phones use: the `@webkit` tests of the mobile shell and
-// chapter language specs also run on WebKit. `grep` reads the file name with the title, so the smoke file stays whole.
-const PHONE_SPECS = /(?:mobile-shell|chapter-language)\.spec\.ts$/;
+// chapter language specs also run on WebKit, with the cover hold. `grep` reads the file name with the title, so the smoke file stays whole.
+const PHONE_SPECS = /(?:mobile-shell|chapter-language|manga-card-hold)\.spec\.ts$/;
 const WEBKIT_TESTS = /challenge-smoke\.spec\.ts|@webkit/;
 
 const projects = [

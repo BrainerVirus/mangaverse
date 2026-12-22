@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { cn } from '@app/design-system';
 import { getReducedMotionPreference, togglePop } from '@app/design-system/motion';
 import type { MangaId } from '@app/shared';
 import { Heart } from 'lucide-react';
+import { createLongPress } from '@/lib/long-press.js';
 import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
 
 export interface LibraryHeartProps {
@@ -13,15 +15,26 @@ export interface LibraryHeartProps {
   /** Follows the card's roving tab stop, so a grid stays one stop plus the active card's own. */
   readonly tabIndex: number | undefined;
   readonly onToggle: (inLibrary: boolean) => void;
+  /** Holding the heart, or right-clicking it, peeks like the rest of the cover; never toggles. */
+  readonly onHold?: (() => void) | undefined;
 }
 
 /**
  * The heart means "in my library" everywhere (DESIGN.md §7.3). A 30px solid disc on the art
  * inside a 44px target; it is the press area's sibling, so a tap never opens the title.
  */
-export function LibraryHeart({ mangaId, title, saved, tabIndex, onToggle }: LibraryHeartProps) {
+export function LibraryHeart({
+  mangaId,
+  title,
+  saved,
+  tabIndex,
+  onToggle,
+  onHold,
+}: LibraryHeartProps) {
   const { t } = useLingui();
   const inLibrary = useLibraryMembership(mangaId, saved);
+  const longPress = useMemo(() => createLongPress(), []);
+  const hold = () => onHold?.();
   return (
     <button
       type="button"
@@ -33,9 +46,16 @@ export function LibraryHeart({ mangaId, title, saved, tabIndex, onToggle }: Libr
         message: `Save to library: ${title}`,
       })}
       {...(tabIndex === undefined ? {} : { tabIndex })}
-      className="group/heart absolute top-0 right-0 z-30 grid size-11 cursor-pointer touch-manipulation place-items-center focus-visible:outline-none"
+      className="group/heart absolute top-0 right-0 z-30 grid size-11 touch-hold cursor-pointer place-items-center focus-visible:outline-none"
+      onPointerDown={(event) => longPress.onPointerDown(event, hold)}
+      onPointerMove={longPress.onPointerMove}
+      onPointerUp={longPress.onPointerEnd}
+      onPointerCancel={longPress.onPointerEnd}
+      onPointerLeave={longPress.onPointerEnd}
+      onContextMenu={(event) => longPress.onContextMenu(event, hold)}
       onClick={(event) => {
         event.stopPropagation();
+        if (longPress.swallowsClick(event)) return;
         onToggle(!inLibrary);
         togglePop(event.currentTarget.firstElementChild, {
           reducedMotion: getReducedMotionPreference(),

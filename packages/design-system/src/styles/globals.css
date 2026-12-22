@@ -1601,11 +1601,21 @@
   }
 }
 
-/* The large cover at the top of a peek sheet. It dissolves into whatever the sheet is made of. */
+/* The large cover at the top of a peek sheet. It dissolves into whatever the sheet is made of.
+   The title starts a fixed `--peek-overlap` above the cover's end and grows down onto the sheet,
+   and the fade keeps a length floor, so on a short screen a long title still sits on faded art. */
 @utility peek-art {
+  --peek-overlap: 3.25rem;
+  --peek-fade: linear-gradient(
+    to top,
+    transparent max(12%, 2rem),
+    rgb(0 0 0 / 0.3) max(38%, 5.5rem),
+    #000 max(64%, 8.5rem)
+  );
   height: min(20.5rem, 42svh);
-  -webkit-mask-image: linear-gradient(to top, transparent 12%, rgb(0 0 0 / 0.3) 38%, #000 64%);
-  mask-image: linear-gradient(to top, transparent 12%, rgb(0 0 0 / 0.3) 38%, #000 64%);
+  margin-bottom: calc(var(--peek-overlap) * -1);
+  -webkit-mask-image: var(--peek-fade);
+  mask-image: var(--peek-fade);
 
   & img {
     object-position: 50% 10%;

@@ -671,18 +671,12 @@ export async function listProviderAffectedTitles(
   }));
 }
 
-export async function addLibraryEntry(
-  db: AppDrizzleDb,
-  input: {
-    readonly mangaId: MangaId;
-    readonly status: LibraryEntry['status'];
-    readonly id?: LibraryEntryId;
-  },
-): Promise<AppResult<LibraryEntryId>> {
+/** Why a title cannot get a new entry: it is unknown here, or already saved. */
+function refuseNewEntry(db: AppDrizzleDb, mangaId: MangaId): AppResult<never> | undefined {
   const manga = db
     .select({ id: mangaIdentities.id })
     .from(mangaIdentities)
-    .where(eq(mangaIdentities.id, input.mangaId))
+    .where(eq(mangaIdentities.id, mangaId))
     .get();
   if (manga === undefined) {
     return err(
@@ -696,13 +690,24 @@ export async function addLibraryEntry(
   const existing = db
     .select({ id: libraryEntries.id })
     .from(libraryEntries)
-    .where(eq(libraryEntries.mangaId, input.mangaId))
+    .where(eq(libraryEntries.mangaId, mangaId))
     .get();
-  if (existing !== undefined) {
-    return err(
-      createAppError({ code: 'db.library.duplicate', message: 'Manga is already in the library.' }),
-    );
-  }
+  if (existing === undefined) return undefined;
+  return err(
+    createAppError({ code: 'db.library.duplicate', message: 'Manga is already in the library.' }),
+  );
+}
+
+export async function addLibraryEntry(
+  db: AppDrizzleDb,
+  input: {
+    readonly mangaId: MangaId;
+    readonly status: LibraryEntry['status'];
+    readonly id?: LibraryEntryId;
+  },
+): Promise<AppResult<LibraryEntryId>> {
+  const refused = refuseNewEntry(db, input.mangaId);
+  if (refused !== undefined) return refused;
 
   const id = input.id ?? toLibraryEntryId(newId());
   const now = new Date().toISOString();
@@ -776,41 +781,47 @@ export type LibraryEntrySnapshot = Omit<LibraryEntry, 'updatedAt'>;
 /**
  * Puts a removed entry back with its favorite, status, progress, source, notes, date added and
  * categories (a category deleted meanwhile is left out). Refuses when the title is already saved.
+ * One transaction, sync outbox included: a failure leaves no half-restored entry to keep or sync.
  */
 export async function restoreLibraryEntry(
   db: AppDrizzleDb,
   entry: LibraryEntrySnapshot,
 ): Promise<AppResult<LibraryEntryId>> {
-  const added = await addLibraryEntry(db, {
-    mangaId: entry.mangaId,
-    status: entry.status,
-    id: entry.id,
-  });
-  if (!added.ok) return added;
-  const categoryIds = readIdChunks(entry.categoryIds, (chunk) =>
-    db.select({ id: categories.id }).from(categories).where(inArray(categories.id, chunk)).all(),
-  ).map((category) => category.id);
-  withTransaction(db, (tx) => {
-    tx.update(libraryEntries)
-      .set({
+  const now = new Date().toISOString();
+  return withTransaction(db, (tx): AppResult<LibraryEntryId> => {
+    const refused = refuseNewEntry(tx, entry.mangaId);
+    if (refused !== undefined) return refused;
+    tx.insert(libraryEntries)
+      .values({
+        id: entry.id,
+        mangaId: entry.mangaId,
         favorite: entry.favorite,
+        status: entry.status,
         unreadCount: entry.unreadCount,
         lastReadChapterId: entry.lastReadChapterId ?? null,
         activeProviderMappingId: entry.activeProviderMappingId ?? null,
         progressPercent: entry.progressPercent ?? null,
         notes: entry.notes ?? null,
-        ...(entry.addedAt === undefined ? {} : { addedAt: entry.addedAt }),
+        addedAt: entry.addedAt ?? now,
+        updatedAt: now,
       })
-      .where(eq(libraryEntries.id, entry.id))
       .run();
-    if (categoryIds.length > 0) {
-      tx.insert(libraryCategoryMemberships)
-        .values(categoryIds.map((categoryId) => ({ libraryEntryId: entry.id, categoryId })))
-        .run();
-    }
+    readIdChunks(entry.categoryIds, (chunk) => {
+      const kept = tx
+        .select({ categoryId: categories.id })
+        .from(categories)
+        .where(inArray(categories.id, chunk))
+        .all();
+      if (kept.length > 0) {
+        tx.insert(libraryCategoryMemberships)
+          .values(kept.map(({ categoryId }) => ({ libraryEntryId: entry.id, categoryId })))
+          .run();
+      }
+      return [];
+    });
     enqueueEntryWithMemberships(tx, entry.mangaId, entry.id, []);
+    return ok(entry.id);
   });
-  return ok(entry.id);
 }
 
 export async function setLibraryEntryFavorite(

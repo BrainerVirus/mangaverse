@@ -218,11 +218,11 @@ function ActionMenuSheetHeading({
   }
   return (
     <div data-slot="action-menu-peek" className="flex flex-col gap-2">
-      <div className="relative -mx-6 -mt-6 overflow-hidden rounded-t-glass">
+      <div className="-mx-6 -mt-6 overflow-hidden rounded-t-glass">
         <div aria-hidden="true" className="peek-art">
           {peek.art}
         </div>
-        <div className="absolute inset-x-0 bottom-0 flex flex-col gap-1 px-6">
+        <div className="relative flex flex-col gap-1 px-6">
           <SheetTitle>
             <span className="sr-only">{label}</span>
             <span aria-hidden="true" className="line-clamp-2 wrap-anywhere">

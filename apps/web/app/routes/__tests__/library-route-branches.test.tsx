@@ -124,7 +124,6 @@ vi.mock('../../queries/library-mutation-options.js', () => ({
     mocks.createOrganizeMutation(...(args as never[]));
     return { mutationFn: (...a: unknown[]) => mocks.organizeMutationFn(...(a as never[])) };
   },
-  createRestoreToLibraryMutationOptions: () => ({ mutationFn: async () => undefined }),
   createRemoveFromLibraryMutationOptions: (...args: unknown[]) => {
     mocks.createRemoveMutation(...(args as never[]));
     return { mutationFn: (...a: unknown[]) => mocks.removeMutationFn(...(a as never[])) };

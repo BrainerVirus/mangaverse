@@ -175,6 +175,7 @@ function providerOnlySnapshot(): MangaIdentity {
 
 describe('card quick actions with the real repositories', () => {
   let db: AppDrizzleDb;
+  let raw: Awaited<ReturnType<typeof createSqlJsHarness>>['raw'];
   let queryClient: QueryClient;
   let actionsRef = createRef<MangaCardActions>();
   let notifySuccess: ReturnType<typeof vi.spyOn>;
@@ -183,6 +184,7 @@ describe('card quick actions with the real repositories', () => {
   beforeEach(async () => {
     const harness = await createSqlJsHarness();
     db = harness.db;
+    raw = harness.raw;
     queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     actionsRef = createRef<MangaCardActions>();
     downloadState.engine = {
@@ -357,6 +359,110 @@ describe('card quick actions with the real repositories', () => {
     expect(restored).toEqual(original);
     expect(undoable).toHaveBeenCalledTimes(1);
     undoable.mockRestore();
+  });
+
+  /** A saved title with everything a reader can put on it, and hearts that never touch a real toast. */
+  async function seedOrganized(title: string) {
+    const { mangaId, manga } = await seedTitle(db, title);
+    const category = await createLibraryCategory(db, { name: 'Fantasy' });
+    const seeded = await getLibraryEntryForManga(db, mangaId);
+    if (!category.ok || seeded === undefined) throw new Error('seed failed');
+    await setLibraryEntryFavorite(db, seeded.id, true);
+    await setLibraryEntryCategories(db, seeded.id, [category.value]);
+    await updateLibraryEntryReadingProgress(db, { mangaId, progressPercent: 42 });
+    raw.run('UPDATE library_entries SET notes = ?, added_at = ?', [
+      'Reread vol. 3',
+      '2024-01-02T03:04:05.000Z',
+    ]);
+    const withoutStamp = async () => {
+      const entry = await getLibraryEntryForManga(db, mangaId);
+      if (entry === undefined) return undefined;
+      const { updatedAt: _updatedAt, ...rest } = entry;
+      return rest;
+    };
+    const before = await withoutStamp();
+    expect(before).toMatchObject({ favorite: true, notes: 'Reread vol. 3', progressPercent: 42 });
+    return { mangaId, manga, before, current: withoutStamp };
+  }
+
+  it('brings the whole entry back when the heart is tapped off and then on, Undo untouched', async () => {
+    const { manga, before, current } = await seedOrganized('Second Tap Card');
+    const undoable = vi.spyOn(notify, 'undoable').mockImplementation(() => {});
+    render(<Probe db={db} queryClient={queryClient} actionsRef={actionsRef} />);
+
+    act(() => actionsRef.current?.runAction(manga, 'unheart'));
+    await waitFor(async () => expect(await current()).toBeUndefined());
+    act(() => actionsRef.current?.runAction(manga, 'add-to-library'));
+    await waitFor(async () => expect(await current()).toEqual(before));
+
+    // The toast now says "Added"; its Undo removes, and one more tap still restores everything.
+    act(() => undoable.mock.calls.at(-1)?.[0].onUndo());
+    await waitFor(async () => expect(await current()).toBeUndefined());
+    act(() => actionsRef.current?.runAction(manga, 'add-to-library'));
+    await waitFor(async () => expect(await current()).toEqual(before));
+    undoable.mockRestore();
+  });
+
+  it('keeps the entry through taps faster than the saves behind them', async () => {
+    const { manga, before, current } = await seedOrganized('Rapid Card');
+    const undoable = vi.spyOn(notify, 'undoable').mockImplementation(() => {});
+    render(
+      <LocaleScope>
+        <Probe db={db} queryClient={queryClient} actionsRef={actionsRef} />
+        <LibraryHeart mangaId={manga.id} title="Rapid" saved tabIndex={0} onToggle={() => {}} />
+      </LocaleScope>,
+    );
+    const invalidated = vi.spyOn(queryClient, 'invalidateQueries');
+
+    act(() => {
+      for (const action of ['unheart', 'add-to-library', 'unheart', 'add-to-library']) {
+        actionsRef.current?.runAction(manga, action);
+      }
+    });
+    expect(screen.getByRole('button', { name: 'Save to library: Rapid' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    // Each of the four saves reloads the library twice: once settled, once released.
+    await waitFor(() => expect(invalidated.mock.calls.length).toBeGreaterThanOrEqual(8));
+    expect(await current()).toEqual(before);
+    undoable.mockRestore();
+  });
+
+  it('keeps the removed entry when restoring it fails, so the next tap still restores it', async () => {
+    const { manga, before, current } = await seedOrganized('Failed Restore Card');
+    const undoable = vi.spyOn(notify, 'undoable').mockImplementation(() => {});
+    const dismiss = vi.spyOn(notify, 'dismissUndoable').mockImplementation(() => {});
+    render(
+      <LocaleScope>
+        <Probe db={db} queryClient={queryClient} actionsRef={actionsRef} />
+        <LibraryHeart
+          mangaId={manga.id}
+          title="Failed Restore"
+          saved={false}
+          tabIndex={0}
+          onToggle={() => {}}
+        />
+      </LocaleScope>,
+    );
+    const heart = screen.getByRole('button', { name: 'Save to library: Failed Restore' });
+    act(() => actionsRef.current?.runAction(manga, 'unheart'));
+    await waitFor(async () => expect(await current()).toBeUndefined());
+
+    raw.run(
+      "CREATE TRIGGER broken BEFORE INSERT ON library_category_memberships BEGIN SELECT RAISE(ABORT, 'disk is full'); END",
+    );
+    act(() => undoable.mock.calls[0]?.[0].onUndo());
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(heart).toHaveAttribute('aria-pressed', 'false'));
+    expect(dismiss).toHaveBeenCalledWith(manga.id);
+    expect(await current()).toBeUndefined();
+
+    raw.run('DROP TRIGGER broken');
+    act(() => actionsRef.current?.runAction(manga, 'add-to-library'));
+    await waitFor(async () => expect(await current()).toEqual(before));
+    undoable.mockRestore();
+    dismiss.mockRestore();
   });
 
   it('turns the heart back and drops the Undo offer when the save fails', async () => {

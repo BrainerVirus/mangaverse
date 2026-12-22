@@ -124,7 +124,6 @@ export {
   markPreviousChaptersRead,
   removeMangaFromLibrary,
   setChapterRead,
-  restoreMangaToLibrary,
   setMangaFavorite,
 } from './library-actions.js';
 export {
@@ -134,6 +133,7 @@ export {
   optimisticallyRestoreLibraryEntry,
   optimisticallySetMangaFavorite,
 } from './optimistic-library-cache.js';
+export { lastRemovedEntry } from './last-removed-entry.js';
 export { libraryQueryKeys } from './query-keys.js';
 export {
   DEFAULT_LIBRARY_VIEW_STATE,
