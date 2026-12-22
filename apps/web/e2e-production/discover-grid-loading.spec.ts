@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
+import { fixturesDir, test, waitForPingQuiet, forgetSavedResults } from './helpers.js';
 import { observeLayoutShift, readShifts, sumShifts } from './loading-shift.js';
 import { routeMangaDex } from './mangadex-route.js';
 
@@ -207,6 +207,8 @@ test('Given each theme and width, When Discover loads from its skeletons, Then t
           body: sixteenTitles(),
         });
       });
+      // Titles saved on the previous pass would paint instead of the skeleton.
+      await forgetSavedResults(page);
       await page.goto('/discover');
       await expect(page.locator(SKELETON).first()).toBeVisible({ timeout: 30_000 });
       await page.waitForTimeout(150);

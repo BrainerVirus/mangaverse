@@ -166,14 +166,17 @@ describe('update pill motion', () => {
   });
 
   describe('download complete', () => {
-    beforeEach(() => {
+    // Called in each test, not from `beforeEach`: GSAP runs on the real clock, and on a busy
+    // machine a frame can land between a hook and its test and move the count on from 80%.
+    function completeDownload(): void {
       pill.to(downloading(80), motion);
       settle();
       parts.text.firstChild!.nodeValue = ready.label;
       pill.to(ready, motion);
-    });
+    }
 
     it('Then one short timeline closes the ring, pops a check and turns it into the restart glyph', () => {
+      completeDownload();
       const check = gsap.getTweensOf(parts.icons.check);
       expect(check.length).toBeGreaterThanOrEqual(2);
       const pop = check.find((tween) => tween.vars.scale === 1)!;
@@ -192,12 +195,14 @@ describe('update pill motion', () => {
     });
 
     it('Then the old percent stays on show, counting to 100, until the label swaps', () => {
+      completeDownload();
       const ghost = parts.labelSlot.querySelector<HTMLElement>('[data-pill-ghost]')!;
       expect(ghost.textContent).toBe('80%');
       expect(gsap.getProperty(parts.text, 'opacity')).toBe(0);
     });
 
     it('Then it ends on the restart glyph, the ring gone, the check gone, one glow pulse played', () => {
+      completeDownload();
       expect(gsap.getTweensOf(parts.glow)).toHaveLength(1);
       settle();
       expect(parts.icons.rotate.style.opacity).toBe('1');

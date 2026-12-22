@@ -148,7 +148,9 @@ test('source attribution, page transitions and diagnostics are visible in the re
 }, testInfo) => {
   await page.goto('/settings/reader');
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
-  await page.getByRole('switch', { name: 'Reader diagnostics', exact: true }).click();
+  const diagnosticsSwitch = page.getByRole('switch', { name: 'Reader diagnostics', exact: true });
+  await diagnosticsSwitch.click();
+  await expect(diagnosticsSwitch).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('combobox', { name: 'Page transition', exact: true }).click();
   await page.getByRole('option', { name: 'Slide', exact: true }).click();
   await waitForPingQuiet(page);

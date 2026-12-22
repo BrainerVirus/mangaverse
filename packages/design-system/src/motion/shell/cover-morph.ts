@@ -75,6 +75,10 @@ export function consumeCoverFlip(id: string): CoverMorphCapture | null {
  * Plays the morph onto `target` (the hero cover, carrying the same `data-flip-id`): 360ms with
  * the `settle` ease, followed by the title/actions at +120ms. Returns null without animating
  * when motion is reduced, the captured image failed, or the hero image has failed to load.
+ *
+ * Both tweens hold their start pose until the first tick after the call. GSAP counts a new tween
+ * from its last tick, before the route commit that calls this; on a slow device that commit would
+ * use up most of the travel before the hero's first paint.
  */
 export function playCoverMorph(
   target: Element,
@@ -93,10 +97,12 @@ export function playCoverMorph(
     // In flow, not `absolute`: lifting the cover out of the grid collapses its row for the whole
     // morph and drops the page below back down when it lands (a layout shift on a slow device).
     scale: true,
-  }) as { kill: () => void };
+    paused: true,
+  }) as gsap.core.Timeline;
   activeTween = tween;
+  const followTimeline = gsap.timeline({ paused: true });
   if (follow !== undefined) {
-    gsap.fromTo(
+    followTimeline.fromTo(
       follow,
       { y: 8, autoAlpha: 0 },
       {
@@ -104,11 +110,16 @@ export function playCoverMorph(
         autoAlpha: 1,
         duration: DURATION.standard / 1000,
         ease: EASING.softEntrance,
-        delay: 0.12,
         stagger: cappedStagger(),
         overwrite: 'auto',
       },
+      0.12,
     );
   }
+  gsap.delayedCall(0, () => {
+    // A press during the hold cancels the cover; the title and actions still arrive.
+    if (activeTween === tween) tween.play();
+    followTimeline.play();
+  });
   return tween;
 }

@@ -4,7 +4,16 @@
  * skipWaiting on its own; the page asks before a new version takes over. */
 const SHELL_CACHE = "mangaverse-shell-v1";
 const ASSET_CACHE = "mangaverse-assets-v1";
-const SHELL_FILES = ["/", "/favicon.svg", "/theme-boot.js"];
+const UNHASHED_FILES = [
+  "/favicon.svg",
+  "/theme-boot.js",
+  "/manifest.webmanifest",
+  "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
+  "/icon-maskable-512.png",
+];
+const SHELL_FILES = ["/", ...UNHASHED_FILES];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -95,7 +104,7 @@ async function networkFirst(request) {
 }
 
 /**
- * Unhashed shell files (theme-boot.js, favicon.svg) keep their name across
+ * Unhashed shell files (theme-boot.js, the manifest, icons) keep their name across
  * deploys, so cache-first would pin an old copy forever. Prefer the network and
  * fall back to the copy installed with the worker; never fall back to "/" for a
  * script or icon.
@@ -138,7 +147,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(networkFirst(request));
     return;
   }
-  if (url.pathname === "/theme-boot.js" || url.pathname === "/favicon.svg") {
+  if (UNHASHED_FILES.includes(url.pathname)) {
     event.respondWith(networkFirstUnhashed(request));
     return;
   }

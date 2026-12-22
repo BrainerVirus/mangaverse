@@ -55,6 +55,13 @@ new Promise(function (resolve) {
     root.style.setProperty("--background", background);
     root.style.setProperty("--foreground", foreground);
     if (parts.length === 4) root.style.setProperty("--edge-width", edgeWidth);
+    // The installed app's status bar. Browsers use the first theme-color meta, so this goes in
+    // front of the static default; `app/features/theme/theme-color.ts` updates it later.
+    var meta = document.createElement("meta");
+    meta.id = "app-theme-color";
+    meta.name = "theme-color";
+    meta.content = background;
+    document.head.prepend(meta);
   }
 }).catch(function () {});
 

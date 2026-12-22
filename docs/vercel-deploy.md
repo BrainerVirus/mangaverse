@@ -215,6 +215,11 @@ know about:
 
 - Hashed `/assets/*` are `public, max-age=31536000, immutable`. `/`, `index.html`, `sw.js` and `theme-boot.js` revalidate on every load
   (`max-age=0, must-revalidate`) so updates and the service worker stay fresh. `/api/auth/*` responses set `private, no-store` themselves.
+- `/manifest.webmanifest` is sent as `application/manifest+json` and revalidates on every load. It makes the site installable with
+  `scope: "/"`, so every route stays inside the installed app (#765). `check-vercel-config.mjs --output` fails when the manifest or an
+  icon is missing, because the SPA rewrite would answer with the shell and a 200. The PNG icons are renders of
+  `apps/web/public/favicon.svg`: the maskable and Apple touch icons fill the square (no rounded corners) and are opaque. Protected
+  Preview deployments cannot be installed properly, because browsers fetch the manifest without the Vercel Authentication cookie.
 - The SPA rewrite excludes `/api`, `/assets` and `/_serverFn` (with or without a trailing path): a missing asset or an unknown API path is a real 404, never the shell.
 - Tracked residual (CSP): the policy is deliberately the Nitro server policy, not the tighter Cloudflare one, because a static
   `vercel.json` fixes headers before the build and cannot know build-specific hashes or origins. Do not weaken it further.
