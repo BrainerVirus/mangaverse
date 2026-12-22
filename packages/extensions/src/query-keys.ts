@@ -1,6 +1,12 @@
 export const extensionsQueryKeys = {
   all: ['extensions'] as const,
   page: () => [...extensionsQueryKeys.all, 'page'] as const,
+  /**
+   * Remote update checks. Outside `all`, so a local write (a toggle, a setting)
+   * never refetches them; pass the installed set so a changed one checks again.
+   */
+  updates: (installed?: string): readonly unknown[] =>
+    installed === undefined ? ['extension-updates'] : ['extension-updates', installed],
   ui: () => [...extensionsQueryKeys.all, 'ui'] as const,
   detail: (providerId: string) => [...extensionsQueryKeys.all, 'detail', providerId] as const,
   providerSettings: (providerId: string) =>

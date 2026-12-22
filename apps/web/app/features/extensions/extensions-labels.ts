@@ -534,6 +534,62 @@ const D = {
     message: 'Unavailable on web',
   }),
 
+  pageUpdateAvailable: msg({
+    id: 'extensions.page.updateAvailable',
+    message: 'Update available',
+  }),
+  pageReviewUpdate: msg({ id: 'extensions.page.reviewUpdate', message: 'Review update' }),
+  pageUpdateFailed: msg({ id: 'extensions.page.updateFailedTitle', message: 'Update failed' }),
+  pageReviewDomains: msg({
+    id: 'extensions.page.reviewReason.domains',
+    message: 'It reaches new network domains.',
+  }),
+  pageReviewPermissions: msg({
+    id: 'extensions.page.reviewReason.permissions',
+    message: 'It requests new permissions.',
+  }),
+  pageReviewContentFlags: msg({
+    id: 'extensions.page.reviewReason.contentFlags',
+    message: 'It adds content flags.',
+  }),
+  pageReviewPublisherKey: msg({
+    id: 'extensions.page.reviewReason.publisherKey',
+    message: 'Its publisher key changed or cannot be matched to the installed one.',
+  }),
+  pageReviewRefused: msg({
+    id: 'extensions.page.reviewReason.providerRefused',
+    message: 'This provider is on hold or revoked.',
+  }),
+  pageReviewWebAccess: msg({
+    id: 'extensions.page.reviewReason.webAccess',
+    message:
+      'This version is not approved for the web app, so the provider would stop working here.',
+  }),
+  pageCheckUpToDate: msg({
+    id: 'extensions.page.checkSummary.upToDate',
+    message: 'All providers are up to date.',
+  }),
+  pageCheckAvailable: msg({
+    id: 'extensions.page.checkSummary.available',
+    message: 'Updates are available.',
+  }),
+  pageCheckPartial: msg({
+    id: 'extensions.page.checkSummary.partial',
+    message: 'Some providers could not be checked.',
+  }),
+  pageCheckFailed: msg({
+    id: 'extensions.page.checkSummary.failed',
+    message: 'Could not check any provider for updates.',
+  }),
+  pageCheckNothing: msg({
+    id: 'extensions.page.checkSummary.nothing',
+    message: 'No installed provider records a manifest URL to check.',
+  }),
+  pageCheckOffline: msg({
+    id: 'extensions.page.checkSummary.offline',
+    message: 'You are offline. Check again when you reconnect.',
+  }),
+
   // Provider detail page.
   detailReportOk: msg({ id: 'extensions.detail.reportStatus.ok', message: 'ok' }),
   detailReportDegraded: msg({ id: 'extensions.detail.reportStatus.degraded', message: 'degraded' }),
@@ -1378,6 +1434,15 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     trustKeyHelp: t(D.keyTrustTrustKeyHelp),
   };
 
+  const updateReviewReasons = {
+    domains: t(D.pageReviewDomains),
+    permissions: t(D.pageReviewPermissions),
+    'content-flags': t(D.pageReviewContentFlags),
+    'publisher-key': t(D.pageReviewPublisherKey),
+    'provider-refused': t(D.pageReviewRefused),
+    'web-access': t(D.pageReviewWebAccess),
+  };
+
   const trustBadge: ProviderTrustBadgeLabels = {
     revoked: t(D.trustBadgeRevoked),
     held: t(D.trustBadgeHeld),
@@ -1533,6 +1598,29 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     extensionsTitle: t(D.pageExtensionsTitle),
     thirdPartyWarning: t(D.pageThirdPartyWarning),
     installProvider: t(D.pageInstallProvider),
+    updateAvailable: t(D.pageUpdateAvailable),
+    checkForUpdates: t(D.detailCheckForUpdates),
+    checkingForUpdates: t(D.detailChecking),
+    updateToVersion: (version) => tv(D.detailUpdateToVersion, { version }),
+    reviewUpdate: t(D.pageReviewUpdate),
+    updatingProvider: t(D.detailUpdating),
+    updateFailedTitle: t(D.pageUpdateFailed),
+    updateCheckFailedTitle: t(D.detailUpdateCheckFailed),
+    updateReviewReasons,
+    permissionLabel: extensionPermissionLabel,
+    contentFlagNames: {
+      nsfw: t(D.flagsNsfw),
+      suggestive: t(D.flagsSuggestive),
+      violence: t(D.flagsViolence),
+    },
+    updateCheckSummary: {
+      'up-to-date': t(D.pageCheckUpToDate),
+      available: t(D.pageCheckAvailable),
+      partial: t(D.pageCheckPartial),
+      failed: t(D.pageCheckFailed),
+      nothing: t(D.pageCheckNothing),
+      offline: t(D.pageCheckOffline),
+    },
   };
 
   const detail: ProviderDetailPageLabels = {
@@ -1607,6 +1695,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     updateConfirmTitle: (providerName, version) =>
       tv(D.detailUpdateConfirmTitle, { providerName, version }),
     updateConfirmBody: t(D.detailUpdateConfirmBody),
+    updateReviewReasons,
     updating: t(D.detailUpdating),
     updateProvider: t(D.detailUpdateProvider),
     filterByLevel: t(D.detailFilterByLevel),

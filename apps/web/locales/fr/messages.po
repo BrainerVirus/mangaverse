@@ -5187,6 +5187,36 @@ msgstr "{count} déclaré"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.available"
+msgstr "Des mises à jour sont disponibles."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.failed"
+msgstr "Impossible de rechercher des mises à jour pour aucun fournisseur."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.nothing"
+msgstr "Aucun fournisseur installé n’a d’URL de manifeste à vérifier."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.offline"
+msgstr "Vous êtes hors ligne. Réessayez une fois reconnecté."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.partial"
+msgstr "Certains fournisseurs n’ont pas pu être vérifiés."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.upToDate"
+msgstr "Tous les fournisseurs sont à jour."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.chooseProviderPrompt"
 msgstr "Choisissez un fournisseur pour examiner sa source, sa version, ses fonctionnalités, ses langues et son statut."
 
@@ -5297,6 +5327,41 @@ msgstr "Documents de registre enregistrés sur cet appareil. Leurs entrées ne s
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.contentFlags"
+msgstr "Elle ajoute des indicateurs de contenu."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.domains"
+msgstr "Elle accède à de nouveaux domaines réseau."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.permissions"
+msgstr "Elle demande de nouvelles autorisations."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.providerRefused"
+msgstr "Ce fournisseur est suspendu ou révoqué."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.publisherKey"
+msgstr "La clé de l’éditeur a changé ou ne peut pas être comparée à celle installée."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewReason.webAccess"
+msgstr "Cette version n’est pas approuvée pour l’application web ; le fournisseur cesserait donc de fonctionner ici."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.reviewUpdate"
+msgstr "Examiner la mise à jour"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.sourceUrl"
 msgstr "URL source"
 
@@ -5324,6 +5389,16 @@ msgstr "Indisponible sur le Web"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.unreachable"
 msgstr "Injoignable : {phrase}"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateAvailable"
+msgstr "Mise à jour disponible"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.updateFailedTitle"
+msgstr "Échec de la mise à jour"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts

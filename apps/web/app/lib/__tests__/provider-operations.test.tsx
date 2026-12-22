@@ -36,6 +36,7 @@ vi.mock('@app/extensions', async (importOriginal) => {
     checkProviderUpdate: mocks.checkUpdate,
     applyProviderUpdate: mocks.applyUpdate,
     extensionsQueryKeys: {
+      updates: () => ['extension-updates'],
       all: ['extensions'],
       activity: (providerId: string, level?: string) =>
         level === undefined

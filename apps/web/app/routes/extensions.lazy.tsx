@@ -42,6 +42,7 @@ import { createUserInitiatedFetch } from '../lib/provider-fetch.js';
 import { refreshRecipeProviderBindings } from '../lib/provider-registry.js';
 import { useProviderUnreachableMap } from '../lib/provider-reachability.js';
 import { useManualPublisherKey } from '../lib/use-manual-publisher-key.js';
+import { useInstalledProviderUpdates } from '../lib/provider-operations.js';
 import { useRecipeInstall } from '../lib/use-recipe-install.js';
 import {
   revokeProviderNetworkAccess,
@@ -848,6 +849,20 @@ function LocalizedExtensionsRoute() {
   const recipeOpen = search.recipe === true;
   const publisherKey = useManualPublisherKey(db, queryClient);
   const keyOpen = search.key === true;
+  const openProvider = useCallback(
+    (providerId: string) => {
+      void navigate({
+        to: '/extensions/$providerId',
+        params: { providerId },
+        state: (previous) => ({ ...previous, navigationOpener: 'extensions' }),
+      });
+    },
+    [navigate],
+  );
+  const updates = useInstalledProviderUpdates(db, data?.providers ?? [], {
+    enabled: dbStatus === 'ready',
+    onReviewUpdate: openProvider,
+  });
   const { installContentNoMatchNotice, recipeContentNoMatchNotice } =
     useInstallContentNoMatchNotices({ db, dbStatus, installSession, recipe });
 
@@ -902,13 +917,8 @@ function LocalizedExtensionsRoute() {
         exportError={exporter.error}
         exportWarnings={exporter.warnings}
         importWarnings={registry.importWarnings}
-        onOpenProvider={(providerId) =>
-          void navigate({
-            to: '/extensions/$providerId',
-            params: { providerId },
-            state: (previous) => ({ ...previous, navigationOpener: 'extensions' }),
-          })
-        }
+        onOpenProvider={openProvider}
+        updates={updates}
         selectedProviderId={
           hasProviderDetail ? detailProviderId : (search.provider ?? data?.providers[0]?.id)
         }

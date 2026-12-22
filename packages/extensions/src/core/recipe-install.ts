@@ -10,7 +10,11 @@ import { createAppError, err, isPlainObject, ok, toExtensionInstallId } from '@a
 import type { Recipe, RecipeOperationName } from '@app/extensions-sdk';
 import { parseBoundedJson, parseRecipeDocument, validateRecipeDocument } from '@app/extensions-sdk';
 
-import { loadCatalogTrustState, saveCatalogTrustState } from './catalog-trust-store.js';
+import {
+  loadCatalogTrustState,
+  saveCatalogTrustState,
+  withCatalogTrustLock,
+} from './catalog-trust-store.js';
 import { recordConfirmedInstall } from './install-lifecycle.js';
 import { officialWebGateway } from './official-web.js';
 import { signaturesEqual } from './signature-equality.js';
@@ -357,15 +361,20 @@ async function finishSignedReview(
   recipe: Recipe,
   descriptor: SignedRecipeDescriptor,
   keyTrust: PublisherKeyTrustInfo,
-  nextTrustState: CatalogTrustState,
   manifestUrl: string | null,
   deps: RecipeInstallDependencies,
+  presentedKeys: readonly PublisherKeyRecord[] = [],
 ): Promise<AppResult<RecipeInstallReview>> {
   const review = await buildReview(recipe, deps, manifestUrl, descriptor, keyTrust);
   if (!review.ok || deps.addLink !== undefined) return review;
-  const saved = await saveCatalogTrustState(deps.db, nextTrustState);
-  if (!saved.ok) return saved;
-  return review;
+  // Update checks run concurrently: verify again against the latest state and
+  // save under one lock, so no check drops another's pin or revision floor.
+  return withCatalogTrustLock(deps.db, async () => {
+    const latest = await verifySignedRecipe(descriptor, recipe, deps, presentedKeys);
+    if (!latest.ok) return latest;
+    const saved = await saveCatalogTrustState(deps.db, latest.value.nextTrustState);
+    return saved.ok ? review : saved;
+  });
 }
 
 function isSignedEnvelope(
@@ -407,9 +416,9 @@ async function prepareSignedEnvelope(
     recipe.value,
     verified.value.descriptor,
     verified.value.keyTrust,
-    verified.value.nextTrustState,
     manifestUrl,
     deps,
+    publisherKeys.value,
   );
 }
 
@@ -442,7 +451,6 @@ async function prepareSignedDescriptorFromUrl(
     recipe.value,
     verified.value.descriptor,
     verified.value.keyTrust,
-    verified.value.trustState,
     descriptorUrl,
     deps,
   );
@@ -585,7 +593,8 @@ export async function confirmRecipeInstall(
   }
 
   let keyTrust: PublisherKeyTrustInfo | null = null;
-  let pendingTrust: CatalogTrustState | undefined;
+  // Set for an add-link install, whose publisher pin is saved after the write.
+  let pendingPin: (() => Promise<AppResult<void>>) | undefined;
   if (expected.descriptor !== null) {
     const reverified = await verifySignedRecipe(
       expected.descriptor,
@@ -604,7 +613,14 @@ export async function confirmRecipeInstall(
           }),
         );
       }
-      pendingTrust = reverified.value.nextTrustState;
+      const descriptor = expected.descriptor;
+      const linkRecord = expected.linkKey.record;
+      // Verify again at save time: the state may have moved since the check above.
+      pendingPin = () =>
+        withCatalogTrustLock(deps.db, async () => {
+          const latest = await verifySignedRecipe(descriptor, recipe, deps, [linkRecord]);
+          return latest.ok ? saveCatalogTrustState(deps.db, latest.value.nextTrustState) : latest;
+        });
     }
   }
 
@@ -665,8 +681,8 @@ export async function confirmRecipeInstall(
     return write;
   }
 
-  if (pendingTrust !== undefined) {
-    const saved = await saveCatalogTrustState(deps.db, pendingTrust);
+  if (pendingPin !== undefined) {
+    const saved = await pendingPin();
     if (!saved.ok) {
       // The install above is already written and verified, so this failure
       // must not fail the confirm: reporting an error here would strand an

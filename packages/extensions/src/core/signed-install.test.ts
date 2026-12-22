@@ -8,8 +8,12 @@ import {
   type Recipe,
 } from '@app/extensions-sdk';
 
-import { loadCatalogTrustState, CATALOG_TRUST_STATE_SETTING_KEY } from './catalog-trust-store.js';
-import { getAppSetting } from '@app/db';
+import {
+  loadCatalogTrustState,
+  trustCustomPublisherKey,
+  CATALOG_TRUST_STATE_SETTING_KEY,
+} from './catalog-trust-store.js';
+import { getAppSetting, type AppDrizzleDb } from '@app/db';
 import {
   confirmRecipeInstall,
   prepareRecipeInstall,
@@ -25,13 +29,31 @@ import {
 import { prepareRegistryExtensionInstall } from './prepare-install.js';
 import { confirmExtensionInstall } from './confirm-install.js';
 import { checkInstalledRecipe } from './recipe-install.js';
-import { applyProviderUpdate, checkProviderUpdate } from './update-check.js';
 import {
+  applyProviderUpdate,
+  checkAllProviderUpdates,
+  checkProviderUpdate,
+} from './update-check.js';
+import {
+  buildPublisherKeyTrustInfo,
   descriptorSigningText,
+  publisherKeyFingerprint,
   type CatalogTrustRoot,
   type PublisherKeyRecord,
   type SignedRecipeDescriptor,
 } from './registry-signatures.js';
+import type * as OfficialWeb from './official-web.js';
+
+// One release approved for web at 1.0.0 only, like the pins in `official-web.ts`.
+vi.mock('./official-web.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof OfficialWeb>();
+  return {
+    officialWebGateway: (...args: Parameters<typeof actual.officialWebGateway>) =>
+      args[0].manifest.id === 'web-recipe' && args[0].manifest.version === '1.0.0'
+        ? { required: true, version: '1.0.0', digest: 'plan' }
+        : actual.officialWebGateway(...args),
+  };
+});
 
 const FIXED_NOW = Date.parse('2026-06-01T00:00:00.000Z');
 const policy = { runtime: 'desktop' as const, appVersion: '0.0.3' };
@@ -398,6 +420,182 @@ describe('signed recipe install and update', () => {
       verificationNow: () => FIXED_NOW,
     });
     expect(downgrade).toMatchObject({ status: 'invalid' });
+  });
+
+  async function installSignedFromUrl(ids: readonly string[]) {
+    const { db } = await createSqlJsHarness();
+    const key = await createTestKey();
+    const routes: Record<string, unknown> = {};
+    const { fetch } = jsonFetch(routes);
+    const deps = { db, policy, trustRoot: rootFor([key]), now: () => FIXED_NOW };
+    const publish = async (
+      id: string,
+      overrides: Record<string, unknown>,
+      revision: number,
+      signer: TestKey = key,
+    ) => {
+      const recipe = baseRecipe({ id, ...overrides });
+      const artifactLocator = `https://catalog.example/recipes/${id}.json`;
+      routes[`https://catalog.example/${id}.json`] = await signedRecipeDescriptor(signer, recipe, {
+        revision,
+        artifactLocator,
+      });
+      routes[artifactLocator] = recipe;
+    };
+    for (const id of ids) {
+      await publish(id, {}, 1);
+      const prepared = await prepareRecipeInstallFromUrl(
+        `https://catalog.example/${id}.json`,
+        { fetch },
+        deps,
+      );
+      if (!prepared.ok) throw new Error(prepared.error.message);
+      expect(await confirmRecipeInstall(prepared.value, deps)).toMatchObject({ ok: true });
+    }
+    const check = {
+      db,
+      fetch,
+      policy,
+      trustRoot: rootFor([key]),
+      verificationNow: () => FIXED_NOW,
+    };
+    return { db, key, publish, check };
+  }
+
+  it('keeps every provider revision floor when signed checks run concurrently', async () => {
+    const ids = ['one-recipe', 'two-recipe', 'three-recipe'];
+    const { db, publish, check } = await installSignedFromUrl(ids);
+    for (const id of ids) await publish(id, { version: '1.1.0' }, 5);
+
+    const results = await checkAllProviderUpdates(check);
+
+    expect(results.map((result) => result.status)).toEqual(['available', 'available', 'available']);
+    expect(results.map((result) => result.requiresConfirmation)).toEqual([false, false, false]);
+    const state = await loadCatalogTrustState(db);
+    if (!state.ok) throw new Error(state.error.message);
+    expect(JSON.stringify(state.value).match(/"revision":5/g)).toHaveLength(3);
+  });
+
+  function deferred() {
+    let resolve!: () => void;
+    const promise = new Promise<void>((done) => {
+      resolve = done;
+    });
+    return { promise, resolve };
+  }
+
+  /** Pauses the `nth` call of one crypto method until released. */
+  function gatedSubtle(method: 'digest' | 'verify', nth: number) {
+    const reached = deferred();
+    const gate = deferred();
+    let calls = 0;
+    const subtle = new Proxy(crypto.subtle, {
+      get(target, name) {
+        const value = Reflect.get(target, name) as (...args: unknown[]) => Promise<unknown>;
+        if (name !== method) return value.bind(target);
+        return async (...args: unknown[]) => {
+          if (++calls === nth) {
+            reached.resolve();
+            await gate.promise;
+          }
+          return value.apply(target, args);
+        };
+      },
+    });
+    return { subtle, reached: reached.promise, release: () => gate.resolve() };
+  }
+
+  /** Lets `task` finish if nothing holds it back, without waiting on the lock. */
+  const settleOrWait = (task: Promise<unknown>) =>
+    Promise.race([task, new Promise((resolve) => setTimeout(resolve, 250))]);
+
+  async function otherKeyTrust() {
+    const other = await createTestKey('other-key', 'other-publisher');
+    const fingerprint = await publisherKeyFingerprint(other.keyRecord);
+    if (!fingerprint.ok) throw new Error(fingerprint.error.message);
+    return buildPublisherKeyTrustInfo(other.keyRecord, fingerprint.value, 'first-use');
+  }
+
+  async function expectKeyAndFloor(db: AppDrizzleDb) {
+    const state = await loadCatalogTrustState(db);
+    if (!state.ok) throw new Error(state.error.message);
+    expect(state.value.customKeys.map((entry) => entry.keyId)).toContain('other-key');
+    expect(Object.values(state.value.revisions).map((floor) => floor.revision)).toEqual([5]);
+  }
+
+  it('keeps the revision floor when a key is trusted while a check runs', async () => {
+    const { db, key, publish, check } = await installSignedFromUrl(['one-recipe']);
+    await publish('one-recipe', { version: '1.1.0' }, 5);
+    const paused = gatedSubtle('digest', 2);
+
+    const trusting = trustCustomPublisherKey(db, {
+      key: await otherKeyTrust(),
+      trustRoot: rootFor([key]),
+      subtle: paused.subtle,
+    });
+    await paused.reached;
+    const checking = checkAllProviderUpdates(check);
+    await settleOrWait(checking);
+    paused.release();
+
+    expect(await trusting).toMatchObject({ ok: true });
+    await checking;
+    await expectKeyAndFloor(db);
+  });
+
+  it('keeps a key the user trusted while a check was saving', async () => {
+    const { db, key, publish, check } = await installSignedFromUrl(['one-recipe']);
+    await publish('one-recipe', { version: '1.1.0' }, 5);
+    // The second verification is the one inside the check's read-verify-write.
+    const paused = gatedSubtle('verify', 2);
+
+    const checking = checkAllProviderUpdates({ ...check, subtle: paused.subtle });
+    await paused.reached;
+    const trusting = trustCustomPublisherKey(db, {
+      key: await otherKeyTrust(),
+      trustRoot: rootFor([key]),
+    });
+    await settleOrWait(trusting);
+    paused.release();
+
+    await checking;
+    expect(await trusting).toMatchObject({ ok: true });
+    await expectKeyAndFloor(db);
+  });
+
+  it('asks for review on web when an update loses web approval', async () => {
+    const { publish, check } = await installSignedFromUrl(['web-recipe']);
+    await publish('web-recipe', { version: '1.1.0' }, 2);
+
+    const [onWeb] = await checkAllProviderUpdates({
+      ...check,
+      policy: { runtime: 'web', appVersion: '0.0.3' },
+    });
+    const [onDesktop] = await checkAllProviderUpdates(check);
+
+    expect(onWeb).toMatchObject({
+      status: 'available',
+      requiresConfirmation: true,
+      reviewReasons: ['web-access'],
+    });
+    expect(onDesktop).toMatchObject({ requiresConfirmation: false, reviewReasons: [] });
+  });
+
+  it('asks for confirmation when a signed update rotates to another publisher key', async () => {
+    const { publish, check, key } = await installSignedFromUrl(['one-recipe']);
+    const next = await createTestKey('next-key', key.publisherId);
+    await publish('one-recipe', { version: '1.1.0' }, 2, next);
+
+    const [result] = await checkAllProviderUpdates({
+      ...check,
+      trustRoot: rootFor([key, next]),
+    });
+
+    expect(result).toMatchObject({
+      status: 'available',
+      requiresConfirmation: true,
+      reviewReasons: ['publisher-key'],
+    });
   });
 
   it('rejects a replayed older signed descriptor after a newer revision is accepted', async () => {

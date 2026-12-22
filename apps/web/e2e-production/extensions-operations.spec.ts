@@ -70,17 +70,18 @@ async function runOperationsFlow(page: Page, remote: Record<string, unknown>) {
   await expect(page.getByText(/Last check:/)).toBeVisible();
 
   // Update check: same version first, then the remote manifest moves to 2.0.0.
-  await page.getByRole('button', { name: 'Check for updates' }).click();
+  const detail = page.getByRole('region', { name: 'Provider details' });
+  await detail.getByRole('button', { name: 'Check for updates' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Provider is up to date at v1.0.0.' }),
+    detail.getByRole('status').filter({ hasText: 'Provider is up to date at v1.0.0.' }),
   ).toBeVisible({ timeout: 20_000 });
 
   remote.version = '2.0.0';
-  await page.getByRole('button', { name: 'Check for updates' }).click();
+  await detail.getByRole('button', { name: 'Check for updates' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Update available: v2.0.0.' }),
+    detail.getByRole('status').filter({ hasText: 'Update available: v2.0.0.' }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Update to v2.0.0' }).click();
+  await detail.getByRole('button', { name: 'Update to v2.0.0' }).click();
   const confirm = page.getByRole('dialog', { name: 'Update Ops Audit Provider to v2.0.0?' });
   await expect(confirm).toContainText('Enabled state and saved settings stay as they are.');
   await confirm.getByRole('button', { name: 'Update provider' }).click();
@@ -280,16 +281,16 @@ test('Given Spanish, When a provider is installed and operated, Then extension c
   await expect(page.getByText(/Última comprobación:/)).toBeVisible();
 
   // Update check: Spanish status copy and confirmation dialog.
-  await page.getByRole('button', { name: 'Buscar actualizaciones' }).click();
+  await region.getByRole('button', { name: 'Buscar actualizaciones' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'El proveedor está actualizado en v1.0.0.' }),
+    region.getByRole('status').filter({ hasText: 'El proveedor está actualizado en v1.0.0.' }),
   ).toBeVisible({ timeout: 20_000 });
   remote.version = '2.0.0';
-  await page.getByRole('button', { name: 'Buscar actualizaciones' }).click();
+  await region.getByRole('button', { name: 'Buscar actualizaciones' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'Actualización disponible: v2.0.0.' }),
+    region.getByRole('status').filter({ hasText: 'Actualización disponible: v2.0.0.' }),
   ).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Actualizar a v2.0.0' }).click();
+  await region.getByRole('button', { name: 'Actualizar a v2.0.0' }).click();
   const confirm = page.getByRole('dialog', {
     name: '¿Actualizar Ops Audit Provider a v2.0.0?',
   });

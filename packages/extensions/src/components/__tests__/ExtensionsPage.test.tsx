@@ -6,7 +6,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { InstalledProviderSummary } from '../../types.js';
-import { ExtensionsPage } from '../ExtensionsPage.js';
+import type { ProviderUpdateCheck } from '../../core/update-check.js';
+import { ExtensionsPage, type ExtensionsUpdateState } from '../ExtensionsPage.js';
+import { defaultPermissionLabel } from '../provider-data-labels.js';
 
 const INSTALLED: InstalledProviderSummary = {
   id: 'demo',
@@ -310,5 +312,119 @@ describe('ExtensionsPage provider states and actions', () => {
 
     expect(screen.getByText('Could not load extensions')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+});
+
+describe('ExtensionsPage update discovery', () => {
+  function updates(
+    check: Partial<ProviderUpdateCheck>,
+    extra: Partial<ExtensionsUpdateState> = {},
+  ) {
+    return {
+      checks: {
+        demo: {
+          providerId: 'demo',
+          status: 'available',
+          currentVersion: '1.0.0',
+          remoteVersion: '1.1.0',
+          checkedAt: '2026-01-01T00:00:00Z',
+          requiresConfirmation: false,
+          reviewReasons: [],
+          ...check,
+        },
+      },
+      isChecking: false,
+      onCheckAll: vi.fn<() => void>(),
+      onApplyUpdate: vi.fn<(providerId: string) => void>(),
+      onReviewUpdate: vi.fn<(providerId: string) => void>(),
+      ...extra,
+    } satisfies ExtensionsUpdateState;
+  }
+
+  it('badges the row and applies a same-scope update in one tap', async () => {
+    const user = userEvent.setup();
+    const state = updates({});
+    renderPage({ updates: state });
+
+    expect(screen.getByText('Update available')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Update to v1.1.0' }));
+
+    expect(state.onApplyUpdate).toHaveBeenCalledWith('demo');
+    expect(screen.queryByRole('button', { name: 'Review update' })).toBeNull();
+  });
+
+  it('offers only a review when the update needs confirmation', async () => {
+    const user = userEvent.setup();
+    const state = updates({ requiresConfirmation: true, reviewReasons: ['domains'] });
+    renderPage({ updates: state });
+
+    expect(screen.getByText('It reaches new network domains.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Update to/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Review update' }));
+
+    expect(state.onReviewUpdate).toHaveBeenCalledWith('demo');
+    expect(state.onApplyUpdate).not.toHaveBeenCalled();
+  });
+
+  it('checks on demand, and shows no badge for an up-to-date provider', async () => {
+    const user = userEvent.setup();
+    const state = updates({ status: 'up-to-date' });
+    renderPage({ updates: state });
+
+    expect(screen.queryByText('Update available')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }));
+
+    expect(state.onCheckAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables the check while one runs and reports a failed update', () => {
+    renderPage({ updates: updates({}, { isChecking: true, error: 'Disk full.' }) });
+
+    expect(screen.getByRole('button', { name: 'Checking…' })).toBeDisabled();
+    expect(screen.getByText('Disk full.')).toBeInTheDocument();
+  });
+
+  it('names what a reviewed update adds', () => {
+    renderPage({
+      updates: updates({
+        requiresConfirmation: true,
+        reviewReasons: ['domains', 'permissions', 'content-flags'],
+        additions: {
+          domains: ['api.example.org'],
+          permissions: ['storage.local'],
+          contentFlags: ['violence'],
+        },
+      }),
+    });
+
+    expect(screen.getByText('api.example.org')).toBeInTheDocument();
+    expect(screen.getByText('Violence')).toBeInTheDocument();
+    expect(screen.getByText(defaultPermissionLabel('storage.local'))).toBeInTheDocument();
+  });
+
+  it('announces the result of a manual check', () => {
+    renderPage({ updates: updates({ status: 'up-to-date' }, { checkSummary: 'up-to-date' }) });
+
+    expect(screen.getByRole('status')).toHaveTextContent('All providers are up to date.');
+  });
+
+  it('disables the check and says why while offline', () => {
+    renderPage({ updates: updates({}, { checkSummary: 'offline' }) });
+
+    expect(screen.getByRole('button', { name: 'Check for updates' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('You are offline.');
+  });
+
+  it('titles a failed check as a check, not an update', () => {
+    renderPage({ updates: updates({}, { error: 'Disk full.', errorKind: 'check' }) });
+
+    expect(screen.getByText('Update check failed')).toBeInTheDocument();
+    expect(screen.queryByText('Update failed')).toBeNull();
+  });
+
+  it('has no check button with no installed provider', () => {
+    renderPage({ updates: updates({}), data: { providers: [], registries: [] } });
+
+    expect(screen.queryByRole('button', { name: 'Check for updates' })).toBeNull();
   });
 });

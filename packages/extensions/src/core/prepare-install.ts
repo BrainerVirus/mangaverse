@@ -25,6 +25,7 @@ import type { ExtensionInstallSession, ExtensionInstallSource } from './install-
 import {
   loadTrustStateFor,
   saveTrustStateFor,
+  withCatalogTrustLock,
   verificationOptionsFor,
 } from './catalog-trust-store.js';
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
@@ -224,19 +225,22 @@ async function prepareSignedRegistryEntry(
       );
     }
   }
-  const stateResult = await loadTrustStateFor(trust);
-  if (!stateResult.ok) return stateResult;
   const presentedKeys = [...(trust.presentedKeys ?? []), ...(entry.publisherKeys ?? [])];
-  const verified = await verifySignedRecipeDescriptor(
-    descriptor,
-    verificationOptionsFor(
-      {
-        ...trust,
-        ...(presentedKeys.length > 0 ? { presentedKeys } : {}),
-      },
-      stateResult.value,
-    ),
-  );
+  const verifyNow = async () => {
+    const stateResult = await loadTrustStateFor(trust);
+    if (!stateResult.ok) return stateResult;
+    return verifySignedRecipeDescriptor(
+      descriptor,
+      verificationOptionsFor(
+        {
+          ...trust,
+          ...(presentedKeys.length > 0 ? { presentedKeys } : {}),
+        },
+        stateResult.value,
+      ),
+    );
+  };
+  const verified = await verifyNow();
   if (!verified.ok) return verified;
 
   let session = createExtensionInstallSession();
@@ -292,8 +296,15 @@ async function prepareSignedRegistryEntry(
     source,
     signedDescriptor: descriptor,
   });
-  const saved = await saveTrustStateFor(trust, verified.value.trustState);
-  if (!saved.ok) return saved;
+  // The artifact fetch took a while: verify again against the latest state and
+  // save under one lock. Without a database there is nothing to save.
+  if (trust.db !== undefined) {
+    const saved = await withCatalogTrustLock(trust.db, async () => {
+      const latest = await verifyNow();
+      return latest.ok ? saveTrustStateFor(trust, latest.value.trustState) : latest;
+    });
+    if (!saved.ok) return saved;
+  }
   return ok(session);
 }
 
