@@ -20,7 +20,7 @@ import {
   toExtensionInstallId,
   toProviderId,
 } from '@app/shared';
-import { fetchReaderPage } from './fetch-reader-page.js';
+import { fetchReaderChapters, fetchReaderPage } from './fetch-reader-page.js';
 
 describe('fetchReaderPage', () => {
   it('returns undefined when chapter is missing', async () => {
@@ -267,5 +267,14 @@ describe('fetchReaderPage', () => {
     const fromEnglish = await fetchReaderPage(db, toChapterId('ch-en-2'));
     expect(fromEnglish?.nextChapterId).toBe(toChapterId('ch-en-4'));
     expect(fromEnglish?.previousChapterId).toBeUndefined();
+
+    // The picker lists what Next walks through, and still counts every saved language.
+    const picker = await fetchReaderChapters(db, { mangaId, providerId: 'prov-a' });
+    expect(picker.chapters.map((chapter) => chapter.id)).toEqual(['ch-en-2', 'ch-en-4']);
+    expect(picker.saved).toHaveLength(4);
+    expect(picker.title).toEqual({ kind: 'only', tags: ['en'] });
+    // No installed source to ask, so no unsaved language can be offered.
+    expect(picker.canFetch).toBe(false);
+    expect(fromEnglish?.chapterLanguage).toBe('en');
   });
 });

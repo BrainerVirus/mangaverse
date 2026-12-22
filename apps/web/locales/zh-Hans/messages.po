@@ -954,6 +954,7 @@ msgstr "筛选章节"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "所有语言"
 
@@ -965,11 +966,13 @@ msgstr "全部"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {#章} other {#章}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "仅适用于此作品，您的全局设置不会改变。"
 
@@ -980,11 +983,13 @@ msgstr "此来源没有该语言的章节。请在上方选择其他语言。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
 msgstr "从来源加载"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "您处于离线状态，仅显示已保存的语言。"
 
@@ -994,17 +999,20 @@ msgid "chapters.language.saved"
 msgstr "在此设备上"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.language.saveError"
 msgstr "无法保存章节语言。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "与我的设置相同"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.title"
 msgstr "章节语言"
 
@@ -1025,6 +1033,7 @@ msgid "chapters.loadError"
 msgstr "无法加载章节"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.loadFailedMessage"
 msgstr "无法加载章节。"
@@ -1131,6 +1140,7 @@ msgstr "排序章节"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "章节"
 
@@ -1223,6 +1233,7 @@ msgstr "尝试使用 VPN。"
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "关闭"
@@ -10081,11 +10092,6 @@ msgstr "将章节标为未读"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.actions.pageGroup"
-msgstr "页面"
-
-#. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
 msgid "reader.actions.progressGroup"
 msgstr "进度"
 
@@ -10100,9 +10106,15 @@ msgid "reader.chapterNumber"
 msgstr "第 {number} 章"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "reader.chapters.noneInLanguage"
+msgstr "没有保存此语言的章节。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chapters"
-msgstr "章节"
+msgid "reader.chrome.chaptersAndLanguage"
+msgstr "章节和语言"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10133,6 +10145,16 @@ msgstr "单页"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.moreControls"
 msgstr "更多阅读器控件"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pageNumber"
+msgstr "第 {page} 页"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pages"
+msgstr "页面"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10537,6 +10559,26 @@ msgstr "无法更新阅读状态。请重试。"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.menu"
+msgstr "控件"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.next"
+msgstr "下一页"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.previous"
+msgstr "上一页"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.strip"
+msgstr "滑动阅读 · 点击中央"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "返回章节"
 
@@ -10594,6 +10636,11 @@ msgstr "准备好阅读下一章了吗？"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.title"
 msgstr "章节完成"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.view.showTapZones"
+msgstr "显示点击区域"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts

@@ -528,6 +528,8 @@
       "files": [
         "**/packages/reader/src/ui/reader-back-pill.tsx",
         "**/packages/reader/src/ui/reader-chrome.tsx",
+        // The chrome's icon button, split out so the phone deck shares it.
+        "**/packages/reader/src/ui/stage-controls.tsx",
         "**/apps/web/app/components/manga/manga-card.tsx"
       ],
       "rules": { "shadcn/no-restyle": "off" }

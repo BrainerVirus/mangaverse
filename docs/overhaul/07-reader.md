@@ -80,7 +80,8 @@ to 256-4096, resizes with `nativeImage` (JPEG stays JPEG, other types become PNG
 ### Bugs to fix
 
 - The brightness slider appears to affect nothing. Remove it until color filters ship.
-- The in-reader sheet omits `smartSpread` and `lShaped`.
+- The in-reader sheet omits `smartSpread` and `lShaped`. `lShaped` keeps a centre zone that opens the
+  controls, like the other layouts.
 - Choosing a layout in vertical mode forces LTR, losing RTL direction. Reproduce first.
 - Saved values exceed the UI: strip gap 2000 versus 64, preload 20 versus 10.
 - `lowMemoryMode` appears on two settings pages. Keep one.
@@ -91,6 +92,10 @@ to 256-4096, resizes with `nativeImage` (JPEG stays JPEG, other types become PNG
 - Given a cached chapter, When a page is turned, Then the new page paints within 50ms.
 - Given rapid page turns, When they happen, Then stale loads are cancelled and the final page shows.
 - Given a chapter opens, When the first page shows, Then controls stay hidden until a tap.
+- Given a phone, When the controls show, Then one deck at the bottom holds the title, the filmstrip and the
+  chapter steps (#774, `DESIGN.md` §7.6).
+- Given a reading mode opened for the first time, When it shows, Then a brief hint draws the real tap zones,
+  and the first tap acts and dismisses it.
 - Given a long-strip chapter with no saved preference, When it opens, Then it uses Strip at a bounded width.
 - Given a mislabeled long-strip chapter, When page shapes disagree with metadata, Then page shape decides.
 - Given a title override, When the chapter opens, Then the override wins over everything else.
@@ -108,4 +113,4 @@ Webtoon's and Manga Plus's settings, Paperback's preload defaults, browser limit
 
 ## Out of scope
 
-Filmstrip for the first release, and decorative motion while reading.
+Filmstrip from `md` up, and decorative motion while reading.

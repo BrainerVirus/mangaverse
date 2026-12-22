@@ -10,6 +10,8 @@ export interface ReaderPageData {
   readonly seriesTitle?: string | undefined;
   /** Human-readable provider name for the reading surface, when one is installed. */
   readonly sourceName?: string | undefined;
+  /** The chapter's normalized language tag; absent when its source does not say. */
+  readonly chapterLanguage?: string | undefined;
   readonly initialPageIndex: number;
   /** True when the saved read state is completed; opening must not unmark it. */
   readonly initialCompleted?: boolean;

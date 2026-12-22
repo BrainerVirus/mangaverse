@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-inline-styles -- the tap-zone debug overlay draws measured pixel rectangles, which cannot be static classes. */
-import type { CSSProperties, PointerEvent as ReactPointerEvent, RefObject } from 'react';
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode, RefObject } from 'react';
 import type { CoverCacheContextValue } from '@app/cache';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import type { PageFitInput } from '../core/page-fit.js';
@@ -27,6 +27,8 @@ export interface ReaderStageProps {
   readonly fitInput: PageFitInput;
   readonly visiblePages: readonly ReaderPage[];
   readonly overlayInsets: ReaderOverlayInsets;
+  /** The phone deck never hides: the paged view is laid out above it. */
+  readonly deckPinned: boolean;
   readonly containerRef: (node: HTMLDivElement | null) => void;
   readonly scrollHandleRef: RefObject<ReaderScrollViewHandle | null>;
   readonly verticalTargetRef: RefObject<number>;
@@ -50,6 +52,8 @@ export interface ReaderStageProps {
     durationMs: number;
   }) => void;
   readonly onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
+  /** The tap hint, drawn in the surface's own coordinates: the ones taps are hit tested in. */
+  readonly tapHint?: ReactNode;
   /** Caller-supplied copy for the page images' failure states. */
   readonly labels?: Partial<CachedPageImageLabels> | undefined;
 }
@@ -64,6 +68,7 @@ export function ReaderStage({
   fitInput,
   visiblePages,
   overlayInsets,
+  deckPinned,
   containerRef,
   scrollHandleRef,
   verticalTargetRef,
@@ -80,6 +85,7 @@ export function ReaderStage({
   setPageTransitionLayer,
   onPageMetric,
   onPageMeasured,
+  tapHint,
   labels,
 }: ReaderStageProps) {
   const isScrollMode = readerState.mode === 'scroll';
@@ -126,6 +132,7 @@ export function ReaderStage({
           visiblePages={visiblePages}
           data={data}
           fitInput={fitInput}
+          reservedInsets={deckPinned ? overlayInsets : undefined}
           cacheContext={cacheContext}
           imageSmoothing={data.engineSettings.imageSmoothing !== false}
           setPagedLayer={setPagedLayer}
@@ -144,6 +151,7 @@ export function ReaderStage({
       {data.engineSettings.tapZoneDebugOverlay && sessionInput ? (
         <TapZoneDebugOverlay input={sessionInput} zoom={readerState.zoom} insets={overlayInsets} />
       ) : null}
+      {tapHint}
     </div>
   );
 }

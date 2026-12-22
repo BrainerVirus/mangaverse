@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import {
   NETWORK_DNS_STATE_IPC,
   PLATFORM_IPC,
+  readAppVersionArgument,
   UPDATE_AVAILABLE_IPC,
   UPDATE_STATE_IPC,
   WINDOW_CHROME_IPC,
@@ -20,6 +21,7 @@ ipcRenderer.on('mangaverse:install-pending', () => {
 });
 
 const bridge: DesktopPlatformBridge = {
+  appVersion: readAppVersionArgument(process.argv),
   getCapabilities: () => ipcRenderer.invoke(PLATFORM_IPC.CAPABILITIES_GET),
   clipboardReadText: () => ipcRenderer.invoke(PLATFORM_IPC.CLIPBOARD_READ_TEXT),
   clipboardWriteText: (text: string) => ipcRenderer.invoke(PLATFORM_IPC.CLIPBOARD_WRITE_TEXT, text),

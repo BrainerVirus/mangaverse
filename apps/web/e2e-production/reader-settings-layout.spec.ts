@@ -9,7 +9,7 @@ import {
 
 test.describe.configure({ timeout: 90_000 });
 
-test('Given a phone width, the reader chrome is two bottom rows with 44px targets and accessible overflow', async ({
+test('Given a phone width, the reader deck has 44px targets and one settings sheet for the rest', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -22,17 +22,15 @@ test('Given a phone width, the reader chrome is two bottom rows with 44px target
   });
   await showReaderControls(page);
 
-  // §7.6 phone chrome: row 1 is the rail with its counter; row 2 holds the five
-  // 44px controls. The title control is a tablet/desktop affordance; on phones
-  // the floating round exit stays top-left while the chrome shows, too.
+  // §7.6 thumb deck: title row with its three controls, the filmstrip, then the chapter steps.
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
   const controls = [
     toolbar.getByRole('button', { name: 'Previous chapter' }),
     toolbar.getByRole('button', { name: 'Settings', exact: true }),
-    toolbar.getByRole('button', { name: 'Chapters' }),
-    toolbar.getByRole('button', { name: 'More reader controls' }),
+    toolbar.getByRole('button', { name: 'Chapters and language' }),
+    toolbar.getByRole('button', { name: 'Close reader' }),
     toolbar.getByRole('button', { name: 'Next chapter' }),
-    toolbar.getByRole('slider', { name: 'Page slider' }),
+    toolbar.getByRole('button', { name: 'Page 1', exact: true }),
   ];
   const bounds = await Promise.all(controls.map(settledBox));
   for (const box of bounds) {
@@ -41,32 +39,30 @@ test('Given a phone width, the reader chrome is two bottom rows with 44px target
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
   }
-  // The five buttons share one row; the rail row sits above them.
-  const buttonCenters = bounds.slice(0, 5).map((box) => box.y + box.height / 2);
-  expect(Math.max(...buttonCenters) - Math.min(...buttonCenters)).toBeLessThanOrEqual(1);
-  expect(bounds[5]!.y).toBeLessThan(bounds[0]!.y);
+  const centre = (index: number) => bounds[index]!.y + bounds[index]!.height / 2;
+  // Settings, chapters and exit share the top row; the chapter steps share the bottom one.
+  expect(Math.abs(centre(1) - centre(2))).toBeLessThanOrEqual(1);
+  expect(Math.abs(centre(1) - centre(3))).toBeLessThanOrEqual(1);
+  expect(Math.abs(centre(0) - centre(4))).toBeLessThanOrEqual(1);
+  expect(centre(5)).toBeGreaterThan(centre(1));
+  expect(centre(5)).toBeLessThan(centre(0));
   await expect(page.getByTestId('reader-phone-page-count')).toBeVisible();
-  await expect(
-    page.getByTestId('reader-exit').getByRole('button', { name: 'Close reader' }),
-  ).toBeVisible();
-  // Symmetric inset plates: the same gap to both screen edges.
-  for (const testId of ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions']) {
-    const plate = await settledBox(page.getByTestId(testId));
-    expect(Math.abs(plate.x - (390 - plate.x - plate.width))).toBeLessThanOrEqual(1);
-  }
+  const plate = await settledBox(page.getByTestId('reader-chrome-plate-phone-deck'));
+  expect(Math.abs(plate.x - (390 - plate.x - plate.width))).toBeLessThanOrEqual(1);
   await page.screenshot({ path: testInfo.outputPath('compact-reader-chrome.png') });
 
-  const overflow = toolbar.getByRole('button', { name: 'More reader controls' });
-  await overflow.focus();
+  const trigger = toolbar.getByRole('button', { name: 'Settings', exact: true });
+  await trigger.focus();
   await page.keyboard.press('Enter');
-  const dialog = page.getByRole('dialog', { name: 'Chapter actions' });
+  const dialog = page.getByRole('dialog', { name: 'Reader settings' });
+  await expect(dialog.getByRole('button', { name: 'Show tap zones' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Maximize' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Mark chapter read' }).scrollIntoViewIfNeeded();
   await expect(dialog.getByRole('button', { name: 'Mark chapter read' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Single', pressed: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('compact-reader-overflow.png') });
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(overflow).toBeFocused();
+  await expect(trigger).toBeFocused();
 });
 
 test('Given a tablet width, the title control shows the series over chapter, page and source', async ({

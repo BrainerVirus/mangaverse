@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -86,6 +86,21 @@ test.afterAll(async () => {
 
 test('the window starts on the app:// protocol', async () => {
   expect(page.url()).toMatch(/^app:\/\/app\//);
+});
+
+test('the page knows the installed app version', async () => {
+  const installed = await app.evaluate(({ app: main }) => main.getVersion());
+  const { version } = JSON.parse(readFileSync(join(desktopRoot, 'package.json'), 'utf8')) as {
+    version: string;
+  };
+  expect(installed).toBe(version);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { mangaversePlatform: { appVersion?: string } }).mangaversePlatform
+          .appVersion,
+    ),
+  ).toBe(installed);
 });
 
 test('a fresh deep route boots offline from the protocol', async () => {

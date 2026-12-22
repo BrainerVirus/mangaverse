@@ -3,7 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { createReaderDataPorts, LocalizedReaderScreen } from '@/features/reader';
+import {
+  createReaderDataPorts,
+  LocalizedReaderScreen,
+  ReaderChapterPicker,
+  readerTapHintMemory,
+} from '@/features/reader';
 import {
   READER_SETTINGS_MUTATION_SCOPE,
   settingsQueryKeys,
@@ -275,7 +280,11 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
     }
     void queryClient.invalidateQueries({ queryKey: readerQueryKeys.chapter(chapterId) });
   }, [chapterId, dbStatus, hydrationFailed, queryClient, retryDb, retryHydration, shouldHydrate]);
-  const chapterActions = useReaderChapterActions(data ?? undefined, db, queryClient);
+  const { onOpenChapter, ...chapterActions } = useReaderChapterActions(
+    data ?? undefined,
+    db,
+    queryClient,
+  );
   const coverCache = useCoverCacheContext();
   const handleWarmNextChapter = useCallback(
     (nextChapterId: ChapterId) => {
@@ -371,6 +380,20 @@ function ReaderRouteSession({ chapterIdParam }: { chapterIdParam: string }) {
           onWarmNextChapter={handleWarmNextChapter}
           isOffline={!isOnline}
           onRetry={handleRetry}
+          tapHintMemory={readerTapHintMemory}
+          renderChapterPicker={
+            data
+              ? (slot) => (
+                  <ReaderChapterPicker
+                    slot={slot}
+                    data={data}
+                    db={db}
+                    online={isOnline}
+                    onOpenChapter={onOpenChapter}
+                  />
+                )
+              : undefined
+          }
           {...chapterActions}
         />
       </PageLocatorRefreshProvider>
@@ -387,23 +410,13 @@ function useReaderChapterActions(
   const router = useRouter();
   const previous = data?.previousChapterId;
   const next = data?.nextChapterId;
-  const handlePrevious = () => {
-    if (previous)
-      void navigate({
-        to: '/reader/$chapterId',
-        params: { chapterId: previous },
-        replace: true,
-        state: (state) => state,
-      });
-  };
-  const handleNext = () => {
-    if (next)
-      void navigate({
-        to: '/reader/$chapterId',
-        params: { chapterId: next },
-        replace: true,
-        state: (state) => state,
-      });
+  const onOpenChapter = (target: ChapterId) => {
+    void navigate({
+      to: '/reader/$chapterId',
+      params: { chapterId: target },
+      replace: true,
+      state: (state) => state,
+    });
   };
   const handleClose = () => {
     if (goBackIfMarked(router.history, 'reader')) return;
@@ -436,7 +449,8 @@ function useReaderChapterActions(
       if (!result.ok) throw new Error(result.error.message);
       await afterWrite();
     },
-    onPreviousChapter: previous ? handlePrevious : undefined,
-    onNextChapter: next ? handleNext : undefined,
+    onOpenChapter,
+    onPreviousChapter: previous ? () => onOpenChapter(previous) : undefined,
+    onNextChapter: next ? () => onOpenChapter(next) : undefined,
   };
 }

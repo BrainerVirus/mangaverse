@@ -41,6 +41,12 @@ variable without printing values. **Nightly is ahead of production:** the produc
 on a release tag or explicit manual promotion via `.github/workflows/web-release.yml` (see
 [`release.md`](release.md) and [`vercel-deploy.md`](vercel-deploy.md)).
 
+The job builds with `MANGAVERSE_CHANNEL=nightly` and the desktop nightly's version, which Vite bakes into
+the bundle. `web-release.yml` pins `MANGAVERSE_CHANNEL=stable`; a missing or unknown value is stable, so
+previews and local builds are stable too. Both step values win over the Vercel project environment. The
+desktop app reads its channel from its own version (`-nightly.`). For source compatibility checks, a
+nightly counts as the release it leads to: `0.2.2-nightly.*` satisfies a minimum of `0.2.2`.
+
 Setup status: the `mangaverse-web-nightly` Vercel project (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`) is created with its Production environment (`MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GATEWAY_URL`), preview-only Vercel Authentication, Node 24.x and framework Other; the GitHub Actions variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`,
 `VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` and `GATEWAY_URL` are set; and
 the Cloudflare gateway `GATEWAY_ORIGIN` allowlist now names both

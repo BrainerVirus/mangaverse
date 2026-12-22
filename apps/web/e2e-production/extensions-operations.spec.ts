@@ -219,6 +219,40 @@ test.describe('unverified provider lifecycle at 1440x900', () => {
   });
 });
 
+test('Given minimum app versions, Then the served build accepts its own version and refuses the next', async ({
+  page,
+  quickOnboarding,
+}) => {
+  // The release version vite.config.ts bakes into the web build.
+  const { version } = JSON.parse(
+    readFileSync(new URL('../../desktop/package.json', import.meta.url), 'utf8'),
+  ) as { version: string };
+  const [major, minor, patch] = version.split('-')[0]!.split('.').map(Number);
+  let minAppVersion = `${major}.${minor}.${patch! + 1}`;
+  await page.route('https://manifest.audit.test/**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body: JSON.stringify({
+        ...baseManifest,
+        compatibility: { platforms: ['web'], minAppVersion },
+      }),
+    }),
+  );
+
+  await page.goto('/extensions?install=1');
+  const dialog = page.getByRole('dialog', { name: 'Install provider' });
+  await dialog.getByLabel('Manifest URL').fill(MANIFEST_URL);
+  await dialog.getByRole('button', { name: 'Review manifest' }).click();
+  await expect(
+    dialog.getByText(`App version ${version} is below required minimum ${minAppVersion}.`),
+  ).toBeVisible({ timeout: 20_000 });
+
+  minAppVersion = `${major}.${minor}.${patch}`;
+  await installProvider(page);
+});
+
 test('Given Spanish, When a provider is installed and operated, Then extension copy renders from the Spanish catalog', async ({
   page,
   quickOnboarding,

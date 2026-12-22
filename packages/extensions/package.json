@@ -15,6 +15,10 @@
       "types": "./dist/core/index.d.ts",
       "default": "./dist/core/index.js"
     },
+    "./core/host-version": {
+      "types": "./dist/core/host-version.d.ts",
+      "default": "./dist/core/host-version.js"
+    },
     "./mangadex": {
       "types": "./dist/mangadex/index.d.ts",
       "default": "./dist/mangadex/index.js"

@@ -954,6 +954,7 @@ msgstr "챕터 필터"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "모든 언어"
 
@@ -965,11 +966,13 @@ msgstr "전체"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {#개 챕터} other {#개 챕터}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "이 작품에만 적용됩니다. 전체 설정은 바뀌지 않습니다."
 
@@ -980,11 +983,13 @@ msgstr "이 소스에는 이 언어로 된 챕터가 없습니다. 위에서 다
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
 msgstr "소스에서 불러오기"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "오프라인 상태라 저장된 언어만 표시됩니다."
 
@@ -994,17 +999,20 @@ msgid "chapters.language.saved"
 msgstr "이 기기에 저장됨"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.language.saveError"
 msgstr "챕터 언어를 저장하지 못했습니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "내 설정과 동일"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.title"
 msgstr "챕터 언어"
 
@@ -1025,6 +1033,7 @@ msgid "chapters.loadError"
 msgstr "챕터를 불러올 수 없습니다"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.loadFailedMessage"
 msgstr "챕터를 불러올 수 없습니다."
@@ -1131,6 +1140,7 @@ msgstr "챕터 정렬"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "챕터"
 
@@ -1223,6 +1233,7 @@ msgstr "VPN을 사용해 보세요."
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "닫기"
@@ -10081,11 +10092,6 @@ msgstr "챕터 읽지 않음 표시"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.actions.pageGroup"
-msgstr "페이지"
-
-#. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
 msgid "reader.actions.progressGroup"
 msgstr "진행 상황"
 
@@ -10100,9 +10106,15 @@ msgid "reader.chapterNumber"
 msgstr "챕터 {number}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "reader.chapters.noneInLanguage"
+msgstr "이 언어로 저장된 챕터가 없습니다."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chapters"
-msgstr "챕터"
+msgid "reader.chrome.chaptersAndLanguage"
+msgstr "챕터 및 언어"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10133,6 +10145,16 @@ msgstr "한 페이지"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.moreControls"
 msgstr "리더 컨트롤 더 보기"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pageNumber"
+msgstr "{page}페이지"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pages"
+msgstr "페이지"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10537,6 +10559,26 @@ msgstr "읽기 상태를 업데이트할 수 없습니다. 다시 시도하세�
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.menu"
+msgstr "컨트롤"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.next"
+msgstr "다음"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.previous"
+msgstr "이전"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.strip"
+msgstr "밀어서 읽기 · 가운데를 탭하세요"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "챕터로 돌아가기"
 
@@ -10594,6 +10636,11 @@ msgstr "다음 챕터를 읽을 준비가 되셨나요?"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.title"
 msgstr "챕터 완료"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.view.showTapZones"
+msgstr "탭 영역 표시"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts

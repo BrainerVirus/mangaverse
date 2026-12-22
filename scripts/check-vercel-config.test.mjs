@@ -159,6 +159,32 @@ test("the build must compile workspace dependencies before the shell, with no Cl
   );
 });
 
+test("each web channel builds with its own channel, and nightly with its own version", () => {
+  const leaked = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      "MANGAVERSE_CHANNEL: stable",
+      "MANGAVERSE_CHANNEL: nightly",
+    ),
+  });
+  assert.match(leaked.join("\n"), /web-release\.yml deploy must build with .*: stable/);
+
+  const unset = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replace("MANGAVERSE_CHANNEL: nightly", "OTHER: nightly"),
+  });
+  assert.match(unset.join("\n"), /web-nightly must build with .*: nightly/);
+
+  const webJob = good.nightlyWorkflow.indexOf("  web-nightly:");
+  const unversioned = pipelineDefects({
+    ...good,
+    nightlyWorkflow:
+      good.nightlyWorkflow.slice(0, webJob) +
+      good.nightlyWorkflow.slice(webJob).replace("NIGHTLY_VERSION: $", "OTHER_VERSION: $"),
+  });
+  assert.match(unversioned.join("\n"), /set the nightly version before the build/);
+});
+
 test("nightly web and production web deploy through the pinned prebuilt Vercel flow", () => {
   const missingJob = pipelineDefects({
     ...good,

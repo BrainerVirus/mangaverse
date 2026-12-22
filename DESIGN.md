@@ -735,11 +735,11 @@ looping animation or ScrollTrigger to the reading surface.
   the title bar with a plain title control (series over `Ch. N · p / total · Source`), a flat view
   toggle (Single / Double / Strip, borderless icon buttons whose pressed item is a brighter stage
   plate fill with `aria-pressed`, never a trough or morphing highlight), a hairline, then settings,
-  chapters, more, shortcuts and fullscreen. A separate bottom plate sits at the bottom edge (safe
+  chapters (opens the chapter and language sheet, never an exit), more and fullscreen. A separate bottom plate sits at the bottom edge (safe
   inset kept) with previous and next chapter/page steps around the page slider and its end counters.
   The bottom plate bleeds 4px past its row so hover and pressed fills never touch its rounded edge;
-  the top plate starts 12px from the stage top with equal 6px top and bottom padding and a 4px side
-  bleed, its title is 15/600, and the divider
+  the top plate starts 12px from the stage top and stands 6px clear of its controls on all four
+  sides, its title is 15/600, and the divider
   between the view toggle and actions is white at 18%. The stage between them stays clear and the
   toolbar passes pointers through it. No gradient band sits under the plates.
 - Visible controls outrank tap zones. Reuse the reader's gesture thresholds and safe insets; never
@@ -772,12 +772,28 @@ looping animation or ScrollTrigger to the reading surface.
   fills; swatch tiles are positioned so keyboard focus scrolls them into view. On phones it is a
   bottom sheet; from `md` up it is an inset right-hand sheet. The full Reader Settings page stays
   app-themed.
-- On phones the bottom chrome is two symmetric inset rows, each on a 24px-radius stage plate:
-  a full-width progress rail with the page counter, then five 44px controls (previous chapter,
-  settings, chapter list, actions, next chapter), 112px plus the safe inset. The top row hides and
-  the floating round exit stays top-left, while chrome is hidden or shown. The exit and the hidden
-  page count add the device's safe-area insets to their offsets. Mouse page-turn buttons
-  stay at `md` and up.
+- Phones (below `md`) get the thumb deck: one 24px-radius stage plate at the bottom, safe inset
+  kept, and nothing at the top. Row one is the series over `Ch. N · LANGUAGE`, then chapters,
+  settings and exit; row two is the filmstrip; row three is previous chapter, the page count and
+  next chapter. Buttons are 44px. The filmstrip replaces the page slider: numbered frames, the
+  current one marked with `aria-current`, thumbnails only for pages already saved on the device
+  (it never downloads). The strip is one tab stop, on the current page; arrow keys, Home and End
+  move between frames, and only the frames near the visible stretch are mounted. The deck overlays
+  the page: page fit and tap zones keep the 112px phone inset, so showing it moves nothing. With
+  Reader chrome set to Always visible it can never be tapped away, so the page is fitted and centred
+  above the deck's measured height and the tap zones end there. The loading stage measures the same
+  height, so the page does not move when it loads. Mouse page-turn buttons and the view toggle stay
+  at `md` up.
+- Every action has one place. Phones have no More menu: Show tap zones, Maximize and the chapter
+  actions are sections of the settings sheet, which hides its Keyboard section there. The floating
+  round exit shows only while the chrome is hidden, at every width. It and the hidden page count add
+  the device's safe-area insets to their offsets.
+- The tap hint draws the zones from the same `calculateTapZones` result that hit testing reads,
+  never from a second drawing. It takes no pointers, so the first tap both acts and dismisses it; it
+  otherwise leaves after 4 seconds, and waits while a dialog is open. It shows once per reading
+  mode, direction and layout, and again on request from settings. Each word (Previous, Next,
+  Controls) appears once, on the lowest zone; the strip shows one caption instead. Every tap layout
+  keeps a zone that opens the controls.
 - Limit motion to cheap chrome show/hide, explicit feedback, settings and safe paged transitions.
   Animate only the page layer on a page turn; a second navigation cancels the tween. No page
   transition in continuous scroll. No animation may delay navigation, zoom, scroll or preloading.
@@ -795,10 +811,10 @@ looping animation or ScrollTrigger to the reading surface.
   "Page N didn't load" (15/600) and a one-line reason, then Retry (white), Skip page (outlined)
   and Back (text) as 44px targets with 8px gaps. Loading and hydrating placeholders share the same
   halftone panel sketch; pending, hydrating and error headers use the same two-line
-  series-over-chapter back pill as the chrome title. Chapter actions is a phone bottom sheet on
-  the stage surface (grab handle, 44px close) and, from `md` up, a 380px stage popover anchored
-  under the More button, showing the View and Page tiles at every width, 48px progress rows (20px
-  icon, 12px gap, left 14/500 label), collapsible Diagnostics and no Cancel. The end-of-chapter
+  series-over-chapter back pill as the chrome title. Chapter actions is a section of
+  the phone settings sheet and, from `md` up, a 380px stage popover anchored
+  under the More button: 48px progress rows (20px icon, 12px gap, left 14/500 label) and
+  collapsible Diagnostics, no Cancel, and nothing the bars already hold. The end-of-chapter
   card is a 400px stage card with eyebrow "CHAPTER N COMPLETE" (`type-stage-heading`), the next
   chapter's title in `type-stage-title`, a 48×68 cover thumbnail with "N pages · read", a
   full-width white `Read Ch. N` 44px primary, a two-column outlined Back to chapter / Mark read &
