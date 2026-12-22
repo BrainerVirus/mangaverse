@@ -447,7 +447,7 @@ describe('download engine', () => {
     const { engine } = engineFor(db, store.adapter, source);
     await engine.enqueue(CHAPTER_ID);
     await waitForStatus(db, 'complete');
-    expect(store.peakFetches()).toBeLessThanOrEqual(2);
+    expect(store.peakFetches()).toBeLessThanOrEqual(4);
   });
 
   it('Given a rate-limited provider, When downloading, Then retry passes stop instead of re-fetching the parked host', async () => {
@@ -461,8 +461,8 @@ describe('download engine', () => {
 
     const row = await getDownload(db, CHAPTER_ID);
     expect(row).toMatchObject({ status: 'failed', lastErrorCode: 'network' });
-    // One prefetch sweep: at most the two in-flight workers, never three passes.
-    expect(store.fetches()).toBeLessThanOrEqual(2);
+    // One prefetch sweep: at most the four in-flight workers, never three passes.
+    expect(store.fetches()).toBeLessThanOrEqual(4);
   });
 
   it('Given a transient page failure, When passes retry, Then each retry waits before fetching again', async () => {

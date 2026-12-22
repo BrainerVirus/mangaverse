@@ -5,7 +5,6 @@ import {
   getChapterPageLocator,
   listCacheEntriesByKind,
   listCacheEntriesForManga,
-  touchCacheEntry,
   upsertCacheEntry,
   type CacheEntryRecord,
 } from '@app/db';
@@ -34,6 +33,7 @@ import { isBlobWriteInFlight, withBlobWrite } from './blob-writes.js';
 import { scheduleByteFetch, type ByteFetchPriority } from './byte-fetch-scheduler.js';
 import { deleteBlobKeys } from './blob-deletes.js';
 import { downscaleForDisplay } from './display-downscale.js';
+import { touchCacheEntryThrottled } from './touch-throttle.js';
 import {
   gateCachedImageBytes,
   gateCachedImageMetadata,
@@ -428,7 +428,7 @@ export async function getCachedPageObjectUrlOutcome(
     return { kind: 'miss' };
   }
   if (storedUrl.kind === 'resolved') {
-    await touchCacheEntry(input.db, entry.id);
+    await touchCacheEntryThrottled(input.db, entry.id);
     return {
       kind: 'resolved',
       result: {
@@ -463,7 +463,7 @@ export async function getCachedPageObjectUrlOutcome(
     return { kind: 'miss' };
   }
 
-  await touchCacheEntry(input.db, entry.id);
+  await touchCacheEntryThrottled(input.db, entry.id);
   return {
     kind: 'resolved',
     result: { objectUrl, fromCache: true, byteSize: blobResult.value.data.byteLength },
@@ -991,10 +991,10 @@ export async function summarizeDownloadCache(db: AppDrizzleDb): Promise<Download
 /**
  * Pages fetched at a time. A chapter holds hundreds of them and every fetch is a
  * full image decoded into memory, so an unbounded `Promise.all` fans out one
- * request per page the moment the reader opens. Two workers stay below the
- * shared per-host byte pacing gate and leave room for the visible page.
+ * request per page the moment the reader opens. Four workers stay below the
+ * shared per-host byte pacing gate (5) and leave room for the visible page.
  */
-const PREFETCH_CONCURRENCY = 2;
+const PREFETCH_CONCURRENCY = 4;
 
 export interface PrefetchPage {
   readonly pageIndex: number;
@@ -1030,7 +1030,7 @@ export interface PrefetchQueueOutcome {
  * pages cost nothing; once the freshly downloaded bytes reach `budgetBytes`
  * no further pages are issued. `budgetBytes` 0 means unlimited. Fetches
  * already in flight when the budget is reached are not cancelled, so at most
- * `PREFETCH_CONCURRENCY` (2) pages can overshoot the budget. A rate-limit
+ * `PREFETCH_CONCURRENCY` (4) pages can overshoot the budget. A rate-limit
  * failure stops issuing further pages for this sweep until the host park ends.
  */
 export async function runPrefetchQueue(input: {

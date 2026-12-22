@@ -53,6 +53,7 @@ function Probe({
   context,
   activePageIndex,
   onPrefetchMetric,
+  onWarmNextChapter,
 }: {
   readonly data: ReaderPageData;
   readonly context: CoverCacheContextValue;
@@ -63,12 +64,15 @@ function Probe({
     readonly bytes: number;
     readonly durationMs: number;
   }) => void;
+  readonly onWarmNextChapter?: (nextChapterId: ReaderPageData['chapterId']) => void;
 }) {
   useChapterPrefetch(
     data,
     context,
     activePageIndex === undefined ? data.initialPageIndex : activePageIndex,
     onPrefetchMetric,
+    undefined,
+    onWarmNextChapter,
   );
   return null;
 }
@@ -421,5 +425,114 @@ describe('useChapterPrefetch page-turn plans', () => {
     });
 
     probe.unmount();
+  });
+
+  it('Given sequential page turns in one chapter, When fewer than 10 pages are fetched, Then eviction is debounced until 10 fetched pages accumulate', async () => {
+    mocks.prefetchChapterPages.mockReset();
+    mocks.markChapterPagesAsRead.mockClear();
+    mocks.evictCacheToLimit.mockClear();
+    mocks.prefetchChapterPages.mockResolvedValue({
+      downloadedBytes: 100,
+      cachedPages: 0,
+      fetchedPages: 4,
+      failedPages: 0,
+      failures: [],
+    } as never);
+    const data = buildData(20);
+    const probe = mountProbe(data);
+
+    // First settled sweep for the chapter runs eviction once.
+    await act(async () => probe.render(0));
+    await vi.waitFor(() => expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1));
+
+    // Second turn fetches 4 pages (total 4 < 10 since last eviction): skips eviction.
+    await act(async () => probe.render(1));
+    await vi.waitFor(() => expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(2));
+    expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1);
+
+    // Third turn fetches 4 more (total 8 < 10): still skips eviction.
+    await act(async () => probe.render(2));
+    await vi.waitFor(() => expect(mocks.prefetchChapterPages).toHaveBeenCalledTimes(3));
+    expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(1);
+
+    // Fourth turn fetches 4 more (total 12 >= 10): triggers eviction again.
+    await act(async () => probe.render(3));
+    await vi.waitFor(() => expect(mocks.evictCacheToLimit).toHaveBeenCalledTimes(2));
+
+    probe.unmount();
+  });
+
+  it('Given a chapter with nextChapterId, When reaching the last 25%, Then onWarmNextChapter fires once and respects dataSaver', async () => {
+    mocks.prefetchChapterPages.mockReset();
+    mocks.prefetchChapterPages.mockResolvedValue(undefined);
+    const onWarmNextChapter = vi.fn<(id: ReaderPageData['chapterId']) => void>();
+    const nextChapterId = 'chapter-2' as ReaderPageData['chapterId'];
+    const data: ReaderPageData = { ...buildData(8), nextChapterId };
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    // Pages 0..4 are below 75% (5/8 = 0.625): must not warm yet.
+    await act(async () =>
+      root.render(
+        <Probe
+          data={data}
+          context={context}
+          activePageIndex={4}
+          onWarmNextChapter={onWarmNextChapter}
+        />,
+      ),
+    );
+    expect(onWarmNextChapter).not.toHaveBeenCalled();
+
+    // Page 5 is 6/8 = 0.75: warms nextChapterId once.
+    await act(async () =>
+      root.render(
+        <Probe
+          data={data}
+          context={context}
+          activePageIndex={5}
+          onWarmNextChapter={onWarmNextChapter}
+        />,
+      ),
+    );
+    expect(onWarmNextChapter).toHaveBeenCalledTimes(1);
+    expect(onWarmNextChapter).toHaveBeenCalledWith(nextChapterId);
+
+    // Turning further to page 6 does not fire again for the same chapter pair.
+    await act(async () =>
+      root.render(
+        <Probe
+          data={data}
+          context={context}
+          activePageIndex={6}
+          onWarmNextChapter={onWarmNextChapter}
+        />,
+      ),
+    );
+    expect(onWarmNextChapter).toHaveBeenCalledTimes(1);
+
+    // Data saver skips next-chapter warm-up even on the last page.
+    const onWarmDataSaver = vi.fn<(id: ReaderPageData['chapterId']) => void>();
+    const saverData: ReaderPageData = {
+      ...buildData(8, { dataSaver: true }),
+      chapterId: 'chapter-3' as ReaderPageData['chapterId'],
+      nextChapterId: 'chapter-4' as ReaderPageData['chapterId'],
+    };
+    await act(async () =>
+      root.render(
+        <Probe
+          data={saverData}
+          context={context}
+          activePageIndex={7}
+          onWarmNextChapter={onWarmDataSaver}
+        />,
+      ),
+    );
+    expect(onWarmDataSaver).not.toHaveBeenCalled();
+
+    act(() => root.unmount());
+    container.remove();
   });
 });

@@ -81,10 +81,10 @@ describe('shared cover/page byte pacing', () => {
       pages: [{ pageIndex: 0, remoteUrl: PAGE_URL }],
     });
     await vi.advanceTimersByTimeAsync(0);
-    // Same host: the page request waits behind the cover's 300ms spacing slot.
+    // Same host: the page request waits behind the cover's 60ms spacing slot.
     expect(fetchBytes).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(299);
+    await vi.advanceTimersByTimeAsync(59);
     expect(fetchBytes).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetchBytes).toHaveBeenCalledTimes(2);
@@ -93,7 +93,7 @@ describe('shared cover/page byte pacing', () => {
     expect(await pages).toMatchObject({ fetchedPages: 1, failedPages: 0 });
   });
 
-  it('Given a 429 cover fetch, Then a page fetch to that host refuses fast until the horizon', async () => {
+  it('Given a short 429 cover fetch, Then a page fetch to that host pauses and resumes automatically', async () => {
     const { db } = await createSqlJsHarness();
     const fetchBytes = vi
       .fn<
@@ -126,6 +126,53 @@ describe('shared cover/page byte pacing', () => {
     });
     expect(fetchBytes).toHaveBeenCalledTimes(1);
 
+    const pendingPages = prefetchChapterPages({
+      db,
+      adapter,
+      ...CHAPTER,
+      pages: [{ pageIndex: 0, remoteUrl: PAGE_URL }],
+    });
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchBytes).toHaveBeenCalledTimes(2);
+    expect(await pendingPages).toMatchObject({ fetchedPages: 1, failedPages: 0 });
+  });
+
+  it('Given a long 429 cover fetch, Then a page fetch to that host refuses fast until the horizon', async () => {
+    const { db } = await createSqlJsHarness();
+    const fetchBytes = vi
+      .fn<
+        (
+          url: string,
+          options?: { readonly providerId?: string },
+        ) => Promise<AppResult<{ data: ArrayBuffer; mimeType: string }>>
+      >()
+      .mockResolvedValueOnce(
+        err({
+          code: 'platform.gateway-refused',
+          message: 'The shared gateway is busy or at its limit.',
+          details: { status: 429, retryAfterMs: 15_000 },
+        }),
+      )
+      .mockResolvedValue(ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
+    const adapter = createAdapter(fetchBytes);
+
+    const cover = await resolveCoverObjectUrlOutcome({
+      db,
+      adapter,
+      providerId: 'mangadex',
+      mangaId: 'manga',
+      remoteUrl: COVER_URL,
+      imageCapabilities: BASE_IMAGE_DECODE_CAPABILITIES,
+    });
+    expect(cover).toMatchObject({
+      kind: 'failed',
+      failure: { rateLimited: true, retryAfterMs: 15_000 },
+    });
+    expect(fetchBytes).toHaveBeenCalledTimes(1);
+
     const parked = await prefetchChapterPages({
       db,
       adapter,
@@ -136,7 +183,7 @@ describe('shared cover/page byte pacing', () => {
     expect(parked).toMatchObject({ failedPages: 1 });
     expect(parked.rateLimited).toBe(true);
 
-    await vi.advanceTimersByTimeAsync(4_999);
+    await vi.advanceTimersByTimeAsync(14_999);
     const stillParked = await prefetchChapterPages({
       db,
       adapter,

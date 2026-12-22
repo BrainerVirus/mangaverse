@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, inArray, isNull, like, ne, notInArray, or, type SQL } from 'drizzle-orm';
-import type { AppResult } from '@app/shared';
+import type { AppError, AppResult } from '@app/shared';
 import {
   createAppError,
   err,
@@ -74,14 +74,16 @@ function chapterKeyByRelease(
     .get();
 }
 
-async function updateChapterRow(
+type MappingRow = { readonly id: string; readonly mangaId: string };
+
+function updateChapterRowSync(
   db: AppDrizzleDb,
   existing: StoredChapterKey,
   input: ChapterMetadataInput,
   releaseId: string | undefined,
   language: string,
   now: string,
-): Promise<AppResult<{ readonly chapterId: ChapterId; readonly created: boolean }>> {
+): AppResult<{ readonly chapterId: ChapterId; readonly created: boolean }> {
   // A resolved release is never retargeted to another one: that would let a new
   // remote id take over an existing row's progress.
   if (releaseId !== undefined && existing.releaseId !== null && existing.releaseId !== releaseId) {
@@ -92,8 +94,7 @@ async function updateChapterRow(
       }),
     );
   }
-  await db
-    .update(chapters)
+  db.update(chapters)
     .set({
       title: input.title,
       chapterIndex: input.index,
@@ -107,32 +108,35 @@ async function updateChapterRow(
       publishedAt: input.publishedAt,
       updatedAt: now,
     })
-    .where(eq(chapters.id, existing.id));
+    .where(eq(chapters.id, existing.id))
+    .run();
   return ok({ chapterId: toChapterId(existing.id), created: false });
 }
 
-/**
- * Inserts or updates one chapter row without touching its pages. Identity is the
- * stable release (S8), never the display number alone:
- *
- * 1. a matching `(mapping, release id)` keeps the existing local id;
- * 2. an explicit app id matches that row and never retargets its release;
- * 3. exactly one unresolved row under the mapping whose raw provider id equals the
- *    release (or the input's raw id) adopts it, as 0013's backfill would have;
- * 4. a release with exactly one unresolved legacy row at the same number adopts
- *    it, so an old profile keeps its progress;
- * 5. an input with no release identity falls back to the one row at that number,
- *    and refuses to guess between several.
- */
-export async function upsertChapterMetadata(
+function resolveMappingSync(
   db: AppDrizzleDb,
-  input: ChapterMetadataInput,
-): Promise<AppResult<{ readonly chapterId: ChapterId; readonly created: boolean }>> {
+  providerMappingId: ProviderMappingId,
+  mappingCache: Map<ProviderMappingId, MappingRow | undefined> | undefined,
+): MappingRow | undefined {
+  if (mappingCache?.has(providerMappingId)) {
+    return mappingCache.get(providerMappingId);
+  }
   const mapping = db
     .select({ id: mangaProviderMappings.id, mangaId: mangaProviderMappings.mangaId })
     .from(mangaProviderMappings)
-    .where(eq(mangaProviderMappings.id, input.providerMappingId))
+    .where(eq(mangaProviderMappings.id, providerMappingId))
     .get();
+  mappingCache?.set(providerMappingId, mapping);
+  return mapping;
+}
+
+function upsertChapterMetadataSync(
+  db: AppDrizzleDb,
+  input: ChapterMetadataInput,
+  now: string,
+  mappingCache?: Map<ProviderMappingId, MappingRow | undefined>,
+): AppResult<{ readonly chapterId: ChapterId; readonly created: boolean }> {
+  const mapping = resolveMappingSync(db, input.providerMappingId, mappingCache);
   if (mapping === undefined) {
     return err(
       createAppError({
@@ -152,12 +156,11 @@ export async function upsertChapterMetadata(
 
   const releaseId = cleanReleaseId(input.releaseId ?? input.providerChapterId);
   const language = normalizeChapterLanguage(input.language);
-  const now = new Date().toISOString();
 
   if (releaseId !== undefined) {
     const byRelease = chapterKeyByRelease(db, input.providerMappingId, releaseId);
     if (byRelease !== undefined) {
-      return updateChapterRow(db, byRelease, input, releaseId, language, now);
+      return updateChapterRowSync(db, byRelease, input, releaseId, language, now);
     }
   }
 
@@ -174,7 +177,7 @@ export async function upsertChapterMetadata(
           .where(eq(chapters.id, input.chapterId))
           .get();
   if (explicit !== undefined) {
-    return updateChapterRow(db, explicit, input, releaseId, language, now);
+    return updateChapterRowSync(db, explicit, input, releaseId, language, now);
   }
 
   if (releaseId !== undefined) {
@@ -202,7 +205,7 @@ export async function upsertChapterMetadata(
       .all();
     const onlyRaw = byRawId[0];
     if (byRawId.length === 1 && onlyRaw !== undefined) {
-      return updateChapterRow(db, onlyRaw, input, releaseId, language, now);
+      return updateChapterRowSync(db, onlyRaw, input, releaseId, language, now);
     }
 
     const unresolved = db
@@ -223,7 +226,7 @@ export async function upsertChapterMetadata(
       .all();
     const only = unresolved[0];
     if (unresolved.length === 1 && only !== undefined) {
-      return updateChapterRow(db, only, input, releaseId, language, now);
+      return updateChapterRowSync(db, only, input, releaseId, language, now);
     }
   }
 
@@ -244,7 +247,7 @@ export async function upsertChapterMetadata(
       .all();
     const only = atIndex[0];
     if (atIndex.length === 1 && only !== undefined) {
-      return updateChapterRow(db, only, input, undefined, language, now);
+      return updateChapterRowSync(db, only, input, undefined, language, now);
     }
     if (atIndex.length > 1) {
       return err(
@@ -258,22 +261,44 @@ export async function upsertChapterMetadata(
   }
 
   const chapterId = input.chapterId ?? toChapterId(newId());
-  await db.insert(chapters).values({
-    id: chapterId,
-    mangaId: input.mangaId,
-    providerMappingId: input.providerMappingId,
-    providerId: input.providerId,
-    providerChapterId: input.providerChapterId,
-    releaseId,
-    language,
-    title: input.title,
-    chapterIndex: input.index,
-    volume: input.volume,
-    publishedAt: input.publishedAt,
-    createdAt: now,
-    updatedAt: now,
-  });
+  db.insert(chapters)
+    .values({
+      id: chapterId,
+      mangaId: input.mangaId,
+      providerMappingId: input.providerMappingId,
+      providerId: input.providerId,
+      providerChapterId: input.providerChapterId,
+      releaseId,
+      language,
+      title: input.title,
+      chapterIndex: input.index,
+      volume: input.volume,
+      publishedAt: input.publishedAt,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .run();
   return ok({ chapterId, created: true });
+}
+
+/**
+ * Inserts or updates one chapter row without touching its pages. Identity is the
+ * stable release (S8), never the display number alone:
+ *
+ * 1. a matching `(mapping, release id)` keeps the existing local id;
+ * 2. an explicit app id matches that row and never retargets its release;
+ * 3. exactly one unresolved row under the mapping whose raw provider id equals the
+ *    release (or the input's raw id) adopts it, as 0013's backfill would have;
+ * 4. a release with exactly one unresolved legacy row at the same number adopts
+ *    it, so an old profile keeps its progress;
+ * 5. an input with no release identity falls back to the one row at that number,
+ *    and refuses to guess between several.
+ */
+export async function upsertChapterMetadata(
+  db: AppDrizzleDb,
+  input: ChapterMetadataInput,
+): Promise<AppResult<{ readonly chapterId: ChapterId; readonly created: boolean }>> {
+  return upsertChapterMetadataSync(db, input, new Date().toISOString());
 }
 
 export async function upsertChapterWithPages(
@@ -306,6 +331,73 @@ export async function upsertChapterWithPages(
   }
 
   return ok(resolvedId);
+}
+
+export type ChapterBatchInput = ChapterMetadataInput & {
+  readonly pages?: readonly ChapterPage[];
+};
+
+class BatchChapterRollback extends Error {
+  constructor(readonly appError: AppError) {
+    super(appError.message);
+  }
+}
+
+/**
+ * Inserts or updates a list of chapters in a single SQLite transaction. When an
+ * entry omits `pages` or passes an empty array (chapter-list hydration), its
+ * existing `chapter_pages` rows are left untouched instead of issuing a delete
+ * per chapter. Any validation error rolls back the entire batch atomically.
+ */
+export async function upsertChaptersBatch(
+  db: AppDrizzleDb,
+  inputs: readonly ChapterBatchInput[],
+): Promise<AppResult<readonly ChapterId[]>> {
+  if (inputs.length === 0) return ok([]);
+  return Promise.resolve()
+    .then(() =>
+      withTransaction(db, (tx) => {
+        const now = new Date().toISOString();
+        const mappingCache = new Map<ProviderMappingId, MappingRow | undefined>();
+        const chapterIds: ChapterId[] = [];
+        for (const input of inputs) {
+          const metadata = upsertChapterMetadataSync(tx, input, now, mappingCache);
+          if (!metadata.ok) {
+            throw new BatchChapterRollback(metadata.error);
+          }
+          const resolvedId = metadata.value.chapterId;
+          const pages = input.pages;
+          if (pages !== undefined && pages.length > 0) {
+            tx.delete(chapterPages).where(eq(chapterPages.chapterId, resolvedId)).run();
+            tx.insert(chapterPages)
+              .values(
+                pages.map((p) => ({
+                  id: p.id,
+                  chapterId: resolvedId,
+                  pageIndex: p.index,
+                  imageUrl: p.image.url,
+                  imageReferer: p.image.referer ?? null,
+                  locatorExpiresAt: p.image.locatorExpiresAt,
+                  width: p.image.width,
+                  height: p.image.height,
+                  bytes: p.image.bytes,
+                  mimeType: p.image.mimeType,
+                  loadFailed: p.loadFailed,
+                  retryCount: p.retryCount,
+                  lastErrorCode: p.lastErrorCode,
+                })),
+              )
+              .run();
+          }
+          chapterIds.push(resolvedId);
+        }
+        return ok<readonly ChapterId[]>(chapterIds);
+      }),
+    )
+    .catch((error: unknown) => {
+      if (error instanceof BatchChapterRollback) return err(error.appError);
+      throw error;
+    });
 }
 
 export interface ChapterPageDimensions {

@@ -2,12 +2,15 @@ import type { AppDrizzleDb } from '@app/db/browser';
 import {
   getChapterProviderMappingId,
   getMangaIdentity,
+  upsertChaptersBatch,
   upsertChapterWithPages,
   upsertMangaIdentity,
 } from '@app/db/browser';
 import type { MangaDetailData } from '@/features/library';
 import type { Chapter, ChapterPage, MangaIdentity } from '@app/shared';
 import { toChapterPageId } from '@app/shared';
+
+const CHAPTER_BATCH_CHUNK_SIZE = 10_000;
 
 /**
  * Ensures a card/provider identity and its mappings exist locally without overwriting a
@@ -32,29 +35,34 @@ export async function persistMangaDetailToDb(
     (mapping) => mapping.id === mappingId,
   )?.providerId;
 
-  await Promise.all(
-    detail.chapters.map(async (chapter) => {
-      const result = await upsertChapterWithPages(db, {
-        chapterId: chapter.id,
-        mangaId: chapter.mangaId,
-        providerMappingId: mappingId,
-        ...(providerId !== undefined ? { providerId: String(providerId) } : {}),
-        ...(chapter.providerChapterId !== undefined
-          ? { providerChapterId: chapter.providerChapterId }
-          : {}),
-        ...(chapter.releaseId !== undefined ? { releaseId: chapter.releaseId } : {}),
-        ...(chapter.language !== undefined ? { language: chapter.language } : {}),
-        title: chapter.title,
-        index: chapter.index,
-        ...(chapter.volume !== undefined ? { volume: chapter.volume } : {}),
-        ...(chapter.publishedAt !== undefined ? { publishedAt: chapter.publishedAt } : {}),
-        pages: [...chapter.pages],
-      });
-      if (!result.ok) {
-        throw new Error(result.error.message);
-      }
-    }),
-  );
+  const batch = detail.chapters.map((chapter) => ({
+    chapterId: chapter.id,
+    mangaId: chapter.mangaId,
+    providerMappingId: mappingId,
+    ...(providerId !== undefined ? { providerId: String(providerId) } : {}),
+    ...(chapter.providerChapterId !== undefined
+      ? { providerChapterId: chapter.providerChapterId }
+      : {}),
+    ...(chapter.releaseId !== undefined ? { releaseId: chapter.releaseId } : {}),
+    ...(chapter.language !== undefined ? { language: chapter.language } : {}),
+    title: chapter.title,
+    index: chapter.index,
+    ...(chapter.volume !== undefined ? { volume: chapter.volume } : {}),
+    ...(chapter.publishedAt !== undefined ? { publishedAt: chapter.publishedAt } : {}),
+    ...(chapter.pages.length > 0 ? { pages: [...chapter.pages] } : {}),
+  }));
+
+  for (let start = 0; start < batch.length; start += CHAPTER_BATCH_CHUNK_SIZE) {
+    // oxlint-disable-next-line eslint/no-await-in-loop
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- chunked to stay within the data-host procedure cap (10,000 rows per batch)
+    const result = await upsertChaptersBatch(
+      db,
+      batch.slice(start, start + CHAPTER_BATCH_CHUNK_SIZE),
+    );
+    if (!result.ok) {
+      throw new Error(result.error.message);
+    }
+  }
 }
 
 /** Writes provider page URLs onto an existing chapter record. */

@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 
 - Hosted gateway now caches covers at the edge for 24h, emits browser Cache-Control headers for cacheable metadata/covers, answers CORS preflights at the edge, and raises burst/concurrency limits to prevent 429s during Discover browsing.
 - Web routes reviewed releases of ManhwaUS, Asura Scans, ApollComics and MangaGoku (1.0.1 with cover Referer) through the gateway and marks unsupported recipes as desktop only.
+- Improved client local-first perceived speed: pause and auto-resume queued image fetches on short transient 429s (`<= 10s`) with higher per-host pacing (`5` concurrent / `60ms` spacing / `4` prefetch workers), avoid pinning transient rate-limited pages in `failedPages`, add a 200-entry in-memory cover object-URL LRU cache, memoize provider cover referer lookups, throttle `touchCacheEntry` SQLite writes to 5-minute windows, batch chapter-list persistence into a single SQLite transaction (`upsertChaptersBatch`) without wiping existing page rows, parallelize `getDetails` and `getChapters` in `fetchProviderMangaDetail`, debounce reader cache eviction, and warm the next chapter at 75% reading progress.
 
 ### Fixed
 

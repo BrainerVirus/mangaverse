@@ -13,7 +13,7 @@ import {
 const mocks = vi.hoisted(() => ({
   resolveInstalledProvider: vi.fn<(db: unknown, providerId: string) => Promise<unknown>>(),
   getProviderBinding: vi.fn<(providerId: string) => unknown>(),
-  upsertChapterWithPages: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+  upsertChaptersBatch: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
 }));
 
 vi.mock('../../lib/provider-registry.js', () => ({
@@ -28,7 +28,7 @@ vi.mock('@app/db/browser', () => ({
   getLibraryEntryForManga: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
   getMangaIdentity: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => undefined),
   refreshLibraryUnreadCount: vi.fn<(...args: unknown[]) => Promise<number>>(async () => 0),
-  upsertChapterWithPages: mocks.upsertChapterWithPages,
+  upsertChaptersBatch: mocks.upsertChaptersBatch,
 }));
 
 vi.mock('@app/extensions', () => ({
@@ -62,7 +62,7 @@ function provider(capabilities: Record<string, boolean>, chapters = 1): Provider
 describe('ensureProviderChaptersForMapping', () => {
   beforeEach(() => {
     mocks.resolveInstalledProvider.mockReset();
-    mocks.upsertChapterWithPages.mockReset().mockResolvedValue({ ok: true, value: 'written' });
+    mocks.upsertChaptersBatch.mockReset().mockResolvedValue({ ok: true, value: ['written'] });
     mocks.getProviderBinding.mockReset().mockReturnValue({
       providerId: 'fake',
       toChapter: (
@@ -78,23 +78,32 @@ describe('ensureProviderChaptersForMapping', () => {
     });
   });
 
-  it('persists provider chapters under the requested mapping', async () => {
+  it('persists provider chapters under the requested mapping in one batch', async () => {
     mocks.resolveInstalledProvider.mockResolvedValue(provider({ 'metadata.chapters': true }, 2));
 
     await expect(ensureProviderChaptersForMapping(db, mangaId, mapping)).resolves.toBe(2);
 
-    expect(mocks.upsertChapterWithPages).toHaveBeenCalledTimes(2);
-    expect(mocks.upsertChapterWithPages).toHaveBeenCalledWith(
+    expect(mocks.upsertChaptersBatch).toHaveBeenCalledTimes(1);
+    expect(mocks.upsertChaptersBatch).toHaveBeenCalledWith(
       db,
-      expect.objectContaining({
-        chapterId: toChapterId('remote-ch-1'),
-        mangaId,
-        providerMappingId: mapping.id,
-        providerId: 'fake',
-        title: 'Chapter 1',
-        index: 1,
-        pages: [],
-      }),
+      expect.arrayContaining([
+        expect.objectContaining({
+          chapterId: toChapterId('remote-ch-1'),
+          mangaId,
+          providerMappingId: mapping.id,
+          providerId: 'fake',
+          title: 'Chapter 1',
+          index: 1,
+        }),
+        expect.objectContaining({
+          chapterId: toChapterId('remote-ch-2'),
+          mangaId,
+          providerMappingId: mapping.id,
+          providerId: 'fake',
+          title: 'Chapter 2',
+          index: 2,
+        }),
+      ]),
     );
   });
 
@@ -105,7 +114,7 @@ describe('ensureProviderChaptersForMapping', () => {
     await expect(ensureProviderChaptersForMapping(db, mangaId, mapping)).resolves.toBe(0);
 
     expect(unsupported.getChapters).not.toHaveBeenCalled();
-    expect(mocks.upsertChapterWithPages).not.toHaveBeenCalled();
+    expect(mocks.upsertChaptersBatch).not.toHaveBeenCalled();
   });
 
   it('normalizes a provider failure without persisting a partial list', async () => {
@@ -120,6 +129,6 @@ describe('ensureProviderChaptersForMapping', () => {
     await expect(ensureProviderChaptersForMapping(db, mangaId, mapping)).rejects.toThrow(
       'An unexpected error occurred.',
     );
-    expect(mocks.upsertChapterWithPages).not.toHaveBeenCalled();
+    expect(mocks.upsertChaptersBatch).not.toHaveBeenCalled();
   });
 });

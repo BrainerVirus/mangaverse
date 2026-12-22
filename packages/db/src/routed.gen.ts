@@ -422,6 +422,7 @@ export const upsertChapterWithPages = route(
   'upsertChapterWithPages',
   procedures.upsertChapterWithPages,
 );
+export const upsertChaptersBatch = route('upsertChaptersBatch', procedures.upsertChaptersBatch);
 export const upsertDownload = route('upsertDownload', procedures.upsertDownload);
 export const upsertExtensionRegistry = route(
   'upsertExtensionRegistry',
@@ -619,6 +620,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'upsertChapterMetadata',
   'upsertChapterReadState',
   'upsertChapterWithPages',
+  'upsertChaptersBatch',
   'upsertDownload',
   'upsertExtensionRegistry',
   'upsertInstalledExtension',
