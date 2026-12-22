@@ -17,6 +17,7 @@ import {
 } from './material.js';
 import { writeThemePaintSnapshot } from './paint-snapshot.js';
 import { resolveThemeAppearance, resolveThemePet } from './resolve-theme.js';
+import { applyThemeColorMeta } from './theme-color.js';
 import { resolveThemeCoverGlow, resolveThemeDisplayFont } from './presets.js';
 import { THEME_CSS_VARIABLES, type ThemeCssVariables } from './tokens.js';
 
@@ -102,6 +103,10 @@ function paintThemeOnRoot(
     foreground: cssVariables['--foreground'],
     edgeWidth: materialVariables['--edge-width'],
   });
+
+  if (typeof document !== 'undefined' && root === document.documentElement) {
+    applyThemeColorMeta(document, cssVariables['--background']);
+  }
 
   // The desktop's overlay controls sit on the title bar, which paints the sidebar's chrome colours.
   const color = toHexColor(cssVariables['--sidebar']);

@@ -102,14 +102,27 @@ describe('sw.js', () => {
     expect(await offline?.text()).toBe('shell');
   });
 
-  it('WEB-SW-06 a redeployed unhashed script reaches an existing client', async () => {
-    let version = 'v1';
-    const worker = loadWorker(() => new Response(`boot-${version}`));
-    await worker.dispatch(`${ORIGIN}/theme-boot.js`);
-    version = 'v2';
-    const second = await worker.dispatch(`${ORIGIN}/theme-boot.js`);
-    expect(await second?.text()).toBe('boot-v2');
-  });
+  it.each([
+    '/theme-boot.js',
+    '/favicon.svg',
+    '/manifest.webmanifest',
+    '/apple-touch-icon.png',
+    '/icon-192.png',
+  ])(
+    'WEB-SW-06 a redeployed unhashed %s reaches an existing client and works offline',
+    async (path) => {
+      let version: string | null = 'v1';
+      const worker = loadWorker(() => {
+        if (version === null) throw new TypeError('offline');
+        return new Response(version);
+      });
+      await worker.dispatch(`${ORIGIN}${path}`);
+      version = 'v2';
+      expect(await (await worker.dispatch(`${ORIGIN}${path}`))?.text()).toBe('v2');
+      version = null;
+      expect(await (await worker.dispatch(`${ORIGIN}${path}`))?.text()).toBe('v2');
+    },
+  );
 
   it('WEB-SW-07 navigations are cached under their full URL, query included', async () => {
     const worker = loadWorker(() => new Response('page'));

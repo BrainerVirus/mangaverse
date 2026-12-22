@@ -89,6 +89,15 @@ else
   fail "/assets/missing.js: expected 404, got $code"
 fi
 
+headers="$workdir/manifest.headers"
+body="$workdir/manifest.body"
+code=$(request GET /manifest.webmanifest "$headers" "$body")
+if [ "$code" = "200" ] && grep -qi '^content-type: application/manifest+json' "$headers"; then
+  echo "OK: /manifest.webmanifest 200 application/manifest+json"
+else
+  fail "/manifest.webmanifest: expected 200 application/manifest+json, got $code"
+fi
+
 headers="$workdir/serverfn.headers"
 body="$workdir/serverfn.body"
 code=$(request GET /_serverFn/x "$headers" "$body")

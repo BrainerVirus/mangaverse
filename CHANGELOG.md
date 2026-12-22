@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The installed web app (iPhone and iPad Home Screen, Android, desktop) keeps every route in its own window instead of opening browser bars, with its own icons and a status bar colour that follows the theme. An existing Home Screen icon has to be removed and added again (#765).
 - the sign-in code buttons no longer stay disabled after a very fast reply, and an opening settings section no longer scrolls under a tap.
 - the chapter list no longer jumps down when the chapter language button appears, and a cover opened on a slow device travels all the way from its card instead of starting near the end.
 - make line tabs scrollable to prevent mobile overflow across translations, keep the Library toolbar glass layer inside its bounds under Reduce Transparency, clamp long Discover and title-page headings, fall back gracefully when a source lacks a Trending section, balance reader top bar padding with safe areas, and fix German/French copy and the onboarding swipe note.

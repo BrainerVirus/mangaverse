@@ -1,0 +1,153 @@
+import { expect, type Page } from '@playwright/test';
+
+import { finishOnboarding, MANGADEX_APP_MANGA_ID, signInOnLanding, test } from './helpers.js';
+
+test.describe.configure({ timeout: 120_000 });
+test.use({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  reducedMotion: 'reduce',
+});
+
+interface Manifest {
+  id: string;
+  start_url: string;
+  scope: string;
+  display: string;
+  icons: { src: string; sizes: string; type: string; purpose: string }[];
+}
+
+/** Width, height and colour type (2 = opaque RGB) from a PNG header. */
+function pngHeader(bytes: Buffer): { size: string; opaque: boolean } {
+  expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG');
+  return { size: `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`, opaque: bytes[25] === 2 };
+}
+
+const themeColor = (page: Page) =>
+  page.locator('meta[name="theme-color"]').first().getAttribute('content');
+
+test('Given the served app, When a browser checks installability, Then the manifest, icons and head tags are complete', async ({
+  page,
+  request,
+}) => {
+  const response = await request.get('/manifest.webmanifest');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toContain('application/manifest+json');
+  const manifest = (await response.json()) as Manifest;
+  expect(manifest).toMatchObject({ id: '/', start_url: '/', scope: '/', display: 'standalone' });
+
+  for (const icon of manifest.icons.filter(({ type }) => type === 'image/png')) {
+    const { size, opaque } = pngHeader(await (await request.get(icon.src)).body());
+    expect(size, icon.src).toBe(icon.sizes);
+    expect(opaque, icon.src).toBe(icon.purpose === 'maskable');
+  }
+  expect(pngHeader(await (await request.get('/apple-touch-icon.png')).body())).toEqual({
+    size: '180x180',
+    opaque: true,
+  });
+
+  // A Home Screen install starts from whichever route the reader was on.
+  await page.goto('/library');
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute(
+    'href',
+    '/manifest.webmanifest',
+  );
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
+  for (const [name, content] of [
+    ['mobile-web-app-capable', 'yes'],
+    ['apple-mobile-web-app-capable', 'yes'],
+    ['apple-mobile-web-app-status-bar-style', 'default'],
+    ['apple-mobile-web-app-title', 'MangaVerse'],
+  ] as const) {
+    await expect(page.locator(`meta[name="${name}"]`)).toHaveAttribute('content', content);
+  }
+
+  const cdp = await page.context().newCDPSession(page);
+  const parsed = await cdp.send('Page.getAppManifest');
+  expect(parsed.errors).toEqual([]);
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  // Playwright contexts are incognito, which Chromium always reports.
+  expect(installabilityErrors.map(({ errorId }) => errorId)).toEqual(
+    installabilityErrors.map(() => 'in-incognito'),
+  );
+});
+
+test('Given an installed app, When the reader moves between routes and goes offline, Then it stays in one window with the theme colour, safe area and cached install files', async ({
+  page,
+  context,
+  mockMangaDex,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 0, bottom: 34 } });
+
+  await signInOnLanding(page);
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await finishOnboarding(page);
+  await expect(page).toHaveURL(/\/library$/);
+
+  const canvas = () =>
+    page.evaluate(() => document.documentElement.style.getPropertyValue('--background').trim());
+  await expect.poll(() => themeColor(page)).toBe(await canvas());
+  expect(await themeColor(page)).not.toBe('#fff6e5');
+
+  // The tab bar's row stays above the home indicator.
+  const nav = page.getByRole('navigation', { name: 'Primary' });
+  const link = await nav.getByRole('link').first().boundingBox();
+  expect(link!.y + link!.height).toBeLessThanOrEqual(844 - 34);
+
+  // A client-side marker survives only when no document load or new window happens.
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  await nav.getByRole('link', { name: 'Discover' }).click();
+  await expect(page).toHaveURL(/\/discover/);
+  await nav.getByRole('link', { name: 'Search' }).click();
+  await expect(page).toHaveURL(/\/search/);
+  expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
+  expect(context.pages()).toHaveLength(1);
+
+  await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await expect(page).toHaveURL(/\/reader\//);
+  expect(context.pages()).toHaveLength(1);
+  // The boot script and hydration leave one live tag in front of the static default.
+  await expect(page.locator('meta[name="theme-color"]')).toHaveCount(2);
+
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  const cached = await page.evaluate(async () => {
+    const cache = await caches.open('mangaverse-shell-v1');
+    return (await cache.keys()).map((entry) => new URL(entry.url).pathname);
+  });
+  expect(cached).toEqual(
+    expect.arrayContaining([
+      '/',
+      '/manifest.webmanifest',
+      '/apple-touch-icon.png',
+      '/icon-192.png',
+      '/icon-512.png',
+      '/icon-maskable-512.png',
+    ]),
+  );
+
+  // The next load is controlled by the worker; offline it still answers with the install files.
+  await page.goto('/library');
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true);
+  await context.setOffline(true);
+  const offline = await page.evaluate(() =>
+    Promise.all(
+      ['/manifest.webmanifest', '/icon-192.png', '/apple-touch-icon.png'].map((path) =>
+        fetch(path).then((response) => response.headers.get('content-type')),
+      ),
+    ),
+  );
+  expect(offline).toEqual([
+    expect.stringContaining('application/manifest+json'),
+    'image/png',
+    'image/png',
+  ]);
+  expect(errors).toEqual([]);
+});
