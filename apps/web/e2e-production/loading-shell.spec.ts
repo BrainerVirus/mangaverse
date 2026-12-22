@@ -648,4 +648,26 @@ test.describe('mobile navigation paint', () => {
       expect(sumShifts(shifts), JSON.stringify(shifts)).toBe(0);
     });
   }
+
+  // The chapter language chip waits for the app and provider settings, so on a slow phone it
+  // lands after the chapters have painted.
+  test('Given a slow phone, When a title with a language choice loads, Then the chip lands without moving the chapters', async ({
+    page,
+    localQuickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
+    await expect(page.locator('[data-chapter-language]')).toBeVisible({ timeout: 30_000 });
+    await waitForPingQuiet(page);
+
+    await observeLayoutShift(page);
+    const client = await page.context().newCDPSession(page);
+    await client.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    await page.reload();
+    await expect(page.locator('[data-chapter-language]')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(600);
+    const shifts = await readShifts(page);
+    expect(sumShifts(shifts), JSON.stringify(shifts)).toBe(0);
+  });
 });

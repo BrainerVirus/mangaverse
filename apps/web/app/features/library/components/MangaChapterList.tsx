@@ -1229,18 +1229,14 @@ function LocalizedMangaChapterList({
       aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
       className="flex flex-col gap-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <ChapterSummaryLine
-          languageNotice={languageNotice}
-          isLoading={isLoading}
-          unreadCount={unreadCount}
-          chapterCount={mappingChapters.length}
-          {...(lastReadChapter === undefined ? {} : { lastReadTitle: lastReadChapter.title })}
-        />
-        {language === undefined ? null : (
-          <ChapterLanguagePicker choice={language} chapterCount={mappingChapters.length} />
-        )}
-      </div>
+      <ChapterSummaryRow
+        language={language}
+        languageNotice={languageNotice}
+        isLoading={isLoading}
+        unreadCount={unreadCount}
+        chapterCount={mappingChapters.length}
+        {...(lastReadChapter === undefined ? {} : { lastReadTitle: lastReadChapter.title })}
+      />
       {language !== undefined && loadError !== undefined && mappingChapters.length > 0 ? (
         <LanguageLoadError message={loadError} onRetry={onRetryLoad} />
       ) : null}
@@ -1306,30 +1302,77 @@ function LanguageLoadError({
   );
 }
 
+interface ChapterSummaryProps {
+  readonly languageNotice: LanguageNotice | undefined;
+  readonly isLoading: boolean;
+  readonly unreadCount: number;
+  readonly chapterCount: number;
+  readonly lastReadTitle?: string;
+}
+
+/**
+ * The summary and the language chip. The chip waits for the settings, so it can land after the
+ * list has painted: its place is held from the start and nothing below moves. One row; large text
+ * (a row under 17em) puts the chip on its own line, held open for a two-line label.
+ */
+function ChapterSummaryRow({
+  language,
+  ...summary
+}: ChapterSummaryProps & { readonly language: ChapterLanguageChoice | undefined }) {
+  return (
+    <div className="@container">
+      <div className="flex flex-col gap-2 @min-[17em]:min-h-9 @min-[17em]:flex-row @min-[17em]:items-center @min-[17em]:gap-3 @min-[17em]:pointer-coarse:min-h-11">
+        <ChapterSummaryLine {...summary} />
+        <div className="grid min-h-9 min-w-0 justify-items-start type-label pointer-coarse:min-h-11 @min-[17em]:min-h-0 @min-[17em]:pointer-coarse:min-h-0">
+          <span aria-hidden className="invisible col-start-1 row-start-1 py-1 @min-[17em]:hidden">
+            <span className="block h-lh" />
+            <span className="block h-lh" />
+          </span>
+          {language === undefined ? null : (
+            <ChapterLanguagePicker choice={language} chapterCount={summary.chapterCount} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ChapterSummaryLine({
   languageNotice,
   isLoading,
   unreadCount,
   chapterCount,
   lastReadTitle,
-}: {
-  readonly languageNotice: LanguageNotice | undefined;
-  readonly isLoading: boolean;
-  readonly unreadCount: number;
-  readonly chapterCount: number;
-  readonly lastReadTitle?: string;
-}) {
+}: ChapterSummaryProps) {
   const { t, i18n } = useLingui();
+  // The unread count keeps its width; the longer sentences give way to the chip.
+  const isCount =
+    languageNotice === undefined && !(isLoading && chapterCount === 0) && unreadCount > 0;
   return (
     <p
       aria-live="polite"
-      className="min-w-0 type-meta text-muted-foreground"
+      className={cn(
+        'flex gap-1 type-meta text-muted-foreground @min-[17em]:flex-1',
+        isCount ? 'min-w-min' : 'min-w-14',
+      )}
       data-testid="chapter-summary"
     >
-      {languageNotice?.summary ?? chapterSummaryText(isLoading, unreadCount, chapterCount, i18n)}
-      {lastReadTitle === undefined
-        ? null
-        : ` · ${t({ id: 'chapters.lastRead', message: `Last read: ${lastReadTitle}` })}`}
+      <span
+        className={cn(
+          isCount && 'shrink-0 whitespace-nowrap',
+          !isCount && 'min-w-0',
+          // Both fit the row's height, so the notice reads the same with or without the chip.
+          !isCount &&
+            (languageNotice === undefined ? '@min-[17em]:truncate' : '@min-[17em]:line-clamp-2'),
+        )}
+      >
+        {languageNotice?.summary ?? chapterSummaryText(isLoading, unreadCount, chapterCount, i18n)}
+      </span>
+      {lastReadTitle === undefined ? null : (
+        <span className="w-0 min-w-0 flex-1 truncate">
+          {` · ${t({ id: 'chapters.lastRead', message: `Last read: ${lastReadTitle}` })}`}
+        </span>
+      )}
     </p>
   );
 }

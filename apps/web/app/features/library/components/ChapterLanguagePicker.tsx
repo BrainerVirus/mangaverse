@@ -72,7 +72,9 @@ export function ChapterLanguagePicker({
       type="button"
       variant="outline"
       size="sm"
-      className="max-w-full min-w-0"
+      // Laid out by the summary row's container (`MangaChapterList`): on its own line with large
+      // text, it fills the held height and its label takes up to two lines.
+      className="col-start-1 row-start-1 h-full max-w-full min-w-0 @min-[17em]:h-9"
       data-chapter-language=""
       aria-busy={choice.loading}
       {...(asSheet
@@ -85,7 +87,9 @@ export function ChapterLanguagePicker({
         <Languages aria-hidden className="size-4" />
       )}
       <span className="sr-only">{title}: </span>
-      <span className="min-w-0 truncate">{selectionName(choice.selection)}</span>
+      <span className="line-clamp-2 min-w-0 text-start whitespace-normal wrap-break-word @min-[17em]:line-clamp-1 @min-[17em]:break-all">
+        {selectionName(choice.selection)}
+      </span>
       {chapterCount > 0 ? (
         <span className="tabular-nums text-muted-foreground">{chapterCount}</span>
       ) : null}

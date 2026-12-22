@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { test } from './helpers.js';
 
@@ -47,6 +47,8 @@ interface Frame {
 declare global {
   interface Window {
     shellFrames?: { frames: Frame[]; stop: () => void };
+    /** The path the armed `tapDuringExit` press landed on, once it has. */
+    tappedDuringExit?: string;
   }
 }
 
@@ -231,6 +233,37 @@ async function openMore(page: Page) {
   await expect(moreSheet(page)).toBeVisible();
   // Past the 300 ms slide-in, so the sample holds only the exit.
   await page.waitForTimeout(450);
+}
+
+/**
+ * Arms one press on `target` for the first frames of the sheet's exit. The exit lasts 200 ms and
+ * a driver tap takes 100-200 ms on a busy machine, so one sent from the test can land after the
+ * picked link has already routed. The press goes to whatever is on top at that point, so a scrim
+ * that still blocks the tab bar fails the test.
+ */
+async function tapDuringExit(page: Page, target: Locator): Promise<void> {
+  const box = await target.boundingBox();
+  expect(box).not.toBeNull();
+  await page.evaluate(
+    ({ x, y }) => {
+      let closingFrames = 0;
+      const watch = () => {
+        if (document.querySelector('[role="dialog"][data-closed]') !== null) closingFrames += 1;
+        if (closingFrames < 3) {
+          requestAnimationFrame(watch);
+          return;
+        }
+        window.tappedDuringExit = location.pathname;
+        document
+          .elementFromPoint(x, y)
+          ?.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true, view: window }),
+          );
+      };
+      requestAnimationFrame(watch);
+    },
+    { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 },
+  );
 }
 
 const TABS = [
@@ -438,13 +471,16 @@ test('Given an exiting More sheet with a picked link, When a tab is tapped durin
   page,
 }, testInfo) => {
   await openMore(page);
+  await tapDuringExit(page, tab(page, 'Search'));
   await startFrames(page);
   await moreSheet(page)
     .getByRole('link', { name: 'Diagnostics', exact: true })
     .tap({ noWaitAfter: true });
-  await page.waitForTimeout(60);
-  await tab(page, 'Search').tap({ noWaitAfter: true });
   await settle(page, /\/search$/, 'Search');
+  expect(
+    await page.evaluate(() => window.tappedDuringExit),
+    'the tab was tapped while the sheet was still leaving',
+  ).toBe('/library');
   await page.waitForTimeout(700);
   const frames = await stopFrames(page, attachTo(testInfo));
 
