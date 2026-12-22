@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { getDefaultReaderSettings } from '@app/shared';
+import { calculateTapZones } from './tap-zones.js';
+import { toReaderEngineSettings } from './to-reader-engine-settings.js';
 import {
   READER_CHROME_INSETS,
   READER_PHONE_CHROME_INSETS,
+  READER_PHONE_DECK_HEIGHT_PX,
   resolvePageFit,
   resolvePagedFitInput,
   resolveReaderChromeInsets,
@@ -196,6 +200,35 @@ describe('resolveReaderChromeInsets', () => {
   it('Given a phone width, When resolved, Then the 112px bottom chrome band is reserved', () => {
     expect(resolveReaderChromeInsets(390)).toBe(READER_PHONE_CHROME_INSETS);
     expect(READER_PHONE_CHROME_INSETS.bottom).toBe(112);
+  });
+
+  it('Given a phone deck that never hides, When a page is fitted, Then it and the tap zones end above the deck', () => {
+    const viewport = { width: 390, height: 844 };
+    const insets = resolveReaderChromeInsets(viewport.width, READER_PHONE_DECK_HEIGHT_PX);
+    const fit = resolvePageFit(
+      resolvePagedFitInput({
+        viewport,
+        fitMode: 'contain',
+        pageCount: 1,
+        naturalSize: { width: 600, height: 1100 },
+        insets,
+      }),
+    );
+    expect(insets.top + fit.box.height).toBeLessThanOrEqual(844 - READER_PHONE_DECK_HEIGHT_PX);
+    // From `md` up there is no deck to reserve.
+    expect(resolveReaderChromeInsets(1280, READER_PHONE_DECK_HEIGHT_PX)).toBe(READER_CHROME_INSETS);
+
+    for (const tapZoneLayout of ['leftRight', 'grid', 'lShaped'] as const) {
+      const zones = calculateTapZones(
+        {
+          chapter: { id: 'c', mangaId: 'm', title: 'c', pages: [], pageCount: 0 },
+          viewport: { ...viewport, orientation: 'portrait' },
+          settings: { ...toReaderEngineSettings(getDefaultReaderSettings()), tapZoneLayout },
+        },
+        insets,
+      );
+      expect(Math.max(...zones.map((zone) => zone.y + zone.height))).toBeLessThanOrEqual(648);
+    }
   });
 
   it('Given a desktop width, When resolved, Then the top bar band is reserved', () => {

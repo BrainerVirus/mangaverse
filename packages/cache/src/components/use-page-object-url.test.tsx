@@ -47,7 +47,7 @@ const context = {
   },
 } as unknown as CoverCacheContextValue;
 
-function Probe() {
+function Probe({ cachedOnly }: { readonly cachedOnly?: boolean }) {
   const { failed, src, retry } = usePageObjectUrl({
     context,
     providerId: 'prov',
@@ -56,6 +56,7 @@ function Probe() {
     pageIndex: 0,
     remoteUrl: 'https://example.test/page-1.jpg',
     retention: 'read',
+    cachedOnly,
   });
   return (
     <div>
@@ -605,5 +606,26 @@ describe('usePageObjectUrl lifecycle and failures', () => {
       'blob:recovered-page',
     );
     await second.unmount();
+  });
+});
+
+describe('usePageObjectUrl cached only', () => {
+  it('Given a page that is not on this device, Then it stays empty, never fetches, and a full load still can', async () => {
+    mocks.acquire.mockReset();
+    mocks.resolve.mockReset();
+    mocks.acquire.mockResolvedValue({ kind: 'miss' });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const text = (id: string) => container.querySelector(`[data-testid="${id}"]`)?.textContent;
+    await act(async () => root.render(<Probe cachedOnly />));
+    expect(mocks.acquire).toHaveBeenLastCalledWith(expect.anything(), { cachedOnly: true });
+    expect(mocks.resolve).not.toHaveBeenCalled();
+    expect([text('failed'), text('src')]).toEqual(['false', '']);
+
+    mocks.acquire.mockResolvedValue({ objectUrl: 'blob:full', fromCache: false, byteSize: 1 });
+    await act(async () => root.render(<Probe />));
+    expect(mocks.acquire).toHaveBeenLastCalledWith(expect.anything(), { cachedOnly: false });
+    expect([text('failed'), text('src')]).toEqual(['false', 'blob:full']);
+    await act(async () => root.unmount());
   });
 });

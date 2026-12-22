@@ -39,6 +39,11 @@ function overlays(overrides: Partial<ComponentProps<typeof ReaderOverlays>> = {}
     onClose: () => {},
     onPageChange: () => {},
     renderPagePreview: () => null,
+    renderPageThumbnail: () => null,
+    chapterLanguage: undefined,
+    onOpenChapters: undefined,
+    chaptersButtonRef: { current: null },
+    onShowTapZones: () => {},
     onModeChange: () => {},
     onOpenSettings: () => {},
     onOpenChapterActions: () => {},
@@ -62,10 +67,12 @@ function overlays(overrides: Partial<ComponentProps<typeof ReaderOverlays>> = {}
 }
 
 describe('ReaderOverlays (Split Plates)', () => {
-  it('Given a phone with the chrome showing, Then the floating round exit stays, as the band has no title bar', () => {
-    render(overlays({ phoneLayout: true }));
+  it('Given a phone, Then the deck carries the exit, and the floating round exit covers hidden chrome', () => {
+    const { rerender } = render(overlays({ phoneLayout: true }));
+    expect(screen.queryByTestId('reader-exit')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Close reader' })).toHaveLength(1);
 
-    expect(screen.getByTestId('reader-exit')).toBeInTheDocument();
+    rerender(overlays({ phoneLayout: true, visible: false }));
     expect(within(screen.getByTestId('reader-exit')).getByRole('button')).toHaveAccessibleName(
       'Close reader',
     );
@@ -89,58 +96,50 @@ describe('ReaderOverlays (Split Plates)', () => {
 
     rerender(overlays({ phoneLayout: true, status: { id: 1, message: 'Saved', tone: 'info' } }));
     expect(screen.getByTestId('reader-status')).toBe(live);
-    expect(live).toHaveClass('bottom-32');
+    expect(live).toHaveClass('bottom-56');
     expect(within(live).getByTestId('reader-status-pill')).toHaveTextContent('Saved');
   });
 
-  it('Given the phone More dialog, When a view is picked, Then the dialog closes and the mode changes', async () => {
+  it('Given a phone, When the settings sheet opens, Then it holds the tap zones, fullscreen and the chapter rows', async () => {
     const user = userEvent.setup();
-    const onModeChange = vi.fn<(mode: string) => void>();
-    const onChapterActionsOpenChange = vi.fn<(open: boolean) => void>();
+    const onShowTapZones = vi.fn<() => void>();
+    const onMarkRead = vi.fn<(completed: boolean) => void>();
+    const onCloseSettings = vi.fn<() => void>();
     render(
       overlays({
+        settingsOpen: true,
         phoneLayout: true,
-        chapterActionsOpen: true,
-        onModeChange,
-        onChapterActionsOpenChange,
-      }),
-    );
-
-    const dialog = screen.getByRole('dialog', { name: 'Chapter actions' });
-    const view = within(dialog).getByRole('group', { name: 'View' });
-    // The same flat stage toggle as the bar, labels always shown.
-    expect(within(view).getByRole('button', { name: 'Single' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(within(view).getByText('Strip')).not.toHaveClass('hidden');
-    await user.click(within(view).getByRole('button', { name: 'Strip' }));
-    expect(onChapterActionsOpenChange).toHaveBeenCalledWith(false);
-    expect(onModeChange).toHaveBeenCalledWith('scroll');
-  });
-
-  it('Given the chapter actions, Then progress rows carry icons, no Cancel remains and every target is stage-toned', () => {
-    render(
-      overlays({
-        chapterActionsOpen: true,
-        phoneLayout: true,
-        onMarkRead: () => {},
+        onShowTapZones,
+        onCloseSettings,
+        onMarkRead,
         onMarkPreviousRead: () => {},
       }),
     );
-    const dialog = screen.getByRole('dialog', { name: 'Chapter actions' });
-    expect(within(dialog).queryByRole('button', { name: 'Cancel' })).toBeNull();
+    const sheet = within(screen.getByRole('dialog', { name: 'Reader settings' }));
+    expect(sheet.getByRole('button', { name: 'Maximize' })).toHaveClass('min-h-12');
     for (const name of [
       'Mark chapter read',
       'Mark chapter unread',
       'Mark previous chapters read',
     ]) {
-      const row = within(dialog).getByRole('button', { name });
+      const row = sheet.getByRole('button', { name });
       expect(row.querySelector('svg')).not.toBeNull();
       expect(row).toHaveClass('min-h-12', 'text-stage-foreground');
     }
-    expect(within(dialog).getByRole('button', { name: 'Next page' })).toHaveClass('min-h-17');
-    expect(dialog.className + dialog.innerHTML).not.toMatch(/bg-primary|border-ink|bg-background/);
+    // Phones have no keys to hint at.
+    expect(sheet.queryByTestId('reader-settings-keys')).toBeNull();
+    await user.click(sheet.getByRole('button', { name: 'Show tap zones' }));
+    expect(onShowTapZones).toHaveBeenCalledTimes(1);
+    await user.click(sheet.getByRole('button', { name: 'Mark chapter read' }));
+    expect(onMarkRead).toHaveBeenCalledWith(true);
+    expect(onCloseSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given nothing to do to the chapter, Then no More button opens an empty menu', () => {
+    const { rerender } = render(overlays());
+    expect(screen.queryByRole('button', { name: 'More reader controls' })).toBeNull();
+    rerender(overlays({ onMarkRead: () => {} }));
+    expect(screen.getByRole('button', { name: 'More reader controls' })).toBeInTheDocument();
   });
 
   it('Given the end of a chapter with a next one, Then the card shows the eyebrow, next title, meta, a white primary and two outlined actions', () => {
@@ -188,7 +187,7 @@ describe('ReaderOverlays (Split Plates)', () => {
     expect(within(dialog).queryByTestId('reader-next-chapter-cover')).toBeNull();
   });
 
-  it('Given the desktop chapter actions, Then View and Page tiles stay visible, progress rows are 48px, and diagnostics is collapsible', () => {
+  it('Given the desktop chapter actions, Then nothing the bars already hold is repeated, progress rows are 48px, and diagnostics is collapsible', () => {
     render(
       overlays({
         chapterActionsOpen: true,
@@ -213,10 +212,9 @@ describe('ReaderOverlays (Split Plates)', () => {
       }),
     );
     const dialog = screen.getByRole('dialog', { name: 'Chapter actions' });
-    const view = within(dialog).getByRole('group', { name: 'View' });
-    expect(within(view).getByRole('button', { name: 'Single' })).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Next page' })).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Maximize' })).toBeVisible();
+    for (const name of ['Single', 'Next page', 'Maximize', 'Cancel']) {
+      expect(within(dialog).queryByRole('button', { name })).toBeNull();
+    }
     for (const name of [
       'Mark chapter read',
       'Mark chapter unread',
