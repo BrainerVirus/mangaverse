@@ -1,5 +1,5 @@
 import type { AppDrizzleDb } from '@app/db/browser';
-import { listInstalledExtensions } from '@app/db/browser';
+import { getMangaIdentity, listInstalledExtensions } from '@app/db/browser';
 import {
   applyExplicitContentGate,
   loadProviderSettings,
@@ -95,15 +95,27 @@ export function createLibraryUpdateProviderResolver(
 
     const updateProvider: LibraryUpdateProvider = {
       requestIntervalMs: Math.ceil(60_000 / rpm),
-      listChapters: async (providerMangaId, { signal }) => {
+      listChapters: async (providerMangaId, { signal, mangaId }) => {
         try {
+          const title = (await getMangaIdentity(db, mangaId))?.chapterSelection;
+          const call =
+            title === undefined
+              ? selection
+              : await loadProviderCallSelection({
+                  db,
+                  manifestLanguages: entry.manifest.languages,
+                  settings,
+                  title,
+                });
+          // The title is read in a language this source does not list: nothing to ask it for.
+          if (call.resolution.noMatch) return [];
           const chapters = await getChapters(
             {
               manifest: entry.manifest,
               providerId: String(providerId),
               settings,
-              contentSelection: selection.contentSelection,
-              contentSelectionResolution: selection.resolution,
+              contentSelection: call.contentSelection,
+              contentSelectionResolution: call.resolution,
               signal,
             },
             toProviderMangaId(providerMangaId),
@@ -111,6 +123,8 @@ export function createLibraryUpdateProviderResolver(
           markProviderReachable(String(providerId));
           return chapters.map((chapter) => ({
             id: chapter.id,
+            // Without it a new chapter is stored as unknown and hidden by a language choice.
+            ...(chapter.language === undefined ? {} : { language: chapter.language }),
             // Keep the binding's app chapter id so a chapter first discovered by an
             // update check opens in the reader like one listed on the title page.
             appChapterId: binding.toChapter(providerMangaId, chapter).id,

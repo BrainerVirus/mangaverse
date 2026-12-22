@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ExtensionsModule from '@app/extensions';
-import { toProviderId } from '@app/shared';
+import { toMangaId, toProviderId } from '@app/shared';
 
 const mocks = vi.hoisted(() => ({
+  getMangaIdentity: vi.fn<(...args: never[]) => Promise<unknown>>(),
   listInstalledExtensions: vi.fn<(...args: never[]) => Promise<unknown>>(),
   loadProviderSettings: vi.fn<(...args: never[]) => Promise<unknown>>(),
   recordProviderFailure: vi.fn<(...args: never[]) => Promise<void>>(),
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@app/db/browser', () => ({
+  getMangaIdentity: mocks.getMangaIdentity,
   listInstalledExtensions: mocks.listInstalledExtensions,
 }));
 
@@ -42,6 +44,7 @@ vi.mock('../provider-reachability.js', () => ({
 import { createLibraryUpdateProviderResolver } from '../library-update-provider.js';
 
 const db = { id: 'fake-db' } as never;
+const MANGA_ID = toMangaId('manga-1');
 
 function installedEntry(overrides: Record<string, unknown> = {}) {
   return {
@@ -70,6 +73,7 @@ let provider: ReturnType<typeof makeProvider>;
 
 beforeEach(() => {
   provider = makeProvider();
+  mocks.getMangaIdentity.mockReset().mockResolvedValue(undefined);
   mocks.listInstalledExtensions.mockReset().mockResolvedValue([installedEntry()]);
   mocks.loadProviderSettings.mockReset().mockResolvedValue({});
   mocks.recordProviderFailure.mockReset().mockResolvedValue(undefined);
@@ -284,7 +288,10 @@ describe('listChapters', () => {
     if (outcome.status !== 'available') throw new Error('expected available');
     const signal = new AbortController().signal;
 
-    const chapters = await outcome.provider.listChapters('remote-1' as never, { signal });
+    const chapters = await outcome.provider.listChapters('remote-1' as never, {
+      signal,
+      mangaId: MANGA_ID,
+    });
 
     expect(provider.getChapters).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -309,6 +316,34 @@ describe('listChapters', () => {
     expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');
   });
 
+  it("Given a title read in its own language, Then the check asks for that language and keeps each chapter's", async () => {
+    mocks.listInstalledExtensions.mockResolvedValue([
+      installedEntry({ manifest: { ...installedEntry().manifest, languages: ['en', 'es'] } }),
+    ]);
+    provider.getChapters = vi.fn<() => Promise<unknown>>(async () => [
+      { id: 'rpc-1', title: 'Uno', index: 1, language: 'es' },
+    ]);
+    const outcome = await createLibraryUpdateProviderResolver(db)(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+    const { signal } = new AbortController();
+    const check = () =>
+      outcome.provider.listChapters('remote-1' as never, { signal, mangaId: MANGA_ID });
+
+    mocks.getMangaIdentity.mockResolvedValue({ chapterSelection: { kind: 'only', tags: ['es'] } });
+    expect(await check()).toEqual([
+      { id: 'rpc-1', appChapterId: 'app-rpc-1', title: 'Uno', index: 1, language: 'es' },
+    ]);
+    expect(provider.getChapters).toHaveBeenCalledWith(
+      expect.objectContaining({ contentSelection: { kind: 'only', tags: ['es'] } }),
+      'remote-1',
+    );
+
+    // A language this source does not list makes no call.
+    mocks.getMangaIdentity.mockResolvedValue({ chapterSelection: { kind: 'only', tags: ['ko'] } });
+    expect(await check()).toEqual([]);
+    expect(provider.getChapters).toHaveBeenCalledTimes(1);
+  });
+
   it('a failure records, reports in the background, and rethrows the original error', async () => {
     const failure = new Error('upstream exploded');
     provider.getChapters = vi.fn<() => Promise<unknown>>(async () => {
@@ -319,9 +354,9 @@ describe('listChapters', () => {
     if (outcome.status !== 'available') throw new Error('expected available');
     const signal = new AbortController().signal;
 
-    await expect(outcome.provider.listChapters('remote-1' as never, { signal })).rejects.toBe(
-      failure,
-    );
+    await expect(
+      outcome.provider.listChapters('remote-1' as never, { signal, mangaId: MANGA_ID }),
+    ).rejects.toBe(failure);
     expect(mocks.recordProviderFailure).toHaveBeenCalledWith(db, {
       providerId: 'fake',
       operation: 'chapters',
@@ -346,6 +381,7 @@ describe('listChapters', () => {
     const outcome = await resolve(toProviderId('fake'));
     if (outcome.status !== 'available') throw new Error('expected available');
     await outcome.provider.listChapters('remote-1' as never, {
+      mangaId: MANGA_ID,
       signal: new AbortController().signal,
     });
 
@@ -372,6 +408,7 @@ describe('listChapters', () => {
     const outcome = await resolve(toProviderId('fake'));
     if (outcome.status !== 'available') throw new Error('expected available');
     await outcome.provider.listChapters('remote-1' as never, {
+      mangaId: MANGA_ID,
       signal: new AbortController().signal,
     });
 
@@ -389,7 +426,9 @@ describe('listChapters', () => {
     const outcome = await resolve(toProviderId('fake'));
     if (outcome.status !== 'available') throw new Error('expected available');
 
-    await expect(outcome.provider.listChapters('remote-1' as never, {})).rejects.toThrow('boom');
+    await expect(
+      outcome.provider.listChapters('remote-1' as never, { mangaId: MANGA_ID } as never),
+    ).rejects.toThrow('boom');
 
     const call = mocks.recordProviderFailure.mock.calls[0]?.[1] as Record<string, unknown>;
     expect(call).not.toHaveProperty('signal');

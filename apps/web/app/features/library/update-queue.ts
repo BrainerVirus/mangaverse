@@ -28,7 +28,7 @@ export interface LibraryUpdateProvider {
   readonly requestIntervalMs?: number;
   listChapters(
     providerMangaId: string,
-    options: { readonly signal: AbortSignal },
+    options: { readonly signal: AbortSignal; readonly mangaId: MangaId },
   ): Promise<readonly LibraryUpdateProviderChapter[]>;
 }
 
@@ -419,7 +419,10 @@ export async function runLibraryUpdateQueue(
     }
 
     try {
-      const chapters = await provider.listChapters(job.providerMangaId, { signal });
+      const chapters = await provider.listChapters(job.providerMangaId, {
+        signal,
+        mangaId: job.mangaId,
+      });
       const entry = entries.find((candidate) => candidate.id === job.entryId);
       if (entry === undefined) {
         setItem(job.entryId, { status: 'cancelled' });

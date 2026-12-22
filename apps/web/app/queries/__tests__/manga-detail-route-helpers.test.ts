@@ -36,7 +36,6 @@ import {
   canHydrateChapters,
   canLoadRelated,
   categoriesChangeHandler,
-  countChaptersForMapping,
   detailOrNull,
   detailSelectionFor,
   goBackOrLibrary,
@@ -226,24 +225,6 @@ describe('chapter hydration helpers', () => {
     expect(canHydrateChapters(undefined, mapping, true, false)).toBe(false);
     expect(canHydrateChapters({ ...provider, enabled: false }, mapping, true, false)).toBe(false);
     expect(canHydrateChapters(provider, undefined, true, false)).toBe(false);
-  });
-
-  it('counts only the chapters attached to the given mapping', async () => {
-    const { mappingA, mappingB } = await seedHarness();
-    const data = detailFor(
-      [mappingA, mappingB],
-      [
-        chapterFor(mappingA, 'c-a1', 1),
-        chapterFor(mappingB, 'c-b1', 1),
-        chapterFor(mappingB, 'c-b2', 2),
-      ],
-      undefined,
-    );
-
-    expect(countChaptersForMapping(data, mappingA)).toBe(1);
-    expect(countChaptersForMapping(data, mappingB)).toBe(2);
-    expect(countChaptersForMapping(data, undefined)).toBe(0);
-    expect(countChaptersForMapping(undefined, mappingA)).toBe(0);
   });
 
   it('keeps the hydration key outside the library invalidations it triggers', async () => {

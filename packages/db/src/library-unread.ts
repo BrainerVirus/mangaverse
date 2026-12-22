@@ -1,5 +1,12 @@
 import { eq, inArray, sql } from 'drizzle-orm';
-import type { LibraryEntry, LibraryEntryId } from '@app/shared';
+import {
+  chapterLanguageAllowed,
+  contentSelectionLanguages,
+  normalizeChapterLanguage,
+  parseContentSelection,
+  type LibraryEntry,
+  type LibraryEntryId,
+} from '@app/shared';
 import type { AppDrizzleDb } from './adapter.js';
 import { readIdChunks } from './read-id-chunks.js';
 import { chapterReadState, chapters, mangaIdentities } from './schema.js';
@@ -14,11 +21,18 @@ export interface LibraryChapterCounts {
   readonly unreadCount: number;
 }
 
+/** Whether a stored chapter language is one the title is read in; no choice means every one. */
+export function titleLanguageFilter(stored: unknown): (language: string | null) => boolean {
+  const selection = parseContentSelection(stored);
+  const languages = selection === undefined ? undefined : contentSelectionLanguages(selection);
+  return (language) => chapterLanguageAllowed(languages, normalizeChapterLanguage(language));
+}
+
 /**
- * Unread counts for one page of library rows, grouped per title and mapping in SQL so a
+ * Unread counts for one page of library rows, grouped per title, mapping and language in SQL so a
  * page never reads a title's chapters into the process. Same rules as
  * `getLibraryChapterStats`: the active (then default) mapping wins, and a title with no
- * chapters on it falls back to every mapping.
+ * chapters on it falls back to every mapping. A title's own chapter languages narrow both.
  */
 export async function getLibraryUnreadCounts(
   db: AppDrizzleDb,
@@ -33,6 +47,7 @@ export async function getLibraryUnreadCounts(
       .select({
         mangaId: chapters.mangaId,
         providerMappingId: chapters.providerMappingId,
+        language: chapters.language,
         chapterCount: sql<number>`count(*)`,
         unreadCount: sql<number>`sum(
           case when ${chapterReadState.completed} is null
@@ -42,21 +57,22 @@ export async function getLibraryUnreadCounts(
       .from(chapters)
       .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
       .where(inArray(chapters.mangaId, chunk))
-      .groupBy(chapters.mangaId, chapters.providerMappingId)
+      .groupBy(chapters.mangaId, chapters.providerMappingId, chapters.language)
       .all(),
   );
 
-  const defaultMappingByMangaId = new Map(
+  const identityByMangaId = new Map(
     readIdChunks(mangaIds, (chunk) =>
       db
         .select({
           id: mangaIdentities.id,
           defaultProviderMappingId: mangaIdentities.defaultProviderMappingId,
+          chapterSelectionJson: mangaIdentities.chapterSelectionJson,
         })
         .from(mangaIdentities)
         .where(inArray(mangaIdentities.id, chunk))
         .all(),
-    ).map((row) => [row.id, row.defaultProviderMappingId]),
+    ).map((row) => [row.id, row]),
   );
 
   const groupsByMangaId = new Map<string, (typeof groups)[number][]>();
@@ -67,9 +83,12 @@ export async function getLibraryUnreadCounts(
   }
 
   for (const entry of entries) {
-    const all = groupsByMangaId.get(entry.mangaId) ?? [];
-    const sourceMappingId =
-      entry.activeProviderMappingId ?? defaultMappingByMangaId.get(entry.mangaId);
+    const identity = identityByMangaId.get(entry.mangaId);
+    const isChosen = titleLanguageFilter(identity?.chapterSelectionJson);
+    const all = (groupsByMangaId.get(entry.mangaId) ?? []).filter((group) =>
+      isChosen(group.language),
+    );
+    const sourceMappingId = entry.activeProviderMappingId ?? identity?.defaultProviderMappingId;
     const scoped = all.filter((group) => group.providerMappingId === sourceMappingId);
     const rows = scoped.length > 0 ? scoped : all;
     counts.set(entry.id, {

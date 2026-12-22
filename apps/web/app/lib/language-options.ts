@@ -114,6 +114,21 @@ function nativeNameOf(code: string): string {
   return name.charAt(0).toLocaleUpperCase(code) + name.slice(1);
 }
 
+/**
+ * One language named in the UI locale: `label` starts a row, `inline` sits inside a sentence
+ * ("Leer en inglés"). A tag the platform cannot name shows as itself.
+ */
+export function languageDisplayName(
+  tag: string,
+  locale: string,
+  form: 'label' | 'inline' = 'label',
+): string {
+  const display = displayLocale(locale);
+  const name = createLanguageNames(display)?.of(tag) ?? tag;
+  if (form === 'inline' || name === tag) return name;
+  return name.charAt(0).toLocaleUpperCase(display) + name.slice(1);
+}
+
 export function languageOptionsFor(
   locale: string,
   flags?: LanguageOptionsFlags,

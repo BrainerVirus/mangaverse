@@ -24,6 +24,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Each title can have its own chapter language: a chip on the title page names the language and its chapter count, and opens a picker (a bottom sheet on phones) with the saved languages, the ones the source can load and All languages. The list, the unread count, Continue, the reader's next chapter and update checks follow the choice, which is saved with the library and included in backups and sync. A chapter that exists in several languages can also be opened in another one from its menu.
 - Installed recipe providers now check for signed updates on /extensions, show an update badge and summary card, and support one-tap updates (with explicit review when domains, permissions, flags, or trust state change).
 
 ## [0.2.1] - 2026-12-20

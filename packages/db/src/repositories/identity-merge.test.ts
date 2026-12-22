@@ -13,6 +13,7 @@ import {
   addProviderMapping,
   createMangaIdentityWithInitialMapping,
   getMangaIdentity,
+  setMangaChapterSelection,
   setPreferredChapterSource,
 } from './identities.js';
 import {
@@ -1952,6 +1953,26 @@ describe('identity merge edge behavior', () => {
     const merged = await getMangaIdentity(db, target);
     expect(merged?.preferredChapterSourceId).toBe('source-mapping');
     expect(merged?.description).toBe('Target desc');
+  });
+
+  it('keeps the target chapter languages and takes the source ones when it has none', async () => {
+    for (const [own, expected] of [
+      [undefined, ['en']],
+      [['es'], ['es']],
+    ] as const) {
+      const harness = await createSqlJsHarness();
+      const { target, source } = await bothIdentities(harness);
+      await setMangaChapterSelection(harness.db, source, { kind: 'only', tags: ['en'] });
+      if (own !== undefined) {
+        await setMangaChapterSelection(harness.db, target, { kind: 'only', tags: own });
+      }
+      const result = await mergeMangaIdentities(harness.db, { targetId: target, sourceId: source });
+      expect(result.ok).toBe(true);
+      expect((await getMangaIdentity(harness.db, target))?.chapterSelection).toEqual({
+        kind: 'only',
+        tags: expected,
+      });
+    }
   });
 
   it('copies absent target description/language/cover from the source', async () => {

@@ -104,6 +104,24 @@ describe('content selection', () => {
 });
 
 describe('content selection resolution', () => {
+  it("Given a title's own languages, Then they beat the source and app choices but not a search filter", () => {
+    const input = {
+      app: { kind: 'only', tags: ['es'] },
+      override: { kind: 'only', tags: ['fr'] },
+      title: { kind: 'only', tags: ['en'] },
+      declaredLanguages: ['en', 'es', 'fr', 'ja'],
+    } as const;
+    expect(resolveContentSelection(input)).toMatchObject({ source: 'title', languages: ['en'] });
+    expect(resolveContentSelection({ ...input, title: { kind: 'all' } })).toMatchObject({
+      source: 'title',
+      languages: undefined,
+    });
+    expect(resolveContentSelection({ ...input, searchLanguage: 'ja' })).toMatchObject({
+      source: 'search',
+      languages: ['ja'],
+    });
+  });
+
   const app = { kind: 'only', tags: ['en', 'ja'] } as const;
 
   it('uses the app choice when the provider inherits or has no override', () => {

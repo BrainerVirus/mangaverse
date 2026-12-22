@@ -1074,6 +1074,7 @@ export async function mergeMangaIdentities(
           ...(optionalText(preferredChapterSourceId) !== undefined
             ? { preferredChapterSourceId }
             : {}),
+          chapterSelectionJson: target.chapterSelectionJson ?? source.chapterSelectionJson,
           ...(mergedOverrides !== undefined ? { userOverridesJson: mergedOverrides } : {}),
           updatedAt: new Date().toISOString(),
         })

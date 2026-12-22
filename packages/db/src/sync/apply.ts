@@ -43,7 +43,7 @@ import {
 import { acceptChapterReadState } from '../repositories/progress-ordering.js';
 import { mergeMangaIdentities } from '../repositories/identity-merge.js';
 import { enqueueRecordDelete, enqueueRecordUpsert } from './local-state.js';
-import type { SyncRecordRow, SyncSettingFieldRow } from '@app/shared';
+import { parseContentSelection, type SyncRecordRow, type SyncSettingFieldRow } from '@app/shared';
 import type { SyncSession } from './types.js';
 import {
   identityPayload,
@@ -341,6 +341,7 @@ function upsertIdentity(db: AppDrizzleDb, payload: Payload): void {
         : null,
     defaultProviderMappingId: str(payload, 'defaultProviderMappingId') ?? '',
     preferredChapterSourceId: nullableStr(payload, 'preferredChapterSourceId'),
+    chapterSelectionJson: parseContentSelection(payload.chapterSelection) ?? null,
     createdAt: nullableStr(payload, 'createdAt'),
     updatedAt: nullableStr(payload, 'updatedAt'),
   };
@@ -360,6 +361,10 @@ function upsertIdentity(db: AppDrizzleDb, payload: Payload): void {
         userOverridesJson: values.userOverridesJson,
         defaultProviderMappingId: values.defaultProviderMappingId,
         preferredChapterSourceId: values.preferredChapterSourceId,
+        // A device on an older version sends no key at all: keep this device's choice.
+        ...(Object.hasOwn(payload, 'chapterSelection')
+          ? { chapterSelectionJson: values.chapterSelectionJson }
+          : {}),
         updatedAt: values.updatedAt,
       },
     })

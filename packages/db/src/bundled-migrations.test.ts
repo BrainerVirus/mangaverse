@@ -3,11 +3,8 @@ import initSqlJs from 'sql.js';
 import type { Database } from 'sql.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { toProviderId } from '@app/shared';
 import { migrateDatabaseFromBundled, parseBundledMigrationFiles } from './browser.js';
-import { createDrizzleFromSqlJs } from './client.js';
 import { migrateDatabaseToLatest } from './node.js';
-import { createMangaIdentityWithInitialMapping } from './repositories/identities.js';
 
 const migrationsRoot = fileURLToPath(new URL('../migrations', import.meta.url));
 const initialSql = readFileSync(`${migrationsRoot}/0000_initial.sql`, 'utf8');
@@ -61,6 +58,10 @@ const themeAppearancePetSql = readFileSync(
 const themeStatusStyleSql = readFileSync(`${migrationsRoot}/0018_theme_status_style.sql`, 'utf8');
 const chapterPageRefererSql = readFileSync(
   `${migrationsRoot}/0019_chapter_page_referer.sql`,
+  'utf8',
+);
+const mangaChapterSelectionSql = readFileSync(
+  `${migrationsRoot}/0020_manga_chapter_selection.sql`,
   'utf8',
 );
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
@@ -166,7 +167,26 @@ const migrationFiles = [
     sql: chapterPageRefererSql,
     hash: '81dbac00b8925093185b7ae2b81d3c218523a0be015a91b50ad5a0e8d629cbd5',
   },
+  {
+    tag: '0020_manga_chapter_selection',
+    sql: mangaChapterSelectionSql,
+    hash: 'dc35a5181237e13f452091bc8d1df6f5f1a597733af5f46876c5b28ba783e2f7',
+  },
 ];
+
+/** Raw SQL, not the repository: today's columns do not exist yet in an old profile. */
+function insertTitle(raw: Database, id: string, providerId: string, remoteId: string): void {
+  raw.run(
+    `INSERT INTO manga_identities
+      (id, canonical_title, status, content_rating, merged, default_provider_mapping_id)
+     VALUES (?, ?, 'ongoing', 'safe', 0, ?)`,
+    [id, id, `${id}-mapping`],
+  );
+  raw.run(
+    'INSERT INTO manga_provider_mappings (id, manga_id, provider_id, provider_manga_id) VALUES (?, ?, ?, ?)',
+    [`${id}-mapping`, id, providerId, remoteId],
+  );
+}
 
 function insertLibraryRow(
   raw: Database,
@@ -224,17 +244,8 @@ describe('bundled migrations', () => {
       { ...journal, entries: journal.entries.slice(0, 8) },
       migrationFiles.slice(0, 8),
     );
-    const db = createDrizzleFromSqlJs(raw);
-    const created = await createMangaIdentityWithInitialMapping(db, {
-      canonicalTitle: 'Existing Title',
-      status: 'ongoing',
-      contentRating: 'safe',
-      providerId: toProviderId('prov-old'),
-      providerMangaId: 'old-1',
-    });
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-    insertLibraryRow(raw, 'existing', created.value.mangaId, '2026-01-01T00:00:00.000Z');
+    insertTitle(raw, 'manga-existing', 'prov-old', 'old-1');
+    insertLibraryRow(raw, 'existing', 'manga-existing', '2026-01-01T00:00:00.000Z');
 
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
 
@@ -294,17 +305,8 @@ describe('bundled migrations', () => {
       migrationFiles.slice(0, 3),
     );
 
-    const db = createDrizzleFromSqlJs(raw);
-    const created = await createMangaIdentityWithInitialMapping(db, {
-      canonicalTitle: 'Duplicate Target',
-      status: 'ongoing',
-      contentRating: 'safe',
-      providerId: toProviderId('prov-dup'),
-      providerMangaId: 'dup-1',
-    });
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-    const mangaId = created.value.mangaId;
+    const mangaId = 'manga-dup';
+    insertTitle(raw, mangaId, 'prov-dup', 'dup-1');
 
     raw.run("INSERT INTO categories (id, name) VALUES ('c1', 'One'), ('c2', 'Two')");
     // Earliest added_at wins; the second row's category must move to the keeper.
@@ -313,26 +315,19 @@ describe('bundled migrations', () => {
     raw.run("INSERT INTO library_category_memberships VALUES ('later', 'c1'), ('earlier', 'c2')");
 
     // A tie on added_at is broken by id.
-    const tie = await createMangaIdentityWithInitialMapping(db, {
-      canonicalTitle: 'Tie Target',
-      status: 'ongoing',
-      contentRating: 'safe',
-      providerId: toProviderId('prov-tie'),
-      providerMangaId: 'tie-1',
-    });
-    expect(tie.ok).toBe(true);
-    if (!tie.ok) return;
-    insertLibraryRow(raw, 'tie-b', tie.value.mangaId, '2026-02-01T00:00:00.000Z');
-    insertLibraryRow(raw, 'tie-a', tie.value.mangaId, '2026-02-01T00:00:00.000Z');
+    const tieId = 'manga-tie';
+    insertTitle(raw, tieId, 'prov-tie', 'tie-1');
+    insertLibraryRow(raw, 'tie-b', tieId, '2026-02-01T00:00:00.000Z');
+    insertLibraryRow(raw, 'tie-a', tieId, '2026-02-01T00:00:00.000Z');
 
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
 
     expect(ids(raw, 'SELECT id FROM library_entries WHERE manga_id = ?', [mangaId])).toEqual([
       'earlier',
     ]);
-    expect(
-      ids(raw, 'SELECT id FROM library_entries WHERE manga_id = ?', [tie.value.mangaId]),
-    ).toEqual(['tie-a']);
+    expect(ids(raw, 'SELECT id FROM library_entries WHERE manga_id = ?', [tieId])).toEqual([
+      'tie-a',
+    ]);
     expect(
       ids(raw, 'SELECT category_id FROM library_category_memberships ORDER BY category_id'),
     ).toEqual(['c1', 'c2']);
@@ -517,7 +512,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(20);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(21);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -753,9 +748,28 @@ describe('0016 release events', () => {
 
     // Running the migration again applies nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(20);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(21);
     expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
     expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();
+  });
+});
+
+describe('0020 title chapter languages', () => {
+  it('Given a 0019 profile, When migrated, Then every title keeps following the settings', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 20) },
+      migrationFiles.slice(0, 20),
+    );
+    insertTitle(raw, 'manga-old', 'prov-old', 'old-1');
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    expect(raw.exec('SELECT id, chapter_selection_json FROM manga_identities')[0]?.values).toEqual([
+      ['manga-old', null],
+    ]);
   });
 });

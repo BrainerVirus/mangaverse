@@ -63,9 +63,9 @@ const webServerCommand = 'node e2e-production/serve-production.mjs';
 // e2e-production/challenge-matrix.md for the exact matrix and limits).
 const CHALLENGE_ALL = /challenge-.*\.spec\.ts$/;
 const CHALLENGE_SMOKE = /challenge-smoke\.spec\.ts$/;
-// Phone layout is judged by the engine phones use: the `@webkit` tests of the mobile shell spec
-// also run on WebKit. `grep` reads the file name with the title, so the smoke file stays whole.
-const MOBILE_SHELL = /mobile-shell\.spec\.ts$/;
+// Phone layout is judged by the engine phones use: the `@webkit` tests of the mobile shell and
+// chapter language specs also run on WebKit. `grep` reads the file name with the title, so the smoke file stays whole.
+const PHONE_SPECS = /(?:mobile-shell|chapter-language)\.spec\.ts$/;
 const WEBKIT_TESTS = /challenge-smoke\.spec\.ts|@webkit/;
 
 const projects = [
@@ -83,7 +83,7 @@ const projects = [
     // and tests the UI/data paths on the sql.js fallback. Offline/service-worker
     // behaviour is asserted on Chromium only.
     use: { ...devices['iPhone 14 Pro'], serviceWorkers: 'block' },
-    testMatch: [CHALLENGE_SMOKE, MOBILE_SHELL],
+    testMatch: [CHALLENGE_SMOKE, PHONE_SPECS],
     grep: WEBKIT_TESTS,
   },
   {

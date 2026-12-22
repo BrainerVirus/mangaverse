@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   toChapterId,
   toLibraryEntryId,
+  toMangaId,
   toProviderId,
   toProviderMappingId,
   type ChapterId,
@@ -13,11 +14,13 @@ import {
   addProviderMapping,
   createMangaIdentityWithInitialMapping,
   getMangaIdentity,
+  setMangaChapterSelection,
   setMangaCoverOverride,
   setPreferredChapterSource,
 } from './identities.js';
 import {
   addLibraryEntry,
+  listLibraryEntries,
   getLibraryEntryForManga,
   setLibraryEntryActiveProviderMapping,
 } from './library.js';
@@ -195,6 +198,58 @@ describe('manga detail state repositories', () => {
     const cleared = await setPreferredChapterSource(harness.db, mangaId, undefined);
     expect(cleared.ok).toBe(true);
     expect((await getMangaIdentity(harness.db, mangaId))?.preferredChapterSourceId).toBeUndefined();
+  });
+
+  it('Given ES and EN chapters, When the title moves to English, Then the choice is stored and unread counts follow it', async () => {
+    const harness = await createSqlJsHarness();
+    const { db } = harness;
+    const { mangaId, mappingId } = await seedManga(harness);
+    await addLibraryEntry(db, { mangaId, status: 'reading' });
+    for (const [id, index, language] of [
+      ['es-1', 1, 'es'],
+      ['es-2', 2, 'es'],
+      ['es-3', 3, 'es'],
+      ['en-1', 1, 'en'],
+      ['en-gb-2', 2, 'en-GB'],
+    ] as const) {
+      const saved = await upsertChapterWithPages(db, {
+        chapterId: toChapterId(id),
+        mangaId,
+        providerMappingId: mappingId,
+        // A release of its own, or the second language would adopt the first one's row.
+        providerChapterId: id,
+        releaseId: id,
+        language,
+        title: id,
+        index,
+        pages: [],
+      });
+      expect(saved.ok).toBe(true);
+    }
+    // The stored count (the unread sort) and the live one (the library badge) must agree.
+    const counts = async () => [
+      (await getLibraryEntryForManga(db, mangaId))?.unreadCount,
+      (await listLibraryEntries(db))[0]?.unreadCount,
+    ];
+
+    const english = { kind: 'only', tags: ['en'] } as const;
+    expect((await setMangaChapterSelection(db, mangaId, english)).ok).toBe(true);
+    expect((await getMangaIdentity(db, mangaId))?.chapterSelection).toEqual(english);
+    expect(await counts()).toEqual([2, 2]);
+
+    expect((await setMangaChapterSelection(db, mangaId, { kind: 'all' })).ok).toBe(true);
+    expect((await getMangaIdentity(db, mangaId))?.chapterSelection).toEqual({ kind: 'all' });
+    expect(await counts()).toEqual([5, 5]);
+
+    expect((await setMangaChapterSelection(db, mangaId, undefined)).ok).toBe(true);
+    expect(await getMangaIdentity(db, mangaId)).not.toHaveProperty('chapterSelection');
+
+    const invalid = await setMangaChapterSelection(db, mangaId, { kind: 'only', tags: [] });
+    expect(invalid.ok ? undefined : invalid.error.code).toBe(
+      'db.identity.chapter_selection_invalid',
+    );
+    const missing = await setMangaChapterSelection(db, toMangaId('nope'), english);
+    expect(missing.ok ? undefined : missing.error.code).toBe('db.identity.not_found');
   });
 
   it('sets, replaces and removes a custom cover without dropping other overrides', async () => {

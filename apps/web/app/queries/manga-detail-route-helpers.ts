@@ -2,9 +2,12 @@ import { msg } from '@lingui/core/macro';
 import type { AppDrizzleDb } from '@app/db';
 import type { QueryClient } from '@tanstack/react-query';
 import {
+  chaptersForMapping,
+  chaptersInLanguages,
   libraryQueryKeys,
   markPreviousChaptersRead,
   setChapterRead,
+  type ChapterLanguageOption,
   type LibraryOrganizationAction,
   type MangaDetailData,
   type MangaDetailRelatedState,
@@ -14,6 +17,7 @@ import type { ProviderUiInfo } from '@app/extensions';
 import {
   refreshLibraryUnreadCount,
   setDefaultProviderMapping,
+  setMangaChapterSelection,
   setLibraryEntryActiveProviderMapping,
   setMangaCoverOverride,
   setPreferredChapterSource,
@@ -26,6 +30,7 @@ import {
   type AppSettings,
   type CategoryId,
   type ChapterId,
+  type ContentSelection,
   type ContentSelectionResolution,
   type MangaId,
   type MangaIdentity,
@@ -215,12 +220,37 @@ export function canHydrateChapters(
   );
 }
 
-export function countChaptersForMapping(
-  data: MangaDetailData | null | undefined,
-  mapping: MangaProviderMapping | undefined,
-): number {
-  if (data === null || data === undefined || mapping === undefined) return 0;
-  return data.chapters.filter((chapter) => chapter.providerMappingId === mapping.id).length;
+/**
+ * The languages a title can be read in: the saved ones with their chapter counts, then, when the
+ * source can be asked, the ones it declares. A base tag counts its variants, as the list does.
+ */
+export function chapterLanguageOptions(input: {
+  readonly chapters: MangaDetailData['chapters'];
+  readonly mappingId: ProviderMappingId | undefined;
+  readonly declared: readonly string[];
+  readonly canFetch: boolean;
+}): readonly ChapterLanguageOption[] {
+  const chapters = chaptersForMapping(input.chapters, input.mappingId);
+  const tags = normalizeContentLanguages(
+    [
+      ...localChapterLanguagesFor(input.chapters, input.mappingId),
+      ...(input.canFetch ? input.declared : []),
+    ],
+    { max: Number.POSITIVE_INFINITY },
+  );
+  return tags.map((tag) => {
+    const count = chaptersInLanguages(chapters, [tag]).length;
+    return count === 0 ? { tag } : { tag, count };
+  });
+}
+
+export async function runChapterLanguageAction(
+  db: AppDrizzleDb | null,
+  mangaId: MangaId,
+  selection: ContentSelection | undefined,
+): Promise<void> {
+  const result = await setMangaChapterSelection(requireDb(db), mangaId, selection);
+  if (!result.ok) throw new Error(result.error.message);
 }
 
 /** Kept outside `libraryQueryKeys.all`: hydrating invalidates the library, not itself. */
@@ -358,6 +388,8 @@ export function detailSelectionFor(input: {
   readonly mapping: MangaProviderMapping | undefined;
   readonly provider: ProviderUiInfo | undefined;
   readonly localLanguages?: readonly string[] | undefined;
+  /** The title's own chapter languages, which win over the source and app settings. */
+  readonly title?: ContentSelection | undefined;
 }): ContentSelectionResolution | undefined {
   if (input.appSettings === undefined) return undefined;
   if (
@@ -369,6 +401,7 @@ export function detailSelectionFor(input: {
   return resolveContentSelection({
     app: input.appSettings.contentLanguages,
     override: input.providerSettings?.contentSelection,
+    title: input.title,
     declaredLanguages: normalizeContentLanguages([
       ...(input.provider?.languages ?? []),
       ...(input.localLanguages ?? []),

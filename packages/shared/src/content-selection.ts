@@ -170,6 +170,8 @@ export interface ContentSelectionResolutionInput {
   readonly app: ContentSelection;
   /** A provider's stored override, if any. Absent means inherit. */
   readonly override?: ProviderContentSelection | undefined;
+  /** One title's own chapter languages, if chosen. It wins over the source and the app. */
+  readonly title?: ContentSelection | undefined;
   /** Languages the provider/manifest declares; empty means "unknown, do not narrow". */
   readonly declaredLanguages?: readonly string[] | undefined;
   /**
@@ -183,7 +185,7 @@ export interface ContentSelectionResolution {
   /** The winning selection with `inherit` already collapsed. */
   readonly selection: ContentSelection;
   /** Where the winning value came from, for settings copy and diagnostics. */
-  readonly source: 'app' | 'provider' | 'search';
+  readonly source: 'app' | 'provider' | 'title' | 'search';
   /**
    * The effective filter: `undefined` means every language (`all`), an empty
    * list means the explicit choice has no overlap with the source.
@@ -217,8 +219,8 @@ function declaredLanguageMatches(declared: string, requested: string): boolean {
 }
 
 /**
- * One resolution used by every consumer (proposal §5 precedence): a provider's
- * explicit override wins, otherwise the app choice. The temporary search filter
+ * One resolution used by every consumer (proposal §5 precedence): a title's own
+ * choice wins, then a provider's explicit override, otherwise the app choice. The temporary search filter
  * is applied by the search surface on top of this result, never inside it.
  */
 export function resolveContentSelection(
@@ -229,9 +231,15 @@ export function resolveContentSelection(
   );
   const providerChoice =
     input.override !== undefined && input.override.kind !== 'inherit' ? input.override : undefined;
-  const selection = searchChoice ?? providerChoice ?? input.app;
+  const selection = searchChoice ?? input.title ?? providerChoice ?? input.app;
   const source: ContentSelectionResolution['source'] =
-    searchChoice !== undefined ? 'search' : providerChoice !== undefined ? 'provider' : 'app';
+    searchChoice !== undefined
+      ? 'search'
+      : input.title !== undefined
+        ? 'title'
+        : providerChoice !== undefined
+          ? 'provider'
+          : 'app';
   const available = normalizeContentLanguages(input.declaredLanguages ?? []);
   if (selection.kind === 'all') {
     return { selection, source, languages: undefined, noMatch: false, available };
