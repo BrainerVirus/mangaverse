@@ -36,15 +36,11 @@ import {
   EmptyNote,
   LoadingState,
   SegmentedControl,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  type SegmentedControlOption,
   Tooltip,
   cn,
   useStateReducer,
 } from '@app/design-system';
-import { Select } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import {
@@ -79,7 +75,11 @@ import {
 import { useChapterVirtualizer } from '../hooks/use-chapter-virtualizer.js';
 import { userFailureMessage } from '../failure-message.js';
 import type { ChapterLanguageChoice } from '../types.js';
-import { ChapterLanguagePicker, useChapterLanguageName } from './ChapterLanguagePicker.js';
+import {
+  ChapterLanguagePicker,
+  ChapterLanguageText,
+  useChapterLanguageName,
+} from './ChapterLanguagePicker.js';
 
 export interface MangaChapterListProps {
   readonly chapters: readonly Chapter[];
@@ -87,7 +87,6 @@ export interface MangaChapterListProps {
   readonly downloads?: readonly ChapterDownloadState[];
   readonly downloadProgress?: DownloadProgress | null;
   readonly mappingId?: ProviderMappingId;
-  readonly lastReadChapterId?: ChapterId;
   readonly isPending?: boolean;
   readonly isLoading?: boolean;
   readonly isDownloadPending?: boolean;
@@ -100,7 +99,7 @@ export interface MangaChapterListProps {
   readonly filteredByLanguage?: boolean | undefined;
   /** Every saved chapter of the source, for reading one chapter in another language. */
   readonly localChapters?: readonly Chapter[] | undefined;
-  /** The title's language chip; absent when there is only one language. */
+  /** The title's language chip; absent when there is only one language or none is known yet. */
   readonly language?: ChapterLanguageChoice | undefined;
   onOpenChapter: (chapterId: ChapterId) => void;
   onRetryLoad?: () => void;
@@ -108,7 +107,7 @@ export interface MangaChapterListProps {
   onMarkPreviousRead?: (chapterId: ChapterId) => Promise<void> | void;
   onDownloadCommand?: (chapterId: ChapterId, command: DownloadCommand) => void;
   /**
-   * Where the filter / sort / download row renders. `undefined` keeps it inline above the list;
+   * Where the language / sort / download / filter controls render. `undefined` keeps it inline above the list;
    * an element portals it there (the detail page's sticky tab bar); `null` waits for that
    * element to mount.
    */
@@ -671,7 +670,7 @@ function isFirstVisibleChapter(chapters: readonly Chapter[], chapter: Chapter): 
   return !chapters.some((item) => item.index < chapter.index && item.id !== chapter.id);
 }
 
-/** The one-line state summary above the list. */
+/** The list's state in one line, announced as it changes. */
 function chapterSummaryText(
   isLoading: boolean,
   unreadCount: number,
@@ -994,7 +993,6 @@ function LocalizedMangaChapterList({
   downloads = [],
   downloadProgress = null,
   mappingId,
-  lastReadChapterId,
   isPending = false,
   isLoading = false,
   isDownloadPending = false,
@@ -1040,7 +1038,6 @@ function LocalizedMangaChapterList({
     chosenForTitle: language?.title !== undefined,
     i18n,
   });
-  const lastReadChapter = chapters.find((chapter) => chapter.id === lastReadChapterId);
   const downloaded = new Map(downloads.map((state) => [state.chapterId, state]));
   if (downloadProgress !== null) {
     const current = downloaded.get(downloadProgress.chapterId);
@@ -1217,6 +1214,21 @@ function LocalizedMangaChapterList({
       onSortChange={applySort}
       downloadMenuItems={downloadMenuItems}
       onDownloadMenuAction={runDownloadMenuAction}
+      unreadCount={unreadCount}
+      languageControl={
+        language === undefined ? (
+          <ChapterLanguageText
+            tags={[
+              ...new Set(
+                mappingChapters.map((chapter) => normalizeChapterLanguage(chapter.language)),
+              ),
+            ]}
+            chapterCount={mappingChapters.length}
+          />
+        ) : (
+          <ChapterLanguagePicker choice={language} chapterCount={mappingChapters.length} />
+        )
+      }
     />
   );
   const controls =
@@ -1229,19 +1241,15 @@ function LocalizedMangaChapterList({
       aria-label={t({ id: 'chapters.title', message: 'Chapters' })}
       className="flex flex-col gap-4"
     >
-      <ChapterSummaryRow
-        language={language}
-        languageNotice={languageNotice}
-        isLoading={isLoading}
-        unreadCount={unreadCount}
-        chapterCount={mappingChapters.length}
-        {...(lastReadChapter === undefined ? {} : { lastReadTitle: lastReadChapter.title })}
-      />
+      {/* The filter shows the unread count and the list shows the rest; this says both aloud. */}
+      <p aria-live="polite" className="sr-only" data-testid="chapter-summary">
+        {languageNotice?.summary ??
+          chapterSummaryText(isLoading, unreadCount, mappingChapters.length, i18n)}
+      </p>
+      {controlsSlot === null ? null : controls}
       {language !== undefined && loadError !== undefined && mappingChapters.length > 0 ? (
         <LanguageLoadError message={loadError} onRetry={onRetryLoad} />
       ) : null}
-      {controlsSlot === null ? null : controls}
-
       {error !== undefined ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -1302,84 +1310,13 @@ function LanguageLoadError({
   );
 }
 
-interface ChapterSummaryProps {
-  readonly languageNotice: LanguageNotice | undefined;
-  readonly isLoading: boolean;
-  readonly unreadCount: number;
-  readonly chapterCount: number;
-  readonly lastReadTitle?: string;
-}
+const SORT_PREFIX = 'sort:';
 
 /**
- * The summary and the language chip. The chip waits for the settings, so it can land after the
- * list has painted: its place is held from the start and nothing below moves. One row; large text
- * (a row under 17em) puts the chip on its own line, held open for a two-line label.
- */
-function ChapterSummaryRow({
-  language,
-  ...summary
-}: ChapterSummaryProps & { readonly language: ChapterLanguageChoice | undefined }) {
-  return (
-    <div className="@container">
-      <div className="flex flex-col gap-2 @min-[17em]:min-h-9 @min-[17em]:flex-row @min-[17em]:items-center @min-[17em]:gap-3 @min-[17em]:pointer-coarse:min-h-11">
-        <ChapterSummaryLine {...summary} />
-        <div className="grid min-h-9 min-w-0 justify-items-start type-label pointer-coarse:min-h-11 @min-[17em]:min-h-0 @min-[17em]:pointer-coarse:min-h-0">
-          <span aria-hidden className="invisible col-start-1 row-start-1 py-1 @min-[17em]:hidden">
-            <span className="block h-lh" />
-            <span className="block h-lh" />
-          </span>
-          {language === undefined ? null : (
-            <ChapterLanguagePicker choice={language} chapterCount={summary.chapterCount} />
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function ChapterSummaryLine({
-  languageNotice,
-  isLoading,
-  unreadCount,
-  chapterCount,
-  lastReadTitle,
-}: ChapterSummaryProps) {
-  const { t, i18n } = useLingui();
-  // The unread count keeps its width; the longer sentences give way to the chip.
-  const isCount =
-    languageNotice === undefined && !(isLoading && chapterCount === 0) && unreadCount > 0;
-  return (
-    <p
-      aria-live="polite"
-      className={cn(
-        'flex gap-1 type-meta text-muted-foreground @min-[17em]:flex-1',
-        isCount ? 'min-w-min' : 'min-w-14',
-      )}
-      data-testid="chapter-summary"
-    >
-      <span
-        className={cn(
-          isCount && 'shrink-0 whitespace-nowrap',
-          !isCount && 'min-w-0',
-          // Both fit the row's height, so the notice reads the same with or without the chip.
-          !isCount &&
-            (languageNotice === undefined ? '@min-[17em]:truncate' : '@min-[17em]:line-clamp-2'),
-        )}
-      >
-        {languageNotice?.summary ?? chapterSummaryText(isLoading, unreadCount, chapterCount, i18n)}
-      </span>
-      {lastReadTitle === undefined ? null : (
-        <span className="w-0 min-w-0 flex-1 truncate">
-          {` · ${t({ id: 'chapters.lastRead', message: `Last read: ${lastReadTitle}` })}`}
-        </span>
-      )}
-    </p>
-  );
-}
-
-/**
- * One non-wrapping row of matched controls (36px; 44px on coarse pointers): the filter
- * segments, the sort select (icon only on a phone) and the icon-only Download menu.
+ * The controls above the list, 36px each (44px on coarse pointers). The language, Sort and
+ * Download share the first row, which Sort always fills, so its height never depends on the chip;
+ * the filter sits under it, and beside it from 36em. Every query is in em, so text size counts as
+ * much as width: under 12em (large text on a phone) Sort and Download fold into one menu.
  */
 function ChapterListControls({
   filter,
@@ -1388,6 +1325,8 @@ function ChapterListControls({
   onSortChange,
   downloadMenuItems,
   onDownloadMenuAction,
+  unreadCount,
+  languageControl,
 }: {
   readonly filter: ChapterFilter;
   readonly sort: ChapterSort;
@@ -1395,75 +1334,162 @@ function ChapterListControls({
   readonly onSortChange: (sort: ChapterSort) => void;
   readonly downloadMenuItems: readonly ActionMenuEntry[];
   readonly onDownloadMenuAction: (action: string) => void;
+  readonly unreadCount: number;
+  readonly languageControl: ReactNode;
 }) {
   const { t } = useLingui();
-  const sortOptions: readonly { value: ChapterSort; label: string }[] = [
-    { value: 'number', label: t({ id: 'chapters.sort.number', message: 'Number' }) },
-    { value: 'latest', label: t({ id: 'chapters.sort.latest', message: 'Latest' }) },
-    { value: 'unread', label: t({ id: 'chapters.sort.unreadFirst', message: 'Unread first' }) },
-  ];
-  const filterOptions: readonly { value: ChapterFilter; label: string }[] = [
+  const filterOptions: readonly SegmentedControlOption<ChapterFilter>[] = [
     { value: 'all', label: t({ id: 'chapters.filter.all', message: 'All' }) },
-    { value: 'unread', label: t({ id: 'chapters.filter.unread', message: 'Unread' }) },
+    {
+      value: 'unread',
+      label: t({ id: 'chapters.filter.unread', message: 'Unread' }),
+      ...(unreadCount > 0 ? { count: unreadCount } : {}),
+    },
     { value: 'read', label: t({ id: 'chapters.filter.read', message: 'Read' }) },
   ];
-  const downloadLabel = t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' });
   return (
-    // `relative` scopes the sort Select's hidden textarea to this row, so it cannot anchor to
-    // the shell and extend document scroll when the controls sit below the fold on a phone.
-    <div data-chapter-controls="" className="relative flex flex-nowrap items-center gap-2 py-2">
-      <div className="min-w-0 flex-1 @2xl:max-w-64">
-        <SegmentedControl
-          label={t({ id: 'chapters.filterLabel', message: 'Filter chapters' })}
-          value={filter}
-          options={filterOptions}
-          onChange={onFilterChange}
-          size="sm"
-          fill
-        />
-      </div>
-      <Select value={sort} onValueChange={(value) => onSortChange(value as ChapterSort)}>
-        <SelectTrigger
-          size="sm"
-          aria-label={t({ id: 'chapters.sortLabel', message: 'Sort chapters' })}
-          className="w-auto shrink-0 @2xl:min-w-36"
+    <div data-chapter-controls="" className="@container py-2">
+      <div className="flex flex-col gap-2 @min-[36em]:flex-row @min-[36em]:items-center">
+        <div
+          data-chapter-tools=""
+          className="flex min-w-0 flex-nowrap items-center gap-2 @min-[36em]:flex-1"
         >
-          <div className="flex items-center gap-2">
-            <ArrowUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <SelectValue className="sr-only @2xl:not-sr-only" />
-          </div>
-        </SelectTrigger>
-        <SelectContent>
-          {sortOptions.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      {downloadMenuItems.length > 0 ? (
-        <Tooltip content={downloadLabel} side="bottom">
+          {languageControl}
+          <ChapterTools
+            sort={sort}
+            onSortChange={onSortChange}
+            downloadMenuItems={downloadMenuItems}
+            onDownloadMenuAction={onDownloadMenuAction}
+          />
+        </div>
+        <div className="min-w-0 @min-[36em]:w-72 @min-[36em]:shrink-0">
+          <SegmentedControl
+            label={t({ id: 'chapters.filterLabel', message: 'Filter chapters' })}
+            value={filter}
+            options={filterOptions}
+            onChange={onFilterChange}
+            size="sm"
+            scroll
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Sort and Download as two buttons, or as one menu when large text leaves no room for both. */
+function ChapterTools({
+  sort,
+  onSortChange,
+  downloadMenuItems,
+  onDownloadMenuAction,
+}: {
+  readonly sort: ChapterSort;
+  readonly onSortChange: (sort: ChapterSort) => void;
+  readonly downloadMenuItems: readonly ActionMenuEntry[];
+  readonly onDownloadMenuAction: (action: string) => void;
+}) {
+  const { t } = useLingui();
+  const sortNames: Record<ChapterSort, string> = {
+    number: t({ id: 'chapters.sort.number', message: 'Number' }),
+    latest: t({ id: 'chapters.sort.latest', message: 'Latest' }),
+    unread: t({ id: 'chapters.sort.unreadFirst', message: 'Unread first' }),
+  };
+  const sortItems: readonly ActionMenuEntry[] = (['number', 'latest', 'unread'] as const).map(
+    (value) => ({
+      value: `${SORT_PREFIX}${value}`,
+      label: sortNames[value],
+      checked: value === sort,
+    }),
+  );
+  const onAction = (value: string) => {
+    if (value.startsWith(SORT_PREFIX)) onSortChange(value.slice(SORT_PREFIX.length) as ChapterSort);
+    else onDownloadMenuAction(value);
+  };
+  const sortLabel = t({ id: 'chapters.sortLabel', message: 'Sort chapters' });
+  const downloadLabel = t({ id: 'chapters.downloadMenu.label', message: 'Download chapters' });
+  const downloadDescription = t({
+    id: 'chapters.downloadMenu.description',
+    message: 'Download unread chapters for offline reading.',
+  });
+  const toolsLabel = t({
+    id: 'chapters.tools.label',
+    comment: 'The one menu that holds both chapter sorting and downloads when text is large.',
+    message: 'Sort and download',
+  });
+  const hasDownloads = downloadMenuItems.length > 0;
+
+  return (
+    <div className="ms-auto flex shrink-0 items-center">
+      <div className={cn('items-center gap-2', hasDownloads ? 'hidden @min-[12em]:flex' : 'flex')}>
+        <ActionMenu
+          items={sortItems}
+          label={sortLabel}
+          description={t({
+            id: 'chapters.sort.description',
+            message: 'Changes the order of this list.',
+          })}
+          onAction={onAction}
+          trigger={
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-9 px-0 @min-[42em]:w-auto @min-[42em]:min-w-36 @min-[42em]:justify-start @min-[42em]:px-3"
+            >
+              <ArrowUpDown aria-hidden className="size-4" />
+              <span className="sr-only">{sortLabel}: </span>
+              <span className="sr-only @min-[42em]:not-sr-only">{sortNames[sort]}</span>
+            </Button>
+          }
+        />
+        {hasDownloads ? (
+          <Tooltip content={downloadLabel} side="bottom">
+            <ActionMenu
+              items={downloadMenuItems}
+              label={downloadLabel}
+              description={downloadDescription}
+              onAction={onAction}
+              trigger={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-9"
+                  aria-label={downloadLabel}
+                >
+                  <Download aria-hidden className="size-4" />
+                </Button>
+              }
+            />
+          </Tooltip>
+        ) : null}
+      </div>
+      {hasDownloads ? (
+        <div className="@min-[12em]:hidden">
           <ActionMenu
-            items={downloadMenuItems}
-            label={downloadLabel}
-            description={t({
-              id: 'chapters.downloadMenu.description',
-              message: 'Download unread chapters for offline reading.',
-            })}
-            onAction={onDownloadMenuAction}
+            items={[
+              { type: 'separator', label: sortLabel },
+              ...sortItems,
+              { type: 'separator', label: downloadLabel },
+              ...downloadMenuItems,
+            ]}
+            label={toolsLabel}
+            description={downloadDescription}
+            onAction={onAction}
             trigger={
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
-                className="size-9 shrink-0"
-                aria-label={downloadLabel}
+                className="size-9"
+                aria-label={toolsLabel}
               >
-                <Download aria-hidden className="size-4" />
+                <MoreHorizontal aria-hidden className="size-4" />
               </Button>
             }
           />
-        </Tooltip>
+        </div>
       ) : null}
     </div>
   );

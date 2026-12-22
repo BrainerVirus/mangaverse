@@ -533,6 +533,11 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   instant). Its row always scrolls inside itself with the shared edge fades and brings the
   selected or focused tab into view, so a long translation never widens the page. Keep the
   default pill variant for grouped panels.
+- **SegmentedControl** options take a `count` (tabular figures after the label, part of the name),
+  and `scroll` fills the row in equal columns that never get narrower than their labels: past that
+  the trough scrolls sideways with the shared edge fade.
+- **ActionMenu** entries take `checked` (one choice of the group: menu radio items, or pressed sheet
+  rows with a check), and a separator takes a `label`, the heading of the group after it.
 - **SegmentedControl** adds `tone="stage"`: separate 44px tiles on `bg-stage-tile` (white 7%),
   4px gap, `rounded-stage-tile` (12px), `type-stage-label` (13/600), no trough and no moving
   indicator; the checked tile inverts to `bg-stage-selected` with black text, and a disabled group
@@ -699,13 +704,18 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   page is two columns with a sticky left cover/actions/facts column and synopsis/tabs/chapters on
   the right, and the phone sticky CTA is suppressed. Section tabs use `Tabs variant="line"`
   (`data-stuck` sentinel); the bar is transparent at rest and fades in one `GlassSurface` only while
-  stuck. The chapters toolbar is one non-wrapping row of matched 36px (44px coarse) controls —
-  filter `SegmentedControl size="sm"`, sort `SelectTrigger size="sm"` and a ghost icon Download
-  menu — with no repeated "Chapters" heading. The summary shares a row as tall as the chip with the
-  chapter language chip (outline `Button size="sm"`: language and chapter count), shown only when
-  the title has a language choice; the unread count and the chip's label come before the last-read
-  title. With large text (a row under 17em) the chip gets its own line, always held at two label
-  lines, so its late arrival never moves the list. It opens a bottom `Sheet` on a coarse pointer or below
+  stuck. The chapters toolbar is matched 36px (44px coarse)
+  controls with no repeated "Chapters" heading: one non-wrapping tool row (language, then Sort and
+  Download at the end) and the filter under it, or beside it from 36em. Its container queries are
+  in em, so text size counts as much as width; under 12em (large text on a phone) Sort and Download
+  fold into one overflow `ActionMenu` with a heading per group. The filter is a
+  `SegmentedControl size="sm" scroll` with the unread count in its Unread option; there is no
+  summary line (the state is announced in a visually hidden live region) and no last-read text,
+  which the Continue button already says. The language is a short code and the chapter count
+  (`ES 72`, `EN, ES +2`, `All 138`), with the full name for screen readers. It is a chip (outline
+  `Button size="sm"`) only when the title has a language choice, else plain text of the same height
+  in the same place, so a choice that arrives late turns the text into the button and nothing
+  moves: never reserve a blank line for it. It opens a bottom `Sheet` on a coarse pointer or below
   600px and a `Popover` elsewhere; saved languages show counts, the rest sit under "Load from the
   source" and are hidden offline with a note. While a language loads the chip is `aria-busy` with a
   spinner and never shows another language's rows. The loading skeleton reuses the loaded hero grid.

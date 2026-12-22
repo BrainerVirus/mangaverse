@@ -5,12 +5,15 @@ import {
   SegmentedControlItem as UiSdkSegmentedControlItem,
 } from '@ui-sdk/react/segmented-control';
 import { cn } from '../lib/cn.js';
+import { observeScrollEdges, SCROLL_EDGE_CUE, SCROLL_EDGE_PADDING } from './scroll-edge-cue.js';
 import { buttonSizes, buttonVariants } from './ui/button-variants.js';
 
 export interface SegmentedControlOption<T extends string> {
   value: T;
   label: string;
   icon?: React.ReactNode;
+  /** A count after a text label (unread chapters), in tabular figures; part of the option's name. */
+  count?: number | undefined;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -28,6 +31,12 @@ export interface SegmentedControlProps<T extends string> {
   tone?: 'default' | 'stage';
   /** Full width with equal columns (the trough spans its container). */
   fill?: boolean;
+  /**
+   * Full width, but no option gets narrower than its label: when they do not fit (large text, a
+   * long translation) the trough scrolls sideways with the shared edge fade. Use it instead of
+   * `fill` where labels carry text the layout cannot bound.
+   */
+  scroll?: boolean;
   /** `sm` is the 36px toolbar trough (44px on coarse pointers) that sits beside `SelectTrigger size="sm"`; `lg` is a 44px target that shows an option's icon beside its label. */
   size?: 'default' | 'sm' | 'lg';
   className?: string;
@@ -54,6 +63,31 @@ const ITEM = cn(
 const STAGE_ITEM =
   'type-stage-label h-auto min-h-11 gap-1.5 rounded-stage-tile bg-stage-tile px-2 text-stage-foreground shadow-none hover:bg-stage-tile hover:text-stage-foreground data-[checked]:bg-stage-selected data-[checked]:text-stage-selected-foreground data-[checked]:hover:bg-stage-selected data-[checked]:hover:text-stage-selected-foreground focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-black/90 [&_svg]:size-4.5 data-[disabled]:opacity-100 pointer-coarse:min-h-11';
 
+/** The fade sits on the frame; the 4px inset keeps the focus ring and the pill's shadow whole. */
+function ScrollFrame({ children }: { children: React.ReactNode }) {
+  const observe = React.useCallback((frame: HTMLDivElement | null) => {
+    const scroller = frame?.firstElementChild;
+    if (!(frame && scroller instanceof HTMLElement)) return undefined;
+    return observeScrollEdges(scroller, { target: frame });
+  }, []);
+  return (
+    <div
+      ref={observe}
+      data-slot="segmented-control-scroll"
+      className={cn('-m-1 min-w-0', SCROLL_EDGE_CUE)}
+    >
+      <div
+        className={cn(
+          'overflow-x-auto overscroll-x-contain p-1 scrollbar-none',
+          SCROLL_EDGE_PADDING,
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /**
  * A tonal single-select group: one pill trough, one radio per option, and a raised
  * neutral pill that slides to the checked option, so the coral accent stays reserved
@@ -70,11 +104,12 @@ export function SegmentedControl<T extends string>({
   orientation = 'horizontal',
   tone = 'default',
   fill = false,
+  scroll = false,
   size = 'default',
   className,
 }: SegmentedControlProps<T>) {
   const stage = tone === 'stage';
-  return (
+  const control = (
     <UiSdkSegmentedControl<T>
       aria-label={label}
       value={value}
@@ -90,7 +125,7 @@ export function SegmentedControl<T extends string>({
           ? 'grid auto-cols-fr grid-flow-col gap-1'
           : cn(
               'gap-0.5 rounded-badge bg-muted p-0.5',
-              fill ? 'flex w-full' : 'inline-flex',
+              scroll ? 'flex w-max min-w-full' : fill ? 'flex w-full' : 'inline-flex',
               size === 'sm' && 'pointer-coarse:p-0',
             ),
         stage && (fill ? 'w-full' : 'inline-grid'),
@@ -104,13 +139,15 @@ export function SegmentedControl<T extends string>({
         <UiSdkSegmentedControlItem
           key={option.value}
           value={option.value}
-          aria-label={option.label}
+          aria-label={option.count === undefined ? option.label : `${option.label} ${option.count}`}
           className={cn(
             ITEM,
             size === 'sm' && 'h-8 pointer-coarse:min-h-11',
             size === 'lg' && 'h-11 min-h-11 gap-1.5 px-3',
             stage && STAGE_ITEM,
-            fill && 'min-w-0 flex-1',
+            fill && !scroll && 'min-w-0 flex-1',
+            // Equal columns while they fit; large text grows the option, never clips it.
+            scroll && 'h-auto min-h-8 min-w-max flex-1 pointer-coarse:min-w-max',
             (stage || size === 'lg') && option.icon !== undefined && 'min-w-0',
           )}
         >
@@ -123,10 +160,16 @@ export function SegmentedControl<T extends string>({
               </span>
             </>
           ) : (
-            (option.icon ?? option.label)
+            <>
+              {option.icon ?? option.label}
+              {option.count === undefined ? null : (
+                <span className="type-meta tabular-nums">{option.count}</span>
+              )}
+            </>
           )}
         </UiSdkSegmentedControlItem>
       ))}
     </UiSdkSegmentedControl>
   );
+  return scroll ? <ScrollFrame>{control}</ScrollFrame> : control;
 }
