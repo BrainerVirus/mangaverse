@@ -3,7 +3,6 @@ import { useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import {
-  Badge,
   Popover,
   PopoverClose,
   PopoverContent,
@@ -115,115 +114,130 @@ export interface ThemeMenuProps {
   readonly align?: 'start' | 'center' | 'end' | undefined;
 }
 
-function ThemeMenuItems({
-  side,
-  align,
-}: {
-  side?: ThemeMenuProps['side'];
-  align?: ThemeMenuProps['align'];
-}) {
+interface ThemeOptionsProps {
+  /** `sheet` shows the modes as 44px text segments; `popover` keeps the compact icon segments. */
+  readonly layout: 'popover' | 'sheet';
+}
+
+/**
+ * The seven built-in themes and the light/dark/system control, shared by the popover (rail and
+ * sidebar) and the phone More sheet's Theme page. Names wrap rather than truncate; the mode
+ * control owns a full-width row.
+ */
+export function ThemeOptions({ layout }: ThemeOptionsProps) {
   const { t, i18n } = useLingui();
-  const navigate = useNavigate();
   const { settings, setThemeSettings, resolvedMode } = useThemeSummary();
-  const themeTitle = t({ id: 'settings.nav.theme', message: 'Theme' });
-  const appearanceTitle = t({ id: 'settings.appearance', message: 'Appearance' });
   const appearance: ThemeAppearancePreference = settings.appearance ?? resolvedMode;
+  const sheet = layout === 'sheet';
+  const modes = [
+    {
+      value: 'light',
+      label: t({ id: 'theme.advanced.light', message: 'Light' }),
+      icon: <Sun aria-hidden="true" className="size-4" />,
+    },
+    {
+      value: 'dark',
+      label: t({ id: 'theme.advanced.dark', message: 'Dark' }),
+      icon: <Moon aria-hidden="true" className="size-4" />,
+    },
+    {
+      value: 'system',
+      label: t({ id: 'nav.theme.system', message: 'System' }),
+      icon: <Monitor aria-hidden="true" className="size-4" />,
+    },
+  ] as const;
 
   return (
-    <PopoverContent side={side ?? 'top'} align={align ?? 'start'} aria-label={themeTitle}>
-      <div className="flex flex-col gap-1">
-        <p
-          data-nav-group=""
-          className="px-2 pb-1 type-micro font-bold uppercase text-muted-foreground"
-        >
-          {themeTitle}
-        </p>
-        <ul aria-label={themeTitle} className="flex flex-col gap-0.5">
-          {MANGA_THEME_IDS.map((themeId) => {
-            const preset = getThemePreset(themeId);
-            const selected = settings.themeId === themeId;
-            return (
-              <li key={themeId}>
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setThemeSettings({ ...settings, themeId })}
-                  className={cn(
-                    'flex min-h-11 w-full items-center gap-1.5 rounded-control-sm px-2 py-1.5 text-start text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                    selected && 'bg-muted',
-                  )}
-                >
-                  <ThemeSwatch themeId={themeId} />
-                  <span data-theme-name={themeId} className="min-w-0 flex-1 truncate">
-                    {themePresetName(themeId, i18n, preset.name)}
-                  </span>
-                  {themeId === 'hanko-pop' ? (
-                    <Badge as="span" size="meta" variant="soft">
-                      {t({ id: 'nav.theme.default', message: 'Default' })}
-                    </Badge>
-                  ) : null}
-                  {selected ? (
-                    <Check aria-hidden="true" className="size-4 shrink-0 text-foreground" />
-                  ) : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <Separator className="my-2" />
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <SegmentedControl<ThemeAppearancePreference>
-              label={appearanceTitle}
-              value={appearance}
-              fill
-              onChange={(next) =>
-                setThemeSettings({
-                  ...settings,
-                  appearance: next,
-                  ...(next === 'system' ? {} : { dark: next === 'dark' }),
-                })
-              }
-              options={[
-                {
-                  value: 'light',
-                  label: t({ id: 'theme.advanced.light', message: 'Light' }),
-                  icon: <Sun aria-hidden="true" className="size-4" />,
-                },
-                {
-                  value: 'dark',
-                  label: t({ id: 'theme.advanced.dark', message: 'Dark' }),
-                  icon: <Moon aria-hidden="true" className="size-4" />,
-                },
-                {
-                  value: 'system',
-                  label: t({ id: 'nav.theme.system', message: 'System' }),
-                  icon: <Monitor aria-hidden="true" className="size-4" />,
-                },
-              ]}
-            />
-          </div>
-          <PopoverClose asChild>
-            <button
-              type="button"
-              onClick={() => void navigate({ to: '/theme' })}
-              className="inline-flex h-9 shrink-0 items-center justify-center whitespace-nowrap rounded-btn px-2 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
-              {t({ id: 'nav.allThemes', message: 'All themes…' })}
-            </button>
-          </PopoverClose>
-        </div>
-      </div>
-    </PopoverContent>
+    <div className="flex flex-col gap-3">
+      <SegmentedControl<ThemeAppearancePreference>
+        label={t({ id: 'settings.appearance', message: 'Appearance' })}
+        value={appearance}
+        fill
+        size={sheet ? 'lg' : 'default'}
+        onChange={(next) =>
+          setThemeSettings({
+            ...settings,
+            appearance: next,
+            ...(next === 'system' ? {} : { dark: next === 'dark' }),
+          })
+        }
+        // Three words fit a 320px sheet at full size; an icon beside each would not.
+        options={sheet ? modes.map(({ value, label }) => ({ value, label })) : modes}
+      />
+      <ul
+        aria-label={t({ id: 'settings.nav.theme', message: 'Theme' })}
+        className="flex flex-col gap-0.5"
+      >
+        {MANGA_THEME_IDS.map((themeId) => {
+          const preset = getThemePreset(themeId);
+          const selected = settings.themeId === themeId;
+          return (
+            <li key={themeId}>
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setThemeSettings({ ...settings, themeId })}
+                className={cn(
+                  'flex min-h-11 w-full items-center gap-2 rounded-control-sm px-2 py-1.5 text-start text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                  selected && 'bg-muted',
+                )}
+              >
+                <ThemeSwatch themeId={themeId} />
+                <span data-theme-name={themeId} className="min-w-0 flex-1 wrap-break-word">
+                  {themePresetName(themeId, i18n, preset.name)}
+                </span>
+                {selected ? (
+                  <Check aria-hidden="true" className="size-4 shrink-0 text-foreground" />
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
-/** The 7-theme menu with its light/dark/system appearance control and "All themes…" link. */
+/** The full-width "All themes…" row under the options, in the popover and the More sheet. */
+export const ALL_THEMES_CLASS =
+  'flex min-h-11 w-full items-center justify-center rounded-control-sm px-2 py-1.5 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
+
+/**
+ * The theme popover of the tablet rail and the desktop sidebar: the theme options and "All
+ * themes…". It is capped to the room beside its trigger and scrolls inside. On phones the More
+ * sheet shows the same options as its own second page instead (DESIGN.md §7.4).
+ */
 export function ThemeMenu({ trigger, side, align }: ThemeMenuProps) {
+  const { t } = useLingui();
+  const navigate = useNavigate();
+  const themeTitle = t({ id: 'settings.nav.theme', message: 'Theme' });
   return (
     <Popover>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <ThemeMenuItems side={side} align={align} />
+      <PopoverContent
+        side={side ?? 'top'}
+        align={align ?? 'start'}
+        aria-label={themeTitle}
+        scrollable
+      >
+        <p
+          data-nav-group=""
+          className="px-2 pb-2 type-micro font-bold uppercase text-muted-foreground"
+        >
+          {themeTitle}
+        </p>
+        <ThemeOptions layout="popover" />
+        <Separator className="my-1" />
+        <PopoverClose asChild>
+          <button
+            type="button"
+            onClick={() => void navigate({ to: '/theme' })}
+            className={ALL_THEMES_CLASS}
+          >
+            {t({ id: 'nav.allThemes', message: 'All themes…' })}
+          </button>
+        </PopoverClose>
+      </PopoverContent>
     </Popover>
   );
 }

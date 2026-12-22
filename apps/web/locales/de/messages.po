@@ -9505,6 +9505,7 @@ msgid "migration.verifying.live"
 msgstr "Anbieterzuordnungen, Kapitel, Lesefortschritt und Downloads werden geprüft."
 
 #. js-lingui-explicit-id
+#: app/components/shell/MobileBottomNav.tsx
 #: app/components/shell/ThemeMenu.tsx
 msgid "nav.allThemes"
 msgstr "Alle Themes…"
@@ -9629,9 +9630,9 @@ msgid "nav.theme.dark"
 msgstr "Dunkler Modus"
 
 #. js-lingui-explicit-id
-#: app/components/shell/ThemeMenu.tsx
-msgid "nav.theme.default"
-msgstr "Standard"
+#: app/components/shell/MobileBottomNav.tsx
+msgid "nav.theme.description"
+msgstr "Wähle ein Theme und eine helle, dunkle oder systemabhängige Darstellung."
 
 #. js-lingui-explicit-id
 #: app/components/shell/TabletRail.tsx
@@ -12241,6 +12242,7 @@ msgid "setup.appLanguage"
 msgstr "App-Sprache"
 
 #. js-lingui-explicit-id
+#: app/components/shell/MobileBottomNav.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/onboarding/components/OnboardingPage.tsx
 msgid "setup.back"

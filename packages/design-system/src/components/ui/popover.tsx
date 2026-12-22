@@ -112,6 +112,11 @@ interface PopoverContentProps extends React.HTMLAttributes<HTMLDivElement> {
    * hairline and shadow, never the app theme. Reader popovers only.
    */
   readonly tone?: 'default' | 'reader';
+  /**
+   * Caps the panel at the room beside its anchor (and 32rem) and scrolls the content inside it,
+   * for content that can outgrow a short window.
+   */
+  readonly scrollable?: boolean | undefined;
 }
 
 /**
@@ -134,6 +139,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
       initialFocus,
       finalFocus,
       tone = 'default',
+      scrollable = false,
       className,
       children,
       ...props
@@ -159,6 +165,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
         className={cn(
           reader ? cn(READER_PANEL, 'rounded-stage-sheet') : PANEL,
           POPUP_PRESENCE,
+          scrollable && 'popover-scroll-max flex flex-col',
           !reader && !glass && 'rounded-glass bg-popover',
           className,
         )}
@@ -172,7 +179,12 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
             }
           : {})}
       >
-        {children}
+        {scrollable ? (
+          // The inset leaves room for a focus ring at the scroller's clipped edge.
+          <div className="-m-1 min-h-0 overflow-y-auto overscroll-contain p-1">{children}</div>
+        ) : (
+          children
+        )}
       </UiSdkPopoverContent>
     );
   },

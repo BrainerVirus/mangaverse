@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe('AppEntryPage', () => {
-  it('stacks the actions with the container, not a fixed viewport breakpoint', () => {
+  it('lets the header wrap the actions at their own width', () => {
     render(<AppEntryPage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'MangaVerse' })).toBeVisible();
@@ -35,9 +35,10 @@ describe('AppEntryPage', () => {
     expect(discover).toHaveAttribute('href', '/discover');
 
     const actions = library.parentElement!;
-    expect(actions).toHaveClass('flex', 'flex-col', 'gap-3', '@sm:flex-row', '@sm:flex-wrap');
-    expect(actions).not.toHaveClass('sm:flex-row');
-    expect(library).toHaveClass('w-full', '@sm:w-auto');
-    expect(discover).toHaveClass('w-full', '@sm:w-auto');
+    expect(actions).toHaveClass('flex', 'flex-wrap');
+    expect(actions).not.toHaveClass('flex-col');
+    expect(actions).toContainElement(discover);
+    expect(library).not.toHaveClass('w-full');
+    expect(discover).not.toHaveClass('w-full');
   });
 });

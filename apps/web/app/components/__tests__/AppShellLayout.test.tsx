@@ -26,6 +26,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
       opts?.select
         ? opts.select({ location: { pathname: '/library' } })
         : { location: { pathname: '/library' } },
+    useBlocker: () => {},
     useRouter: () => ({ navigate: vi.fn<(options: unknown) => void>(), subscribe: () => () => {} }),
     useNavigate: () => vi.fn<() => void>(),
     Link: ({ children, to, ...props }: { to: string; children: React.ReactNode }) => (

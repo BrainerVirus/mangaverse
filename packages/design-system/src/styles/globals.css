@@ -1358,6 +1358,10 @@
   max-height: min(24rem, var(--available-height, 24rem));
 }
 
+@utility popover-scroll-max {
+  max-height: min(32rem, var(--available-height, 32rem));
+}
+
 @utility select-list-min {
   min-width: var(--anchor-width);
 }

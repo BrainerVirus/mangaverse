@@ -41,6 +41,7 @@ export {
   SheetFooter,
   SheetTitle,
   SheetDescription,
+  type SheetOpenChangeDetails,
 } from './components/ui/sheet.js';
 export {
   Command,

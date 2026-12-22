@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
@@ -16,7 +16,13 @@ Object.defineProperty(globalThis, 'localStorage', {
   writable: true,
 });
 
+interface BlockerOptions {
+  readonly disabled: boolean;
+  readonly shouldBlockFn: (args: { action: 'BACK' | 'PUSH' }) => boolean;
+}
+
 const mocks = vi.hoisted(() => ({
+  blocker: undefined as BlockerOptions | undefined,
   count: 0,
   pathname: '/library',
   navigate: vi.fn<(options: { to: string }) => Promise<void>>(() => Promise.resolve()),
@@ -60,6 +66,9 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
       opts?.select
         ? opts.select({ location: { pathname: mocks.pathname } })
         : { location: { pathname: mocks.pathname } },
+    useBlocker: (options: BlockerOptions) => {
+      mocks.blocker = options;
+    },
     useRouter: () => ({
       navigate: mocks.navigate,
       state: { location: { pathname: mocks.pathname } },
@@ -167,7 +176,7 @@ describe('Ink Spine navigation', () => {
     expect(row.className).toContain('min-h-11');
   });
 
-  it('Given the theme menu, Then it lists the 7 real themes with Default on Hanko Pop and a check for the active one, and updates settings preserving pet', async () => {
+  it('Given the theme menu, Then it lists the 7 real themes by name alone and a check for the active one, and updates settings preserving pet', async () => {
     mocks.settings = { themeId: 'mecha-draft', dark: true, pet: 'pon' };
     render(
       <Providers>
@@ -183,7 +192,7 @@ describe('Ink Spine navigation', () => {
     const themeChoices = within(themeGroup).getAllByRole('button');
     expect(themeChoices).toHaveLength(7);
     expect(themeChoices.map((choice) => choice.textContent)).toEqual([
-      'Hanko PopDefault',
+      'Hanko Pop',
       'Sumi & Tone',
       'Sumi Glass',
       'Gekiga',
@@ -343,13 +352,131 @@ describe('Ink Spine navigation', () => {
     await act(async () => {
       fireEvent.click(trigger);
     });
+    // The same sheet turns to its Theme page; nothing opens on top of it.
     const themeMenu = await screen.findByRole('dialog', { name: 'Theme' });
+    expect(themeMenu).toBe(dialog);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(within(themeMenu).getByRole('button', { name: 'Back' })).toHaveFocus();
     await act(async () => {
       fireEvent.click(within(themeMenu).getByRole('button', { name: /Gekiga/ }));
     });
     expect(mocks.setThemeSettings).toHaveBeenCalledWith({
       themeId: 'gekiga',
       dark: false,
+    });
+  });
+
+  describe('Given the Theme page of the phone More sheet', () => {
+    async function openThemePage() {
+      useLayoutStore.setState({ deviceLayout: 'mobile' });
+      render(
+        <Providers>
+          <MobileBottomNav />
+        </Providers>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+      const more = await screen.findByRole('dialog', { name: 'More' });
+      fireEvent.click(within(more).getByRole('button', { name: /^Theme: / }));
+      return screen.findByRole('dialog', { name: 'Theme' });
+    }
+
+    async function moreThemeRow() {
+      const more = await screen.findByRole('dialog', { name: 'More' });
+      return within(more).getByRole('button', { name: /^Theme: / });
+    }
+
+    const steps: [string, (page: HTMLElement) => void][] = [
+      [
+        'its Back button',
+        (page) => fireEvent.click(within(page).getByRole('button', { name: 'Back' })),
+      ],
+      ['Escape', (page) => fireEvent.keyDown(page, { key: 'Escape' })],
+      [
+        'the browser Back',
+        () => {
+          expect(mocks.blocker?.disabled).toBe(false);
+          act(() => expect(mocks.blocker?.shouldBlockFn({ action: 'BACK' })).toBe(true));
+        },
+      ],
+    ];
+    it.each(steps)('When %s is used, Then it returns to More with focus kept', async (_, step) => {
+      step(await openThemePage());
+      expect(await moreThemeRow()).toHaveFocus();
+    });
+
+    it('When the browser goes Back twice, Then the sheet closes and stops holding navigation', async () => {
+      await openThemePage();
+      act(() => expect(mocks.blocker?.shouldBlockFn({ action: 'PUSH' })).toBe(false));
+      act(() => expect(mocks.blocker?.shouldBlockFn({ action: 'BACK' })).toBe(true));
+      expect(await moreThemeRow()).toHaveFocus();
+      act(() => expect(mocks.blocker?.shouldBlockFn({ action: 'BACK' })).toBe(true));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(mocks.blocker?.disabled).toBe(true);
+    });
+
+    it('When Close is pressed, Then the sheet closes and reopens on More', async () => {
+      const page = await openThemePage();
+      fireEvent.click(within(page).getByRole('button', { name: 'Close' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(screen.getByRole('button', { name: 'Open navigation menu' }));
+      expect(await screen.findByRole('dialog', { name: 'More' })).toBeVisible();
+    });
+
+    describe('on Android, where Back closes the newest live watcher', () => {
+      const live: EventTarget[] = [];
+      const androidBack = () => {
+        const watcher = live.pop();
+        expect(watcher, 'a watcher takes Back before the history does').toBeDefined();
+        act(() => {
+          watcher?.dispatchEvent(new Event('close'));
+        });
+      };
+
+      beforeEach(() => {
+        live.length = 0;
+        vi.stubGlobal(
+          'CloseWatcher',
+          class extends EventTarget {
+            constructor() {
+              super();
+              live.push(this);
+            }
+            destroy() {
+              const index = live.indexOf(this);
+              if (index !== -1) live.splice(index, 1);
+            }
+          },
+        );
+        vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android 15');
+      });
+      afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+      });
+
+      it('When Back is pressed twice, Then it returns to More and then closes the sheet', async () => {
+        await openThemePage();
+        androidBack();
+        expect(await moreThemeRow()).toHaveFocus();
+        androidBack();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(live).toHaveLength(0);
+      });
+
+      it("When the sheet's own Back returned to More, Then one Android Back closes it", async () => {
+        const page = await openThemePage();
+        fireEvent.click(within(page).getByRole('button', { name: 'Back' }));
+        await moreThemeRow();
+        expect(live).toHaveLength(1);
+        androidBack();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      });
+
+      it('When Close is pressed, Then no watcher is left to hold Back', async () => {
+        const page = await openThemePage();
+        fireEvent.click(within(page).getByRole('button', { name: 'Close' }));
+        expect(live).toHaveLength(0);
+      });
     });
   });
 });

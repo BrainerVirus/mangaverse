@@ -48,6 +48,7 @@ vi.mock('@app/design-system', () => ({
   ),
   PopoverTrigger: ({ children }: { children: ReactNode }) => <>{children}</>,
   PopoverContent: () => null,
+  Separator: () => null,
   PopoverClose: ({ children }: { children: ReactNode }) => <>{children}</>,
   Sheet: ({
     children,

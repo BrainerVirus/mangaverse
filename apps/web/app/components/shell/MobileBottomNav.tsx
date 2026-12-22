@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { Link, useRouterState } from '@tanstack/react-router';
-import { ChevronUp, Menu } from 'lucide-react';
+import { Link, useBlocker, useRouterState } from '@tanstack/react-router';
+import { ArrowLeft, ChevronRight, Menu } from 'lucide-react';
 import {
   Sheet,
+  SheetBody,
   SheetHeader,
   SheetTitle,
   SheetDescription,
   GlassSurface,
   cn,
+  type SheetOpenChangeDetails,
 } from '@app/design-system';
 import { SheetContent } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -17,10 +21,11 @@ import { isNavActive, mobileMoreItems, mobileTabs } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
 import { navItemLabel } from './release-badge.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
-import { ThemeMenu, ThemeSwatch, useThemeSummary } from './ThemeMenu.js';
+import { ALL_THEMES_CLASS, ThemeOptions, ThemeSwatch, useThemeSummary } from './ThemeMenu.js';
 // SheetNavLinks renders both the theme row (leading) and the destination rows.
 import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
+import { watchAndroidBack } from './watch-android-back.js';
 
 /**
  * One tab cell: a 56px column whose icon pill and 12px label fit the bar's
@@ -34,6 +39,17 @@ const TAB_CLASS =
 /** The icon's pill: the same box on every tab, so marking one active never shifts it. */
 const TAB_INDICATOR_CLASS = 'flex h-7 w-12 shrink-0 items-center justify-center rounded-badge';
 
+/** The More sheet and which of its two pages it shows; the page holds while the sheet slides out. */
+interface MoreSheet {
+  readonly open: boolean;
+  readonly page: 'more' | 'theme';
+}
+
+const THEME_PAGE = {
+  to: '/theme',
+  label: msg({ id: 'settings.nav.theme', message: 'Theme' }),
+} as const;
+
 /** The phone's bottom tab bar and its "More" sheet; below the tablet class only (DESIGN.md §6). */
 export function MobileBottomNav() {
   return (
@@ -45,43 +61,131 @@ export function MobileBottomNav() {
 
 function LocalizedMobileBottomNav() {
   const { t, i18n } = useLingui();
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheet, setSheet] = useState<MoreSheet>({ open: false, page: 'more' });
+  const themePage = sheet.page === 'theme';
+  const backRef = useRef<HTMLButtonElement>(null);
+  const themeRowRef = useRef<HTMLButtonElement>(null);
+  // Every opening starts on More.
+  const setSheetOpen = (open: boolean) =>
+    setSheet((current) => (open ? { open, page: 'more' } : { ...current, open }));
   const releaseCount = useUnseenReleaseCount();
   const { themeName, modeLabel, themeLabel } = useThemeSummary();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
     useSheetNavigation(setSheetOpen, 'mobile-nav.more-sheet');
+
+  // The pressed control leaves with its page, so focus moves to the new page's counterpart; the
+  // synchronous render is what lets the handler reach it.
+  const openThemePage = () => {
+    flushSync(() => setSheet({ open: true, page: 'theme' }));
+    backRef.current?.focus();
+  };
+  const showMorePage = useCallback(() => {
+    flushSync(() => setSheet({ open: true, page: 'more' }));
+    themeRowRef.current?.focus();
+  }, []);
+  // A ref callback: the open Theme page takes Android's Back for as long as it is mounted, above
+  // the sheet's own watcher, which stays live for the Back that closes More.
+  const takeAndroidBack = useCallback(() => watchAndroidBack(showMorePage), [showMorePage]);
+
+  /** Escape steps from Theme to More; Close and an outside press leave both. */
+  const onSheetOpenChange = (open: boolean, details: SheetOpenChangeDetails) => {
+    if (!open && themePage && details.reason === 'escape-key') {
+      details.cancel();
+      showMorePage();
+      return;
+    }
+    changeOpen(open);
+  };
+
+  // The browser's Back (and iOS's edge swipe) steps through the sheet before it leaves the page.
+  useBlocker({
+    disabled: !sheet.open,
+    enableBeforeUnload: false,
+    shouldBlockFn: ({ action }) => {
+      if (action !== 'BACK') return false;
+      if (themePage) showMorePage();
+      else changeOpen(false);
+      return true;
+    },
+  });
+
   // One seal glides between the tabs (m3); pages in the More sheet have no current tab.
   const activeIndex = mobileTabs.findIndex((item) => isNavActive(currentPath, item));
   const { containerRef, indicatorRef, bindItem } = usePillGlide<HTMLDivElement>(activeIndex);
 
   return (
     <>
-      <Sheet open={sheetOpen} onOpenChange={changeOpen} onOpenChangeComplete={onOpenChangeComplete}>
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle>{t({ id: 'library.more', message: 'More' })}</SheetTitle>
-            <SheetDescription className="sr-only">
-              {t({
-                id: 'nav.more.description',
-                message: 'Navigate to secondary MangaVerse tools.',
-              })}
-            </SheetDescription>
-          </SheetHeader>
-          {/* The sheet's rows share one inset and one hairline rhythm; the theme row is the
-              first row, with its single-line right-hand value, and the destinations follow. */}
-          <SheetNavLinks
-            divided
-            items={mobileMoreItems}
-            currentPath={currentPath}
-            onNavigate={closeThenNavigate}
-            leading={
-              <ThemeMenu
-                side="top"
-                align="end"
-                trigger={
+      <Sheet
+        open={sheet.open}
+        onOpenChange={onSheetOpenChange}
+        onOpenChangeComplete={onOpenChangeComplete}
+      >
+        {/* The Theme page pins its Back row and scrolls the options under it. */}
+        <SheetContent side="bottom" layout={themePage ? 'fixed' : 'scroll'}>
+          {themePage ? (
+            <>
+              <SheetHeader>
+                {/* Lifted onto the Close button's centre line. */}
+                <div className="-mt-2 flex items-center gap-1">
+                  <button
+                    ref={backRef}
+                    type="button"
+                    aria-label={t({ id: 'setup.back', message: 'Back' })}
+                    onClick={showMorePage}
+                    className="-ms-3 grid size-11 shrink-0 place-items-center rounded-btn text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    <ArrowLeft aria-hidden="true" className="size-5" />
+                  </button>
+                  <SheetTitle>{t(THEME_PAGE.label)}</SheetTitle>
+                </div>
+                <SheetDescription className="sr-only">
+                  {t({
+                    id: 'nav.theme.description',
+                    message: 'Choose a theme and a light, dark or system appearance.',
+                  })}
+                </SheetDescription>
+              </SheetHeader>
+              <SheetBody>
+                <div
+                  // Not while the sheet slides out: a Back then must not reopen it.
+                  ref={sheet.open ? takeAndroidBack : undefined}
+                  className="flex flex-col gap-1 p-1"
+                >
+                  <ThemeOptions layout="sheet" />
                   <button
                     type="button"
+                    onClick={() => closeThenNavigate(THEME_PAGE)}
+                    className={ALL_THEMES_CLASS}
+                  >
+                    {t({ id: 'nav.allThemes', message: 'All themes…' })}
+                  </button>
+                </div>
+              </SheetBody>
+            </>
+          ) : (
+            <>
+              <SheetHeader>
+                <SheetTitle>{t({ id: 'library.more', message: 'More' })}</SheetTitle>
+                <SheetDescription className="sr-only">
+                  {t({
+                    id: 'nav.more.description',
+                    message: 'Navigate to secondary MangaVerse tools.',
+                  })}
+                </SheetDescription>
+              </SheetHeader>
+              {/* The sheet's rows share one inset and one hairline rhythm; the theme row is the
+                  first row, with its single-line right-hand value, and the destinations follow. */}
+              <SheetNavLinks
+                divided
+                items={mobileMoreItems}
+                currentPath={currentPath}
+                onNavigate={closeThenNavigate}
+                leading={
+                  <button
+                    ref={themeRowRef}
+                    type="button"
+                    onClick={openThemePage}
                     aria-label={themeLabel}
                     className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-start type-label text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                   >
@@ -111,15 +215,15 @@ function LocalizedMobileBottomNav() {
                         {modeLabel}
                       </span>
                     </span>
-                    <ChevronUp
+                    <ChevronRight
                       aria-hidden="true"
                       className="size-4 shrink-0 text-muted-foreground"
                     />
                   </button>
                 }
               />
-            }
-          />
+            </>
+          )}
         </SheetContent>
       </Sheet>
 

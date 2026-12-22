@@ -30,7 +30,7 @@ interface DemoSheetProps {
   readonly label: string;
   readonly side?: Side;
   readonly surface?: SheetContentProps['surface'];
-  readonly onOpenChange?: (open: boolean) => void;
+  readonly onOpenChange?: NonNullable<React.ComponentProps<typeof Sheet>['onOpenChange']>;
   readonly children?: React.ReactNode;
 }
 
@@ -40,9 +40,9 @@ function DemoSheet({ label, side, surface, onOpenChange, children }: DemoSheetPr
   return (
     <Sheet
       open={open}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
         setOpen(next);
-        onOpenChange?.(next);
+        onOpenChange?.(next, details);
       }}
     >
       <Button variant="outline" onClick={() => setOpen(true)}>
@@ -134,7 +134,10 @@ export const Default: Story = {
     await cycleSides(canvasElement, SIDES);
     // The trigger opens the controlled sheet itself; each Escape asks it to close.
     await expect(args.onOpenChange).toHaveBeenCalledTimes(SIDES.length);
-    await expect(args.onOpenChange).toHaveBeenLastCalledWith(false);
+    await expect(args.onOpenChange).toHaveBeenLastCalledWith(
+      false,
+      expect.objectContaining({ reason: 'escape-key' }),
+    );
   },
 };
 

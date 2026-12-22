@@ -27,6 +27,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
     useLocation: () => ({ pathname: routerMock.pathname }),
     useMatches: (opts: { select: (matches: { routeId: string; pathname: string }[]) => unknown }) =>
       opts.select([{ routeId: '/library', pathname: routerMock.pathname }]),
+    useBlocker: () => {},
     useRouter: () => ({ navigate: routerMock.navigate, subscribe: () => () => {} }),
     useRouterState: (opts?: { select?: (state: { location: { pathname: string } }) => unknown }) =>
       opts?.select

@@ -25,7 +25,7 @@ export interface SheetNavigation {
   /** The sheet's `onOpenChangeComplete`: routes a held pick once the exit has finished. */
   onOpenChangeComplete: (open: boolean) => void;
   /** A sheet link's plain click: close the sheet, then route. */
-  closeThenNavigate: (item: NavItem) => void;
+  closeThenNavigate: (item: Pick<NavItem, 'to' | 'label'>) => void;
   /** A ref callback for an element that lives as long as the trigger; unmounting drops a pick. */
   dropPickOnUnmount: () => () => void;
 }
@@ -81,7 +81,7 @@ export function useSheetNavigation(
     routeTo(pending);
   };
 
-  const closeThenNavigate = ({ to, label }: NavItem) => {
+  const closeThenNavigate = ({ to, label }: Pick<NavItem, 'to' | 'label'>) => {
     dropPick();
     const pending = { to, label, from: router.state.location.pathname };
     pendingRef.current = pending;
