@@ -42,6 +42,7 @@ import {
   type AppResult,
 } from '@app/shared';
 
+import { trackAnswerDate } from '../lib/answer-date.js';
 import {
   persistChapterPagesToDb,
   persistMangaDetailToDb,
@@ -179,12 +180,13 @@ export async function fetchProviderSearchIdentities(
   if (context.ctx.contentSelectionResolution?.noMatch === true) return [];
 
   try {
-    const result = await context.provider.search(context.ctx, {
-      query: trimmed,
-      limit: REMOTE_SEARCH_LIMIT,
-    });
+    const answer = trackAnswerDate();
+    const result = await context.provider.search(
+      { ...context.ctx, onAnswerAge: answer.onAnswerAge },
+      { query: trimmed, limit: REMOTE_SEARCH_LIMIT },
+    );
     markProviderReachable(providerId);
-    return binding.toSearchIdentities(result.items);
+    return answer.date(binding.toSearchIdentities(result.items));
   } catch (error) {
     await recordProviderFailure(db, {
       providerId,

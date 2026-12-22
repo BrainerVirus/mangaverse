@@ -265,6 +265,44 @@ test("one failed refresh answers every request waiting on it", async () => {
   assert.equal(apiCalls(), 2);
 });
 
+test("the page may read a stale answer's age, rounded up", async () => {
+  const { source, get, clock } = await setup();
+  await get();
+  clock.advance(TTL_MS + 1);
+  source.reply = () => json({}, 503);
+  const stale = await get();
+  assert.equal(stale.headers.get("age"), "61");
+  assert.match(stale.headers.get("access-control-expose-headers"), /\bage\b/);
+});
+
+test("a slow shared read does not bring back the copy a finished refresh replaced", async () => {
+  const cacheApi = sharedCacheApi();
+  const { source, get, clock, apiCalls } = await setup({ cacheApi });
+  await get();
+  clock.advance(TTL_MS + 1_000);
+  const { match } = cacheApi;
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  let reading;
+  const started = new Promise((resolve) => (reading = resolve));
+  cacheApi.match = async (request) => {
+    cacheApi.match = match;
+    const old = await match(request);
+    reading();
+    await held;
+    return old;
+  };
+  const slow = get();
+  await started;
+  source.reply = () => json({ version: 2 });
+  assert.deepEqual(await (await get()).json(), { version: 2 });
+  source.reply = () => json({}, 503);
+  release();
+  assert.deepEqual(await (await slow).json(), { version: 2 });
+  assert.deepEqual(await (await get()).json(), { version: 2 });
+  assert.equal(apiCalls(), 2);
+});
+
 test("a cold isolate serves the shared stale copy, and prefers a newer shared copy to its own", async () => {
   const cacheApi = sharedCacheApi();
   const first = await setup({ cacheApi });

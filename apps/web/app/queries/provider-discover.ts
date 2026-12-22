@@ -16,6 +16,7 @@ import {
   DISCOVER_SECTION_PAGE_SIZE,
 } from '@/features/search/discover-sizes';
 
+import { trackAnswerDate } from '../lib/answer-date.js';
 import { providerCallError } from '../lib/provider-failure.js';
 import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
 import { markProviderReachable } from '../lib/provider-reachability.js';
@@ -125,6 +126,7 @@ async function fetchSection(
     return null;
   }
 
+  const answer = trackAnswerDate();
   const ctx = {
     manifest: provider.manifest,
     providerId: binding.providerId,
@@ -134,6 +136,7 @@ async function fetchSection(
     ...(signal !== undefined ? { signal } : {}),
     timeoutMs: DISCOVER_REQUEST_TIMEOUT_MS,
     maxGateWaitMs: DISCOVER_GATE_WAIT_MS,
+    onAnswerAge: answer.onAnswerAge,
   };
   const browse = provider[section.browse]?.bind(provider);
   if (browse === undefined) {
@@ -143,7 +146,7 @@ async function fetchSection(
   const result = await browse(ctx, { page, limit });
   markProviderReachable(binding.providerId);
   return {
-    results: binding.toSearchIdentities(result.items.slice(0, limit)),
+    results: answer.date(binding.toSearchIdentities(result.items.slice(0, limit))),
     hasMore: result.hasMore ?? false,
   };
 }

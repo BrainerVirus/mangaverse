@@ -2,13 +2,15 @@ import type { Query, QueryFunctionContext, QueryKey } from '@tanstack/react-quer
 import type { MangaIdentity } from '@app/shared';
 
 import { accountGateRequired } from './account-gate.js';
+import { answerDate, setAnswerDate } from './answer-date.js';
 import { subscribeSyncSessionChanged } from './sync-session-signal.js';
 
 /**
  * The last good Discover rails and search answers, kept on this device (#766).
  *
  * A reload shows them at once and refreshes behind them, so a source that refuses or is down
- * leaves the page as it was. A copy is usable for 24 hours; past that, or when it cannot be
+ * leaves the page as it was. A copy is usable for 24 hours, counted from when the source gave
+ * the titles rather than from when they reached this device; past that, or when it cannot be
  * read, the query loads as if nothing had been saved.
  *
  * They live in their own IndexedDB database rather than in SQLite on purpose: they are a
@@ -140,11 +142,22 @@ function removeSaved(key: string): Promise<void> {
   });
 }
 
-function writeSaved(key: string, kind: SavedResultsKind, data: unknown): Promise<void> {
+/**
+ * Keeps one answer under the date the source gave it. An answer already too old to show, or of
+ * unknown age, is not kept, and never replaces a newer copy: the gateway's data centres can
+ * hold different ones.
+ */
+async function writeSaved(
+  key: string,
+  kind: SavedResultsKind,
+  data: unknown,
+  savedAt: number,
+): Promise<void> {
+  const now = Date.now();
+  if (!isUsableAge(savedAt, now)) return;
   const payload = JSON.stringify(data);
   // The older copy goes too: it would otherwise outlive the answer that replaced it.
   if (payload.length > SAVED_RESULT_MAX_CHARS) return removeSaved(key);
-  const savedAt = Date.now();
   const row: SavedRow = {
     key,
     kind,
@@ -154,8 +167,13 @@ function writeSaved(key: string, kind: SavedResultsKind, data: unknown): Promise
     payload,
   };
   return inTransaction('readwrite', (store) => {
-    store.put(row);
-    evict(store, kind, savedAt);
+    const held = store.get(key) as IDBRequest<Partial<SavedRow> | undefined>;
+    held.onsuccess = () => {
+      const heldAt = held.result?.savedAt;
+      if (typeof heldAt === 'number' && heldAt > savedAt && isUsableAge(heldAt, now)) return;
+      store.put(row);
+      evict(store, kind, now);
+    };
     return () => undefined;
   });
 }
@@ -210,14 +228,18 @@ interface SavedResultsOptions<T> {
   readonly isUsable: (data: unknown) => data is T;
   /** The part worth keeping, or `undefined` to keep nothing (an empty answer). */
   readonly select: (data: T) => T | undefined;
+  /** The array the provider call dated (`answer-date.ts`). */
+  readonly resultsOf: (data: T) => object | undefined;
 }
 
 /**
  * A TanStack Query persister: the first load of an empty query answers from the saved copy
  * when there is one, dated when it was fetched, and then refreshes if that date is stale. A
- * failed refresh leaves the shown titles in place. Every answer from the source is saved.
+ * failed refresh leaves the shown titles in place. Every answer is saved under its own date, so
+ * the same titles are never made to look newer: not by a repeated stale answer, and not by
+ * loading a section's next page.
  */
-export function savedResults<T>({ kind, isUsable, select }: SavedResultsOptions<T>) {
+export function savedResults<T>({ kind, isUsable, select, resultsOf }: SavedResultsOptions<T>) {
   return async <TKey extends QueryKey>(
     queryFn: (context: QueryFunctionContext<TKey>) => T | Promise<T>,
     context: QueryFunctionContext<TKey>,
@@ -230,6 +252,8 @@ export function savedResults<T>({ kind, isUsable, select }: SavedResultsOptions<
         timeout(READ_TIMEOUT_MS),
       ]);
       if (saved !== undefined && startedIn === generation) {
+        const results = resultsOf(saved.data);
+        if (results !== undefined) setAnswerDate(results, saved.savedAt);
         // After Query stores this answer as if it were new, give it its real age.
         setTimeout(() => {
           if (query.state.data !== saved.data) return;
@@ -242,11 +266,16 @@ export function savedResults<T>({ kind, isUsable, select }: SavedResultsOptions<
         return saved.data;
       }
     }
+    const askedAt = Date.now();
     const data = await queryFn(context);
     if (startedIn === generation) {
       const kept = select(data);
+      const results = kept === undefined ? undefined : resultsOf(kept);
+      const savedAt = (results === undefined ? undefined : answerDate(results)) ?? askedAt;
       void (
-        kept === undefined ? removeSaved(query.queryHash) : writeSaved(query.queryHash, kind, kept)
+        kept === undefined
+          ? removeSaved(query.queryHash)
+          : writeSaved(query.queryHash, kind, kept, savedAt)
       ).catch(() => undefined);
     }
     return data;

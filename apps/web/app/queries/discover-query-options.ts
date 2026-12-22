@@ -58,6 +58,7 @@ const savedPreview = savedResults<DiscoverSection>({
   kind: 'discover',
   isUsable: (data): data is DiscoverSection => isResultsPage(data),
   select: (section) => (section.results.length > 0 ? section : undefined),
+  resultsOf: (section) => section.results,
 });
 
 export function discoverPreviewQueryOptions(

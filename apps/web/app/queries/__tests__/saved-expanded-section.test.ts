@@ -63,6 +63,22 @@ it('keeps the first page only, and a reload pages on from it', async () => {
   expect(second.queryFn.mock.calls).toEqual([[1]]);
 });
 
+it('keeps the first page’s own date when a later page loads', async () => {
+  let now = 1_780_000_000_000;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const savedAt = now;
+  open((offset) => Promise.resolve(page(offset)));
+  await flush();
+  // Reopened from the device, still fresh, then read further down.
+  now += 30_000;
+  const reload = open((offset) => Promise.resolve(page(offset)));
+  await flush();
+  await reload.observer.fetchNextPage();
+  await flush();
+  expect([...fake.rows.values()]).toMatchObject([{ savedAt }]);
+  vi.restoreAllMocks();
+});
+
 it('drops a stored section that is not one usable page', async () => {
   open((offset) => Promise.resolve(page(offset)));
   await flush();

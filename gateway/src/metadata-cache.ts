@@ -222,16 +222,7 @@ export function createMetadataCache(options: CacheOptions) {
     if (originalControl !== null && originalControl.length > 0) {
       headers['cache-control'] = originalControl;
     }
-    const entry: CacheEntry = {
-      status: hit.status,
-      headers,
-      body,
-      cacheable: true,
-      expiresAt,
-      staleUntil,
-    };
-    memorySet(key, entry);
-    return entry;
+    return { status: hit.status, headers, body, cacheable: true, expiresAt, staleUntil };
   }
 
   async function store(key: string, outcome: BufferedResponse): Promise<void> {
@@ -279,11 +270,13 @@ export function createMetadataCache(options: CacheOptions) {
     const local = memoryGet(key, current);
     if (local !== undefined && local.expiresAt > current) return local;
     const shared = await apiGet(key, current);
-    if (local === undefined || (shared !== undefined && shared.expiresAt > local.expiresAt)) {
-      return shared;
+    // A refresh may have finished during that read, so compare with what is held now.
+    const held = memoryGet(key, now());
+    if (shared === undefined || (held !== undefined && held.expiresAt >= shared.expiresAt)) {
+      return held;
     }
-    memorySet(key, local);
-    return local;
+    memorySet(key, shared);
+    return shared;
   }
 
   async function refresh(

@@ -37,6 +37,16 @@ function headersToRecord(headers: Headers): Record<string, string> {
   return out;
 }
 
+/** `Age` is whole seconds (RFC 9111 §5.1). Anything else hides how old the copy is. */
+function reportAnswerAge(
+  headers: Readonly<Record<string, string>>,
+  report: ((ageMs: number) => void) | undefined,
+): void {
+  const raw = headers['age']?.trim();
+  if (raw === undefined) return;
+  report?.(/^\d+$/.test(raw) ? Number(raw) * 1000 : Number.POSITIVE_INFINITY);
+}
+
 /** Keeps a typed SDK error (from the gate) intact; anything else is normalized. */
 function acquireError(error: unknown, url: string): AppError {
   if (error !== null && typeof error === 'object' && 'code' in error && 'message' in error) {
@@ -165,6 +175,7 @@ export function createProviderRequestClient(
         );
       }
 
+      reportAnswerAge(recordedHeaders, input.onAnswerAge);
       return ok({
         status: response.status,
         headers: recordedHeaders,

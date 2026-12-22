@@ -401,6 +401,19 @@ describe('recipe runtime host', () => {
     host.dispose();
   });
 
+  it('tells the caller how old a cached answer is', async () => {
+    const host = hostFor(() => loopbackWorker(), {
+      fetchFor: () => async () => new Response(SEARCH_BODY, { headers: { age: '90' } }),
+    });
+    const ages: number[] = [];
+    const result = await host
+      .runtimeFor(await installation())
+      .run('search', { query: '' }, { onAnswerAge: (ageMs) => ages.push(ageMs) });
+    expect(result.ok).toBe(true);
+    expect(ages).toEqual([90_000]);
+    host.dispose();
+  });
+
   it('denies an undeclared host before any I/O', async () => {
     const fetchImpl = vi.fn<() => Promise<Response>>(
       async () => new Response(SEARCH_BODY, { status: 200 }),

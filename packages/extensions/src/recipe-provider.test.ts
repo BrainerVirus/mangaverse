@@ -144,11 +144,13 @@ describe('createRecipeProvider', () => {
     const { port, run } = runtime(() => ok(SEARCH_RESULT));
     const provider = providerFor(parsed, port);
     const controller = new AbortController();
+    const onAnswerAge = () => undefined;
 
     await provider.search!(
       {
         manifest: provider.manifest,
         providerId: 'comick-recipe',
+        onAnswerAge,
         settings: { rateLimitOverrideRpm: 5 },
         signal: controller.signal,
         timeoutMs: 2_500,
@@ -162,6 +164,7 @@ describe('createRecipeProvider', () => {
       timeoutMs: 2_500,
       maxGateWaitMs: 900,
       signal: controller.signal,
+      onAnswerAge,
     });
   });
 

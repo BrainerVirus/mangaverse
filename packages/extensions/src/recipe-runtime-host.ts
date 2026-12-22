@@ -752,6 +752,7 @@ export function createRecipeRuntimeHost(options: RecipeRuntimeHostOptions): Reci
         ...(job.context.maxGateWaitMs !== undefined
           ? { maxGateWaitMs: job.context.maxGateWaitMs }
           : {}),
+        ...(job.context.onAnswerAge !== undefined ? { onAnswerAge: job.context.onAnswerAge } : {}),
       })
       .then(
         (result) => {

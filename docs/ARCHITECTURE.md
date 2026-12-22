@@ -498,7 +498,7 @@ Reader-safe motion is restricted to chrome opacity/position, page transition opt
 - Use query key factories or typed query options per package.
 - Local-first data should be loaded from SQLite through repositories.
 - Provider calls should use Query for cancellation, retries, stale times, and caching.
-- Discover rails and provider searches also use a per-query `persister` (`apps/web/app/lib/saved-results.ts`): a bounded IndexedDB copy, separate from the app database, kept for at most 24 hours. It is disposable, so it stays out of backups, sync and migrations.
+- Discover rails and provider searches also use a per-query `persister` (`apps/web/app/lib/saved-results.ts`): a bounded IndexedDB copy, separate from the app database, kept for at most 24 hours after the source gave the titles (a stale gateway answer's `Age` counts). It is disposable, so it stays out of backups, sync and migrations.
 - Optimistic updates must snapshot previous data and rollback when needed.
 - Provider refresh queries should support partial failures.
 - Search aggregation should run providers in parallel and update results incrementally.

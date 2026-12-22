@@ -84,6 +84,7 @@ const savedSearch = savedResults<readonly MangaIdentity[]>({
   kind: 'search',
   isUsable: isMangaIdentityList,
   select: (results) => (results.length > 0 ? results : undefined),
+  resultsOf: (results) => results,
 });
 
 /**

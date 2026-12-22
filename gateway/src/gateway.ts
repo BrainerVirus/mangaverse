@@ -392,7 +392,8 @@ function corsHeaders(policy: CorsPolicy, requestOrigin: string | null): Record<s
   const headers: Record<string, string> = {
     'access-control-allow-methods': 'GET, OPTIONS',
     'access-control-allow-headers': 'authorization, x-health-token',
-    'access-control-expose-headers': 'retry-after',
+    // `Age` lets the web client date a stale copy by when the source gave it.
+    'access-control-expose-headers': 'retry-after, age',
     // Browsers cap this (Chromium at 2 h); it saves a preflight only for a repeated URL.
     'access-control-max-age': '7200',
     vary: 'Origin',
@@ -532,7 +533,8 @@ function bufferedResponse(
   };
   if (buffered.staleAgeMs !== undefined) {
     // The browser must not hold an old copy as if it were fresh.
-    headers['age'] = String(Math.floor(buffered.staleAgeMs / 1000));
+    // Rounded up, so a copy never looks newer than it is.
+    headers['age'] = String(Math.ceil(buffered.staleAgeMs / 1000));
     headers['cache-control'] = 'no-store';
   } else if (buffered.cacheable && cacheTtlMs > 0) {
     const maxAge = Math.max(1, Math.floor(cacheTtlMs / 1000));

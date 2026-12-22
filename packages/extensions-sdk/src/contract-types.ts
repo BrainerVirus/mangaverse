@@ -57,6 +57,8 @@ export interface ProviderRequest {
    * prefetches leave it unset and keep the gate's normal behavior.
    */
   readonly maxGateWaitMs?: number;
+  /** Told how old a successful response says it is; see `ProviderContext.onAnswerAge`. */
+  readonly onAnswerAge?: (ageMs: number) => void;
   /** Hard per-second request cap (MangaDex uses 5). */
   readonly maxRequestsPerSecond?: number;
 }
@@ -87,6 +89,12 @@ export interface ProviderContext {
   readonly timeoutMs?: number;
   /** Fail fast when the rate gate would wait longer than this, exposing its horizon. */
   readonly maxGateWaitMs?: number;
+  /**
+   * Called for each response that carries an `Age`: a cache on the way (the web gateway)
+   * answered with a copy this old. `Infinity` means the header was unreadable, so the age is
+   * unknown. Not called when the source itself answered.
+   */
+  readonly onAnswerAge?: (ageMs: number) => void;
 }
 
 export interface ProviderSearchInput {

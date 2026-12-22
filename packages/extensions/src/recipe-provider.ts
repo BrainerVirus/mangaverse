@@ -74,6 +74,7 @@ function runtimeContext(ctx: ProviderContext, continuation?: string): RecipeRunt
     ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
     ...(ctx.timeoutMs !== undefined ? { timeoutMs: ctx.timeoutMs } : {}),
     ...(ctx.maxGateWaitMs !== undefined ? { maxGateWaitMs: ctx.maxGateWaitMs } : {}),
+    ...(ctx.onAnswerAge !== undefined ? { onAnswerAge: ctx.onAnswerAge } : {}),
     ...(ctx.contentSelection !== undefined ? { contentSelection: ctx.contentSelection } : {}),
     ...(ctx.settings?.rateLimitOverrideRpm !== undefined
       ? { requestsPerMinute: ctx.settings.rateLimitOverrideRpm }

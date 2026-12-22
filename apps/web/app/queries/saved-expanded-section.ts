@@ -35,4 +35,5 @@ export const savedExpandedSection = savedResults<SectionPages>({
     (pages[0]?.results.length ?? 0) > 0
       ? { pages: pages.slice(0, 1), pageParams: pageParams.slice(0, 1) }
       : undefined,
+  resultsOf: ({ pages }) => pages[0]?.results,
 }) as unknown as QueryPersister<ProviderSectionPage, SectionKey, number>;

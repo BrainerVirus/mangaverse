@@ -341,8 +341,9 @@ until its total age reaches `METADATA_STALE_MAX_AGE_MS` (default 24 h, 0 disable
 - When the source itself answers with something that is not cacheable (404, 403,
   `private`, `no-store`), the old copy is dropped. Upstream `no-cache`,
   `must-revalidate` and `proxy-revalidate` opt a response out of stale use.
-- A stale answer carries `Age` and `Cache-Control: no-store`, so a browser never
-  stores it as fresh, and logs `stale_served` (`provider`, `operation`, `host`,
+- A stale answer carries `Age` (exposed through CORS) and `Cache-Control: no-store`, so
+  a browser never stores it as fresh. The web client dates its own saved copy by that
+  age, so the two 24 h limits do not add up. It also logs `stale_served` (`provider`, `operation`, `host`,
   `endpoint`, `ageMs`). `/health` reports `cache.staleServed`.
 - Covers have no stale window: their fresh lifetime is already 24 h. MangaDex's
   "read this at MangaDex" picture arrives as `private, no-store` and is never stored.

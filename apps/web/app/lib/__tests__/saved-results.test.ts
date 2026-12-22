@@ -15,6 +15,7 @@ import {
   startSavedResults,
   type SavedResultsKind,
 } from '../saved-results.js';
+import { setAnswerDate } from '../answer-date.js';
 import { notifySyncSessionChanged } from '../sync-session-signal.js';
 import {
   installFakeIndexedDb,
@@ -30,6 +31,7 @@ const persisterOf = (kind: SavedResultsKind) =>
     kind,
     isUsable: isTitles,
     select: (titles) => (titles.length > 0 ? titles : undefined),
+    resultsOf: (titles) => titles,
   });
 
 const STALE_MS = 5 * 60_000;
@@ -144,6 +146,33 @@ describe('saved results on a reload', () => {
     await flush();
     expect(queryFn).toHaveBeenCalledTimes(1);
     expect(client.getQueryData(KEY)).toEqual(['Berserk']);
+  });
+});
+
+describe('an answer the gateway kept', () => {
+  const dated = (titles: Titles, ageMs: number) => () => {
+    setAnswerDate(titles, now - ageMs);
+    return Promise.resolve(titles);
+  };
+
+  it('Given it is as old as the limit, or of unknown age, Then it is shown but not kept', async () => {
+    for (const ageMs of [SAVED_RESULTS_MAX_AGE_MS, Number.POSITIVE_INFINITY]) {
+      const page = open(dated(['One Piece'], ageMs));
+      await flush();
+      expect(page.result().data).toEqual(['One Piece']);
+      expect(fake.rows.size).toBe(0);
+    }
+  });
+
+  it('Given a newer copy on the device, Then an older or undatable answer does not replace it', async () => {
+    await save(['Berserk']);
+    const savedAt = now;
+    now += STALE_MS + 1;
+    for (const ageMs of [2 * STALE_MS, Number.POSITIVE_INFINITY]) {
+      open(dated(['One Piece'], ageMs));
+      await flush();
+      expect(fake.rows.get(hash(KEY))).toMatchObject({ savedAt, payload: '["Berserk"]' });
+    }
   });
 });
 
