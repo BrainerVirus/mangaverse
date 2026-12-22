@@ -93,9 +93,9 @@ export function useSignInFlow(db: LocalDataHandle | null, dbReady: boolean) {
     isRequesting: requestMutation.isPending,
     isSubmitting: startMutation.isPending,
     isCompleting: completeMutation.isPending,
-    requestCode: (email: string) => requestMutation.mutate(email),
+    requestCode: (email: string) => requestMutation.mutateAsync(email),
     submitCode: (input: { readonly email: string; readonly code: string }) =>
-      startMutation.mutate({ email: input.email, code: input.code }),
+      startMutation.mutateAsync({ email: input.email, code: input.code }),
     editEmail: () => {
       requestMutation.reset();
       startMutation.reset();

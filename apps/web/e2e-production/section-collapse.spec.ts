@@ -53,3 +53,33 @@ test('Given settings sections that are open from the start, When the page loads,
   await page.waitForTimeout(400);
   expect(Math.round((await first.boundingBox())!.height)).toBe(before);
 });
+
+test('Given a section that is still opening, When a control in it is scrolled to, Then the body does not slide inside its clip', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.goto('/settings/reader');
+  const toggle = page.getByRole('button', { name: 'Advanced', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 40_000 });
+  // Pressed and sampled in the page, so a slow driver cannot miss the 300 ms opening. On its
+  // first frames the body is taller than its clip: a clip that can scroll would take the scroll
+  // itself, then drift back as it grows and move the control out from under a press.
+  const offsets = await toggle.evaluate(async (button: HTMLElement) => {
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const find = () => document.querySelector('[role="switch"][aria-label="Reader diagnostics"]');
+    button.click();
+    for (let tries = 0; find() === null && tries < 60; tries += 1) await frame();
+    const control = find()!;
+    const clip = control.closest('.collapsible-grid')!.firstElementChild!;
+    const opening = clip.clientHeight < clip.scrollHeight - 1;
+    const scrolled: number[] = [];
+    while (scrolled.length < 10) {
+      control.scrollIntoView({ block: 'center' });
+      scrolled.push(clip.scrollTop);
+      await frame();
+    }
+    return { scrolled, opening };
+  });
+  expect(offsets.opening, 'sampled while the section was opening').toBe(true);
+  expect(Math.max(...offsets.scrolled)).toBe(0);
+});

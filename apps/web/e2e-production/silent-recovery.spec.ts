@@ -169,14 +169,30 @@ const headingTops = (page: Page) =>
     .locator('h2[id^="discover-section-"]')
     .evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top + window.scrollY));
 
-/** The placeholder's place on the page, read once the page's own entry reveal has landed. */
+/** Whether a reveal (GSAP writes it as an inline transform) still offsets the sections. */
+const isRevealing = (page: Page) =>
+  page.locator('h2[id^="discover-section-"]').evaluateAll((items) =>
+    items.some((item) => {
+      for (let el = item.parentElement; el !== null; el = el.parentElement) {
+        const { transform } = el.style;
+        if (transform !== '' && transform !== 'none') return true;
+      }
+      return false;
+    }),
+  );
+
+/**
+ * The placeholder's place on the page, read once the page's own entry reveal has landed. Two
+ * equal samples alone do not prove it: on a busy machine the reveal can sit on its first frame
+ * (4px low) for longer than the gap between them.
+ */
 async function restingTops(page: Page): Promise<readonly number[]> {
   let last = await headingTops(page);
   await expect
     .poll(async () => {
       await page.waitForTimeout(100);
       const next = await headingTops(page);
-      const still = next.every((top, index) => top === last[index]);
+      const still = !(await isRevealing(page)) && next.every((top, index) => top === last[index]);
       last = next;
       return still;
     })

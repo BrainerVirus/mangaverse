@@ -78,7 +78,10 @@ export function SettingsSection({
       {collapsed ? (
         hasOpened ? (
           <div id={bodyId} className="collapsible-grid" data-open={isOpen}>
-            <div className="min-h-0 overflow-hidden" inert={!isOpen}>
+            {/* Clip, not hidden: `hidden` is still a scroll container, so focusing or scrolling to a
+                control while the row opens would scroll the body inside it and slide the control
+                out from under the pointer. */}
+            <div className="min-h-0 overflow-clip" inert={!isOpen}>
               <CardContent className="pt-0">{children}</CardContent>
             </div>
           </div>

@@ -269,15 +269,13 @@ test('Given a card on Discover, When it is tapped, Then its cover morphs into th
   // It really travelled: intermediate frames sit away from the final box, between the
   // source card box and the hero box.
   expect(morphFrames.length).toBeGreaterThanOrEqual(4);
-  expect(
-    morphFrames.some(
-      (frame) =>
-        Math.abs((frame.w ?? 0) - finalRect!.w) > 4 || Math.abs((frame.x ?? 0) - finalRect!.x) > 4,
-    ),
-  ).toBe(true);
-  expect(Math.abs((morphFrames[0]?.x ?? 0) - finalRect!.x)).toBeGreaterThan(
-    Math.abs((morphFrames[morphFrames.length - 1]?.x ?? 0) - finalRect!.x),
-  );
+  // Distance on both axes: this card sits right below the hero slot at nearly its width, so the
+  // travel is vertical and x/w alone stay within a few px of the final box.
+  const travel = (frame: MorphFrame | undefined) =>
+    Math.hypot((frame?.x ?? 0) - finalRect!.x, (frame?.y ?? 0) - finalRect!.y);
+  const firstTravel = travel(morphFrames[0]);
+  expect(firstTravel).toBeGreaterThan(8);
+  expect(firstTravel).toBeGreaterThan(travel(morphFrames.at(-1)));
 
   const deltas = morphFrames
     .slice(1)

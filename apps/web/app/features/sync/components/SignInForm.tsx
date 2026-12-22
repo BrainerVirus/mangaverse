@@ -34,8 +34,10 @@ export interface SignInFormProps {
   /** True once a code request has resolved neutrally; shows the code step. */
   readonly codeSent: boolean;
   readonly error: string | null;
-  onRequestCode: (email: string) => void;
-  onSubmit: (input: { readonly email: string; readonly code: string }) => void;
+  /** A returned promise settles with the request; the form's double-tap guard follows it. */
+  onRequestCode: (email: string) => void | Promise<unknown>;
+  /** A returned promise settles with the submit, like {@link onRequestCode}. */
+  onSubmit: (input: { readonly email: string; readonly code: string }) => void | Promise<unknown>;
   /** Returns to the email step (a different address, or after a neutral request). */
   onEditEmail: () => void;
   /**
@@ -61,7 +63,8 @@ type FormEventAction =
  * Single-flight guard for code requests/submits: `busy` flips only after the parent
  * re-renders, so a fast double tap could otherwise fire two OTP requests (each counts
  * toward the server's hourly send cap). Blocks while busy or in flight; resets when
- * busy falls, via render-adjust state.
+ * busy falls, via render-adjust state, or when the action's own promise settles: a request
+ * that answers before React renders `busy` never shows a fall, and must not block forever.
  */
 function useSingleFlight(busy: boolean) {
   const [inFlight, setInFlight] = useStateReducer(
@@ -75,10 +78,12 @@ function useSingleFlight(busy: boolean) {
   }
   return {
     blocked: busy || inFlight,
-    run: (action: () => void) => {
+    run: (action: () => void | Promise<unknown>) => {
       if (busy || inFlight) return;
       setInFlight(true);
-      action();
+      const release = () => setInFlight(false);
+      const settled = action();
+      if (settled !== undefined) settled.then(release, release);
     },
   };
 }
@@ -740,16 +745,12 @@ function LocalizedSignInForm({
       return;
     }
     setEmailInvalidShown(false);
-    run(() => {
-      onRequestCode(email);
-    });
+    run(() => onRequestCode(email));
   };
   const trySubmitCode = (code: string) => {
     const trimmed = code.trim();
     if (trimmed.length !== CODE_LENGTH) return;
-    run(() => {
-      onSubmit({ email, code: trimmed });
-    });
+    run(() => onSubmit({ email, code: trimmed }));
   };
   const editEmail = () => {
     dispatch({ type: 'code', value: '' });

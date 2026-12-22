@@ -295,6 +295,8 @@ test('Given a failing provider and an alternate source, When the failure is view
   await expect(updatesRegion(page).getByRole('status')).toContainText('1 failed', {
     timeout: 30_000,
   });
+  // The count shows while the run is still finishing; leave only once the report is durable.
+  await waitForPingQuiet(page);
 
   await installAlternateProvider(page);
 
