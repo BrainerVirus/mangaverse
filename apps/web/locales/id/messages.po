@@ -954,16 +954,19 @@ msgstr "Filter bab"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "Semua bahasa"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {# bab} other {# bab}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "Hanya untuk judul ini. Pengaturan umum Anda tidak berubah."
 
@@ -974,11 +977,13 @@ msgstr "Sumber ini tidak punya bab dalam bahasa ini. Pilih bahasa lain di atas."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
 msgstr "Muat dari sumber"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "Anda sedang offline, jadi hanya bahasa tersimpan yang ditampilkan."
 
@@ -988,17 +993,20 @@ msgid "chapters.language.saved"
 msgstr "Di perangkat ini"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.language.saveError"
 msgstr "Bahasa bab tidak dapat disimpan."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "Sama seperti pengaturan saya"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.title"
 msgstr "Bahasa bab"
 
@@ -1018,6 +1026,7 @@ msgid "chapters.loadError"
 msgstr "Tidak dapat memuat bab"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.loadFailedMessage"
 msgstr "Tidak dapat memuat bab."
@@ -1119,6 +1128,7 @@ msgstr "Urutkan bab"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "Bab"
 
@@ -1205,6 +1215,7 @@ msgstr "Coba VPN."
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "Tutup"
@@ -10063,11 +10074,6 @@ msgstr "Tandai bab belum dibaca"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.actions.pageGroup"
-msgstr "Halaman"
-
-#. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
 msgid "reader.actions.progressGroup"
 msgstr "Progres"
 
@@ -10082,9 +10088,15 @@ msgid "reader.chapterNumber"
 msgstr "Bab {number}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "reader.chapters.noneInLanguage"
+msgstr "Belum ada bab tersimpan dalam bahasa ini."
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chapters"
-msgstr "Bab"
+msgid "reader.chrome.chaptersAndLanguage"
+msgstr "Bab dan bahasa"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10115,6 +10127,16 @@ msgstr "Tunggal"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.moreControls"
 msgstr "Kontrol pembaca lainnya"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pageNumber"
+msgstr "Halaman {page}"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pages"
+msgstr "Halaman"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10519,6 +10541,26 @@ msgstr "Tidak dapat memperbarui status baca. Coba lagi."
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.menu"
+msgstr "Kontrol"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.next"
+msgstr "Berikutnya"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.previous"
+msgstr "Sebelumnya"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.strip"
+msgstr "Geser untuk membaca · ketuk bagian tengah"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "Kembali ke bab"
 
@@ -10576,6 +10618,11 @@ msgstr "Siap untuk bab berikutnya?"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.title"
 msgstr "Bab selesai"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.view.showTapZones"
+msgstr "Tampilkan zona ketuk"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts

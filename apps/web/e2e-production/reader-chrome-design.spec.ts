@@ -102,7 +102,7 @@ test('Given the reader chrome, Then it is one 24px stage plate per bar with flat
   );
 });
 
-test('Given a phone, Then the chrome is two bottom rows, each on its own inset stage plate', async ({
+test('Given a phone, Then the chrome is one thumb deck on an inset stage plate', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -114,52 +114,33 @@ test('Given a phone, Then the chrome is two bottom rows, each on its own inset s
   await page.screenshot({ path: testInfo.outputPath('reader-chrome-390.png') });
 
   const toolbar = page.getByRole('toolbar', { name: 'Reader controls' });
-  const plates = [
-    page.getByTestId('reader-chrome-plate-phone-rail'),
-    page.getByTestId('reader-chrome-plate-phone-actions'),
-  ];
-  for (const plate of plates) {
-    const surface = plate.locator('[data-glass-tier="stage"]');
-    await expect(plate).toBeVisible();
-    await expect(surface).toHaveCSS('border-radius', '24px');
-    const box = await plate.boundingBox();
-    expect(box!.x).toBeGreaterThanOrEqual(16);
-    expect(box!.x + box!.width).toBeLessThanOrEqual(390 - 16);
-    // Bottom-anchored (§7.6): both plates sit in the last 140px of the viewport.
-    expect(box!.y + box!.height).toBeGreaterThan(844 - 140);
-  }
-  // The rail plate sits above the actions plate, and the two together are the
-  // 112px band plus the wrapper's bottom breathing room and the safe inset.
-  const railBox = await plates[0]!.boundingBox();
-  const actionsBox = await plates[1]!.boundingBox();
-  expect(railBox!.y).toBeLessThan(actionsBox!.y);
-  const bandHeight = actionsBox!.y + actionsBox!.height - railBox!.y;
-  expect(bandHeight).toBeGreaterThanOrEqual(112);
-  expect(bandHeight).toBeLessThanOrEqual(140);
+  const deck = page.getByTestId('reader-chrome-plate-phone-deck');
+  const surface = deck.locator('[data-glass-tier="stage"]');
+  await expect(surface).toHaveCount(1);
+  await expect(surface).toHaveCSS('border-radius', '24px');
+  const box = (await deck.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(16);
+  // Symmetric insets, and bottom-anchored: everything within reach of a thumb (§7.6).
+  expect(Math.abs(box.x - (390 - box.x - box.width))).toBeLessThanOrEqual(1);
+  expect(box.y).toBeGreaterThan(844 - 220);
+  expect(844 - (box.y + box.height)).toBeLessThanOrEqual(16);
 
-  // Row 1: the full-width rail with its page counter. Row 2: the five controls.
-  await expect(toolbar.getByRole('slider', { name: 'Page slider' })).toBeVisible();
-  await expect(page.getByTestId('reader-phone-page-count')).toBeVisible();
   for (const name of [
-    'Previous chapter',
     'Settings',
-    'Chapters',
-    'More reader controls',
+    'Chapters and language',
+    'Close reader',
+    'Previous chapter',
     'Next chapter',
   ]) {
+    await expect(toolbar.getByRole('button', { name, exact: true })).toHaveCount(1);
     await expect(toolbar.getByRole('button', { name, exact: true })).toBeVisible();
   }
-  // Mouse-only controls stay desktop-only.
-  await expect(toolbar.getByRole('button', { name: 'Previous page' })).toBeHidden();
-  await expect(toolbar.getByRole('button', { name: 'Next page' })).toBeHidden();
-  // The `md` plate is not rendered at this width; the round exit floats top-left instead.
-  await expect(page.getByTestId('reader-chrome-stage')).toHaveCount(0);
-  await expect(page.getByTestId('reader-exit')).toBeVisible();
-  // Symmetric insets: both plates keep the same gap to each screen edge.
-  for (const plate of plates) {
-    const box = (await plate.boundingBox())!;
-    expect(Math.abs(box.x - (390 - box.x - box.width))).toBeLessThanOrEqual(1);
-  }
+  await expect(toolbar.getByRole('group', { name: 'Pages' })).toBeVisible();
+  await expect(page.getByTestId('reader-phone-page-count')).toBeVisible();
+  // The `md` bars and their mouse controls are not rendered, and the deck's exit is the only one.
+  await expect(toolbar.getByRole('button', { name: 'Next page' })).toHaveCount(0);
+  await expect(toolbar.getByRole('button', { name: 'More reader controls' })).toHaveCount(0);
+  await expect(page.getByTestId('reader-exit')).toHaveCount(0);
 });
 
 test('Given reduced motion and solid transparency, Then the chrome still shows without coral', async ({
@@ -191,7 +172,7 @@ test('Given reduced motion and solid transparency, Then the chrome still shows w
   );
 });
 
-test('Given keyboard focus on the chrome, Then each control rings in stage ink and the phone rail stays inside its plate', async ({
+test('Given keyboard focus on the chrome, Then each control rings in stage ink and a phone page frame stays inside the deck', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -227,14 +208,12 @@ test('Given keyboard focus on the chrome, Then each control rings in stage ink a
   await expect(mode).toHaveCSS('font-size', '14px');
 
   await page.setViewportSize({ width: 390, height: 844 });
-  const plate = await page.getByTestId('reader-chrome-plate-phone-rail').boundingBox();
-  const rail = await toolbar.getByRole('slider', { name: 'Page slider' }).boundingBox();
-  if (plate === null || rail === null) throw new Error('phone chrome has no box');
-  // The rail spans the plate's width (the counter follows it), never running into
-  // the plate's rounded end.
-  expect(rail.x).toBeGreaterThanOrEqual(plate.x);
-  expect(rail.x + rail.width).toBeLessThanOrEqual(plate.x + plate.width);
-  expect(rail.width).toBeGreaterThan(plate.width * 0.5);
+  const plate = await page.getByTestId('reader-chrome-plate-phone-deck').boundingBox();
+  const frame = await toolbar.getByRole('button', { name: 'Page 1', exact: true }).boundingBox();
+  if (plate === null || frame === null) throw new Error('phone chrome has no box');
+  expect(frame.x).toBeGreaterThan(plate.x);
+  expect(frame.width).toBeGreaterThanOrEqual(44);
+  expect(frame.y + frame.height).toBeLessThan(plate.y + plate.height);
 });
 
 test('Given the reader, When ? is pressed, Then the shortcuts help opens on the stage tone and Escape closes it', async ({
@@ -344,10 +323,10 @@ for (const scheme of ['light', 'dark'] as const) {
 
     const stage = page.getByTestId('reader-surface');
     await expect(stage).toHaveCSS('background-color', 'rgb(0, 0, 0)');
-    for (const testId of ['reader-chrome-plate-phone-rail', 'reader-chrome-plate-phone-actions']) {
-      const surface = page.getByTestId(testId).locator('[data-glass-tier="stage"]');
-      await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
-    }
+    const surface = page
+      .getByTestId('reader-chrome-plate-phone-deck')
+      .locator('[data-glass-tier="stage"]');
+    await expect(surface).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.78)');
   });
 }
 

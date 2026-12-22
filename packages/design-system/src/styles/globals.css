@@ -150,6 +150,8 @@
   --color-stage-selected-foreground: var(--stage-selected-foreground);
   --color-stage-ink: var(--stage-ink);
   --color-stage-tile: var(--stage-tile);
+  --color-stage-zone-previous: var(--stage-zone-previous);
+  --color-stage-zone-next: var(--stage-zone-next);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
@@ -642,6 +644,9 @@
   --stage-muted-foreground: rgb(255 255 255 / 0.7);
   --stage-selected: #ffffff;
   --stage-selected-foreground: #000000;
+  /* §7.6 — the tap hint's edge glows: previous and next, always beside their word. */
+  --stage-zone-previous: rgb(80 140 255 / 0.75);
+  --stage-zone-next: rgb(40 175 110 / 0.75);
   /* Ink drawn on the reading stage itself (the page-placeholder sketch). The stage colour is the
      reader's own setting, so the stage marks itself light or dark and the ink follows. */
   --stage-ink: var(--stage-foreground);

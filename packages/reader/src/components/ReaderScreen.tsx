@@ -13,13 +13,19 @@ import { TriangleAlert } from 'lucide-react';
 import { ReaderBackPill } from '../ui/reader-back-pill.js';
 import { READER_STAGE_FILLED_BUTTON_CLASS } from '../ui/stage-button.js';
 import { useReducedMotion } from '@app/design-system/motion';
-import { defaultKeyboardShortcuts, type ChapterId, type ReaderSettings } from '@app/shared';
-import { useCoverCacheContext } from '@app/cache';
+import {
+  DISPLAY_DOWNSCALE_MIN_EDGE_PX,
+  defaultKeyboardShortcuts,
+  type ChapterId,
+  type ReaderSettings,
+} from '@app/shared';
+import { useCoverCacheContext, usePageObjectUrl } from '@app/cache';
 import { CachedPageImage } from '../ui/CachedPageImage.js';
 import {
   DEFAULT_CACHED_PAGE_IMAGE_LABELS,
   type CachedPageImageLabels,
 } from '../ui/page-image-labels.js';
+import { tapZoneHintKey } from '../core/tap-zones.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
 import {
   isPhoneViewportWidth,
@@ -43,7 +49,12 @@ import {
 import type { ReaderSettingsChangeHandler } from './reader-settings-sheet.js';
 import { ReaderStage } from './ReaderStage.js';
 import type { ReaderScrollViewHandle } from './ReaderScrollView.js';
-import { useChapterPrefetch, useOfflinePagesNote } from './use-chapter-cache.js';
+import { TapZoneHint } from './TapZoneHint.js';
+import {
+  useCachedPageIndexes,
+  useChapterPrefetch,
+  useOfflinePagesNote,
+} from './use-chapter-cache.js';
 import { useDecodeAhead } from './use-decode-ahead.js';
 import { useReaderDiagnostics } from './use-reader-diagnostics.js';
 import { useReaderFullscreen } from './use-reader-fullscreen.js';
@@ -60,6 +71,7 @@ import { useReaderSession } from './use-reader-session.js';
 import { useReaderStatus, type ReaderStatusShowOptions } from './use-reader-status.js';
 import { useReaderViewport } from './use-reader-viewport.js';
 import { useReaderZoom } from './use-reader-zoom.js';
+import { useTapZoneHint, type TapZoneHintMemory } from './use-tap-zone-hint.js';
 import { useScreenWakeLock } from './use-screen-wake-lock.js';
 import type {
   ReaderNavigationAction,
@@ -378,8 +390,24 @@ export interface ReaderScreenProps {
   onPageMeasured?: ((measurement: ReaderPageMeasurement) => void) | undefined;
   /** Called once near the end of a chapter (~75%) so the host can warm N+1. */
   onWarmNextChapter?: ((nextChapterId: ChapterId) => void) | undefined;
+  /**
+   * The host's chapter list and language picker. The reader owns when it is open and hands focus
+   * back; without one, the chrome shows no chapters button.
+   */
+  renderChapterPicker?: ((picker: ReaderChapterPickerSlot) => ReactNode) | undefined;
+  /** Remembers which tap layouts were explained; without one the hint only shows on request. */
+  tapHintMemory?: TapZoneHintMemory | undefined;
   /** Caller-supplied copy; each key falls back to the English default. */
   labels?: Partial<ReaderScreenLabels> | undefined;
+}
+
+export interface ReaderChapterPickerSlot {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  /** Phones get a bottom sheet, wider stages a side sheet. */
+  readonly phoneLayout: boolean;
+  /** Puts focus back on the button that opened it. */
+  readonly restoreFocus: () => void;
 }
 
 export function ReaderScreen(props: ReaderScreenProps) {
@@ -515,6 +543,8 @@ function ReaderReadyView({
   onMarkPreviousRead,
   onPageMeasured,
   onWarmNextChapter,
+  renderChapterPicker,
+  tapHintMemory,
   labels: copy,
 }: ReaderReadyProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -523,15 +553,11 @@ function ReaderReadyView({
     (_current, next) => next,
     false,
   );
-  const { status, show: showStatus, clear: clearStatus } = useReaderStatus();
-  // Status belongs to the chapter that raised it: a new chapter starts clean.
-  const chapterIdRef = useRef(data.chapter.id);
-  useLayoutEffect(() => {
-    if (chapterIdRef.current === data.chapter.id) return;
-    chapterIdRef.current = data.chapter.id;
-    clearStatus();
-  }, [data.chapter.id, clearStatus]);
-  const modalOpen = settingsOpen || chapterEndOpen || chapterActionsOpen || shortcutsOpen;
+  const phoneLayout = isPhoneViewportWidth(viewport.width);
+  const chapterPicker = useChapterPicker(renderChapterPicker, phoneLayout);
+  const { status, showStatus } = useChapterStatus(data.chapter.id);
+  const modalOpen =
+    settingsOpen || chapterEndOpen || chapterActionsOpen || shortcutsOpen || chapterPicker.open;
   // From the settings sheet the help opens after the sheet closes: the sheet
   // popup lives in the top layer, so a stacked dialog would paint under it.
   const handleOpenShortcuts = useCallback(() => {
@@ -620,8 +646,36 @@ function ReaderReadyView({
   });
 
   const settings = data.settings;
+  const chromeShown = resolveChromeVisible(settings, chromeVisible);
+  const tapHint = useReaderTapHint({
+    sessionInput,
+    memory: tapHintMemory,
+    reducedMotion,
+    insets: chromeInsets,
+    chromeVisibility: settings.chromeVisibility,
+    blocked: modalOpen,
+    aboveDeck: phoneLayout && chromeShown,
+    labels: copy,
+  });
+  const handleShowTapZones = () => {
+    setSettingsOpen(false);
+    if (chromeShown && canToggleChrome(settings.chromeVisibility)) onToggleChrome();
+    tapHint.show();
+  };
+  const renderPageThumbnail = usePageThumbnails(
+    data,
+    readerState.activePageIndex,
+    phoneLayout && chromeShown,
+  );
   const effectiveShortcuts = resolveEffectiveShortcuts(settings, readerState.settings);
   const isScrollMode = readerState.mode === 'scroll';
+  const handlePageChange = useCallback(
+    (page: number) => {
+      if (isScrollMode) scrollHandleRef.current?.scrollToPage(page - 1);
+      else navigate({ type: 'goToPage', pageIndex: page - 1 });
+    },
+    [isScrollMode, navigate],
+  );
   const chromeMode = resolveChromeMode(readerState);
   const { handleChangeSettings, handleResetTitleSettings, handleModeChange } =
     useReaderSettingsChange({
@@ -635,41 +689,13 @@ function ReaderReadyView({
       layoutStartsPaged: copy.layoutStartsPaged,
       resetTitleSettingsStatus: copy.resetTitleSettingsStatus,
     });
-  const handleMarkRead = useCallback(
-    (completed: boolean) =>
-      runReaderAction(
-        onMarkRead === undefined ? undefined : () => onMarkRead(completed),
-        completed ? copy.markedRead : copy.markedUnread,
-        copy.updateReadStateFailed,
-        showStatus,
-        progress.cancelPendingCheckpoint,
-      ),
-    [
-      copy.markedRead,
-      copy.markedUnread,
-      copy.updateReadStateFailed,
-      onMarkRead,
-      progress.cancelPendingCheckpoint,
-      showStatus,
-    ],
-  );
-  const handleMarkPreviousRead = useCallback(
-    () =>
-      runReaderAction(
-        onMarkPreviousRead,
-        copy.previousMarkedRead,
-        copy.updateReadStateFailed,
-        showStatus,
-        progress.cancelPendingCheckpoint,
-      ),
-    [
-      copy.previousMarkedRead,
-      copy.updateReadStateFailed,
-      onMarkPreviousRead,
-      progress.cancelPendingCheckpoint,
-      showStatus,
-    ],
-  );
+  const { handleMarkRead, handleMarkPreviousRead } = useReadStateActions({
+    onMarkRead,
+    onMarkPreviousRead,
+    showStatus,
+    cancelPendingCheckpoint: progress.cancelPendingCheckpoint,
+    copy,
+  });
 
   const { visiblePages, fitInput } = resolveVisibleFit(data, readerState, viewport, chromeInsets);
 
@@ -698,7 +724,11 @@ function ReaderReadyView({
         onClose={onClose}
         onToggleChrome={onToggleChrome}
         onScrollChapterEnd={modalOpen ? undefined : onChapterEnd}
-        onPointerUp={handlePointerUp}
+        onPointerUp={(event) => {
+          tapHint.onTap();
+          handlePointerUp(event);
+        }}
+        tapHint={tapHint.element}
         onZoomPointerDown={handleZoomPointerDown}
         onZoomPointerMove={handleZoomPointerMove}
         onZoomPointerUp={handleZoomPointerUp}
@@ -718,8 +748,8 @@ function ReaderReadyView({
         offline={isOffline && offlineNote === null}
         currentPage={readerState.activePageIndex + 1}
         totalPages={data.chapter.pageCount}
-        visible={resolveChromeVisible(settings, chromeVisible)}
-        phoneLayout={isPhoneViewportWidth(viewport.width)}
+        visible={chromeShown}
+        phoneLayout={phoneLayout}
         mode={chromeMode}
         settingsOpen={settingsOpen}
         shortcutsOpen={shortcutsOpen}
@@ -732,11 +762,12 @@ function ReaderReadyView({
         diagnostics={diagnosticsEnabled ? diagnostics.snapshot : undefined}
         settingsButtonRef={settingsButtonRef}
         onClose={onClose}
-        onPageChange={(page) =>
-          isScrollMode
-            ? scrollHandleRef.current?.scrollToPage(page - 1)
-            : navigate({ type: 'goToPage', pageIndex: page - 1 })
-        }
+        onPageChange={handlePageChange}
+        renderPageThumbnail={renderPageThumbnail}
+        chapterLanguage={data.chapterLanguage}
+        onOpenChapters={chapterPicker.onOpen}
+        chaptersButtonRef={chapterPicker.buttonRef}
+        onShowTapZones={handleShowTapZones}
         renderPagePreview={(page) => (
           <PagePreview data={data} page={page} cacheReady={cacheContext !== null} labels={copy} />
         )}
@@ -762,7 +793,152 @@ function ReaderReadyView({
         onMarkPreviousRead={onMarkPreviousRead === undefined ? undefined : handleMarkPreviousRead}
         labels={copy}
       />
+      {chapterPicker.element}
     </>
+  );
+}
+
+/** Marks chapters read or unread and says how it went. */
+function useReadStateActions({
+  onMarkRead,
+  onMarkPreviousRead,
+  showStatus,
+  cancelPendingCheckpoint,
+  copy,
+}: Pick<ReaderScreenProps, 'onMarkRead' | 'onMarkPreviousRead'> & {
+  readonly showStatus: (message: string, options?: ReaderStatusShowOptions) => void;
+  readonly cancelPendingCheckpoint: ReturnType<typeof useReaderProgress>['cancelPendingCheckpoint'];
+  readonly copy: ReaderScreenLabels;
+}) {
+  const handleMarkRead = useCallback(
+    (completed: boolean) =>
+      runReaderAction(
+        onMarkRead === undefined ? undefined : () => onMarkRead(completed),
+        completed ? copy.markedRead : copy.markedUnread,
+        copy.updateReadStateFailed,
+        showStatus,
+        cancelPendingCheckpoint,
+      ),
+    [
+      copy.markedRead,
+      copy.markedUnread,
+      copy.updateReadStateFailed,
+      onMarkRead,
+      cancelPendingCheckpoint,
+      showStatus,
+    ],
+  );
+  const handleMarkPreviousRead = useCallback(
+    () =>
+      runReaderAction(
+        onMarkPreviousRead,
+        copy.previousMarkedRead,
+        copy.updateReadStateFailed,
+        showStatus,
+        cancelPendingCheckpoint,
+      ),
+    [
+      copy.previousMarkedRead,
+      copy.updateReadStateFailed,
+      onMarkPreviousRead,
+      cancelPendingCheckpoint,
+      showStatus,
+    ],
+  );
+
+  return { handleMarkRead, handleMarkPreviousRead };
+}
+
+/** Reader feedback, cleared when another chapter opens. */
+function useChapterStatus(chapterId: ReaderPageData['chapter']['id']) {
+  const { status, show: showStatus, clear: clearStatus } = useReaderStatus();
+  // Status belongs to the chapter that raised it: a new chapter starts clean.
+  const chapterIdRef = useRef(chapterId);
+  useLayoutEffect(() => {
+    if (chapterIdRef.current === chapterId) return;
+    chapterIdRef.current = chapterId;
+    clearStatus();
+  }, [chapterId, clearStatus]);
+  return { status, showStatus };
+}
+
+/** The host's chapter picker: when it is open, and the button focus goes back to. */
+function useChapterPicker(render: ReaderScreenProps['renderChapterPicker'], phoneLayout: boolean) {
+  const [open, setOpen] = useStateReducer<boolean, boolean>((_current, next) => next, false);
+  const [button, buttonRef] = useStateReducer<HTMLButtonElement | null, HTMLButtonElement | null>(
+    (_current, next) => next,
+    null,
+  );
+  return {
+    open,
+    onOpen: render === undefined ? undefined : () => setOpen(true),
+    buttonRef,
+    element: render?.({
+      open,
+      onOpenChange: setOpen,
+      phoneLayout,
+      restoreFocus: () => button?.focus(),
+    }),
+  };
+}
+
+/** Pinned chrome (`always`, `hidden`) ignores a centre tap. */
+function canToggleChrome(visibility: ReaderSettings['chromeVisibility']): boolean {
+  return visibility !== 'always' && visibility !== 'hidden';
+}
+
+/** The tap hint over the stage, held back while a dialog is open. */
+function useReaderTapHint({
+  sessionInput,
+  memory,
+  reducedMotion,
+  insets,
+  chromeVisibility,
+  blocked,
+  aboveDeck,
+  labels,
+}: {
+  readonly sessionInput: ReaderSessionInput | null;
+  readonly memory: TapZoneHintMemory | undefined;
+  readonly reducedMotion: boolean;
+  readonly insets: ReaderOverlayInsets;
+  readonly chromeVisibility: ReaderSettings['chromeVisibility'];
+  readonly blocked: boolean;
+  readonly aboveDeck: boolean;
+  readonly labels: ReaderScreenLabels;
+}) {
+  const hint = useTapZoneHint({ sessionInput, memory, reducedMotion });
+  return {
+    show: hint.show,
+    /** Ends the hint; the caller still handles the tap, so the first one already turns a page. */
+    onTap: () => {
+      if (hint.phase === 'shown') hint.dismiss();
+    },
+    element:
+      hint.phase === 'hidden' || blocked || sessionInput === null ? null : (
+        <TapZoneHint
+          key={tapZoneHintKey(sessionInput.settings)}
+          input={sessionInput}
+          insets={insets}
+          canToggleChrome={canToggleChrome(chromeVisibility)}
+          aboveDeck={aboveDeck}
+          leaving={hint.phase === 'leaving'}
+          labels={labels}
+          onShown={hint.markSeen}
+          onTimeout={hint.dismiss}
+          onGone={hint.remove}
+        />
+      ),
+  };
+}
+
+/** Draws filmstrip pictures from the pages saved on this device. */
+function usePageThumbnails(data: ReaderPageData, activePageIndex: number, enabled: boolean) {
+  const cacheContext = useCoverCacheContext();
+  const cached = useCachedPageIndexes({ data, cacheContext, activePageIndex, enabled });
+  return useCallback(
+    (page: number) => <PageThumbnail data={data} page={page} cached={cached} />,
+    [cached, data],
   );
 }
 
@@ -921,6 +1097,49 @@ function OfflineNote({ note }: { note: string | null }) {
         <span className="relative block px-3 py-1 text-xs text-white">{note}</span>
       </div>
     </output>
+  );
+}
+
+/**
+ * One filmstrip picture, from this device only: a page that is not saved yet keeps its numbered
+ * frame, so opening the deck never downloads the chapter.
+ */
+function PageThumbnail({
+  data,
+  page,
+  cached,
+}: {
+  readonly data: ReaderPageData;
+  readonly page: number;
+  readonly cached: ReadonlySet<number>;
+}) {
+  const target = data.chapter.pages[page - 1];
+  if (target === undefined || !cached.has(target.index)) return null;
+  return <CachedThumbnail data={data} pageIndex={target.index} remoteUrl={target.image.url} />;
+}
+
+function CachedThumbnail({
+  data,
+  pageIndex,
+  remoteUrl,
+}: {
+  readonly data: ReaderPageData;
+  readonly pageIndex: number;
+  readonly remoteUrl: string;
+}) {
+  const { src, failed } = usePageObjectUrl({
+    context: useCoverCacheContext(),
+    providerId: data.providerId,
+    mangaId: data.mangaId,
+    chapterId: data.chapterId,
+    pageIndex,
+    remoteUrl,
+    retention: 'read',
+    maxDisplayEdge: DISPLAY_DOWNSCALE_MIN_EDGE_PX,
+  });
+  if (failed || src === undefined) return null;
+  return (
+    <img src={src} alt="" draggable={false} decoding="async" className="size-full object-cover" />
   );
 }
 

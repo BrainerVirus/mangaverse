@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { toChapterPageId } from '@app/shared';
-import { calculateTapZones, resolveTapZoneAction, createTapZoneDebugModel } from './tap-zones';
+import {
+  calculateTapZones,
+  createTapZoneDebugModel,
+  findTapZone,
+  resolveTapZoneAction,
+  tapZoneHintKey,
+} from './tap-zones';
 import type {
   ReaderChapter,
   ReaderEngineSettings,
@@ -70,11 +76,37 @@ describe('calculateTapZones', () => {
     expect(zones).toHaveLength(9);
   });
 
-  it('should return 4 zones for lShaped layout', () => {
+  it('Given the lShaped layout, When the centre is tapped, Then the controls toggle', () => {
     const input = makeInput({ tapZoneLayout: 'lShaped' });
     const zones = calculateTapZones(input, { top: 0, right: 0, bottom: 0, left: 0 });
 
-    expect(zones).toHaveLength(4);
+    expect(findTapZone(zones, 400, 300)?.action.type).toBe('toggleChrome');
+    expect(findTapZone(zones, 10, 300)?.action.type).toBe('prevPage');
+    expect(findTapZone(zones, 790, 300)?.action.type).toBe('nextPage');
+    // The rows above and below the centre stay split in half.
+    expect(findTapZone(zones, 399, 10)?.action.type).toBe('prevPage');
+    expect(findTapZone(zones, 400, 590)?.action.type).toBe('nextPage');
+  });
+
+  it('Given the lShaped layout at odd sizes, When any point is tapped, Then exactly one zone owns it', () => {
+    const insets = { top: 64, right: 0, bottom: 112, left: 0 };
+    const input = {
+      ...makeInput({ tapZoneLayout: 'lShaped' }),
+      viewport: { width: 361, height: 641, orientation: 'portrait' as const },
+    };
+    const zones = calculateTapZones(input, insets);
+    const wrong: string[] = [];
+
+    for (let x = 0; x < 361; x += 1) {
+      for (let y = insets.top; y < 641 - insets.bottom; y += 1) {
+        const owners = zones.filter(
+          (zone) =>
+            x >= zone.x && x < zone.x + zone.width && y >= zone.y && y < zone.y + zone.height,
+        );
+        if (owners.length !== 1) wrong.push(`${x},${y} has ${owners.length} zones`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('should reduce tappable area when overlay insets provided', () => {
@@ -215,5 +247,27 @@ describe('createTapZoneDebugModel', () => {
     const model = createTapZoneDebugModel(input, zones, undefined, insets);
 
     expect(model.overlayInsets).toEqual(insets);
+  });
+});
+
+describe('tapZoneHintKey', () => {
+  const key = (overrides: Partial<ReaderEngineSettings>) =>
+    tapZoneHintKey({ ...defaultSettings, ...overrides });
+
+  it('Given a new mode, direction or layout, When keyed, Then the hint is due again', () => {
+    const keys = [
+      key({}),
+      key({ readingMode: 'rtl' }),
+      key({ navigationDirection: 'inverted' }),
+      key({ tapZoneLayout: 'grid' }),
+      key({ tapZoneLayout: 'lShaped' }),
+    ];
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('Given the strip, When the layout changes, Then the key stays: its sides never act', () => {
+    expect(key({ readingMode: 'vertical', tapZoneLayout: 'grid' })).toBe(
+      key({ readingMode: 'vertical', navigationDirection: 'inverted' }),
+    );
   });
 });

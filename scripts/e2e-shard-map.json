@@ -56,7 +56,7 @@
     },
     {
       "shard": 5,
-      "estimatedSeconds": 503.75,
+      "estimatedSeconds": 593.75,
       "files": [
         "e2e-production/backup-complete.spec.ts",
         "e2e-production/design-audit.spec.ts",
@@ -68,6 +68,7 @@
         "e2e-production/manga-detail-skeleton.spec.ts",
         "e2e-production/reader-audit.spec.ts",
         "e2e-production/reader-performance.spec.ts",
+        "e2e-production/reader-thumb-deck.spec.ts",
         "e2e-production/reader-view.spec.ts",
         "e2e-production/recipe-worker-parity.spec.ts"
       ]

@@ -954,16 +954,19 @@ msgstr "チャプターをフィルター"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.all"
 msgstr "すべての言語"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.count"
 msgstr "{count, plural, one {# チャプター} other {# チャプター}}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.description"
 msgstr "この作品だけに適用されます。全体の設定は変わりません。"
 
@@ -974,11 +977,13 @@ msgstr "このソースにはこの言語のチャプターがありません。
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
 msgstr "ソースから読み込む"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "オフラインのため、保存済みの言語だけを表示しています。"
 
@@ -988,17 +993,20 @@ msgid "chapters.language.saved"
 msgstr "この端末に保存済み"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.language.saveError"
 msgstr "チャプターの言語を保存できませんでした。"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.settings"
 msgstr "設定と同じ"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ChapterLanguagePicker.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.title"
 msgstr "チャプターの言語"
 
@@ -1018,6 +1026,7 @@ msgid "chapters.loadError"
 msgstr "チャプターを読み込めませんでした"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/routes/manga.$id.lazy.tsx
 msgid "chapters.loadFailedMessage"
 msgstr "チャプターを読み込めませんでした。"
@@ -1119,6 +1128,7 @@ msgstr "チャプターを並び替え"
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
+#: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.title"
 msgstr "チャプター"
 
@@ -1205,6 +1215,7 @@ msgstr "VPN をお試しください。"
 #. js-lingui-explicit-id
 #: app/components/LocalizedChrome.tsx
 #: app/features/extensions/extensions-labels.ts
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
 msgid "chrome.close"
 msgstr "閉じる"
@@ -10063,11 +10074,6 @@ msgstr "チャプターを未読にする"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
-msgid "reader.actions.pageGroup"
-msgstr "ページ"
-
-#. js-lingui-explicit-id
-#: app/features/reader/reader-labels.ts
 msgid "reader.actions.progressGroup"
 msgstr "進捗"
 
@@ -10082,9 +10088,15 @@ msgid "reader.chapterNumber"
 msgstr "チャプター {number}"
 
 #. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
+msgid "reader.chapters.noneInLanguage"
+msgstr "この言語で保存されたチャプターはありません。"
+
+#. js-lingui-explicit-id
+#: app/features/reader/components/ReaderChapterPicker.tsx
 #: app/features/reader/reader-labels.ts
-msgid "reader.chrome.chapters"
-msgstr "チャプター"
+msgid "reader.chrome.chaptersAndLanguage"
+msgstr "チャプターと言語"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10115,6 +10127,16 @@ msgstr "単ページ"
 #: app/features/reader/reader-labels.ts
 msgid "reader.chrome.moreControls"
 msgstr "その他のリーダーコントロール"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pageNumber"
+msgstr "{page}ページ"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.chrome.pages"
+msgstr "ページ"
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
@@ -10519,6 +10541,26 @@ msgstr "閲覧状態を更新できませんでした。もう一度お試しく
 
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.menu"
+msgstr "操作"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.next"
+msgstr "次へ"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.previous"
+msgstr "前へ"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.tapHint.strip"
+msgstr "スワイプで読む · 中央をタップ"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
 msgid "reader.transition.backToChapter"
 msgstr "チャプターに戻る"
 
@@ -10576,6 +10618,11 @@ msgstr "次のチャプターの準備はできましたか？"
 #: app/features/reader/reader-labels.ts
 msgid "reader.transition.title"
 msgstr "チャプター完了"
+
+#. js-lingui-explicit-id
+#: app/features/reader/reader-labels.ts
+msgid "reader.view.showTapZones"
+msgstr "タップ領域を表示"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts

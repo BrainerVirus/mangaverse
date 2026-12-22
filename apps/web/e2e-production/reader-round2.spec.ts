@@ -107,7 +107,7 @@ async function startSampler(page: Page): Promise<void> {
         }
       }
       // Exactly one counter exists per breakpoint: the badge on desktop, the
-      // rail counter on phones (§7.6).
+      // deck counter on phones (§7.6).
       const pageNumbers = [
         ...document.querySelectorAll(
           '[data-testid="reader-page-number"], [data-testid="reader-phone-page-count"]',
@@ -568,8 +568,8 @@ for (const { name: engineName, test: engineTest } of engines) {
         await settle(page);
         await startSampler(page);
         // Distinct heights keep each tap out of the double-tap slop, so every one
-        // is a page turn and none a zoom.
-        const heights = [0.3, 0.45, 0.6, 0.75, 0.35, 0.5];
+        // is a page turn and none a zoom. All of them land above the open deck.
+        const heights = [0.2, 0.35, 0.48, 0.6, 0.28, 0.42];
         // oxlint-disable-next-line eslint/no-await-in-loop -- taps land one after another, as a reader's do
         for (const fy of heights) await tap(page, 0.9, fy);
         // oxlint-disable-next-line eslint/no-await-in-loop -- taps land one after another, as a reader's do
@@ -586,11 +586,13 @@ for (const { name: engineName, test: engineTest } of engines) {
         const last = frames.at(-1)!;
         expect(last.pageNumbers).toEqual([`${expected} / 37`]);
         expect(frames.filter((frame) => frame.pageNumbers.length > 1)).toEqual([]);
-        // The rail (progress state) agrees with the presented number.
-        await expect(page.getByRole('slider', { name: 'Page slider' })).toHaveAttribute(
-          'aria-valuenow',
-          String(expected),
-        );
+        // The filmstrip or the rail (progress state) agrees with the presented number.
+        await expect(
+          page
+            .getByRole('button', { name: `Page ${expected}`, exact: true })
+            .and(page.locator('[aria-current="page"]'))
+            .or(page.locator(`[role="slider"][aria-valuenow="${expected}"]`)),
+        ).toHaveCount(1);
         await expect(page.getByText(/\d+ \/ 37/)).toHaveCount(1);
       },
     );

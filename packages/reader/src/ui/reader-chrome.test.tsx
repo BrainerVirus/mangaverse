@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { render, screen, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { chromeShow } from '@app/design-system/motion';
 import { ReaderChrome } from './index.js';
@@ -105,7 +105,6 @@ describe('ReaderChrome', () => {
         onModeChange={vi.fn<(mode: unknown) => void>()}
         onOpenChapterActions={vi.fn<() => void>()}
         onToggleFullscreen={vi.fn<() => void>()}
-        onOpenShortcuts={vi.fn<() => void>()}
         onClose={vi.fn<() => void>()}
       />,
     );
@@ -127,11 +126,11 @@ describe('ReaderChrome', () => {
         expect(button.closest('[data-glass-tier]')).toBeNull();
       }
     }
-    // Both plates bleed 4px past their row's sides so a hover fill never touches their rounded
-    // edge; the top plate keeps the row's equal 6px padding above and below its controls.
+    // The top plate stands 6px clear of its controls on all four sides (the row's own padding
+    // above and below, the overhang at the sides); the bottom plate bleeds 4px around its row.
     const topGlass = top.querySelector('[data-glass-tier]');
     const bottomGlass = bottom.querySelector('[data-glass-tier]');
-    expect(topGlass).toHaveClass('rounded-glass', 'absolute', 'inset-y-0', '-inset-x-1');
+    expect(topGlass).toHaveClass('rounded-glass', 'absolute', 'inset-y-0', '-inset-x-1.5');
     expect(bottomGlass).toHaveClass('rounded-glass', 'absolute', '-inset-1');
     // The top row (title, view toggle, settings...) sits on the top plate, the rail row on the
     // bottom plate; no horizontal hairline joins them (only the vertical one inside the top row).
@@ -375,40 +374,69 @@ describe('ReaderChrome', () => {
     ).toBe('0.4444444444444444');
   });
 
-  it('Given a phone, Then the chrome is two symmetric inset plates: the rail with its counter, then five 44px controls', () => {
+  it('Given a phone, Then one deck holds the title, the filmstrip and the chapter steps, each action once', () => {
     const { container } = render(
       <ReaderChrome
         visible={true}
+        seriesTitle="Kuro"
+        chapterTitle="Chapter 63"
+        chapterLanguage="es"
         currentPage={5}
         totalPages={10}
         phoneLayout
         mode="single"
         onModeChange={vi.fn<(mode: unknown) => void>()}
         onOpenChapterActions={vi.fn<() => void>()}
+        onOpenChapters={vi.fn<() => void>()}
+        onClose={vi.fn<() => void>()}
       />,
     );
 
-    const rail = container.querySelector('[data-testid="reader-chrome-plate-phone-rail"]')!;
-    const actions = container.querySelector('[data-testid="reader-chrome-plate-phone-actions"]')!;
-    for (const plate of [rail, actions]) {
-      const glass = plate.querySelectorAll('[data-glass-tier]');
-      expect(glass).toHaveLength(1);
-      expect(glass[0]).toHaveAttribute('data-glass-tier', 'stage');
-      expect(glass[0]).toHaveClass('rounded-glass');
-    }
-    expect(rail.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(rail.querySelector('[role="slider"]')).not.toBeNull();
-    expect(
-      [...actions.querySelectorAll('button')].map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Previous chapter', 'Settings', 'Chapters', 'More reader controls', 'Next chapter']);
-    for (const button of actions.querySelectorAll('button')) expect(button).toHaveClass('size-11');
-    // Symmetric insets: the old trailing `pr-3` offset is gone.
-    expect(container.innerHTML).not.toMatch(/(^|\s)pr-3(\s|")/);
-    // The `md` bar, its view toggle and the mouse page-turn buttons are not rendered here.
-    expect(container.querySelector('[data-testid="reader-chrome-plate-top"]')).toBeNull();
+    const deck = screen.getByTestId('reader-chrome-plate-phone-deck');
+    const glass = deck.querySelectorAll('[data-glass-tier]');
+    expect(glass).toHaveLength(1);
+    expect(glass[0]).toHaveAttribute('data-glass-tier', 'stage');
+    expect(screen.getByTestId('reader-deck-title')).toHaveTextContent('KuroCh. 63 · ES');
+    const controls = [...container.querySelectorAll('[data-reader-chrome-row] button')];
+    expect(controls.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Chapters and language',
+      'Settings',
+      'Close reader',
+      'Previous chapter',
+      'Next chapter',
+    ]);
+    for (const button of controls) expect(button).toHaveClass('size-11');
+    // The view toggle, More and the mouse page-turn buttons are not repeated here.
     expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More reader controls' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Next page' })).toBeNull();
-    expect(container.querySelector('[data-reader-title]')).toBeNull();
+  });
+
+  it('Given the phone filmstrip, When a page is tapped, Then the reader goes there and only near pages are drawn', async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn<(page: number) => void>();
+    const drawn = new Set<number>();
+    render(
+      <ReaderChrome
+        visible={true}
+        currentPage={100}
+        totalPages={300}
+        phoneLayout
+        onPageChange={onPageChange}
+        renderPageThumbnail={(page) => {
+          drawn.add(page);
+          return null;
+        }}
+      />,
+    );
+
+    const film = within(screen.getByRole('group', { name: 'Pages' }));
+    expect(film.getAllByRole('button')).toHaveLength(300);
+    expect(film.getByRole('button', { name: 'Page 100' })).toHaveAttribute('aria-current', 'page');
+    expect(drawn.has(100)).toBe(true);
+    expect(drawn.size).toBeLessThan(30);
+    await user.click(film.getByRole('button', { name: 'Page 102' }));
+    expect(onPageChange).toHaveBeenCalledWith(102);
   });
 
   it('Given the chrome layouts, Then the reading insets stay the fixed 390 and 1280 geometry', () => {
@@ -460,36 +488,42 @@ describe('ReaderChrome', () => {
     }
   });
 
-  it('Given phone chapter controls, When clicked, Then chapter navigation and the chapters exit run', async () => {
+  it('Given phone chapter controls, When clicked, Then chapter steps, the picker and the exit each run their own action', async () => {
     const user = userEvent.setup();
     const onPreviousChapter = vi.fn<() => void>();
     const onNextChapter = vi.fn<() => void>();
     const onClose = vi.fn<() => void>();
+    const onOpenChapters = vi.fn<() => void>();
     render(
       <ReaderChrome
         visible={true}
         currentPage={5}
         totalPages={10}
+        phoneLayout
         onPreviousChapter={onPreviousChapter}
         onNextChapter={onNextChapter}
+        onOpenChapters={onOpenChapters}
         onClose={onClose}
       />,
     );
 
     await user.click(screen.getByRole('button', { name: 'Previous chapter' }));
     await user.click(screen.getByRole('button', { name: 'Next chapter' }));
-    await user.click(screen.getByRole('button', { name: 'Chapters' }));
+    await user.click(screen.getByRole('button', { name: 'Chapters and language' }));
+    expect(onOpenChapters).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Close reader' }));
     expect(onPreviousChapter).toHaveBeenCalledTimes(1);
     expect(onNextChapter).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('Given no chapter handlers, When the phone row renders, Then its chapter controls are disabled', () => {
-    render(<ReaderChrome visible={true} currentPage={1} totalPages={3} />);
+  it('Given no chapter handlers, When the phone row renders, Then its chapter steps are disabled and no picker is offered', () => {
+    render(<ReaderChrome visible={true} currentPage={1} totalPages={3} phoneLayout />);
 
     expect(screen.getByRole('button', { name: 'Previous chapter' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Next chapter' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Chapters' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Chapters and language' })).toBeNull();
   });
 
   it('Given configured shortcuts, When the chrome renders, Then page and chapter buttons carry aria-keyshortcuts', () => {
