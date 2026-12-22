@@ -8,13 +8,21 @@ import { requestCacheMaintenance } from '../cache-maintenance.js';
 import { useCoverCacheContext, type CoverCacheContextValue } from './CoverCacheProvider.js';
 
 /**
- * Bounded LRU cache of live cover object URLs scoped per platform adapter.
+ * Bounded LRU cache of live cover `blob:` URLs scoped per platform adapter.
  * Keeping recently displayed covers alive across unmounts avoids IndexedDB
  * round-trips and placeholder flashes when navigating or scrolling virtualized
- * grids; only evicted entries (beyond the cap) are revoked.
+ * grids. Entries are ref-counted by the mounted hooks using them: only unused
+ * entries are evicted (and revoked) beyond the cap. Other URLs (desktop
+ * `page://`) name a store slot rather than the bytes, so they are never cached.
  */
 const COVER_MEMORY_CACHE_LIMIT = 200;
-const coverMemoryByAdapter = new WeakMap<PlatformAdapter, Map<string, string>>();
+
+interface CoverMemoryEntry {
+  readonly url: string;
+  refs: number;
+}
+
+const coverMemoryByAdapter = new WeakMap<PlatformAdapter, Map<string, CoverMemoryEntry>>();
 
 function coverMemoryKey(
   providerId: ProviderId | string,
@@ -24,39 +32,70 @@ function coverMemoryKey(
   return `${String(providerId)}\u0000${String(mangaId)}\u0000${remoteUrl}`;
 }
 
-function getCachedCoverMemoryUrl(adapter: PlatformAdapter, key: string): string | undefined {
-  const map = coverMemoryByAdapter.get(adapter);
-  if (map === undefined) return undefined;
-  const existing = map.get(key);
-  if (existing === undefined) return undefined;
+function touchCoverEntry(
+  map: Map<string, CoverMemoryEntry>,
+  key: string,
+  entry: CoverMemoryEntry,
+): void {
   map.delete(key);
-  map.set(key, existing);
-  return existing;
+  map.set(key, entry);
 }
 
-function rememberCoverMemoryUrl(adapter: PlatformAdapter, key: string, url: string): void {
+function getCachedCoverMemoryEntry(
+  adapter: PlatformAdapter,
+  key: string,
+): CoverMemoryEntry | undefined {
+  const map = coverMemoryByAdapter.get(adapter);
+  const entry = map?.get(key);
+  if (map === undefined || entry === undefined) return undefined;
+  touchCoverEntry(map, key, entry);
+  return entry;
+}
+
+function trimCoverMemory(adapter: PlatformAdapter, map: Map<string, CoverMemoryEntry>): void {
+  for (const [key, entry] of map) {
+    if (map.size <= COVER_MEMORY_CACHE_LIMIT) return;
+    if (entry.refs > 0) continue;
+    map.delete(key);
+    void adapter.blobStorage.revokeObjectUrl(entry.url);
+  }
+}
+
+/**
+ * Takes a reference on the entry for a freshly resolved `blob:` URL. When another
+ * consumer stored one first, its URL wins and the duplicate is revoked.
+ */
+function retainCoverMemoryUrl(
+  adapter: PlatformAdapter,
+  key: string,
+  url: string,
+): CoverMemoryEntry {
   let map = coverMemoryByAdapter.get(adapter);
   if (map === undefined) {
-    map = new Map<string, string>();
+    map = new Map<string, CoverMemoryEntry>();
     coverMemoryByAdapter.set(adapter, map);
   }
-  const previous = map.get(key);
-  if (previous !== undefined) {
-    map.delete(key);
-    map.set(key, url);
-    if (previous !== url) {
-      void adapter.blobStorage.revokeObjectUrl(previous);
-    }
-    return;
+  const existing = map.get(key);
+  const entry = existing ?? { url, refs: 0 };
+  if (entry.url !== url) {
+    void adapter.blobStorage.revokeObjectUrl(url);
   }
-  map.set(key, url);
-  while (map.size > COVER_MEMORY_CACHE_LIMIT) {
-    const oldest = map.entries().next().value;
-    if (oldest === undefined) break;
-    const [oldestKey, oldestUrl] = oldest;
-    map.delete(oldestKey);
-    void adapter.blobStorage.revokeObjectUrl(oldestUrl);
-  }
+  entry.refs += 1;
+  touchCoverEntry(map, key, entry);
+  trimCoverMemory(adapter, map);
+  return entry;
+}
+
+function releaseCoverMemoryEntry(
+  adapter: PlatformAdapter,
+  key: string,
+  entry: CoverMemoryEntry,
+): void {
+  entry.refs -= 1;
+  const map = coverMemoryByAdapter.get(adapter);
+  if (map?.get(key) !== entry) return;
+  touchCoverEntry(map, key, entry);
+  trimCoverMemory(adapter, map);
 }
 
 interface CoverObjectUrlInput {
@@ -137,7 +176,9 @@ export function useCoverObjectUrl({
   const context = useCoverCacheContext();
   const memoryKey = coverMemoryKey(providerId, mangaId, remoteUrl);
   const memorySrc =
-    context !== null && enabled ? getCachedCoverMemoryUrl(context.adapter, memoryKey) : undefined;
+    context !== null && enabled
+      ? getCachedCoverMemoryEntry(context.adapter, memoryKey)?.url
+      : undefined;
   const requestKey = `${providerId}\u0000${mangaId}\u0000${remoteUrl}\u0000${enabled ? '1' : '0'}`;
 
   // A new source (or a new cache context) clears an earlier failure during
@@ -160,11 +201,21 @@ export function useCoverObjectUrl({
       clearSrc: !enabled || state.context !== context,
     });
   }
+  // A memory hit is kept in state too, so the URL survives later re-renders.
+  if (memorySrc !== undefined && state.src !== memorySrc) {
+    dispatch({ type: 'resolved', src: memorySrc });
+  }
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: resolving the cover blob is an IndexedDB + network call keyed by props, with cancellation on cleanup; no event or derived value can start it
   useEffect(() => {
     if (context === null || !enabled) return;
-    if (getCachedCoverMemoryUrl(context.adapter, memoryKey) !== undefined) return;
+    const { adapter } = context;
+    let held = getCachedCoverMemoryEntry(adapter, memoryKey);
+    if (held !== undefined) {
+      const entry = held;
+      entry.refs += 1;
+      return () => releaseCoverMemoryEntry(adapter, memoryKey, entry);
+    }
 
     let cancelled = false;
 
@@ -178,15 +229,20 @@ export function useCoverObjectUrl({
         ...(userProvided ? { userProvided: true } : {}),
       });
 
-      if (outcome.kind === 'resolved') {
-        rememberCoverMemoryUrl(context.adapter, memoryKey, outcome.result.objectUrl);
+      let src = outcome.kind === 'resolved' ? outcome.result.objectUrl : undefined;
+      if (src?.startsWith('blob:')) {
+        const entry = retainCoverMemoryUrl(adapter, memoryKey, src);
+        src = entry.url;
+        // An unmounted consumer only warms the cache.
+        if (cancelled) releaseCoverMemoryEntry(adapter, memoryKey, entry);
+        else held = entry;
       }
 
       if (cancelled) {
         return;
       }
 
-      if (outcome.kind !== 'resolved') {
+      if (outcome.kind !== 'resolved' || src === undefined) {
         dispatch({
           type: 'failed',
           failure: outcome.kind === 'failed' ? outcome.failure : GENERIC_COVER_FAILURE,
@@ -194,10 +250,9 @@ export function useCoverObjectUrl({
         return;
       }
 
-      const result = outcome.result;
-      dispatch({ type: 'resolved', src: result.objectUrl });
+      dispatch({ type: 'resolved', src });
 
-      if (!result.fromCache) {
+      if (!outcome.result.fromCache) {
         requestCacheMaintenance({
           db: context.db,
           adapter: context.adapter,
@@ -208,6 +263,7 @@ export function useCoverObjectUrl({
 
     return () => {
       cancelled = true;
+      if (held !== undefined) releaseCoverMemoryEntry(adapter, memoryKey, held);
     };
   }, [context, enabled, mangaId, memoryKey, providerId, remoteUrl, userProvided]);
 
