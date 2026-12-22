@@ -278,8 +278,9 @@ and persists state; two isolates cannot both spend the last unit. A missing
 binding, timeout, non-200 or malformed limiter answer refuses `503
 limiter_unavailable`; there is no fallback to isolate-local counters. `/health`
 reports `limiterAvailable`. The daily budget counts every non-preflight fetch
-invocation and stops at `DAILY_BUDGET - reserve` before the platform allowance;
-`OPTIONS` CORS preflights answer 204 at the edge without touching the Quota
+invocation and stops at `DAILY_BUDGET - reserve`; `OPTIONS` CORS preflights
+still count as Worker invocations at the platform layer but answer 204 at the
+edge without touching the Quota Durable Object or `DAILY_BUDGET`.
 Durable Object, and `/health` itself never counts and stays exempt.
 
 **Metadata & cover cache and single-flight (W6).** Validated JSON and HTML

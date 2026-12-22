@@ -487,7 +487,7 @@ function bufferedResponse(
   if (buffered.cacheable && cacheTtlMs > 0) {
     const maxAge = Math.max(1, Math.floor(cacheTtlMs / 1000));
     headers['cache-control'] = `private, max-age=${maxAge}`;
-  } else if (headers['cache-control'] === undefined) {
+  } else {
     headers['cache-control'] = 'no-store';
   }
   const bodyless = buffered.status === 204 || buffered.status === 205 || buffered.status === 304;

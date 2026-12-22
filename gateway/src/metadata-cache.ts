@@ -277,6 +277,11 @@ export function createMetadataCache(options: CacheOptions) {
       }
       const hit = await lookupEntry(key);
       if (hit !== undefined) return hit;
+      const inflight = inFlight.get(key);
+      if (inflight !== undefined) {
+        stats.coalesced += 1;
+        return inflight;
+      }
       stats.misses += 1;
       const promise = Promise.resolve()
         .then(producer)
