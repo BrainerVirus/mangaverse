@@ -9,9 +9,9 @@ import type { ReaderOverlayInsets, ReaderViewport } from './types.js';
 export const READER_CHROME_INSETS: ReaderOverlayInsets = { top: 96, right: 0, bottom: 48, left: 0 };
 
 /**
- * The phone class (< `md`, DESIGN.md §7.6): the chrome anchors to the bottom in
- * two rows totalling 112px plus the safe inset, so the fit and tap zones reserve
- * that band at the bottom and only the hidden-chrome exit pill at the top.
+ * The phone class (< `md`, DESIGN.md §7.6). The thumb deck overlays the page while
+ * a tap can hide it, so this band stays the same whether or not it shows. A deck
+ * that never hides reserves its real height instead (`pinnedDeckHeight`).
  */
 export const READER_PHONE_CHROME_INSETS: ReaderOverlayInsets = {
   top: 64,
@@ -19,6 +19,9 @@ export const READER_PHONE_CHROME_INSETS: ReaderOverlayInsets = {
   bottom: 112,
   left: 0,
 };
+
+/** The thumb deck's height at the default text size and no safe inset, until it is measured. */
+export const READER_PHONE_DECK_HEIGHT_PX = 196;
 
 /** The chrome's `md` split: below this width the phone bottom chrome applies. */
 const READER_PHONE_MAX_WIDTH_PX = 768;
@@ -28,9 +31,18 @@ export function isPhoneViewportWidth(viewportWidth: number): boolean {
   return viewportWidth < READER_PHONE_MAX_WIDTH_PX;
 }
 
-/** The overlay insets for a viewport width; the boundary is the chrome's `md` split. */
-export function resolveReaderChromeInsets(viewportWidth: number): ReaderOverlayInsets {
-  return isPhoneViewportWidth(viewportWidth) ? READER_PHONE_CHROME_INSETS : READER_CHROME_INSETS;
+/**
+ * The overlay insets for a viewport width; the boundary is the chrome's `md` split.
+ * `pinnedDeckHeight` is the phone deck's height when it is always visible.
+ */
+export function resolveReaderChromeInsets(
+  viewportWidth: number,
+  pinnedDeckHeight?: number,
+): ReaderOverlayInsets {
+  if (!isPhoneViewportWidth(viewportWidth)) return READER_CHROME_INSETS;
+  return pinnedDeckHeight === undefined
+    ? READER_PHONE_CHROME_INSETS
+    : { ...READER_PHONE_CHROME_INSETS, bottom: pinnedDeckHeight };
 }
 
 /**

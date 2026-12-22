@@ -27,6 +27,8 @@ export interface ReaderStageProps {
   readonly fitInput: PageFitInput;
   readonly visiblePages: readonly ReaderPage[];
   readonly overlayInsets: ReaderOverlayInsets;
+  /** The phone deck never hides: the paged view is laid out above it. */
+  readonly deckPinned: boolean;
   readonly containerRef: (node: HTMLDivElement | null) => void;
   readonly scrollHandleRef: RefObject<ReaderScrollViewHandle | null>;
   readonly verticalTargetRef: RefObject<number>;
@@ -66,6 +68,7 @@ export function ReaderStage({
   fitInput,
   visiblePages,
   overlayInsets,
+  deckPinned,
   containerRef,
   scrollHandleRef,
   verticalTargetRef,
@@ -129,6 +132,7 @@ export function ReaderStage({
           visiblePages={visiblePages}
           data={data}
           fitInput={fitInput}
+          reservedInsets={deckPinned ? overlayInsets : undefined}
           cacheContext={cacheContext}
           imageSmoothing={data.engineSettings.imageSmoothing !== false}
           setPagedLayer={setPagedLayer}

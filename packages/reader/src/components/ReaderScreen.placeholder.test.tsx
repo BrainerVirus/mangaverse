@@ -61,6 +61,7 @@ import type { ReaderPageData } from '../core/reader-page-data.js';
 /** Every element reports this box: the reader surface and the strip's scroller alike. */
 const viewport = { width: 1280, height: 800 };
 const LANDSCAPE = { width: 1280, height: 800 } as const;
+const PHONE = { width: 390, height: 844 } as const;
 const PORTRAIT = { width: 800, height: 1280 } as const;
 
 const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
@@ -157,6 +158,8 @@ const POSITION_STYLES = [
   'transform-origin',
   'width',
   'margin',
+  'padding-top',
+  'padding-bottom',
 ];
 
 function positionStyles(element: HTMLElement): string {
@@ -408,6 +411,32 @@ describe('ReaderScreen page placeholder geometry', () => {
         { width: `${(656 * 2) / 3}px`, height: '656px' },
         { width: `${(656 * 2) / 3}px`, height: '656px' },
       ]);
+    },
+  );
+
+  it.each([
+    ['always', 0, 196, 196],
+    // A home indicator or larger text makes the deck taller: its measured height wins.
+    ['always', 230, 230, 196],
+    ['auto', 230, 112, 112],
+  ] as const)(
+    'Given a phone with chrome %s and a deck measured at %d px, Then the page is laid out above %d px, the placeholder above %d px',
+    (chromeVisibility, measured, reserved, placeholderReserved) => {
+      vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(measured);
+      const { pending, loaded } = openChapter(
+        { readingMode: 'ltr', pageLayout: 'single', fitMode: 'height', chromeVisibility },
+        { viewport: PHONE, chromeVisible: true },
+      );
+      const layer = mounted!.container.querySelector<HTMLElement>(
+        '[data-testid="reader-zoom-layer"]',
+      )!;
+      // Only a pinned deck moves the page's centre; an overlaying one leaves it on the stage's.
+      const pinned = chromeVisibility === 'always';
+      expect(layer.style.paddingBottom).toBe(pinned ? `${reserved}px` : '');
+      expect(layer.style.paddingTop).toBe(pinned ? '64px' : '');
+      expect(loaded.map((box) => box.height)).toEqual([`${844 - 64 - reserved}px`]);
+      expect(pending.map((box) => box.height)).toEqual([`${844 - 64 - placeholderReserved}px`]);
+      vi.restoreAllMocks();
     },
   );
 

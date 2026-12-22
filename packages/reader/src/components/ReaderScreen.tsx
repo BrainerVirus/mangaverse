@@ -26,12 +26,9 @@ import {
   type CachedPageImageLabels,
 } from '../ui/page-image-labels.js';
 import { tapZoneHintKey } from '../core/tap-zones.js';
+import { createZoomState } from '../core/zoom.js';
 import type { ReaderPageMeasurement } from '../core/measured-page-shape.js';
-import {
-  isPhoneViewportWidth,
-  resolvePagedFitInput,
-  resolveReaderChromeInsets,
-} from '../core/page-fit.js';
+import { isPhoneViewportWidth, resolvePagedFitInput } from '../core/page-fit.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { withPagedDirectionOnLeavingStrip } from '../core/reader-settings-change.js';
 import {
@@ -56,6 +53,7 @@ import {
   useOfflinePagesNote,
 } from './use-chapter-cache.js';
 import { useDecodeAhead } from './use-decode-ahead.js';
+import { useReaderChromeInsets, type ReaderChromeInsets } from './use-reader-chrome-insets.js';
 import { useReaderDiagnostics } from './use-reader-diagnostics.js';
 import { useReaderFullscreen } from './use-reader-fullscreen.js';
 import { useReaderGestures } from './use-reader-gestures.js';
@@ -431,6 +429,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
   }, [showChapterTransition]);
   const reducedMotion = useReducedMotion();
   const { containerRef, surface, viewport } = useReaderViewport();
+  const chrome = useReaderChromeInsets(viewport, data?.settings.chromeVisibility);
   const { sessionInput, readerState, setReaderState, navigate } = useReaderSession(
     data,
     viewport,
@@ -449,7 +448,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
   });
   const session: ReaderPendingSession | null =
     data !== undefined && readerState !== null && sessionInput !== null
-      ? { data, readerState, sessionInput }
+      ? { data, readerState, sessionInput, chrome }
       : null;
   if (gate !== null || session === null) {
     const shownGate = gate ?? 'loading';
@@ -488,6 +487,7 @@ export function ReaderScreen(props: ReaderScreenProps) {
       setReaderState={setReaderState}
       navigate={navigate}
       viewport={viewport}
+      chrome={chrome}
       surface={surface}
       containerRef={containerRef}
       reducedMotion={reducedMotion}
@@ -506,6 +506,7 @@ type ReaderReadyProps = ReaderScreenProps & {
   readonly setReaderState: Dispatch<SetStateAction<ReaderState | null>>;
   readonly navigate: (action: ReaderNavigationAction) => void;
   readonly viewport: ReaderViewport;
+  readonly chrome: ReaderChromeInsets;
   readonly surface: HTMLDivElement | null;
   readonly containerRef: (node: HTMLDivElement | null) => void;
   readonly reducedMotion: boolean;
@@ -523,6 +524,7 @@ function ReaderReadyView({
   setReaderState,
   navigate,
   viewport,
+  chrome,
   surface,
   containerRef,
   reducedMotion,
@@ -604,10 +606,10 @@ function ReaderReadyView({
   // Zoom lives in a ref between gestures: pointer frames write the layer style
   // directly and only the gesture's final value becomes React state.
   const zoom = useReaderZoom({ readerState, setReaderState });
-  // The chrome band follows the viewport class (phone bottom rows vs the `md`
-  // top bars); it is the same whether the chrome shows, so a toggle never
-  // resizes the page under the finger.
-  const chromeInsets = resolveReaderChromeInsets(viewport.width);
+  // The chrome band follows the viewport class (phone deck vs the `md` plates) and
+  // is the same whether the chrome shows, so a toggle never resizes the page under
+  // the finger. Only a deck that is always visible reserves its whole height.
+  const chromeInsets = chrome.insets;
   const { handleZoomPointerDown, handleZoomPointerMove, handleZoomPointerUp, handlePointerUp } =
     useReaderGestures({
       sessionInput,
@@ -655,6 +657,8 @@ function ReaderReadyView({
     chromeVisibility: settings.chromeVisibility,
     blocked: modalOpen,
     aboveDeck: phoneLayout && chromeShown,
+    zoom,
+    zoomState: readerState.zoom,
     labels: copy,
   });
   const handleShowTapZones = () => {
@@ -715,6 +719,7 @@ function ReaderReadyView({
         fitInput={fitInput}
         visiblePages={visiblePages}
         overlayInsets={chromeInsets}
+        deckPinned={chrome.deckPinned}
         containerRef={containerRef}
         scrollHandleRef={scrollHandleRef}
         verticalTargetRef={verticalTargetRef}
@@ -750,6 +755,7 @@ function ReaderReadyView({
         totalPages={data.chapter.pageCount}
         visible={chromeShown}
         phoneLayout={phoneLayout}
+        phoneDeckRef={chrome.deckRef}
         mode={chromeMode}
         settingsOpen={settingsOpen}
         shortcutsOpen={shortcutsOpen}
@@ -896,6 +902,8 @@ function useReaderTapHint({
   chromeVisibility,
   blocked,
   aboveDeck,
+  zoom,
+  zoomState,
   labels,
 }: {
   readonly sessionInput: ReaderSessionInput | null;
@@ -905,11 +913,18 @@ function useReaderTapHint({
   readonly chromeVisibility: ReaderSettings['chromeVisibility'];
   readonly blocked: boolean;
   readonly aboveDeck: boolean;
+  readonly zoom: ReturnType<typeof useReaderZoom>;
+  readonly zoomState: ReaderState['zoom'];
   readonly labels: ReaderScreenLabels;
 }) {
   const hint = useTapZoneHint({ sessionInput, memory, reducedMotion });
   return {
-    show: hint.show,
+    show: () => {
+      // A zoomed page pans instead of turning, so there would be no zones to show.
+      if (sessionInput !== null) zoom.apply(() => createZoomState(sessionInput.settings));
+      zoom.commit();
+      hint.show();
+    },
     /** Ends the hint; the caller still handles the tap, so the first one already turns a page. */
     onTap: () => {
       if (hint.phase === 'shown') hint.dismiss();
@@ -920,6 +935,7 @@ function useReaderTapHint({
           key={tapZoneHintKey(sessionInput.settings)}
           input={sessionInput}
           insets={insets}
+          zoom={zoomState}
           canToggleChrome={canToggleChrome(chromeVisibility)}
           aboveDeck={aboveDeck}
           leaving={hint.phase === 'leaving'}
@@ -1136,6 +1152,7 @@ function CachedThumbnail({
     remoteUrl,
     retention: 'read',
     maxDisplayEdge: DISPLAY_DOWNSCALE_MIN_EDGE_PX,
+    cachedOnly: true,
   });
   if (failed || src === undefined) return null;
   return (

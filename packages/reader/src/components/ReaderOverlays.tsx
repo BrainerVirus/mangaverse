@@ -125,6 +125,8 @@ export interface ReaderOverlaysProps {
   readonly visible: boolean;
   /** The phone class (< `md`) from the measured viewport; see ReaderChrome. */
   readonly phoneLayout: boolean;
+  /** The phone deck's box, for the host that lays the page out above it. */
+  readonly phoneDeckRef?: Ref<HTMLDivElement> | undefined;
   readonly mode: 'single' | 'double' | 'scroll';
   readonly settingsOpen: boolean;
   readonly settings: ReaderSettings;
@@ -196,6 +198,7 @@ export function ReaderOverlays({
   shortcutsOpen,
   diagnostics,
   phoneLayout,
+  phoneDeckRef,
   settingsButtonRef,
   onClose,
   onPageChange,
@@ -242,6 +245,7 @@ export function ReaderOverlays({
         visible={visible}
         labels={copy}
         phoneLayout={phoneLayout}
+        phoneDeckRef={phoneDeckRef}
         onClose={onClose}
         // With the transition screen off, the last page's Next has nowhere to go.
         onChapterEnd={

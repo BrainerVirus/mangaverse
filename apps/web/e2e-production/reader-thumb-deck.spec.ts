@@ -176,6 +176,41 @@ test.describe('phone reader', () => {
     await expect(page).toHaveURL(/en-chapter-3/);
   });
 
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+  ]) {
+    test(
+      `Given controls that are always visible at ${viewport.width}, Then no page or tap zone is under the deck`,
+      { tag: '@webkit' },
+      async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
+        await page.setViewportSize(viewport);
+        await page.goto('/settings/reader');
+        await page.getByRole('combobox', { name: 'Reader chrome', exact: true }).click();
+        await page.getByRole('option', { name: 'Always visible', exact: true }).click();
+        await waitForPingQuiet(page);
+        await openSpanishReader(page);
+
+        const deck = await settledBox(page.getByTestId('reader-chrome-plate-phone-deck'));
+        const image = page.getByTestId('reader-page-box').locator('img');
+        await expect(image).toBeVisible();
+        const art = await settledBox(page.getByTestId('reader-page-box'));
+        expect(art.height).toBeGreaterThan(100);
+        expect(art.y).toBeGreaterThanOrEqual(0);
+        expect(art.y + art.height).toBeLessThanOrEqual(deck.y);
+
+        const next = hint(page).locator('[data-hint-action="nextPage"]');
+        await expect(next).toHaveText('Siguiente');
+        const zone = (await next.boundingBox())!;
+        expect(zone.y + zone.height).toBeLessThanOrEqual(deck.y);
+        await page.screenshot({ path: testInfo.outputPath('always-visible.png') });
+        // The zone's last row still turns the page.
+        await page.touchscreen.tap(zone.x + zone.width / 2, zone.y + zone.height - 4);
+        await expect(count(page)).toHaveText('2 / 37');
+      },
+    );
+  }
+
   test('Given the reader settings, When the strip is chosen or the zones asked for, Then the hint explains that layout', async ({
     page,
     quickOnboarding,

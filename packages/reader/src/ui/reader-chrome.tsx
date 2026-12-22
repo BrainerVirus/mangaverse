@@ -130,6 +130,8 @@ export interface ReaderChromeProps {
    * toolbar on the same `md` split, so exactly one layout (and one counter) exists at any width.
    */
   phoneLayout?: boolean;
+  /** The phone deck's box down to the screen edge, safe inset included. */
+  phoneDeckRef?: React.Ref<HTMLDivElement> | undefined;
   /** Small page thumbnail for the rail's hover/drag preview. */
   renderPagePreview?: (page: number) => ReactNode;
   /** Ref for the settings button so sheets can restore focus to it on close. */
@@ -186,6 +188,7 @@ export function ReaderChrome({
   renderPageThumbnail,
   shortcuts,
   phoneLayout = false,
+  phoneDeckRef,
   renderPagePreview,
   settingsButtonRef,
   chapterActionsButtonRef,
@@ -245,7 +248,7 @@ export function ReaderChrome({
           bar, with the same inset on both sides.
         */}
         {phoneLayout ? (
-          <div className="safe-area-x safe-area-bottom">
+          <div ref={phoneDeckRef} className="safe-area-x safe-area-bottom">
             <ReaderPhoneDeck
               visible={visible}
               chapterTitle={chapterTitle}

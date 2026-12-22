@@ -16,6 +16,7 @@ import { pendingVisiblePages } from '../core/pending-pages.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { readerStageTone } from '../stage-tone.js';
 import type { ReaderSessionInput, ReaderState } from '../core/types.js';
+import type { ReaderChromeInsets } from './use-reader-chrome-insets.js';
 import { ReaderPagedLayer } from './ReaderPagedLayer.js';
 import { ReaderScrollLayer } from './ReaderScrollLayer.js';
 
@@ -52,6 +53,8 @@ export interface ReaderPendingSession {
   readonly data: ReaderPageData;
   readonly readerState: ReaderState;
   readonly sessionInput: ReaderSessionInput;
+  /** The band the loaded page will leave for the chrome. */
+  readonly chrome: ReaderChromeInsets;
 }
 
 const noop = () => {};
@@ -169,7 +172,7 @@ export function ReaderStageHeader({
 
 /** The first page slot(s) the loaded chapter will show, through the loaded layers. */
 function PendingPages({
-  session: { data, readerState, sessionInput },
+  session: { data, readerState, sessionInput, chrome },
   reducedMotion,
 }: {
   readonly session: ReaderPendingSession;
@@ -200,7 +203,9 @@ function PendingPages({
         viewport: sessionInput.viewport,
         fitMode: readerState.settings.fitMode,
         pageCount: pages.length,
+        insets: chrome.insets,
       })}
+      reservedInsets={chrome.deckPinned ? chrome.insets : undefined}
       cacheContext={null}
       imageSmoothing={data.engineSettings.imageSmoothing !== false}
       setPagedLayer={noop}

@@ -767,8 +767,11 @@ looping animation or ScrollTrigger to the reading surface.
   settings and exit; row two is the filmstrip; row three is previous chapter, the page count and
   next chapter. Buttons are 44px. The filmstrip replaces the page slider: numbered frames, the
   current one marked with `aria-current`, thumbnails only for pages already saved on the device
-  (it never downloads). The deck overlays the page: page fit and tap zones keep the 112px phone
-  inset, so showing it moves nothing. Mouse page-turn buttons and the view toggle stay at `md` up.
+  (it never downloads). The strip is one tab stop, on the current page; arrow keys, Home and End
+  move between frames, and only the frames near the visible stretch are mounted. The deck overlays
+  the page: page fit and tap zones keep the 112px phone inset, so showing it moves nothing. With
+  Reader chrome set to Always visible it can never be tapped away, so the page is fitted and centred
+  above the deck's measured height and the tap zones end there. Mouse page-turn buttons and the view toggle stay at `md` up.
 - Every action has one place. Phones have no More menu: Show tap zones, Maximize and the chapter
   actions are sections of the settings sheet, which hides its Keyboard section there. The floating
   round exit shows only while the chrome is hidden, at every width. It and the hidden page count add

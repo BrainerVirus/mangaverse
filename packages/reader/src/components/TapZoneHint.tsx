@@ -7,6 +7,7 @@ import type {
   ReaderSessionInput,
   TapZoneAction,
   TapZoneRegion,
+  ZoomStateSummary,
 } from '../core/types.js';
 
 /** How long the hint stays when nobody taps. */
@@ -56,6 +57,7 @@ function labelledZones(zones: readonly TapZoneRegion[]): ReadonlySet<string> {
 export function TapZoneHint({
   input,
   insets,
+  zoom,
   canToggleChrome,
   aboveDeck = false,
   leaving,
@@ -66,6 +68,8 @@ export function TapZoneHint({
 }: {
   readonly input: ReaderSessionInput;
   readonly insets: ReaderOverlayInsets;
+  /** A zoomed page has no tap zones, so nothing is drawn over it. */
+  readonly zoom?: ZoomStateSummary | undefined;
   /** False when the controls are pinned open or shut, so the centre has nothing to offer. */
   readonly canToggleChrome: boolean;
   /** The phone deck is open: the words move up, clear of it. The zones stay as they are. */
@@ -87,7 +91,7 @@ export function TapZoneHint({
     [onShown, onTimeout],
   );
   const strip = input.settings.readingMode === 'vertical';
-  const zones = calculateTapZones(input, insets).filter((zone) => {
+  const zones = calculateTapZones(input, insets, zoom).filter((zone) => {
     const action = hintAction(zone.action);
     return action !== undefined && (action !== 'toggleChrome' || (canToggleChrome && !strip));
   });
@@ -120,7 +124,8 @@ export function TapZoneHint({
             data-hint-action={action}
             className={cn(
               'absolute flex items-end justify-center p-2',
-              aboveDeck ? 'pb-32' : 'pb-6',
+              // The insets already end the zones above a deck that is pinned open.
+              aboveDeck && canToggleChrome ? 'pb-32' : 'pb-6',
               action === 'prevPage' && 'from-stage-zone-previous to-60%',
               action === 'nextPage' && 'from-stage-zone-next to-60%',
               action !== 'toggleChrome' && 'to-transparent',

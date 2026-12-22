@@ -431,12 +431,58 @@ describe('ReaderChrome', () => {
     );
 
     const film = within(screen.getByRole('group', { name: 'Pages' }));
-    expect(film.getAllByRole('button')).toHaveLength(300);
+    expect(film.getAllByRole('button').length).toBeLessThan(30);
     expect(film.getByRole('button', { name: 'Page 100' })).toHaveAttribute('aria-current', 'page');
     expect(drawn.has(100)).toBe(true);
     expect(drawn.size).toBeLessThan(30);
     await user.click(film.getByRole('button', { name: 'Page 102' }));
     expect(onPageChange).toHaveBeenCalledWith(102);
+  });
+
+  it('Given the phone filmstrip, When tabbed into, Then it is one stop and the arrows, Home and End move along it', async () => {
+    const user = userEvent.setup();
+    const onPageChange = vi.fn<(page: number) => void>();
+    const readerKeys = vi.fn<(event: Event) => void>();
+    document.addEventListener('keydown', readerKeys);
+    render(
+      <ReaderChrome
+        visible={true}
+        currentPage={100}
+        totalPages={300}
+        phoneLayout
+        onPageChange={onPageChange}
+        onOpenSettings={() => {}}
+        onNextChapter={() => {}}
+      />,
+    );
+    const frame = (page: number) => screen.getByRole('button', { name: `Page ${page}` });
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
+    await user.tab();
+    expect(frame(100)).toHaveFocus();
+    readerKeys.mockClear();
+    await user.keyboard('{ArrowRight}');
+    expect(frame(101)).toHaveFocus();
+    await user.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(frame(99)).toHaveFocus();
+    // Far frames are not mounted until focus goes there.
+    expect(screen.queryByRole('button', { name: 'Page 300' })).toBeNull();
+    await user.keyboard('{End}');
+    expect(frame(300)).toHaveFocus();
+    await user.keyboard('{ArrowRight}{Home}');
+    expect(frame(1)).toHaveFocus();
+    // None of these keys reached the reader, which would have turned the page.
+    expect(readerKeys).not.toHaveBeenCalled();
+    await user.keyboard('{Enter}');
+    expect(onPageChange).toHaveBeenCalledExactlyOnceWith(1);
+
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Next chapter' })).toHaveFocus();
+    // Leaving puts the stop back on the page being read.
+    await user.tab({ shift: true });
+    expect(frame(100)).toHaveFocus();
+    document.removeEventListener('keydown', readerKeys);
   });
 
   it('Given the chrome layouts, Then the reading insets stay the fixed 390 and 1280 geometry', () => {

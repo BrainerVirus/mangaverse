@@ -41,8 +41,6 @@ export interface StageIconButtonProps {
   readonly label: string;
   /** The bound action whose key the tooltip and `aria-keyshortcuts` carry. */
   readonly action?: KeyboardShortcutAction | undefined;
-  /** A literal key hint (the `?` help button); wins over `action`. */
-  readonly hint?: string | undefined;
   readonly shortcuts?: readonly KeyboardShortcut[] | undefined;
   readonly side?: 'top' | 'bottom' | undefined;
   readonly disabled?: boolean | undefined;
@@ -54,12 +52,11 @@ export interface StageIconButtonProps {
 /** One chrome icon button: stage tooltip (fine pointers) with its Kbd hint, scale press. */
 export const StageIconButton = forwardRef<HTMLButtonElement, StageIconButtonProps>(
   function StageIconButton(
-    { label, action, hint, shortcuts, side, disabled, hasPopup, onClick, children },
+    { label, action, shortcuts, side, disabled, hasPopup, onClick, children },
     ref,
   ) {
     const shortcut = action === undefined ? undefined : shortcutFor(shortcuts, action);
-    const hintText =
-      hint ?? (shortcut === undefined ? undefined : formatKeyboardShortcut(shortcut));
+    const hintText = shortcut === undefined ? undefined : formatKeyboardShortcut(shortcut);
     return (
       <Tooltip side={side ?? 'top'} tone="reader" content={stageTooltipLabel(label, hintText)}>
         <Button

@@ -1,0 +1,47 @@
+import { useCallback, useMemo } from 'react';
+import { useStateReducer } from '@app/design-system';
+import type { ReaderSettings } from '@app/shared';
+import {
+  isPhoneViewportWidth,
+  READER_PHONE_DECK_HEIGHT_PX,
+  resolveReaderChromeInsets,
+} from '../core/page-fit.js';
+import type { ReaderOverlayInsets, ReaderViewport } from '../core/types.js';
+
+export interface ReaderChromeInsets {
+  readonly insets: ReaderOverlayInsets;
+  /** The deck never hides, so the page is laid out above it instead of under it. */
+  readonly deckPinned: boolean;
+  /** Goes on the phone deck, whose real height the pinned layout reserves. */
+  readonly deckRef: (node: HTMLDivElement | null) => (() => void) | undefined;
+}
+
+/** The room the chrome claims from the page and the tap zones, for this viewport and setting. */
+export function useReaderChromeInsets(
+  viewport: ReaderViewport,
+  chromeVisibility: ReaderSettings['chromeVisibility'] | undefined,
+): ReaderChromeInsets {
+  const [deckHeight, setDeckHeight] = useStateReducer<number, number>(
+    // A node without layout (jsdom, a hidden container) keeps the last known height.
+    (current, next) => (next > 0 ? next : current),
+    READER_PHONE_DECK_HEIGHT_PX,
+  );
+  // Measured as the deck attaches, before paint; the observer follows text size and safe insets.
+  const deckRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) return undefined;
+      const measure = () => setDeckHeight(node.offsetHeight);
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(node);
+      return () => observer.disconnect();
+    },
+    [setDeckHeight],
+  );
+  const deckPinned = chromeVisibility === 'always' && isPhoneViewportWidth(viewport.width);
+  const insets = useMemo(
+    () => resolveReaderChromeInsets(viewport.width, deckPinned ? deckHeight : undefined),
+    [deckHeight, deckPinned, viewport.width],
+  );
+  return { insets, deckPinned, deckRef };
+}
