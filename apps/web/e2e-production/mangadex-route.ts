@@ -6,11 +6,15 @@ const cors = {
   'access-control-allow-headers': 'authorization, content-type',
 };
 
+/** The provider URL behind a gateway request, or the URL itself for a direct one. */
+function providerTarget(url: URL): URL | null {
+  return url.hostname === 'gateway.e2e.test' && url.pathname === '/fetch'
+    ? URL.parse(url.searchParams.get('url') ?? '')
+    : url;
+}
+
 function apiTarget(url: URL): URL | undefined {
-  const target =
-    url.hostname === 'gateway.e2e.test' && url.pathname === '/fetch'
-      ? URL.parse(url.searchParams.get('url') ?? '')
-      : url;
+  const target = providerTarget(url);
   return target?.origin === 'https://api.mangadex.org' ? target : undefined;
 }
 
@@ -47,6 +51,50 @@ export async function routeMangaDex(
           route.fulfill({ ...options, headers: { ...cors, ...options?.headers } }),
       },
       target,
+    );
+  };
+  await owner.route(matches, handle);
+  return () => owner.unroute(matches, handle);
+}
+
+const imageHosts = {
+  covers: /^uploads\.mangadex\.org$/,
+  pages: /\.mangadex\.network$/,
+};
+
+/** Whether a request asks for MangaDex image bytes, directly or through the gateway. */
+export function isMangaDexImage(url: URL, kind?: keyof typeof imageHosts): boolean {
+  const host = providerTarget(url)?.hostname ?? '';
+  return kind === undefined
+    ? Object.values(imageHosts).some((pattern) => pattern.test(host))
+    : imageHosts[kind].test(host);
+}
+
+/** Answers cover or page bytes on either transport; `target` is the provider's own URL. */
+export async function routeMangaDexImages(
+  owner: Page | BrowserContext,
+  kind: keyof typeof imageHosts,
+  respond: (route: Pick<Route, 'abort' | 'fallback' | 'fulfill'>, target: string) => Promise<void>,
+) {
+  const matches = (url: URL) => isMangaDexImage(url, kind);
+  const handle = async (route: Route) => {
+    const request = route.request();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    return respond(
+      {
+        abort: (code) => route.abort(code),
+        fallback: (options) => route.fallback(options),
+        fulfill: ({ contentType, ...options } = {}) =>
+          route.fulfill({
+            ...options,
+            headers: {
+              ...cors,
+              ...(contentType === undefined ? {} : { 'content-type': contentType }),
+              ...options.headers,
+            },
+          }),
+      },
+      providerTarget(new URL(request.url()))?.href ?? request.url(),
     );
   };
   await owner.route(matches, handle);

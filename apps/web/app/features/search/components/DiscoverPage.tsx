@@ -84,8 +84,8 @@ export interface DiscoverSectionFailure {
   readonly dnsHostname?: string;
   /** A redacted one-liner for Copy details. */
   readonly details?: string;
-  /** Remaining rate-limit wait, so the row can say how long instead of "a moment". */
-  readonly retryAfterMs?: number;
+  /** Usually clears on its own: the placeholder stays, with one calm note instead of an error. */
+  readonly transient?: boolean;
 }
 
 export interface DiscoverSection {
@@ -242,6 +242,39 @@ function SectionFailureActions({
   );
 }
 
+/** Stops the pulse of the placeholders inside: nothing is loading behind them right now. */
+const STILL_PLACEHOLDER_CLASSES = '[&_.animate-pulse]:animate-none';
+
+/** The calm note over a placeholder. It is overlaid, so the slot keeps its exact size. */
+function QuietFailureNote({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: (() => void) | undefined;
+}) {
+  const { t } = useLingui();
+  return (
+    <output className="absolute inset-x-0 top-16 flex justify-center px-4">
+      <ListRow
+        tone="card"
+        padding="row"
+        data-testid="discover-quiet-note"
+        className="flex max-w-full items-center gap-3"
+      >
+        <p className="type-body min-w-0 break-words">{message}</p>
+        {onRetry !== undefined ? (
+          <div className="shrink-0">
+            <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+              {t({ id: 'sync.retry', message: 'Retry' })}
+            </Button>
+          </div>
+        ) : null}
+      </ListRow>
+    </output>
+  );
+}
+
 function railViewportFromTarget(target: EventTarget): HTMLElement | null {
   if (!(target instanceof HTMLElement)) return null;
   if (target.matches('[data-rail-viewport]')) return target;
@@ -261,6 +294,7 @@ function DiscoverSectionPreview({
   onOpenManga,
   onSeeAll,
   onRetry,
+  quietNote,
   onLoadMore,
   onRetryNextPage,
   onCopyDetails,
@@ -274,6 +308,8 @@ function DiscoverSectionPreview({
   onOpenManga: (mangaId: MangaId) => void;
   onSeeAll: () => void;
   onRetry: (() => void) | undefined;
+  /** The page's one calm note, on the first section whose transient failure outlived its retries. */
+  quietNote: ReactNode;
   onLoadMore: (() => void) | undefined;
   onRetryNextPage: (() => void) | undefined;
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
@@ -317,7 +353,14 @@ function DiscoverSectionPreview({
         </div>
       ) : null}
 
-      {status === 'error' ? (
+      {status === 'error' && section.error?.transient === true ? (
+        <div className={`relative ${STILL_PLACEHOLDER_CLASSES}`}>
+          <DiscoverRailSkeleton />
+          {quietNote}
+        </div>
+      ) : null}
+
+      {status === 'error' && section.error?.transient !== true ? (
         <ListRow
           tone="warning"
           padding="row"
@@ -431,6 +474,7 @@ function DiscoverSectionRail({
   onResultAction?: (manga: MangaIdentity, action: string) => void;
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
+  const { t } = useLingui();
   const isFetchingNextPage = section.isFetchingNextPage === true;
   const canLoadMore =
     section.hasMore === true &&
@@ -479,8 +523,28 @@ function DiscoverSectionRail({
               </RailItem>
             ))
           : null}
+        {section.nextPageError?.transient === true ? (
+          <RailItem>
+            <div
+              className={`relative ${RAIL_CARD_TITLE_RESERVE_CLASSES} ${STILL_PLACEHOLDER_CLASSES}`}
+            >
+              <MangaCardSkeleton />
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={t({ id: 'discover.retryMore', message: 'Retry loading more titles' })}
+                  onClick={() => onRetryNextPage?.()}
+                >
+                  {t({ id: 'sync.retry', message: 'Retry' })}
+                </Button>
+              </div>
+            </div>
+          </RailItem>
+        ) : null}
       </Rail>
-      {section.nextPageError !== undefined ? (
+      {section.nextPageError !== undefined && section.nextPageError.transient !== true ? (
         <div className="mt-3">
           <LoadMoreFailure
             message={section.nextPageError.message}
@@ -674,7 +738,8 @@ function DiscoverExpandedSectionView({
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   const { t } = useLingui();
-  const hasInitialFailure = state.error !== undefined && state.results.length === 0;
+  const hasInitialFailure =
+    state.error !== undefined && state.error.transient !== true && state.results.length === 0;
 
   return (
     <div className="flex flex-col gap-4" data-testid="discover-expanded-section">
@@ -807,6 +872,16 @@ function ExpandedResults({
   );
 
   if (state.results.length === 0) {
+    if (state.error?.transient === true) {
+      return (
+        <div className={`relative ${STILL_PLACEHOLDER_CLASSES}`}>
+          <div aria-hidden="true">
+            <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
+          </div>
+          <QuietFailureNote message={state.error.message} onRetry={onRetry} />
+        </div>
+      );
+    }
     return state.isLoading ? (
       <LoadingState type="grid" count={DISCOVER_SECTION_PAGE_SIZE} />
     ) : (
@@ -1401,6 +1476,13 @@ function DiscoverSpotlightSlot({
   if (spotlightManga === undefined && section.status === 'loading') {
     return <DiscoverSpotlightSkeleton />;
   }
+  if (spotlightManga === undefined && section.error?.transient === true) {
+    return (
+      <div className={STILL_PLACEHOLDER_CLASSES}>
+        <DiscoverSpotlightSkeleton />
+      </div>
+    );
+  }
   return (
     <DiscoverSpotlight
       manga={spotlightManga}
@@ -1441,6 +1523,11 @@ function DiscoverRailSections({
   const { t } = useLingui();
   const providerName = provider.providerName;
   const hasLoadingSection = provider.sections.some((section) => section.status === 'loading');
+  const quietSections = provider.sections.filter(
+    (section) => section.status === 'error' && section.error?.transient === true,
+  );
+  // Placed once every section has settled, so the note never jumps from one slot to another.
+  const firstQuiet = hasLoadingSection ? undefined : quietSections[0];
   return (
     <>
       {hasLoadingSection && !offline ? (
@@ -1469,6 +1556,20 @@ function DiscoverRailSections({
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
           onSeeAll={() => onSeeAllSection(provider.providerId, section.id)}
           onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
+          quietNote={
+            section === firstQuiet && section.error !== undefined && !offline ? (
+              <QuietFailureNote
+                message={section.error.message}
+                onRetry={
+                  onRetrySection === undefined
+                    ? undefined
+                    : () => {
+                        for (const quiet of quietSections) onRetrySection(quiet.id);
+                      }
+                }
+              />
+            ) : null
+          }
           onLoadMore={
             onLoadMoreRailSection === undefined
               ? undefined
@@ -1575,14 +1676,20 @@ function DiscoverAllSectionsFailurePanel({
   );
 }
 
-/** The sections when every one of them failed (O3); empty otherwise. */
+/**
+ * The sections when every one of them failed (O3); empty otherwise. A transient failure keeps
+ * its placeholder instead, unless the page is offline and its own note already speaks.
+ */
 function failedSectionsOf(
   provider: DiscoverProviderFeed,
   isExpandedView: boolean,
+  offline: boolean,
 ): readonly DiscoverSection[] {
   return !isExpandedView &&
     provider.sections.length > 0 &&
-    provider.sections.every((section) => section.status === 'error')
+    provider.sections.every(
+      (section) => section.status === 'error' && (offline || section.error?.transient !== true),
+    )
     ? provider.sections
     : [];
 }
@@ -1735,7 +1842,7 @@ function DiscoverProviderBrowser({
               provider={activeProvider}
               isExpandedView={isExpandedView}
               expandedSectionState={expandedSectionState}
-              failedSections={failedSectionsOf(activeProvider, isExpandedView)}
+              failedSections={failedSectionsOf(activeProvider, isExpandedView, offline)}
               offline={offline}
               onOpenManga={onOpenManga}
               {...(onResultAction === undefined ? {} : { onResultAction })}

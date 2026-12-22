@@ -14,11 +14,12 @@
     },
     {
       "shard": 2,
-      "estimatedSeconds": 487.93,
+      "estimatedSeconds": 648.74,
       "files": [
         "e2e-production/manga-detail-library.spec.ts",
         "e2e-production/onboarding-replay.spec.ts",
         "e2e-production/reader-chrome-design.spec.ts",
+        "e2e-production/silent-recovery.spec.ts",
         "e2e-production/status-pages.spec.ts",
         "e2e-production/ui-sdk-agent.spec.ts",
         "e2e-production/visual-audit.spec.ts"

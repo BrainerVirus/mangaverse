@@ -16,6 +16,7 @@ import {
   test,
   TINY_JPEG,
 } from './helpers.js';
+import { isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * Search and Discover on a phone, signed in and signed out (mobile audit round 2).
@@ -82,8 +83,8 @@ async function phoneContext(
 /** Images never leave the machine; no scenario asserts on cover bytes. */
 async function serveImages(context: BrowserContext): Promise<void> {
   await Promise.all(
-    ['**/uploads.mangadex.org/**', '**/*.mangadex.network/**'].map((pattern) =>
-      context.route(pattern, (route) =>
+    (['covers', 'pages'] as const).map((kind) =>
+      routeMangaDexImages(context, kind, (route) =>
         route.fulfill({
           status: 200,
           headers: { 'access-control-allow-origin': '*', 'content-type': 'image/jpeg' },
@@ -142,6 +143,7 @@ async function fakeGateway(context: BrowserContext): Promise<{ count: () => numb
       const request = route.request();
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
       const url = new URL(request.url());
+      if (isMangaDexImage(url)) return route.fallback();
       const target = url.searchParams.get('url') ?? '';
       if (url.pathname === '/fetch' && target.startsWith('https://api.mangadex.org/')) {
         count += 1;

@@ -480,7 +480,7 @@ describe('/discover route callbacks and branches', () => {
     expect(mocks.sectionPageFn).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the gateway quota horizon instead of blaming the source for its own 429', async () => {
+  it('keeps a rate limit calm: one plain sentence, no countdown and no blame', async () => {
     mocks.previewFns = {
       latest: async () => {
         throw Object.assign(new Error('Your shared gateway allowance is used up.'), {
@@ -511,16 +511,103 @@ describe('/discover route callbacks and branches', () => {
       expect(data.providers[0]?.sections[0]?.error).toEqual(
         expect.objectContaining({
           kind: 'rate-limited',
-          message: 'Your shared gateway allowance is used up. Try again in 20s.',
-          retryAfterMs: 20_000,
+          transient: true,
+          message: 'Titles are taking longer than usual to load.',
         }),
       );
     });
-    const erroredData = mocks.captured?.data as
-      | { providers: { sections: { error?: { message?: string } }[] }[] }
-      | undefined;
-    const error = erroredData?.providers[0]?.sections[0]?.error;
-    expect(error?.message).not.toContain('Provider A is limiting');
+  });
+
+  it.each([
+    ['a section', {}],
+    ['the expanded section', { provider: 'prov-a', section: 'latest' }],
+  ])(
+    'keeps the calm note of %s through a background recovery, and Retry clears it',
+    async (_label, search) => {
+      mocks.search = search;
+      // A horizon this long skips the retries inside a load, so one rejection is one failed load.
+      const limited = Object.assign(new Error('HTTP 429'), {
+        code: 'platform.gateway-refused',
+        details: { status: 429, gatewayError: 'rate_limited', retryAfterMs: 60_000 },
+      });
+      const page = { results: [{ id: 'manga-1', canonicalTitle: 'One' }], offset: 0 };
+      const loads: { fail: () => void; succeed: () => void }[] = [];
+      const load = () =>
+        new Promise<unknown>((resolve, reject) => {
+          loads.push({ fail: () => reject(limited), succeed: () => resolve(page) });
+        });
+      mocks.previewFns = { latest: load, popular: async () => ({ results: [] }) };
+      mocks.sectionPageFn.mockImplementation(load);
+      const { client } = renderRoute();
+      const expanded = 'section' in search;
+      const queryKey = expanded ? ['discover', 'section'] : ['preview', 'prov-a', 'latest'];
+      const view = () => {
+        type View = { error?: { transient?: boolean }; results: unknown[] } | undefined;
+        const data = mocks.captured?.data as { providers: { sections: View[] }[] } | undefined;
+        const shown = expanded
+          ? (mocks.captured?.expandedSectionState as View)
+          : data?.providers[0]?.sections[0];
+        return { note: shown?.error?.transient === true, titles: shown?.results.length };
+      };
+      const settle = async (index: number, outcome: 'fail' | 'succeed') => {
+        await waitFor(() => expect(loads).toHaveLength(index + 1));
+        await act(async () => loads[index]![outcome]());
+        await waitFor(() => expect(client.isFetching({ queryKey })).toBe(0));
+      };
+      const recover = async (index: number) => {
+        // What the recovery interval does.
+        act(() => void client.refetchQueries({ queryKey }));
+        await waitFor(() => expect(loads).toHaveLength(index + 1));
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+        expect(client.isFetching({ queryKey })).toBe(1);
+      };
+
+      await settle(0, 'fail');
+      await waitFor(() => expect(view()).toEqual({ note: true, titles: 0 }));
+      for (const attempt of [1, 2]) {
+        await recover(attempt);
+        expect(view()).toEqual({ note: true, titles: 0 });
+        await settle(attempt, 'fail');
+        expect(view()).toEqual({ note: true, titles: 0 });
+      }
+
+      // Retry pressed while a background attempt is in flight starts over behind the skeleton.
+      await recover(3);
+      act(() => {
+        if (expanded) (mocks.captured!.onRetryExpandedSection as () => void)();
+        else (mocks.captured!.onRetrySection as (id: string) => void)('latest');
+      });
+      await waitFor(() => expect(loads).toHaveLength(5));
+      await waitFor(() => expect(view()).toEqual({ note: false, titles: 0 }));
+      await settle(4, 'fail');
+      await waitFor(() => expect(view()).toEqual({ note: true, titles: 0 }));
+
+      await recover(5);
+      await settle(5, 'succeed');
+      await waitFor(() => expect(view()).toEqual({ note: false, titles: 1 }));
+    },
+  );
+
+  it('keeps the titles on screen when a refresh of a loaded section fails', async () => {
+    const latest = vi
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValueOnce({ results: [{ id: 'manga-1', canonicalTitle: 'One' }] })
+      .mockRejectedValue(Object.assign(new Error('HTTP 403'), { status: 403 }));
+    mocks.previewFns = { latest, popular: async () => ({ results: [] }) };
+    const { client, invalidate } = renderRoute();
+    invalidate.mockRestore();
+    const section = () =>
+      (
+        mocks.captured?.data as
+          | { providers: { sections: { status: string; results: { id: string }[] }[] }[] }
+          | undefined
+      )?.providers[0]?.sections[0];
+    await waitFor(() => expect(section()?.status).toBe('ok'));
+    await act(async () => {
+      await client.refetchQueries({ queryKey: ['preview'] });
+    });
+    expect(latest).toHaveBeenCalledTimes(2);
+    expect(section()).toMatchObject({ status: 'ok', results: [{ id: 'manga-1' }] });
   });
 
   it('reports settings failure and section and page failure classifications', async () => {
@@ -529,11 +616,11 @@ describe('/discover route callbacks and branches', () => {
       latest: async () => {
         throw Object.assign(new Error('HTTP 429'), {
           status: 429,
-          details: { retryAfterMs: 1500, cause: { details: { retryAfterMs: 9000 } } },
+          details: { retryAfterMs: 15_000 },
         });
       },
       popular: async () => {
-        throw Object.assign(new Error('rate limited'), { status: 429 });
+        throw Object.assign(new Error('forbidden'), { status: 403 });
       },
     };
     const { unmount } = renderRoute();
@@ -557,11 +644,10 @@ describe('/discover route callbacks and branches', () => {
       expect(data.providers[0]?.sections[0]?.status).toBe('error');
       expect(data.providers[0]?.sections[0]?.error).toMatchObject({
         kind: 'rate-limited',
-        message: 'Provider A is limiting requests. Try again in 2s.',
-        retryAfterMs: 1500,
+        message: 'Titles are taking longer than usual to load.',
       });
-      expect(data.providers[0]?.sections[1]?.error).toMatchObject({ kind: 'rate-limited' });
-      expect(data.providers[0]?.sections[1]?.error?.message).not.toContain('Try again in');
+      expect(data.providers[0]?.sections[1]?.error).toBeDefined();
+      expect(data.providers[0]?.sections[1]?.error).not.toHaveProperty('transient');
     });
     await act(async () => {
       await (mocks.captured!.onRetrySettings as () => Promise<void>)();

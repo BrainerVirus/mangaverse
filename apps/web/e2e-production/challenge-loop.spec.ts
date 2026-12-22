@@ -4,7 +4,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { artifactPath, dataHostMode, test } from './challenge-helpers.js';
 import { reloadDurable, waitForPingQuiet } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * #491 probe (#492 sweep): the owner's iPhone loop was a *returning* profile on
@@ -38,10 +38,10 @@ async function failProvider(page: Page, calls: { count: number }) {
       body: JSON.stringify({ result: 'error', errors: [{ status: 403 }] }),
     });
   });
-  await page.route('**/uploads.mangadex.org/**', (route) =>
+  await routeMangaDexImages(page, 'covers', (route) =>
     route.fulfill({ status: 403, headers: PROVIDER_403, body: '{}' }),
   );
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({ status: 403, headers: PROVIDER_403, body: '{}' }),
   );
 }

@@ -242,6 +242,8 @@ export async function createHarness(options) {
   const env = {
     SUPABASE_URL: SUPABASE,
     SUPABASE_ANON_KEY: "test-anon-key",
+    // Limit tests assert the decision itself; hold tests opt back in.
+    QUOTA_HOLD_MS: "0",
     ...(options.env ?? {}),
   };
   const quota =
@@ -258,6 +260,7 @@ export async function createHarness(options) {
     {
       fetchImpl: fake.fetchImpl,
       now: clock.now,
+      ...(options.sleep !== undefined ? { sleep: options.sleep } : {}),
       ...(options.policy !== undefined ? { policy: options.policy } : {}),
       ...(options.cacheApi !== undefined ? { cacheApi: options.cacheApi } : {}),
       log: (event) => logs.push(event),

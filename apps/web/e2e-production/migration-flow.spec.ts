@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { expect, type Page } from '@playwright/test';
 
 import { fixturesDir, keepUnsignedProvider, test, TINY_JPEG, waitForPingQuiet } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -96,10 +96,10 @@ async function mockTwoManga(
     });
   });
 
-  await page.route('**/uploads.mangadex.org/**', async (route) => {
+  await routeMangaDexImages(page, 'covers', async (route) => {
     await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });
 }
@@ -814,7 +814,7 @@ test('Given a title with reading progress and an offline download, When migrated
   ).toBeVisible();
 
   await routeMangaDex(page, 'all', (route) => route.abort('failed'));
-  await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
+  await routeMangaDexImages(page, 'pages', (route) => route.abort('failed'));
   await page.goto(downloadedReaderUrl);
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
   const image = page.getByTestId('reader-surface').locator('img').first();

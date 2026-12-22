@@ -276,50 +276,45 @@ describe('web gateway routing', () => {
     expect(result.value.bodyText).toBe('{"gateway":true}');
   });
 
-  it('skips the direct API request with preferGatewayApi while image bytes stay direct-first', async () => {
-    const getAccessToken = vi.fn<() => Promise<string>>(async () => 'session-token');
-    const fetchImpl = vi.fn<FetchFn>(async (input) => {
-      const url = String(input);
-      if (url.startsWith('https://gateway.test/')) {
-        return new Response('{"gateway":true}', {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      if (url === IMAGE_URL) {
-        return new Response(new Uint8Array([9, 8, 7]), {
-          status: 200,
-          headers: { 'content-type': 'image/jpeg' },
-        });
-      }
-      throw new Error(`unexpected direct request: ${url}`);
-    });
+  it.each(['cover', 'page'] as const)(
+    'never asks MangaDex for a %s directly: its placeholder is a valid 200 image',
+    async (operation) => {
+      const fetchImpl = vi.fn<FetchFn>(
+        async (input) =>
+          new Response(
+            new Uint8Array(String(input).startsWith('https://gateway.test/') ? [1, 2] : [9, 9, 9]),
+            { status: 200, headers: { 'content-type': 'image/jpeg' } },
+          ),
+      );
+      const adapter = await setup({ fetchImpl, gateway: gatewayConfig({ preferGateway: true }) });
+
+      const image = await adapter.network.fetchBytes(IMAGE_URL, {
+        providerId: 'mangadex',
+        operation,
+      });
+
+      if (!image.ok) throw new Error('expected image bytes');
+      expect(image.value?.data.byteLength).toBe(2);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      const target = new URL(String(fetchImpl.mock.calls[0]?.[0]));
+      expect(target.origin).toBe('https://gateway.test');
+      expect(target.searchParams.get('operation')).toBe(operation);
+      expect(target.searchParams.get('url')).toBe(IMAGE_URL);
+    },
+  );
+
+  it('refuses a signed-out image without a direct attempt', async () => {
+    const fetchImpl = vi.fn<FetchFn>(async () => new Response('direct'));
     const adapter = await setup({
       fetchImpl,
-      gateway: gatewayConfig({ preferGatewayApi: true, getAccessToken }),
+      gateway: gatewayConfig({ preferGateway: true, getAccessToken: () => undefined }),
     });
-
-    const api = await adapter.providerNetwork.request({ providerId: 'mangadex', url: API_URL });
-    expect(api.ok).toBe(true);
-    if (!api.ok) throw new Error('expected the gateway API response');
-    expect(api.value.bodyText).toBe('{"gateway":true}');
-    expect(getAccessToken).toHaveBeenCalled();
-    expect(fetchImpl.mock.calls.some(([input]) => String(input).startsWith(API_ORIGIN))).toBe(
-      false,
-    );
-
     const image = await adapter.network.fetchBytes(IMAGE_URL, { providerId: 'mangadex' });
-    expect(image.ok).toBe(true);
-    if (!image.ok) throw new Error('expected image bytes');
-    expect(image.value?.data.byteLength).toBe(3);
-    expect(
-      fetchImpl.mock.calls.some(([input]) => String(input).startsWith('https://gateway.test/')),
-    ).toBe(true);
-    const directImageCall = fetchImpl.mock.calls.find(([input]) => String(input) === IMAGE_URL);
-    expect(directImageCall).toBeDefined();
+    expect(image).toMatchObject({ ok: false, error: { details: { gatewayError: 'signed_out' } } });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('keeps signed-out behavior unchanged with preferGatewayApi: no direct API attempt', async () => {
+  it('keeps signed-out behavior unchanged with preferGateway: no direct API attempt', async () => {
     const fetchImpl = vi.fn<FetchFn>(async (input) => {
       if (String(input).startsWith(API_ORIGIN)) {
         return new Response('{"direct":true}', { status: 200 });
@@ -328,7 +323,7 @@ describe('web gateway routing', () => {
     });
     const adapter = await setup({
       fetchImpl,
-      gateway: gatewayConfig({ preferGatewayApi: true, getAccessToken: () => undefined }),
+      gateway: gatewayConfig({ preferGateway: true, getAccessToken: () => undefined }),
     });
 
     const result = await adapter.providerNetwork.request({

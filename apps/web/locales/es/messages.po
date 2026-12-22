@@ -2621,11 +2621,10 @@ msgstr "No se pudo cargar Descubrir de {providerName}"
 msgid "discover.providers"
 msgstr "Proveedores de Descubrir"
 
-#. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
-#: app/routes/discover.lazy.tsx
-msgid "discover.rateLimited"
-msgstr "{providerName} está limitando las solicitudes. Vuelve a intentarlo en {seconds} s."
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.retryMore"
+msgstr "Reintentar la carga de más títulos"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -2726,10 +2725,11 @@ msgstr "Inicia sesión para explorar proveedores"
 msgid "discover.spotlight"
 msgstr "Destacado · {sectionTitle}"
 
+#. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
-msgid "discover.thisProvider"
-msgstr "Este proveedor"
+msgid "discover.takingLonger"
+msgstr "Los títulos están tardando más de lo habitual en cargar."
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts

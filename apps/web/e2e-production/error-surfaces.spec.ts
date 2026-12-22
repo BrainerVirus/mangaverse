@@ -96,7 +96,7 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
   let providerCalls = 0;
   await routeMangaDex(page, 'search', async (route) => {
     providerCalls += 1;
-    if (failing) await route.fulfill({ status: 503, body: 'upstream token=abc123 exploded' });
+    if (failing) await route.fulfill({ status: 403, body: 'upstream token=abc123 exploded' });
     else await route.fallback();
   });
 
@@ -109,8 +109,8 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
   await expect(pageError).toContainText('MangaDex couldn’t load Discover');
   await expect(page.getByTestId('discover-section-latest-error')).toHaveCount(0);
   // The cause copy, not provider text or the status, is what the user sees.
-  await expect(pageError).toContainText('The source had a problem.');
-  await expect(pageError).not.toContainText('503');
+  await expect(pageError).toContainText('This network is blocking the source.');
+  await expect(pageError).not.toContainText('403');
   await expect(page.locator('body')).not.toContainText('abc123');
   await expect(toasts(page)).toHaveCount(0);
 
@@ -133,7 +133,7 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
   await pageError.getByRole('button', { name: 'Copy details' }).click();
   await expect(pageError.getByText('Copied')).toBeVisible();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe('Cause: server error · Code: provider-unavailable · Status: 503');
+  expect(copied).toBe('Cause: blocked · Code: provider-unavailable · Status: 403');
 
   failing = false;
   const beforeRetry = providerCalls;
@@ -161,7 +161,7 @@ test('Given one provider section fails, When Discover loads, Then its row fails 
     if (url.searchParams.get('order[rating]') !== null) {
       providerCalls += 1;
       if (failing) {
-        await route.fulfill({ status: 503, body: 'upstream token=abc123 exploded' });
+        await route.fulfill({ status: 403, body: 'upstream token=abc123 exploded' });
         return;
       }
     }
@@ -173,7 +173,7 @@ test('Given one provider section fails, When Discover loads, Then its row fails 
   const sectionError = page.getByTestId('discover-section-top-rated-error');
   await expect(sectionError).toBeVisible({ timeout: 30_000 });
   await expect(sectionError).toContainText('Top rated couldn’t load');
-  await expect(sectionError).toContainText('The source had a problem.');
+  await expect(sectionError).toContainText('This network is blocking the source.');
   await expect(page.getByTestId('discover-all-sections-error')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible();
   await expect(page.locator('body')).not.toContainText('abc123');

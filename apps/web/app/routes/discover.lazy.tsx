@@ -1,6 +1,13 @@
 import { useConnectivity } from '../lib/use-connectivity.js';
 import { createLazyFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
-import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  hashKey,
+  useInfiniteQuery,
+  useQueries,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import type { I18n } from '@lingui/core';
@@ -44,6 +51,13 @@ import {
   discoverProvidersQueryOptions,
   discoverSettingsQueryOptions,
 } from '../queries/discover-query-options.js';
+import {
+  isTransientFailure,
+  retryTransient,
+  transientRecoveryInterval,
+  transientRetryDelay,
+} from '../queries/transient-retry.js';
+import { useHeldFailures } from '../queries/use-held-failures.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
 import { goBackIfMarked, readerSessionState } from '../lib/navigation-history.js';
@@ -99,55 +113,29 @@ function resolveExpandedSectionMeta(
   return title === null ? null : { binding, title, sectionId: expandedSection.sectionId };
 }
 
-/** Reads the remaining rate-limit horizon out of the normalized failure chain. */
-function retryAfterMsOf(error: unknown): number | undefined {
-  let current: unknown = error;
-  for (let depth = 0; depth < 5 && typeof current === 'object' && current !== null; depth += 1) {
-    const details = (current as { readonly details?: unknown }).details;
-    if (typeof details === 'object' && details !== null) {
-      const value = (details as { readonly retryAfterMs?: unknown }).retryAfterMs;
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
-    }
-    current = (current as { readonly cause?: unknown }).cause;
-  }
-  return undefined;
-}
-
 /**
- * A rate-limited source gets its real horizon in the copy; everything else uses
- * the shared classifier, so offline, database and provider failures never share
- * one static sentence.
+ * A failure that usually clears on its own keeps the section's placeholder with one calm
+ * sentence; everything else uses the shared classifier, so offline, database and provider
+ * failures never share one static sentence.
  */
-function describeSectionFailure(
-  error: unknown,
-  providerName: string,
-  i18n: I18n,
-): DiscoverSectionFailure {
+function describeSectionFailure(error: unknown, i18n: I18n): DiscoverSectionFailure {
   const failure = describeProviderFailure(error);
-  const retryAfterMs = failure.retryAfterMs ?? retryAfterMsOf(error);
-  const seconds = Math.ceil((retryAfterMs ?? 0) / 1000);
-  // A gateway quota or upstream park already has source-aware copy with the
-  // horizon; only a plain provider 429 is described with the provider's name.
-  const gatewayManaged =
-    failure.rateLimit?.source === 'gateway_quota' ||
-    failure.rateLimit?.source === 'upstream_mangadex';
-  const message =
-    failure.kind === 'rate-limited' && retryAfterMs !== undefined && !gatewayManaged
-      ? i18n._(
-          msg({
-            id: 'discover.rateLimited',
-            comment: 'Provider name, then the remaining rate-limit wait in seconds.',
-            message: `${providerName} is limiting requests. Try again in ${seconds}s.`,
-          }),
-        )
-      : failure.message;
+  const transient = isTransientFailure(failure);
   return {
     kind: failure.kind,
-    message,
+    message: transient
+      ? i18n._(
+          msg({
+            id: 'discover.takingLonger',
+            comment: 'Calm note over a section placeholder after silent retries did not succeed.',
+            message: 'Titles are taking longer than usual to load.',
+          }),
+        )
+      : failure.message,
     details: failure.details,
+    ...(transient ? { transient: true } : {}),
     ...(failure.networkCause !== undefined ? { networkCause: failure.networkCause } : {}),
     ...(failure.dnsHostname !== undefined ? { dnsHostname: failure.dnsHostname } : {}),
-    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };
 }
 
@@ -218,13 +206,14 @@ function useExpandedSection(
   meta: ExpandedSectionMeta | null,
   activeProviderId: string | null,
   providerEnabled: boolean,
-  providerName: string,
   explicitContent: boolean,
   selectionScopeKey: string,
 ) {
   const { i18n } = useLingui();
+  const queryClient = useQueryClient();
+  const queryKey = expandedSectionQueryKey(expandedSection, explicitContent, selectionScopeKey);
   const query = useInfiniteQuery({
-    queryKey: expandedSectionQueryKey(expandedSection, explicitContent, selectionScopeKey),
+    queryKey,
     queryFn: ({ pageParam, signal }) =>
       fetchProviderSectionPage(
         db!,
@@ -239,8 +228,9 @@ function useExpandedSection(
     getNextPageParam: (lastPage) =>
       lastPage.hasMore ? lastPage.offset + PROVIDER_SECTION_PAGE_SIZE : undefined,
     meta: { feedback: { surface: 'inline' }, providerNetwork: true },
-    // Interactive: never queue a second request behind a parked gate or timeout.
-    retry: false,
+    retry: retryTransient,
+    retryDelay: transientRetryDelay,
+    refetchInterval: transientRecoveryInterval,
     enabled: canLoadExpandedSection(
       providerEnabled,
       dbStatus,
@@ -256,23 +246,26 @@ function useExpandedSection(
     [query.data?.pages],
   );
 
+  const [heldFailure] = useHeldFailures([hashKey(queryKey)], [query]);
+  const failure = query.isError ? query.error : heldFailure;
   const error =
-    query.isError && results.length === 0
-      ? describeSectionFailure(query.error, providerName, i18n)
+    failure !== undefined && results.length === 0
+      ? describeSectionFailure(failure, i18n)
       : undefined;
 
   const nextPageError = query.isFetchNextPageError
-    ? describeSectionFailure(query.error, providerName, i18n)
+    ? describeSectionFailure(query.error, i18n)
     : undefined;
 
   // A failed next page retries only that page; a failed first page starts over.
-  const retry = useCallback(() => {
+  const retry = () => {
     if ((query.data?.pages.length ?? 0) > 0) {
       void query.fetchNextPage();
       return;
     }
-    void query.refetch();
-  }, [query]);
+    // A reset, not a refetch: it hides the failure and restarts the silent retries.
+    void queryClient.resetQueries({ queryKey, exact: true });
+  };
 
   const loadMore = useCallback(() => {
     if (query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError) {
@@ -347,6 +340,7 @@ function buildDiscoverData(
   sectionQueries: readonly DiscoverSectionQuery[],
   i18n: I18n,
   railSections: readonly RailSectionLoadState[],
+  heldFailures: readonly unknown[],
 ): DiscoverPageData | undefined {
   if (providers === undefined) return undefined;
   return {
@@ -363,11 +357,11 @@ function buildDiscoverData(
         providerName: provider.providerName,
         sections: provider.sections.map((section, index) =>
           toDiscoverSection(
-            provider.providerName,
             section,
             sectionQueries[index],
             i18n,
             railSections[index],
+            heldFailures[index],
           ),
         ),
       };
@@ -376,21 +370,22 @@ function buildDiscoverData(
 }
 
 function toDiscoverSection(
-  providerName: string,
   section: DiscoverProviderDescriptor['sections'][number],
   query: DiscoverSectionQuery | undefined,
   i18n: I18n,
   rail: RailSectionLoadState | undefined,
+  heldFailure: unknown,
 ): DiscoverPageData['providers'][number]['sections'][number] {
-  if (query === undefined || query.isPending) {
+  if (query === undefined || (query.isPending && heldFailure === undefined)) {
     return { ...section, results: [], status: 'loading' };
   }
-  if (query.isError) {
+  // Titles already loaded stay on screen when a refresh fails.
+  if (query.data === undefined && (query.isError || heldFailure !== undefined)) {
     return {
       ...section,
       results: [],
       status: 'error',
-      error: describeSectionFailure(query.error, providerName, i18n),
+      error: describeSectionFailure(query.isError ? query.error : heldFailure, i18n),
     };
   }
   const results = uniqueTitles(query.data?.results ?? []);
@@ -401,7 +396,7 @@ function toDiscoverSection(
     hasMore: query.data?.hasMore === true,
     ...(rail?.isFetching ? { isFetchingNextPage: true } : {}),
     ...(rail?.error != null && !rail.isFetching
-      ? { nextPageError: describeSectionFailure(rail.error, providerName, i18n) }
+      ? { nextPageError: describeSectionFailure(rail.error, i18n) }
       : {}),
   };
 }
@@ -520,14 +515,19 @@ function deriveDiscoverSessionFailure(
   );
 }
 
-/** Retries one preview by its section id, so a failed section never refetches the rest. */
+/**
+ * Retries one preview by its section id, so a failed section never refetches the rest. A reset,
+ * not a refetch: it hides the failure and restarts the silent retries.
+ */
 function createDiscoverSectionRetry(
   activeSections: DiscoverProviderDescriptor['sections'],
-  sectionQueries: readonly { readonly refetch: () => unknown }[],
+  resetPreview: (queryKey: QueryKey) => unknown,
+  previewKeys: readonly QueryKey[],
 ): (sectionId: string) => void {
   return (sectionId) => {
     const index = activeSections.findIndex((section) => section.id === sectionId);
-    if (index >= 0) void sectionQueries[index]?.refetch();
+    const queryKey = previewKeys[index];
+    if (queryKey !== undefined) void resetPreview(queryKey);
   };
 }
 
@@ -575,13 +575,11 @@ function useDiscoverActiveProvider(
 ) {
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
-  const { t, i18n } = useLingui();
+  const { i18n } = useLingui();
   const activeProvider =
     providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
   const activeSections = activeProvider?.sections ?? [];
-  const activeProviderName =
-    activeProvider?.providerName ?? t({ id: 'discover.thisProvider', message: 'This provider' });
 
   const selectionScopeKey = activeProvider?.selectionScopeKey ?? 'unresolved';
   const previews = activeSections.map((section) => ({
@@ -597,6 +595,10 @@ function useDiscoverActiveProvider(
     enabled: dbReady && activeProviderId !== null && providerEnabled && !isExpandedView,
   }));
   const sectionQueries = useQueries({ queries: previews });
+  const heldFailures = useHeldFailures(
+    previews.map(({ queryKey }) => hashKey(queryKey)),
+    sectionQueries,
+  );
   const queryClient = useQueryClient();
   // Observe one disabled continuation per rail. Scroll and Retry explicitly fetch it;
   // Query coalesces rapid scroll events and cancels when the provider changes.
@@ -607,7 +609,8 @@ function useDiscoverActiveProvider(
       return {
         queryKey: [...queryKey, 'rail', offset],
         enabled: false,
-        retry: false,
+        retry: retryTransient,
+        retryDelay: transientRetryDelay,
         meta: meta ?? { feedback: { surface: 'inline' }, providerNetwork: true },
         queryFn: ({ signal }: { signal: AbortSignal }) =>
           fetchProviderSectionPage(
@@ -645,15 +648,22 @@ function useDiscoverActiveProvider(
   };
 
   const data = providerEnabled
-    ? buildDiscoverData(providersData, activeProviderId, sectionQueries, i18n, continuations)
+    ? buildDiscoverData(
+        providersData,
+        activeProviderId,
+        sectionQueries,
+        i18n,
+        continuations,
+        heldFailures,
+      )
     : undefined;
 
   return {
     activeProviderId,
     activeSections,
-    activeProviderName,
     stageSelectionScopeKey: selectionScopeKey,
     sectionQueries,
+    previewKeys: previews.map(({ queryKey }) => queryKey),
     loadMoreRailSection,
     data,
   };
@@ -672,9 +682,9 @@ function useDiscoverFeed(
   const {
     activeProviderId,
     activeSections,
-    activeProviderName,
     stageSelectionScopeKey,
     sectionQueries,
+    previewKeys,
     loadMoreRailSection,
     data,
   } = useDiscoverActiveProvider(
@@ -704,7 +714,6 @@ function useDiscoverFeed(
     expandedSectionMeta,
     activeProviderId,
     providerEnabled,
-    activeProviderName,
     sources.explicitContent,
     stageSelectionScopeKey,
   );
@@ -715,8 +724,8 @@ function useDiscoverFeed(
     providerEnabled,
     activeProviderId,
     activeSections,
-    activeProviderName,
     sectionQueries,
+    previewKeys,
     loadMoreRailSection,
     data,
     expandedSection,
@@ -793,7 +802,11 @@ function LocalizedDiscoverRoute() {
     feed.providers.length,
   );
 
-  const retrySection = createDiscoverSectionRetry(feed.activeSections, feed.sectionQueries);
+  const retrySection = createDiscoverSectionRetry(
+    feed.activeSections,
+    (queryKey) => queryClient.resetQueries({ queryKey, exact: true }),
+    feed.previewKeys,
+  );
 
   const dnsSuggestion = (
     <DiscoverDnsSuggestion

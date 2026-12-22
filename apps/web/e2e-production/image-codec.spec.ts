@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 
 import { MANGADEX_APP_MANGA_ID, showReaderControls, test, TINY_JPEG } from './helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -15,8 +16,7 @@ test('Given AVIF and mislabeled JXL pages, When the reader opens, Then AVIF rend
   quickOnboarding,
   mockMangaDex,
 }) => {
-  await page.route('**/*.mangadex.network/**', (route) => {
-    const url = route.request().url();
+  await routeMangaDexImages(page, 'pages', (route, url) => {
     const headers = { 'access-control-allow-origin': '*' };
     if (url.includes('/x1-')) {
       return route.fulfill({

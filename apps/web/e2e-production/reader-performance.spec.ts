@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { fixturesDir, MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
 import { pagePng } from './raster-page.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 /** A realistic page bitmap: the fixture's pages are served as this 800x1200 raster. */
 const PAGE = pagePng(800, 1200);
@@ -79,7 +79,7 @@ test('Given a cached chapter, When it reopens and pages turn, Then repeated open
 }) => {
   // Serve a real 800x1200 raster instead of the 1x1 fixture, so decode and paint
   // see a realistic page (the recorded fixture would make both nearly free).
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: PAGE }),
   );
   // First open downloads and caches the chapter; it is the uncached case.
@@ -130,7 +130,7 @@ test('Given an uncached chapter, When it opens, Then progress shows and the open
 }) => {
   // A fresh profile has no page cache; delay the image host so the progress
   // surface is observable instead of racing a fast local fixture.
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 120));
     await route.fulfill({
       status: 200,

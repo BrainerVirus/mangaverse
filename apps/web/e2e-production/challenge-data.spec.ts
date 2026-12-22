@@ -18,7 +18,7 @@ import {
   signInOnLanding,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * #492 data/host sweep: a full browser restart (same persistent profile), a
@@ -267,8 +267,8 @@ test('Given a downloaded chapter, When the network is cut and the page reloads, 
 
   await context.setOffline(true);
   await routeMangaDex(page, 'all', (route) => route.abort('failed'));
-  await page.route('**/uploads.mangadex.org/**', (route) => route.abort('failed'));
-  await page.route('**/*.mangadex.network/**', (route) => route.abort('failed'));
+  await routeMangaDexImages(page, 'covers', (route) => route.abort('failed'));
+  await routeMangaDexImages(page, 'pages', (route) => route.abort('failed'));
   await page.reload({ waitUntil: 'domcontentloaded' });
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
 

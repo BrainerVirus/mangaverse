@@ -15,7 +15,8 @@
     // small independent burst capacities (fresh buckets never start at full rpm).
     // HOST_USER_SHARE_PERCENT caps one account's share of a shared host bucket.
     // HOST_CONCURRENCY caps in-flight upstream requests per host via expiring
-    // Durable Object leases. METADATA_CACHE_TTL_MS is the W6 metadata cache TTL
+    // Durable Object leases. QUOTA_HOLD_MS holds a burst through a short account/host
+    // wait instead of answering 429 (0 refuses at once). METADATA_CACHE_TTL_MS is the W6 metadata cache TTL
     // (search/browseLatest/browsePopular/detail/chapters; cover resources use a
     // 24h edge cache; pages are never cached; 0 disables cache and single-flight).
     // Tune these only after observing /health and the structured refusal logs.
@@ -27,6 +28,7 @@
     "HOST_USER_SHARE_PERCENT": "50",
     "HOST_CONCURRENCY": "8",
     "HOST_CONCURRENCY_LEASE_MS": "25000",
+    "QUOTA_HOLD_MS": "3000",
     "GATEWAY_TIMEOUT_MS": "20000",
     "METADATA_CACHE_TTL_MS": "300000",
     "COVER_CACHE_TTL_MS": "86400000",

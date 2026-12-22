@@ -118,6 +118,7 @@ interface CoverState {
   readonly context: CoverCacheContextValue | null;
   readonly request: string;
   readonly src: string | undefined;
+  readonly arrived: boolean;
   readonly failed: boolean;
   readonly failure: CoverCacheFailure | undefined;
 }
@@ -129,7 +130,7 @@ type CoverEvent =
       readonly request: string;
       readonly clearSrc: boolean;
     }
-  | { readonly type: 'resolved'; readonly src: string }
+  | { readonly type: 'resolved'; readonly src: string; readonly arrived: boolean }
   | { readonly type: 'failed'; readonly failure: CoverCacheFailure };
 
 const GENERIC_COVER_FAILURE: CoverCacheFailure = {
@@ -152,6 +153,7 @@ function reduceCover(state: CoverState, event: CoverEvent): CoverState {
       return {
         ...state,
         src: event.src,
+        arrived: event.arrived,
         failed: false,
         failure: undefined,
       };
@@ -170,6 +172,8 @@ export function useCoverObjectUrl({
   enabled = true,
 }: CoverObjectUrlInput): {
   readonly src: string | undefined;
+  /** The image replaced a visible placeholder, so it may fade in; a memory hit never does. */
+  readonly arrived: boolean;
   readonly failed: boolean;
   /** Typed refusal for the failed cover (unsupported/mismatch vs generic). */
   readonly failure: CoverCacheFailure | undefined;
@@ -192,6 +196,7 @@ export function useCoverObjectUrl({
     context,
     request: requestKey,
     src: memorySrc,
+    arrived: false,
     failed: false,
     failure: undefined,
   });
@@ -205,7 +210,7 @@ export function useCoverObjectUrl({
   }
   // A memory hit is kept in state too, so the URL survives later re-renders.
   if (memorySrc !== undefined && state.src !== memorySrc) {
-    dispatch({ type: 'resolved', src: memorySrc });
+    dispatch({ type: 'resolved', src: memorySrc, arrived: false });
   }
 
   // react-doctor-disable-next-line team-conventions/no-use-effect -- external boundary: resolving the cover blob is an IndexedDB + network call keyed by props, with cancellation on cleanup; no event or derived value can start it
@@ -253,7 +258,7 @@ export function useCoverObjectUrl({
         return;
       }
 
-      dispatch({ type: 'resolved', src });
+      dispatch({ type: 'resolved', src, arrived: true });
 
       if (!outcome.result.fromCache) {
         requestCacheMaintenance({
@@ -272,6 +277,7 @@ export function useCoverObjectUrl({
 
   return {
     src: enabled ? (memorySrc ?? state.src) : undefined,
+    arrived: state.arrived,
     failed: memorySrc !== undefined ? false : state.failed,
     failure: memorySrc !== undefined ? undefined : state.failure,
     cacheReady: context !== null,

@@ -11,7 +11,7 @@ import {
   waitForNewPing,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages, isMangaDexImage } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -57,7 +57,7 @@ test('saved low-memory/preload, background, and always-visible chrome apply to t
 
   let requests = 0;
   page.on('request', (request) => {
-    if (request.url().includes('.mangadex.network/')) requests += 1;
+    if (isMangaDexImage(new URL(request.url()), 'pages')) requests += 1;
   });
 
   await openReader(page, false);
@@ -156,7 +156,7 @@ test('failed mounted pages have Retry/Skip/Back and recover without a remount', 
   mockMangaDex,
 }, testInfo) => {
   let failed = true;
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     if (failed) await route.abort('failed');
     else await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });
@@ -297,7 +297,7 @@ test('fit width starts at the top, original scrolls, and landscape strips have o
   quickOnboarding,
   mockMangaDex,
 }, testInfo) => {
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     await route.fulfill({
       status: 200,
       contentType: 'image/png',

@@ -130,6 +130,8 @@ export interface HostConsumeInput {
   readonly userId: string;
   readonly providerId?: string;
   readonly now: number;
+  /** How long the caller will hold the request; a shorter wait is not a refusal. */
+  readonly holdMs?: number;
 }
 
 export interface ParkHorizon {
@@ -485,6 +487,16 @@ function pruneBuckets(buckets: Record<string, BucketState>, now: number): void {
   }
 }
 
+/** Counts a rate refusal unless the caller holds the request through the wait. */
+function recordRateRefusal(
+  state: QuotaState,
+  scope: 'user_rate' | 'host_rate',
+  retryAfterMs: number,
+  holdMs: number,
+): void {
+  if (retryAfterMs > holdMs) recordRefusal(state, 'gateway_quota', scope);
+}
+
 function recordRefusal(state: QuotaState, source: string, scope: string): void {
   const bySource = state.counters.refusals[source] ?? {};
   bySource[scope] = (bySource[scope] ?? 0) + 1;
@@ -512,12 +524,13 @@ export function quotaConsumeUser(
   config: LimitConfig,
   userId: string,
   now: number,
+  holdMs = 0,
 ): { readonly ok: true } | QuotaRefusal {
   advanceDay(state, now);
   const minute = takeToken(state.userBuckets, userId, config.userRpm, config.userBurst, now);
   pruneBuckets(state.userBuckets, now);
   if (!minute.ok) {
-    recordRefusal(state, 'gateway_quota', 'user_rate');
+    recordRateRefusal(state, 'user_rate', minute.retryAfterMs, holdMs);
     return { ok: false, kind: 'user_rate', retryAfterMs: minute.retryAfterMs };
   }
   const existing = state.userDays[userId];
@@ -607,7 +620,7 @@ export function quotaConsumeHost(
   config: LimitConfig,
   input: HostConsumeInput,
 ): HostConsumeResult {
-  const { host, endpoint, userId, providerId, now } = input;
+  const { host, endpoint, userId, providerId, now, holdMs = 0 } = input;
   advanceDay(state, now);
 
   const parkedFor = parkRefusalMs(state, providerId, host, endpoint, now);
@@ -623,12 +636,9 @@ export function quotaConsumeHost(
   const activeLeases = Object.entries(leases);
   if (activeLeases.length >= config.hostConcurrency) {
     const earliest = Math.min(...activeLeases.map(([, expiresAt]) => expiresAt));
-    recordRefusal(state, 'gateway_quota', 'host_rate');
-    return {
-      ok: false,
-      kind: 'host_rate',
-      retryAfterMs: Math.max(100, Math.min(1_000, earliest - now)),
-    };
+    const retryAfterMs = Math.max(100, Math.min(1_000, earliest - now));
+    recordRateRefusal(state, 'host_rate', retryAfterMs, holdMs);
+    return { ok: false, kind: 'host_rate', retryAfterMs };
   }
 
   const shareRpm = Math.max(
@@ -639,14 +649,14 @@ export function quotaConsumeHost(
   const shareKey = `${host}\u0000${userId}`;
   const sharePreview = previewToken(state.hostUserBuckets, shareKey, shareRpm, shareBurst, now);
   if (!sharePreview.ok) {
-    recordRefusal(state, 'gateway_quota', 'host_rate');
+    recordRateRefusal(state, 'host_rate', sharePreview.retryAfterMs, holdMs);
     state.hostUserBuckets[shareKey] = sharePreview.next;
     return { ok: false, kind: 'host_rate', retryAfterMs: sharePreview.retryAfterMs };
   }
 
   const hostPreview = previewToken(state.hostBuckets, host, config.hostRpm, config.hostBurst, now);
   if (!hostPreview.ok) {
-    recordRefusal(state, 'gateway_quota', 'host_rate');
+    recordRateRefusal(state, 'host_rate', hostPreview.retryAfterMs, holdMs);
     state.hostBuckets[host] = hostPreview.next;
     return { ok: false, kind: 'host_rate', retryAfterMs: hostPreview.retryAfterMs };
   }

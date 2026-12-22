@@ -42,7 +42,7 @@ describe('byte fetch scheduler', () => {
     vi.useRealTimers();
   });
 
-  it('Given same-host work, Then it starts one call per 60ms up to five concurrent', async () => {
+  it('Given same-host work, Then it starts one call per 60ms up to four concurrent', async () => {
     const started: string[] = [];
     const gates = new Map<string, () => void>();
     const run = (name: string) => (): Promise<AppResult<string>> =>
@@ -66,17 +66,17 @@ describe('byte fetch scheduler', () => {
     expect(started).toEqual(['a', 'b']);
 
     await vi.advanceTimersByTimeAsync(60 * 3);
-    expect(started).toEqual(['a', 'b', 'c', 'd', 'e']);
-
-    // Spacing is satisfied, but all five slots are busy so the sixth waits.
-    await vi.advanceTimersByTimeAsync(60);
-    expect(started).toEqual(['a', 'b', 'c', 'd', 'e']);
+    // Spacing is satisfied, but all four slots are busy so the rest wait.
+    expect(started).toEqual(['a', 'b', 'c', 'd']);
 
     gates.get('a')?.();
     await vi.advanceTimersByTimeAsync(0);
+    expect(started).toEqual(['a', 'b', 'c', 'd', 'e']);
+    gates.get('b')?.();
+    await vi.advanceTimersByTimeAsync(60);
     expect(started).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
 
-    for (const name of ['b', 'c', 'd', 'e', 'f']) gates.get(name)?.();
+    for (const name of ['c', 'd', 'e', 'f']) gates.get(name)?.();
     await vi.advanceTimersByTimeAsync(0);
     expect(await Promise.all(calls)).toEqual(
       ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => ok(name)),
@@ -151,14 +151,15 @@ describe('byte fetch scheduler', () => {
     expect(await background).toEqual(ok('prefetch'));
   });
 
-  it('Given a short transient 429 (<= 10s), Then queued and arriving calls stay queued and resume automatically after the horizon', async () => {
+  it('Given a short transient 429 (<= 10s), Then the refused, queued and arriving calls all resume after the horizon', async () => {
     const calls: string[] = [];
     const first = scheduleByteFetch({
       url: 'https://uploads.mangadex.org/a.jpg',
       priority: 'foreground',
+      maxParkWaitMs: 10_000,
       run: async () => {
         calls.push('a');
-        return err(SHORT_RETRY_429);
+        return calls.length === 1 ? err(SHORT_RETRY_429) : ok('a');
       },
     });
     const queued = scheduleByteFetch({
@@ -169,8 +170,7 @@ describe('byte fetch scheduler', () => {
       },
     });
 
-    const firstResult = await first;
-    expect(firstResult.ok).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
     expect(calls).toEqual(['a']);
 
     // Arriving calls during a short park also wait instead of failing permanently.
@@ -187,12 +187,57 @@ describe('byte fetch scheduler', () => {
 
     // At 5_000ms the host resumes and dispatches queued calls with pacing.
     await vi.advanceTimersByTimeAsync(1);
-    expect(calls).toEqual(['a', 'b']);
-    expect(await queued).toEqual(ok('b'));
+    expect(calls).toEqual(['a', 'a']);
+    expect(await first).toEqual(ok('a'));
 
-    await vi.advanceTimersByTimeAsync(60);
-    expect(calls).toEqual(['a', 'b', 'c']);
+    await vi.advanceTimersByTimeAsync(120);
+    expect(calls).toEqual(['a', 'a', 'b', 'c']);
+    expect(await queued).toEqual(ok('b'));
     expect(await arrivedDuringPark).toEqual(ok('c'));
+  });
+
+  it('Given refusals that never clear, Then a call gives up after three attempts', async () => {
+    const run = vi.fn<() => Promise<AppResult<string>>>(async () => err(SHORT_RETRY_429));
+    const url = 'https://uploads.mangadex.org/a.jpg';
+    const call = scheduleByteFetch({ url, maxParkWaitMs: 10_000, run });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await call).toEqual(err(SHORT_RETRY_429));
+    expect(run).toHaveBeenCalledTimes(3);
+  });
+
+  it('Given a long park, Then calls that opted in stay queued while the others fail fast', async () => {
+    const url = 'https://uploads.mangadex.org/a.jpg';
+    let refusals = 0;
+    const cover = scheduleByteFetch<string>({
+      url,
+      maxParkWaitMs: 60_000,
+      run: async () => {
+        refusals += 1;
+        return refusals === 1 ? err(LONG_RETRY_429) : ok('cover');
+      },
+    });
+    const queuedCover = scheduleByteFetch({
+      url,
+      maxParkWaitMs: 60_000,
+      run: async () => ok('queued cover'),
+    });
+    const page = scheduleByteFetch({ url, run: async () => ok('page') });
+
+    expect((await page).ok).toBe(false);
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(refusals).toBe(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await cover).toEqual(ok('cover'));
+    expect(await queuedCover).toEqual(ok('queued cover'));
+  });
+
+  it('Given a park longer than a call will wait, Then that call fails instead of hanging', async () => {
+    const call = scheduleByteFetch({
+      url: 'https://uploads.mangadex.org/a.jpg',
+      maxParkWaitMs: 12_000,
+      run: async () => err(LONG_RETRY_429),
+    });
+    expect(await call).toEqual(err(LONG_RETRY_429));
   });
 
   it('Given a long 429 (> 10s), Then the host is parked and queued/new calls refuse fast until the horizon', async () => {

@@ -68,6 +68,7 @@ function pageData(
       readonly message: string;
       readonly networkCause?: NetworkCause;
       readonly details?: string;
+      readonly transient?: boolean;
     };
     readonly results?: readonly MangaIdentity[];
     readonly hasMore?: boolean;
@@ -76,6 +77,7 @@ function pageData(
       readonly kind: AppErrorKind;
       readonly message: string;
       readonly details?: string;
+      readonly transient?: boolean;
     };
   }[],
 ) {
@@ -445,6 +447,80 @@ describe('Discover page composition', () => {
 });
 
 describe('DiscoverPage failure surfaces', () => {
+  it('keeps every placeholder with one calm note when transient failures outlive their retries', () => {
+    const onRetrySection = vi.fn<(sectionId: string) => void>();
+    const error = { kind: 'rate-limited', message: 'Taking longer.', transient: true } as const;
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'error', error },
+        { id: 'latest', title: 'Latest', status: 'error', error },
+        { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
+      ]),
+      onRetrySection,
+    });
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getAllByTestId('discover-grid-skeleton')).toHaveLength(2);
+    expect(screen.getByText('One')).toBeInTheDocument();
+    const note = screen.getByTestId('discover-quiet-note');
+    expect(note).toHaveTextContent('Taking longer.');
+    fireEvent.click(within(note).getByRole('button', { name: 'Retry' }));
+    expect(onRetrySection.mock.calls).toEqual([['trending'], ['latest']]);
+  });
+
+  it('waits for every section to settle before placing the calm note', () => {
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'loading' },
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'error',
+          error: { kind: 'rate-limited', message: 'Taking longer.', transient: true },
+        },
+      ]),
+    });
+    expect(screen.queryByTestId('discover-quiet-note')).toBeNull();
+    expect(screen.getAllByTestId('discover-grid-skeleton')).toHaveLength(2);
+  });
+
+  it('offers a transient next-page retry inside the rail, below no extra row', () => {
+    const onRetryRailSection = vi.fn<(sectionId: string) => void>();
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'ok',
+          results: [MANGA],
+          nextPageError: { kind: 'rate-limited', message: 'Taking longer.', transient: true },
+        },
+      ]),
+      onRetryRailSection,
+    });
+    expect(screen.queryByTestId('discover-section-load-more-error')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry loading more titles' }));
+    expect(onRetryRailSection).toHaveBeenCalledWith('latest');
+  });
+
+  it('keeps the grid placeholder and Back for a transient failure of an expanded section', () => {
+    const { container } = renderPage({
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [],
+        isLoading: false,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+        error: { kind: 'rate-limited', message: 'Taking longer.', transient: true },
+      },
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(container.querySelectorAll('.texture-cover')).toHaveLength(DISCOVER_SECTION_PAGE_SIZE);
+    expect(screen.getByTestId('discover-quiet-note')).toHaveTextContent('Taking longer.');
+    expect(screen.getByRole('button', { name: 'Back to discover' })).toBeInTheDocument();
+  });
+
   it('shows one page-level error with Retry all when every active provider section fails', () => {
     const onRetrySection = vi.fn<(sectionId: string) => void>();
     renderPage({

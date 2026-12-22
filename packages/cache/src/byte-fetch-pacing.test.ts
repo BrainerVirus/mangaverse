@@ -93,7 +93,7 @@ describe('shared cover/page byte pacing', () => {
     expect(await pages).toMatchObject({ fetchedPages: 1, failedPages: 0 });
   });
 
-  it('Given a short 429 cover fetch, Then a page fetch to that host pauses and resumes automatically', async () => {
+  it('Given a short 429 cover fetch, Then the cover and a page fetch to that host both resume', async () => {
     const { db } = await createSqlJsHarness();
     const fetchBytes = vi
       .fn<
@@ -112,7 +112,7 @@ describe('shared cover/page byte pacing', () => {
       .mockResolvedValue(ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
     const adapter = createAdapter(fetchBytes);
 
-    const cover = await resolveCoverObjectUrlOutcome({
+    const cover = resolveCoverObjectUrlOutcome({
       db,
       adapter,
       providerId: 'mangadex',
@@ -120,10 +120,7 @@ describe('shared cover/page byte pacing', () => {
       remoteUrl: COVER_URL,
       imageCapabilities: BASE_IMAGE_DECODE_CAPABILITIES,
     });
-    expect(cover).toMatchObject({
-      kind: 'failed',
-      failure: { rateLimited: true, retryAfterMs: 5_000 },
-    });
+    await vi.advanceTimersByTimeAsync(0);
     expect(fetchBytes).toHaveBeenCalledTimes(1);
 
     const pendingPages = prefetchChapterPages({
@@ -135,12 +132,13 @@ describe('shared cover/page byte pacing', () => {
     await vi.advanceTimersByTimeAsync(4_999);
     expect(fetchBytes).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(1);
-    expect(fetchBytes).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(61);
+    expect(fetchBytes).toHaveBeenCalledTimes(3);
+    expect((await cover).kind).toBe('resolved');
     expect(await pendingPages).toMatchObject({ fetchedPages: 1, failedPages: 0 });
   });
 
-  it('Given a long 429 cover fetch, Then a page fetch to that host refuses fast until the horizon', async () => {
+  it('Given a long 429 cover fetch, Then the cover waits while a page fetch refuses fast until the horizon', async () => {
     const { db } = await createSqlJsHarness();
     const fetchBytes = vi
       .fn<
@@ -159,7 +157,7 @@ describe('shared cover/page byte pacing', () => {
       .mockResolvedValue(ok({ data: jpegBytes(), mimeType: 'image/jpeg' }));
     const adapter = createAdapter(fetchBytes);
 
-    const cover = await resolveCoverObjectUrlOutcome({
+    const cover = resolveCoverObjectUrlOutcome({
       db,
       adapter,
       providerId: 'mangadex',
@@ -167,10 +165,7 @@ describe('shared cover/page byte pacing', () => {
       remoteUrl: COVER_URL,
       imageCapabilities: BASE_IMAGE_DECODE_CAPABILITIES,
     });
-    expect(cover).toMatchObject({
-      kind: 'failed',
-      failure: { rateLimited: true, retryAfterMs: 15_000 },
-    });
+    await vi.advanceTimersByTimeAsync(0);
     expect(fetchBytes).toHaveBeenCalledTimes(1);
 
     const parked = await prefetchChapterPages({
@@ -194,13 +189,15 @@ describe('shared cover/page byte pacing', () => {
     expect(stillParked.rateLimited).toBe(true);
 
     await vi.advanceTimersByTimeAsync(1);
-    const afterPark = await prefetchChapterPages({
+    expect((await cover).kind).toBe('resolved');
+    const pendingPages = prefetchChapterPages({
       db,
       adapter,
       ...CHAPTER,
       pages: [{ pageIndex: 0, remoteUrl: PAGE_URL }],
     });
-    expect(fetchBytes).toHaveBeenCalledTimes(2);
-    expect(afterPark).toMatchObject({ fetchedPages: 1, failedPages: 0 });
+    await vi.advanceTimersByTimeAsync(60);
+    expect(await pendingPages).toMatchObject({ fetchedPages: 1, failedPages: 0 });
+    expect(fetchBytes).toHaveBeenCalledTimes(3);
   });
 });

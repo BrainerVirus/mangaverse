@@ -8,7 +8,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -196,7 +196,7 @@ test('image smoothing and long-strip optimization change how pages render', asyn
 
   // A long strip is 7.5 screens tall; optimization keeps the mounted window at
   // one page either side instead of the configured preload amount.
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'image/png',

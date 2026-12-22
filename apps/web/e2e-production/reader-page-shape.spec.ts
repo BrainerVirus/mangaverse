@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { grayscalePng, MANGADEX_APP_MANGA_ID, reloadDurable, test } from './helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -30,7 +31,7 @@ test('Given a long strip with no stored shapes and Auto mode, When the first pag
 }) => {
   const tall = grayscalePng(STRIP_WIDTH, STRIP_HEIGHT);
   // Registered after the shared mock, so it answers the image CDN instead.
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: tall }),
   );
   await watchPagedLayer(page);

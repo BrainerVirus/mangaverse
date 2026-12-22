@@ -2621,11 +2621,10 @@ msgstr "{providerName} は見つけるを読み込めませんでした"
 msgid "discover.providers"
 msgstr "見つけるのプロバイダー"
 
-#. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
-#: app/routes/discover.lazy.tsx
-msgid "discover.rateLimited"
-msgstr "{providerName} がリクエストを制限しています。{seconds} 秒後にもう一度お試しください。"
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.retryMore"
+msgstr "続きの作品をもう一度読み込む"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -2726,10 +2725,11 @@ msgstr "サインインしてプロバイダーを閲覧"
 msgid "discover.spotlight"
 msgstr "注目 · {sectionTitle}"
 
+#. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
-msgid "discover.thisProvider"
-msgstr "このプロバイダー"
+msgid "discover.takingLonger"
+msgstr "作品の読み込みに通常より時間がかかっています。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts

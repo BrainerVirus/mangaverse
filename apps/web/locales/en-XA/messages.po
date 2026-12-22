@@ -2621,10 +2621,9 @@ msgstr ""
 msgid "discover.providers"
 msgstr ""
 
-#. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
-#: app/routes/discover.lazy.tsx
-msgid "discover.rateLimited"
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.retryMore"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -2726,9 +2725,10 @@ msgstr ""
 msgid "discover.spotlight"
 msgstr ""
 
+#. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
-msgid "discover.thisProvider"
+msgid "discover.takingLonger"
 msgstr ""
 
 #. js-lingui-explicit-id

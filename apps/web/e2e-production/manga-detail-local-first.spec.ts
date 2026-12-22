@@ -9,7 +9,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
-import { routeMangaDex } from './mangadex-route.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -58,10 +58,10 @@ async function installMangaDexControl(
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body });
   });
-  await page.route('**/uploads.mangadex.org/**', async (route) => {
+  await routeMangaDexImages(page, 'covers', async (route) => {
     await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });
 }
@@ -132,7 +132,7 @@ test('Given a chapter whose pages are cached, When it is opened again, Then no p
   mockMangaDex,
 }) => {
   let pageRequests = 0;
-  await page.route('**/*.mangadex.network/**', async (route) => {
+  await routeMangaDexImages(page, 'pages', async (route) => {
     pageRequests += 1;
     await route.fulfill({ status: 200, contentType: 'image/jpeg', body: TINY_JPEG });
   });

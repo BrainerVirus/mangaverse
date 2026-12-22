@@ -18,6 +18,7 @@ import {
   TINY_JPEG,
   waitForPingQuiet,
 } from './helpers.js';
+import { isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * Web gateway routing (spec W4/W5): bundled MangaDex JSON uses the
@@ -213,6 +214,7 @@ async function stubGateway(page: Page): Promise<GatewayCall[]> {
         return route.fulfill({ status: 204, headers: CORS });
       }
       const url = new URL(request.url());
+      if (isMangaDexImage(url)) return route.fallback();
       calls.push({
         method: request.method(),
         target: url.searchParams.get('url'),
@@ -546,8 +548,8 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
       direct.add(route.request().url());
       await json(route, { result: 'error' }, 403);
     });
-    for (const host of ['**/uploads.mangadex.org/**', '**/*.mangadex.network/**']) {
-      await page.route(host, (route) =>
+    for (const kind of ['covers', 'pages'] as const) {
+      await routeMangaDexImages(page, kind, (route) =>
         route.fulfill({
           status: 200,
           headers: { ...CORS, 'content-type': 'image/jpeg' },

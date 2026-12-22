@@ -28,8 +28,7 @@ describe('resolveGatewayConfig', () => {
     expect(config).not.toBeNull();
     expect(config?.url).toBe('https://gateway.test');
     expect(config?.getAccessToken()).toBe('token');
-    expect(config?.preferGatewayApi).toBe(true);
-    expect(config?.preferGateway).toBeUndefined();
+    expect(config?.preferGateway).toBe(true);
   });
 });
 

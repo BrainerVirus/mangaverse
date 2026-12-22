@@ -1250,6 +1250,18 @@
   background-size: var(--texture-cover-size);
 }
 
+/* An image that replaces its placeholder fades in over the slot's own ground. Apply it as
+   `motion-safe:image-arrive`, so reduced motion shows the image at once with no animation. */
+@utility image-arrive {
+  animation: image-arrive var(--transition-duration-standard) var(--ease-settle);
+}
+
+@keyframes image-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
 /* §7.6 — a stage popup (tooltip, dialog): a 1px white/10 hairline and one fixed shadow, never the
    theme's edge or elevation. */
 @utility stage-popup {

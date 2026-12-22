@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { grayscalePng, MANGADEX_APP_MANGA_ID, showReaderControls, test } from './helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -51,7 +52,7 @@ async function switchToVertical(page: Page) {
  * strip after load and move the page the tests position by hand.
  */
 async function servePortraitPages(page: Page) {
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'image/png',

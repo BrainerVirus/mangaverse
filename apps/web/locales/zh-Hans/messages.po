@@ -2621,11 +2621,10 @@ msgstr "{providerName} 无法加载发现"
 msgid "discover.providers"
 msgstr "发现提供方"
 
-#. Provider name, then the remaining rate-limit wait in seconds.
 #. js-lingui-explicit-id
-#: app/routes/discover.lazy.tsx
-msgid "discover.rateLimited"
-msgstr "{providerName} 正在限制请求。请在 {seconds} 秒后重试。"
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.retryMore"
+msgstr "重试加载更多作品"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -2726,10 +2725,11 @@ msgstr "登录以浏览提供方"
 msgid "discover.spotlight"
 msgstr "焦点 · {sectionTitle}"
 
+#. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
-msgid "discover.thisProvider"
-msgstr "此提供方"
+msgid "discover.takingLonger"
+msgstr "作品加载时间比平时更长。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts

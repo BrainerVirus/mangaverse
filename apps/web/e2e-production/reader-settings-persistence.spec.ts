@@ -6,6 +6,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -21,7 +22,7 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
   mockMangaDex,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/*.mangadex.network/**', (route) =>
+  await routeMangaDexImages(page, 'pages', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'image/png',

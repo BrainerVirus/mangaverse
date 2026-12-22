@@ -6,6 +6,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { routeMangaDexImages } from './mangadex-route.js';
 
 const HINT = 'Color behind the page, independent of the app theme.';
 
@@ -45,7 +46,7 @@ for (const mobile of [false, true]) {
       test.setTimeout(90_000);
       const press = (target: Locator) => (mobile ? target.tap() : target.click());
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.route('**/*.mangadex.network/**', (route) =>
+      await routeMangaDexImages(page, 'pages', (route) =>
         route.fulfill({ contentType: 'image/png', body: grayscalePng(800, 1200) }),
       );
 
