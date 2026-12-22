@@ -122,6 +122,35 @@ describe('content selection resolution', () => {
     });
   });
 
+  it('Given a source that declares more languages than a selection may hold, Then its last ones still resolve', () => {
+    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const many = Array.from(
+      { length: 38 },
+      (_, index) => `q${letters[index % 26]}${index < 26 ? '' : 'x'}`,
+    );
+    const resolved = resolveContentSelection({
+      app: { kind: 'all' },
+      title: { kind: 'only', tags: ['te'] },
+      declaredLanguages: [...many, 'te'],
+    });
+    expect(resolved).toMatchObject({ languages: ['te'], noMatch: false });
+    expect(resolved.available).toHaveLength(39);
+  });
+
+  it('Given a full selection, Then added variants never push out a chosen language or pass the filter limit', () => {
+    const letters = 'abcdefghijklmnopqrstuvwxyz';
+    const rest = Array.from(
+      { length: 30 },
+      (_, index) => `q${letters[index % 26]}${index < 26 ? '' : 'x'}`,
+    );
+    const tags = ['zh', ...rest];
+    const { languages } = resolveContentSelection({
+      app: { kind: 'only', tags },
+      declaredLanguages: ['zh', 'zh-HK', 'zh-TW', ...rest],
+    });
+    expect(languages).toEqual(['zh', 'zh-HK', ...rest]);
+  });
+
   const app = { kind: 'only', tags: ['en', 'ja'] } as const;
 
   it('uses the app choice when the provider inherits or has no override', () => {

@@ -61,7 +61,7 @@ import {
   normalizeChapterLanguage,
   chapterLanguageAllowed,
   contentSelectionLanguages,
-  normalizeContentLanguages,
+  normalizeDeclaredLanguages,
   providerDisplayName,
   toReadableDescription,
   type CategoryId,
@@ -883,9 +883,9 @@ function MangaChaptersSection({
   const chapterLanguages = localChapters.map((chapter) =>
     normalizeChapterLanguage(chapter.language),
   );
-  const localLanguages = normalizeContentLanguages(chapterLanguages);
+  const localLanguages = normalizeDeclaredLanguages(chapterLanguages);
   const unknownLanguageCount = chapterLanguages.filter((language) => language === 'und').length;
-  const mergedAvailable = normalizeContentLanguages([
+  const mergedAvailable = normalizeDeclaredLanguages([
     ...(availableLanguages ?? []),
     ...localLanguages,
   ]);

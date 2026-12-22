@@ -41,7 +41,7 @@ export function createLibraryUpdateProviderResolver(
   let installedOnce: Promise<ExtensionInstallMetadata[]> | undefined;
   const installed = () => (installedOnce ??= listInstalledExtensions(db));
 
-  return async (providerId) => {
+  return async (providerId, mangaId) => {
     const entry = (await installed()).find(
       (candidate) => String(candidate.manifest.id) === String(providerId),
     );
@@ -81,12 +81,16 @@ export function createLibraryUpdateProviderResolver(
     if (!(rpm > 0)) {
       return { status: 'unavailable', reason: 'Provider rate limit is set to zero.' };
     }
+    const title =
+      mangaId === undefined ? undefined : (await getMangaIdentity(db, mangaId))?.chapterSelection;
     const selection = await loadProviderCallSelection({
       db,
       manifestLanguages: entry.manifest.languages,
       settings,
+      title,
     });
-    if (selection.resolution.noMatch) {
+    // Only a title can say no: its own languages may match where the settings do not.
+    if (mangaId !== undefined && selection.resolution.noMatch) {
       return {
         status: 'unavailable',
         reason: 'No chapters match the selected content languages for this provider.',
@@ -95,27 +99,15 @@ export function createLibraryUpdateProviderResolver(
 
     const updateProvider: LibraryUpdateProvider = {
       requestIntervalMs: Math.ceil(60_000 / rpm),
-      listChapters: async (providerMangaId, { signal, mangaId }) => {
+      listChapters: async (providerMangaId, { signal }) => {
         try {
-          const title = (await getMangaIdentity(db, mangaId))?.chapterSelection;
-          const call =
-            title === undefined
-              ? selection
-              : await loadProviderCallSelection({
-                  db,
-                  manifestLanguages: entry.manifest.languages,
-                  settings,
-                  title,
-                });
-          // The title is read in a language this source does not list: nothing to ask it for.
-          if (call.resolution.noMatch) return [];
           const chapters = await getChapters(
             {
               manifest: entry.manifest,
               providerId: String(providerId),
               settings,
-              contentSelection: call.contentSelection,
-              contentSelectionResolution: call.resolution,
+              contentSelection: selection.contentSelection,
+              contentSelectionResolution: selection.resolution,
               signal,
             },
             toProviderMangaId(providerMangaId),

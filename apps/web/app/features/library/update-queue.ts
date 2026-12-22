@@ -28,7 +28,7 @@ export interface LibraryUpdateProvider {
   readonly requestIntervalMs?: number;
   listChapters(
     providerMangaId: string,
-    options: { readonly signal: AbortSignal; readonly mangaId: MangaId },
+    options: { readonly signal: AbortSignal },
   ): Promise<readonly LibraryUpdateProviderChapter[]>;
 }
 
@@ -40,9 +40,11 @@ export type LibraryUpdateProviderResolution =
  * Resolves a provider the queue may call. The app owns this seam so the library
  * package never imports provider runtime; unavailable covers not installed,
  * disabled, unsupported and missing capabilities, each with a display reason.
+ * With a title it also answers for that title's own chapter languages.
  */
 export type LibraryUpdateProviderResolver = (
   providerId: ProviderId,
+  mangaId?: MangaId,
 ) => Promise<LibraryUpdateProviderResolution>;
 
 export type LibraryUpdateItemStatus =
@@ -388,7 +390,7 @@ export async function runLibraryUpdateQueue(
     // A pending job re-resolves availability and content selection at run time,
     // so a selection change after the queue was built never fetches under the
     // old choice (proposal §5: pending refresh jobs follow a content change).
-    const resolvedNow = await options.resolveProvider(job.providerId).then(
+    const resolvedNow = await options.resolveProvider(job.providerId, job.mangaId).then(
       (resolution) => ({ ok: true as const, resolution }),
       (caught: unknown) => ({ ok: false as const, caught }),
     );
@@ -419,10 +421,7 @@ export async function runLibraryUpdateQueue(
     }
 
     try {
-      const chapters = await provider.listChapters(job.providerMangaId, {
-        signal,
-        mangaId: job.mangaId,
-      });
+      const chapters = await provider.listChapters(job.providerMangaId, { signal });
       const entry = entries.find((candidate) => candidate.id === job.entryId);
       if (entry === undefined) {
         setItem(job.entryId, { status: 'cancelled' });

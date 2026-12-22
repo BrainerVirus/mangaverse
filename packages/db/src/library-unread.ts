@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   chapterLanguageAllowed,
   contentSelectionLanguages,
@@ -6,6 +6,8 @@ import {
   parseContentSelection,
   type LibraryEntry,
   type LibraryEntryId,
+  type MangaId,
+  type ProviderMappingId,
 } from '@app/shared';
 import type { AppDrizzleDb } from './adapter.js';
 import { readIdChunks } from './read-id-chunks.js';
@@ -26,6 +28,41 @@ export function titleLanguageFilter(stored: unknown): (language: string | null) 
   const selection = parseContentSelection(stored);
   const languages = selection === undefined ? undefined : contentSelectionLanguages(selection);
   return (language) => chapterLanguageAllowed(languages, normalizeChapterLanguage(language));
+}
+
+const unreadChapters = sql<number>`sum(
+  case when ${chapterReadState.completed} is null
+    or ${chapterReadState.completed} = 0 then 1 else 0 end
+)`;
+
+/**
+ * One title's unread chapters in the languages it is read in, on one mapping or on every one.
+ * Synchronous, so a recount can run inside the transaction that moved the chapters.
+ */
+export function countUnreadChapters(
+  db: AppDrizzleDb,
+  mangaId: MangaId,
+  providerMappingId?: ProviderMappingId,
+): number {
+  const identity = db
+    .select({ chapterSelectionJson: mangaIdentities.chapterSelectionJson })
+    .from(mangaIdentities)
+    .where(eq(mangaIdentities.id, mangaId))
+    .get();
+  const isChosen = titleLanguageFilter(identity?.chapterSelectionJson);
+  return db
+    .select({ language: chapters.language, unreadCount: unreadChapters })
+    .from(chapters)
+    .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
+    .where(
+      providerMappingId === undefined
+        ? eq(chapters.mangaId, mangaId)
+        : and(eq(chapters.mangaId, mangaId), eq(chapters.providerMappingId, providerMappingId)),
+    )
+    .groupBy(chapters.language)
+    .all()
+    .filter((group) => isChosen(group.language))
+    .reduce((sum, group) => sum + group.unreadCount, 0);
 }
 
 /**
@@ -49,10 +86,7 @@ export async function getLibraryUnreadCounts(
         providerMappingId: chapters.providerMappingId,
         language: chapters.language,
         chapterCount: sql<number>`count(*)`,
-        unreadCount: sql<number>`sum(
-          case when ${chapterReadState.completed} is null
-            or ${chapterReadState.completed} = 0 then 1 else 0 end
-        )`,
+        unreadCount: unreadChapters,
       })
       .from(chapters)
       .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))

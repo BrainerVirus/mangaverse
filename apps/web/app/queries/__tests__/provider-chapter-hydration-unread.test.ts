@@ -8,6 +8,7 @@ import {
   getLibraryEntryForManga,
   getMangaIdentity,
   refreshLibraryUnreadCount,
+  setMangaChapterSelection,
   setLibraryEntryActiveProviderMapping,
   upsertChapterWithPages,
 } from '@app/db';
@@ -151,6 +152,37 @@ describe('switching to an empty mapping', () => {
     expect(bChapters).toHaveLength(3);
     // The card count and the detail list must agree after hydration.
     expect(entry?.unreadCount).toBe(bChapters?.length);
+  });
+
+  it('Given a title read in English, When a fetch stores two languages, Then the stored badge counts English only', async () => {
+    const { db, mangaId } = await seed();
+    const mappingB = await targetMapping(db, mangaId, 'remote-b');
+    await runProviderAction(db, mangaId, await fetchMangaDetail(db, mangaId), {
+      type: 'select',
+      mappingId: mappingB.id,
+    });
+    await setMangaChapterSelection(db, mangaId, { kind: 'only', tags: ['en'] });
+    mocks.getProviderBinding.mockReturnValue({
+      providerId: 'prov-b',
+      toChapter: (_providerMangaId: string, item: { id: string }) => ({
+        ...item,
+        id: toChapterId(item.id),
+        mangaId: MANGA_ID,
+        releaseId: item.id,
+        pages: [],
+      }),
+    });
+    mocks.resolveInstalledProvider.mockResolvedValue({
+      manifest: { id: 'prov-b', name: 'Provider B', capabilities: { 'metadata.chapters': true } },
+      getChapters: async () => [
+        { id: 'b-en-1', title: 'EN 1', index: 1, language: 'en' },
+        { id: 'b-es-1', title: 'ES 1', index: 1, language: 'es' },
+        { id: 'b-es-2', title: 'ES 2', index: 2, language: 'es' },
+      ],
+    } as unknown as ProviderContract);
+
+    await hydrateProviderChaptersForMapping(db, mangaId, mappingB);
+    expect((await getLibraryEntryForManga(db, mangaId))?.unreadCount).toBe(1);
   });
 
   it('Given hydration for the previous mapping, When it finishes after a switch, Then it cannot overwrite the new badge', async () => {

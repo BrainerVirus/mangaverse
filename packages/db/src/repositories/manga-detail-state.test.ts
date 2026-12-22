@@ -27,6 +27,7 @@ import {
 import { upsertChapterWithPages } from './chapters.js';
 import {
   listChapterReadStatesForManga,
+  markPreviousChaptersCompleted,
   refreshLibraryUnreadCount,
   setChapterCompleted,
   upsertChapterReadState,
@@ -250,6 +251,46 @@ describe('manga detail state repositories', () => {
     );
     const missing = await setMangaChapterSelection(db, toMangaId('nope'), english);
     expect(missing.ok ? undefined : missing.error.code).toBe('db.identity.not_found');
+  });
+
+  it('Given a title read in English, When chapters are read or fetched, Then the stored unread count ignores the other languages', async () => {
+    const harness = await createSqlJsHarness();
+    const { db } = harness;
+    const { mangaId, mappingId } = await seedManga(harness);
+    await addLibraryEntry(db, { mangaId, status: 'reading' });
+    const save = async (id: string, index: number, language: string) => {
+      const saved = await upsertChapterWithPages(db, {
+        chapterId: toChapterId(id),
+        mangaId,
+        providerMappingId: mappingId,
+        providerChapterId: id,
+        releaseId: id,
+        language,
+        title: id,
+        index,
+        pages: [],
+      });
+      expect(saved.ok).toBe(true);
+    };
+    for (const index of [1, 2, 3, 4]) await save(`es-${index}`, index, 'es');
+    for (const index of [1, 2]) await save(`en-${index}`, index, 'en');
+    await setMangaChapterSelection(db, mangaId, { kind: 'only', tags: ['en'] });
+    const stored = async () => (await getLibraryEntryForManga(db, mangaId))?.unreadCount;
+
+    await setChapterCompleted(db, toChapterId('en-1'), true);
+    expect(await stored()).toBe(1);
+    await setChapterCompleted(db, toChapterId('en-2'), true);
+    expect(await stored()).toBe(0);
+    await setChapterCompleted(db, toChapterId('en-2'), false);
+    await markPreviousChaptersCompleted(db, toChapterId('en-2'));
+    expect(await stored()).toBe(1);
+
+    // A fetch stores new chapters and recounts, scoped to its mapping or to the whole title.
+    await save('es-5', 5, 'es');
+    await save('en-3', 3, 'en');
+    expect(await refreshLibraryUnreadCount(db, mangaId, mappingId)).toBe(2);
+    expect(await refreshLibraryUnreadCount(db, mangaId)).toBe(2);
+    expect(await stored()).toBe(2);
   });
 
   it('sets, replaces and removes a custom cover without dropping other overrides', async () => {

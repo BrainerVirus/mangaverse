@@ -11,6 +11,7 @@ import {
 } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
 import type { ProviderUiInfo } from '@app/extensions';
+import { MANGADEX_MANIFEST } from '@app/extensions/mangadex/manifest';
 import type { MangaDetailData } from '@/features/library';
 import {
   toCategoryId,
@@ -740,6 +741,20 @@ describe('detail content selection', () => {
       languages: ['en'],
       available: ['en', 'ja', 'und'],
     });
+
+    // MangaDex declares more languages than one selection may hold; its last one is still asked for.
+    expect(MANGADEX_MANIFEST.languages.length).toBeGreaterThan(32);
+    const mangaDex: ProviderUiInfo = { ...provider, languages: MANGADEX_MANIFEST.languages };
+    const lastDeclared = detailSelectionFor({
+      appSettings: getDefaultAppSettings(),
+      providerInfo: [mangaDex],
+      providerSettings: {},
+      mapping,
+      provider: mangaDex,
+      localLanguages,
+      title: { kind: 'only', tags: ['te'] },
+    });
+    expect(lastDeclared).toMatchObject({ noMatch: false, languages: ['te'] });
 
     const unknownOnly = detailSelectionFor({
       appSettings: {

@@ -25,7 +25,7 @@ import {
 import {
   classifyAppError,
   normalizeChapterLanguage,
-  normalizeContentLanguages,
+  normalizeDeclaredLanguages,
   resolveContentSelection,
   type AppSettings,
   type CategoryId,
@@ -231,13 +231,10 @@ export function chapterLanguageOptions(input: {
   readonly canFetch: boolean;
 }): readonly ChapterLanguageOption[] {
   const chapters = chaptersForMapping(input.chapters, input.mappingId);
-  const tags = normalizeContentLanguages(
-    [
-      ...localChapterLanguagesFor(input.chapters, input.mappingId),
-      ...(input.canFetch ? input.declared : []),
-    ],
-    { max: Number.POSITIVE_INFINITY },
-  );
+  const tags = normalizeDeclaredLanguages([
+    ...localChapterLanguagesFor(input.chapters, input.mappingId),
+    ...(input.canFetch ? input.declared : []),
+  ]);
   return tags.map((tag) => {
     const count = chaptersInLanguages(chapters, [tag]).length;
     return count === 0 ? { tag } : { tag, count };
@@ -376,7 +373,7 @@ export function localChapterLanguagesFor(
     mappingId === undefined
       ? chapters
       : chapters.filter((chapter) => chapter.providerMappingId === mappingId);
-  return normalizeContentLanguages(
+  return normalizeDeclaredLanguages(
     relevant.map((chapter) => normalizeChapterLanguage(chapter.language)),
   );
 }
@@ -402,7 +399,7 @@ export function detailSelectionFor(input: {
     app: input.appSettings.contentLanguages,
     override: input.providerSettings?.contentSelection,
     title: input.title,
-    declaredLanguages: normalizeContentLanguages([
+    declaredLanguages: normalizeDeclaredLanguages([
       ...(input.provider?.languages ?? []),
       ...(input.localLanguages ?? []),
     ]),

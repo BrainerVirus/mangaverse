@@ -15,6 +15,7 @@ import {
   type ReadingProgress,
 } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
+import { countUnreadChapters } from '../library-unread.js';
 import { withTransaction } from '../transactions.js';
 import { enqueueRecordUpsert } from '../sync/local-state.js';
 import { chapterReadStatePayload } from '../sync/payloads.js';
@@ -171,24 +172,15 @@ function enqueueChapterReadState(
  * Recomputes the library badge from durable read state instead of decrementing
  * it: marking previous chapters or unmarking one keeps the same count truthful.
  * Scoped to the chapter's provider mapping so another mapping can never change
- * this mapping's unread count, even when both come from the same provider.
+ * this mapping's unread count, even when both come from the same provider, and to
+ * the languages the title is read in.
  */
 export async function refreshLibraryUnreadCount(
   db: AppDrizzleDb,
   mangaId: MangaId,
   providerMappingId?: ProviderMappingId,
 ): Promise<number> {
-  const rows = db
-    .select({ completed: chapterReadState.completed })
-    .from(chapters)
-    .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
-    .where(
-      providerMappingId === undefined
-        ? eq(chapters.mangaId, mangaId)
-        : and(eq(chapters.mangaId, mangaId), eq(chapters.providerMappingId, providerMappingId)),
-    )
-    .all();
-  const unreadCount = rows.filter((row) => row.completed !== true).length;
+  const unreadCount = countUnreadChapters(db, mangaId, providerMappingId);
   await db.update(libraryEntries).set({ unreadCount }).where(eq(libraryEntries.mangaId, mangaId));
   return unreadCount;
 }

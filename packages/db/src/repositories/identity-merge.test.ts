@@ -1975,6 +1975,35 @@ describe('identity merge edge behavior', () => {
     }
   });
 
+  it('Given a title read in English, When it is merged and split, Then its unread count ignores other languages', async () => {
+    const harness = await createSqlJsHarness();
+    const { raw, db } = harness;
+    const { target, source } = await bothIdentities(harness);
+    await addLibraryEntry(db, { mangaId: target, status: 'reading' });
+    const languages = [
+      ['target', 'alpha', 1, 'en'],
+      ['target', 'alpha', 2, 'es'],
+      ['source', 'beta', 11, 'en'],
+      ['source', 'beta', 12, 'es'],
+    ] as const;
+    for (const [mangaId, providerId, index, language] of languages) {
+      const id = `${mangaId}-${index}`;
+      seedChapter(raw, { id, mangaId, mappingId: `${mangaId}-mapping`, providerId, index });
+      raw.run('UPDATE chapters SET language = ? WHERE id = ?', [language, id]);
+    }
+    await setMangaChapterSelection(db, target, { kind: 'only', tags: ['en'] });
+    const stored = async () => (await getLibraryEntryForManga(db, target))?.unreadCount;
+
+    expect((await mergeMangaIdentities(db, { targetId: target, sourceId: source })).ok).toBe(true);
+    expect(await stored()).toBe(2);
+    const split = await unmergeProviderMapping(db, {
+      mangaId: target,
+      mappingId: toProviderMappingId('source-mapping'),
+    });
+    expect(split.ok).toBe(true);
+    expect(await stored()).toBe(1);
+  });
+
   it('copies absent target description/language/cover from the source', async () => {
     const harness = await createSqlJsHarness();
     const { raw, db } = harness;
