@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
@@ -60,6 +60,7 @@ import type { SearchProviderInfo } from '../queries/provider-query-options.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
 import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
 import { readerSessionState } from '../lib/navigation-history.js';
+import { useOwnHistoryIndex } from '../lib/use-own-history-index.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
 import type { LocalDbStatus } from '../providers/local-db-provider.js';
 
@@ -329,9 +330,7 @@ function SearchDnsSuggestion({
  */
 function SearchRoute() {
   const search = Route.useSearch();
-  const historyIndex = useRouterState({
-    select: (state) => state.location.state.__TSR_index ?? 0,
-  });
+  const historyIndex = useOwnHistoryIndex('/search');
   return (
     <SearchRouteContent key={historyIndex} initialViewState={searchViewStateFromRoute(search)} />
   );
