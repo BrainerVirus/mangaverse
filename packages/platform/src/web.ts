@@ -242,6 +242,10 @@ const GATEWAY_REFUSAL_ERRORS = new Set<string>([
   'budget_reached',
   'rate_limited',
   'not_invited',
+  'session_revoked',
+  'auth_unavailable',
+  'not_configured',
+  'redirect_not_allowed',
 ]);
 
 interface GatewayRefusalFields {
@@ -342,11 +346,15 @@ function gatewayRefusalMessage(error: string, fields: GatewayRefusalFields = {})
     error === 'gateway_unavailable' ||
     error === 'gateway_disabled' ||
     error === 'limiter_unavailable' ||
-    error === 'policy_unavailable'
+    error === 'policy_unavailable' ||
+    error === 'auth_unavailable' ||
+    error === 'not_configured'
   ) {
     return 'The source gateway is unavailable. Try again later.';
   }
-  if (error === 'not_invited') return 'This account is not active for the gateway.';
+  if (error === 'not_invited' || error === 'session_revoked') {
+    return 'This account is not active for the gateway.';
+  }
   return "This source isn't available on web right now.";
 }
 

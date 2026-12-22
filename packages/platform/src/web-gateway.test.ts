@@ -583,6 +583,10 @@ describe('web gateway routing', () => {
     ['plan_denied', 403, "This source isn't available on web right now."],
     ['gateway_disabled', 503, 'The source gateway is unavailable. Try again later.'],
     ['limiter_unavailable', 503, 'The source gateway is unavailable. Try again later.'],
+    ['auth_unavailable', 503, 'The source gateway is unavailable. Try again later.'],
+    ['not_configured', 503, 'The source gateway is unavailable. Try again later.'],
+    ['session_revoked', 403, 'This account is not active for the gateway.'],
+    ['redirect_not_allowed', 403, "This source isn't available on web right now."],
     ['budget_reached', 503, 'The shared gateway is busy or at its limit. Try again later.'],
   ])(
     'maps a gateway %s refusal to a typed failure and never retries direct',

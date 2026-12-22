@@ -19,8 +19,8 @@ import {
 import { trackAnswerDate } from '../lib/answer-date.js';
 import { providerCallError } from '../lib/provider-failure.js';
 import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
-import { markProviderReachable } from '../lib/provider-reachability.js';
 import { loadProviderCallSelection } from '../lib/provider-selection.js';
+import { noteProviderFailure, noteProviderSuccess } from '../lib/provider-source-status.js';
 import {
   listProviderBindings,
   readInstalledExtensions,
@@ -112,6 +112,7 @@ export function getSectionTitle(binding: ProviderAppBinding, sectionId: string):
 }
 
 async function fetchSection(
+  db: AppDrizzleDb,
   provider: ProviderContract,
   binding: ProviderAppBinding,
   sectionId: string,
@@ -144,7 +145,7 @@ async function fetchSection(
   }
 
   const result = await browse(ctx, { page, limit });
-  markProviderReachable(binding.providerId);
+  noteProviderSuccess(db, binding.providerId);
   return {
     results: answer.date(binding.toSearchIdentities(result.items.slice(0, limit))),
     hasMore: result.hasMore ?? false,
@@ -184,6 +185,7 @@ export async function fetchProviderSectionPage(
     return { results: [], hasMore: false, offset };
   }
   const fetched = await fetchSection(
+    db,
     provider,
     binding,
     sectionId,
@@ -193,12 +195,14 @@ export async function fetchProviderSectionPage(
     selection,
     signal,
   ).catch(async (error: unknown) => {
-    await recordProviderFailure(db, {
+    const failure = {
       providerId: binding.providerId,
       operation: 'discover',
       error,
       ...(signal !== undefined ? { signal } : {}),
-    });
+    } as const;
+    noteProviderFailure(db, failure);
+    await recordProviderFailure(db, failure);
     throw providerCallError(error, binding.providerId);
   });
   if (fetched === null) {
@@ -304,6 +308,7 @@ async function fetchSectionPreviewFor(
     };
   }
   const fetched = await fetchSection(
+    db,
     provider,
     binding,
     section.id,
@@ -313,12 +318,14 @@ async function fetchSectionPreviewFor(
     selection,
     signal,
   ).catch(async (error: unknown) => {
-    await recordProviderFailure(db, {
+    const failure = {
       providerId: binding.providerId,
       operation: 'discover',
       error,
       ...(signal !== undefined ? { signal } : {}),
-    });
+    } as const;
+    noteProviderFailure(db, failure);
+    await recordProviderFailure(db, failure);
     throw providerCallError(error, binding.providerId);
   });
   if (fetched === null) {

@@ -49,7 +49,6 @@ import {
   shouldRefreshMangaDetail,
 } from '../lib/manga-detail-persist.js';
 import { providerCallError } from '../lib/provider-failure.js';
-import { markProviderReachable } from '../lib/provider-reachability.js';
 import {
   canRunRecipeOnThisRuntime,
   getBindingForChapterId,
@@ -61,6 +60,7 @@ import {
   type ProviderAppBinding,
 } from '../lib/provider-registry.js';
 import { loadProviderCallSelection } from '../lib/provider-selection.js';
+import { noteProviderFailure, noteProviderSuccess } from '../lib/provider-source-status.js';
 
 /** App search page size for remote results, kept in step with the discover grid. */
 const REMOTE_SEARCH_LIMIT = 24;
@@ -185,15 +185,17 @@ export async function fetchProviderSearchIdentities(
       { ...context.ctx, onAnswerAge: answer.onAnswerAge },
       { query: trimmed, limit: REMOTE_SEARCH_LIMIT },
     );
-    markProviderReachable(providerId);
+    noteProviderSuccess(db, providerId);
     return answer.date(binding.toSearchIdentities(result.items));
   } catch (error) {
-    await recordProviderFailure(db, {
+    const failure = {
       providerId,
       operation: 'search',
       error,
       ...(signal !== undefined ? { signal } : {}),
-    });
+    } as const;
+    noteProviderFailure(db, failure);
+    await recordProviderFailure(db, failure);
     // A cancelled query is not a provider failure; React Query drops it.
     if (signal?.aborted === true) throw error;
     throw providerCallError(error, providerId);
@@ -248,18 +250,20 @@ export async function fetchProviderMangaDetail(
   ]);
 
   if (detailsOutcome.status === 'rejected') {
-    await recordProviderFailure(db, {
+    const failure = {
       providerId: binding.providerId,
       operation: 'details',
       error: detailsOutcome.reason,
       ...(signal !== undefined ? { signal } : {}),
-    });
+    } as const;
+    noteProviderFailure(db, failure);
+    await recordProviderFailure(db, failure);
     throw providerCallError(detailsOutcome.reason, binding.providerId);
   }
 
   const details = detailsOutcome.value;
   if (cachedDetails === undefined) {
-    markProviderReachable(binding.providerId);
+    noteProviderSuccess(db, binding.providerId);
     cacheRecentDetails(retryKey, details);
   }
 
@@ -267,17 +271,19 @@ export async function fetchProviderMangaDetail(
     // Keep the metadata only across a rate-limited retry; an ordinary
     // transient failure re-fetches both halves on the next attempt.
     if (rateLimitFailureOf(chaptersOutcome.reason) === undefined) recentDetails.delete(retryKey);
-    await recordProviderFailure(db, {
+    const failure = {
       providerId: binding.providerId,
       operation: 'chapters',
       error: chaptersOutcome.reason,
       ...(signal !== undefined ? { signal } : {}),
-    });
+    } as const;
+    noteProviderFailure(db, failure);
+    await recordProviderFailure(db, failure);
     throw providerCallError(chaptersOutcome.reason, binding.providerId);
   }
 
   if (canFetchChapters) {
-    markProviderReachable(binding.providerId);
+    noteProviderSuccess(db, binding.providerId);
   }
   recentDetails.delete(retryKey);
   const chapters = chaptersOutcome.value;
@@ -326,9 +332,15 @@ export async function fetchProviderRelatedTitles(
 
   try {
     const result = await method.call(context.provider, context.ctx, mapping.providerMangaId);
-    markProviderReachable(binding.providerId);
+    noteProviderSuccess(db, binding.providerId);
     return binding.toSearchIdentities(result.items);
   } catch (error) {
+    noteProviderFailure(db, {
+      providerId: binding.providerId,
+      operation: 'details',
+      error,
+      ...(signal !== undefined ? { signal } : {}),
+    });
     if (signal?.aborted === true) throw error;
     throw providerCallError(error, binding.providerId);
   }
@@ -355,8 +367,19 @@ export async function ensureProviderChaptersForMapping(
   if (context.ctx.contentSelectionResolution?.noMatch === true) return 0;
 
   try {
-    const chapters = await context.provider.getChapters(context.ctx, mapping.providerMangaId);
-    markProviderReachable(binding.providerId);
+    // Only the provider call counts here; a failed local write below does not.
+    const chapters = await context.provider
+      .getChapters(context.ctx, mapping.providerMangaId)
+      .catch((error: unknown) => {
+        noteProviderFailure(db, {
+          providerId: binding.providerId,
+          operation: 'chapters',
+          error,
+          ...(signal !== undefined ? { signal } : {}),
+        });
+        throw error;
+      });
+    noteProviderSuccess(db, binding.providerId);
     const batch = chapters.map((chapter) => {
       const mapped = binding.toChapter(String(mapping.providerMangaId), chapter);
       return {
@@ -488,14 +511,16 @@ export async function ensureProviderChapterPages(
       toProviderMangaId(providerMangaId),
       providerChapterId,
     );
-    markProviderReachable(binding.providerId);
+    noteProviderSuccess(db, binding.providerId);
   } catch (error) {
-    await recordProviderFailure(db, {
+    const failure = {
       providerId: binding.providerId,
       operation: 'pages',
       error,
       ...(signal !== undefined ? { signal } : {}),
-    });
+    } as const;
+    noteProviderFailure(db, failure);
+    await recordProviderFailure(db, failure);
     throw providerCallError(error, binding.providerId);
   }
 
@@ -556,15 +581,17 @@ async function performProviderPagesRefresh(input: {
     context.provider.getPages(context.ctx, toProviderMangaId(providerMangaId), providerChapterId),
   ).then(
     (pages): AppResult<readonly ProviderPage[]> => {
-      markProviderReachable(providerId);
+      noteProviderSuccess(db, providerId);
       return ok(pages);
     },
     async (error: unknown) => {
-      await recordProviderFailure(db, {
+      const failure = {
         providerId,
         operation: 'pages',
         error,
-      });
+      } as const;
+      noteProviderFailure(db, failure);
+      await recordProviderFailure(db, failure);
       return err(normalizeProviderError(error, { providerId, operation: 'pages' }));
     },
   );

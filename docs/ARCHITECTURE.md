@@ -364,6 +364,11 @@ The extension runtime should use a staged install process:
 The provider store reads one owner-signed source catalogue. Its format, verification order and signing
 keys are in [`source-catalog.md`](source-catalog.md); the code is `packages/extensions/src/core/catalog`.
 
+Broken sources are detected from the calls the app already makes, with no background checks: three failures
+in a row, at least ten minutes from first to last. One success clears it. Offline, cancelled, rate-limited and
+gateway-refused calls do not count. The status stays on the device; the rules are in
+`packages/extensions/src/core/source-status.ts`.
+
 Runtime safety layers:
 
 - Manifest capabilities define what UI and APIs are enabled.

@@ -34,6 +34,7 @@ import { syncProviderNetworkAllowlist } from './provider-allowlist-sync.js';
 import { createUserInitiatedFetch } from './provider-fetch.js';
 import { currentProviderRefusal, getProviderBinding } from './provider-registry.js';
 import { loadProviderCallSelection } from './provider-selection.js';
+import { noteProviderFailure, noteProviderSuccess } from './provider-source-status.js';
 import { flushLocalDb } from './local-db.js';
 import { searchQueryKeys } from '@/features/search';
 import { useOnlineStatus } from './use-online-status.js';
@@ -130,7 +131,11 @@ async function probeHealth(
               signal,
             },
             { query: manifest.name, limit: 1 },
-          );
+          ).catch((error: unknown) => {
+            noteProviderFailure(db, { providerId, operation: 'health', error, signal });
+            throw error;
+          });
+          noteProviderSuccess(db, providerId);
         }
       : undefined;
 
