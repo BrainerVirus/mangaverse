@@ -13818,6 +13818,117 @@ msgid "storage.yes"
 msgstr "ya"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.comic"
+msgstr "Komik"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.manga"
+msgstr "Manga"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.manhwa"
+msgstr "Manhwa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.webtoon"
+msgstr "Webtoon"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.adult"
+msgstr "Khusus dewasa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.installed"
+msgstr "Terpasang"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.languages"
+msgstr "{count, plural, one {# bahasa} other {# bahasa}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.notInstalled"
+msgstr "Belum terpasang"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.bundled"
+msgstr "Bawaan aplikasi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.draft"
+msgstr "Draf"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.external"
+msgstr "Bukan dari MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.local"
+msgstr "Milikmu · tanpa tanda"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.desktopOnly"
+msgstr "Khusus desktop"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.disabled"
+msgstr "Dimatikan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.held"
+msgstr "Ditahan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.needsAppUpdate"
+msgstr "Perlu aplikasi lebih baru"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.notResponding"
+msgstr "Tidak merespons"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.paused"
+msgstr "Dijeda"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.revoked"
+msgstr "Diblokir"
+
+#. Under "Not responding". {date} is a date such as "Feb 14, 2027".
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.since"
+msgstr "Sejak {date}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.updateReady"
+msgstr "Pembaruan {version} siap"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.updateToReview"
+msgstr "Pembaruan {version} perlu ditinjau"
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.account"
 msgstr "Akun"

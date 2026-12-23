@@ -62,8 +62,34 @@ const preview: Preview = {
         dynamicTitle: true,
       },
     },
+    mangaTheme: {
+      description: 'Manga theme (app stories only)',
+      toolbar: {
+        title: 'Manga theme',
+        icon: 'paintbrush',
+        items: [
+          'hanko-pop',
+          'sumi-tone',
+          'sumi-glass',
+          'gekiga',
+          'shojo-bloom',
+          'neon-yatai',
+          'mecha-draft',
+        ],
+        dynamicTitle: true,
+      },
+    },
+    locale: {
+      description: 'App language (app stories only)',
+      toolbar: {
+        title: 'Language',
+        icon: 'globe',
+        items: ['en', 'es', 'pt-BR', 'fr', 'de', 'it', 'id', 'ja', 'zh-Hans', 'ko', 'en-XA'],
+        dynamicTitle: true,
+      },
+    },
   },
-  initialGlobals: { theme: 'light', glass: 'full' },
+  initialGlobals: { theme: 'light', glass: 'full', mangaTheme: 'hanko-pop', locale: 'en' },
   parameters: {
     layout: 'fullscreen',
     backgrounds: { disable: true },
