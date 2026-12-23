@@ -16,9 +16,17 @@ export const REFERENCE_PUBLISHER_ID = 'mangaverse' as const;
 export const REFERENCE_PUBLISHER_PUBLIC_KEY =
   'wxLvJ04ZMRNK568aFOSu2Py7lrzWr3sCO_-0smj1U9k' as const;
 
+/**
+ * The private half of v1 is lost, not leaked, so nothing new can be signed with it. It stays
+ * here only to verify what it already signed; the gateway no longer accepts it.
+ */
 export const GATEWAY_OFFICIAL_V1_KEY_ID = 'mangaverse-gateway-official-v1' as const;
 export const GATEWAY_OFFICIAL_V1_PUBLIC_KEY =
   'aZb9nnEjPq5n2cADGPeS98wNBHOfER5QbeQcKSd68oI' as const;
+
+export const GATEWAY_OFFICIAL_V2_KEY_ID = 'mangaverse-gateway-official-v2' as const;
+export const GATEWAY_OFFICIAL_V2_PUBLIC_KEY =
+  'odwc45S0S30tm8b71JtkyKJzhdFsII3St4o3zxQSQy4' as const;
 
 export const OFFICIAL_CATALOG_TRUST_ROOT: CatalogTrustRoot = {
   formatVersion: 1,
@@ -35,6 +43,13 @@ export const OFFICIAL_CATALOG_TRUST_ROOT: CatalogTrustRoot = {
       publisherId: REFERENCE_PUBLISHER_ID,
       algorithm: 'Ed25519',
       publicKey: GATEWAY_OFFICIAL_V1_PUBLIC_KEY,
+      status: 'active',
+    },
+    {
+      keyId: GATEWAY_OFFICIAL_V2_KEY_ID,
+      publisherId: REFERENCE_PUBLISHER_ID,
+      algorithm: 'Ed25519',
+      publicKey: GATEWAY_OFFICIAL_V2_PUBLIC_KEY,
       status: 'active',
     },
     {

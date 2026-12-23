@@ -262,6 +262,11 @@ would send a new isolate back to a `policy.json` that may still list a source yo
 - **Deleting `policy:active` undoes nothing.** To stop a source at once use `disabled-providers`.
 - **Leaked gateway key:** deploy a `policy.json` with the key revoked and a new one in `bundleKeys`. Bundles signed with
   the old key are dropped, whatever their revision.
+- **Lost gateway key** (v1 was lost in December 2026; v2 replaces it): put the new public key in `publisherKeys` and
+  `bundleKeys` here and in `catalog-trust.ts`, remove the old one from `policy.json`, and delete `publisherId`, `keyId`
+  and `signature` from the entries it signed. `sign` then signs them again without changing their digests, and the
+  tests fail until it has. The app keeps the old public key, so what it already signed still verifies. Deploy before
+  publishing a bundle: a running Worker refuses a key it was not deployed with.
 - **Channels:** `GATEWAY_CHANNEL` is `nightly` on the nightly Worker. Missing or misspelled means `stable`, so a
   nightly bundle never works in production.
 - `/health` reports `policy: { channel, origin, revision, rejected }`; `origin` is `deployed`, `bundle` or
