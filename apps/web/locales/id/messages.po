@@ -13892,6 +13892,13 @@ msgid "store.action.check"
 msgstr "Periksa"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.action.details"
+msgstr "Detail"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.action.explore"
 msgstr "Jelajahi"
@@ -13947,8 +13954,14 @@ msgstr "Sumber ini tidak ada di toko"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
+#: app/features/store/components/street/StreetDock.tsx
 msgid "store.details.new"
 msgstr "Baru"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.onStreet"
+msgstr "Lihat di jalan"
 
 #. Heading over the notes of a source version, for example "1.2.0".
 #. js-lingui-explicit-id
@@ -13956,6 +13969,11 @@ msgstr "Baru"
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.releaseNotes"
 msgstr "Yang baru di {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.dock.label"
+msgstr "Toko tempat Anda berada"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14033,6 +14051,22 @@ msgid "store.failed.title"
 msgstr "Toko tidak terbuka"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.search"
+msgstr "Cari"
+
+#. The space bar key.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.space"
+msgstr "Spasi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.walk"
+msgstr "Berjalan"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "Komik"
@@ -14048,7 +14082,7 @@ msgid "store.kind.manhwa"
 msgstr "Manhwa"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/use-place-names.ts
 msgid "store.kind.other"
 msgstr "Lainnya"
 
@@ -14059,51 +14093,52 @@ msgstr "Webtoon"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "Memuat toko"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
 msgstr "Sumber ini hanya berfungsi di aplikasi desktop."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
 msgstr "Kamu menonaktifkan sumber ini. Aktifkan lagi di pengaturannya."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
 msgstr "Aplikasi tidak memakai sumber ini sampai kamu mengizinkannya di pengaturannya."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.kept"
 msgstr "Bab yang diunduh dan progresmu masih ada di sini."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
 msgstr "Sumber ini memerlukan MangaVerse {version} atau yang lebih baru."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
 msgstr "Daftar tersimpan terlalu lama untuk memakai sumber ini di sini. Muat ulang untuk melanjutkan."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
 msgstr "MangaVerse menjeda sumber ini. Bab yang diunduh tetap bisa dibuka."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.review"
 msgstr "Versi baru meminta sesuatu yang lebih, jadi kamu meninjaunya dulu."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.revoked"
 msgstr "Versi ini ditarik demi keamanan, jadi aplikasi tidak memakainya."
 
@@ -14116,6 +14151,11 @@ msgstr "Toko akan terbuka di sini saat kamu terhubung lagi."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "Kamu sedang offline"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.quickLook.title"
+msgstr "Lihat sekilas"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14337,9 +14377,29 @@ msgid "store.signedOut.title"
 msgstr "Masuk dengan akunmu"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.jumps"
+msgstr "Jalan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.label"
+msgstr "Jalan sumber"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
 msgstr "Bahasa lainnya"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.next"
+msgstr "Toko berikutnya"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.previous"
+msgstr "Toko sebelumnya"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14425,6 +14485,16 @@ msgstr "Data tersimpan di perangkat ini tidak terbuka. Muat ulang aplikasi untuk
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "Toko tidak dapat dibaca"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.view.list"
+msgstr "Daftar"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.view.street"
+msgstr "Jalan"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

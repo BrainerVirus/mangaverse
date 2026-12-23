@@ -9,6 +9,7 @@ import {
   SheetTitle,
 } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
+import { Store } from 'lucide-react';
 
 import { SheetContent } from '@/components/LocalizedChrome.js';
 
@@ -35,6 +36,8 @@ export interface SourceDetailsProps {
   readonly offline: boolean;
   readonly busy: boolean;
   readonly onOpenSource: (sourceId: string) => void;
+  /** Goes to its shop; only from the list, where the street is not on screen. */
+  readonly onShowOnStreet?: (() => void) | undefined;
   readonly onClose: () => void;
   /** The panel has finished sliding in (`true`) or out. */
   readonly onSettled: (open: boolean) => void;
@@ -85,6 +88,7 @@ function Loaded({
   offline,
   busy,
   onOpenSource,
+  onShowOnStreet,
 }: Omit<SourceDetailsProps, 'open' | 'onClose' | 'onSettled' | 'source'> & {
   readonly source: StoreSource;
 }) {
@@ -154,6 +158,18 @@ function Loaded({
               </h3>
               <p className="type-body text-muted-foreground">{source.releaseNotes}</p>
             </section>
+          )}
+          {onShowOnStreet === undefined ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={onShowOnStreet}
+            >
+              <Store aria-hidden="true" />
+              {t({ id: 'store.details.onStreet', message: 'See it on the street' })}
+            </Button>
           )}
           {facts === null ? null : <SourceFactsList source={source} facts={facts} />}
         </div>

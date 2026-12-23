@@ -13892,6 +13892,13 @@ msgid "store.action.check"
 msgstr "Prüfen"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.action.details"
+msgstr "Details"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.action.explore"
 msgstr "Entdecken"
@@ -13947,8 +13954,14 @@ msgstr "Diese Quelle ist nicht im Store"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
+#: app/features/store/components/street/StreetDock.tsx
 msgid "store.details.new"
 msgstr "Neu"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.onStreet"
+msgstr "In der Straße zeigen"
 
 #. Heading over the notes of a source version, for example "1.2.0".
 #. js-lingui-explicit-id
@@ -13956,6 +13969,11 @@ msgstr "Neu"
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.releaseNotes"
 msgstr "Neu in {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.dock.label"
+msgstr "Der Laden, vor dem du stehst"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14033,6 +14051,22 @@ msgid "store.failed.title"
 msgstr "Der Store wurde nicht geöffnet"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.search"
+msgstr "Suchen"
+
+#. The space bar key.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.space"
+msgstr "Leertaste"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.walk"
+msgstr "Gehen"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "Comic"
@@ -14048,7 +14082,7 @@ msgid "store.kind.manhwa"
 msgstr "Manhwa"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/use-place-names.ts
 msgid "store.kind.other"
 msgstr "Andere"
 
@@ -14059,51 +14093,52 @@ msgstr "Webtoon"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "Store wird geladen"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
 msgstr "Diese Quelle funktioniert nur in der Desktop-App."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
 msgstr "Du hast diese Quelle ausgeschaltet. Schalte sie in ihren Einstellungen wieder ein."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
 msgstr "Die App nutzt diese Quelle erst, wenn du sie in ihren Einstellungen erlaubst."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.kept"
 msgstr "Deine heruntergeladenen Kapitel und dein Fortschritt sind noch da."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
 msgstr "Diese Quelle braucht MangaVerse {version} oder neuer."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
 msgstr "Die gespeicherte Liste ist zu alt, um diese Quelle hier zu nutzen. Lade sie neu, um fortzufahren."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
 msgstr "MangaVerse hat diese Quelle pausiert. Deine heruntergeladenen Kapitel lassen sich weiter öffnen."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.review"
 msgstr "Die neue Version verlangt etwas mehr, deshalb siehst du sie dir zuerst an."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.revoked"
 msgstr "Diese Version wurde aus Sicherheitsgründen zurückgezogen, deshalb nutzt die App sie nicht."
 
@@ -14116,6 +14151,11 @@ msgstr "Der Store öffnet sich hier, sobald du wieder verbunden bist."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "Du bist offline"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.quickLook.title"
+msgstr "Kurzer Blick"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14337,9 +14377,29 @@ msgid "store.signedOut.title"
 msgstr "Melde dich mit deinem Konto an"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.jumps"
+msgstr "Straßen"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.label"
+msgstr "Straße der Quellen"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
 msgstr "Weitere Sprachen"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.next"
+msgstr "Nächster Laden"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.previous"
+msgstr "Vorheriger Laden"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14425,6 +14485,16 @@ msgstr "Die gespeicherten Daten auf diesem Gerät ließen sich nicht öffnen. La
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "Der Store konnte nicht gelesen werden"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.view.list"
+msgstr "Liste"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.view.street"
+msgstr "Straße"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

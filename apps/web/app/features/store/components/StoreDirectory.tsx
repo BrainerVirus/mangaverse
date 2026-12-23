@@ -20,6 +20,7 @@ import type { StoreSource } from '../model/store-source.js';
 import { selectStreets, type StoreStreet } from '../model/streets.js';
 import { SourceRow, SourceRowPlaceholder } from './SourceRow.js';
 import { KIND_LABELS } from './store-labels.js';
+import { usePlaceNames } from './use-place-names.js';
 
 const GRID = 'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
 const PLACEHOLDERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
@@ -69,6 +70,8 @@ export function StoreDirectory({
         <div className="flex flex-col gap-3">
           <Input
             type="search"
+            // The shell's `/` shortcut looks for this field.
+            data-testid="search-input"
             value={filter.text}
             onChange={(event) => change({ text: event.target.value })}
             placeholder={t({ id: 'store.search.placeholder', message: 'Find a source' })}
@@ -133,28 +136,16 @@ function Street({
   readonly street: StoreStreet;
   readonly renderSource: (source: StoreSource) => ReactNode;
 }) {
-  const { t, i18n } = useLingui();
+  const names = usePlaceNames();
   const headingId = useId();
   const count = street.blocks.reduce((total, block) => total + block.sources.length, 0);
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <SectionHeader
-        id={headingId}
-        title={
-          street.language === null
-            ? t({ id: 'store.street.more', message: 'More languages' })
-            : languageDisplayName(street.language, i18n.locale)
-        }
-        count={count}
-      />
+      <SectionHeader id={headingId} title={names.street(street.language)} count={count} />
       {street.blocks.map(({ kind, sources }) => (
         <div key={kind ?? 'all'} className="@container flex flex-col gap-3">
           {kind === null ? null : (
-            <h3 className="type-label text-muted-foreground">
-              {kind === 'other'
-                ? t({ id: 'store.kind.other', message: 'Other' })
-                : i18n._(KIND_LABELS[kind])}
-            </h3>
+            <h3 className="type-label text-muted-foreground">{names.kind(kind)}</h3>
           )}
           <ul className={GRID}>{sources.map(renderSource)}</ul>
         </div>
@@ -164,13 +155,16 @@ function Street({
 }
 
 /** Same rows, same grid, while the device or the first request answers. */
-export function StoreDirectoryPlaceholder() {
+export function StoreDirectoryPlaceholder({ isQuiet = false }: { readonly isQuiet?: boolean }) {
   const { t } = useLingui();
   return (
-    <div className="flex flex-col gap-3" data-testid="store-loading">
-      <output className="sr-only">
-        {t({ id: 'store.loading', message: 'Loading the store' })}
-      </output>
+    <div className="flex flex-col gap-3" {...(isQuiet ? {} : { 'data-testid': 'store-loading' })}>
+      {/* The street above already says it. */}
+      {isQuiet ? null : (
+        <output className="sr-only">
+          {t({ id: 'store.loading', message: 'Loading the store' })}
+        </output>
+      )}
       <SectionHeaderSkeleton />
       <div className="@container">
         <ul className={GRID}>

@@ -1591,6 +1591,20 @@
   }
 }
 
+/* The shop the reader is at steps forward on the store's street, and its sign comes up on hover
+   or focus (§7.3.2). Their durations are 0 under reduced motion. */
+@utility street-shop {
+  transition-property: scale;
+  transition-duration: var(--transition-duration-standard);
+  transition-timing-function: var(--ease-ink-out);
+}
+
+@utility street-sign {
+  transition-property: opacity, translate;
+  transition-duration: var(--transition-duration-quick);
+  transition-timing-function: var(--ease-ink-out);
+}
+
 /* Clips the finished picture once. `overflow: hidden` rounds the cover and the fade separately,
    which leaves a light hairline of cover along the dark bottom corners. */
 @utility poster-clip {

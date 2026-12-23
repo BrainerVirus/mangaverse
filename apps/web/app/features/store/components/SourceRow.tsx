@@ -14,8 +14,9 @@ import { ACTION_LABELS } from './store-labels.js';
  * in a very narrow row the button goes below, so the name has it too.
  */
 const ROW = '@container relative';
-const ROW_CONTENT = 'flex min-h-28 items-center gap-3 @xs:min-h-16';
-const NAMES = 'flex w-full min-w-0 flex-col gap-0.5 @xs:w-auto @xs:flex-1';
+const ROW_CONTENT = 'flex min-h-28 items-center gap-3 @xs:min-h-22 @sm:min-h-16';
+/** Between the two widths only the name is beside the button; the other lines go under both. */
+const NAMES = 'flex w-full min-w-0 flex-col gap-0.5 @xs:contents @sm:flex @sm:w-auto @sm:flex-1';
 
 /** The button for what the source can do now, or nothing. */
 export function SourceActionButton({
@@ -74,15 +75,18 @@ export function SourceRow({
           <div className={NAMES}>
             <Link
               to="/extensions"
-              search={{ source: source.id }}
+              search={(previous) => ({ view: previous.view, source: source.id })}
               state={(previous) => ({ ...previous, navigationOpener: 'extensions' })}
               resetScroll={false}
               aria-label={copy.label}
-              className="type-label truncate after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              className="type-label min-w-0 truncate @xs:flex-1 @sm:flex-none after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {source.name}
             </Link>
-            <p aria-hidden="true" className="type-meta truncate text-muted-foreground">
+            <p
+              aria-hidden="true"
+              className="type-meta truncate text-muted-foreground @xs:order-1 @xs:w-full @sm:order-none @sm:w-auto"
+            >
               {[copy.kind, copy.languages].filter((part) => part !== null).join(' · ') || '—'}
             </p>
           </div>
