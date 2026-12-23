@@ -646,8 +646,10 @@ the desktop app's transport, with its declared-domain and private-address checks
 - `--query <text>` changes the search (default `one`). `--op <name>` tests one
   operation; the steps it needs run first.
 - `--record <dir>` saves the response bodies and `--replay <dir>` runs from them with
-  no network, for CI. Nothing is saved when the site refuses or fails any step, so a
-  blocked run never replaces a recording. A replay reads regular files only, not links.
+  no network, for CI. Responses are saved only when the run passes; any other run saves
+  nothing and leaves an existing recording as it was. A block page that the recipe can
+  read as a real result still passes, so check the files. A replay reads regular files
+  only, not links.
 - Check a recording before you commit it. Headers are not saved, but bodies are saved
   as the site sent them and may hold your IP address, a session token or a nonce.
 - A missing required field fails. A declared optional field, or a chapter number,

@@ -29,7 +29,6 @@ import {
 import {
   RECIPE_TEST_DEFAULT_QUERY,
   RECIPE_TEST_PACE_MS,
-  isSiteStatus,
   runRecipeTest,
 } from "../packages/extensions-sdk/dist/recipe-test.js";
 
@@ -48,7 +47,7 @@ const USAGE = `Usage: pnpm recipe:test <file> [options]
   --query <text>   What to search for (default: "${RECIPE_TEST_DEFAULT_QUERY}")
   --op <name>      Test one operation; the steps it needs run first
                    (${RECIPE_OPERATIONS.join(", ")})
-  --record <dir>   Save the responses
+  --record <dir>   Save the responses of a run that passes
   --replay <dir>   Use saved responses instead of the network
   --json           Print one JSON report
 
@@ -176,7 +175,7 @@ function requestKey({ operation, stepIndex, method, url, body }) {
   return JSON.stringify([operation, stepIndex, method, url, body ?? null]);
 }
 
-/** Wraps `send` and keeps each usable response. Headers are never saved. */
+/** Wraps `send` and keeps each successful response. Headers are never saved. */
 export function createRecorder(send) {
   const responses = [];
   return {
@@ -184,7 +183,7 @@ export function createRecorder(send) {
     send: async (request, waitForTurn) => {
       const result = await send(request, waitForTurn);
       // A page that refuses the reader often shows their IP, and is no use in a replay.
-      if (result.ok && !isSiteStatus(result.value.status)) {
+      if (result.ok && result.value.status >= 200 && result.value.status < 300) {
         const { operation, stepIndex, method, url, body } = request;
         const { status, bodyText } = result.value;
         responses.push({ operation, stepIndex, method, url, body, status, bodyText });
@@ -384,12 +383,9 @@ export async function main(argv, { print = console.log, printError = console.err
     });
 
     let recorded = false;
-    // A run the site cut short must not replace a good recording. The outcome does not tell:
-    // it is "recipe-problem" when an earlier step had a recipe error too.
-    const cutShort = report.operations.some(({ problems }) =>
-      problems.some(({ severity, cause }) => severity === "error" && cause === "site"),
-    );
-    if (recorder !== undefined && !cutShort) {
+    // Only a pass is saved: a block can look like any other failure, and its page may show the
+    // user's IP.
+    if (recorder !== undefined && report.outcome === "pass") {
       await writeRecording(command.record, recipe, command, recorder.responses);
       recorded = true;
     }
@@ -415,7 +411,11 @@ export async function main(argv, { print = console.log, printError = console.err
     }
     if (report.skipped.length > 0) say(`Not run: ${report.skipped.join(", ")}`);
     if (recorder !== undefined) {
-      say(recorded ? `Responses saved in ${command.record}` : "Responses not saved.");
+      say(
+        recorded
+          ? `Responses saved in ${command.record}`
+          : "Responses not saved: only a run that passes is saved.",
+      );
       if (recorded) say(RECORDING_NOTE);
     }
     say(VERDICT[report.outcome]);

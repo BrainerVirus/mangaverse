@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { chmod, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -48,6 +49,14 @@ async function command(argv, { hop = () => page(), addresses = ["93.184.216.34"]
     },
   });
   return { code, output: lines.join("\n"), errors: errors.join("\n"), hops };
+}
+
+/** Every file in a folder with its bytes, to compare before and after a run. */
+async function contents(directory) {
+  const names = (await readdir(directory)).sort();
+  return Promise.all(
+    names.map(async (name) => [name, await readFile(path.join(directory, name), "hex")]),
+  );
 }
 
 test("a live pass prints one line per request and the gateway limit", async () => {
@@ -132,13 +141,7 @@ test("a recording replays with no network and holds no headers", async () => {
 test("a blocked step keeps the good recording, even when the recipe has a problem too", async () => {
   const directory = path.join(folder, "blocked");
   assert.equal((await command([...base, "--record", directory])).code, 0);
-  const contents = async () => {
-    const names = (await readdir(directory)).sort();
-    return Promise.all(
-      names.map(async (name) => [name, await readFile(path.join(directory, name), "utf8")]),
-    );
-  };
-  const good = await contents();
+  const good = await contents(directory);
 
   const recipe = JSON.parse(await readFile(recipeFile, "utf8"));
   recipe.operations.search.map.coverUrl.selector = "img.no-such-cover";
@@ -156,7 +159,50 @@ test("a blocked step keeps the good recording, even when the recipe has a proble
   assert.equal(code, 1);
   assert.match(output, /coverUrl is missing in 2 of 2/);
   assert.match(output, /Responses not saved/);
-  assert.deepEqual(await contents(), good);
+  assert.deepEqual(await contents(directory), good);
+});
+
+test("a run that does not pass saves nothing", async (t) => {
+  const blocked = Buffer.from("<html><body>Just a moment... Your IP: 203.0.113.7</body></html>");
+  const answers = {
+    "a 200 challenge page": () => page(blocked),
+    "a 404": () => page(blocked, 404),
+    "a 406": () => page(blocked, 406),
+    "a redirect off the declared domains": () => ({
+      kind: "redirect",
+      location: "https://other.example.org/blocked",
+      status: 302,
+    }),
+    "a redirect loop": ({ url }) => ({ kind: "redirect", location: String(url), status: 302 }),
+  };
+
+  for (const [name, answer] of Object.entries(answers)) {
+    for (const first of [1, 2]) {
+      for (const existing of [true, false]) {
+        const target = existing ? "a good recording" : "a new folder";
+        await t.test(`${name} from request ${first}, into ${target}`, async () => {
+          const directory = path.join(await mkdtemp(path.join(folder, "not-passed-")), "recording");
+          const record = [...base, "--record", directory];
+          if (existing) assert.equal((await command(record)).code, 0);
+          const before = existing ? await contents(directory) : undefined;
+
+          let requests = 0;
+          const { code, output } = await command(record, {
+            hop: (request) => {
+              requests += 1;
+              return requests < first ? page() : answer(request);
+            },
+          });
+
+          assert.ok(requests >= first);
+          assert.notEqual(code, 0);
+          if (existing) assert.deepEqual(await contents(directory), before);
+          else assert.equal(existsSync(directory), false);
+          assert.match(output, /Responses not saved: only a run that passes is saved\./);
+        });
+      }
+    }
+  }
 });
 
 test("an answer that refuses the reader is never recorded", async () => {
@@ -170,7 +216,7 @@ test("an answer that refuses the reader is never recorded", async () => {
     return recorder.responses.map(({ status }) => status);
   };
   assert.deepEqual(await recordedStatuses([401, 403, 408, 425, 429, 451, 500, 503, 520]), []);
-  assert.deepEqual(await recordedStatuses([200, 404]), [200, 404]);
+  assert.deepEqual(await recordedStatuses([200, 404]), [200]);
 });
 
 test("saving a recording says to check it before committing", async () => {

@@ -117,7 +117,7 @@ const RECIPE_CAUSED_TRANSPORT_CODES = new Set([
 ]);
 
 /** Statuses that say "not now" or "not you", unlike a 404 for a wrong URL. */
-export function isSiteStatus(status: number): boolean {
+function isSiteStatus(status: number): boolean {
   return [401, 403, 408, 425, 429, 451].includes(status) || status >= 500;
 }
 
