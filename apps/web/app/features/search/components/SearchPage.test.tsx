@@ -621,6 +621,7 @@ describe('SearchPage', () => {
 
       expect(screen.getByRole('button', { name: 'Save search' })).toBeDisabled();
       expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+      expect(screen.queryByText('Search your library and your enabled providers.')).toBeNull();
       // The field stands alone: no bar shares its row.
       expect(screen.queryByTestId('search-bar')).toBeNull();
 

@@ -1262,13 +1262,18 @@ function SearchHeading({
   readonly resultCount: number;
 }) {
   const { t, i18n } = useLingui();
+  const phone = useMinWidth(PHONE_QUERY);
   return (
     <PageHeader
       title={t({ id: 'search.title', message: 'Search' })}
-      description={t({
-        id: 'search.description',
-        message: 'Search your library and your enabled providers.',
-      })}
+      {...(phone
+        ? {}
+        : {
+            description: t({
+              id: 'search.description',
+              message: 'Search your library and your enabled providers.',
+            }),
+          })}
       countReserve={`888 ${resultCountLabel(888, i18n)}`}
       {...(showCount
         ? { count: resultCount, countLabel: resultCountLabel(resultCount, i18n) }
@@ -1410,13 +1415,14 @@ function SearchQueryRow({
 
   // The glass bar itself is not the sticky wrapper, and the save dialog never sits inside
   // it: a thick-glass dialog inside regular glass breaks the blur-nesting budget (§2.5).
-  // The phone bar's top padding keeps the stuck field and its focus ring off the screen edge.
+  // On a phone the bar is a solid strip of the page colour, edge to edge, so covers never show
+  // around or between the controls. Its padding is taken back by the margins: nothing moves.
   // The dialog keeps its place in the tree in both layouts, so a rotation keeps its draft.
   return (
     <div
       className={cn(
         'sticky top-0 z-10 flex flex-wrap items-center gap-2',
-        phone && '-mt-2 gap-y-2.5 pt-2',
+        phone && '-mx-4 -my-2 gap-y-2.5 bg-background px-4 py-2',
       )}
     >
       {phone ? (

@@ -67,6 +67,7 @@ function readBar(page: Page) {
     const input = document.querySelector<HTMLElement>('[data-testid="search-input"]')!;
     const region = input.closest('section')!;
     const bar = input.closest<HTMLElement>('.sticky')!;
+    const scroller = input.closest<HTMLElement>('[data-app-nav-offset]')!;
     const box = (element: Element) => {
       const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
       return { left, right, top, bottom, width, height };
@@ -83,7 +84,12 @@ function readBar(page: Page) {
           button.scrollHeight > button.clientHeight + 1,
       })),
       pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      regionOverflow: region.scrollWidth - region.clientWidth,
+      // The column that scrolls: anything wider than the screen would let it pan sideways.
+      scrollerOverflow: scroller.scrollWidth - scroller.clientWidth,
+      // Only the bar's own strip may reach into the page gutters.
+      contentOverflow: [...region.children]
+        .filter((child) => child !== bar)
+        .some((child) => child.getBoundingClientRect().right > box(region).right + 1),
       lang: document.documentElement.lang,
     };
   });
@@ -113,7 +119,8 @@ function expectFullWidthLayout(bar: Awaited<ReturnType<typeof readBar>>, where: 
     0,
   );
   expect(bar.pageOverflow, `${where}: page overflow`).toBeLessThanOrEqual(0);
-  expect(bar.regionOverflow, `${where}: content overflow`).toBeLessThanOrEqual(0);
+  expect(bar.scrollerOverflow, `${where}: sideways scroll`).toBeLessThanOrEqual(0);
+  expect(bar.contentOverflow, `${where}: content overflow`).toBe(false);
 }
 
 /** Records every place the bar's parts and the content under it have been, one entry per change. */
@@ -334,6 +341,26 @@ test('Given a scrolled result list, Then the field and its actions stay in reach
   await expect(page.getByRole('button', { name: /^Filters/ })).toBeInViewport({ ratio: 1 });
   // Stuck, the field keeps a strip above it for its focus ring.
   expect((await field(page).boundingBox())!.y).toBeGreaterThanOrEqual(8);
+  // The strip is solid and spans the screen: no cover shows beside, between or above the controls.
+  const strip = await field(page).evaluate((input) => {
+    const bar = input.closest<HTMLElement>('.sticky')!;
+    const { left, right, top, bottom } = bar.getBoundingClientRect();
+    const leaks: string[] = [];
+    for (let y = Math.max(0, top) + 1; y < bottom - 1; y += 3) {
+      for (let x = 1; x < innerWidth; x += 6) {
+        if (!bar.contains(document.elementFromPoint(x, y))) leaks.push(`${x},${y}`);
+      }
+    }
+    const pageColour = getComputedStyle(document.body).backgroundColor;
+    const colour = getComputedStyle(bar).backgroundColor;
+    const scroller = bar.closest('[data-app-nav-offset]')!.getBoundingClientRect();
+    return { left, right, gapAbove: top - scroller.top, leaks, colour, pageColour };
+  });
+  expect(strip.left).toBeLessThanOrEqual(0);
+  expect(strip.right).toBeGreaterThanOrEqual(390);
+  expect(strip.gapAbove).toBeLessThanOrEqual(0);
+  expect(strip.leaks).toEqual([]);
+  expect(strip.colour).toBe(strip.pageColour);
   await shot(page, '390-scrolled');
 });
 
@@ -349,6 +376,7 @@ test.describe('from the tablet class up', () => {
     const bar = page.getByTestId('search-bar');
     await expect(bar).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save search' })).toHaveCount(0);
+    await expect(page.getByText('Search your library and your enabled providers.')).toBeVisible();
     const input = (await field(page).boundingBox())!;
     const filters = (await bar.getByRole('button', { name: /^Filters/ }).boundingBox())!;
     expect(filters.x).toBeGreaterThan(input.x + input.width);
