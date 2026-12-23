@@ -87,6 +87,8 @@
           "poster-disc",
           "touch-hold",
           "peek-art",
+          "detail-art-fade",
+          "detail-art-rows",
           "select-list-min",
           "select-popup-max",
           "reader-stage-background",

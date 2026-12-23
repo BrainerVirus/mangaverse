@@ -1744,6 +1744,12 @@ msgstr "漫画信息"
 msgid "detail.favorited"
 msgstr "已收藏"
 
+#. Button over a shortened title that shows all of it; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fullTitle"
+msgstr "完整标题：{title}"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.goBack"
@@ -13659,6 +13665,7 @@ msgid "storage.downloadsNotReady"
 msgstr "下载尚未就绪。"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.cancelled"
 msgstr "已暂停"
@@ -13674,6 +13681,7 @@ msgid "storage.downloadStatus.downloading"
 msgstr "下载中"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.failed"
 msgstr "失败"
