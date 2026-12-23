@@ -12,7 +12,14 @@
  * Issues and logs are public: nothing a site sent, no address and no request URL may reach them.
  */
 import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -26,6 +33,7 @@ const SOURCE_TIMEOUT_MS = 15 * 60_000;
 const DAY_MS = 86_400_000;
 
 const BOT = "github-actions[bot]";
+const OPTIONS_FILE = "source-health.json";
 const RECIPE_FILE = /^[A-Za-z0-9_.-]+\.json$/;
 const MARKER = /^<!-- source-health (\S+) (\S+) -->/;
 const OPERATION = /^[A-Za-z]{1,32}$/;
@@ -81,13 +89,36 @@ function isExample(file) {
   }
 }
 
-function runRecipeTest(file) {
+/**
+ * Optional search texts, by recipe file: `{ "demo.recipe.json": { "query": "a title" } }`. For a
+ * source where the default search finds nothing, or finds a title with paid chapters.
+ */
+function readQueries() {
+  if (!existsSync(OPTIONS_FILE)) return new Map();
+  try {
+    const entries = Object.entries(JSON.parse(readFileSync(OPTIONS_FILE, "utf8")));
+    if (entries.every(([, options]) => typeof options.query === "string" && options.query !== "")) {
+      return new Map(entries.map(([file, { query }]) => [file, query]));
+    }
+  } catch {
+    // Not JSON: the same mistake to report.
+  }
+  throw new HealthError(`${OPTIONS_FILE} must map recipe files to { "query": "text" }.`);
+}
+
+function runRecipeTest(file, query) {
   const command = fileURLToPath(new URL("recipe-test.mjs", import.meta.url));
   return new Promise((resolve) => {
     execFile(
       process.execPath,
       // GitHub's runners have no IPv6 route.
-      ["--dns-result-order=ipv4first", command, file, "--json"],
+      [
+        "--dns-result-order=ipv4first",
+        command,
+        file,
+        "--json",
+        ...(query === undefined ? [] : [`--query=${query}`]),
+      ],
       { timeout: SOURCE_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 },
       (error, stdout) => {
         if (error?.killed && error.signal === "SIGKILL" && error.code == null) {
@@ -127,13 +158,16 @@ async function check(resultsFile) {
   if (!files.every((name) => RECIPE_FILE.test(name))) {
     throw new HealthError("A recipe file name has characters other than letters, digits, . _ -");
   }
+  const queries = readQueries();
+  const unknown = [...queries.keys()].some((name) => !files.includes(name));
+  if (unknown) throw new HealthError(`${OPTIONS_FILE} names a recipe that does not exist.`);
   const results = [];
   // One source at a time; the command itself starts at most one request every 2 seconds.
   for (const file of files) {
     const target = path.join("recipes", file);
     const result = isExample(target)
       ? { outcome: "skipped", failures: [] }
-      : await runRecipeTest(target);
+      : await runRecipeTest(target, queries.get(file));
     results.push({ file, ...result });
     console.log(
       [`${file}: ${result.outcome}`, ...result.failures.map((line) => `  ${line}`)].join("\n"),

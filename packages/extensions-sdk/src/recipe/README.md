@@ -673,6 +673,9 @@ file, with a daily GitHub workflow around it. The sources are in `scripts/recipe
 - Exit 1 and exit 2 have different titles and texts. The check runs from GitHub's servers,
   so a site that blocks them reads as unreachable while readers may be fine. Closing the
   issue as not planned mutes that kind of failure for that source.
+- The search text is `one`. A repository can set another per recipe in `source-health.json`:
+  `{ "demo.recipe.json": { "query": "a title" } }`. Use it when the default finds nothing or
+  finds a title whose chapters are paid, which reads as "pages: no results found".
 - Issues and logs hold operation names, HTTP statuses, error codes and field names only.
 - If the test command itself fails, the workflow run fails and no issue is opened.
 - GitHub stops scheduled workflows after 60 days without a commit. After 45 days the check

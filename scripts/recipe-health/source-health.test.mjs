@@ -45,7 +45,8 @@ console.log(JSON.stringify(reply));
 
 /** Stands in for the test command: prints the wanted report, with things a site could send. */
 const FAKE_COMMAND = `
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+writeFileSync("arguments.json", JSON.stringify(process.argv.slice(2)));
 if (process.env.GH_TOKEN) throw new Error("the test command must not get the token");
 const { exitCode, crash, ...report } = JSON.parse(readFileSync("answer.json", "utf8"));
 console.error("https://demo.site/?token=s3cr3t 203.0.113.7");
@@ -302,6 +303,27 @@ test("a removed recipe closes its issue, and example sources are not tested", as
   const { issues, output } = await day(BLOCKED);
   assert.equal(issues[0].state, "closed");
   assert.match(output, /sample\.recipe\.json: skipped/);
+});
+
+test("a recipe can have its own search text", async () => {
+  const { cwd, day, inside } = await createRepository();
+  const used = async () => JSON.parse(await readFile(inside("arguments.json"), "utf8"));
+  await day(PASS);
+  assert.deepEqual(await used(), [`recipes/${FILE}`, "--json"]);
+  await writeFile(inside("source-health.json"), JSON.stringify({ [FILE]: { query: "-a title" } }));
+  await day(PASS);
+  assert.deepEqual((await used()).slice(2), ["--query=-a title"]);
+
+  for (const wrong of ["{", "[1]", JSON.stringify({ "gone.json": { query: "x" } })]) {
+    await writeFile(inside("source-health.json"), wrong);
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      ["scripts/source-health.mjs", "check", "out/results.json"],
+      { cwd, encoding: "utf8" },
+    );
+    assert.equal(status, 1);
+    assert.match(stderr, /^source-health\.json /);
+  }
 });
 
 test("a quiet repository gets one reminder before GitHub stops the schedule", async () => {
