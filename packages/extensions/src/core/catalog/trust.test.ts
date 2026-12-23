@@ -502,10 +502,7 @@ describe('paused sources', () => {
 
   it('stop an unsigned copy that was reviewed before the pause', async () => {
     const item = await release();
-    const review = await prepareRecipeInstall(
-      { kind: 'document', document: item.recipe },
-      deps(),
-    );
+    const review = await prepareRecipeInstall({ kind: 'document', document: item.recipe }, deps());
     if (!review.ok) throw new Error(review.error.message);
     await publish([entry(item, [], paused)]);
     expect(await confirmRecipeInstall(review.value, deps())).toMatchObject({

@@ -80,10 +80,7 @@ export async function fetchSourceCatalog(
   }
   const deadline = AbortSignal.timeout(CATALOG_TIMEOUT_MS);
   // A refresh that is too slow goes on and saves its new session; only this answer gives up.
-  const access = await Promise.race([
-    readGatewaySession(db, config, now),
-    whenAborted(deadline),
-  ]);
+  const access = await Promise.race([readGatewaySession(db, config, now), whenAborted(deadline)]);
   if (access.kind === 'signed-out' || access.kind === 'session-expired') {
     return { kind: 'signed-out' };
   }

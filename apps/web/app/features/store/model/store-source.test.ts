@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { createAppError } from '@app/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -261,6 +262,90 @@ describe('buildStoreSources', () => {
       });
       expect(ids(sources)).toEqual(['mangadex', 'kumo']);
       expect(sources[1]?.origin).toBe('local');
+    });
+  });
+
+  it('keeps MangaDex installed on web, where it needs no approval', () => {
+    const mangadex = buildOne('mangadex', {
+      runtime: 'web',
+      installed: [install('mangadex', { publisher: null })],
+      lifecycles: [lifecycle('mangadex', { trustClass: 'official-bundled' })],
+    });
+    expect(mangadex).toMatchObject({ origin: 'bundled', state: { kind: 'installed' } });
+  });
+
+  it('does not mix an installed source with the same id from another family', () => {
+    const [, source, ...rest] = build({
+      listings: [listing('kumo', { name: 'Kumo Scans', pausedReason: { en: 'W', es: 'M' } })],
+      installed: [install('kumo', { publisher: 'brainervirus' })],
+      updates: [],
+    });
+    expect(rest).toEqual([]);
+    expect(source).toMatchObject({
+      origin: 'catalog',
+      name: 'kumo installed',
+      kind: null,
+      pitch: null,
+      state: { kind: 'installed' },
+    });
+  });
+
+  it('says revoked before paused, and paused before turned off', () => {
+    const listings = [listing('kumo', { pausedReason: { en: 'Why', es: 'Motivo' } })];
+    const installed = [install('kumo', { enabled: false })];
+    const state = (item: ReturnType<typeof lifecycle>) =>
+      buildOne('kumo', { listings, installed, lifecycles: [item] })?.state;
+    expect(state(lifecycle('kumo', { revokedBy: 'key' }))).toMatchObject({ reason: 'revoked' });
+    expect(state(lifecycle('kumo'))).toEqual({ kind: 'paused', reason: 'Motivo' });
+    expect(buildOne('kumo', { installed })?.state).toEqual({ kind: 'stopped', reason: 'disabled' });
+  });
+
+  it('is paused when only the lifecycle can tell, with or without a reason', () => {
+    const state = (reason: { en: string; es: string } | null) =>
+      buildOne('kumo', {
+        listings: null,
+        installed: [install('kumo')],
+        lifecycles: [lifecycle('kumo', { pause: { reason } })],
+      })?.state;
+    expect(state({ en: 'Why', es: 'Motivo' })).toEqual({ kind: 'paused', reason: 'Motivo' });
+    expect(state(null)).toEqual({ kind: 'paused', reason: null });
+  });
+
+  it('blames an expired catalogue, not the platform, on web', () => {
+    const refused = (code: string) =>
+      buildOne('kumo', {
+        runtime: 'web',
+        listings: null,
+        installed: [install('kumo')],
+        lifecycles: [lifecycle('kumo', { webRefusal: createAppError({ code, message: code }) })],
+      })?.state.kind;
+    expect(refused('extensions.source.catalog_expired')).toBe('needs-refresh');
+    expect(refused('extensions.recipe.desktop_only')).toBe('desktop-only');
+  });
+
+  it('does not offer a source when the app version cannot be read', () => {
+    const listings = [listing('kumo', { minHostVersion: '1.0.0' })];
+    expect(buildOne('kumo', { listings, appVersion: 'unknown' })?.state.kind).toBe(
+      'needs-app-update',
+    );
+  });
+
+  it('carries every catalogue text, the colours and the offered version', () => {
+    const palette = {
+      sky: '#111111',
+      glow: '#222222',
+      light: '#333333',
+      mid: '#444444',
+      ink: '#555555',
+    };
+    const base = listing('kumo');
+    const item = { ...base, palette, descriptor: { ...base.descriptor, version: '1.1.0' } };
+    expect(buildOne('kumo', { listings: [item], installed: [install('kumo')] })).toMatchObject({
+      description: 'Descripción',
+      releaseNotes: 'Notas',
+      palette,
+      version: '1.1.0',
+      installedVersion: '1.0.0',
     });
   });
 });

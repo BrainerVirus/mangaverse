@@ -30,7 +30,7 @@ function baseLanguage(tag: string): string | undefined {
   return language === UNKNOWN_LANGUAGE_TAG ? undefined : language;
 }
 
-function baseLanguages(tags: readonly string[]): string[] {
+export function baseLanguages(tags: readonly string[]): string[] {
   const languages = tags.map(baseLanguage).filter((language) => language !== undefined);
   return [...new Set(languages)];
 }
@@ -88,6 +88,12 @@ export function selectStreets(sources: readonly StoreSource[], reader: StoreRead
     .map(([language, shops]) => ({ language, blocks: toBlocks(inOrder(shops, reader.locale)) }));
 }
 
+const USABLE: ReadonlySet<StoreSource['state']['kind']> = new Set([
+  'installed',
+  'available',
+  'update',
+]);
+
 /** Other sources in the same language, to read from while this one does not respond. */
 export function selectAlternatives(
   source: StoreSource,
@@ -98,7 +104,9 @@ export function selectAlternatives(
   const usable = sources.filter(
     (other) =>
       other.id !== source.id &&
-      (other.state.kind === 'installed' || other.state.kind === 'available') &&
+      USABLE.has(other.state.kind) &&
+      // An update can hide that a source is broken too.
+      other.notRespondingSince === null &&
       baseLanguages(other.languages).some((language) => wanted.has(language)),
   );
   return inOrder(usable, locale);

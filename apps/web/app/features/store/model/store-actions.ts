@@ -11,6 +11,8 @@ export interface StoreActions {
   readonly applyUpdate: SourceAction;
   readonly reviewUpdate: SourceAction;
   readonly check: SourceAction;
+  /** Asks for the catalogue again. */
+  readonly refresh: SourceAction;
   readonly updateApp: SourceAction;
   /** Opens the settings page of an installed source. */
   readonly manage: SourceAction;
@@ -28,6 +30,7 @@ const ACTIONS: Readonly<
   available: 'install',
   installed: 'explore',
   'not-responding': 'check',
+  'needs-refresh': 'refresh',
   'needs-app-update': 'updateApp',
   stopped: 'manage',
   paused: null,
