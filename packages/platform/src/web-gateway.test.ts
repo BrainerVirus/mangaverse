@@ -583,6 +583,9 @@ describe('web gateway routing', () => {
     ['plan_denied', 403, "This source isn't available on web right now."],
     ['gateway_disabled', 503, 'The source gateway is unavailable. Try again later.'],
     ['limiter_unavailable', 503, 'The source gateway is unavailable. Try again later.'],
+    ['auth_unavailable', 503, 'The source gateway is unavailable. Try again later.'],
+    ['not_configured', 503, 'The source gateway is unavailable. Try again later.'],
+    ['session_revoked', 403, 'This account is not active for the gateway.'],
     ['budget_reached', 503, 'The shared gateway is busy or at its limit. Try again later.'],
   ])(
     'maps a gateway %s refusal to a typed failure and never retries direct',
@@ -617,6 +620,19 @@ describe('web gateway routing', () => {
       expect(gatewayCalls).toHaveLength(1);
     },
   );
+
+  it('Given the source redirects to an undeclared site, Then the answer stays an HTTP 403 of the source', async () => {
+    const fetchImpl = vi.fn<FetchFn>(
+      async () => new Response(JSON.stringify({ error: 'redirect_not_allowed' }), { status: 403 }),
+    );
+    const adapter = await setup({
+      fetchImpl,
+      gateway: gatewayConfig({ preferGateway: true }),
+    });
+    const result = await adapter.providerNetwork.request({ providerId: 'mangadex', url: API_URL });
+    // A moved domain is the source's failure, so it must not look like a gateway refusal.
+    expect(result).toMatchObject({ ok: true, value: { status: 403 } });
+  });
 
   it('never falls back to direct when gateway-first preferGateway is refused', async () => {
     const directCalls: string[] = [];

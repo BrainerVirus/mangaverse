@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- the app now remembers on this device when a source stops responding, so the coming source store can say since when (#788).
 - New logo: a reader peeking over an open book. It replaces the temporary gold M and red seal in the app, the browser tab, the installed web app and the desktop app. Inside the app it wears the theme's pet and colours, and the browser tab icon takes the theme's colours. An icon already on a Home Screen may stay the same until it is removed and added again (#787).
 - The reader's controls on phones are now one deck at the bottom, within thumb reach: title, chapters and language, settings and exit, a filmstrip of pages, and the previous and next chapter. The phone More menu is gone; its actions are in reader settings. Chapters opens a list with the title's languages instead of leaving the reader, and the reader's top bar on wider screens has equal padding on every side (#774).
 - the chapter language button now sits with Sort and Download, the unread count moved into the filter, and titles without a language choice no longer leave a blank line.
@@ -32,6 +33,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- pnpm catalog:setup-keys creates the catalogue signing keys and the protected publishing environments in one step.
 - pnpm recipe:test runs a source recipe end to end and can record and replay its responses.
 - groundwork for the provider store: a signed source catalogue format that the app verifies before trusting.
 - groundwork for the provider store: the sync server can store the signed source catalogue and hand it to signed-in accounts, with a script to publish it.

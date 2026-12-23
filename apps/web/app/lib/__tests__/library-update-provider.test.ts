@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
   currentProviderRefusal: vi.fn<(...args: never[]) => Promise<unknown>>(),
   reportBackgroundProviderFailure: vi.fn<(...args: never[]) => void>(),
   markProviderReachable: vi.fn<(providerId: string) => void>(),
+  recordSourceSuccess: vi.fn<(...args: never[]) => Promise<void>>(async () => {}),
+  recordSourceFailure: vi.fn<(...args: never[]) => Promise<void>>(async () => {}),
 }));
 
 vi.mock('@app/db/browser', () => ({
@@ -25,6 +27,8 @@ vi.mock('@app/extensions', async (importOriginal) => {
     ...actual,
     loadProviderSettings: mocks.loadProviderSettings,
     recordProviderFailure: mocks.recordProviderFailure,
+    recordSourceSuccess: mocks.recordSourceSuccess,
+    recordSourceFailure: mocks.recordSourceFailure,
   };
 });
 
@@ -343,6 +347,23 @@ describe('listChapters', () => {
     ]);
     expect(chapters[1]).not.toHaveProperty('publishedAt');
     expect(mocks.markProviderReachable).toHaveBeenCalledWith('fake');
+    expect(mocks.recordSourceSuccess).toHaveBeenCalledWith(db, 'fake');
+  });
+
+  it("Given the gateway's old copy, Then the source gets no success", async () => {
+    mocks.recordSourceSuccess.mockClear();
+    provider.getChapters = vi.fn<(ctx: { onAnswerAge: (ageMs: number) => void }) => unknown>(
+      async (ctx) => {
+        ctx.onAnswerAge(60_000);
+        return [];
+      },
+    ) as never;
+    const outcome = await createLibraryUpdateProviderResolver(db)(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+    const { signal } = new AbortController();
+    expect(await outcome.provider.listChapters('remote-1' as never, { signal })).toEqual([]);
+    await Promise.resolve();
+    expect(mocks.recordSourceSuccess).not.toHaveBeenCalled();
   });
 
   it("Given a title read in its own language, Then the check asks for that language and keeps each chapter's", async () => {
@@ -385,6 +406,10 @@ describe('listChapters', () => {
       error: failure,
       signal,
     });
+    expect(mocks.recordSourceFailure).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ providerId: 'fake', operation: 'chapters', error: failure }),
+    );
     expect(mocks.reportBackgroundProviderFailure).toHaveBeenCalledWith({
       providerId: 'fake',
       providerName: 'Fake Source',

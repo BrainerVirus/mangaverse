@@ -1,8 +1,8 @@
 # Source catalogue
 
 The signed list of sources the provider store shows (#788). Code: `packages/extensions/src/core/catalog`.
-Nothing in the app reads it yet, and no catalogue key exists yet: until the owner adds one to
-`public-keys.ts`, every catalogue is refused.
+Nothing in the app reads it yet. While `public-keys.ts` lists no key for a channel, every catalogue of that channel is
+refused.
 
 ## Signing
 
@@ -90,54 +90,77 @@ Each channel has its own two keys, so whoever can sign for nightly cannot sign f
 | Nightly | `mangaverse-catalog-nightly-v1` | `mangaverse-catalog-nightly-backup-v1` |
 
 A backup key is used only if the active key of its channel leaks or is lost. All four are different keys, and none of
-them is the gateway key or a recipe family key. Do this on your own computer, never in CI, a chat or an agent session.
+them is the gateway key or a recipe family key.
 
-1. Create the four keys. The command asks nothing, refuses to overwrite a file, and prints only the public keys.
+Run this once, in your own terminal, signed in to `gh` as an admin of `mv-recipes-directory`. Never let CI or an agent
+run it. Without `--dry-run` it stops when `CI` is set or when it is not attached to a terminal, but that only prevents
+accidents: an agent that has a terminal passes the check.
+
+```sh
+pnpm catalog:setup-keys --dry-run # shows what it would do, changes nothing
+pnpm catalog:setup-keys
+```
+
+It does this, in order:
+
+1. Creates the four private keys in `~/mangaverse-keys`, readable only by you.
+2. Writes the public keys to `public-keys.ts`.
+3. Creates the GitHub environments `production` (stable) and `nightly`. Both accept only the `main` branch, and
+   `production` needs your approval.
+4. Stores each active key as `CATALOG_SIGNING_KEY` in the environment of its own channel. Backup keys are never uploaded.
+
+Then follow the steps it prints:
+
+1. In the [environment settings](https://github.com/BrainerVirus/mv-recipes-directory/settings/environments) of
+   `production`, untick "Allow administrators to bypass configured protection rules" and save. GitHub ticks it for new
+   environments, and while it is ticked an admin can skip the approval. The script only reads this setting; it asks
+   again on each run until it is off.
+2. Copy the folder to offline storage, check the copy and delete the folder.
+3. Open a PR with `public-keys.ts`.
+
+If it fails part way, run the same command again; it keeps the keys it already made and deletes temporary key files a
+killed run left behind. It never replaces anything, with one exception described below. If an
+environment has other settings, or a secret or public key is already there that it did not write, it stops before
+changing anything and says what it found.
+
+GitHub cannot show a stored secret, so `setup-progress.json` in the key folder records which ones the script stored. It
+holds nothing private. An upload is recorded as pending before it starts. If the run stops before GitHub confirms it,
+the next run stores the same key again, replacing whatever secret is in that environment by then. Keep the key folder
+until a run ends with "Done". If `setup-progress.json` is lost, the script refuses the secret it finds; if you are sure
+it came from this setup, delete it with the command shown and run the setup again.
+
+It also stops when `NODE_DEBUG` covers `child_process`, because Node would then print the private keys.
+
+### By hand
+
+Only if the command cannot be used. Never in CI, a chat or an agent session.
+
+1. For each of the four ids, create a key. This refuses to overwrite a file and prints only the public key:
 
    ```sh
    mkdir -p -m 700 ~/mangaverse-keys
-   for id in mangaverse-catalog-v1 mangaverse-catalog-backup-v1 \
-     mangaverse-catalog-nightly-v1 mangaverse-catalog-nightly-backup-v1; do
-     node -e '
-     const { generateKeyPairSync } = require("node:crypto");
-     const { publicKey, privateKey } = generateKeyPairSync("ed25519");
-     require("node:fs").writeFileSync(process.argv[1],
-       privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600, flag: "wx" });
-     console.log(process.argv[2], publicKey.export({ format: "jwk" }).x);
-     ' ~/mangaverse-keys/"$id".pem "$id"
-   done
+   node -e '
+   const { publicKey, privateKey } = require("node:crypto").generateKeyPairSync("ed25519");
+   require("node:fs").writeFileSync(process.argv[1],
+     privateKey.export({ type: "pkcs8", format: "pem" }), { mode: 0o600, flag: "wx" });
+   console.log(publicKey.export({ format: "jwk" }).x);
+   ' ~/mangaverse-keys/<key id>.pem
    ```
 
-2. Add the printed public keys to `SOURCE_CATALOG_PUBLIC_KEYS` in `public-keys.ts`, through a normal PR:
-
-   ```ts
-   {
-     stable: [
-       { keyId: 'mangaverse-catalog-v1', role: 'active', publicKey: '…' },
-       { keyId: 'mangaverse-catalog-backup-v1', role: 'backup', publicKey: '…' },
-     ],
-     nightly: [
-       { keyId: 'mangaverse-catalog-nightly-v1', role: 'active', publicKey: '…' },
-       { keyId: 'mangaverse-catalog-nightly-backup-v1', role: 'backup', publicKey: '…' },
-     ],
-   }
-   ```
-
-3. When the publishing workflow exists, store each active key in the GitHub environment of its own channel, reading
-   it from the file so it never appears in the shell history:
+2. Add each public key to its channel in `public-keys.ts` as `{ keyId, role, publicKey }`, with the role `active` or
+   `backup`.
+3. In the repository settings, create the two environments as described above, and untick the admin bypass of
+   `production`.
+4. Store each active key, reading it from the file so it never appears in the shell history. Never store the stable key
+   in `nightly` or as a repository secret, because nightly jobs could then sign for stable:
 
    ```sh
-   gh secret set CATALOG_SIGNING_KEY --repo <owner>/mv-recipes-directory --env production \
-     < ~/mangaverse-keys/mangaverse-catalog-v1.pem
-   gh secret set CATALOG_SIGNING_KEY --repo <owner>/mv-recipes-directory --env nightly \
-     < ~/mangaverse-keys/mangaverse-catalog-nightly-v1.pem
+   gh secret set CATALOG_SIGNING_KEY --repo BrainerVirus/mv-recipes-directory --env <environment> \
+     < ~/mangaverse-keys/<active key id>.pem
    ```
 
-   The `production` environment must require your approval. Never store the stable key in the nightly environment or
-   as a repository secret, because nightly jobs could then sign for stable.
-
-4. Copy all four files to offline storage you control, check that the copies open, then delete the folder. Never put
-   a backup key in GitHub, except when it becomes the active key after a leak.
+5. Copy the files to offline storage, check the copies, delete the folder and open the PR. A backup key goes to GitHub
+   only when it becomes the active key after a leak.
 
 ## Recovering from a leak
 
