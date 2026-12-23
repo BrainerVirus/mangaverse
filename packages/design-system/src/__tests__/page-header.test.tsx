@@ -121,4 +121,21 @@ describe('PageHeader', () => {
     expect(screen.getByText('Browse')).toHaveClass('max-tablet:hidden');
     expect(screen.getByText('3 titles')).toHaveClass('max-tablet:hidden');
   });
+
+  it('Given a reserved count, Then its room is there before the count without adding any text', () => {
+    const { container, rerender } = render(
+      <PageHeader title="Search" countReserve="888 results" />,
+    );
+    const header = container.querySelector('[data-page-header]') as HTMLElement;
+    const reserve = header.querySelector('[data-reserve="888 results"]');
+    expect(reserve).toHaveClass('invisible', 'tablet:hidden');
+    expect(reserve).toHaveAttribute('aria-hidden', 'true');
+    expect(header).toHaveTextContent(/^Search$/);
+
+    rerender(
+      <PageHeader title="Search" countReserve="888 results" count={12} countLabel="results" />,
+    );
+    expect(header.querySelector('[data-reserve]')).toBe(reserve);
+    expect(screen.getByText('12 results').parentElement).toBe(reserve?.parentElement);
+  });
 });

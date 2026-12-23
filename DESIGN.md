@@ -341,6 +341,12 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   not the screen class.
 - **Phones:** touch-first bottom navigation below 600px, respecting safe-area insets. Use a sheet
   or full-screen flow for dense controls, never hover-only actions.
+- **Phone search bar:** the query field is a 48px pill across the whole content width with its own
+  clear button, and Filters and Save search sit on a row below it. That row is always there (Save
+  search is disabled until there is a query) and the page title keeps room for the result count
+  (`PageHeader countReserve`), so nothing moves while typing or when results arrive. At large text
+  the actions wrap to further rows and their labels wrap rather than clip. From 600px the field and
+  Filters share one glass bar.
 - **Tablets:** an 84px compact rail (icon over a `type-micro` label) and no bottom bar. Its expand
   control opens the full navigation as an overlay sheet that never pushes content. Split views
   (such as Settings, Extensions or a two-column detail) start at an 840px container width.

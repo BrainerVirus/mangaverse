@@ -600,6 +600,38 @@ describe('SearchPage', () => {
       expect(screen.queryByText('Saved searches')).toBeNull();
     });
 
+    it('keeps the phone actions row before a query, with Save search disabled', async () => {
+      const user = userEvent.setup();
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(max-width: 599.98px)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const onViewStateChange = vi.fn<(next: SearchViewState) => void>();
+      const page = (query: string) => (
+        <SearchPage
+          {...baseProps}
+          data={makeData(query)}
+          viewState={{ query }}
+          onViewStateChange={onViewStateChange}
+        />
+      );
+      const { rerender } = render(page(''));
+
+      expect(screen.getByRole('button', { name: 'Save search' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+      // The field stands alone: no bar shares its row.
+      expect(screen.queryByTestId('search-bar')).toBeNull();
+
+      rerender(page('berserk'));
+      expect(screen.getByRole('button', { name: 'Save search' })).toBeEnabled();
+      // The empty page has a clear button of its own; the field's comes first.
+      await user.click(screen.getAllByRole('button', { name: 'Clear search' })[0]!);
+      expect(onViewStateChange).toHaveBeenLastCalledWith({ query: '' });
+      expect(screen.getByRole('searchbox', { name: 'Search manga' })).toHaveFocus();
+    });
+
     it('lists saved searches by name before a query', () => {
       render(
         <SearchPage
