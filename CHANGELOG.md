@@ -31,6 +31,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- pnpm recipe:test runs a source recipe end to end and can record and replay its responses.
 - groundwork for the provider store: a signed source catalogue format that the app verifies before trusting.
 - The first time a reading mode is opened, the reader briefly shows what each part of the page does when tapped. The first tap already works and hides it, and reader settings can show it again (#774).
 - Each title can have its own chapter language: a chip on the title page names the language and its chapter count, and opens a picker (a bottom sheet on phones) with the saved languages, the ones the source can load and All languages. The list, the unread count, Continue, the reader's next chapter and update checks follow the choice, which is saved with the library and included in backups and sync. A chapter that exists in several languages can also be opened in another one from its menu.
