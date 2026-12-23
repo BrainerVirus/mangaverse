@@ -389,17 +389,27 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - Library uses the cover grid for browsing and list/compact modes for management; keep search
   discoverable and bulk mode distinct. Give covers priority; keep titles, source, unread count and
   progress legible. Identify multi-source and content warnings without relying on colour or hover.
+- **Library opens on what to read, with one layout at every width.** The title's line ends in Search
+  and Filters (`titleActions`, 44px, never wrapping); the filter sheet also holds order, layout, Save
+  view, Select titles, Updates and Activity. A quiet row under it says when titles were last checked
+  and checks again; Review joins it only while a check runs or when one had problems. Then, in order:
+  one card to continue, up to three New chapters rows, and All saved. An empty shelf does not render
+  and the title in progress is never repeated in New chapters. With nothing in progress the card
+  starts an unread title and has no heading. A library of one title is that card alone, with titles to
+  try below. Shelves, saved views and the last report are read before the first rows paint, so
+  nothing lands late above a cover. Holding a title offers Select titles.
 - **A cover card is a poster.** The 2:3 cover is the whole card (`rounded-box`, no frame, nothing
   under it), and everything it says sits inside: unread at top start, and offline, a two-line
   title, one meta line (rating glyph + word, source, status) and progress on `poster-fade`. That
   ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
   never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
-  Covers sit 8px apart on phones and 16px from the tablet class. List and compact stay framed rows.
+  Covers sit 8px apart on phones and 16px from the tablet class. All saved is a denser wall
+  (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8) of titles only. List and compact stay framed rows.
 - **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
   reason if the save fails. Undo or a second tap after a removal restores the whole entry. Holding
-  it peeks and never toggles. *Favorite* is a star. A list or compact row stacks the same heart
+  it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens

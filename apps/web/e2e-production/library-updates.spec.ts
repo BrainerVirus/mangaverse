@@ -125,6 +125,9 @@ async function readFirstChapter(page: Page, path: string): Promise<void> {
   await waitForPingQuiet(page);
 }
 
+/** One saved title is a card of its own with no check row; narrowing by name brings the row. */
+const ONE_SAVED = `/library?q=${encodeURIComponent(SECOND_TITLE)}`;
+
 function updatesRegion(page: Page) {
   return page.getByRole('region', { name: 'Library updates' });
 }
@@ -215,56 +218,51 @@ test('Given two titles and one failing provider, When updates are checked, Then 
 
   await mockNewChapter(page);
 
-  // Reading one title makes "Up next" real; the other stays unread.
+  // Reading one title puts it in Continue reading; the other stays unread.
   await readFirstChapter(page, MANGA_PATH);
   secondFails = true;
 
   await page.goto('/library');
-  await expect(page.getByRole('region', { name: 'Up next' })).toContainText(TITLE);
+  await expect(page.getByRole('region', { name: 'Continue reading' })).toContainText(TITLE);
 
   await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
 
   // The provider failure is reported per title; the other title still finishes.
-  const status = updatesRegion(page).getByRole('status');
-  await expect(status).toContainText('1 new chapter', { timeout: 30_000 });
-  await expect(status).toContainText('1 failed');
-  const failures = updatesRegion(page).getByRole('list', { name: 'Update failures' });
+  const review = updatesRegion(page).getByRole('button', { name: '1 failed. Review' });
+  await expect(review).toBeVisible({ timeout: 30_000 });
+  await review.click();
+  const report = page.getByRole('dialog', { name: 'Updates' });
+  await expect(report).toContainText('1 new chapter');
+  await expect(report).toContainText('1 failed');
+  const failures = report.getByRole('list', { name: 'Update failures' });
   await expect(failures).toContainText(SECOND_TITLE);
   await expect(failures).toContainText('Failed');
 
   // The last report survives a reload.
   await reloadDurable(page);
-  await expect(updatesRegion(page).getByRole('status')).toContainText('1 failed', {
-    timeout: 20_000,
-  });
-  await expect(updatesRegion(page).getByRole('list', { name: 'Update failures' })).toContainText(
-    SECOND_TITLE,
-  );
+  await expect(review).toBeVisible({ timeout: 20_000 });
+  await review.click();
+  await expect(failures).toContainText(SECOND_TITLE);
 
   // Retry only the failed title; the merged report has no failures left.
   secondFails = false;
-  await updatesRegion(page)
+  await report
     .getByRole('listitem')
     .filter({ hasText: SECOND_TITLE })
     .getByRole('button', { name: 'Retry', exact: true })
     .click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('2 checked', {
-    timeout: 30_000,
-  });
-  await expect(updatesRegion(page).getByRole('status')).not.toContainText('failed');
-  await expect(updatesRegion(page).getByRole('list', { name: 'Update failures' })).toHaveCount(0);
+  await expect(report).toContainText('2 checked', { timeout: 30_000 });
+  await expect(report).not.toContainText('failed');
+  await expect(failures).toHaveCount(0);
 
-  // Clearing the report is persisted: a reload shows the empty prompt.
-  await updatesRegion(page).getByRole('button', { name: 'Clear report' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText(
-    'Check your providers for new chapters.',
-  );
+  // Clearing the report is persisted: a reload offers the first check again.
+  await report.getByRole('button', { name: 'Clear report' }).click();
+  await page.keyboard.press('Escape');
+  await expect(updatesRegion(page).getByText('Checked now')).toHaveCount(0);
   await reloadDurable(page);
-  await expect(updatesRegion(page).getByRole('status')).toContainText(
-    'Check your providers for new chapters.',
-    { timeout: 20_000 },
-  );
-  await expect(updatesRegion(page).getByRole('list', { name: 'Update failures' })).toHaveCount(0);
+  await expect(
+    updatesRegion(page).getByRole('button', { name: 'Check for updates', exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
 });
 
 test('Given a failing provider and an alternate source, When the failure is viewed in Extensions and Updates, Then Choose another source opens migration preselected', async ({
@@ -278,6 +276,7 @@ test('Given a failing provider and an alternate source, When the failure is view
   await addTitleToLibrary(page, SECOND_PATH, SECOND_TITLE);
 
   // Seed the baseline: the clean report keeps a healthy provider detail calm.
+  await page.goto(ONE_SAVED);
   await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
   await expect(updatesRegion(page).getByRole('status')).toContainText('1 checked', {
     timeout: 30_000,
@@ -290,7 +289,7 @@ test('Given a failing provider and an alternate source, When the failure is view
 
   // Make the provider fail and persist the report.
   secondFails = true;
-  await page.goto('/library');
+  await page.goto(ONE_SAVED);
   await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
   await expect(updatesRegion(page).getByRole('status')).toContainText('1 failed', {
     timeout: 30_000,
@@ -342,8 +341,8 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
   await readFirstChapter(page, MANGA_PATH);
 
   await page.goto('/library');
-  await expect(page.getByRole('region', { name: 'Up next' })).toContainText(TITLE);
-  await expect(page.getByRole('region', { name: 'Recently updated' })).toContainText(SECOND_TITLE);
+  await expect(page.getByRole('region', { name: 'Continue reading' })).toContainText(TITLE);
+  await expect(page.getByRole('region', { name: 'New chapters' })).toContainText(SECOND_TITLE);
   await expectNoHorizontalOverflow(page);
 
   // Status changes from the hero overflow menu since the W3.2 detail redesign (§3.5:
@@ -365,9 +364,9 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
 
   // The resume tile opens the reader on the chapter that was last read.
   await page.goto('/library');
-  const continueSection = page.getByRole('region', { name: 'Up next' });
+  const continueSection = page.getByRole('region', { name: 'Continue reading' });
   await expect(continueSection).toContainText(TITLE);
-  await continueSection.getByRole('button').first().click();
+  await continueSection.getByRole('button', { name: /^Continue reading/ }).click();
   await expect(page).toHaveURL(/\/reader\/dev-md-ch-/);
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 20_000 });
 });

@@ -114,7 +114,7 @@ async function launch(userDataDir: string): Promise<{ app: ElectronApplication; 
     session.defaultSession.enableNetworkEmulation({ offline: true });
   });
   const first = await app.firstWindow();
-  await first.goto('app://app/library');
+  await first.goto('app://app/library?layout=list');
   await expect(first.getByText(TITLES[0]).first()).toBeVisible({ timeout: 20_000 });
   return { app, first };
 }
@@ -142,7 +142,7 @@ async function openOwnedWindow(app: ElectronApplication, url: string): Promise<P
 
 /** A second window built by main, the way the app builds its own. */
 async function secondWindow(app: ElectronApplication): Promise<Page> {
-  const page = await openOwnedWindow(app, 'app://app/library');
+  const page = await openOwnedWindow(app, 'app://app/library?layout=list');
   await expect(page.getByText(TITLES[0]).first()).toBeVisible({ timeout: 20_000 });
   return page;
 }
@@ -182,8 +182,10 @@ async function watchStatus(page: Page, title: string): Promise<() => Promise<str
 }
 
 async function setStatus(page: Page, title: string, status: string): Promise<void> {
-  const select = page.getByRole('button', { name: 'Select titles' });
-  if (await select.isVisible()) await select.click();
+  if (!(await page.getByRole('region', { name: 'Bulk edit' }).isVisible())) {
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByRole('button', { name: 'Select titles' }).click();
+  }
   for (const other of TITLES) {
     const box = page.getByRole('checkbox', { name: `Select ${other}` });
     if ((await box.isChecked()) !== (other === title)) await box.click();

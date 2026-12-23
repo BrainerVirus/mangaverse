@@ -358,7 +358,17 @@ function PosterText({
       <span aria-hidden="true" className="poster-fade absolute inset-0" />
       {count > 0 ? (
         <span className="pointer-events-none absolute top-2 left-2 flex">
-          <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
+          {rail ? (
+            // A small cover has room for the number only, clear of the heart.
+            <Badge as="span" size="meta">
+              <span aria-hidden="true">{count}</span>
+              <span className="sr-only">
+                {t({ id: 'library.unreadCount', message: `${count} unread` })}
+              </span>
+            </Badge>
+          ) : (
+            <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
+          )}
         </span>
       ) : null}
       <span
@@ -391,10 +401,20 @@ interface OverflowMenuProps {
   items: readonly ActionMenuEntry[];
   onAction: (action: string) => void;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
-  poster: boolean;
-  tabIndex: number | undefined;
+  /** `quiet` never shows on hover: a held row opens it, and keyboards and screen readers reach it. */
+  placement: keyof typeof MENU_PLACEMENT;
+  tabIndex?: number | undefined;
   peek: ActionMenuPeek;
 }
+
+const MENU_PLACEMENT = {
+  // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
+  poster:
+    'top-11 right-1.75 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal',
+  row: 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100',
+  card: 'top-2 right-2 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal',
+  quiet: 'top-2 right-2 not-has-focus-visible:sr-only not-has-focus-visible:whitespace-normal',
+} as const;
 
 /**
  * The one overflow button (DESIGN.md §6), revealed on hover/focus-within on a fine pointer and
@@ -402,25 +422,23 @@ interface OverflowMenuProps {
  * pointer a row shows it; a poster keeps its art clear, so there the button is for screen
  * readers and keyboards and appears only with keyboard focus.
  */
-function OverflowMenu({
+export function OverflowMenu({
   title,
   items,
   onAction,
   triggerRef,
-  poster,
+  placement,
   tabIndex,
   peek,
 }: OverflowMenuProps) {
   const { t } = useLingui();
+  const poster = placement !== 'row';
   return (
     <div
       data-manga-card-menu
       className={cn(
         'absolute z-30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100',
-        poster
-          ? // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
-            'top-11 right-1.75 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal'
-          : 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100',
+        MENU_PLACEMENT[placement],
       )}
     >
       <ActionMenu
@@ -712,7 +730,7 @@ function LocalizedMangaCard({
       items={menuItems ?? buildCardMenuItems(i18n, { inLibrary: saved })}
       onAction={openAction}
       triggerRef={menuTrigger}
-      poster={poster}
+      placement={poster ? 'poster' : 'row'}
       tabIndex={pressButtonProps?.tabIndex}
       peek={{
         art: peekArt ?? <PlainCover manga={manga} />,

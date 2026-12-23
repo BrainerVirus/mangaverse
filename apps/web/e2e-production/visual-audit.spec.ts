@@ -1,6 +1,6 @@
 import { expect, type Locator } from '@playwright/test';
 
-import { test, waitForPingQuiet } from './helpers.js';
+import { test, waitForPingQuiet, ONE_TITLE_GRID } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -23,7 +23,7 @@ test('Given a library card over dark art, Then its title sits inside the cover i
   await page.getByRole('button', { name: 'Add to library' }).click();
   await waitForPingQuiet(page);
 
-  await page.goto('/library');
+  await page.goto(ONE_TITLE_GRID);
   const frame = page.locator('[data-library-card] [data-manga-card]').first();
   await expect(frame).toBeVisible({ timeout: 20_000 });
   const cover = (await frame.locator('[data-manga-cover]').boundingBox())!;
@@ -52,7 +52,7 @@ test('Given a library card, When it opens and Back is pressed, Then the library 
   await page.getByRole('button', { name: 'Add to library' }).click();
   await waitForPingQuiet(page);
 
-  await page.goto('/library');
+  await page.goto(ONE_TITLE_GRID);
   const card = page.locator('[data-library-card] [data-manga-card] button').first();
   await expect(card).toBeVisible({ timeout: 20_000 });
   await card.click();

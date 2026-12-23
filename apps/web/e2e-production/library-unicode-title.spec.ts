@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  test,
+  waitForPingQuiet,
+  setLibrarySort,
+  openLibrarySearch,
+} from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -84,17 +90,14 @@ test('Given accented titles in the persisted library, When it is reloaded, sorte
     timeout: 20_000,
   });
 
-  // The sort lives in the toolbar row as a menu (W3.3), not in the Filters sheet.
-  await page.getByRole('button', { name: 'Sort library' }).click();
-  await page.getByRole('menuitemradio', { name: 'Title · A–Z' }).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await setLibrarySort(page, 'Title · A–Z');
   await expect(page.locator('[data-library-card] [data-manga-card-title]')).toHaveText([
     'apple',
     'Éclair',
     'Zebra',
   ]);
 
-  const search = page.getByLabel('Search library');
+  const search = await openLibrarySearch(page);
   for (const query of ['éclair', 'ÉCLAIR']) {
     await search.fill(query);
     await expect(page.locator('[data-library-card] [data-manga-card-title]')).toHaveText([

@@ -103,6 +103,12 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => {};
 }
 
+/** Selection, Updates and Activity live at the end of the filter sheet. */
+async function pressInFilters(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole('button', { name: /^Filters/ }));
+  await user.click(await screen.findByRole('button', { name }));
+}
+
 describe('LibraryPage', () => {
   it('fills the shell main instead of rendering a second main landmark', () => {
     const { container } = render(
@@ -140,10 +146,8 @@ describe('LibraryPage', () => {
       />,
     );
 
-    const activity = screen.getByRole('button', { name: 'Activity' });
-    await user.click(activity);
+    await pressInFilters(user, 'Activity');
     expect(onOpenActivity).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Select titles' })).toBeInTheDocument();
   });
 
   it('Given the Updates action callback, When it is clicked, Then it opens Library → Updates', async () => {
@@ -166,7 +170,7 @@ describe('LibraryPage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Updates' }));
+    await pressInFilters(user, 'Updates');
     expect(onOpenUpdates).toHaveBeenCalledTimes(1);
   });
 
@@ -201,8 +205,8 @@ describe('LibraryPage', () => {
       />,
     );
 
-    expect(screen.getByLabelText('Search library')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Filters/ })).toHaveTextContent('1');
+    expect(screen.getByRole('button', { name: 'Search library' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filters, 1 active' })).toBeInTheDocument();
   });
 
   it('Given selected titles, When a filter changes, Then the selection is cleared', async () => {
@@ -225,7 +229,7 @@ describe('LibraryPage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await pressInFilters(user, 'Select titles');
     await user.click(screen.getByLabelText('Select Title 1'));
     expect(screen.getByText('1 selected')).toBeInTheDocument();
 
@@ -264,13 +268,13 @@ describe('LibraryPage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await pressInFilters(user, 'Select titles');
     expect(screen.getByRole('region', { name: 'Bulk edit' })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
 
     expect(screen.queryByRole('region', { name: 'Bulk edit' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Select titles' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Select Title 1')).toBeNull();
   });
 
   it('Given selection mode, Then each card carries a solid select target with a 44px coarse-pointer floor', async () => {
@@ -292,14 +296,14 @@ describe('LibraryPage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await pressInFilters(user, 'Select titles');
     const target = screen.getByLabelText('Select Title 1').closest('label');
 
     expect(target).toHaveClass('size-7', 'pointer-coarse:size-11', 'bg-background');
     expect(target?.className).not.toContain('bg-background/');
   });
 
-  it('Given no reading progress, Then continue reading shows its empty state', () => {
+  it('Given no reading progress, Then no empty shelf shows, only the saved titles', () => {
     render(
       <LibraryPage
         data={{
@@ -317,9 +321,10 @@ describe('LibraryPage', () => {
       />,
     );
 
-    expect(screen.getByRole('region', { name: 'Up next' })).toBeInTheDocument();
-    expect(screen.getByText(/Nothing in progress yet/)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Recently updated' })).toBeNull();
+    for (const name of ['Continue reading', 'Start reading', 'New chapters']) {
+      expect(screen.queryByRole('region', { name })).toBeNull();
+    }
+    expect(screen.getByRole('heading', { level: 2, name: 'All saved' })).toBeInTheDocument();
   });
 
   it('Given reading progress, Then continue reading resumes the chapter and updates list the backlog', async () => {
@@ -372,17 +377,17 @@ describe('LibraryPage', () => {
 
     // The same title is also in the collection grid with its own progress bar (the DS
     // `Progress`), so the continue card's bar is asserted inside its own region.
-    const upNext = screen.getByRole('region', { name: 'Up next' });
-    const progress = within(upNext).getByRole('progressbar', {
+    const inProgress = screen.getByRole('region', { name: 'Continue reading' });
+    const progress = within(inProgress).getByRole('progressbar', {
       name: 'Title 1 reading progress',
     });
     expect(progress).toHaveAttribute('aria-valuenow', '42');
     expect(progress).toHaveAttribute('aria-valuemax', '100');
 
-    await user.click(screen.getByRole('button', { name: 'Resume Title 1' }));
+    await user.click(screen.getByRole('button', { name: 'Continue reading Title 1' }));
     expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('ch-1'));
 
-    const recent = screen.getByRole('region', { name: 'Recently updated' });
+    const recent = screen.getByRole('region', { name: 'New chapters' });
     expect(recent).toHaveTextContent('2 unread');
     await user.click(within(recent).getByRole('button', { name: /Title 2/ }));
     expect(onOpenManga).toHaveBeenCalledWith(beta.manga.id);
@@ -408,10 +413,10 @@ describe('LibraryPage', () => {
     );
 
     expect(screen.getByText('Chapter no longer available')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Resume Title 1' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Continue reading Title 1' })).toBeDisabled();
   });
 
-  it('Given a failed update report, Then retry targets that title and cancel appears while running', async () => {
+  it('Given a failed update report, Then its review retries that title and cancels a running check', async () => {
     const user = userEvent.setup();
     const onCheck = vi.fn<() => void>();
     const onRetry = vi.fn<(entryIds: readonly LibraryEntryId[]) => void>();
@@ -438,8 +443,10 @@ describe('LibraryPage', () => {
       />,
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent('1 checked');
-    expect(screen.getByRole('status')).toHaveTextContent('1 failed');
+    await user.click(screen.getByRole('button', { name: '1 failed. Review' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Updates' });
+    expect(sheet).toHaveTextContent('1 checked');
+    expect(sheet).toHaveTextContent('1 failed');
     await user.click(screen.getByRole('button', { name: /^Retry$/ }));
     expect(onRetry).toHaveBeenCalledWith([toLibraryEntryId('entry-one')]);
     await user.click(screen.getByRole('button', { name: 'Clear report' }));
@@ -490,7 +497,7 @@ describe('LibraryPage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await pressInFilters(user, 'Select titles');
     await user.click(screen.getByLabelText('Select Title 1'));
     await user.click(screen.getByLabelText('Select Title 2'));
     await user.click(await screen.findByRole('button', { name: 'More selection actions' }));
@@ -556,6 +563,86 @@ describe('LibraryPage', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Load more titles' })).toBeNull();
+  });
+});
+
+describe('LibraryPage title actions', () => {
+  function renderPage(props: Partial<Parameters<typeof LibraryPage>[0]> = {}) {
+    const items = [createItem('one', 'Title 1'), createItem('two', 'Title 2')];
+    return render(
+      <LibraryPage
+        data={{ items, total: 2, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE }}
+        isLoading={false}
+        isError={false}
+        viewState={DEFAULT_LIBRARY_VIEW_STATE}
+        onViewStateChange={() => {}}
+        onOpenManga={() => {}}
+        {...props}
+      />,
+    );
+  }
+
+  it('keeps search behind its icon and focuses it when it opens', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderPage();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Search library' }));
+    expect(screen.getByRole('searchbox', { name: 'Search library' })).toHaveFocus();
+  });
+
+  it('never hides a query that is narrowing the list, and closing search clears it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onViewStateChange = vi.fn<(next: typeof DEFAULT_LIBRARY_VIEW_STATE) => void>();
+    const viewState = {
+      ...DEFAULT_LIBRARY_VIEW_STATE,
+      filter: { query: 'title', favoritesOnly: true },
+    };
+    renderPage({ viewState, onViewStateChange });
+    expect(screen.getByRole('searchbox')).toHaveValue('title');
+    await user.click(screen.getByRole('button', { name: 'Search library' }));
+    expect(onViewStateChange).toHaveBeenCalledWith({
+      ...viewState,
+      filter: { favoritesOnly: true },
+    });
+  });
+
+  it('moves order and layout into the filter sheet and names the active filter count', async () => {
+    const user = userEvent.setup({ delay: null });
+    const viewState = { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { favoritesOnly: true } };
+    renderPage({ viewState });
+    await user.click(screen.getByRole('button', { name: 'Filters, 1 active' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+    expect(within(sheet).getByRole('radio', { name: 'List' })).toBeInTheDocument();
+    expect(within(sheet).getByLabelText('Sort library')).toBeInTheDocument();
+  });
+
+  it('shows a lone unread title once, with titles to try instead of a Saved grid', () => {
+    const only = createItem('one', 'Title 1');
+    const data = { items: [only], total: 1, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE };
+    renderPage({
+      data,
+      overview: {
+        continueReading: [],
+        startReading: [overviewItem(only, { unreadCount: 63 })],
+        recentlyUpdated: [],
+      },
+      similar: [createItem('two', 'Title 2').manga],
+    });
+    expect(screen.getByRole('button', { name: 'Start reading Title 1' })).toBeInTheDocument();
+    expect(screen.getAllByText('Title 1')).toHaveLength(1);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'You might like',
+    ]);
+  });
+
+  it('leaves an empty library its menu but no search, filters or update check', () => {
+    renderPage({
+      data: { items: [], total: 0, categories: [], viewState: DEFAULT_LIBRARY_VIEW_STATE },
+      onOpenActivity: () => {},
+    });
+    expect(screen.getByRole('button', { name: 'More library actions' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search library' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
   });
 });
 
@@ -633,7 +720,7 @@ describe('LibraryPage branch coverage', () => {
     expect(onViewStateChange).toHaveBeenCalledWith({ ...viewState, filter: {} });
   });
 
-  it('shows singular and plural header counts, provider fallbacks and hidden update panels', () => {
+  it('shows the update check only with titles to check', () => {
     const baseItem = createItem('one', 'Title 1');
     const item: LibraryItem = {
       ...baseItem,
@@ -735,7 +822,7 @@ describe('LibraryPage branch coverage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await pressInFilters(user, 'Select titles');
     await user.click(screen.getByLabelText('Select Title 1'));
     await user.click(await screen.findByRole('button', { name: 'More selection actions' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Migrate selected' }));
@@ -832,7 +919,7 @@ describe('LibraryPage branch coverage', () => {
         onOpenManga={() => {}}
       />,
     );
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await pressInFilters(user, 'Select titles');
     expect(screen.queryByRole('button', { name: 'More actions for Title 1' })).toBeNull();
   });
 });

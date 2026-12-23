@@ -9,6 +9,9 @@ import {
   openLibraryFilters,
   test,
   waitForPingQuiet,
+  startLibrarySelection,
+  setLibrarySort,
+  openLibrarySearch,
 } from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
@@ -98,17 +101,13 @@ async function readFirstChapter(page: Page, path: string): Promise<void> {
 }
 
 async function expectSortLabel(page: Page, label: string): Promise<void> {
-  await page.getByRole('button', { name: 'Sort library' }).click();
-  await expect(page.getByRole('menuitemradio', { name: label })).toHaveAttribute(
-    'aria-checked',
-    'true',
-  );
-  await page.keyboard.press('Escape');
+  await openLibraryFilters(page);
+  await expect(page.getByRole('combobox', { name: 'Sort library' })).toContainText(label);
+  await closeLibraryFilters(page);
 }
 
 async function selectSort(page: Page, label: string): Promise<void> {
-  await page.getByRole('button', { name: 'Sort library' }).click();
-  await page.getByRole('menuitemradio', { name: label }).click();
+  await setLibrarySort(page, label);
 }
 
 async function expectCardTitles(page: Page, titles: readonly string[]): Promise<void> {
@@ -128,7 +127,7 @@ async function createCategory(page: Page, name: string, pin = true): Promise<voi
 }
 
 async function assignCategoryToTitle(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Select titles' }).click();
+  await startLibrarySelection(page);
   await page.getByLabel(`Select ${TITLE}`).check();
   await page.getByRole('button', { name: 'Bulk categories' }).click();
   await page.getByLabel(name, { exact: true }).check();
@@ -157,7 +156,6 @@ test('Given a library title, When a category is created, assigned, filtered, sor
   // Category filter narrows the library to the assigned title.
   await page.getByRole('radio', { name: 'Fantasy', exact: true }).click();
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
-  await expect(page.getByText('1 title')).toBeVisible();
 
   // Sort by title keeps the same result and is a real select interaction.
   await selectSort(page, 'Title · A–Z');
@@ -217,7 +215,8 @@ test('Given a library card, When status and favorite are changed from its overfl
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await addToLibrary(page);
-  await page.goto('/library');
+  // A list row shows its status; the grid's small covers do not.
+  await page.goto('/library?layout=list');
   const card = page.locator('[data-library-card]').filter({ hasText: TITLE }).first();
   await expect(card).toBeVisible({ timeout: 20_000 });
 
@@ -294,7 +293,7 @@ test('Given two titles read in order, When a newer-added title is favorited, The
   await expectCardTitles(page, [SECOND_TITLE, TITLE]);
 
   // Favoriting bumps library_entries.updated_at; it must not count as a read.
-  await page.getByRole('button', { name: 'Select titles' }).click();
+  await startLibrarySelection(page);
   await page.getByLabel(`Select ${TITLE}`).check();
   await page.getByRole('button', { name: 'Favorite selected', exact: true }).click();
   await waitForPingQuiet(page);
@@ -319,7 +318,7 @@ test('Given two titles read in order, When a newer-added title is favorited, The
   }
 });
 
-test('Given a phone viewport, When categories are organized, Then the toolbar wraps and pinning persists', async ({
+test('Given a phone viewport, When categories are organized, Then the page fits and pinning persists', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -358,10 +357,13 @@ test('Given active filters, When a view is saved, renamed, applied and deleted, 
   await addToLibrary(page);
 
   // With no filters active the save affordance is visible but disabled.
+  await openLibraryFilters(page);
   await expect(page.getByRole('button', { name: 'Save view', exact: true })).toBeDisabled();
+  await closeLibraryFilters(page);
 
-  await page.getByLabel('Search library').fill('Kuro');
+  await (await openLibrarySearch(page)).fill('Kuro');
   await expect(page).toHaveURL(/q=Kuro/);
+  await openLibraryFilters(page);
   const saveView = page.getByRole('button', { name: 'Save view', exact: true });
   await expect(saveView).toBeEnabled();
   await saveView.click();
@@ -378,7 +380,7 @@ test('Given active filters, When a view is saved, renamed, applied and deleted, 
   await expect(chip).toHaveAttribute('aria-checked', 'true');
 
   // Clearing the search drops the active state without deleting the view.
-  await page.getByLabel('Search library').fill('');
+  await (await openLibrarySearch(page)).fill('');
   await expect(page).not.toHaveURL(/q=Kuro/);
   await expect(chip).toHaveAttribute('aria-checked', 'false');
 
@@ -393,7 +395,7 @@ test('Given active filters, When a view is saved, renamed, applied and deleted, 
   await expect(reloadedChip).toBeVisible({ timeout: 20_000 });
   await reloadedChip.click();
   await expect(page).toHaveURL(/shelf=/);
-  await expect(page.getByLabel('Search library')).toHaveValue('');
+  await expect(page.getByRole('searchbox', { name: 'Search library' })).toHaveCount(0);
   await expect(reloadedChip).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('[data-library-card]')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Clear shelf' })).toBeVisible();

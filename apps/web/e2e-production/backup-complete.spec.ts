@@ -9,6 +9,7 @@ import {
   showReaderControls,
   test,
   waitForPingQuiet,
+  startLibrarySelection,
 } from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -67,7 +68,7 @@ async function createPinnedCategory(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('radio', { name: CATEGORY, exact: true })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Select titles' }).click();
+  await startLibrarySelection(page);
   await page.getByLabel(`Select ${TITLE}`).check();
   await page.getByRole('button', { name: 'Bulk categories' }).click();
   await page.getByLabel(CATEGORY, { exact: true }).check();

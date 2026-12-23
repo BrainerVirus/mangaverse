@@ -50,7 +50,9 @@ for (const width of [390, 1440]) {
       await page.goto(`/${origin}`);
       if (origin === 'search')
         await page.getByRole('searchbox', { name: 'Search manga' }).fill('berserk');
-      const card = page.getByRole('button', { name: /Kuro no Shoukanshi/ }).first();
+      // The library's first shelf has a button that starts the title; this opens its page.
+      const scope = origin === 'library' ? page.locator('[data-library-card]') : page;
+      const card = scope.getByRole('button', { name: /Kuro no Shoukanshi/ }).first();
       await expect(card).toBeVisible({ timeout: 30_000 });
       const start = await index(page);
       await card.click();
@@ -69,7 +71,7 @@ for (const width of [390, 1440]) {
   }
 }
 
-test('Up next closes to library without pushing detail', async ({
+test('Continue reading closes to library without pushing detail', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -81,7 +83,9 @@ test('Up next closes to library without pushing detail', async ({
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(2500);
   await page.goto('/library');
-  const resume = page.getByRole('region', { name: 'Up next' }).getByRole('button').first();
+  const resume = page
+    .getByRole('region', { name: 'Continue reading' })
+    .getByRole('button', { name: /^Continue reading/ });
   await expect(resume).toBeVisible({ timeout: 30_000 });
   const start = await index(page);
   await resume.click();

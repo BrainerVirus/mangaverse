@@ -169,12 +169,13 @@
     },
     {
       "shard": 12,
-      "estimatedSeconds": 505.7,
+      "estimatedSeconds": 665.7,
       "files": [
         "e2e-production/cards-spacing.spec.ts",
         "e2e-production/command-palette.spec.ts",
         "e2e-production/discover-round3.spec.ts",
         "e2e-production/extensions-composition.spec.ts",
+        "e2e-production/library-shelves.spec.ts",
         "e2e-production/settings-spacing.spec.ts",
         "e2e-production/shell-round2.spec.ts",
         "e2e-production/sync-signin.spec.ts",

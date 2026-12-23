@@ -25,15 +25,7 @@ import {
   SelectValue,
 } from '@app/design-system';
 import { DialogContent, Select } from '@/components/LocalizedChrome';
-import {
-  ArrowRightLeft,
-  CheckSquare,
-  Star,
-  StarOff,
-  ListChecks,
-  MoreHorizontal,
-  Tags,
-} from 'lucide-react';
+import { ArrowRightLeft, Star, StarOff, ListChecks, MoreHorizontal, Tags } from 'lucide-react';
 import type { CategoryId, LibraryCategory, LibraryEntryId } from '@app/shared';
 
 import type { LibraryOrganizationAction } from '../types.js';
@@ -52,40 +44,6 @@ export interface BulkEditBarProps {
   onClearSelection: () => void;
   onOrganize: (action: LibraryOrganizationAction) => Promise<void>;
   onMigrateSelected?: () => void;
-}
-
-/** The resting entry to bulk mode; the page header carries it while titles are loaded. */
-export function SelectTitlesButton({
-  onClick,
-  disabled,
-}: {
-  readonly onClick?: () => void;
-  readonly disabled: boolean;
-}) {
-  return (
-    <LocaleScope>
-      <LocalizedSelectTitlesButton
-        disabled={disabled}
-        {...(onClick === undefined ? {} : { onClick })}
-      />
-    </LocaleScope>
-  );
-}
-
-function LocalizedSelectTitlesButton({
-  onClick,
-  disabled,
-}: {
-  readonly onClick?: () => void;
-  readonly disabled: boolean;
-}) {
-  const { t } = useLingui();
-  return (
-    <Button type="button" variant="outline" size="sm" onClick={onClick} disabled={disabled}>
-      <CheckSquare aria-hidden className="size-4" />
-      {t({ id: 'library.selectTitles', message: 'Select titles' })}
-    </Button>
-  );
 }
 
 /**

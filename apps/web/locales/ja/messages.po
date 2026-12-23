@@ -2777,6 +2777,7 @@ msgid "discover.sectionLoadFallback"
 msgstr "このセクションを読み込めませんでした。しばらくしてからもう一度お試しください。"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.seeAll"
 msgstr "すべて表示"
@@ -6906,7 +6907,7 @@ msgstr "{selectedCount, plural, one {選択した # 件の作品の操作} other
 
 #. Accessible name of the active filter count badge.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.activeFilters"
 msgstr "{activeFilterCount} 件有効"
@@ -6931,6 +6932,12 @@ msgstr "この作品をライブラリに追加できませんでした。"
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.addToSelected"
 msgstr "選択項目に追加"
+
+#. Library shelf heading: every title the reader saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.allSaved"
+msgstr "保存済みすべて"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -7110,7 +7117,6 @@ msgid "library.clearSelection"
 msgstr "選択をクリア"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "続ける"
@@ -7120,17 +7126,19 @@ msgstr "続ける"
 msgid "library.continue.chapterUnavailable"
 msgstr "チャプターは利用できなくなりました"
 
-#. Resume button accessible name; title follows.
+#. Continue button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
-msgid "library.continue.resume"
-msgstr "{title} を続ける"
+msgid "library.continue.readTitle"
+msgstr "{title}の続きを読む"
 
-#. Unit beside the library title total.
+#. Library shelf heading and button: the title in progress.
+#. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.countLabel"
-msgstr "{itemCount, plural, one {作品} other {作品}}"
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.continueReading"
+msgstr "続きを読む"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/EntryCategoriesDialog.tsx
@@ -7143,11 +7151,6 @@ msgstr "まずカテゴリを作成してください。"
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "ローカルデータベースの準備ができていません。"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.description"
-msgstr "保存した漫画、コミック、ウェブトゥーン"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
@@ -7188,6 +7191,7 @@ msgid "library.filterByStatus"
 msgstr "ステータスでフィルター"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.filters"
@@ -7271,6 +7275,11 @@ msgid "library.more"
 msgstr "その他"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.moreActions"
+msgstr "ライブラリのその他の操作"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.moreBulkActions"
 msgstr "選択した作品のその他の一括操作。"
@@ -7312,9 +7321,7 @@ msgstr "さらに作品を読み込む"
 msgid "library.paginator.showing"
 msgstr "{1} 件中 {0} 件の作品を表示"
 
-#. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "{progressValue}% 閲覧済み"
@@ -7330,24 +7337,6 @@ msgstr "プロバイダー"
 #: app/features/library/components/ContinueCard.tsx
 msgid "library.readingProgress"
 msgstr "{title} の読書の進捗"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated"
-msgstr "最近更新"
-
-#. Rail control label; moves to the next Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.next"
-msgstr "次の最近更新された作品"
-
-#. Rail control label; moves to the previous Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.previous"
-msgstr "前の最近更新された作品"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
@@ -7507,6 +7496,7 @@ msgid "library.savedViews.saveTitle"
 msgstr "このビューを保存"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.searchLabel"
 msgstr "ライブラリを検索"
@@ -7546,7 +7536,8 @@ msgid "library.selectTitle"
 msgstr "{0} を選択"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/BulkEditBar.tsx
+#: app/features/card-actions/card-menu.tsx
+#: app/features/library/components/LibraryPage.tsx
 msgid "library.selectTitles"
 msgstr "作品を選択"
 
@@ -7887,6 +7878,12 @@ msgstr "章"
 msgid "library.shelves.unitPercent"
 msgstr "%"
 
+#. Library shelf heading: titles to try while only one is saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.similar"
+msgstr "おすすめ"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -7948,6 +7945,20 @@ msgstr "最終更新 · 古い順"
 msgid "library.sortLabel"
 msgstr "ライブラリを並び替え"
 
+#. Start button accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+msgid "library.start.action"
+msgstr "{title}を読み始める"
+
+#. Button that opens the first unread chapter.
+#. Button that opens the first unread chapter.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.startReading"
+msgstr "読み始める"
+
 #. js-lingui-explicit-id
 #: app/features/library/status-labels.ts
 msgid "library.status.completed"
@@ -8001,6 +8012,7 @@ msgstr "選択項目のお気に入りを解除"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
@@ -8132,6 +8144,12 @@ msgstr "新着チャプター"
 msgid "library.updates.noProviderSource"
 msgstr "プロバイダーソースなし"
 
+#. Update check progress on a narrow row; titles checked, then all titles.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.updates.progress"
+msgstr "{total} 件中 {done} 件を確認中"
+
 #. Read button label; chapter title follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.chapterTitle
@@ -8190,29 +8208,6 @@ msgstr "更新"
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.updatedChapters"
 msgstr "{updatedChapters, plural, one {# 件の更新済みチャプター} other {# 件の更新済みチャプター}}"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext"
-msgstr "次に読む"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.empty"
-msgstr "進行中の作品はまだありません。ライブラリからチャプターを開いて開始してください。"
-
-#. Rail control label; moves to the next Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.next"
-msgstr "次の「次に読む」作品"
-
-#. Rail control label; moves to the previous Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.previous"
-msgstr "前の「次に読む」作品"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -11595,7 +11590,11 @@ msgid "releaseRadar.back"
 msgstr "ライブラリ"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
 #. placeholder {0}: event.chapterIndex
+#. placeholder {0}: latestChapter.index
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.chapterFallback"
 msgstr "第{0}話"

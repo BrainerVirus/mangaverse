@@ -30,7 +30,22 @@ export interface PageHeaderProps {
   /** Badges or other status rows that belong under the description, inside the title column. */
   meta?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * Icon buttons (`size="title"`) that end the title's own line. The line never wraps: the title is cut
+   * before a late accessory (the "Offline" chip) could push anything below it.
+   */
+  titleActions?: React.ReactNode;
   className?: string;
+}
+
+function titleClassName(title: string, sharesLine: boolean, hasCount: boolean): string {
+  if (!sharesLine) return cn('type-display-lg min-w-0 break-words', !hasCount && 'flex-1');
+  return cn(
+    // The padding keeps descenders inside the box that `truncate` clips.
+    '-my-1 type-display-lg min-w-0 truncate py-1',
+    // A long word ("Perpustakaan") steps down instead of being cut beside the icons.
+    title.length > 11 && '@max-sm:type-title @max-xs:type-heading',
+  );
 }
 
 export function PageHeader({
@@ -41,6 +56,7 @@ export function PageHeader({
   back,
   meta,
   actions,
+  titleActions,
   className,
 }: PageHeaderProps) {
   const accessory = React.use(PageHeaderAccessoryContext);
@@ -49,7 +65,7 @@ export function PageHeader({
     // column, not the viewport, so a narrow main column in a wide window still wraps.
     <div data-page-header className={cn('@container', className)}>
       <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className={cn('flex min-w-0 flex-col gap-2', titleActions !== undefined && 'w-full')}>
           {back ? (
             <Button
               type="button"
@@ -62,10 +78,13 @@ export function PageHeader({
               {back.label}
             </Button>
           ) : null}
-          <div className="flex flex-wrap items-center gap-3">
-            <h1
-              className={cn('type-display-lg min-w-0 break-words', count === undefined && 'flex-1')}
-            >
+          <div
+            className={cn(
+              'flex items-center',
+              titleActions === undefined ? 'flex-wrap gap-3' : 'gap-2',
+            )}
+          >
+            <h1 className={titleClassName(title, titleActions !== undefined, count !== undefined)}>
               {title}
             </h1>
             {count !== undefined ? (
@@ -74,6 +93,9 @@ export function PageHeader({
               </Badge>
             ) : null}
             {accessory}
+            {titleActions === undefined ? null : (
+              <div className="ms-auto flex shrink-0 items-center gap-2">{titleActions}</div>
+            )}
           </div>
           {description ? <p className="type-body text-muted-foreground">{description}</p> : null}
           {meta ? <div className="flex flex-wrap gap-2">{meta}</div> : null}

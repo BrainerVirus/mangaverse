@@ -364,8 +364,8 @@ The library must support:
 - Categories.
 - Sorting and filtering.
 - Search within library.
-- Continue reading.
-- Recently updated.
+- Continue reading, or titles to start while nothing is in progress.
+- New chapters, without the titles already in Continue reading.
 - Reading status.
 - Favorites.
 - Per-title progress.

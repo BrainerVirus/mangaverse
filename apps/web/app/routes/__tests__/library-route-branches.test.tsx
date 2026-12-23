@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn<(...args: never[]) => Promise<void>>(),
   captured: null as Record<string, unknown> | null,
   libraryList: {
-    data: { items: [] },
+    data: { items: [] } as unknown,
     isLoading: false,
     isError: false,
     items: null as unknown,
@@ -241,6 +241,9 @@ describe('/library route branches', () => {
     mocks.appSettings = { settings: { explicitContent: true } };
     mocks.savedReport = { saved: true };
     mocks.libraryList.hasMore = true;
+    mocks.libraryList.data = {
+      items: ['m-overview', 'm-two'].map((id) => ({ entry: { id: `entry-${id}` }, manga: { id } })),
+    };
     renderRoute();
     await waitFor(() => expect(mocks.captured?.overview).toEqual(mocks.overviewData));
     await waitFor(() => expect(mocks.captured?.sourceLabels).toEqual({ 'prov-a': 'Provider A' }));
@@ -259,7 +262,10 @@ describe('/library route branches', () => {
     });
     expect(props.onLoadMore).toBe(mocks.libraryList.loadMore);
     await waitFor(() => expect(props.offlineByManga).toEqual(mocks.offlineSummaries));
-    expect(mocks.fetchLibraryOfflineSummaries).toHaveBeenCalledWith(mocks.db, ['m-overview']);
+    expect(mocks.fetchLibraryOfflineSummaries).toHaveBeenCalledWith(mocks.db, [
+      'm-overview',
+      'm-two',
+    ]);
 
     (props.onOpenManga as (id: string) => void)('m1');
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/manga/$id', params: { id: 'm1' } });

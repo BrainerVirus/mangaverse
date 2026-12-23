@@ -1,11 +1,17 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type { ChapterId, LibraryEntry, LibraryEntryId, ProviderMappingId } from '@app/shared';
 import { toChapterId, toProviderMappingId } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import { titleLanguageFilter } from '../library-unread.js';
 import { readIdChunks } from '../read-id-chunks.js';
 import { withTransaction } from '../transactions.js';
-import { chapterReadState, chapters, libraryEntries, mangaIdentities } from '../schema.js';
+import {
+  chapterPages,
+  chapterReadState,
+  chapters,
+  libraryEntries,
+  mangaIdentities,
+} from '../schema.js';
 
 export interface LibraryChapterRef {
   readonly id: ChapterId;
@@ -24,6 +30,16 @@ export interface LibraryChapterStats {
   readonly latestChapter?: LibraryChapterRef;
   readonly lastReadChapter?: LibraryChapterRef;
   readonly lastReadAt?: string;
+  /** Where reading stopped in `lastReadChapter`; absent when only the chapter is known. */
+  readonly lastReadPosition?: LibraryReadPosition;
+}
+
+export interface LibraryReadPosition {
+  /** 1-based page, never past `pageCount`. */
+  readonly page: number;
+  /** Absent until the chapter's page list has been stored. */
+  readonly pageCount?: number;
+  readonly percent: number;
 }
 
 interface ChapterRow {
@@ -93,6 +109,8 @@ export async function getLibraryChapterStats(
         .select({
           chapterId: chapterReadState.chapterId,
           completed: chapterReadState.completed,
+          readPercent: chapterReadState.readPercent,
+          lastPageIndex: chapterReadState.lastPageIndex,
           updatedAt: chapterReadState.updatedAt,
         })
         .from(chapterReadState)
@@ -100,6 +118,19 @@ export async function getLibraryChapterStats(
         .all(),
   );
   const readStateByChapterId = new Map(readRows.map((row) => [row.chapterId, row]));
+
+  const pageCountByChapterId = new Map(
+    readIdChunks(
+      entries.flatMap((entry) => entry.lastReadChapterId ?? []),
+      (chunk) =>
+        db
+          .select({ chapterId: chapterPages.chapterId, count: sql<number>`count(*)` })
+          .from(chapterPages)
+          .where(inArray(chapterPages.chapterId, chunk))
+          .groupBy(chapterPages.chapterId)
+          .all(),
+    ).map((row) => [row.chapterId, row.count]),
+  );
 
   const identityByMangaId = new Map(
     readIdChunks(mangaIds, (chunk) =>
@@ -135,6 +166,10 @@ export async function getLibraryChapterStats(
 
     const latest = newestByIndex(rows);
     const lastReadChapter = all.find((row) => row.id === entry.lastReadChapterId);
+    const position =
+      lastReadChapter === undefined ? undefined : readStateByChapterId.get(lastReadChapter.id);
+    const pageCount =
+      lastReadChapter === undefined ? undefined : pageCountByChapterId.get(lastReadChapter.id);
     const readAt = all.reduce((max, row) => {
       const updatedAt = readStateByChapterId.get(row.id)?.updatedAt ?? '';
       return updatedAt > max ? updatedAt : max;
@@ -147,6 +182,15 @@ export async function getLibraryChapterStats(
       ...(latest === undefined ? {} : { latestChapter: toChapterRef(latest) }),
       ...(lastReadChapter === undefined ? {} : { lastReadChapter: toChapterRef(lastReadChapter) }),
       ...(readAt === '' ? {} : { lastReadAt: readAt }),
+      ...(position === undefined
+        ? {}
+        : {
+            lastReadPosition: {
+              page: Math.min(position.lastPageIndex + 1, pageCount ?? Number.POSITIVE_INFINITY),
+              ...(pageCount === undefined ? {} : { pageCount }),
+              percent: position.readPercent,
+            },
+          }),
     });
   }
 

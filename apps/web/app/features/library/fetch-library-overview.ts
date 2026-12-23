@@ -10,8 +10,11 @@ import type {
 } from '@app/shared';
 import type { LibraryItem } from './types.js';
 
-export const CONTINUE_READING_LIMIT = 10;
-export const RECENTLY_UPDATED_LIMIT = 8;
+/** The first shelf is one title with one action: the last one read. */
+export const CONTINUE_READING_LIMIT = 1;
+export const RECENTLY_UPDATED_LIMIT = 3;
+/** Read past the shelf, because a candidate can turn out to have nothing newer than was read. */
+const FRESH_CANDIDATES = 12;
 
 export interface LibraryChapterRef {
   readonly id: ChapterId;
@@ -31,10 +34,19 @@ export interface LibraryOverviewItem {
   readonly latestChapter?: LibraryChapterRef;
   readonly lastReadChapter?: LibraryChapterRef;
   readonly lastReadAt?: string;
+  /** Where reading stopped in the last read chapter. */
+  readonly lastReadPosition?: {
+    readonly page: number;
+    readonly pageCount?: number;
+    readonly percent: number;
+  };
 }
 
+/** The shelves above the saved titles. No title is ever in two of them. */
 export interface LibraryOverviewData {
   readonly continueReading: readonly LibraryOverviewItem[];
+  /** The newest unread title, given only while nothing is in progress. */
+  readonly startReading?: readonly LibraryOverviewItem[];
   readonly recentlyUpdated: readonly LibraryOverviewItem[];
 }
 
@@ -68,7 +80,21 @@ function lastReadFirst(a: LibraryOverviewItem, b: LibraryOverviewItem): number {
 }
 
 /**
- * Continue reading and recently updated, read from local SQLite only: opening
+ * Chapters past the last read one. Chapter indexes only compare inside one provider mapping; a
+ * provider switch can renumber them, so across mappings the title's unread state decides.
+ */
+export function hasNewChapter(item: LibraryOverviewItem): boolean {
+  const latest = item.latestChapter;
+  if (item.unreadCount === 0 || latest === undefined) return false;
+  const lastRead = item.lastReadChapter;
+  if (lastRead === undefined || lastRead.providerMappingId !== latest.providerMappingId) {
+    return true;
+  }
+  return latest.index > lastRead.index;
+}
+
+/**
+ * Continue reading and new chapters, read from local SQLite only: opening
  * the library never waits on a provider. Both sections apply the page filter,
  * so a category or status filter narrows the sections with the grid.
  *
@@ -77,10 +103,12 @@ function lastReadFirst(a: LibraryOverviewItem, b: LibraryOverviewItem): number {
  * chapters. Chapter stats are then read only for the handful of selected rows;
  * this is what keeps the overview off the 200,000-chapter path.
  *
- * "Recently updated" means chapters past the last read one, not a provider sync
+ * "New chapters" means chapters past the last read one, not a provider sync
  * timestamp: chapter `updatedAt` moves on every re-check and would fake a change.
- * Chapter indexes only compare inside one provider mapping; a provider switch can
- * renumber them, so across mappings the title's unread state decides.
+ *
+ * The title in Continue reading is left out of New chapters; another one in progress is listed there
+ * when it has newer chapters. With nothing in progress every candidate is unopened, so the first is
+ * offered to start and none is news.
  */
 export async function fetchLibraryOverview(
   db: LocalDataHandle,
@@ -102,15 +130,20 @@ export async function fetchLibraryOverview(
 
   const [continueEntries, updatedEntries] = await Promise.all([
     listLibraryContinueReading(db, { ...query, limit: continueLimit }),
-    listLibraryRecentlyUpdated(db, { ...query, limit: recentlyUpdatedLimit }),
+    listLibraryRecentlyUpdated(db, {
+      ...query,
+      limit: Math.max(recentlyUpdatedLimit, FRESH_CANDIDATES) + continueLimit,
+    }),
   ]);
-  if (continueEntries.length === 0 && updatedEntries.length === 0) {
+  const inProgress = new Set(continueEntries.map((entry) => entry.id));
+  const freshEntries = updatedEntries.filter((entry) => !inProgress.has(entry.id));
+  if (continueEntries.length === 0 && freshEntries.length === 0) {
     return { continueReading: [], recentlyUpdated: [] };
   }
 
   // One stats read for the union of both shelves, never the whole library.
   const byId = new Map<string, LibraryEntry>();
-  for (const entry of [...continueEntries, ...updatedEntries]) byId.set(entry.id, entry);
+  for (const entry of [...continueEntries, ...freshEntries]) byId.set(entry.id, entry);
   const selected = [...byId.values()];
   const [identities, stats] = await Promise.all([
     getMangaIdentities(
@@ -141,28 +174,22 @@ export async function fetchLibraryOverview(
         ? {}
         : { lastReadChapter: entryStats.lastReadChapter }),
       ...(entryStats?.lastReadAt === undefined ? {} : { lastReadAt: entryStats.lastReadAt }),
+      ...(entryStats?.lastReadPosition === undefined
+        ? {}
+        : { lastReadPosition: entryStats.lastReadPosition }),
     };
   };
   const continueItems = continueEntries.flatMap((entry) => itemFor(entry) ?? []);
-  const updatedItems = updatedEntries.flatMap((entry) => itemFor(entry) ?? []);
+  const freshItems = freshEntries.flatMap((entry) => itemFor(entry) ?? []);
 
   const continueReading = continueItems
     .filter((item) => item.item.entry.lastReadChapterId !== undefined)
     .sort(lastReadFirst)
     .slice(0, continueLimit);
 
-  const recentlyUpdated = updatedItems
-    .filter((item) => {
-      const latest = item.latestChapter;
-      if (item.unreadCount === 0 || latest === undefined) return false;
-      const lastRead = item.lastReadChapter;
-      if (lastRead === undefined || lastRead.providerMappingId !== latest.providerMappingId) {
-        return true;
-      }
-      return latest.index > lastRead.index;
-    })
-    .sort(newestFirst)
-    .slice(0, recentlyUpdatedLimit);
+  const fresh = freshItems.filter(hasNewChapter).sort(newestFirst);
 
-  return { continueReading, recentlyUpdated };
+  return continueReading.length === 0
+    ? { continueReading, startReading: fresh.slice(0, continueLimit), recentlyUpdated: [] }
+    : { continueReading, recentlyUpdated: fresh.slice(0, recentlyUpdatedLimit) };
 }

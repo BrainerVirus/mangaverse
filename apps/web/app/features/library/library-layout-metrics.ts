@@ -1,13 +1,9 @@
 import type { LibraryLayoutMode } from '@app/shared';
-import {
-  getBrowseGridColumnCount,
-  getCoverGridGap,
-  getCoverGridRowHeight,
-} from '@app/design-system';
+import { getCoverGridRowHeight, getWallGridColumnCount, getWallGridGap } from '@app/design-system';
 
 /**
- * Content-column widths (not the viewport). The named browse role applies 140px phone or 168px
- * tablet/desktop minimum tracks in both the library virtualizer and design-system CSS.
+ * Content-column widths (not the viewport). The grid itself is the design system's wall role, the
+ * same rule in the library virtualizer and in CSS.
  */
 const BREAKPOINTS = {
   sm: 640,
@@ -32,13 +28,13 @@ export function getColumnCount(
     return 1;
   }
 
-  return getBrowseGridColumnCount(width, tabletOrDesktop);
+  return getWallGridColumnCount(width, tabletOrDesktop);
 }
 
 export function getRowGap(layout: LibraryLayoutMode, tabletOrDesktop = true): number {
   switch (layout) {
     case 'grid':
-      return getCoverGridGap(tabletOrDesktop);
+      return getWallGridGap(tabletOrDesktop);
     case 'list':
       return 12;
     case 'compact':

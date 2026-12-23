@@ -7,9 +7,11 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { LibraryEntry, MangaIdentity } from '@app/shared';
 import { toChapterId, toLibraryEntryId, toMangaId } from '@app/shared';
 import {
-  ContinueReadingSection,
-  LibraryUpdatePanel,
-  RecentlyUpdatedSection,
+  UpdateDigest,
+  LibraryUpdateRow,
+  NewChaptersShelf,
+  ReadingShelf,
+  SimilarShelf,
   type LibraryUpdatesControl,
 } from './LibrarySections.js';
 
@@ -68,75 +70,91 @@ function report(overrides: Record<string, unknown> = {}) {
 }
 
 describe('LibrarySections shelves', () => {
-  it('renders continue reading empty and populated states', () => {
-    const { container, unmount } = render(
-      <ContinueReadingSection items={[]} onResume={() => {}} />,
-    );
-    expect(container).toBeEmptyDOMElement();
-    unmount();
+  const reading = {
+    item: { entry, manga },
+    chapterCount: 2,
+    unreadCount: 1,
+    lastReadChapter: { id: toChapterId('c1'), providerMappingId: 'm', title: 'Ch 1', index: 1 },
+    latestChapter: { id: toChapterId('c2'), providerMappingId: 'm', title: 'Ch 2', index: 2 },
+  } as never;
 
-    const onResume = vi.fn<(...args: any[]) => any>();
-    render(<ContinueReadingSection items={[]} onResume={onResume} showEmpty />);
-    expect(screen.getByText(/Nothing in progress yet/)).toBeInTheDocument();
-    cleanup();
-
-    render(
-      <ContinueReadingSection
-        items={[
-          {
-            item: { entry, manga },
-            chapterCount: 2,
-            unreadCount: 1,
-            lastReadChapter: {
-              id: toChapterId('c1'),
-              providerMappingId: 'm' as never,
-              title: 'Ch 1',
-              index: 1,
-            },
-          } as never,
-        ]}
-        onResume={onResume}
+  it('renders no first shelf with nothing to read', () => {
+    const { container } = render(
+      <ReadingShelf
+        overview={{ continueReading: [], startReading: [], recentlyUpdated: [] }}
+        onOpenManga={() => {}}
+        onResume={() => {}}
+        onStart={() => {}}
       />,
     );
-    expect(screen.getByRole('region', { name: 'Up next' })).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders recently updated cards and routes card clicks', () => {
-    const { container, unmount } = render(
-      <RecentlyUpdatedSection items={[]} onOpenManga={() => {}} />,
+  it('resumes the last-read chapter of a title in progress', () => {
+    const onResume = vi.fn<(id: string) => void>();
+    render(
+      <ReadingShelf
+        overview={{ continueReading: [reading], recentlyUpdated: [] }}
+        onOpenManga={() => {}}
+        onResume={onResume}
+        onStart={() => {}}
+      />,
     );
+    const shelf = screen.getByRole('region', { name: 'Continue reading' });
+    fireEvent.click(within(shelf).getByRole('button', { name: 'Continue reading Title One' }));
+    expect(onResume).toHaveBeenCalledWith(toChapterId('c1'));
+  });
+
+  it('offers unread titles to start while nothing is in progress', () => {
+    const onStart = vi.fn<(id: string) => void>();
+    render(
+      <ReadingShelf
+        overview={{ continueReading: [], startReading: [reading], recentlyUpdated: [] }}
+        onOpenManga={() => {}}
+        onResume={() => {}}
+        onStart={onStart}
+      />,
+    );
+    expect(screen.queryByRole('region', { name: 'Continue reading' })).toBeNull();
+    const shelf = screen.getByRole('region', { name: 'Start reading' });
+    fireEvent.click(within(shelf).getByRole('button', { name: 'Start reading Title One' }));
+    expect(onStart).toHaveBeenCalledWith(manga.id);
+  });
+
+  it('renders New chapters only with titles, as rows that open the title', () => {
+    const { container, unmount } = render(<NewChaptersShelf items={[]} onOpenManga={() => {}} />);
     expect(container).toBeEmptyDOMElement();
     unmount();
 
-    const onOpenManga = vi.fn<(...args: any[]) => any>();
-    render(
-      <RecentlyUpdatedSection
-        items={[
-          { item: { entry, manga }, chapterCount: 1, unreadCount: 0 } as never,
-          {
-            item: { entry: { ...entry, id: toLibraryEntryId('e2') }, manga },
-            chapterCount: 2,
-            unreadCount: 3,
-          } as never,
-        ]}
-        onOpenManga={onOpenManga}
-      />,
+    const onOpenManga = vi.fn<(id: string) => void>();
+    render(<NewChaptersShelf items={[reading]} onOpenManga={onOpenManga} />);
+    fireEvent.click(screen.getByRole('button', { name: /Title One.*Chapter 2.*1 unread/ }));
+    expect(onOpenManga).toHaveBeenCalledWith(manga.id);
+  });
+
+  it('shows titles to try only when there are some, with a way to all of them', () => {
+    const onSeeAll = vi.fn<() => void>();
+    const { container, rerender } = render(
+      <SimilarShelf items={[]} onOpenManga={() => {}} onSeeAll={onSeeAll} />,
     );
-    expect(screen.getByRole('region', { name: 'Recently updated' })).toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+    rerender(<SimilarShelf items={[manga]} onOpenManga={() => {}} onSeeAll={onSeeAll} />);
+    fireEvent.click(screen.getByRole('button', { name: 'See all' }));
+    expect(onSeeAll).toHaveBeenCalledTimes(1);
   });
 });
 
-describe('LibraryUpdatePanel digest branches', () => {
+describe('UpdateDigest digest branches', () => {
   it('summarizes running checks, cancellation and idle defaults', () => {
     const { rerender } = render(
-      <LibraryUpdatePanel updates={updates({ status: 'running', report: undefined })} disabled />,
+      <UpdateDigest updates={updates({ status: 'running', report: undefined })} disabled />,
     );
     expect(screen.getByRole('status')).toHaveTextContent('Checking for updates… starting.');
     expect(screen.getByRole('button', { name: /Check for updates/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel updates' }));
 
     rerender(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           status: 'running',
           report: report({
@@ -156,13 +174,13 @@ describe('LibraryUpdatePanel digest branches', () => {
       '1 queued · 1 running · 1 done · 1 failed · 1 skipped · 1 cancelled',
     );
 
-    rerender(<LibraryUpdatePanel updates={updates({ status: 'idle', report: undefined })} />);
+    rerender(<UpdateDigest updates={updates({ status: 'idle', report: undefined })} />);
     expect(screen.getByRole('status')).toHaveTextContent('Check your providers for new chapters.');
   });
 
   it('summarizes finished reports with updated, failed, skipped and cancelled parts', () => {
     const { rerender } = render(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           status: 'idle',
           report: report({
@@ -200,7 +218,7 @@ describe('LibraryUpdatePanel digest branches', () => {
     expect(status).not.toHaveTextContent('Checked');
 
     rerender(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           status: 'idle',
           report: report({
@@ -226,7 +244,7 @@ describe('LibraryUpdatePanel digest branches', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-15T12:00:00.000Z'));
     const { rerender } = render(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({ finishedAt: '2026-12-15T11:50:00.000Z' }),
         })}
@@ -234,7 +252,7 @@ describe('LibraryUpdatePanel digest branches', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent(/Checked/);
     rerender(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({ finishedAt: '2026-12-15T09:00:00.000Z' }),
         })}
@@ -242,7 +260,7 @@ describe('LibraryUpdatePanel digest branches', () => {
     );
     expect(screen.getByRole('status')).toHaveTextContent(/Checked/);
     rerender(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({ finishedAt: '2026-12-10T12:00:00.000Z' }),
         })}
@@ -260,7 +278,7 @@ describe('LibraryUpdatePanel digest branches', () => {
       [toLibraryEntryId('e1'), { chapterId: toChapterId('c1'), chapterTitle: 'Chapter 1' }],
     ]);
     const { rerender } = render(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({
             items: [
@@ -318,7 +336,7 @@ describe('LibraryUpdatePanel digest branches', () => {
     expect(onRetry).toHaveBeenCalledWith([toLibraryEntryId('e2'), toLibraryEntryId('e3')]);
 
     rerender(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({
             items: [
@@ -338,47 +356,60 @@ describe('LibraryUpdatePanel digest branches', () => {
     expect(within(plainFresh).queryByRole('button', { name: /Read/ })).toBeNull();
     expect(within(plainFresh).queryByRole('button', { name: 'Title One' })).toBeNull();
   });
+});
 
-  it('uses the phone summary and sheet when matchMedia matches', () => {
-    const media = {
-      matches: true,
-      addEventListener: vi.fn<(...args: any[]) => any>(),
-      removeEventListener: vi.fn<(...args: any[]) => any>(),
-    };
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: vi.fn<(...args: any[]) => any>(() => media),
-    });
-    render(
-      <LibraryUpdatePanel
-        updates={updates({
-          report: report({ finishedAt: undefined }),
-        })}
-      />,
-    );
-    const review = screen.getByRole('button', { name: /Review/ });
-    expect(review).toHaveTextContent('1 checked');
-    fireEvent.click(review);
-    expect(screen.getByRole('dialog')).toHaveTextContent('Updates');
-    expect(screen.getAllByText(/1 checked/).length).toBeGreaterThanOrEqual(2);
+describe('LibraryUpdateRow', () => {
+  it('offers the check until one has run, with nothing to review', () => {
+    const onCheck = vi.fn<() => void>();
+    render(<LibraryUpdateRow updates={updates({ onCheck })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(onCheck).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /Review/ })).toBeNull();
   });
 
-  it('falls back to desktop presentation when matchMedia is unavailable', () => {
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: undefined,
-    });
-    render(<LibraryUpdatePanel updates={updates()} />);
-    expect(screen.getByRole('region', { name: 'Library updates' })).toBeInTheDocument();
+  it('refreshes from the time of the last check, with nothing to review when all went well', () => {
+    const onCheck = vi.fn<() => void>();
+    render(<LibraryUpdateRow updates={updates({ report: report(), onCheck })} />);
+    // A stored report is old news: it is not announced on arrival.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    fireEvent.click(screen.getByRole('button', { name: /^Checked .*Check for updates$/ }));
+    expect(onCheck).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /Review/ })).toBeNull();
+  });
+
+  it('counts failures on the review button', () => {
+    render(
+      <LibraryUpdateRow
+        updates={updates({ report: report({ items: [reportItem({ status: 'failed' })] }) })}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: '1 failed. Review' }));
+    expect(screen.getByRole('dialog', { name: 'Updates' })).toHaveTextContent('1 failed');
+  });
+
+  it('shows progress while a check runs, ignores a second press and announces the result', () => {
+    const onCheck = vi.fn<() => void>();
+    const items = [reportItem(), reportItem({ entryId: 'e2', status: 'queued' })];
+    const { rerender } = render(
+      <LibraryUpdateRow
+        updates={updates({ status: 'running', report: report({ items }), onCheck })}
+      />,
+    );
+    const button = screen.getByRole('button', { name: /^Checking 1 of 2/ });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(onCheck).not.toHaveBeenCalled();
+
+    rerender(<LibraryUpdateRow updates={updates({ report: report(), onCheck })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('1 checked');
   });
 });
 
-describe('LibraryUpdatePanel updates inbox link', () => {
+describe('UpdateDigest updates inbox link', () => {
   it('Given an inbox callback, Then the digest offers Open updates and calls it', () => {
     const onOpenUpdates = vi.fn<() => void>();
     render(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({ items: [reportItem({ newChapterCount: 1 })] }),
           onOpenUpdates,
@@ -390,12 +421,12 @@ describe('LibraryUpdatePanel updates inbox link', () => {
   });
 });
 
-describe('LibraryUpdatePanel source health actions', () => {
+describe('UpdateDigest source health actions', () => {
   it('Given failing digest rows, Then Choose another source passes the title and Retry still works', () => {
     const onChooseAnotherSource = vi.fn<(...args: any[]) => any>();
     const onRetry = vi.fn<(...args: any[]) => any>();
     render(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({
             items: [
@@ -456,7 +487,7 @@ describe('LibraryUpdatePanel source health actions', () => {
     const onChooseAnotherSource = vi.fn<(...args: any[]) => any>();
     const onManageProviders = vi.fn<() => void>();
     render(
-      <LibraryUpdatePanel
+      <UpdateDigest
         updates={updates({
           report: report({
             items: [

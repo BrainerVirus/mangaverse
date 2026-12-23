@@ -261,9 +261,7 @@ test('Given a signed-out device, When the invite is accepted from the landing an
   await waitForPingQuiet(page);
   await page.goto('/library');
   await expect(page.locator('[data-library-card]')).toHaveCount(1, { timeout: 20_000 });
-  await expect(page.locator('[data-library-card] [data-manga-card-title]')).toHaveText([
-    'Kuro no Shoukanshi',
-  ]);
+  await expect(page.locator('[data-library-card]')).toContainText('Kuro no Shoukanshi');
 });
 
 test('Given a synced account, When Delete my sync data is confirmed, Then the server rows are deleted and the device stays signed in', async ({

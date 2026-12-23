@@ -12,6 +12,20 @@ export const BROWSE_PREVIEW_GRID_CLASSES = 'grid cover-grid-browse cover-grid-br
 export const BROWSE_SKELETON_GRID_CLASSES = 'grid cover-grid-browse cover-grid-browse-skeleton';
 export const RELATED_SKELETON_GRID_CLASSES = 'grid cover-grid-related cover-grid-related-skeleton';
 
+/** The library's wall of small, title-only covers: 3 across on a phone, up to 8 on a desktop. */
+export const WALL_GRID_CLASSES = 'grid cover-grid-wall';
+
+/** Matches `.cover-grid-wall`: three on a phone, else as many 120px covers as fit, up to eight. */
+export function getWallGridColumnCount(width: number, tabletOrDesktop: boolean): number {
+  if (!tabletOrDesktop) return 3;
+  const gap = getWallGridGap(true);
+  return Math.max(1, Math.min(8, Math.floor((width + gap) / (120 + gap))));
+}
+
+export function getWallGridGap(tabletOrDesktop: boolean): number {
+  return tabletOrDesktop ? 12 : 8;
+}
+
 /** The cover tracks use container width and the proposal's role-specific minimum cover width. */
 export function getCoverGridColumnCount(
   role: CoverGridRole,

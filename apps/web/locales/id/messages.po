@@ -2777,6 +2777,7 @@ msgid "discover.sectionLoadFallback"
 msgstr "Bagian ini tidak dapat dimuat. Coba lagi sebentar lagi."
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.seeAll"
 msgstr "Lihat semua"
@@ -6906,7 +6907,7 @@ msgstr "{selectedCount, plural, one {Tindakan untuk # judul terpilih} other {Tin
 
 #. Accessible name of the active filter count badge.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.activeFilters"
 msgstr "{activeFilterCount} aktif"
@@ -6931,6 +6932,12 @@ msgstr "Tidak dapat menambahkan judul ini ke perpustakaan."
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.addToSelected"
 msgstr "Tambahkan ke pilihan"
+
+#. Library shelf heading: every title the reader saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.allSaved"
+msgstr "Semua tersimpan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -7110,7 +7117,6 @@ msgid "library.clearSelection"
 msgstr "Hapus pilihan"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "Lanjutkan"
@@ -7120,17 +7126,19 @@ msgstr "Lanjutkan"
 msgid "library.continue.chapterUnavailable"
 msgstr "Bab tidak tersedia lagi"
 
-#. Resume button accessible name; title follows.
+#. Continue button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
-msgid "library.continue.resume"
-msgstr "Lanjutkan {title}"
+msgid "library.continue.readTitle"
+msgstr "Lanjutkan membaca {title}"
 
-#. Unit beside the library title total.
+#. Library shelf heading and button: the title in progress.
+#. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.countLabel"
-msgstr "{itemCount, plural, one {judul} other {judul}}"
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.continueReading"
+msgstr "Lanjutkan membaca"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/EntryCategoriesDialog.tsx
@@ -7143,11 +7151,6 @@ msgstr "Buat kategori terlebih dahulu."
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "Basis data lokal belum siap."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.description"
-msgstr "Manga, komik, dan webtoon tersimpan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
@@ -7188,6 +7191,7 @@ msgid "library.filterByStatus"
 msgstr "Filter berdasarkan status"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.filters"
@@ -7271,6 +7275,11 @@ msgid "library.more"
 msgstr "Lainnya"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.moreActions"
+msgstr "Tindakan perpustakaan lainnya"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.moreBulkActions"
 msgstr "Tindakan massal lainnya untuk judul terpilih."
@@ -7312,9 +7321,7 @@ msgstr "Muat judul lainnya"
 msgid "library.paginator.showing"
 msgstr "Menampilkan {0} dari {1} judul"
 
-#. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "{progressValue}% dibaca"
@@ -7330,24 +7337,6 @@ msgstr "Penyedia"
 #: app/features/library/components/ContinueCard.tsx
 msgid "library.readingProgress"
 msgstr "Progres baca {title}"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated"
-msgstr "Baru diperbarui"
-
-#. Rail control label; moves to the next Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.next"
-msgstr "Judul berikutnya yang baru diperbarui"
-
-#. Rail control label; moves to the previous Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.previous"
-msgstr "Judul sebelumnya yang baru diperbarui"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
@@ -7507,6 +7496,7 @@ msgid "library.savedViews.saveTitle"
 msgstr "Simpan tampilan ini"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.searchLabel"
 msgstr "Cari di perpustakaan"
@@ -7546,7 +7536,8 @@ msgid "library.selectTitle"
 msgstr "Pilih {0}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/BulkEditBar.tsx
+#: app/features/card-actions/card-menu.tsx
+#: app/features/library/components/LibraryPage.tsx
 msgid "library.selectTitles"
 msgstr "Pilih judul"
 
@@ -7887,6 +7878,12 @@ msgstr "bab"
 msgid "library.shelves.unitPercent"
 msgstr "%"
 
+#. Library shelf heading: titles to try while only one is saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.similar"
+msgstr "Mungkin Anda suka"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -7948,6 +7945,20 @@ msgstr "Terakhir diperbarui · terlama"
 msgid "library.sortLabel"
 msgstr "Urutkan perpustakaan"
 
+#. Start button accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+msgid "library.start.action"
+msgstr "Mulai membaca {title}"
+
+#. Button that opens the first unread chapter.
+#. Button that opens the first unread chapter.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.startReading"
+msgstr "Mulai membaca"
+
 #. js-lingui-explicit-id
 #: app/features/library/status-labels.ts
 msgid "library.status.completed"
@@ -8001,6 +8012,7 @@ msgstr "Hapus favorit pilihan"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
@@ -8132,6 +8144,12 @@ msgstr "Bab baru"
 msgid "library.updates.noProviderSource"
 msgstr "Tanpa sumber penyedia"
 
+#. Update check progress on a narrow row; titles checked, then all titles.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.updates.progress"
+msgstr "Memeriksa {done} dari {total}"
+
 #. Read button label; chapter title follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.chapterTitle
@@ -8190,29 +8208,6 @@ msgstr "Pembaruan"
 #: app/features/library/components/LibrarySections.tsx
 msgid "library.updates.updatedChapters"
 msgstr "{updatedChapters, plural, one {# bab diperbarui} other {# bab diperbarui}}"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext"
-msgstr "Berikutnya"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.empty"
-msgstr "Belum ada yang sedang berjalan. Buka bab dari perpustakaan untuk memulai."
-
-#. Rail control label; moves to the next Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.next"
-msgstr "Judul berikutnya dalam antrean"
-
-#. Rail control label; moves to the previous Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.previous"
-msgstr "Judul sebelumnya dalam antrean"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -11595,7 +11590,11 @@ msgid "releaseRadar.back"
 msgstr "Perpustakaan"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
 #. placeholder {0}: event.chapterIndex
+#. placeholder {0}: latestChapter.index
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.chapterFallback"
 msgstr "Bab {0}"

@@ -7,6 +7,7 @@ import {
   showReaderControls,
   test,
   waitForPingQuiet,
+  ONE_TITLE_GRID,
 } from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
@@ -134,7 +135,7 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   await expect(page.getByText('1 of 2 chapters offline')).toBeVisible();
   await waitForPingQuiet(page);
 
-  await page.goto('/library');
+  await page.goto(ONE_TITLE_GRID);
   const card = page.locator('[data-library-card]').first();
   await expect(card).toBeVisible({ timeout: 20_000 });
   const cardBadge = card.getByText('1/2 offline');
@@ -176,7 +177,7 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   });
 
   // The title is now fully offline on its card and on the detail header and facts.
-  await page.goto('/library');
+  await page.goto(ONE_TITLE_GRID);
   const completeCard = page.locator('[data-library-card]').first();
   await expect(completeCard).toBeVisible({ timeout: 20_000 });
   const completeCardBadge = completeCard.getByText('Offline', { exact: true });

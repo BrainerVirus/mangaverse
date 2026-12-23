@@ -35,7 +35,11 @@ export const buttonSizes = {
   default: 'h-10 px-4 py-2',
   sm: 'h-9 px-3',
   lg: 'h-11 px-8',
+  /** 44px that grows by a line: a long label wraps instead of leaving a narrow card. */
+  wrap: 'min-h-11 min-w-0 px-4 py-2 whitespace-normal',
   icon: 'size-10',
+  /** A page title's own action: 44px on every pointer, with a 20px glyph. */
+  title: 'size-11 [&_svg]:size-5',
   /** 30px, the disc on a poster card; the coarse-pointer floor still makes it 44px. */
   disc: 'size-7.5 rounded-badge',
 } as const;

@@ -7,6 +7,8 @@ function createFormatters(locale: string) {
     timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     number: new Intl.NumberFormat(locale),
     relative: new Intl.RelativeTimeFormat(locale),
+    /** "2 hr. ago", "now": for a line that must fit a phone. `narrow` reads "-2 h" in French. */
+    relativeShort: new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' }),
     list: new Intl.ListFormat(locale),
     collator: new Intl.Collator(locale, { numeric: true }),
     plural: new Intl.PluralRules(locale),

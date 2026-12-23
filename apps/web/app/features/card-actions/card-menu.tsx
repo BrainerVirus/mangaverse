@@ -4,6 +4,7 @@ import type { ActionMenuEntry } from '@app/design-system';
 import {
   BookOpen,
   Check,
+  CheckSquare,
   Download,
   ExternalLink,
   Eye,
@@ -19,6 +20,8 @@ import { LIBRARY_STATUS_ENTRIES } from '@/features/library/status-labels.js';
 export const CARD_ACTION = {
   open: 'open',
   quickLook: 'quick-look',
+  /** Starts selecting titles with this one; only the library's own grid runs it. */
+  select: 'select',
   addToLibrary: 'add-to-library',
   /** The filled heart: removes at once and offers Undo, unlike the menu row, which asks first. */
   unheart: 'unheart',
@@ -43,6 +46,8 @@ export interface CardMenuInput {
   readonly entry?: LibraryEntry | undefined;
   /** Membership known only by id (no entry loaded yet): keep the disabled "In library" stop. */
   readonly inLibrary?: boolean | undefined;
+  /** Offers "Select titles" (the library's grid, where a held cover can start a selection). */
+  readonly selectable?: boolean | undefined;
 }
 
 function openItem(i18n: I18n): ActionMenuEntry {
@@ -146,6 +151,15 @@ export function buildCardMenuItems(i18n: I18n, input: CardMenuInput): readonly A
   return [
     openItem(i18n),
     quickLookItem(i18n),
+    ...(input.selectable === true
+      ? [
+          {
+            value: CARD_ACTION.select,
+            label: i18n._(msg({ id: 'library.selectTitles', message: 'Select titles' })),
+            icon: <CheckSquare aria-hidden="true" className="size-4" />,
+          },
+        ]
+      : []),
     { type: 'separator' },
     {
       value: CARD_ACTION.toggleFavorite,
