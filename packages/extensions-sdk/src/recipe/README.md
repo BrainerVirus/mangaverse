@@ -636,6 +636,33 @@ Every failure is an `AppError` with one of these codes:
 Validation errors carry `details.path` (for example
 `operations.search.map.title`); runtime errors carry the field, item or host.
 
+## Testing a recipe
+
+`pnpm recipe:test <file>` validates a recipe and runs search, details, chapters and
+pages, each with a real result of the step before. The run itself is
+`runRecipeTest` in `@app/extensions-sdk/recipe-test`; `scripts/recipe-test.mjs` adds
+the desktop app's transport, with its declared-domain and private-address checks.
+
+- `--query <text>` changes the search (default `one`). `--op <name>` tests one
+  operation; the steps it needs run first.
+- `--record <dir>` saves the response bodies and `--replay <dir>` runs from them with
+  no network, for CI. Responses are saved only when the run passes; any other run saves
+  nothing and leaves an existing recording as it was. A block page that the recipe can
+  read as a real result still passes, so check the files. A replay reads regular files
+  only, not links.
+- Check a recording before you commit it. Headers are not saved, but bodies are saved
+  as the site sent them and may hold your IP address, a session token or a nonce.
+- A missing required field fails. A declared optional field, or a chapter number,
+  fails when no result has it (of two or more) and is a warning otherwise.
+- Exit codes: 0 pass, 1 recipe problem (also a wrong argument or a failed build),
+  2 site unreachable. HTTP 401, 403, 408, 425,
+  429, 451 and 5xx count as unreachable; other failed statuses count as a recipe problem.
+- Requests start at least 2 seconds apart, redirects included. A 429, or a 503 with
+  `Retry-After`, is retried once after the wait, up to two minutes.
+- Page images are not downloaded. Saved cookies and logins are not sent.
+- A live run uses your own IP, so a pass does not prove the site works through the
+  web gateway.
+
 ## Examples and fixtures
 
 - `examples/mangadex.recipe.json` — official MangaDex API, migrated to v2 (S15):
