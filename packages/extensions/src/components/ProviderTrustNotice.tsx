@@ -214,6 +214,16 @@ function noticeCopy(
   };
 }
 
+/** Keep lifts a hold (default or chosen) but never a revocation; nothing here lifts a pause. */
+function availableActions(trust: ProviderTrustSummary) {
+  const { refused } = trust;
+  return {
+    reinstall: trust.canReinstall && refused !== 'paused',
+    decline: trust.canDecline && refused !== 'revoked' && refused !== 'paused',
+    hold: trust.canHold && refused === null,
+  };
+}
+
 /** Hold needs a confirmation: only Keep, a verified reinstall or uninstall lifts it. */
 function HoldConfirmDialog({
   providerName,
@@ -273,13 +283,10 @@ export function ProviderTrustNotice({
   if (trust === undefined) return null;
   const notice = noticeCopy(trust, copy);
   if (notice === null) return null;
-  // Nothing the reader does lifts a pause.
-  const paused = trust.refused === 'paused';
-  const reinstall = !paused && trust.canReinstall && onReinstall !== undefined;
-  // Keep lifts a hold (default or chosen) but never a revocation.
-  const decline =
-    !paused && trust.canDecline && trust.refused !== 'revoked' && onDecline !== undefined;
-  const holdAction = trust.canHold && trust.refused === null ? onHold : undefined;
+  const actions = availableActions(trust);
+  const reinstall = actions.reinstall && onReinstall !== undefined;
+  const decline = actions.decline && onDecline !== undefined;
+  const holdAction = actions.hold ? onHold : undefined;
   const hold = holdAction !== undefined;
   return (
     <Alert
