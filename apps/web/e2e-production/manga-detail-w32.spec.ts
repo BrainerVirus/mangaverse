@@ -78,13 +78,14 @@ test('Given a phone viewport, When the hero action scrolls off, Then the sticky 
   mockMangaDex,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // Shorter than 844 here: the one-chapter fixture page fits a tall phone viewport, so the
-  // hero action can never scroll off. The bar geometry is asserted against this height.
+  // Shorter than 844 here, with a taller chapter panel: the one-chapter fixture page is too short
+  // for the hero action to scroll off. The bar geometry is asserted against this height.
   const height = 560;
   await page.setViewportSize({ width: 390, height });
   await gotoDetail(page);
   await waitForPingQuiet(page);
 
+  await page.addStyleTag({ content: '[role="tabpanel"] { min-height: 1200px }' });
   const sticky = page.locator('[data-detail-sticky-cta]');
   // Mounts lazily on first show (see StickyContinueCta): nothing to duplicate the hero action.
   await expect(sticky).toHaveCount(0);

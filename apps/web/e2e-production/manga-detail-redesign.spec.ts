@@ -39,7 +39,7 @@ const VARIANTS: readonly Variant[] = [
 ];
 
 const VIEWPORTS = [
-  { name: 'phone', width: 390, height: 640, cover: 112 },
+  { name: 'phone', width: 390, height: 640, cover: 390 },
   { name: 'tablet', width: 834, height: 640, cover: 168 },
   { name: 'desktop', width: 1440, height: 560, cover: 300 },
 ] as const;
@@ -119,6 +119,9 @@ for (const variant of VARIANTS) {
       const header = page.locator('[data-page-header]');
       if ((await back.count()) > 0) {
         await expect(header.getByRole('button', { name: 'Back' })).toHaveCount(0);
+      }
+      // On a phone it floats over the art instead.
+      if ((await back.count()) > 0 && viewport.name !== 'phone') {
         expect((await box(back)).y + (await box(back)).height).toBeLessThanOrEqual(
           (await box(cover)).y + 1,
         );
@@ -137,13 +140,19 @@ for (const variant of VARIANTS) {
           border: styles.borderTopWidth,
         };
       });
-      expect(coverStyle.shadow).not.toBe('none');
-      expect(coverStyle.shadow).not.toContain('inset');
-      expect(Number.parseFloat(coverStyle.border)).toBeGreaterThan(0);
+      if (viewport.name === 'phone') {
+        // Full-bleed art, not an object on the page.
+        expect(coverStyle.shadow).toBe('none');
+        expect(Number.parseFloat(coverStyle.border)).toBe(0);
+      } else {
+        expect(coverStyle.shadow).not.toBe('none');
+        expect(coverStyle.shadow).not.toContain('inset');
+        expect(Number.parseFloat(coverStyle.border)).toBeGreaterThan(0);
+      }
 
       // The halo is a frosted-only decoration behind the cover column: it never reaches the text.
       const glow = page.locator('[data-cover-glow]');
-      if (variant.frosted) {
+      if (variant.frosted && viewport.name !== 'phone') {
         await expect(glow).toBeVisible({ timeout: 20_000 });
         const glowBox = await box(page.locator('[data-detail-cover-halo]'));
         const titleBox = await box(page.locator('[data-detail-summary]'));
@@ -157,10 +166,16 @@ for (const variant of VARIANTS) {
       const primaryBox = await box(primary);
       const titleBlock = await box(page.locator('[data-detail-summary]'));
       if (viewport.name === 'phone') {
-        // Full-width row below the hero.
+        // One row under the title: the reading action, then two 44px icon buttons.
         expect(primaryBox.y).toBeGreaterThan(Math.max(titleBlock.y + titleBlock.height - 1, 0));
-        const section = await box(page.getByRole('region', { name: 'Manga details' }));
-        expect(primaryBox.width).toBeGreaterThan(section.width - 4);
+        const toggle = await box(page.getByRole('button', { name: 'Add to library' }));
+        const more = await box(page.getByRole('button', { name: /^More actions for/ }).first());
+        expect(toggle.width).toBe(44);
+        for (const icon of [toggle, more]) {
+          expect(Math.abs(icon.y - primaryBox.y)).toBeLessThanOrEqual(1);
+          expect(icon.x).toBeGreaterThanOrEqual(primaryBox.x + primaryBox.width);
+        }
+        expect(primaryBox.width).toBeGreaterThan(viewport.width / 2);
       } else if (viewport.name === 'tablet') {
         // Beside the title, in the column to the right of the cover (a long title may wrap
         // taller than the cover, so the action row sits right below the title block).
@@ -259,9 +274,10 @@ for (const variant of VARIANTS) {
       const surfaceBox = await box(surface);
       const barBox = await box(bar);
       expect(surfaceBox.width).toBeGreaterThanOrEqual(barBox.width);
-      // Pinned at the top of the scroller.
+      // Pinned at the top of the scroller, under the 56px title bar on a phone.
       const mainBox = await box(page.locator('main'));
-      expect(Math.abs(barBox.y - mainBox.y)).toBeLessThanOrEqual(1.5);
+      const pinned = mainBox.y + (viewport.name === 'phone' ? 56 : 0);
+      expect(Math.abs(barBox.y - pinned)).toBeLessThanOrEqual(1.5);
       if (viewport.name === 'desktop') {
         // The sticky CTA never rises when the left column keeps the hero action in view.
         await expect(page.locator('[data-detail-sticky-cta]')).toBeHidden();

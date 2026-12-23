@@ -1744,6 +1744,12 @@ msgstr "Datos del manga"
 msgid "detail.favorited"
 msgstr "En favoritos"
 
+#. Button over a shortened title that shows all of it; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fullTitle"
+msgstr "Título completo: {title}"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.goBack"
@@ -13659,6 +13665,7 @@ msgid "storage.downloadsNotReady"
 msgstr "Las descargas no están listas."
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.cancelled"
 msgstr "Pausada"
@@ -13674,6 +13681,7 @@ msgid "storage.downloadStatus.downloading"
 msgstr "Descargando"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.failed"
 msgstr "Error"

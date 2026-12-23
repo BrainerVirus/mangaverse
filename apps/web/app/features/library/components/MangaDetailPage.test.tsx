@@ -956,6 +956,72 @@ describe('MangaDetailPage', () => {
     expect(container.querySelector('[data-cover-glow]')).toBeNull();
   });
 
+  it('Given a phone title page, Then the solid bar repeats the title for sight only and icon actions keep their names', () => {
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ chapters: [chapter('c-1', 1, 'map-1')] })}
+        isLoading={false}
+        isError={false}
+        onBack={() => {}}
+        onAddToLibrary={() => {}}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const barTitle = container.querySelector('[data-detail-bar-title]');
+    expect(barTitle).toHaveTextContent('Kuro no Shoukanshi');
+    expect(barTitle).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Add to library' })).toBeInTheDocument();
+    // A title that fits is plain text, with nothing to unfold.
+    expect(container.querySelector('[data-detail-title-toggle]')).toBeNull();
+  });
+
+  it('Given a cut title, When it is pressed, Then it unfolds and folds again', () => {
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.tagName === 'H1' && this.className.includes('line-clamp-3') ? 200 : 0;
+      });
+    try {
+      render(
+        <MangaDetailPage
+          mangaId={MANGA_ID}
+          data={makeDetail()}
+          isLoading={false}
+          isError={false}
+          onOpenChapter={() => {}}
+        />,
+      );
+      const toggle = screen.getByRole('button', { name: 'Full title: Kuro no Shoukanshi' });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('line-clamp-3');
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      scrollHeight.mockRestore();
+    }
+  });
+
+  it('Given chapters that are still loading, Then the reading action keeps its place on a phone', () => {
+    const props = {
+      mangaId: MANGA_ID,
+      data: makeDetail(),
+      isLoading: false,
+      isError: false,
+      onAddToLibrary: () => {},
+      onOpenChapter: () => {},
+    } as const;
+    const { container, rerender } = render(<MangaDetailPage {...props} isChaptersLoading />);
+    const actions = container.querySelector('[data-detail-actions]')!;
+    expect(actions.firstElementChild?.className).toContain('tablet:hidden');
+    // With no chapter coming, the library action takes the row and shows its label.
+    rerender(<MangaDetailPage {...props} />);
+    expect(screen.getByText('Add to library').className).not.toContain('sr-only');
+  });
+
   it('Given the section tabs, Then they are trackless line tabs with one stuck-only glass surface', () => {
     const { container } = render(
       <MangaDetailPage
@@ -1928,7 +1994,7 @@ describe('MangaDetailPage offline confidence', () => {
     expect(within(facts).getByText('4 of 4 chapters offline')).toBeInTheDocument();
   });
 
-  it('Given no offline chapters, Then the offline badge and fact row are hidden', () => {
+  it('Given no offline chapters, Then the badge is absent and the fact only holds its place', () => {
     render(
       <MangaDetailPage
         mangaId={MANGA_ID}
@@ -1942,7 +2008,9 @@ describe('MangaDetailPage offline confidence', () => {
 
     expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
     const facts = screen.getByLabelText('Reading progress');
-    expect(within(facts).queryByText('Offline')).toBeNull();
-    expect(within(facts).queryByText(/chapters offline/)).toBeNull();
+    const reserved = within(facts).getByText('Offline').closest('[data-slot="fact"]');
+    expect(reserved).toHaveAttribute('aria-hidden', 'true');
+    expect(reserved).toHaveClass('invisible');
+    expect(within(facts).queryByText('0 of 4 chapters offline')).toBeNull();
   });
 });

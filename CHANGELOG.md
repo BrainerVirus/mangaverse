@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- on phones, the title page opens with the cover art behind the header, fading into the page.
+- a title's offline badge now sits on its cover, and a chapter's download badge beside its name, so neither moves the page when it appears.
 - Covers are now posters: the art fills the card with the title inside it, so more titles fit on screen. The heart means "in my library" everywhere and saves in one tap with Undo, Favorite is now a star, and holding a cover opens a large preview with its main actions. List and compact rows have the heart too (#770).
 - installed sources now follow the signed source catalogue: it can add source families without an app update, approve releases for the web, pause or revoke a source, and offer updates without asking each source's site. Nothing changes until a catalogue is published. The web app now refuses to install a recipe it could never run (#788).
 - the app now remembers on this device when a source stops responding, so the coming source store can say since when (#788).
@@ -22,6 +24,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- on phones, moving focus to a control near the bottom of the screen now scrolls it clear of the navigation bar.
 - a theme picked while the app was still loading is no longer replaced by the old one.
 - a mouse-wheel zoom is kept when a page finishes loading or the window resizes.
 - zooming while a page was still loading no longer resets when the image arrives.
