@@ -294,9 +294,15 @@ export function useReaderWheelZoom({
     surface.addEventListener('wheel', handleWheel, { passive: false });
     return () => {
       if (frame !== null) window.cancelAnimationFrame(frame);
-      if (commitTimer !== null) clearTimeout(commitTimer);
       observer.disconnect();
       surface.removeEventListener('wheel', handleWheel);
+      if (commitTimer === null) return;
+      // A page decoding or a resize rebuilds the session before the wheel rests:
+      // publish the zoom now, kept on the page in the box the surface has by then.
+      clearTimeout(commitTimer);
+      const { width, height } = measureZoomBox(surface) ?? box;
+      zoom.apply((current) => clampZoomTransform(current, width, height, width, height));
+      zoom.commit();
     };
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- zoom.apply/commit are read by the deferred frame flush, not in the effect body
   }, [sessionInput, surface, zoom]);
