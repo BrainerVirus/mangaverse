@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { query } from './query-database.js';
 import { showReaderControls } from './reader-controls.js';
 
 // #222 on the production build: download a chapter, kill the app mid-download, reopen and
@@ -142,13 +143,6 @@ async function launch(
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   return { app, page };
-}
-
-function query<T>(userDataDir: string, sql: string): T[] {
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const rows = database.prepare(sql).all() as T[];
-  database.close();
-  return rows;
 }
 
 interface DownloadRow {

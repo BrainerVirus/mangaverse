@@ -4,9 +4,9 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { crc32, deflateSync } from 'node:zlib';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { query } from './query-database.js';
 import { showReaderControls } from './reader-controls.js';
 
 // #212 on the production build: reader pages become files under the profile's page store, the
@@ -148,13 +148,6 @@ function watchErrors(page: Page): string[] {
   });
   page.on('pageerror', (error) => errors.push(error.message));
   return errors;
-}
-
-function query<T>(userDataDir: string, sql: string): T[] {
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const rows = database.prepare(sql).all() as T[];
-  database.close();
-  return rows;
 }
 
 const pageRows = (userDataDir: string) =>

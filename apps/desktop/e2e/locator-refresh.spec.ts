@@ -3,9 +3,9 @@ import { createServer, type Server } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { query } from './query-database.js';
 
 // S14b follow-up on the unpackaged production build: at-home page locators carry
 // a typed expiry; an expired locator is re-resolved once through the pages
@@ -176,13 +176,6 @@ async function launch(
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   return { app, page };
-}
-
-function query<T>(userDataDir: string, sql: string): T[] {
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const rows = database.prepare(sql).all() as T[];
-  database.close();
-  return rows;
 }
 
 async function openChapter(page: Page, mangaId: string): Promise<void> {
