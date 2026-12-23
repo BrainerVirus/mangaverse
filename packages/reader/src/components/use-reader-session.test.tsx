@@ -235,19 +235,25 @@ function ZoomProbe({
 }
 
 describe('useReaderSession zoom across rebuilds', () => {
+  interface SessionInputs {
+    readonly data?: ReaderPageData;
+    readonly viewport?: ReaderViewport;
+  }
+
   const SPREAD_VIEWPORT = { width: 800, height: 600, orientation: 'landscape' } as const;
 
   /** Zooms a session, rebuilds it with new inputs and returns the zoom it ends with. */
   function zoomAfterRebuild(
     zoom: ZoomTransform,
-    next: { readonly data?: ReaderPageData; readonly viewport?: ReaderViewport },
+    next: SessionInputs,
+    start: SessionInputs = {},
   ): unknown {
     const container = document.createElement('div');
     const root = createRoot(container);
     const render = (data: ReaderPageData, viewport: ReaderViewport) =>
       act(() => root.render(<ZoomProbe data={data} viewport={viewport} zoom={zoom} />));
     document.body.appendChild(container);
-    render(buildData(5, 0), VIEWPORT);
+    render(start.data ?? buildData(5, 0), start.viewport ?? VIEWPORT);
     act(() => container.querySelector('button')?.click());
     render(next.data ?? buildData(5, 0), next.viewport ?? VIEWPORT);
     const result: unknown = JSON.parse(container.querySelector('output')?.textContent ?? 'null');
@@ -283,7 +289,6 @@ describe('useReaderSession zoom across rebuilds', () => {
   it.each([
     ['another chapter opens', { data: otherChapter() }],
     ['the fit changes', { data: withSettings({ fitMode: 'cover' }) }],
-    ['the mode changes to the strip', { data: withSettings({ readingMode: 'vertical' }) }],
     ['the layout changes to spreads', { viewport: SPREAD_VIEWPORT }],
   ])('Given a zoomed page, When %s, Then the zoom resets', (_name, next) => {
     expect(zoomAfterRebuild(ZOOMED, next)).toMatchObject({
@@ -291,6 +296,35 @@ describe('useReaderSession zoom across rebuilds', () => {
       translateX: 0,
       translateY: 0,
     });
+  });
+
+  // The fit and the layout are explicit, so only the mode tells the two views apart.
+  it('Given a zoomed page, When the mode changes to the strip under the same fit, Then the zoom resets', () => {
+    const view = { fitMode: 'width', pageLayout: 'single' } as const;
+    expect(
+      zoomAfterRebuild(
+        ZOOMED,
+        { data: withSettings({ ...view, readingMode: 'vertical' }) },
+        { data: withSettings({ ...view, readingMode: 'rtl' }) },
+      ),
+    ).toMatchObject({ scale: 1, translateX: 0, translateY: 0 });
+  });
+
+  it('Given a zoomed two-page spread, When its second page decodes wide, Then the zoom resets with the new pairing', () => {
+    const data = withSettings({ fitMode: 'contain', pageLayout: 'double', spreadOffset: 1 });
+    const pages = data.chapter.pages.map((page, index) =>
+      index === 1 ? { ...page, image: { ...page.image, width: 1600, height: 1200 } } : page,
+    );
+    const viewport = SPREAD_VIEWPORT;
+    // The same spread keeps its zoom, so the reset below comes from the pairing.
+    expect(zoomAfterRebuild(ZOOMED, { data, viewport }, { data, viewport })).toMatchObject(ZOOMED);
+    expect(
+      zoomAfterRebuild(
+        ZOOMED,
+        { data: { ...data, chapter: { ...data.chapter, pages } }, viewport },
+        { data, viewport },
+      ),
+    ).toMatchObject({ scale: 1, translateX: 0, translateY: 0 });
   });
 });
 
