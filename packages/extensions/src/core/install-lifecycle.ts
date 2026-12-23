@@ -21,14 +21,15 @@ import { loadCatalogTrustState } from './catalog-trust-store.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog } from './extension-logs.js';
 import {
+  findPause,
   isOfficialKey,
-  isSourcePaused,
   loadSourceTrust,
   sourcePausedError,
   type SourceTrust,
   type SourceTrustDependencies,
 } from './catalog/trust.js';
-import { officialWebGateway, type WebGateway } from './official-web.js';
+import type { SourcePause } from './catalog/verify.js';
+import { officialWebGateway, webRefusal, type WebGateway } from './official-web.js';
 import {
   catalogKeyPinId,
   type CatalogTrustRoot,
@@ -104,6 +105,8 @@ export type InstallLifecycleState = z.output<typeof lifecycleStateSchema>;
 
 export interface InstallLifecycle {
   readonly webGateway?: WebGateway;
+  /** Why web may not run this recipe; null when it may, and for the bundled provider. */
+  readonly webRefusal: AppError | null;
   readonly providerId: string;
   readonly trustClass: InstallTrustClass;
   readonly revokedBy: InstallRevocationReason | null;
@@ -117,8 +120,8 @@ export interface InstallLifecycle {
    * reinstall lifts it; a confirmed unsigned install records Keep itself.
    */
   readonly heldByDefault: boolean;
-  /** MangaVerse paused this source in the catalogue. */
-  readonly paused: boolean;
+  /** Set while MangaVerse pauses this source in the catalogue. */
+  readonly pause: SourcePause | null;
   /** Typed refusal for new provider calls (held, revoked or paused); null when calls may start. */
   readonly refusal: AppError | null;
   readonly canReinstall: boolean;
@@ -279,20 +282,25 @@ export function classifyInstall(
     held === null && revokedBy === null
       ? officialWebGateway(entry, provenance, context.sources)
       : undefined;
-  const paused =
-    isRecipe &&
-    context.sources !== undefined &&
-    isSourcePaused(context.sources, providerId, entry.manifest.source.publisher);
+  const pause =
+    isRecipe && context.sources !== undefined
+      ? findPause(context.sources, {
+          providerId,
+          publisherId: entry.manifest.source.publisher,
+          digest: entryDigest(entry) ?? undefined,
+        })
+      : null;
   return {
     ...(webGateway ? { webGateway } : {}),
+    webRefusal: isRecipe && webGateway === undefined ? webRefusal(entry, context.sources) : null,
     providerId,
     trustClass,
     revokedBy,
     decision,
     needsDecision: unverified && decision === null,
     heldByDefault,
-    paused,
-    refusal: refusalFor(providerId, revokedBy, held, paused, isRecipe),
+    pause,
+    refusal: refusalFor(providerId, revokedBy, held, pause !== null, isRecipe),
     // Reinstall replaces a recipe row through full current verification; a
     // non-bundled code manifest has no recipe to re-verify. A recorded hold
     // keeps both exits whatever the row's trust is now: trusting its key later
@@ -638,7 +646,10 @@ export function toProviderTrustSummary(lifecycle: InstallLifecycle) {
         ? ('revoked' as const)
         : lifecycle.decision === 'held' || lifecycle.heldByDefault
           ? ('held' as const)
-          : null,
+          : lifecycle.pause !== null
+            ? ('paused' as const)
+            : null,
+    pausedReason: lifecycle.pause?.reason ?? null,
     heldByDefault: lifecycle.heldByDefault,
     canReinstall: lifecycle.canReinstall,
     canDecline: lifecycle.canDecline,

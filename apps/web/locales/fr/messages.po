@@ -4239,6 +4239,11 @@ msgstr "Ce fournisseur ne prend pas en charge ce paramètre."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "La liste des sources de cet appareil n'est plus à jour. Connectez-vous à Internet et à votre compte pour utiliser à nouveau cette source."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.source.desktopOnly"
 msgstr "Cette source n'est disponible que dans l'application de bureau MangaVerse."
 
@@ -5313,6 +5318,11 @@ msgstr "Aucun fournisseur installé n’a d’URL de manifeste à vérifier."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "Aucune mise à jour trouvée. Certaines sources n'en reçoivent pas sur cet appareil pour le moment."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.offline"
 msgstr "Vous êtes hors ligne. Réessayez une fois reconnecté."
 
@@ -6299,6 +6309,11 @@ msgstr "En attente"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "En pause"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "Révoqué"
 
@@ -6351,6 +6366,16 @@ msgstr "{reason} Vous avez choisi de le conserver tel quel. Vous pouvez toujours
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "Conservé comme non vérifié"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse a mis cette source en pause ; elle n'effectue donc aucune nouvelle requête pour le moment. Les chapitres déjà enregistrés sur cet appareil restent lisibles."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "Source en pause"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

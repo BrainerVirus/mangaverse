@@ -4239,6 +4239,11 @@ msgstr "This provider does not support that setting."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "The source list on this device is out of date. Connect to the internet and sign in to use this source again."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.source.desktopOnly"
 msgstr "This source is available only in the MangaVerse desktop app."
 
@@ -5313,6 +5318,11 @@ msgstr "No installed provider records a manifest URL to check."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "No updates found. Some sources get no updates on this device right now."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.offline"
 msgstr "You are offline. Check again when you reconnect."
 
@@ -6299,6 +6309,11 @@ msgstr "On hold"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "Paused"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "Revoked"
 
@@ -6351,6 +6366,16 @@ msgstr "{reason} You chose to keep it as it is. You can still reinstall it from 
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "Kept as unverified"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse paused this source, so it makes no new calls for now. Chapters already stored on this device stay readable."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "Source paused"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

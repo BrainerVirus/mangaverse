@@ -26,11 +26,13 @@ import {
 import {
   catalogEnvelopeSchema,
   catalogSourceSchema,
+  pausedReasonSchema,
   signedCatalogHeadSchema,
   SOURCE_CATALOG_FORMAT_VERSION,
   SOURCE_CATALOG_MAX_BYTES,
   sourceCatalogFloorSchema,
   type CatalogSource,
+  type LocalizedText,
   type SourceCatalogChannel,
 } from './schema.js';
 import { sourceCatalogSigningText } from './signing.js';
@@ -68,6 +70,26 @@ export interface RejectedCatalogSource {
   readonly message: string;
 }
 
+export interface SourcePause {
+  /** The owner's reason, or `null` when it cannot be read. */
+  readonly reason: LocalizedText | null;
+}
+
+/**
+ * What one entry says about its source, read without the rest of the entry. It may only
+ * hold something back, never approve it: nothing in it was checked beyond the signature of
+ * the catalogue. A digest that cannot be read is simply not listed.
+ */
+export interface CatalogClaim {
+  /** The entry's id and its descriptor's, which differ only in a damaged entry. */
+  readonly ids: readonly string[];
+  /** `null` when it cannot be read; the claim then covers every publisher. */
+  readonly publisherId: string | null;
+  readonly digest: string | null;
+  readonly webDigests: readonly string[];
+  readonly pause: SourcePause | null;
+}
+
 export interface VerifiedSourceCatalog {
   readonly channel: SourceCatalogChannel;
   readonly revision: number;
@@ -79,10 +101,10 @@ export interface VerifiedSourceCatalog {
   readonly trustRoot: CatalogTrustRoot;
   readonly sources: readonly VerifiedCatalogSource[];
   /**
-   * Paused source ids with their publisher, or `null` when it cannot be read. Taken from
-   * hidden entries too: whatever is wrong with an entry, it must not lift a pause.
+   * One per entry, hidden ones included: whatever is wrong with an entry, it must not lift
+   * the limits of its source.
    */
-  readonly paused: ReadonlyMap<string, string | null>;
+  readonly claims: readonly CatalogClaim[];
   /** Hidden entries, for diagnostics and for the publisher's own check. */
   readonly rejected: readonly RejectedCatalogSource[];
   /** Save this with the envelope and pass it to the next verification. */
@@ -175,7 +197,7 @@ export async function verifySourceCatalog(
     keyId: key.keyId,
     trustRoot,
     sources,
-    paused: readPauses(envelope.sources),
+    claims: envelope.sources.flatMap(readClaim),
     rejected,
     floor: { revision: envelope.revision, digest, keyId: key.keyId },
   });
@@ -295,17 +317,26 @@ function entryId(entry: unknown): string | undefined {
   return isPlainObject(entry) && typeof entry['id'] === 'string' ? entry['id'] : undefined;
 }
 
-function readPauses(entries: readonly unknown[]): ReadonlyMap<string, string | null> {
-  const paused = new Map<string, string | null>();
-  for (const entry of entries) {
-    const id = entryId(entry);
-    if (!isPlainObject(entry) || id === undefined || entry['status'] !== 'paused') continue;
-    const descriptor = entry['descriptor'];
-    const publisherId = isPlainObject(descriptor) ? descriptor['publisherId'] : undefined;
-    const known = typeof publisherId === 'string' ? publisherId : null;
-    paused.set(id, paused.has(id) && paused.get(id) !== known ? null : known);
-  }
-  return paused;
+function readClaim(entry: unknown): readonly CatalogClaim[] {
+  if (!isPlainObject(entry)) return [];
+  const descriptor = isPlainObject(entry['descriptor']) ? entry['descriptor'] : {};
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  const ids = [text(entry['id']), text(descriptor['providerId'])].filter((id) => id !== null);
+  const releases: readonly unknown[] = Array.isArray(entry['webReleases'])
+    ? entry['webReleases']
+    : [];
+  const reason = pausedReasonSchema.safeParse(entry['pausedReason']);
+  return [
+    {
+      ids,
+      publisherId: text(descriptor['publisherId']),
+      digest: text(descriptor['digest']),
+      webDigests: releases
+        .map((release) => (isPlainObject(release) ? text(release['recipeDigest']) : null))
+        .filter((digest) => digest !== null),
+      pause: entry['status'] === 'paused' ? { reason: reason.data ?? null } : null,
+    },
+  ];
 }
 
 async function verifySources(

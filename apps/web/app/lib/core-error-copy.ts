@@ -194,6 +194,11 @@ const E = {
     id: 'extensions.coreError.source.paused',
     message: 'This source is paused for now. Stored chapters stay readable.',
   }),
+  sourceCatalogExpired: msg({
+    id: 'extensions.coreError.source.catalogExpired',
+    message:
+      'The source list on this device is out of date. Connect to the internet and sign in to use this source again.',
+  }),
   sourceNotPublished: msg({
     id: 'extensions.coreError.source.notPublished',
     message: 'This is not the version MangaVerse published for this source. Try again later.',
@@ -423,6 +428,7 @@ const CORE_ERROR_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> = {
   'extensions.install.held': E.installHeld,
   'extensions.install.revoked': E.installRevoked,
   'extensions.source.paused': E.sourcePaused,
+  'extensions.source.catalog_expired': E.sourceCatalogExpired,
   'extensions.source.not_published': E.sourceNotPublished,
   'extensions.recipe.desktop_only': E.sourceDesktopOnly,
   'extensions.install.decision_not_applicable': E.installDecisionNotApplicable,

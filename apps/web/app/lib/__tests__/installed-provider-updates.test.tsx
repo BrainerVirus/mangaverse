@@ -120,6 +120,7 @@ describe('useInstalledProviderUpdates', () => {
 
   it.each([
     ['up-to-date', 'up-to-date'],
+    ['not-offered', 'not-offered'],
     ['network-error', 'failed'],
   ])('summarizes a manual check that ends %s', async (status, summary) => {
     mocks.checkAll.mockResolvedValue([available({ status })]);

@@ -64,6 +64,17 @@ const REVOKED: ProviderTrustSummary = {
   canDecline: false,
   canHold: false,
 };
+const PAUSED: ProviderTrustSummary = {
+  trustClass: 'signed-unverified',
+  decision: null,
+  needsDecision: true,
+  heldByDefault: false,
+  refused: 'paused',
+  pausedReason: { en: 'The site is moving.', es: 'El sitio se muda.' },
+  canReinstall: true,
+  canDecline: true,
+  canHold: true,
+};
 const BUNDLED: ProviderTrustSummary = {
   trustClass: 'official-bundled',
   decision: null,
@@ -83,6 +94,7 @@ describe('ProviderTrustBadge', () => {
     [DECLINED, 'Unverified'],
     [HELD, 'On hold'],
     [REVOKED, 'Revoked'],
+    [PAUSED, 'Paused'],
     [BUNDLED, 'Built-in'],
   ])('labels %#', (trust, label) => {
     render(<ProviderTrustBadge trust={trust} />);
@@ -140,6 +152,18 @@ describe('ProviderTrustNotice', () => {
       'Keep as is',
       'Put on hold',
     ]);
+  });
+
+  it('a paused source says why and offers nothing to do', () => {
+    renderNotice(PAUSED);
+    expect(screen.getByText('Source paused')).toBeInTheDocument();
+    expect(screen.getByText('The site is moving.')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('a paused source without a readable reason still explains the pause', () => {
+    renderNotice({ ...PAUSED, pausedReason: null });
+    expect(screen.getByText(/stay readable/)).toBeInTheDocument();
   });
 
   it('asks for confirmation before a hold and only then calls it', async () => {

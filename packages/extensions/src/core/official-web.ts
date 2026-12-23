@@ -1,5 +1,8 @@
-import type { ExtensionInstallMetadata } from '@app/shared';
-import { isOfficialKey, type SourceTrust } from './catalog/trust.js';
+import type { AppError, ExtensionInstallMetadata } from '@app/shared';
+import { createAppError } from '@app/shared';
+import { claimsFor, isOfficialKey, type SourceTrust } from './catalog/trust.js';
+import type { CatalogClaim } from './catalog/verify.js';
+import { desktopOnlyError } from './install-policy.js';
 import { signaturesEqual } from './signature-equality.js';
 
 // Pin the signed releases reviewed for web. A family update requires review
@@ -68,9 +71,9 @@ export interface WebGateway {
 }
 
 /**
- * The gateway plan an install may use on web. When the catalogue lists the source, only the
- * releases it approves run; the pins below cover a source it does not list. An expired
- * catalogue approves nothing new, but a release it left out stays out.
+ * The gateway plan an install may use on web. A release that an entry of its source does
+ * not list never runs. For the listed ones, a current catalogue decides; the pins below cover
+ * a source without a readable entry, and an expired catalogue, which approves nothing itself.
  *
  * Install confirmation verifies the signature; registration rehashes the recipe.
  */
@@ -79,14 +82,14 @@ export function officialWebGateway(
   provenance: VerifiedBinding | undefined,
   trust?: SourceTrust,
 ): WebGateway | undefined {
-  const listing = trust?.limits?.sources.find((source) => source.id === String(entry.id));
+  if (!isListedForWeb(entry, claimsFor(trust, String(entry.id)))) return undefined;
+  const listing = trust?.catalog?.sources.find((source) => source.id === String(entry.id));
   if (trust === undefined || listing === undefined) return pinnedGateway(entry, provenance);
   const release = listing.webReleases.find((item) => item.recipeDigest === entry.checksum);
-  if (release === undefined) return undefined;
-  if (trust.catalog === null) return pinnedGateway(entry, provenance);
   const { manifest } = entry;
   const { publisherId } = listing.descriptor;
   if (
+    release === undefined ||
     manifest.recipe === undefined ||
     manifest.signature === undefined ||
     String(manifest.id) !== listing.id ||
@@ -98,6 +101,28 @@ export function officialWebGateway(
   )
     return undefined;
   return { required: true, version: release.gatewayVersion, digest: release.gatewayDigest };
+}
+
+function isListedForWeb(
+  { checksum }: Pick<WebEntry, 'checksum'>,
+  claims: readonly CatalogClaim[],
+): boolean {
+  return claims.every((claim) => checksum !== undefined && claim.webDigests.includes(checksum));
+}
+
+/** Why web may not run a recipe that has no gateway plan. */
+export function webRefusal(
+  entry: Pick<WebEntry, 'id' | 'checksum'>,
+  trust?: SourceTrust,
+): AppError {
+  const claims = claimsFor(trust, String(entry.id));
+  const expired = trust?.catalog === null && claims.length > 0 && isListedForWeb(entry, claims);
+  if (!expired) return desktopOnlyError();
+  return createAppError({
+    code: 'extensions.source.catalog_expired',
+    message: 'The saved source catalogue has expired, so it no longer approves this source.',
+    details: { providerId: String(entry.id) },
+  });
 }
 
 function pinnedGateway(

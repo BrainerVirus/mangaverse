@@ -175,6 +175,46 @@ function networkSpies() {
   return () => fetchSpy.mock.calls.length + bridgeRequest.mock.calls.length;
 }
 
+/** Publishes catalogues whose only, otherwise unreadable, entry is about the fixture recipe. */
+async function cataloguePublisher(db: Awaited<ReturnType<typeof createSqlJsHarness>>['db']) {
+  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
+    'sign',
+    'verify',
+  ])) as CryptoKeyPair;
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+  const publicKey = Buffer.from(raw).toString('base64url');
+  const keys = { stable: [{ keyId: 'test', role: 'active', publicKey }], nightly: [] } as const;
+  catalog.keys = keys;
+  return async (revision: number, source: object, envelopeFields: object = {}) => {
+    const envelope = await sealSourceCatalog(
+      {
+        formatVersion: 1,
+        catalogId: 'mangaverse',
+        channel: 'stable',
+        revision,
+        issuedAt: '2026-01-01T00:00:00Z',
+        keyId: 'test',
+        publisherKeys: [],
+        revokedKeys: [],
+        revokedDigests: [],
+        sources: [{ id: 'comick-recipe', descriptor: { publisherId: 'family' }, ...source }],
+        ...envelopeFields,
+      },
+      async (bytes) =>
+        new Uint8Array(
+          await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, bytes.slice()),
+        ),
+    );
+    const outcome = await refreshSourceCatalog(db, {
+      channel: 'stable',
+      keys,
+      force: true,
+      fetchCatalog: async () => ({ kind: 'current', revision, envelope }),
+    });
+    expect(outcome.kind).toBe('updated');
+  };
+}
+
 describe('held-by-default unsigned rows at every provider seam (S15 cutover)', () => {
   it('refuses typed at search, detail/chapters/discover/migration, pages, locator, refresh and download start with zero network', async () => {
     const networkCalls = networkSpies();
@@ -297,47 +337,13 @@ describe('held-by-default unsigned rows at every provider seam (S15 cutover)', (
         source: { ...recipeRow.manifest.source, publisher: 'family' },
       },
     });
-    const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
-      'sign',
-      'verify',
-    ])) as CryptoKeyPair;
-    const raw = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
-    const publicKey = Buffer.from(raw).toString('base64url');
-    const keys = { stable: [{ keyId: 'test', role: 'active', publicKey }], nightly: [] } as const;
-    catalog.keys = keys;
-    const publish = async (revision: number, status: string) => {
-      const envelope = await sealSourceCatalog(
-        {
-          formatVersion: 1,
-          catalogId: 'mangaverse',
-          channel: 'stable',
-          revision,
-          issuedAt: '2026-01-01T00:00:00Z',
-          keyId: 'test',
-          publisherKeys: [],
-          revokedKeys: [],
-          revokedDigests: [],
-          sources: [{ id: 'comick-recipe', status, descriptor: { publisherId: 'family' } }],
-        },
-        async (bytes) =>
-          new Uint8Array(
-            await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, bytes.slice()),
-          ),
-      );
-      const outcome = await refreshSourceCatalog(db, {
-        channel: 'stable',
-        keys,
-        force: true,
-        fetchCatalog: async () => ({ kind: 'current', revision, envelope }),
-      });
-      expect(outcome.kind).toBe('updated');
-    };
+    const publish = await cataloguePublisher(db);
     const register = async () =>
       registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
     await register();
     expect(getProviderBinding('comick-recipe')).not.toBeNull();
 
-    await publish(1, 'paused');
+    await publish(1, { status: 'paused' });
     const paused = { code: 'extensions.source.paused' };
     // Before anything is registered again.
     await expect(resolveInstalledProvider(db, 'comick-recipe')).rejects.toMatchObject(paused);
@@ -354,9 +360,33 @@ describe('held-by-default unsigned rows at every provider seam (S15 cutover)', (
     expect((await readDownloadChapter(db, CHAPTER_ID))?.chapter).toBe(stored.chapter);
     expect(networkCalls()).toBe(0);
 
-    await publish(2, 'available');
+    await publish(2, { status: 'available' });
     await register();
     expect(getProviderBinding('comick-recipe')).not.toBeNull();
     await expect(resolveInstalledProvider(db, 'comick-recipe')).resolves.not.toBeNull();
+  });
+
+  it('on web, an expired catalogue is not reported as a desktop-only source', async () => {
+    const { db, recipeRow } = await setup();
+    await upsertInstalledExtension(db, {
+      ...recipeRow,
+      manifest: {
+        ...recipeRow.manifest,
+        signature: 'signature',
+        source: { ...recipeRow.manifest.source, publisher: 'family' },
+      },
+    });
+    delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
+    const publish = await cataloguePublisher(db);
+    const expiresAt = '2030-01-01T00:00:00Z';
+    const refusal = async () => {
+      await registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
+      return getProviderRefusal('comick-recipe')?.code;
+    };
+    const webReleases = [{ recipeDigest: recipeRow.checksum }];
+    await publish(1, { webReleases }, { expiresAt });
+    expect(await refusal()).toBe('extensions.recipe.desktop_only');
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(expiresAt));
+    expect(await refusal()).toBe('extensions.source.catalog_expired');
   });
 });

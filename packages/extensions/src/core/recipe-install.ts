@@ -17,12 +17,13 @@ import {
 } from './catalog-trust-store.js';
 import {
   checkPublished,
+  checkUnsignedCopy,
   loadSourceTrust,
   type SourceTrust,
   type SourceTrustDependencies,
 } from './catalog/trust.js';
 import { recordConfirmedInstall } from './install-lifecycle.js';
-import { officialWebGateway } from './official-web.js';
+import { officialWebGateway, webRefusal } from './official-web.js';
 import { signaturesEqual } from './signature-equality.js';
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import { hostVersionAtLeast } from './host-version.js';
@@ -30,7 +31,6 @@ import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.j
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
 import {
   currentExtensionInstallPolicy,
-  desktopOnlyError,
   validateManifestInstallPolicy,
   validateRecipeRuntime,
   type ExtensionInstallPolicy,
@@ -284,6 +284,10 @@ async function buildReview(
     recipeChecksum(recipe),
     listInstalledExtensions(deps.db),
   ]);
+  if (signed === null) {
+    const allowed = await checkUnsignedCopy(deps, recipe.id, checksum);
+    if (!allowed.ok) return allowed;
+  }
   const existing = installed.find((entry) => String(entry.manifest.id) === recipe.id);
 
   let previous: Recipe | null = null;
@@ -319,12 +323,16 @@ async function buildReview(
   const policy = validateManifestInstallPolicy(manifest, deps.policy, manifestUrl ?? undefined);
   if (!policy.ok) return policy;
 
-  const review: RecipeInstallReview = {
-    desktopOnly: !officialWebGateway(
-      { id: toExtensionInstallId(recipe.id), manifest, checksum },
+  const webEntry = { id: toExtensionInstallId(recipe.id), manifest, checksum };
+  const runsOnWeb =
+    officialWebGateway(
+      webEntry,
       keyTrust ? { ...keyTrust, digest: checksum } : undefined,
       signed?.sources,
-    ),
+    ) !== undefined;
+  const review: RecipeInstallReview = {
+    desktopOnly:
+      !runsOnWeb && webRefusal(webEntry, signed?.sources).code === 'extensions.recipe.desktop_only',
     state: previous === null ? 'install' : 'update',
     recipe,
     providerId: recipe.id,
@@ -618,15 +626,16 @@ export async function confirmRecipeInstall(
     expected.manifestUrl ?? undefined,
   );
   if (!policy.ok) return policy;
+  const webEntry = { id: toExtensionInstallId(recipe.id), manifest, checksum };
   if (
     (deps.policy ?? currentExtensionInstallPolicy()).runtime === 'web' &&
     officialWebGateway(
-      { id: toExtensionInstallId(recipe.id), manifest, checksum },
+      webEntry,
       keyTrust === null ? undefined : { ...keyTrust, digest: checksum },
       sources,
     ) === undefined
   ) {
-    return err(desktopOnlyError());
+    return err(webRefusal(webEntry, sources));
   }
   const existing = installed.find((entry) => String(entry.id) === recipe.id);
   if (

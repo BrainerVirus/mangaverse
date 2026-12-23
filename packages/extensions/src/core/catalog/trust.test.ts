@@ -4,6 +4,7 @@ import {
   upsertInstalledExtension,
   type AppDrizzleDb,
 } from '@app/db';
+import type * as Db from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
 import { validateRecipeDocument, type Recipe } from '@app/extensions-sdk';
 import { toExtensionInstallId } from '@app/shared';
@@ -22,13 +23,17 @@ import {
   pinCustomPublisherKey,
   saveCatalogTrustState,
 } from '../catalog-trust-store.js';
+import { confirmExtensionInstall } from '../confirm-install.js';
 import { setAppChannel } from '../host-version.js';
-import { loadInstallLifecycles } from '../install-lifecycle.js';
+import { loadInstallLifecycles, toProviderTrustSummary } from '../install-lifecycle.js';
+import { officialWebGateway } from '../official-web.js';
+import { prepareRegistryExtensionInstall } from '../prepare-install.js';
 import {
   confirmRecipeInstall,
   prepareRecipeInstall,
   type RecipeInstallDependencies,
 } from '../recipe-install.js';
+import { publisherKeyFingerprint } from '../registry-signatures.js';
 import {
   applyProviderUpdate,
   checkAllProviderUpdates,
@@ -41,8 +46,21 @@ import {
   SOURCE_CATALOG_SNAPSHOT_SETTING_KEY,
   type SourceCatalogKeys,
 } from './index.js';
+import { loadSourceTrust } from './trust.js';
 
 type Json = Record<string, unknown>;
+
+const storage = vi.hoisted(() => ({ unreadable: null as string | null }));
+vi.mock('@app/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof Db>();
+  return {
+    ...actual,
+    getAppSetting: (async (handle, key) => {
+      if (key === storage.unreadable) throw new Error('disk error');
+      return actual.getAppSetting(handle, key);
+    }) satisfies typeof actual.getAppSetting,
+  };
+});
 
 const NOW = Date.parse('2027-01-05T00:00:00Z');
 const PLAN = 'd'.repeat(64);
@@ -78,7 +96,10 @@ beforeEach(async () => {
   revision = 0;
 });
 
-afterEach(() => setAppChannel('stable'));
+afterEach(() => {
+  setAppChannel('stable');
+  storage.unreadable = null;
+});
 
 const deps = (overrides: Partial<RecipeInstallDependencies> = {}): RecipeInstallDependencies => ({
   db,
@@ -179,6 +200,16 @@ async function install(item: Release, overrides = {}, extra: Json = {}) {
   const prepared = await review(item, overrides, extra);
   if (!prepared.ok) return prepared.error.code;
   const confirmed = await confirmRecipeInstall(prepared.value, deps(overrides));
+  return confirmed.ok ? 'installed' : confirmed.error.code;
+}
+
+const unsignedReview = ({ recipe: document }: Release) =>
+  prepareRecipeInstall({ kind: 'document', document }, deps());
+
+async function installUnsigned(item: Release) {
+  const prepared = await unsignedReview(item);
+  if (!prepared.ok) return prepared.error.code;
+  const confirmed = await confirmRecipeInstall(prepared.value, deps());
   return confirmed.ok ? 'installed' : confirmed.error.code;
 }
 
@@ -287,6 +318,37 @@ describe('without a usable catalogue', () => {
     });
   });
 
+  it('one that expires counts as expired at once, even if it was just verified', async () => {
+    const item = await release();
+    const expiresAt = '2027-01-05T00:00:30Z';
+    await publish([entry(item, [item])], { expiresAt });
+    await install(item);
+    now = Date.parse(expiresAt) - 1;
+    expect((await lifecycle())?.webGateway).toBeDefined();
+    now += 1;
+    expect(await lifecycle()).toMatchObject({ trustClass: 'signed-unverified' });
+    expect((await lifecycle())?.webGateway).toBeUndefined();
+  });
+
+  it('an expired one approves nothing for web, not even for a shipped family', async () => {
+    const item = await release({}, shipped);
+    const other = await release({ version: '1.1.0' }, shipped);
+    const expiresAt = '2027-01-05T02:00:00Z';
+    await publish([entry(item, [item])], { expiresAt });
+    expect(await install(item, { policy: web })).toBe('installed');
+    now = Date.parse(expiresAt);
+    const row = await lifecycle();
+    expect(row).toMatchObject({
+      trustClass: 'signed-trusted',
+      refusal: null,
+      webRefusal: { code: 'extensions.source.catalog_expired' },
+    });
+    expect(row?.webGateway).toBeUndefined();
+    expect(await review(item, { policy: web })).toMatchObject({ value: { desktopOnly: false } });
+    expect(await install(item, { policy: web })).toBe('extensions.source.catalog_expired');
+    expect(await install(other, { policy: web })).toBe('extensions.source.not_published');
+  });
+
   it('an expired one approves nothing but still revokes, pauses and pins', async () => {
     const expiresAt = '2027-01-05T02:00:00Z';
     const item = await release();
@@ -307,11 +369,12 @@ describe('without a usable catalogue', () => {
     );
     expect((await lifecycle())?.webGateway).toBeDefined();
 
-    // Read again within a minute: the expiry counts at once.
     now = Date.parse(expiresAt);
     expect(await lifecycle()).toMatchObject({ trustClass: 'signed-unverified', refusal: null });
     expect((await lifecycle())?.webGateway).toBeUndefined();
-    expect(await lifecycle('paused-recipe')).toMatchObject({ paused: true });
+    expect(await lifecycle('paused-recipe')).toMatchObject({
+      pause: { reason: text('Site is down') },
+    });
     expect(await lifecycle('revoked-recipe')).toMatchObject({ revokedBy: 'digest' });
     expect(await lifecycle('shipped-recipe')).toMatchObject({ refusal: null });
     const next = await release({ id: 'shipped-recipe', version: '1.1.0' }, shipped);
@@ -319,6 +382,23 @@ describe('without a usable catalogue', () => {
     const fetch = vi.fn<typeof globalThis.fetch>();
     const checks = await checkAllProviderUpdates({ ...updateDeps(), fetch });
     expect(new Set(checks.map((check) => check.status))).toEqual(new Set(['not-offered']));
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('refuses while only the saved catalogue cannot be read', async () => {
+    const item = await release({}, shipped);
+    await install(item);
+    const rows = await listInstalledExtensions(db);
+    storage.unreadable = SOURCE_CATALOG_SNAPSHOT_SETTING_KEY;
+    const failure = { ok: false, error: { code: 'extensions.catalog.trust_store_failed' } };
+    expect(await loadCatalogTrustState(db)).toMatchObject({ ok: true });
+    expect(await loadInstallLifecycles(deps(), rows)).toMatchObject(failure);
+    expect(await review(item)).toMatchObject(failure);
+    expect(await unsignedReview(item)).toMatchObject(failure);
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    expect(await checkProviderUpdate(ID, { ...updateDeps(), fetch })).toMatchObject({
+      status: 'invalid',
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -367,12 +447,12 @@ describe('paused sources', () => {
     await publish([entry(item, [], paused)]);
     expect(await lifecycle()).toMatchObject({
       trustClass: 'signed-trusted',
-      paused: true,
+      pause: { reason: text('Site is down') },
       refusal: { code: 'extensions.source.paused' },
     });
     expect(await install(item)).toBe('extensions.source.paused');
     await publish([entry(item)]);
-    expect(await lifecycle()).toMatchObject({ paused: false, refusal: null });
+    expect(await lifecycle()).toMatchObject({ pause: null, refusal: null });
   });
 
   it('stay paused when the rest of the entry is refused', async () => {
@@ -380,18 +460,121 @@ describe('paused sources', () => {
     await publish([entry(item)]);
     await install(item);
     await publish([entry(item, [], { ...paused, pitch: {} })]);
-    expect(await lifecycle()).toMatchObject({ paused: true });
+    expect(await lifecycle()).toMatchObject({ pause: { reason: text('Site is down') } });
+  });
+
+  it('cover every publisher when theirs cannot be read', async () => {
+    const item = await release();
+    await publish([entry(item)]);
+    await install(item);
+    await publish([{ ...withDescriptor(item, { publisherId: 7 }), ...paused }]);
+    expect(await lifecycle()).toMatchObject({ refusal: { code: 'extensions.source.paused' } });
+  });
+
+  it('hold when the entry is repeated, whichever copy is paused', async () => {
+    const mine = await release({}, shipped);
+    const other = await release();
+    await install(mine);
+    for (const sources of [
+      [entry(mine, [], paused), entry(mine)],
+      [entry(mine), entry(mine, [], paused)],
+      [entry(mine, [], paused), entry(other, [], paused)],
+      [entry(other, [], paused), entry(mine, [], paused)],
+    ]) {
+      await publish(sources);
+      expect(await lifecycle()).toMatchObject({ refusal: { code: 'extensions.source.paused' } });
+    }
+  });
+
+  it('cover an unsigned copy of the same recipe, but not a recipe of the reader', async () => {
+    const item = await release();
+    const own = { ...item, recipe: recipe({ name: 'Mine' }) };
+    expect(await installUnsigned(item)).toBe('installed');
+    await publish([entry(item, [], paused)]);
+    expect(await lifecycle()).toMatchObject({
+      trustClass: 'unsigned',
+      refusal: { code: 'extensions.source.paused' },
+    });
+    expect(await installUnsigned(item)).toBe('extensions.source.paused');
+    expect(await installUnsigned(own)).toBe('installed');
+    expect(await lifecycle()).toMatchObject({ pause: null, refusal: null });
+  });
+
+  it("reach the screens with the owner's reason", async () => {
+    const item = await release();
+    await publish([entry(item)]);
+    await install(item);
+    expect(toProviderTrustSummary((await lifecycle())!)).toMatchObject({ refused: null });
+    await publish([entry(item, [], paused)]);
+    expect(toProviderTrustSummary((await lifecycle())!)).toMatchObject({
+      refused: 'paused',
+      pausedReason: text('Site is down'),
+    });
+    await publish([entry(item, [], { status: 'paused', pausedReason: 3 })]);
+    expect(toProviderTrustSummary((await lifecycle())!)).toMatchObject({
+      refused: 'paused',
+      pausedReason: null,
+    });
   });
 
   it('do not touch the same id from another publisher', async () => {
     const mine = await release({}, shipped);
     await install(mine);
     await publish([entry(await release(), [], paused)]);
-    expect(await lifecycle()).toMatchObject({ paused: false, refusal: null });
+    expect(await lifecycle()).toMatchObject({ pause: null, refusal: null });
   });
 });
 
 describe('web approval', () => {
+  it('blames the expiry only for a release the expired catalogue listed for web', async () => {
+    const item = await release({}, shipped);
+    await install(item);
+    const expiresAt = '2027-01-05T02:00:00Z';
+    const desktopOnly = { webRefusal: { code: 'extensions.recipe.desktop_only' } };
+    await publish([entry(item, [item], { status: 'withdrawn' })]);
+    expect(await lifecycle()).toMatchObject(desktopOnly);
+    await publish([entry(item)], { expiresAt });
+    now = Date.parse(expiresAt);
+    expect(await lifecycle()).toMatchObject(desktopOnly);
+  });
+
+  it('needs the signed recipe and the key binding of the approved release', async () => {
+    const item = await release();
+    await publish([entry(item, [item])]);
+    await install(item);
+    const trustState = await loadCatalogTrustState(db);
+    if (!trustState.ok) throw new Error(trustState.error.message);
+    const trust = await loadSourceTrust(deps(), trustState.value);
+    const binding = async ({ keyRecord }: SignedTestKey) => {
+      const fingerprint = await publisherKeyFingerprint(keyRecord);
+      if (!fingerprint.ok) throw new Error(fingerprint.error.message);
+      const { publisherId, keyId } = keyRecord;
+      return { publisherId, keyId, fingerprint: fingerprint.value, digest: item.descriptor.digest };
+    };
+    if (!trust.ok) throw new Error(trust.error.message);
+    const row = (await listInstalledExtensions(db))[0]!;
+    const proof = await binding(family);
+    const { recipe: _recipe, ...codeManifest } = row.manifest;
+    const { signature: _signature, ...unsignedManifest } = row.manifest;
+    const gateway = (manifest = row.manifest, provenance: typeof proof | undefined = proof) =>
+      officialWebGateway({ ...row, manifest }, provenance, trust.value);
+
+    expect(gateway()).toEqual({ required: true, version: '2.0.0', digest: PLAN });
+    expect(officialWebGateway(row, undefined, trust.value)).toBeUndefined();
+    const refused = {
+      'no recipe': gateway(codeManifest),
+      'no signature': gateway(unsignedManifest),
+      'another id': gateway({ ...row.manifest, id: MANGADEX_MANIFEST.id }),
+      'another checksum': gateway({ ...row.manifest, checksum: PLAN }),
+      'another publisher': gateway({ ...row.manifest, source: MANGADEX_MANIFEST.source }),
+      "another family's official key": gateway(row.manifest, await binding(shipped)),
+      'a binding to another release': gateway(row.manifest, { ...proof, digest: PLAN }),
+      'a key with the same ids': gateway(row.manifest, { ...proof, fingerprint: 'A'.repeat(43) }),
+      'an unknown key': gateway(row.manifest, { ...proof, keyId: 'other' }),
+    };
+    expect(Object.entries(refused).filter(([, value]) => value !== undefined)).toEqual([]);
+  });
+
   it('covers the current release and older ones still listed', async () => {
     const first = await release();
     const second = await release({ version: '1.1.0' });
@@ -440,12 +623,91 @@ describe('web approval', () => {
   });
 });
 
+it('still installs an older release that the entry approves for web', async () => {
+  const older = await release();
+  const current = await release({ version: '1.1.0' });
+  await publish([entry(current, [current, older])]);
+  expect(await install(older, { policy: web })).toBe('installed');
+});
+
+it('checks the published release in the registry install too, before and after the review', async () => {
+  const listed = await release();
+  const next = await release({ version: '1.1.0' });
+  const prepare = (item: Release) =>
+    prepareRegistryExtensionInstall(
+      'https://catalog.example/index.json',
+      { name: 'Edge', manifestUrl: '', descriptor: item.descriptor },
+      { fetch: async () => new Response(JSON.stringify(item.recipe)) },
+      desktop,
+      deps(),
+    );
+  const refused = { ok: false, error: { code: 'extensions.source.not_published' } };
+  await publish([entry(listed)]);
+  expect(await prepare(next)).toMatchObject(refused);
+  const prepared = await prepare(listed);
+  if (!prepared.ok) throw new Error(prepared.error.message);
+  await publish([entry(next)]);
+  expect(await confirmExtensionInstall(prepared.value, deps())).toMatchObject(refused);
+  expect(await listInstalledExtensions(db)).toEqual([]);
+  await publish([entry(listed)]);
+  expect(await confirmExtensionInstall(prepared.value, deps())).toMatchObject({ ok: true });
+});
+
 it('refuses a release of a listed source that the catalogue does not publish', async () => {
   const listed = await release();
   await publish([entry(listed)]);
   expect(await install(await release({ version: '1.1.0' }))).toBe(
     'extensions.source.not_published',
   );
+});
+
+describe('a hidden entry', () => {
+  const unknownStatus = { status: 'withdrawn' };
+
+  it.each<[string, (item: Release) => Promise<unknown>]>([
+    ['has an unknown status', async (item) => entry(item, [], unknownStatus)],
+    [
+      'has a descriptor that ran out',
+      async ({ recipe: document }) =>
+        entry({
+          recipe: document,
+          descriptor: await buildSignedDescriptor(shipped, document, {
+            validUntil: '2027-01-02T00:00:00Z',
+          }),
+        }),
+    ],
+    [
+      'names its source only in the descriptor',
+      async (item) => ({ ...entry(item), id: undefined }),
+    ],
+    ['has no readable publisher', async (item) => withDescriptor(item, { publisherId: 7 })],
+  ])('still limits its source when it %s', async (_name, hide) => {
+    const item = await release({}, shipped);
+    await publish([await hide(item)]);
+    expect(await install(await release({ version: '1.1.0' }, shipped))).toBe(
+      'extensions.source.not_published',
+    );
+    expect(await install(await release({ id: 'unlisted-recipe' }, shipped))).toBe('installed');
+  });
+
+  it('refuses every release when it names none', async () => {
+    const item = await release({}, shipped);
+    await publish([{ ...withDescriptor(item, { digest: null }), webReleases: 'none' }]);
+    expect(await install(item)).toBe('extensions.source.not_published');
+  });
+
+  it('limits a source to what every copy of a repeated entry lists', async () => {
+    const first = await release({}, shipped);
+    const second = await release({ version: '1.1.0' }, shipped);
+    await publish([entry(first), entry(second, [first])]);
+    expect(await install(second)).toBe('extensions.source.not_published');
+    expect(await install(first)).toBe('installed');
+  });
+});
+
+const withDescriptor = (item: Release, overrides: Json) => ({
+  ...entry(item),
+  descriptor: { ...item.descriptor, ...overrides },
 });
 
 const updateDeps = (policy: typeof desktop | typeof web = desktop) => ({
@@ -563,6 +825,12 @@ describe('updates by comparison', () => {
       installedVersion: '1.2.0',
       manifestUrl: bundleUrl(ID),
     });
+  });
+
+  it('offers no update from another publisher that uses the same id', async () => {
+    await install(await release({}, shipped));
+    await publish([entry(await release({ version: '1.1.0' }))]);
+    expect(await statuses()).toEqual({ [ID]: 'not-offered' });
   });
 
   it('asks when the family changed its key', async () => {

@@ -71,6 +71,7 @@ const IGNORED_CODES: ReadonlySet<string> = new Set([
   'extensions.recipe.unsupported_version',
   'extensions.recipe.desktop_only',
   'extensions.source.paused',
+  'extensions.source.catalog_expired',
   'extensions.recipe.operation.unsupported',
   'extensions.recipe.grant.denied',
   'extensions.recipe.rpc.cancelled',

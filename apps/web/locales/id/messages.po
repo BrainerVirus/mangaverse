@@ -4239,6 +4239,11 @@ msgstr "Penyedia ini tidak mendukung pengaturan itu."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "Daftar sumber di perangkat ini sudah usang. Sambungkan ke internet dan masuk untuk memakai sumber ini lagi."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.source.desktopOnly"
 msgstr "Sumber ini hanya tersedia di aplikasi desktop MangaVerse."
 
@@ -5313,6 +5318,11 @@ msgstr "Tidak ada penyedia terpasang yang memiliki URL manifes untuk diperiksa."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "Tidak ada pembaruan. Beberapa sumber saat ini tidak mendapat pembaruan di perangkat ini."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.offline"
 msgstr "Anda sedang luring. Periksa lagi setelah tersambung."
 
@@ -6299,6 +6309,11 @@ msgstr "Ditahan"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "Dijeda"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "Dicabut"
 
@@ -6351,6 +6366,16 @@ msgstr "{reason} Penyedia dipilih untuk dipertahankan apa adanya. Penyedia masih
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "Dipertahankan sebagai belum terverifikasi"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse menjeda sumber ini, jadi untuk sementara tidak ada permintaan baru. Bab yang sudah tersimpan di perangkat ini tetap bisa dibaca."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "Sumber dijeda"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

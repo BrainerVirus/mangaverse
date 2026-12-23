@@ -16,6 +16,7 @@ import {
   verifySignedRecipeDescriptor,
   type CatalogTrustRoot,
   type PublisherKeyRecord,
+  type CatalogTrustState,
   type SignedRecipeDescriptor,
 } from './registry-signatures.js';
 
@@ -632,5 +633,35 @@ describe('descriptor/recipe artifact agreement', () => {
       ),
       'extensions.catalog.artifact_mismatch',
     );
+  });
+});
+
+describe('one key id with two records of the same key', () => {
+  const [official] = GOLDEN_ROOT.keys as [PublisherKeyRecord];
+  const dated = { ...official, validUntil: '2028-01-01T00:00:00.000Z' };
+  const verify = async (trustRoot: CatalogTrustRoot, state: Partial<CatalogTrustState>) => {
+    const result = await verifySignedRecipeDescriptor(GOLDEN_DESCRIPTOR, {
+      trustRoot,
+      trustState: { ...emptyCatalogTrustState(), ...state },
+      nowMs: NOW_OUTSIDE_GOLDEN,
+    });
+    return result.ok ? result.value.keyTrust.status : result.error.code;
+  };
+  const conflict = 'extensions.catalog.key_conflict';
+  const noRoot = { ...GOLDEN_ROOT, keys: [] };
+
+  it('uses the official one over the active one of this device', async () => {
+    expect(await verify(GOLDEN_ROOT, { customKeys: [dated] })).toBe('official');
+  });
+
+  it('refuses when this device holds it as revoked', async () => {
+    expect(await verify(GOLDEN_ROOT, { customKeys: [{ ...dated, status: 'revoked' }] })).toBe(
+      conflict,
+    );
+  });
+
+  it('refuses when both are official, or neither is', async () => {
+    expect(await verify({ ...GOLDEN_ROOT, keys: [official, dated] }, {})).toBe(conflict);
+    expect(await verify(noRoot, { customKeys: [official, dated] })).toBe(conflict);
   });
 });

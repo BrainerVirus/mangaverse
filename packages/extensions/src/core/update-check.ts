@@ -24,7 +24,7 @@ import { publisherKeyFingerprint } from './registry-signatures.js';
 import { loadCatalogTrustState } from './catalog-trust-store.js';
 import {
   findListing,
-  isSourcePaused,
+  findPause,
   loadSourceTrust,
   type SourceTrust,
   type SourceTrustDependencies,
@@ -234,7 +234,12 @@ async function compareWithListing(
   if (sources.catalog === null) {
     return notOffered('The source catalogue has expired, so it offers no updates.');
   }
-  if (isSourcePaused(sources, String(entry.id), entry.manifest.source.publisher)) {
+  const release = {
+    providerId: String(entry.id),
+    publisherId: entry.manifest.source.publisher,
+    digest: entry.checksum,
+  };
+  if (findPause(sources, release) !== null) {
     return notOffered('This source is paused, so it gets no updates for now.');
   }
   const listing = findListing(sources.catalog, entry);

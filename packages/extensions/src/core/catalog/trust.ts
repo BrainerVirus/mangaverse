@@ -12,6 +12,7 @@ import { OFFICIAL_CATALOG_TRUST_ROOT } from '../catalog-trust.js';
 import { getAppChannel } from '../host-version.js';
 import {
   catalogKeyPinId,
+  emptyCatalogTrustState,
   publisherKeyFingerprint,
   type CatalogTrustRoot,
   type CatalogTrustState,
@@ -24,7 +25,12 @@ import {
   SOURCE_CATALOG_SNAPSHOT_SETTING_KEY,
   type SourceCatalogSnapshot,
 } from './store.js';
-import type { VerifiedCatalogSource, VerifiedSourceCatalog } from './verify.js';
+import type {
+  CatalogClaim,
+  SourcePause,
+  VerifiedCatalogSource,
+  VerifiedSourceCatalog,
+} from './verify.js';
 
 /** The most keys a trust root may hold. */
 const MAX_ROOT_KEYS = 64;
@@ -194,6 +200,18 @@ export async function loadSourceTrust(
   );
 }
 
+/** Refuses an unsigned copy of a release whose source is paused. */
+export async function checkUnsignedCopy(
+  deps: SourceTrustDependencies,
+  providerId: string,
+  digest: string,
+): Promise<AppResult<void>> {
+  const trust = await loadSourceTrust(deps, emptyCatalogTrustState());
+  if (!trust.ok) return trust;
+  const pause = findPause(trust.value, { providerId, publisherId: undefined, digest });
+  return pause === null ? ok(undefined) : err(sourcePausedError(providerId));
+}
+
 interface KeyBinding {
   readonly publisherId: string;
   readonly keyId: string;
@@ -217,14 +235,46 @@ export function isOfficialKey(
   );
 }
 
-export function isSourcePaused(
-  trust: Pick<SourceTrust, 'limits'>,
+/** Every entry about this source, hidden ones included. */
+export function claimsFor(
+  trust: Pick<SourceTrust, 'limits'> | undefined,
   providerId: string,
-  publisherId: string | undefined,
-): boolean {
-  const publisher = trust.limits?.paused.get(providerId);
-  if (publisher === undefined || publisherId === undefined) return false;
-  return publisher === null || publisher === publisherId;
+): readonly CatalogClaim[] {
+  return trust?.limits?.claims.filter((claim) => claim.ids.includes(providerId)) ?? [];
+}
+
+function publishes(claim: CatalogClaim, digest: string): boolean {
+  return claim.digest === digest || claim.webDigests.includes(digest);
+}
+
+function isFrom(claim: CatalogClaim, publisherId: string): boolean {
+  return claim.publisherId === null || claim.publisherId === publisherId;
+}
+
+interface InstalledRelease {
+  readonly providerId: string;
+  /** Absent for an unsigned recipe. */
+  readonly publisherId: string | undefined;
+  readonly digest: string | undefined;
+}
+
+/**
+ * The pause that covers this release. An unsigned recipe names no publisher, so it is
+ * covered only when it is an exact copy of a release the entry lists.
+ */
+export function findPause(
+  trust: Pick<SourceTrust, 'limits'>,
+  { providerId, publisherId, digest }: InstalledRelease,
+): SourcePause | null {
+  const pauses = claimsFor(trust, providerId)
+    .filter((claim) =>
+      publisherId === undefined
+        ? digest !== undefined && publishes(claim, digest)
+        : isFrom(claim, publisherId),
+    )
+    .map((claim) => claim.pause)
+    .filter((pause) => pause !== null);
+  return pauses.find((pause) => pause.reason !== null) ?? pauses[0] ?? null;
 }
 
 /** The listing of an installed source: same id and same publisher. */
@@ -249,25 +299,17 @@ export function sourcePausedError(providerId: string) {
 }
 
 /**
- * Refuses to install a paused source, or a release of a listed source that the catalogue
- * does not publish: a stolen family key alone must not be enough.
+ * Refuses to install a paused source, or a release that an entry of its source does not
+ * list: a stolen family key alone must not be enough.
  */
 export function checkPublished(
   descriptor: SignedRecipeDescriptor,
   trust: Pick<SourceTrust, 'limits'>,
 ): AppResult<void> {
   const { providerId, publisherId, digest } = descriptor;
-  if (isSourcePaused(trust, providerId, publisherId)) return err(sourcePausedError(providerId));
-  const listing = trust.limits?.sources.find(
-    (source) => source.id === providerId && source.descriptor.publisherId === publisherId,
-  );
-  if (
-    listing === undefined ||
-    listing.descriptor.digest === digest ||
-    listing.webReleases.some((release) => release.recipeDigest === digest)
-  ) {
-    return ok(undefined);
-  }
+  if (findPause(trust, descriptor) !== null) return err(sourcePausedError(providerId));
+  const claims = claimsFor(trust, providerId).filter((claim) => isFrom(claim, publisherId));
+  if (claims.every((claim) => publishes(claim, digest))) return ok(undefined);
   return err(
     createAppError({
       code: 'extensions.source.not_published',

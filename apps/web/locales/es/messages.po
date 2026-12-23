@@ -4239,6 +4239,11 @@ msgstr "Este proveedor no admite esa opción."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "La lista de fuentes de este dispositivo está desactualizada. Conéctate a internet e inicia sesión para volver a usar esta fuente."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.source.desktopOnly"
 msgstr "Esta fuente solo está disponible en la app de escritorio de MangaVerse."
 
@@ -5313,6 +5318,11 @@ msgstr "Ningún proveedor instalado tiene una URL de manifiesto que comprobar."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "No hay actualizaciones. Algunas fuentes no reciben actualizaciones en este dispositivo por ahora."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.offline"
 msgstr "No tienes conexión. Vuelve a comprobarlo cuando te reconectes."
 
@@ -6299,6 +6309,11 @@ msgstr "En espera"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "En pausa"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "Revocada"
 
@@ -6351,6 +6366,16 @@ msgstr "{reason} Elegiste mantenerlo tal cual. Aún puedes reinstalarlo desde un
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "Mantenido como sin verificar"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse puso esta fuente en pausa, así que por ahora no hace peticiones nuevas. Los capítulos ya guardados en este dispositivo se pueden seguir leyendo."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "Fuente en pausa"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

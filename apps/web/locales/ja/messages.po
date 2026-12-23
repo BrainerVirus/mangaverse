@@ -4239,6 +4239,11 @@ msgstr "このプロバイダーはその設定をサポートしていません
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "このデバイスのソース一覧は期限切れです。このソースを再び使うには、インターネットに接続してサインインしてください。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.source.desktopOnly"
 msgstr "このソースは MangaVerse デスクトップアプリでのみ利用できます。"
 
@@ -5313,6 +5318,11 @@ msgstr "確認できるマニフェストURLを持つプロバイダーがイン
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "更新は見つかりませんでした。現在、このデバイスでは更新を受け取れないソースがあります。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.offline"
 msgstr "オフラインです。再接続したらもう一度確認してください。"
 
@@ -6299,6 +6309,11 @@ msgstr "保留中"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "一時停止中"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "失効"
 
@@ -6351,6 +6366,16 @@ msgstr "{reason} そのまま保持することを選択しました。署名済
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "未検証のまま保持"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse がこのソースを一時停止したため、現在は新しいリクエストを行いません。このデバイスに保存済みのチャプターは引き続き読めます。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "ソースは一時停止中"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

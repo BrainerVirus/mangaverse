@@ -264,7 +264,7 @@ async function loadProviderRefusals(
         result.value.get(id)?.webGateway
       )
         continue;
-      refusals.set(id, desktopOnlyError());
+      refusals.set(id, result.value.get(id)?.webRefusal ?? desktopOnlyError());
     }
   }
   return refusals;
