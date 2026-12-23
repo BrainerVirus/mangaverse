@@ -16,8 +16,19 @@ import {
 } from './gateway-access.js';
 import { callSyncRpc } from './session-access.js';
 
-/** Below the 30 s after which a window gives up on its data host. */
+/**
+ * For the token refresh and the request together. Below the 30 s after which a window
+ * gives up on its data host.
+ */
 const CATALOG_TIMEOUT_MS = 20_000;
+
+const TIMED_OUT = { kind: 'unavailable', message: 'The account service took too long.' } as const;
+
+function whenAborted(signal: AbortSignal): Promise<typeof TIMED_OUT> {
+  return new Promise((resolve) => {
+    signal.addEventListener('abort', () => resolve(TIMED_OUT), { once: true });
+  });
+}
 
 const revision = z.number().int().min(1);
 /** What `sync.get_catalog` answers. */
@@ -67,7 +78,12 @@ export async function fetchSourceCatalog(
   ) {
     return { kind: 'failed', message: 'The session token is due for a refresh.' };
   }
-  const access = await readGatewaySession(db, config, now);
+  const deadline = AbortSignal.timeout(CATALOG_TIMEOUT_MS);
+  // A refresh that is too slow goes on and saves its new session; only this answer gives up.
+  const access = await Promise.race([
+    readGatewaySession(db, config, now),
+    whenAborted(deadline),
+  ]);
   if (access.kind === 'signed-out' || access.kind === 'session-expired') {
     return { kind: 'signed-out' };
   }
@@ -79,7 +95,7 @@ export async function fetchSourceCatalog(
     access.accessToken,
     'get_catalog',
     { p_channel: request.channel, p_known_revision: request.knownRevision ?? null },
-    AbortSignal.timeout(CATALOG_TIMEOUT_MS),
+    deadline,
   );
   if (!result.ok) {
     return result.code === 'session-expired'

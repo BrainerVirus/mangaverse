@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { readAuthSession, writeAuthSession } from './account.js';
 import { fetchSourceCatalog } from './catalog.js';
@@ -150,5 +150,23 @@ describe('fetchSourceCatalog', () => {
     expect(result.kind).toBe('failed');
     expect(JSON.stringify(result)).not.toContain(TOKEN);
     expect(readAuthSession(db)).toBeDefined();
+  });
+
+  it('answers within one time limit, a slow token refresh included', async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    const never = service(() => new Promise<Response>(() => undefined));
+    const pending = fetchSourceCatalog(
+      await signedIn(NOW - 1),
+      never.config,
+      { channel: 'stable', refreshToken: true },
+      NOW,
+    );
+    await vi.waitFor(() => expect(never.requests).toHaveLength(1));
+    limit.abort();
+    expect(await pending).toMatchObject({ kind: 'failed' });
+    // The host gives up after 30 s.
+    expect(timeout.mock.calls.every(([ms]) => ms < 30_000)).toBe(true);
+    timeout.mockRestore();
   });
 });

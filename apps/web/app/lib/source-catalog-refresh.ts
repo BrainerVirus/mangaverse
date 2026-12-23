@@ -37,8 +37,12 @@ export async function refreshSourceCatalogInBackground(
   queryClient: QueryClient,
   { force = false }: { readonly force?: boolean } = {},
 ): Promise<void> {
-  if (!force && Date.now() < (failures.get(db)?.retryAt ?? 0)) return;
+  if (!force && isBackingOff(db)) return;
   await refresh(db, queryClient, { force, refreshToken: false });
+}
+
+function isBackingOff(db: object): boolean {
+  return Date.now() < (failures.get(db)?.retryAt ?? 0);
 }
 
 async function refresh(
@@ -49,7 +53,9 @@ async function refresh(
   const config = readSyncConfig();
   if (config === null) return { kind: 'signed-out' };
   const channel = currentAppChannel();
-  const run = async () => {
+  const run = async (): Promise<SourceCatalogRefreshOutcome> => {
+    // Again inside the lock: the pass this one waited for may just have failed.
+    if (!force && isBackingOff(db)) return { kind: 'fresh' };
     const outcome = await refreshSourceCatalog(db, {
       channel,
       force,
@@ -58,6 +64,7 @@ async function refresh(
     });
     // Inside the lock, so the next window reads what this one saved.
     if (savedSomething(outcome)) await flushLocalDb();
+    noteOutcome(db, outcome);
     return outcome;
   };
   // One window at a time: the next one then finds a recent catalogue and asks nothing.
@@ -66,7 +73,6 @@ async function refresh(
     (await webLocks()
       ?.request(LOCK_NAME, { mode: 'exclusive' }, run)
       .catch(() => undefined)) ?? (await run());
-  noteOutcome(db, outcome);
   if (outcome.kind === 'updated') await applyNewCatalog(db, queryClient);
   if (savedSomething(outcome)) {
     void queryClient.invalidateQueries({ queryKey: sourceCatalogQueryKey });
