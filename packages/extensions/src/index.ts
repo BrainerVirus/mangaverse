@@ -6,6 +6,7 @@ export {
   type ExtensionsPageLabels,
   type ExtensionsPageProps,
 } from './components/ExtensionsPage.js';
+export { UpdateReviewList } from './components/UpdateReviewList.js';
 export {
   ContentFlagsGrid,
   DEFAULT_CONTENT_FLAGS_GRID_LABELS,

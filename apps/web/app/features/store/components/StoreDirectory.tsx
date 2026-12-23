@@ -1,0 +1,184 @@
+import {
+  Chip,
+  ChipGroup,
+  EmptyNote,
+  Input,
+  SectionHeader,
+  SectionHeaderSkeleton,
+  useStateReducer,
+} from '@app/design-system';
+import type { ContentSelection } from '@app/shared';
+import { useLingui } from '@lingui/react/macro';
+import { useId, type ReactNode } from 'react';
+
+import { formatters } from '@/i18n/formatters.js';
+import { languageDisplayName } from '@/lib/language-options.js';
+
+import type { StoreActions } from '../model/store-actions.js';
+import { filterSources, selectFilterOptions, type StoreFilter } from '../model/store-page.js';
+import type { StoreSource } from '../model/store-source.js';
+import { selectStreets, type StoreStreet } from '../model/streets.js';
+import { SourceRow, SourceRowPlaceholder } from './SourceRow.js';
+import { KIND_LABELS } from './store-labels.js';
+
+const GRID = 'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
+const PLACEHOLDERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+/** Fewer sources than this are found by looking. */
+const MIN_TO_FILTER = 4;
+
+export interface StoreDirectoryProps {
+  readonly sources: readonly StoreSource[];
+  readonly contentLanguages: ContentSelection;
+  readonly actions: StoreActions;
+  readonly offline: boolean;
+  readonly isBusy: (sourceId: string) => boolean;
+}
+
+/** Every source by street, with search and filters: the store without the drawing. */
+export function StoreDirectory({
+  sources,
+  contentLanguages,
+  actions,
+  offline,
+  isBusy,
+}: StoreDirectoryProps) {
+  const { t, i18n } = useLingui();
+  const { locale } = i18n;
+  const [filter, change] = useStateReducer(
+    (current: StoreFilter, next: Partial<StoreFilter>): StoreFilter => ({ ...current, ...next }),
+    { text: '', language: null, kind: null },
+  );
+  const options = selectFilterOptions(sources);
+  const languages = options.languages
+    .map((tag) => ({ tag, name: languageDisplayName(tag, locale) }))
+    .sort((a, b) => formatters(locale).collator.compare(a.name, b.name));
+  const found = filterSources(sources, filter);
+  const streets = selectStreets(found, { contentLanguages, locale });
+  const row = (source: StoreSource) => (
+    <SourceRow
+      key={source.id}
+      source={source}
+      actions={actions}
+      offline={offline}
+      busy={isBusy(source.id)}
+    />
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      {sources.length < MIN_TO_FILTER ? null : (
+        <div className="flex flex-col gap-3">
+          <Input
+            type="search"
+            value={filter.text}
+            onChange={(event) => change({ text: event.target.value })}
+            placeholder={t({ id: 'store.search.placeholder', message: 'Find a source' })}
+            aria-label={t({ id: 'store.search.label', message: 'Find a source' })}
+          />
+          {languages.length < 2 ? null : (
+            <ChipGroup
+              selection="single"
+              layout="scroll"
+              label={t({ id: 'store.search.language', message: 'Language' })}
+              all={{ label: t({ id: 'store.search.allLanguages', message: 'All languages' }) }}
+              value={filter.language}
+              onValueChange={(language) => change({ language })}
+            >
+              {languages.map(({ tag, name }) => (
+                <Chip key={tag} value={tag}>
+                  {name}
+                </Chip>
+              ))}
+            </ChipGroup>
+          )}
+          {options.kinds.length < 2 ? null : (
+            <ChipGroup
+              selection="single"
+              layout="scroll"
+              label={t({ id: 'store.search.kind', message: 'Type' })}
+              all={{ label: t({ id: 'store.search.allKinds', message: 'All types' }) }}
+              value={filter.kind}
+              onValueChange={(next) =>
+                change({ kind: options.kinds.find((kind) => kind === next) ?? null })
+              }
+            >
+              {options.kinds.map((kind) => (
+                <Chip key={kind} value={kind}>
+                  {i18n._(KIND_LABELS[kind])}
+                </Chip>
+              ))}
+            </ChipGroup>
+          )}
+        </div>
+      )}
+      {streets.length === 0 ? (
+        <EmptyNote aria-live="polite">
+          {t({
+            id: 'store.search.empty',
+            message: 'No source matches. Try another name, language or type.',
+          })}
+        </EmptyNote>
+      ) : (
+        streets.map((street) => (
+          <Street key={street.language ?? 'more'} street={street} renderSource={row} />
+        ))
+      )}
+    </div>
+  );
+}
+
+function Street({
+  street,
+  renderSource,
+}: {
+  readonly street: StoreStreet;
+  readonly renderSource: (source: StoreSource) => ReactNode;
+}) {
+  const { t, i18n } = useLingui();
+  const headingId = useId();
+  const count = street.blocks.reduce((total, block) => total + block.sources.length, 0);
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+      <SectionHeader
+        id={headingId}
+        title={
+          street.language === null
+            ? t({ id: 'store.street.more', message: 'More languages' })
+            : languageDisplayName(street.language, i18n.locale)
+        }
+        count={count}
+      />
+      {street.blocks.map(({ kind, sources }) => (
+        <div key={kind ?? 'all'} className="@container flex flex-col gap-3">
+          {kind === null ? null : (
+            <h3 className="type-label text-muted-foreground">
+              {kind === 'other'
+                ? t({ id: 'store.kind.other', message: 'Other' })
+                : i18n._(KIND_LABELS[kind])}
+            </h3>
+          )}
+          <ul className={GRID}>{sources.map(renderSource)}</ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Same rows, same grid, while the device or the first request answers. */
+export function StoreDirectoryPlaceholder() {
+  const { t } = useLingui();
+  return (
+    <div className="flex flex-col gap-3" data-testid="store-loading">
+      <output className="sr-only">
+        {t({ id: 'store.loading', message: 'Loading the store' })}
+      </output>
+      <SectionHeaderSkeleton />
+      <div className="@container">
+        <ul className={GRID}>
+          {PLACEHOLDERS.map((key) => (
+            <SourceRowPlaceholder key={key} />
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}

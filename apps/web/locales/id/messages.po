@@ -13868,24 +13868,333 @@ msgid "storage.yes"
 msgstr "ya"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
+msgid "store.action.check"
+msgstr "Periksa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.explore"
+msgstr "Jelajahi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.install"
+msgstr "Pasang"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.manage"
+msgstr "Pengaturan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/StorePage.tsx
+msgid "store.action.refresh"
+msgstr "Muat ulang"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.review"
+msgstr "Tinjau"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.update"
+msgstr "Perbarui"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.action.updateApp"
+msgstr "Perbarui aplikasi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.alternatives"
+msgstr "Lainnya dalam bahasa yang sama"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missing"
+msgstr "Tautannya mungkin sudah lama, atau sumber ini tidak ditawarkan lagi."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missingTitle"
+msgstr "Sumber ini tidak ada di toko"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.new"
+msgstr "Baru"
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.releaseNotes"
+msgstr "Yang baru di {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.body"
+msgstr "Sumber baru akan muncul di sini."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.title"
+msgstr "Belum ada sumber lain"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.address"
+msgstr "Alamat sumber"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.checksum"
+msgstr "Checksum SHA-256"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.content"
+msgstr "Konten"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.languages"
+msgstr "Bahasa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.none"
+msgstr "Tidak ada"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.permissions"
+msgstr "Izin"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.publisher"
+msgstr "Penerbit"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.sites"
+msgstr "Situs yang dihubungi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.title"
+msgstr "Tentang sumber"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.unsigned"
+msgstr "Tidak ada · tanpa tanda tangan"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.version"
+msgstr "Versi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.body"
+msgstr "Yang sudah kamu pasang tetap berfungsi. Coba lagi sebentar lagi."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.title"
+msgstr "Toko tidak terbuka"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "Komik"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manga"
 msgstr "Manga"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manhwa"
 msgstr "Manhwa"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.kind.other"
+msgstr "Lainnya"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.webtoon"
 msgstr "Webtoon"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.loading"
+msgstr "Memuat toko"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.desktopOnly"
+msgstr "Sumber ini hanya berfungsi di aplikasi desktop."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.disabled"
+msgstr "Kamu menonaktifkan sumber ini. Aktifkan lagi di pengaturannya."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.held"
+msgstr "Aplikasi tidak memakai sumber ini sampai kamu mengizinkannya di pengaturannya."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.kept"
+msgstr "Bab yang diunduh dan progresmu masih ada di sini."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsAppUpdate"
+msgstr "Sumber ini memerlukan MangaVerse {version} atau yang lebih baru."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsRefresh"
+msgstr "Daftar tersimpan terlalu lama untuk memakai sumber ini di sini. Muat ulang untuk melanjutkan."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.paused"
+msgstr "MangaVerse menjeda sumber ini. Bab yang diunduh tetap bisa dibuka."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.review"
+msgstr "Versi baru meminta sesuatu yang lebih, jadi kamu meninjaunya dulu."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.revoked"
+msgstr "Versi ini ditarik demi keamanan, jadi aplikasi tidak memakainya."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.body"
+msgstr "Toko akan terbuka di sini saat kamu terhubung lagi."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.title"
+msgstr "Kamu sedang offline"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.applying"
+msgstr "Menyimpan…"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.cancel"
+msgstr "Batal"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.failed"
+msgstr "Sumber belum bisa diperiksa sekarang. Tidak ada yang diubah."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.gone"
+msgstr "Sumber ini sedang tidak ditawarkan."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installBody"
+msgstr "Sumber adalah daftar petunjuk, bukan program. Sumber hanya bisa terhubung ke situs di bawah."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installTitle"
+msgstr "Pasang {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.notNow"
+msgstr "Nanti saja"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.preparing"
+msgstr "Memeriksa sumber…"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.ready"
+msgstr "Sudah diperiksa. Tidak ada yang berubah sampai kamu mengonfirmasi."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.review.retry"
+msgstr "Coba lagi"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateBody"
+msgstr "Lihat apa yang berubah sebelum memperbarui."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateTitle"
+msgstr "Perbarui {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allKinds"
+msgstr "Semua jenis"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allLanguages"
+msgstr "Semua bahasa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.empty"
+msgstr "Tidak ada sumber yang cocok. Coba nama, bahasa, atau jenis lain."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.kind"
+msgstr "Jenis"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.label"
+msgstr "Cari sumber"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.language"
+msgstr "Bahasa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.placeholder"
+msgstr "Cari sumber"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -13949,6 +14258,11 @@ msgstr "Perlu aplikasi lebih baru"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.needsRefresh"
+msgstr "Perlu dimuat ulang"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.sign.notResponding"
 msgstr "Tidak merespons"
 
@@ -13977,6 +14291,101 @@ msgstr "Pembaruan {version} siap"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.updateToReview"
 msgstr "Pembaruan {version} perlu ditinjau"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.action"
+msgstr "Masuk"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.body"
+msgstr "Lebih banyak sumber tersedia dengan akunmu."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.title"
+msgstr "Masuk dengan akunmu"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.street.more"
+msgstr "Bahasa lainnya"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.offline"
+msgstr "{amount} · offline, daftar dari {date}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.sources"
+msgstr "{count, plural, one {# sumber} other {# sumber}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.updated"
+msgstr "{amount} · daftar dari {date}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.title"
+msgstr "Toko"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.answers"
+msgstr "{name} merespons lagi"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.installed"
+msgstr "{name} sudah dipasang"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshed"
+msgstr "Daftar sudah terbaru"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshFailed"
+msgstr "Daftar tidak bisa dimuat ulang. Kamu bisa tetap memakai yang ini."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.stillDown"
+msgstr "{name} masih belum merespons"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updated"
+msgstr "{name} sudah versi terbaru"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateFailed"
+msgstr "Pembaruan tidak selesai. Versi yang kamu punya tetap berfungsi."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.body"
+msgstr "Perbarui aplikasi untuk melihat sumber terbaru. Milikmu tetap berfungsi."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.title"
+msgstr "Toko memerlukan MangaVerse yang lebih baru"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.body"
+msgstr "Data tersimpan di perangkat ini tidak terbuka. Muat ulang aplikasi untuk mencoba lagi."
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.title"
+msgstr "Toko tidak dapat dibaca"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

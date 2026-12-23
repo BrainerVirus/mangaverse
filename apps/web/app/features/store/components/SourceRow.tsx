@@ -1,0 +1,107 @@
+import { Button, ListRow, Skeleton } from '@app/design-system';
+import { useLingui } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
+
+import { selectMainAction, type StoreActions } from '../model/store-actions.js';
+import type { StoreSource } from '../model/store-source.js';
+import { useShopCopy } from './shop/use-shop-copy.js';
+import { SourceMark } from './SourceMark.js';
+import { ACTION_LABELS } from './store-labels.js';
+
+/** The three lines never wrap, so a state, a language or a late answer moves no other row. */
+const ROW = 'relative flex min-h-22 items-center gap-3';
+
+/** The button for what the source can do now, or nothing. */
+export function SourceActionButton({
+  source,
+  actions,
+  offline,
+  busy,
+  size = 'default',
+}: {
+  readonly source: StoreSource;
+  readonly actions: StoreActions;
+  readonly offline: boolean;
+  readonly busy: boolean;
+  readonly size?: 'default' | 'sm';
+}) {
+  const { i18n } = useLingui();
+  const main = selectMainAction(source, offline);
+  if (main === null) return null;
+  const label = i18n._(ACTION_LABELS[main.name]);
+  const isQuiet = main.name === 'explore' || main.name === 'manage';
+  return (
+    <Button
+      type="button"
+      size={size}
+      variant={isQuiet ? 'outline' : 'default'}
+      className="relative z-10 shrink-0"
+      aria-label={`${label} ${source.name}`}
+      aria-busy={busy}
+      disabled={!main.enabled || busy}
+      onClick={() => actions[main.name](source.id)}
+    >
+      {label}
+    </Button>
+  );
+}
+
+/** One source in the directory: the row opens its details, the button does its main action. */
+export function SourceRow({
+  source,
+  actions,
+  offline,
+  busy,
+}: {
+  readonly source: StoreSource;
+  readonly actions: StoreActions;
+  readonly offline: boolean;
+  readonly busy: boolean;
+}) {
+  const copy = useShopCopy(source);
+  const status = [copy.sign ?? copy.install, copy.plaque].filter((part) => part !== null);
+  return (
+    <ListRow as="li" tone="card" padding="md" className={ROW} data-source={source.id}>
+      <SourceMark source={source} />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <Link
+          to="/extensions"
+          search={{ source: source.id }}
+          state={(previous) => ({ ...previous, navigationOpener: 'extensions' })}
+          resetScroll={false}
+          aria-label={copy.label}
+          className="type-label truncate after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        >
+          {source.name}
+        </Link>
+        <p aria-hidden="true" className="type-meta truncate text-muted-foreground">
+          {[copy.kind, copy.languages].filter((part) => part !== null).join(' · ') || '—'}
+        </p>
+        <p aria-hidden="true" className="type-meta truncate text-muted-foreground">
+          {status.join(' · ')}
+        </p>
+      </div>
+      <SourceActionButton
+        source={source}
+        actions={actions}
+        offline={offline}
+        busy={busy}
+        size="sm"
+      />
+    </ListRow>
+  );
+}
+
+/** Holds a row's exact box while the list loads. */
+export function SourceRowPlaceholder() {
+  return (
+    <ListRow as="li" tone="card" padding="md" className={ROW} aria-hidden="true">
+      <Skeleton className="size-12 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-3 w-1/2" />
+        <Skeleton className="h-3 w-1/3" />
+      </div>
+    </ListRow>
+  );
+}

@@ -33,6 +33,8 @@ import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
 import { searchQueryKeys } from '@/features/search';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
+import { currentAppChannel } from '../lib/app-channel.js';
+import { StorePage } from '../features/store/index.js';
 import { useLocalDb, useLocalDbStatus } from '../providers/local-db-provider.js';
 import { actionFailureMessage } from '../lib/app-feedback.js';
 import { coreErrorMessage } from '../lib/core-error-copy.js';
@@ -713,9 +715,20 @@ function useProviderEnabledToggle(
 function ExtensionsRoute() {
   return (
     <LocaleScope>
-      <LocalizedExtensionsRoute />
+      {currentAppChannel() === 'nightly' ? <StoreRoute /> : <LocalizedExtensionsRoute />}
     </LocaleScope>
   );
+}
+
+/**
+ * The store, on nightly only for now. The settings of an installed source keep their page, and
+ * a link that opens one of today's install dialogs still gets it until the store replaces them.
+ */
+function StoreRoute() {
+  const { hasProviderDetail } = useProviderDetailRoute();
+  const { install, recipe, key, reinstall, source } = Route.useSearch();
+  if (install || recipe || key || reinstall !== undefined) return <LocalizedExtensionsRoute />;
+  return hasProviderDetail ? <Outlet /> : <StorePage sourceId={source} />;
 }
 
 function LocalizedExtensionsRoute() {
