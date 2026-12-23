@@ -387,7 +387,10 @@ async function readMain(files, nowMs) {
   const { name, policy } = newest;
   const summary = await createPolicyRegistry(policy, { nowMs }).summary();
   const accepted = new Set(summary.entries.map(idOf));
-  return { name, policy: { ...policy, entries: policy.entries.filter((e) => accepted.has(idOf(e))) } };
+  return {
+    name,
+    policy: { ...policy, entries: policy.entries.filter((e) => accepted.has(idOf(e))) },
+  };
 }
 
 /**
@@ -398,7 +401,10 @@ async function readMain(files, nowMs) {
 function comparisonsFor(signed, main) {
   const list = [
     signed
-      ? { title: `Compared with the last signed bundle (revision ${signed.revision}):`, policy: signed }
+      ? {
+          title: `Compared with the last signed bundle (revision ${signed.revision}):`,
+          policy: signed,
+        }
       : {
           title: "Nothing signed on this computer yet, so this is everything the bundle will hold:",
           policy: { entries: [] },

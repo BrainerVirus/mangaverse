@@ -407,7 +407,10 @@ test("an entry is shown with its redirects, switches and validity", async (t) =>
   const w = workspace(t);
   const redirect = ["kumo.example https://img.kumo-cdn.example/covers/{file}"];
   await w.draft({ flags: { ...FLAGS, redirect } });
-  assert.match(w.fresh(), /redirects: +kumo\.example -> https:\/\/img\.kumo-cdn\.example\/covers\/\{file\}/);
+  assert.match(
+    w.fresh(),
+    /redirects: +kumo\.example -> https:\/\/img\.kumo-cdn\.example\/covers\/\{file\}/,
+  );
   w.edit((policy) => {
     const validFrom = "2026-01-01T00:00:00Z";
     Object.assign(policy.entries[0], { enabled: false, validFrom, disabledOperations: ["search"] });
