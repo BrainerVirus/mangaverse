@@ -985,10 +985,12 @@
   }
 
   /* On a phone (below the tablet class, DESIGN.md §6) the bottom bar and this offset reserve the
-     home indicator together. */
+     home indicator together. The same room below a scroll target keeps a focused control, or the
+     row a screen reader moves to, from stopping behind the bar. */
   @media (width < 37.5rem) {
     [data-app-nav-offset] {
       padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+      scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
     }
   }
 

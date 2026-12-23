@@ -502,3 +502,44 @@ test('Given 600px and wider, Then the cover is an object beside the title, not a
     await shot(page, `wide-${viewport.width}`);
   }
 });
+
+test('Given the first chapter behind the bottom bar at rest, When it is focused, scrolled to or tapped, Then nothing covers it and it opens', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(PHONE);
+  await serveCover(page, artCover());
+  await openTitle(page);
+
+  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  const fold = PHONE.height - NAV_HEIGHT;
+  const rest = await box(chapter);
+  // The case under test: the row starts above the bar and ends behind it.
+  expect(rest.y).toBeLessThan(fold);
+  expect(rest.y + rest.height).toBeGreaterThan(fold);
+
+  // The parts of the row a tap would miss, by what is on top at each point.
+  const covered = () =>
+    chapter.evaluate((row) => {
+      const { left, top, width, height } = row.getBoundingClientRect();
+      return [0.05, 0.5, 0.95].filter((part) => {
+        const hit = document.elementFromPoint(left + width / 2, top + height * part);
+        return hit === null || !row.contains(hit);
+      });
+    });
+
+  await page.keyboard.press('Tab');
+  await chapter.focus();
+  await expect.poll(covered).toEqual([]);
+
+  // The end of the page clears the bottom bar and the floating reading action.
+  await scrollMain(page, 100_000);
+  await expect.poll(covered).toEqual([]);
+
+  await scrollMain(page, 0);
+  await expect.poll(async () => (await box(chapter)).y).toBe(rest.y);
+  await chapter.click();
+  await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+});
