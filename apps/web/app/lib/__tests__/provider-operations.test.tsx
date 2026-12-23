@@ -21,6 +21,8 @@ const mocks = vi.hoisted(() => ({
   syncAllowlist: vi.fn<(...args: never[]) => Promise<void>>(),
   getBinding: vi.fn<(providerId: string) => unknown>(),
   getRefusal: vi.fn<(...args: unknown[]) => Promise<unknown>>(async () => null),
+  recordSourceSuccess: vi.fn<(...args: never[]) => Promise<void>>(),
+  recordSourceFailure: vi.fn<(...args: never[]) => Promise<void>>(),
   userFetch: vi.fn<typeof fetch>(),
 }));
 
@@ -35,6 +37,8 @@ vi.mock('@app/extensions', async (importOriginal) => {
     runProviderHealthCheck: mocks.runHealthCheck,
     checkProviderUpdate: mocks.checkUpdate,
     applyProviderUpdate: mocks.applyUpdate,
+    recordSourceSuccess: mocks.recordSourceSuccess,
+    recordSourceFailure: mocks.recordSourceFailure,
     extensionsQueryKeys: {
       updates: () => ['extension-updates'],
       all: ['extensions'],
@@ -96,6 +100,8 @@ beforeEach(() => {
   mocks.createUserInitiatedFetch.mockReset().mockReturnValue(mocks.userFetch);
   mocks.syncAllowlist.mockReset().mockResolvedValue(undefined);
   mocks.getBinding.mockReset().mockReturnValue(null);
+  mocks.recordSourceSuccess.mockReset().mockResolvedValue(undefined);
+  mocks.recordSourceFailure.mockReset().mockResolvedValue(undefined);
 });
 
 describe('useProviderActivity', () => {
@@ -316,8 +322,29 @@ describe('useProviderHealth', () => {
           available: [],
         },
         signal,
+        onAnswerAge: expect.any(Function),
       },
       { query: 'MangaDex', limit: 1 },
+    );
+    // "Check" feeds the saved source status like any other call.
+    expect(mocks.recordSourceSuccess).toHaveBeenCalledWith(db, 'mangadex');
+
+    // The gateway's old copy says nothing about the source.
+    mocks.recordSourceSuccess.mockClear();
+    search.mockImplementationOnce(async (ctx: { onAnswerAge: (ageMs: number) => void }) => {
+      ctx.onAnswerAge(60_000);
+      return { items: [] };
+    });
+    await call[1].networkProbe(signal);
+    await Promise.resolve();
+    expect(mocks.recordSourceSuccess).not.toHaveBeenCalled();
+
+    const failure = new Error('HTTP 500.');
+    search.mockRejectedValueOnce(failure);
+    await expect(call[1].networkProbe(signal)).rejects.toBe(failure);
+    expect(mocks.recordSourceFailure).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ providerId: 'mangadex', operation: 'health', error: failure }),
     );
   });
 
