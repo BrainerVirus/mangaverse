@@ -98,7 +98,15 @@ function Host({ initial }: { initial: ReaderPageData }) {
       onToggleChrome={() => {}}
       onPageMeasured={(measurement) => {
         measured.push(measurement);
-        setData((current) => resolveAutoStripSwitch(current, measurement) ?? current);
+        setData(
+          (current) =>
+            resolveAutoStripSwitch(current, measurement) ??
+            // An ordinary page keeps the mode, but its size still joins the chapter data.
+            applyPageShapeDecision(current, {
+              decision: 'paged',
+              measurements: new Map([[measurement.pageIndex, measurement]]),
+            }),
+        );
       }}
     />
   );
@@ -132,6 +140,45 @@ async function decode(pageIndex: number, size: { width: number; height: number }
   await act(async () => {
     image.onLoad!(size);
   });
+}
+
+function zoomLayer(container: HTMLElement): HTMLElement {
+  const layer = container.querySelector<HTMLElement>('[data-testid="reader-zoom-layer"]');
+  if (layer === null) throw new Error('the reader is not paged');
+  return layer;
+}
+
+function pointer(
+  target: HTMLElement,
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  pointerId: number,
+  clientX: number,
+) {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, { pointerId, clientX, clientY: 300 });
+  act(() => {
+    target.dispatchEvent(event);
+  });
+}
+
+function doubleTap(target: HTMLElement) {
+  for (let count = 0; count < 2; count += 1) {
+    pointer(target, 'pointerdown', 1, 400);
+    pointer(target, 'pointerup', 1, 400);
+  }
+}
+
+async function nextFrame() {
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  });
+}
+
+/** jsdom has no layout: the surface reports the reader's default 800x600 viewport. */
+function measureSurface(container: HTMLElement) {
+  const surface = container.querySelector<HTMLElement>('[data-testid="reader-surface"]');
+  if (surface === null) throw new Error('reader surface did not render');
+  surface.getBoundingClientRect = () => new DOMRect(0, 0, 800, 600);
 }
 
 function strip(container: HTMLElement): HTMLElement | null {
@@ -183,6 +230,37 @@ describe('ReaderScreen first-decode page shape (R6)', () => {
     await decode(2, { width: 800, height: 6000 });
 
     expect(measured).toEqual([{ pageIndex: 2, width: 800, height: 6000 }]);
+  });
+});
+
+describe('ReaderScreen zoom while pages decode (#819)', () => {
+  it('Given a page still loading, When it is zoomed and then decodes, Then the zoom stays', async () => {
+    const container = mount(buildData());
+    measureSurface(container);
+    doubleTap(zoomLayer(container));
+    const zoomed = zoomLayer(container).style.transform;
+    expect(zoomed).toContain('scale(1.5)');
+
+    await decode(2, { width: 800, height: 1200 });
+
+    expect(zoomLayer(container).style.transform).toBe(zoomed);
+  });
+
+  it('Given a pinch in progress, When the page decodes, Then the pinch is not undone', async () => {
+    const container = mount(buildData());
+    measureSurface(container);
+    const layer = zoomLayer(container);
+    pointer(layer, 'pointerdown', 1, 300);
+    pointer(layer, 'pointerdown', 2, 500);
+    pointer(layer, 'pointermove', 2, 700);
+    await nextFrame();
+    expect(layer.style.transform).toContain('scale(2)');
+
+    await decode(2, { width: 800, height: 1200 });
+    expect(zoomLayer(container).style.transform).toContain('scale(2)');
+
+    pointer(layer, 'pointerup', 2, 700);
+    expect(zoomLayer(container).style.transform).toContain('scale(2)');
   });
 });
 
