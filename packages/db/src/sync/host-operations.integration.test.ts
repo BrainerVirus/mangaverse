@@ -22,6 +22,7 @@ import {
   completeSyncSignIn,
   createMangaIdentityWithInitialMapping,
   deleteSyncData,
+  fetchSourceCatalog,
   getSyncOverview,
   listLibraryEntries,
   listSyncSessions,
@@ -71,6 +72,8 @@ interface FakeSupabase {
   refreshStatus?: number;
   /** Failure mode of the per-session RPCs. */
   registerError?: 'revoked' | 'unavailable' | undefined;
+  /** Answers `get_catalog`; may stay pending to stand for a slow network. */
+  catalog?: () => Promise<unknown>;
   listError?: 'revoked' | 'unavailable';
   revokeError?: 'revoked' | 'unavailable';
   generation: number;
@@ -178,6 +181,9 @@ function fakeSupabase(): FakeSupabase {
         device_id: String(args.p_device_id ?? ''),
         server_time: new Date(1_000_000).toISOString(),
       });
+    }
+    if (url.pathname === '/rest/v1/rpc/get_catalog') {
+      return json(200, await stub.catalog?.());
     }
     if (url.pathname === '/rest/v1/rpc/list_sessions') {
       if (stub.listError === 'revoked') return json(403, { message: 'session revoked' });
@@ -1040,6 +1046,46 @@ describe('sync operations in the data host', () => {
     expect(
       nativeRows(a, `SELECT collection FROM sync_acked WHERE account_id = '${ACCOUNT_A}'`),
     ).toEqual([]);
+  }, 60_000);
+
+  it('fetches the source catalogue with the host token while local calls keep running', async () => {
+    const supabase = fakeSupabase();
+    supabase.sessionToken = SESSION_ACCESS_TOKEN;
+    let answerCatalog: (body: unknown) => void = () => undefined;
+    const catalogAnswer = new Promise<unknown>((resolve) => {
+      answerCatalog = resolve;
+    });
+    supabase.catalog = () => catalogAnswer;
+    const a = await opened(supabase, { authStore: hostAuthStore().store });
+    await beginSyncSignIn(a.client.handle, null, { email: 'a@test', code: '123456' });
+    // Sent before the sign-in ends: the catalogue still waits for it.
+    const signedIn = completeSyncSignIn(a.client.handle, null, 'keep');
+    // A renderer's own config never reaches the network: the host's service is used.
+    const answer = fetchSourceCatalog(
+      a.client.handle,
+      { url: 'http://elsewhere.test', anonKey: 'x' },
+      { channel: 'nightly', knownRevision: 3 },
+    );
+    expect(await signedIn).toMatchObject({ kind: 'signed-in' });
+
+    // The catalogue is still on its way, and local reads are not held up.
+    expect(await listLibraryEntries(a.client.handle)).toEqual([]);
+
+    let idle = false;
+    const settled = a.host.idle().then(() => (idle = true));
+    await expect.poll(() => supabase.requests).toContain('POST /rest/v1/rpc/get_catalog');
+    expect(idle).toBe(false);
+    answerCatalog({ status: 'current', revision: 4, envelope: '{}' });
+    const reply = await answer;
+    expect(reply).toEqual({ kind: 'current', revision: 4, envelope: '{}' });
+    expect(JSON.stringify(reply)).not.toContain(SESSION_ACCESS_TOKEN);
+    await settled;
+
+    await expect(
+      a.client.handle.call('fetchSourceCatalog', [null, { channel: 'beta' }]),
+    ).rejects.toMatchObject({
+      code: 'data-host.invalid_input',
+    });
   }, 60_000);
 
   it('retires replaced and scoped pending sign-in previews through the host auth store', async () => {

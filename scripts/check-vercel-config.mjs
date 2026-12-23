@@ -219,7 +219,15 @@ function webDeployJobDefects(defects, label, block, { projectVar, urlVar, channe
     if (!block.includes(needle)) defects.push(`${label} must include ${needle}`);
   }
   // The step env wins over the pulled Vercel project env, so the channel cannot drift there.
-  if (!new RegExp(`^\\s*MANGAVERSE_CHANNEL: ${channel}$`, "m").test(block))
+  // It must sit on the build step itself, and nothing else in the job may name another one.
+  const buildStep = block
+    .split(/^\s*- (?=name:|id:|uses:|run:)/m)
+    .find((step) => step.includes("vercel@63.1.2 build --prod"));
+  const named = [...block.matchAll(/MANGAVERSE_CHANNEL\s*[:=]\s*(\S+)/g)].map((match) => match[1]);
+  if (
+    !new RegExp(`^\\s*MANGAVERSE_CHANNEL: ${channel}$`, "m").test(buildStep ?? "") ||
+    named.some((value) => value !== channel)
+  )
     defects.push(`${label} must build with MANGAVERSE_CHANNEL: ${channel}`);
   if (!/^\s*permissions:/m.test(block) || !block.includes("contents: read"))
     defects.push(`${label} must declare permissions contents: read`);
@@ -330,10 +338,12 @@ export function pipelineDefects({
       !nightlyJob.includes("branch=main")
     )
       defects.push("nightly.yml web-nightly must require a green CI push run on main");
-    const setVersion = nightlyJob.indexOf(
-      "NIGHTLY_VERSION: ${{ needs.prepare.outputs.version }}",
-    );
-    if (setVersion === -1 || setVersion > nightlyJob.indexOf("vercel@63.1.2 build --prod"))
+    const setVersion = nightlyJob.indexOf("NIGHTLY_VERSION: ${{ needs.prepare.outputs.version }}");
+    const buildAt = nightlyJob.indexOf("vercel@63.1.2 build --prod");
+    const assignsVersion = nightlyJob
+      .slice(Math.max(setVersion, 0), buildAt)
+      .includes("j.version=process.env.NIGHTLY_VERSION");
+    if (setVersion === -1 || setVersion > buildAt || !assignsVersion)
       defects.push("nightly.yml web-nightly must set the nightly version before the build");
     webDeployJobDefects(defects, "nightly.yml web-nightly", nightlyJob, {
       projectVar: "VERCEL_PROJECT_ID_WEB_NIGHTLY",

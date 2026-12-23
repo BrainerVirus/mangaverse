@@ -86,7 +86,8 @@ export default defineConfig({
     : { environments: { client: { build: { target: 'baseline-widely-available' } } } }),
   define: {
     __MANGAVERSE_APP_VERSION__: JSON.stringify(appVersion),
-    __MANGAVERSE_CHANNEL__: JSON.stringify(channel),
+    // The prefix lets check-deploy-config.mjs find it in the built output.
+    __MANGAVERSE_CHANNEL__: JSON.stringify(`mangaverse-channel:${channel}`),
   },
   // Sync config is build-time and public by design: the anon key is public in Supabase,
   // and the RLS in `supabase/migrations` is the boundary. Prefixes are exact names, not

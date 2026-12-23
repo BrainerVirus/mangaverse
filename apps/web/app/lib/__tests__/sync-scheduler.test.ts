@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   hasDesktopBridge: vi.fn<() => boolean>(),
   readGatewayConfig: vi.fn<() => unknown>(),
   connectGatewayAccess: vi.fn<(access: (() => unknown) | undefined) => void>(),
+  refreshCatalog: vi.fn<(...args: never[]) => Promise<void>>(),
   subscribe: vi.fn<(listener: SessionListener) => () => void>(),
   sessionListener: undefined as SessionListener | undefined,
   unsubscribeSession: vi.fn<() => void>(),
@@ -42,6 +43,10 @@ vi.mock('../sync-session-signal.js', () => ({
   subscribeSyncSessionChanged: mocks.subscribe,
 }));
 
+vi.mock('../source-catalog-refresh.js', () => ({
+  refreshSourceCatalogInBackground: mocks.refreshCatalog,
+}));
+
 import { readGatewayAccessFor, startSyncScheduler } from '../sync-scheduler.js';
 import { SYNC_INTERVAL_MS } from '../sync-scheduler-core.js';
 
@@ -59,6 +64,7 @@ beforeEach(() => {
   mocks.readSyncConfig.mockReset().mockReturnValue(CONFIG);
   mocks.readGatewayAccess.mockReset().mockReturnValue(ACCESS);
   mocks.runSyncNow.mockReset().mockResolvedValue({ kind: 'synced' });
+  mocks.refreshCatalog.mockReset().mockResolvedValue(undefined);
   mocks.hasDesktopBridge.mockReset().mockReturnValue(false);
   mocks.readGatewayConfig.mockReset().mockReturnValue(null);
   mocks.connectGatewayAccess.mockReset();
@@ -215,6 +221,41 @@ describe('startSyncScheduler', () => {
 
     await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 3);
     expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+});
+
+describe('source catalogue', () => {
+  it('Given a pass that found a session, Then the catalogue is checked without holding the pass', async () => {
+    mocks.refreshCatalog.mockReturnValue(new Promise(() => {}));
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.refreshCatalog).toHaveBeenCalledWith(db, client);
+
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    expect(mocks.refreshCatalog).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
+  it('Given a signed-out device, Then the catalogue is not asked for', async () => {
+    mocks.runSyncNow.mockResolvedValue({ kind: 'signed-out' });
+    const dispose = startSyncScheduler(db, new QueryClient());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.refreshCatalog).not.toHaveBeenCalled();
+    dispose();
+  });
+
+  it('Given a sign-in that ran its own pass, Then the catalogue is asked for at once', async () => {
+    const client = new QueryClient();
+    const dispose = startSyncScheduler(db, client);
+    await vi.advanceTimersByTimeAsync(0);
+    mocks.sessionListener?.({ signedIn: false, passCompleted: false });
+    mocks.sessionListener?.({ signedIn: true, passCompleted: false });
+    expect(mocks.refreshCatalog).toHaveBeenCalledTimes(1);
+    mocks.sessionListener?.({ signedIn: true, passCompleted: true });
+    expect(mocks.refreshCatalog).toHaveBeenLastCalledWith(db, client, { force: true });
     dispose();
   });
 });

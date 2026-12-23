@@ -175,6 +175,35 @@ test("each web channel builds with its own channel, and nightly with its own ver
   });
   assert.match(unset.join("\n"), /web-nightly must build with .*: nightly/);
 
+  const elsewhere = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow
+      .replace(/ +env:\n +MANGAVERSE_CHANNEL: stable\n/, "")
+      .replace(
+        "      - name: Check the Vercel output",
+        "      - name: Check the Vercel output\n        env:\n          MANGAVERSE_CHANNEL: stable",
+      ),
+  });
+  assert.match(elsewhere.join("\n"), /web-release\.yml deploy must build with .*: stable/);
+
+  const overridden = pipelineDefects({
+    ...good,
+    webReleaseWorkflow: good.webReleaseWorkflow.replace(
+      "run: npx --yes vercel@63.1.2 build",
+      "run: MANGAVERSE_CHANNEL=nightly npx --yes vercel@63.1.2 build",
+    ),
+  });
+  assert.match(overridden.join("\n"), /web-release\.yml deploy must build with .*: stable/);
+
+  const unassigned = pipelineDefects({
+    ...good,
+    nightlyWorkflow: good.nightlyWorkflow.replaceAll(
+      "j.version=process.env.NIGHTLY_VERSION",
+      "j.other=process.env.NIGHTLY_VERSION",
+    ),
+  });
+  assert.match(unassigned.join("\n"), /set the nightly version before the build/);
+
   const webJob = good.nightlyWorkflow.indexOf("  web-nightly:");
   const unversioned = pipelineDefects({
     ...good,

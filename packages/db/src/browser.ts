@@ -72,6 +72,8 @@ export {
   createSupabaseSyncTransport,
   SyncRequestError,
   type SupabaseSyncConfig,
+  type SourceCatalogAnswer,
+  type SourceCatalogRequest,
   type SyncDeleteOutcome,
   type SyncOverview,
   type SyncPendingSignIn,
@@ -119,7 +121,12 @@ export {
 } from './persisted-bytes-store.js';
 // The browser data host worker serves the same repository procedures as the Electron host.
 // This entry imports only their sources (no node:sqlite), so a Worker can bundle it.
-export { PROCEDURES, PROCEDURE_INPUTS, type ProcedureSpec } from './host/procedures.js';
+export {
+  BACKGROUND_PROCEDURES,
+  PROCEDURES,
+  PROCEDURE_INPUTS,
+  type ProcedureSpec,
+} from './host/procedures.js';
 
 export * from './routed.gen.js';
 export type { AuthSessionStore } from './sync/account.js';
