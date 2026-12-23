@@ -185,7 +185,7 @@ export async function fetchProviderSearchIdentities(
       { ...context.ctx, onAnswerAge: answer.onAnswerAge },
       { query: trimmed, limit: REMOTE_SEARCH_LIMIT },
     );
-    noteProviderSuccess(db, providerId);
+    noteProviderSuccess(db, providerId, answer);
     return answer.date(binding.toSearchIdentities(result.items));
   } catch (error) {
     const failure = {
@@ -234,14 +234,23 @@ export async function fetchProviderMangaDetail(
   const canFetchChapters =
     getChapters !== undefined && chaptersCtx.contentSelectionResolution?.noMatch !== true;
 
+  const detailsAnswer = trackAnswerDate();
+  const chaptersAnswer = trackAnswerDate();
   const detailsPromise: Promise<ProviderDetails> =
     cachedDetails !== undefined
       ? // The metadata succeeded on the previous attempt; only the chapter feed
         // failed (for example a rate limit), so do not redo the detail request.
         Promise.resolve(cachedDetails)
-      : context.provider.getDetails(context.ctx, providerId);
+      : context.provider.getDetails(
+          { ...context.ctx, onAnswerAge: detailsAnswer.onAnswerAge },
+          providerId,
+        );
   const chaptersPromise: Promise<readonly ProviderChapter[]> = canFetchChapters
-    ? getChapters.call(context.provider, chaptersCtx, providerId)
+    ? getChapters.call(
+        context.provider,
+        { ...chaptersCtx, onAnswerAge: chaptersAnswer.onAnswerAge },
+        providerId,
+      )
     : Promise.resolve([]);
 
   const [detailsOutcome, chaptersOutcome] = await Promise.allSettled([
@@ -263,7 +272,7 @@ export async function fetchProviderMangaDetail(
 
   const details = detailsOutcome.value;
   if (cachedDetails === undefined) {
-    noteProviderSuccess(db, binding.providerId);
+    noteProviderSuccess(db, binding.providerId, detailsAnswer);
     cacheRecentDetails(retryKey, details);
   }
 
@@ -283,7 +292,7 @@ export async function fetchProviderMangaDetail(
   }
 
   if (canFetchChapters) {
-    noteProviderSuccess(db, binding.providerId);
+    noteProviderSuccess(db, binding.providerId, chaptersAnswer);
   }
   recentDetails.delete(retryKey);
   const chapters = chaptersOutcome.value;
@@ -331,8 +340,13 @@ export async function fetchProviderRelatedTitles(
   if (method === undefined) return [];
 
   try {
-    const result = await method.call(context.provider, context.ctx, mapping.providerMangaId);
-    noteProviderSuccess(db, binding.providerId);
+    const answer = trackAnswerDate();
+    const result = await method.call(
+      context.provider,
+      { ...context.ctx, onAnswerAge: answer.onAnswerAge },
+      mapping.providerMangaId,
+    );
+    noteProviderSuccess(db, binding.providerId, answer);
     return binding.toSearchIdentities(result.items);
   } catch (error) {
     noteProviderFailure(db, {
@@ -367,9 +381,10 @@ export async function ensureProviderChaptersForMapping(
   if (context.ctx.contentSelectionResolution?.noMatch === true) return 0;
 
   try {
+    const answer = trackAnswerDate();
     // Only the provider call counts here; a failed local write below does not.
     const chapters = await context.provider
-      .getChapters(context.ctx, mapping.providerMangaId)
+      .getChapters({ ...context.ctx, onAnswerAge: answer.onAnswerAge }, mapping.providerMangaId)
       .catch((error: unknown) => {
         noteProviderFailure(db, {
           providerId: binding.providerId,
@@ -379,7 +394,7 @@ export async function ensureProviderChaptersForMapping(
         });
         throw error;
       });
-    noteProviderSuccess(db, binding.providerId);
+    noteProviderSuccess(db, binding.providerId, answer);
     const batch = chapters.map((chapter) => {
       const mapped = binding.toChapter(String(mapping.providerMangaId), chapter);
       return {
@@ -506,12 +521,13 @@ export async function ensureProviderChapterPages(
 
   let pages: readonly ProviderPage[];
   try {
+    const answer = trackAnswerDate();
     pages = await context.provider.getPages(
-      context.ctx,
+      { ...context.ctx, onAnswerAge: answer.onAnswerAge },
       toProviderMangaId(providerMangaId),
       providerChapterId,
     );
-    noteProviderSuccess(db, binding.providerId);
+    noteProviderSuccess(db, binding.providerId, answer);
   } catch (error) {
     const failure = {
       providerId: binding.providerId,
@@ -577,11 +593,16 @@ async function performProviderPagesRefresh(input: {
     );
   }
 
+  const answer = trackAnswerDate();
   const pagesResult = await Promise.resolve(
-    context.provider.getPages(context.ctx, toProviderMangaId(providerMangaId), providerChapterId),
+    context.provider.getPages(
+      { ...context.ctx, onAnswerAge: answer.onAnswerAge },
+      toProviderMangaId(providerMangaId),
+      providerChapterId,
+    ),
   ).then(
     (pages): AppResult<readonly ProviderPage[]> => {
-      noteProviderSuccess(db, providerId);
+      noteProviderSuccess(db, providerId, answer);
       return ok(pages);
     },
     async (error: unknown) => {

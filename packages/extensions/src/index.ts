@@ -106,6 +106,7 @@ export {
 export {
   isSourceBroken,
   loadSourceStatuses,
+  recordConnection,
   recordProviderFailure,
   recordSourceFailure,
   recordSourceSuccess,

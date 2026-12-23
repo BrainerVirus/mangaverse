@@ -1,6 +1,12 @@
 import type { AppDrizzleDb } from '@app/db';
-import { recordSourceFailure, recordSourceSuccess, type SourceFailureInput } from '@app/extensions';
+import {
+  recordConnection,
+  recordSourceFailure,
+  recordSourceSuccess,
+  type SourceFailureInput,
+} from '@app/extensions';
 
+import type { AnswerTracker } from './answer-date.js';
 import { markProviderReachable } from './provider-reachability.js';
 
 /**
@@ -13,10 +19,19 @@ function saveInBackground(write: () => Promise<void>): void {
     .catch(() => undefined);
 }
 
-/** A provider answered: clears its badge and any run of failures. */
-export function noteProviderSuccess(db: AppDrizzleDb, providerId: string): void {
+/**
+ * A provider call answered: clears its badge and any run of failures. An old copy from
+ * the gateway means the source itself failed, so it neither ends a run nor adds to it.
+ */
+export function noteProviderSuccess(
+  db: AppDrizzleDb,
+  providerId: string,
+  answer: Pick<AnswerTracker, 'isOldCopy'>,
+): void {
   markProviderReachable(providerId);
-  saveInBackground(() => recordSourceSuccess(db, providerId));
+  saveInBackground(() =>
+    answer.isOldCopy() ? recordConnection(db) : recordSourceSuccess(db, providerId),
+  );
 }
 
 /** A provider call failed. Core decides whether that says anything about the source. */

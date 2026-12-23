@@ -9,6 +9,7 @@ import {
   forgetSourceStatus,
   isSourceBroken,
   loadSourceStatuses,
+  recordConnection,
   recordSourceFailure,
   recordSourceSuccess,
 } from './source-status.js';
@@ -174,6 +175,24 @@ describe('what counts as a source failure', () => {
     ['a language the source does not have', error('provider.content.no_match')],
     ['a full disk', error('platform.storage-full')],
     ['the local database', error('db.write_failed')],
+    ['a language the recipe does not offer', error('extensions.recipe.language.unsupported')],
+    ['a recipe newer than the app', error('extensions.recipe.unsupported_version')],
+    ['a desktop-only recipe on web', error('extensions.recipe.desktop_only')],
+    ['an operation the recipe lacks', error('extensions.recipe.operation.unsupported')],
+    ['a request the recipe was not granted', error('extensions.recipe.grant.denied')],
+    ['a data host that timed out', error('data-host.timeout')],
+    ['a data host that is gone', error('data-host.unavailable')],
+    ['a data host that crashed', error('data-host.crashed')],
+    ['a replaced recipe', error('extensions.recipe.rpc.stale')],
+    ['a recipe worker that waited too long', error('extensions.recipe.rpc.timeout')],
+    ['a recipe that asked too often', error('extensions.recipe.rpc.request_limit')],
+    ['a recipe that did not load', error('extensions.recipe.rpc.load_failed')],
+    ['a private address the app blocks', error('network.blocked-address')],
+    ['a site the source did not declare', error('network.blocked-url')],
+    ['an address that is not a web address', error('network.invalid-url')],
+    ['a recipe for another engine', error('extensions.recipe.rpc.version_mismatch')],
+    ['a recipe whose digest changed', error('extensions.recipe.rpc.digest_mismatch')],
+    ['a recipe worker that cannot start', error('extensions.recipe.rpc.worker_unavailable')],
   ])('ignores %s', (_name, cause) => {
     expect(counts(cause)).toBe(false);
   });
@@ -206,6 +225,149 @@ describe('what counts as a source failure', () => {
       failureCount: 1,
       lastFailureAt: iso(1),
     });
+  });
+});
+
+describe('failures that may be this device having no connection', () => {
+  const error = (code: string, details: Record<string, string | number> = {}) =>
+    createAppError({ code, message: 'x', details });
+  const inRecipe = (transport: string) =>
+    error('extensions.recipe.transport.failed', { transport });
+  const dnsFailed = error('network.dns-failed');
+
+  const unproven: readonly (readonly [string, unknown])[] = [
+    ['a DNS failure', dnsFailed],
+    ['a transport failure', error('network.transport-error')],
+    ['a refused connection', error('network.connect-refused')],
+    ['a dropped connection', error('network.reset')],
+    ['a TLS failure', error('network.tls')],
+    ['a transport timeout', error('network.timeout')],
+    ['a request timeout', error('extensions.sdk.request.timeout')],
+    ['a recipe out of time', error('extensions.recipe.limit.time')],
+    ['a DNS failure inside a recipe', inRecipe('network.dns-failed')],
+    ['a timeout inside a recipe', inRecipe('extensions.sdk.request.timeout')],
+    ['an untyped fetch failure inside a recipe', inRecipe('extensions.sdk.unknown')],
+    ['a browser fetch failure', new TypeError('Failed to fetch')],
+    ['a wrapped fetch failure', new Error('x', { cause: new TypeError('Failed to fetch') })],
+    ['a TimeoutError', new DOMException('slow', 'TimeoutError')],
+  ];
+
+  it.each(unproven)(
+    'Given %s in every source and no answer from any, Then none is broken',
+    async (_name, cause) => {
+      const { db } = await createSqlJsHarness();
+      for (const minutes of [0, 5, 10, 15]) {
+        for (const id of ['a', 'b', 'c']) await fail(db, minutes, cause, id);
+      }
+      expect(await loadSourceStatuses(db)).toEqual({});
+    },
+  );
+
+  it.each(unproven)(
+    'Given %s while another source answers, Then only the dead source is broken',
+    async (_name, cause) => {
+      const { db } = await createSqlJsHarness();
+      for (const minutes of [0, 5, 10]) {
+        await recordSourceSuccess(db, 'alive', at(minutes));
+        await fail(db, minutes + 0.5, cause, 'dead');
+      }
+      expect(await broken(db, 'dead')).toBe(true);
+      expect(await broken(db, 'alive')).toBe(false);
+    },
+  );
+
+  it('Given the other source answers just after, Then the failure counts at the time it happened', async () => {
+    const { db } = await createSqlJsHarness();
+    for (const minutes of [0, 5, 10]) {
+      await fail(db, minutes, dnsFailed, 'dead');
+      await recordSourceSuccess(db, 'alive', at(minutes + 0.5));
+    }
+    expect((await loadSourceStatuses(db))['dead']).toEqual({
+      firstFailureAt: iso(0),
+      lastFailureAt: iso(10),
+      failureCount: 3,
+    });
+  });
+
+  it('Given another source answers with an error page or a 429, Then that also proves the connection', async () => {
+    const { db } = await createSqlJsHarness();
+    const limited = error('extensions.sdk.request.http_error', { status: 429 });
+    await fail(db, 0, serverError, 'other');
+    await fail(db, 1, dnsFailed, 'dead');
+    await fail(db, 5, dnsFailed, 'dead');
+    await fail(db, 6, limited, 'other');
+    await recordConnection(db, at(10));
+    await fail(db, 11, dnsFailed, 'dead');
+    expect(await broken(db, 'dead')).toBe(true);
+  });
+
+  it('Given a refusal made on this device, Then its status proves no connection', async () => {
+    const { db } = await createSqlJsHarness();
+    await fail(db, 0, dnsFailed, 'dead');
+    await fail(db, 1, error('platform.gateway-refused', { status: 405 }), 'other');
+    expect(await loadSourceStatuses(db)).toEqual({});
+  });
+
+  it('Given the connection drops after an answer, Then the outage never breaks a source', async () => {
+    const { db } = await createSqlJsHarness();
+    await recordSourceSuccess(db, 'alive', at(0));
+    for (const minutes of [1, 2, 4, 8, 11, 12, 30]) await fail(db, minutes, dnsFailed);
+    expect(await broken(db)).toBe(false);
+    // Back online: only the newest failure can be next to the answer.
+    await recordSourceSuccess(db, 'alive', at(60));
+    expect(await broken(db)).toBe(false);
+  });
+
+  it('Given repeated failures wait for one answer, Then they count once', async () => {
+    const { db } = await createSqlJsHarness();
+    for (const minutes of [0, 0.5, 1]) await fail(db, minutes, dnsFailed);
+    await recordConnection(db, at(1.5));
+    expect((await loadSourceStatuses(db))['src']).toMatchObject({
+      firstFailureAt: iso(1),
+      failureCount: 1,
+    });
+  });
+
+  it('Given the source itself answers next, Then its waiting failure is dropped', async () => {
+    const { db } = await createSqlJsHarness();
+    await fail(db, 0, dnsFailed);
+    await recordSourceSuccess(db, 'src', at(0.5));
+    await recordConnection(db, at(1));
+    expect((await loadSourceStatuses(db))['src']).toEqual({
+      failureCount: 0,
+      lastSuccessAt: iso(0.5),
+    });
+  });
+
+  it('Given the source is uninstalled, Then its waiting failure goes too', async () => {
+    const { db } = await createSqlJsHarness();
+    await fail(db, 0, dnsFailed);
+    await forgetSourceStatus(db, 'src');
+    await recordConnection(db, at(1));
+    expect(await loadSourceStatuses(db)).toEqual({});
+  });
+
+  it('Given the clock moved back past the last answer, Then that answer proves nothing', async () => {
+    const { db } = await createSqlJsHarness();
+    await recordConnection(db, at(600));
+    await fail(db, 0, dnsFailed);
+    expect(await loadSourceStatuses(db)).toEqual({});
+  });
+
+  it.each([
+    ['an HTTP error', serverError],
+    ['a redirect to an undeclared site', error('network.redirect-refused')],
+    ['too many redirects', error('network.redirect-limit')],
+    ['too large a page', error('network.body-too-large')],
+    ['an empty page', error('network.empty-body')],
+    ['an HTTP error without its status', error('network.http-status')],
+    ['too many cookies', error('network.cookie-limit')],
+    ['a page that no longer parses', error('extensions.recipe.parse.missing')],
+    ['a moved domain in a recipe', error('extensions.recipe.rpc.request_denied')],
+  ])('Given %s, Then the site answered and no other source is needed', async (_name, cause) => {
+    const { db } = await createSqlJsHarness();
+    for (const minutes of [0, 5, 10]) await fail(db, minutes, cause);
+    expect(await broken(db)).toBe(true);
   });
 });
 
@@ -250,6 +412,26 @@ describe('saved source status', () => {
     expect(await loadSourceStatuses(db)).toEqual({});
     await fail(db, 0);
     expect((await loadSourceStatuses(db))['src']?.failureCount).toBe(1);
+  });
+
+  it('Given the clock moved back behind the last success, Then the next success is still saved', async () => {
+    const { db } = await createSqlJsHarness();
+    await recordSourceSuccess(db, 'src', at(600));
+    await recordSourceSuccess(db, 'src', at(0));
+    expect((await loadSourceStatuses(db))['src']?.lastSuccessAt).toBe(iso(0));
+  });
+
+  it('Given one write fails, Then the caller hears it and the next write still lands', async () => {
+    const { db, raw } = await createSqlJsHarness();
+    raw.run('ALTER TABLE app_settings RENAME TO parked');
+    const lost = fail(db, 0);
+    // Queued behind the failing write, before it settles.
+    const queued = fail(db, 1);
+    const repaired = lost.catch(() => raw.run('ALTER TABLE parked RENAME TO app_settings'));
+    const [first] = await Promise.allSettled([lost, queued, repaired]);
+    expect(first.status).toBe('rejected');
+    await fail(db, 2);
+    expect((await loadSourceStatuses(db))['src']?.lastFailureAt).toBe(iso(2));
   });
 
   it('forgets one source and keeps the rest', async () => {

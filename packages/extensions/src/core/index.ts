@@ -83,6 +83,7 @@ export {
   SOURCE_STATUS_SETTING_KEY,
   isSourceBroken,
   loadSourceStatuses,
+  recordConnection,
   recordSourceFailure,
   recordSourceSuccess,
 } from './source-status.js';

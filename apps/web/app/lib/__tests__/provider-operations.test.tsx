@@ -322,11 +322,22 @@ describe('useProviderHealth', () => {
           available: [],
         },
         signal,
+        onAnswerAge: expect.any(Function),
       },
       { query: 'MangaDex', limit: 1 },
     );
     // "Check" feeds the saved source status like any other call.
     expect(mocks.recordSourceSuccess).toHaveBeenCalledWith(db, 'mangadex');
+
+    // The gateway's old copy says nothing about the source.
+    mocks.recordSourceSuccess.mockClear();
+    search.mockImplementationOnce(async (ctx: { onAnswerAge: (ageMs: number) => void }) => {
+      ctx.onAnswerAge(60_000);
+      return { items: [] };
+    });
+    await call[1].networkProbe(signal);
+    await Promise.resolve();
+    expect(mocks.recordSourceSuccess).not.toHaveBeenCalled();
 
     const failure = new Error('HTTP 500.');
     search.mockRejectedValueOnce(failure);

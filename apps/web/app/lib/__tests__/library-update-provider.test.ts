@@ -350,6 +350,22 @@ describe('listChapters', () => {
     expect(mocks.recordSourceSuccess).toHaveBeenCalledWith(db, 'fake');
   });
 
+  it("Given the gateway's old copy, Then the source gets no success", async () => {
+    mocks.recordSourceSuccess.mockClear();
+    provider.getChapters = vi.fn<(ctx: { onAnswerAge: (ageMs: number) => void }) => unknown>(
+      async (ctx) => {
+        ctx.onAnswerAge(60_000);
+        return [];
+      },
+    ) as never;
+    const outcome = await createLibraryUpdateProviderResolver(db)(toProviderId('fake'));
+    if (outcome.status !== 'available') throw new Error('expected available');
+    const { signal } = new AbortController();
+    expect(await outcome.provider.listChapters('remote-1' as never, { signal })).toEqual([]);
+    await Promise.resolve();
+    expect(mocks.recordSourceSuccess).not.toHaveBeenCalled();
+  });
+
   it("Given a title read in its own language, Then the check asks for that language and keeps each chapter's", async () => {
     mocks.listInstalledExtensions.mockResolvedValue([
       installedEntry({ manifest: { ...installedEntry().manifest, languages: ['en', 'es'] } }),

@@ -12,6 +12,7 @@ import {
   type ExtensionInstallMetadata,
   type ProviderManifest,
 } from '@app/shared';
+import { trackAnswerDate } from './answer-date.js';
 import { coreErrorMessage } from './core-error-copy.js';
 import { currentProviderRefusal, getProviderBinding } from './provider-registry.js';
 import { loadProviderCallSelection } from './provider-selection.js';
@@ -101,6 +102,7 @@ export function createLibraryUpdateProviderResolver(
       requestIntervalMs: Math.ceil(60_000 / rpm),
       listChapters: async (providerMangaId, { signal }) => {
         try {
+          const answer = trackAnswerDate();
           const chapters = await getChapters(
             {
               manifest: entry.manifest,
@@ -109,10 +111,11 @@ export function createLibraryUpdateProviderResolver(
               contentSelection: selection.contentSelection,
               contentSelectionResolution: selection.resolution,
               signal,
+              onAnswerAge: answer.onAnswerAge,
             },
             toProviderMangaId(providerMangaId),
           );
-          noteProviderSuccess(db, String(providerId));
+          noteProviderSuccess(db, String(providerId), answer);
           return chapters.map((chapter) => ({
             id: chapter.id,
             // Without it a new chapter is stored as unknown and hidden by a language choice.

@@ -145,7 +145,7 @@ async function fetchSection(
   }
 
   const result = await browse(ctx, { page, limit });
-  noteProviderSuccess(db, binding.providerId);
+  noteProviderSuccess(db, binding.providerId, answer);
   return {
     results: answer.date(binding.toSearchIdentities(result.items.slice(0, limit))),
     hasMore: result.hasMore ?? false,

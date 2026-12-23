@@ -227,6 +227,10 @@ function replaceProviderDomains(providers: readonly ProviderNetworkRegistration[
   }
 }
 
+/**
+ * Refusals that are the gateway's own. `redirect_not_allowed` is left out: the site
+ * moved to another domain, so it stays an HTTP 403 of the source.
+ */
 const GATEWAY_REFUSAL_ERRORS = new Set<string>([
   'plan_required',
   'plan_not_found',
@@ -245,7 +249,6 @@ const GATEWAY_REFUSAL_ERRORS = new Set<string>([
   'session_revoked',
   'auth_unavailable',
   'not_configured',
-  'redirect_not_allowed',
 ]);
 
 interface GatewayRefusalFields {
