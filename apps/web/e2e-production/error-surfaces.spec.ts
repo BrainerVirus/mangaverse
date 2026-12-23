@@ -265,18 +265,19 @@ test('Given a slow save fails repeatedly, When toasts fire, Then one toast offer
 }) => {
   const external: string[] = [];
   await stubPersist(page);
-  // Opening /storage starts a signed-in sync pass. Finish its mocked pull
-  // before measuring the storage failure, without exempting any external URL.
-  const [pull, request] = await Promise.all([
-    page.waitForResponse(
-      (response) =>
-        response.url() === 'http://supabase.e2e.test/rest/v1/rpc/pull' &&
-        response.request().method() === 'POST' &&
-        response.ok(),
-    ),
-    openStorage(page),
-  ]);
-  await pull.finished();
+  // Every document runs one sync pass at startup, and /library may still be pushing
+  // the finished onboarding. Wait from the commit of /storage on, so the pull is this
+  // document's own and not the tail of the page being left.
+  await page.goto('/storage', { waitUntil: 'commit' });
+  const pull = await page.waitForRequest(
+    (sent) =>
+      sent.url() === 'http://supabase.e2e.test/rest/v1/rpc/pull' && sent.method() === 'POST',
+  );
+  const pulled = await pull.response();
+  expect(pulled?.ok()).toBe(true);
+  await pulled?.finished();
+  const request = page.getByRole('button', { name: 'Request persistent storage' });
+  await expect(request).toBeEnabled({ timeout: 30_000 });
   const origin = new URL(page.url()).origin;
   page.on('request', (sent) => {
     if (new URL(sent.url()).origin !== origin) external.push(sent.url());
