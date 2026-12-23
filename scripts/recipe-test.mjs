@@ -42,7 +42,10 @@ export const RECORDING_NOTE =
 const INDEX_FILE = "recording.json";
 const BODY_FILE = /^\d{2,3}-[A-Za-z]+\.(?:json|html)$/;
 
-const USAGE = `Usage: pnpm recipe:test <file> [options]
+const COMMAND =
+  typeof BUNDLED_APP_VERSION === "string" ? "node scripts/recipe-test.mjs" : "pnpm recipe:test";
+
+const USAGE = `Usage: ${COMMAND} <file> [options]
 
   --query <text>   What to search for (default: "${RECIPE_TEST_DEFAULT_QUERY}")
   --op <name>      Test one operation; the steps it needs run first
@@ -105,6 +108,8 @@ export function parseCommand(argv) {
 
 /** The version the desktop app sends, so a site sees the same client. */
 function userAgent() {
+  // The copy in a recipe repository has no app next to it (scripts/recipe-health/build.mjs).
+  if (typeof BUNDLED_APP_VERSION === "string") return `MangaVerse/${BUNDLED_APP_VERSION}`;
   const manifest = new URL("../apps/desktop/package.json", import.meta.url);
   const version = existsSync(manifest) ? JSON.parse(readFileSync(manifest, "utf8")).version : "0";
   return `MangaVerse/${version}`;
