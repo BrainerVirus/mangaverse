@@ -417,6 +417,21 @@ export async function verifyGatewayDescriptor(input, trustRoot, nowMs, subtleOpt
   if (trustRoot.revokedDigests.includes(digest)) {
     return { ok: false, reason: 'digest_revoked' };
   }
+  const bytes = descriptorSigningBytes(gatewaySignedDescriptor(input));
+  if (bytes === undefined) return { ok: false, reason: 'descriptor_invalid' };
+  const signed = await verifyTrustedSignature(
+    { keyId, publisherId, signature, bytes },
+    trustRoot,
+    nowMs,
+    subtleOption,
+  );
+  if (!signed.ok) return signed;
+  return { ok: true, value: { descriptor: gatewaySignedDescriptor(input), key: signed.value } };
+}
+
+/** Verifies bytes against one key of the trust root; returns that key's record. */
+export async function verifyTrustedSignature(input, trustRoot, nowMs, subtleOption) {
+  const { keyId, publisherId, signature, bytes } = input;
   const keysById = new Map();
   for (const key of trustRoot.keys) {
     const existing = keysById.get(key.keyId);
@@ -437,12 +452,11 @@ export async function verifyGatewayDescriptor(input, trustRoot, nowMs, subtleOpt
   );
   if (!keyResult.ok) return keyResult;
   const key = keyResult.value;
-  if (key.publisherId !== publisherId) return { ok: false, reason: 'key_publisher_mismatch' };
-  const descriptor = gatewaySignedDescriptor(input);
-  const bytes = descriptorSigningBytes(descriptor);
-  if (bytes === undefined) return { ok: false, reason: 'descriptor_invalid' };
+  if (publisherId !== undefined && key.publisherId !== publisherId) {
+    return { ok: false, reason: 'key_publisher_mismatch' };
+  }
   const check = await verifyEd25519Bytes(key.publicKey, signature, bytes, subtleOption);
   if (!check.ok) return { ok: false, reason: check.reason };
   if (!check.valid) return { ok: false, reason: 'signature_invalid' };
-  return { ok: true, value: { descriptor, key } };
+  return { ok: true, value: key };
 }

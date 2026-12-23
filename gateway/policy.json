@@ -1,6 +1,8 @@
 {
   "policyVersion": 1,
+  "revision": 1,
   "minimumClientVersion": 2,
+  "bundleKeys": ["mangaverse-gateway-official-v1"],
   "publisherKeys": [
     {
       "keyId": "mangaverse-slice13-reference",
