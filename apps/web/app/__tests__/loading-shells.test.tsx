@@ -343,8 +343,9 @@ describe('manga detail while the title loads', () => {
     expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
     const header = container.querySelector('[data-detail-header]');
     expect(header?.querySelector('.aspect-2\\/3')).not.toBeNull();
-    // The skeleton is the loaded hero's own grid: a 112px cover column beside the title on a
-    // phone (the cover box fills its cell), reflowing with the container as the page does.
+    // The skeleton is the loaded hero's own grid: the art rows on a phone, a cover column beside
+    // the title from there up, reflowing with the container as the page does.
+    expect(header?.className).toContain('max-tablet:detail-art-rows');
     expect(header?.className).toContain('grid-cols-[7rem_minmax(0,1fr)]');
     expect(header?.className).toContain('@4xl:grid-cols-[18.75rem_minmax(0,1fr)]');
     expect(header?.querySelector('[data-detail-cover]')).not.toBeNull();

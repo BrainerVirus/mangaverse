@@ -992,6 +992,13 @@
     }
   }
 
+  /* The title page's phone bars (56px title bar, 44px tabs) never cover a focused control. */
+  @media (width < 37.5rem) {
+    [data-app-nav-offset]:has([data-detail-top-bar]) {
+      scroll-padding-top: 6.75rem;
+    }
+  }
+
   /* From the tablet class up a rail exists and the shell itself clears the indicator. */
   @media (width >= 37.5rem) {
     [data-app-shell] {
@@ -1602,6 +1609,24 @@
   color: var(--stage-foreground);
 }
 
+/* DESIGN.md §7.5 — the phone title page. The art row's height comes from the screen, never from the
+   cover or the text, so nothing below it moves as they arrive; a long title grows it instead. */
+@utility detail-art-rows {
+  grid-template-rows: minmax(min(26rem, 49svh), auto) auto;
+}
+
+/* The art ends in the page: an eased 8rem fade, then the solid canvas under the title block. */
+@utility detail-art-fade {
+  background-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    color-mix(in srgb, var(--background) 24%, transparent) 2.5rem,
+    color-mix(in srgb, var(--background) 70%, transparent) 5rem,
+    color-mix(in srgb, var(--background) 94%, transparent) 7rem,
+    var(--background) 8rem
+  );
+}
+
 /* A cover the user can hold: no iOS image callout, no text selection, no image drag. */
 @utility touch-hold {
   -webkit-touch-callout: none;
@@ -2056,6 +2081,12 @@
       );
       animation-name: scroll-fade-overlay-in;
       animation-range: 0 var(--fade);
+    }
+    /* Likewise a phone page with its own solid bar at the top (`data-no-top-fade`). */
+    @media (width < 37.5rem) {
+      &:has([data-no-top-fade])::before {
+        display: none;
+      }
     }
     /* A page whose own bottom chrome is sticky (a footer bar) marks it `data-no-bottom-fade`:
        the route outlet is a stacking context of its own, so chrome inside it cannot be raised

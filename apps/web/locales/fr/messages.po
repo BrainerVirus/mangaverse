@@ -1744,6 +1744,12 @@ msgstr "Faits sur les mangas"
 msgid "detail.favorited"
 msgstr "Favoris"
 
+#. Button over a shortened title that shows all of it; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fullTitle"
+msgstr "Titre complet : {title}"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.goBack"

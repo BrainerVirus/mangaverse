@@ -4,7 +4,7 @@ import { useLingui } from '@lingui/react/macro';
 import { compareCategories } from '@/i18n/formatters';
 import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import type { ReactNode } from 'react';
+import { useCallback, useId, useSyncExternalStore, type ReactNode } from 'react';
 import {
   ActionBar,
   ActionBarButton,
@@ -475,15 +475,126 @@ function ratingIcon(explicit: boolean): ReactNode {
   return explicit ? <ShieldAlert aria-hidden="true" /> : <EyeOff aria-hidden="true" />;
 }
 
-/** The title block: first in the DOM (so the heading leads the reading order), placed by the grid. */
+/**
+ * The title block: first in the DOM (so the heading leads the reading order), placed by the grid.
+ * On a phone it stands on the bottom of the art row and reads title, alternative titles, then one
+ * line of source and badges; `mt-12` keeps an expanded title clear of Back.
+ */
 const HERO_TITLE =
-  'col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-start-2 @4xl:row-start-1';
+  'col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-start-2 @4xl:row-start-1 max-tablet:relative max-tablet:isolate max-tablet:z-10 max-tablet:col-start-1 max-tablet:mt-12 max-tablet:flex-row max-tablet:flex-wrap max-tablet:items-center max-tablet:gap-x-3 max-tablet:self-end';
+/**
+ * A phone's clamp needs no room below it (which would show the tops of the cut line in a tall face):
+ * the taller line box holds the descenders.
+ */
+const HERO_TITLE_TYPE =
+  'type-title max-tablet:type-display-lg max-tablet:leading-tight @2xl:type-display-lg';
 
 /**
- * The title block beside the cover: eyebrow (source · status), the title in the theme's display
- * face (four lines at most beside a phone-width cover, so the actions stay on the first screen;
- * unclamped from the tablet container class), the alternative titles clamped to two lines, both
- * with the full text on hover, then the badges. The hero sits on the canvas: no plate behind it.
+ * Where the phone's art becomes the page: it fades out above the title block and is the solid
+ * canvas from the block's first line down past the actions, so text and controls never sit on art
+ * and keep the theme's own contrast whatever the cover is.
+ */
+function DetailArtFade() {
+  return (
+    <span
+      aria-hidden="true"
+      data-detail-art-fade=""
+      className="detail-art-fade pointer-events-none absolute -inset-x-4 -top-32 -bottom-16 -z-10 tablet:hidden"
+    />
+  );
+}
+
+/** Under half a title line: a tall display face overhangs its box by a few pixels without a cut. */
+const GLYPH_OVERHANG_PX = 12;
+
+/** Whether `element`'s text is cut by its line clamp, kept current by a ResizeObserver. */
+function useIsClamped(element: HTMLElement | null): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (element === null || typeof ResizeObserver === 'undefined') return () => {};
+      const observer = new ResizeObserver(onChange);
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+    [element],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => element !== null && element.scrollHeight > element.clientHeight + GLYPH_OVERHANG_PX,
+    () => false,
+  );
+}
+
+/**
+ * The title in the theme's display face: three lines at most on a phone, four beside a small
+ * cover, unclamped from the tablet container class. A cut title is its own disclosure: tapping it
+ * shows the rest. The button lies over the heading, so the heading keeps its plain name.
+ */
+function DetailTitle({
+  title,
+  setNode,
+}: {
+  readonly title: string;
+  readonly setNode: (node: HTMLHeadingElement | null) => void;
+}) {
+  const { t } = useLingui();
+  const id = useId();
+  const [heading, setHeading] = useStateReducer<
+    HTMLHeadingElement | null,
+    HTMLHeadingElement | null
+  >((_, next) => next, null);
+  // Undefined until the first press. From then on the button stays, so folding the title (which
+  // is measured only after it folds) never drops the keyboard focus on it.
+  const [pressed, toggle] = useStateReducer<boolean | undefined, void>(
+    (current) => current !== true,
+    undefined,
+  );
+  const expanded = pressed === true;
+  const clamped = useIsClamped(heading);
+  const setBoth = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      setHeading(node);
+      setNode(node);
+    },
+    [setHeading, setNode],
+  );
+  return (
+    <div className="relative min-w-0 max-tablet:order-1 max-tablet:basis-full">
+      <h1
+        ref={setBoth}
+        id={id}
+        className={cn(
+          HERO_TITLE_TYPE,
+          '-mb-1 pb-1 break-words text-balance max-tablet:mb-0 max-tablet:pb-0 @2xl:mb-0 @2xl:pb-0',
+          !expanded && 'line-clamp-4 max-tablet:line-clamp-3 @2xl:line-clamp-none',
+        )}
+        title={title}
+      >
+        {title}
+      </h1>
+      {clamped || pressed !== undefined ? (
+        <button
+          type="button"
+          data-detail-title-toggle=""
+          aria-expanded={expanded}
+          aria-controls={id}
+          aria-label={t({
+            id: 'detail.fullTitle',
+            comment: 'Button over a shortened title that shows all of it; the title follows.',
+            message: `Full title: ${title}`,
+          })}
+          className="absolute inset-0 cursor-pointer rounded-control @2xl:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          onClick={() => toggle()}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The title block: eyebrow (source · status), the title, the alternative titles clamped to two
+ * lines (one on a phone) with the full text on hover, then the badges. The hero sits on the
+ * canvas: no plate behind it.
  */
 function MangaTitleBlock({
   manga,
@@ -491,8 +602,10 @@ function MangaTitleBlock({
   sourceName,
   sourceExpected,
   offline,
+  setTitleNode,
 }: {
   manga: MangaIdentity;
+  setTitleNode: (node: HTMLHeadingElement | null) => void;
   inLibrary: boolean;
   sourceName: string | undefined;
   /** A source is attached, so its name is coming even if the provider list has not answered. */
@@ -508,23 +621,24 @@ function MangaTitleBlock({
 
   return (
     <div data-page-header data-detail-summary="" data-cover-morph-follow="" className={HERO_TITLE}>
+      <DetailArtFade />
       {sourceLine !== '' || sourceExpected ? (
         // The source name resolves from the provider list a moment after the title: its line
         // keeps its height meanwhile, so the title and everything under it never drop.
-        <p className="type-eyebrow min-h-lh text-muted-foreground">{sourceLine}</p>
+        <p className="type-eyebrow min-h-lh text-muted-foreground max-tablet:order-3 max-tablet:flex max-tablet:min-h-6 max-tablet:items-center">
+          {sourceLine}
+        </p>
       ) : null}
-      <h1
-        className="type-title @2xl:type-display-lg -mb-1 line-clamp-4 pb-1 break-words text-balance @2xl:mb-0 @2xl:line-clamp-none @2xl:pb-0"
-        title={manga.canonicalTitle}
-      >
-        {manga.canonicalTitle}
-      </h1>
+      <DetailTitle title={manga.canonicalTitle} setNode={setTitleNode} />
       {alternativeTitles !== '' ? (
-        <p className="line-clamp-2 text-sm text-muted-foreground" title={alternativeTitles}>
+        <p
+          className="line-clamp-2 text-sm text-muted-foreground max-tablet:order-2 max-tablet:line-clamp-1 max-tablet:basis-full"
+          title={alternativeTitles}
+        >
           {alternativeTitles}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 max-tablet:order-4">
         {inLibrary ? (
           <Badge variant="default" icon={<Heart aria-hidden="true" className="fill-current" />}>
             {t({ id: 'discover.inLibrary', message: 'In library' })}
@@ -541,14 +655,97 @@ function MangaTitleBlock({
   );
 }
 
-/** The page-level Back, above the hero rather than inside the title block. */
-function DetailBackButton({ onBack }: { readonly onBack: () => void }) {
+/** The bar's height on a phone, as the observers below need it: `h-14`. */
+const TOP_BAR_INSET = '-56px 0px 0px 0px';
+
+/** The shell's page scroller, which the phone's bars stick to (null falls back to the viewport). */
+function pageScroller(node: Element): Element | null {
+  return node.closest('main');
+}
+
+/** Whether an observed element left through the top edge, rather than waiting below the fold. */
+function isPastTop(entry: IntersectionObserverEntry): boolean {
+  return !entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0);
+}
+
+/**
+ * The page-level Back, above the hero rather than inside the title block. On a phone it floats
+ * over the art in a zero-height sticky bar; once the title has scrolled under that bar, the bar
+ * turns solid and shows the title on one line. The heading stays the title's only name for
+ * assistive tech. From the tablet class the wrappers are `contents` and only the button remains.
+ */
+function DetailTopBar({
+  onBack,
+  title,
+  titleNode,
+}: {
+  readonly onBack: (() => void) | undefined;
+  readonly title?: string;
+  readonly titleNode?: HTMLElement | null;
+}) {
   const { t } = useLingui();
+  const [collapsed, setCollapsed] = useStateReducer<boolean, boolean>((_, next) => next, false);
+
+  // `useGSAP` owns the observer's lifecycle, as it does the tab bar's: no `useEffect`.
+  useGSAP(
+    () => {
+      if (titleNode == null || typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry === undefined || !titleNode.isConnected) return;
+          setCollapsed(isPastTop(entry));
+        },
+        { root: pageScroller(titleNode), rootMargin: TOP_BAR_INSET },
+      );
+      observer.observe(titleNode);
+      return () => observer.disconnect();
+    },
+    { dependencies: [titleNode] },
+  );
+
   return (
-    <Button type="button" variant="ghost" size="sm" className="self-start" onClick={onBack}>
-      <ArrowLeft aria-hidden className="size-4" />
-      {t({ id: 'setup.back', message: 'Back' })}
-    </Button>
+    <div
+      data-detail-top-bar=""
+      data-no-top-fade=""
+      data-collapsed={collapsed ? '' : undefined}
+      className="group/bar tablet:contents max-tablet:sticky max-tablet:top-0 max-tablet:z-30 max-tablet:-mx-4 max-tablet:-mt-4 max-tablet:h-0"
+    >
+      <div className="tablet:contents max-tablet:relative max-tablet:isolate max-tablet:flex max-tablet:h-14 max-tablet:items-center max-tablet:gap-3 max-tablet:px-2">
+        <span
+          aria-hidden="true"
+          data-detail-top-surface=""
+          className="pointer-events-none absolute inset-0 -z-10 border-b border-border bg-background opacity-0 transition-opacity group-data-collapsed/bar:opacity-100 motion-reduce:transition-none tablet:hidden"
+        />
+        {onBack !== undefined ? (
+          <span className="tablet:contents max-tablet:relative max-tablet:isolate">
+            {/* The poster disc under the arrow while there is art behind it. */}
+            <span
+              aria-hidden="true"
+              className="poster-disc absolute inset-0 -z-10 rounded-btn transition-opacity group-data-collapsed/bar:opacity-0 motion-reduce:transition-none tablet:hidden"
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="self-start max-tablet:size-11 max-tablet:px-0 max-tablet:text-stage-foreground max-tablet:group-data-collapsed/bar:text-foreground"
+              onClick={onBack}
+            >
+              <ArrowLeft aria-hidden className="size-4" />
+              <span className="max-tablet:sr-only">{t({ id: 'setup.back', message: 'Back' })}</span>
+            </Button>
+          </span>
+        ) : null}
+        {title === undefined ? null : (
+          <p
+            aria-hidden="true"
+            data-detail-bar-title=""
+            className="type-heading pointer-events-none min-w-0 flex-1 truncate pe-2 opacity-0 transition-opacity group-data-collapsed/bar:opacity-100 motion-reduce:transition-none tablet:hidden"
+          >
+            {title}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -738,7 +935,7 @@ function MangaCoverHalo({
     <div
       aria-hidden="true"
       data-detail-cover-halo=""
-      className="pointer-events-none absolute -inset-4 -z-10 mask-radial-closest-side mask-radial-from-60% mask-radial-to-100%"
+      className="pointer-events-none absolute -inset-4 -z-10 max-tablet:hidden mask-radial-closest-side mask-radial-from-60% mask-radial-to-100%"
     >
       <CoverGlow src={src} className="inset-0" />
     </div>
@@ -756,6 +953,16 @@ function TabCount({ value }: { readonly value: number }) {
 }
 
 /**
+ * The cover's cell. On a phone it is the art behind the first two rows (title and actions), out of
+ * flow and bled to the screen edges, so the rows alone set the header's height and nothing moves
+ * when the image or late text arrives.
+ */
+const HERO_COVER =
+  'col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto max-tablet:absolute max-tablet:-inset-x-4 max-tablet:-top-4 max-tablet:bottom-0 max-tablet:row-end-3 max-tablet:w-auto';
+const HERO_COVER_IMAGE =
+  'aspect-2/3 w-full max-tablet:aspect-auto max-tablet:h-full max-tablet:object-top';
+
+/**
  * The cover column's cover: the theme's edge and elevation on the canvas (no glass ring), and
  * the shared 2:3 placeholder when the title has no cover so the grid never jumps. It carries
  * the card's `data-flip-id` for the morph (m7).
@@ -766,7 +973,7 @@ function MangaDetailCover({ view }: { readonly view: MangaDetailView }) {
   const coverIsCustom = customCoverUrl !== undefined && customCoverUrl === coverUrl;
 
   return (
-    <div className="relative isolate col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto">
+    <div className={cn('relative isolate', HERO_COVER)}>
       {coverUrl !== undefined ? (
         <MangaCoverHalo
           manga={manga}
@@ -778,8 +985,8 @@ function MangaDetailCover({ view }: { readonly view: MangaDetailView }) {
         data-detail-cover=""
         data-flip-id={manga.id}
         className={cn(
-          'relative rounded-box shadow-lg',
-          coverUrl !== undefined && 'edge overflow-hidden bg-muted',
+          'relative max-tablet:h-full tablet:rounded-box tablet:shadow-lg',
+          coverUrl !== undefined && 'overflow-hidden bg-muted tablet:edge',
         )}
       >
         {coverUrl !== undefined ? (
@@ -788,11 +995,14 @@ function MangaDetailCover({ view }: { readonly view: MangaDetailView }) {
             mangaId={manga.id}
             remoteUrl={coverUrl}
             alt={manga.canonicalTitle}
-            className="aspect-2/3 w-full object-cover"
+            className={cn('object-cover', HERO_COVER_IMAGE)}
             {...(coverIsCustom ? { userProvided: true } : {})}
           />
         ) : (
-          <CoverPlaceholder />
+          <>
+            <CoverPlaceholder className="max-tablet:hidden" />
+            <div aria-hidden="true" className="texture-cover size-full bg-muted tablet:hidden" />
+          </>
         )}
       </div>
     </div>
@@ -964,10 +1174,11 @@ interface DetailHostProps {
 /**
  * The stuck bar's one glass surface: fades in only while `data-stuck` is set on the bar, bleeds
  * to the page gutters (16 / 24 / 32px, as PageContainer pads) and runs 24px above the bar so
- * the tier's rounded top corners sit off-screen.
+ * the tier's rounded top corners sit off-screen. On a phone it is the solid canvas with a hairline
+ * instead, so it reads as one bar with the title above it.
  */
 const STUCK_SURFACE_FRAME =
-  'pointer-events-none absolute -top-6 bottom-0 -z-10 opacity-0 -inset-x-4 tablet:-inset-x-6 desktop:-inset-x-8 transition-opacity group-data-stuck:opacity-100 motion-reduce:transition-none';
+  'pointer-events-none absolute -top-6 bottom-0 -z-10 opacity-0 -inset-x-4 tablet:-inset-x-6 desktop:-inset-x-8 transition-opacity group-data-stuck:opacity-100 motion-reduce:transition-none max-tablet:top-0 max-tablet:border-b max-tablet:border-border max-tablet:bg-background';
 
 /** The tablet class starts at 600px (DESIGN.md §6): from there the chapter controls stick with the tabs. */
 const TABLET_QUERY = '(min-width: 37.5rem)';
@@ -1005,17 +1216,24 @@ function DetailTabs({
 
   // `useGSAP` owns the observer's lifecycle, as it does the sticky CTA's: no `useEffect`.
   // The first callback reports the sentinel's current position, so a reload mid-page is right.
+  // On a phone the bar sticks under the 56px title bar, so that is the edge it watches.
   useGSAP(
     () => {
       if (sentinel === null || typeof IntersectionObserver === 'undefined') return;
-      const observer = new IntersectionObserver(([entry]) => {
-        if (entry === undefined || !sentinel.isConnected) return;
-        setStuck(!entry.isIntersecting);
-      });
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry === undefined || !sentinel.isConnected) return;
+          setStuck(isPastTop(entry));
+        },
+        {
+          root: pageScroller(sentinel),
+          rootMargin: stickyControls ? '0px' : TOP_BAR_INSET,
+        },
+      );
       observer.observe(sentinel);
       return () => observer.disconnect();
     },
-    { dependencies: [sentinel] },
+    { dependencies: [sentinel, stickyControls] },
   );
 
   return (
@@ -1033,10 +1251,10 @@ function DetailTabs({
       <div
         data-detail-tabs-bar=""
         data-stuck={stuck ? '' : undefined}
-        className="group sticky top-0 z-20 isolate"
+        className="group sticky top-0 z-20 isolate max-tablet:top-14"
       >
         <div aria-hidden="true" data-detail-stuck-surface="" className={STUCK_SURFACE_FRAME}>
-          <GlassSurface level="regular" className="size-full" />
+          <GlassSurface level="regular" className="size-full max-tablet:hidden" />
         </div>
         <TabsList aria-label={t({ id: 'detail.label', message: 'Manga details' })}>
           <TabsTrigger value="chapters">
@@ -1437,7 +1655,7 @@ function ContinueAction({
     <div
       ref={setNode}
       data-detail-reading-action=""
-      className="flex min-w-0 w-full @2xl:w-auto @4xl:w-full"
+      className="flex min-w-0 w-full max-tablet:w-auto max-tablet:flex-1 @2xl:w-auto @4xl:w-full"
     >
       <Button
         type="button"
@@ -1458,19 +1676,28 @@ function ContinueAction({
   );
 }
 
+/** Beside the phone's reading action the toggle is its 44px icon; its label stays for AT. */
+const TOGGLE_FRAME = 'min-w-0 flex-1 @2xl:flex-none @4xl:flex-1';
+const TOGGLE_ICON_ONLY = 'max-tablet:size-11 max-tablet:flex-none max-tablet:px-0';
+
 /** Add to library before entry, the Favorite toggle after — always visible beside Continue. */
 function LibraryToggleAction({
   entry,
   onAddToLibrary,
   onToggleFavorite,
   disabled,
+  iconOnPhone,
 }: {
+  /** The reading action shares the phone's row, so the toggle is its icon there. */
+  readonly iconOnPhone: boolean;
   readonly entry: LibraryEntry | undefined;
   readonly onAddToLibrary: (() => void) | undefined;
   readonly onToggleFavorite: (() => void) | undefined;
   readonly disabled: boolean;
 }) {
   const { t } = useLingui();
+  const frame = cn(TOGGLE_FRAME, iconOnPhone && TOGGLE_ICON_ONLY);
+  const labelClass = iconOnPhone ? 'max-tablet:sr-only' : undefined;
   if (entry === undefined) {
     if (onAddToLibrary === undefined) return null;
     return (
@@ -1478,12 +1705,14 @@ function LibraryToggleAction({
         type="button"
         variant="outline"
         size="lg"
-        className="min-w-0 flex-1 @2xl:flex-none @4xl:flex-1"
+        className={frame}
         disabled={disabled}
         onClick={onAddToLibrary}
       >
         <Heart aria-hidden className="size-4" />
-        {t({ id: 'discover.addToLibrary', message: 'Add to library' })}
+        <span className={labelClass}>
+          {t({ id: 'discover.addToLibrary', message: 'Add to library' })}
+        </span>
       </Button>
     );
   }
@@ -1493,15 +1722,17 @@ function LibraryToggleAction({
       type="button"
       variant="outline"
       size="lg"
-      className="min-w-0 flex-1 @2xl:flex-none @4xl:flex-1"
+      className={frame}
       disabled={disabled}
       aria-pressed={entry.favorite}
       onClick={onToggleFavorite}
     >
       <Star aria-hidden className={`size-4 ${entry.favorite ? 'fill-current' : ''}`} />
-      {entry.favorite
-        ? t({ id: 'detail.favorited', message: 'Favorited' })
-        : t({ id: 'library.favorite', message: 'Favorite' })}
+      <span className={labelClass}>
+        {entry.favorite
+          ? t({ id: 'detail.favorited', message: 'Favorited' })
+          : t({ id: 'library.favorite', message: 'Favorite' })}
+      </span>
     </Button>
   );
 }
@@ -1550,9 +1781,13 @@ function DetailOverflowMenu({
   );
 }
 
+/** One row on a phone, above the art's fade; see `DetailPrimaryActions` for the other widths. */
+const HERO_ACTIONS =
+  'col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:self-start @4xl:self-auto @2xl:flex-row @2xl:flex-wrap @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch max-tablet:relative max-tablet:z-10 max-tablet:col-span-1 max-tablet:col-start-1 max-tablet:flex-row max-tablet:items-center';
+
 /**
- * Continue, the library toggle and the overflow menu: below the hero on a phone (Continue full
- * width, then the secondary row), beside the title from the tablet class, and under the cover in
+ * Continue, the library toggle and the overflow menu: one row at the foot of the art on a phone
+ * (the toggle as its icon; Continue's place is held while the chapters load), beside the title from the tablet class, and under the cover in
  * the sticky left column on desktop. Also the cover morph's following row.
  */
 function DetailPrimaryActions({
@@ -1569,24 +1804,30 @@ function DetailPrimaryActions({
   readonly setHeroCtaNode: (node: HTMLDivElement | null) => void;
 }) {
   const { t } = useLingui();
+  const chapterPending =
+    view.continueChapter === undefined &&
+    (props.isChaptersLoading === true || props.chapterWindow?.isLoading === true);
   return (
-    <div
-      data-detail-actions=""
-      data-cover-morph-follow=""
-      className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:self-start @4xl:self-auto @2xl:flex-row @2xl:flex-wrap @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
-    >
+    <div data-detail-actions="" data-cover-morph-follow="" className={HERO_ACTIONS}>
       <ContinueAction
         chapter={view.continueChapter}
         isContinue={view.lastReadChapter !== undefined}
         onOpenChapter={props.onOpenChapter}
         setNode={setHeroCtaNode}
       />
-      <div className="flex min-w-0 items-center gap-2 @2xl:contents @4xl:flex">
+      {chapterPending ? <Skeleton className="h-11 flex-1 tablet:hidden" /> : null}
+      <div
+        className={cn(
+          'flex min-w-0 items-center gap-2 @2xl:contents @4xl:flex',
+          view.continueChapter === undefined && !chapterPending && 'max-tablet:flex-1',
+        )}
+      >
         <LibraryToggleAction
           entry={view.data.libraryEntry}
           onAddToLibrary={props.onAddToLibrary}
           onToggleFavorite={props.onToggleFavorite}
           disabled={props.isLibraryActionPending ?? false}
+          iconOnPhone={view.continueChapter !== undefined || chapterPending}
         />
         {props.onOpenMigration !== undefined && view.activeMapping === undefined ? (
           <p className="sr-only">
@@ -1671,14 +1912,16 @@ function StickyContinueCta({
 
 /**
  * The hero grid, laid out by the page's own width (a container query, so the sidebar counts):
- * a 112px cover column beside the title on a phone, 168px at @2xl with the actions beside the
- * title, and at @4xl a 300px sticky left column (cover, actions, facts) next to a right column
+ * a 112px cover column beside the title on a narrow page, 168px at @2xl with the actions beside
+ * the title, and at @4xl a 300px sticky left column (cover, actions, facts) next to a right column
  * (title, synopsis, tabs, chapters). The two column wrappers are `contents` below @4xl, so one
- * DOM serves every width and the cover and actions exist once.
+ * DOM serves every width and the cover and actions exist once. On a phone (below 600px, by the
+ * screen so a small landscape phone keeps the compact row) it is one column: the cover is art
+ * behind the title and actions, and fades into the page (`detail-art-rows`, `DetailArtFade`).
  */
 const HERO_GRID =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- Fixed hero columns (112px, 168px, 300px) have no spacing token; no utility expresses a two-column template.
-  'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:grid-rows-[auto_1fr] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10';
+  'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:grid-rows-[auto_1fr] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10 max-tablet:detail-art-rows max-tablet:relative max-tablet:grid-cols-1';
 const HERO_SIDE =
   'contents @4xl:sticky @4xl:top-0 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-5';
 const HERO_MAIN =
@@ -1717,6 +1960,10 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     HTMLDivElement | null,
     HTMLDivElement | null
   >((_, next) => next, null);
+  const [titleNode, setTitleNode] = useStateReducer<
+    HTMLHeadingElement | null,
+    HTMLHeadingElement | null
+  >((_, next) => next, null);
   const unmerge = useUnmergeRequest({
     ...(props.loadUnmergePreview === undefined ? {} : { loadPreview: props.loadUnmergePreview }),
     ...(props.onUnmerge === undefined ? {} : { onUnmerge: props.onUnmerge }),
@@ -1746,6 +1993,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   // observer's lifecycle (re-created only when the node or chapter changes, disconnected on
   // unmount) — no `useEffect`, and a re-render never tears it down.
   const continueChapterId = view.continueChapter?.id;
+  const hasTopBar = !useMinWidth(TABLET_QUERY);
   useGSAP(
     () => {
       // No reset dispatch here: the observer's first callback reports the hero action's
@@ -1757,16 +2005,23 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
       ) {
         return;
       }
-      const observer = new IntersectionObserver(([entry]) => {
-        // A queued callback for a node that already unmounted must not latch the
-        // sticky bar open at the top of the page.
-        if (entry === undefined || !heroCtaNode.isConnected) return;
-        setShowStickyCta(!entry.isIntersecting);
-      });
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          // A queued callback for a node that already unmounted must not latch the
+          // sticky bar open at the top of the page.
+          if (entry === undefined || !heroCtaNode.isConnected) return;
+          setShowStickyCta(!entry.isIntersecting);
+        },
+        // Under a phone's solid title bar the action is as gone as off screen.
+        {
+          root: pageScroller(heroCtaNode),
+          rootMargin: hasTopBar ? TOP_BAR_INSET : '0px',
+        },
+      );
       observer.observe(heroCtaNode);
       return () => observer.disconnect();
     },
-    { dependencies: [heroCtaNode, continueChapterId] },
+    { dependencies: [heroCtaNode, continueChapterId, hasTopBar] },
   );
 
   const menuItems = buildDetailMenuItems(props, view, i18n);
@@ -1792,12 +2047,13 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
         continueChapter !== undefined && 'pb-24 @4xl:pb-0',
       )}
     >
-      {props.onBack !== undefined ? <DetailBackButton onBack={props.onBack} /> : null}
+      <DetailTopBar onBack={props.onBack} title={manga.canonicalTitle} titleNode={titleNode} />
 
       <div data-detail-header className={HERO_GRID}>
         {/* First in the DOM so the heading leads the reading order; the grid places it. */}
         <MangaTitleBlock
           manga={manga}
+          setTitleNode={setTitleNode}
           inLibrary={libraryEntry !== undefined}
           sourceName={
             view.activeMapping === undefined
@@ -1888,33 +2144,34 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
       aria-busy="true"
       className="@container flex flex-col gap-4"
     >
-      {onBack !== undefined ? <DetailBackButton onBack={onBack} /> : null}
+      <DetailTopBar onBack={onBack} />
       <div data-detail-header className={HERO_GRID}>
         <div data-page-header className={HERO_TITLE}>
-          <div className="type-eyebrow">
+          <DetailArtFade />
+          <div className="type-eyebrow max-tablet:order-3 max-tablet:flex max-tablet:min-h-6 max-tablet:items-center">
             <Skeleton className="h-lh w-32" />
           </div>
-          <div className="type-title @2xl:type-display-lg">
+          <div className={cn(HERO_TITLE_TYPE, 'max-tablet:order-1 max-tablet:basis-full')}>
             <Skeleton className="h-lh w-56 max-w-full" />
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-tablet:order-4">
             <Skeleton className="h-6 w-24" />
             <Skeleton className="h-6 w-20" />
           </div>
         </div>
         <div className={HERO_SIDE}>
-          <div className="col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto">
-            <div data-detail-cover="" className="overflow-hidden rounded-box bg-muted">
-              <Skeleton className="aspect-2/3 w-full" />
+          <div className={HERO_COVER}>
+            <div
+              data-detail-cover=""
+              className="overflow-hidden bg-muted max-tablet:h-full tablet:rounded-box"
+            >
+              <Skeleton className={HERO_COVER_IMAGE} />
             </div>
           </div>
-          <div
-            data-detail-actions=""
-            className="col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:self-start @4xl:self-auto @2xl:flex-row @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch"
-          >
-            <Skeleton className="h-11 w-full @2xl:w-44 @4xl:w-full" />
+          <div data-detail-actions="" className={HERO_ACTIONS}>
+            <Skeleton className="h-11 w-full max-tablet:w-auto max-tablet:flex-1 @2xl:w-44 @4xl:w-full" />
             <div className="flex items-center gap-2">
-              <Skeleton className="h-11 flex-1 @2xl:w-36 @2xl:flex-none @4xl:flex-1" />
+              <Skeleton className="h-11 flex-1 max-tablet:w-11 max-tablet:flex-none @2xl:w-36 @2xl:flex-none @4xl:flex-1" />
               <Skeleton className="size-11 shrink-0" />
             </div>
           </div>
