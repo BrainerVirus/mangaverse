@@ -20,6 +20,10 @@
       "default": "./dist/agent.js"
     },
     "./styles/globals.css": "./src/styles/globals.css",
+    "./brand": {
+      "types": "./dist/components/brand-art.d.ts",
+      "default": "./dist/components/brand-art.js"
+    },
     "./fonts": {
       "types": "./dist/fonts/display-fonts.d.ts",
       "default": "./dist/fonts/display-fonts.js"

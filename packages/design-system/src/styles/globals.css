@@ -571,6 +571,11 @@
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #121010;
   --edge-width: 3px;
+  /* The logo's own tile (DESIGN.md §7.7); the theme layer repaints these per theme. */
+  --brand-tile: #c8261b;
+  --brand-ink: #121010;
+  --brand-paper: #fffaf0;
+  --brand-radius: 14px;
   /* DESIGN.md "Scroll edges" — the scroll-edge cast shadow (Option A): neutral black in both
      modes so no page background is ever painted over content. The darker mode carries a
      stronger cast (20% light / 40% dark). */
@@ -840,6 +845,9 @@
   /* §2.6 — the theme's control edge: boundary colour (3:1) and width. */
   --edge: #a39886;
   --edge-width: 3px;
+  --brand-tile: #ff5a47;
+  --brand-ink: #16110e;
+  --brand-paper: #fff3e0;
   --scroll-fade-top-color: rgb(0 0 0 / 0.4);
   --scroll-fade-bottom-color: rgb(0 0 0 / 0.4);
 
@@ -2718,6 +2726,11 @@
 [data-theme-name="mecha-draft"] {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-weight: 700;
+}
+
+/* The logo tile's corner, in the mark's 64-unit square, follows the theme. */
+[data-slot="brand-mark"] .brand-tile {
+  rx: var(--brand-radius);
 }
 
 /* Ink Spine type hooks: the wordmark face and the section-label eyebrow face, kept as data

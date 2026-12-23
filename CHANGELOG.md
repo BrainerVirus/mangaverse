@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- New logo: a reader peeking over an open book. It replaces the temporary gold M and red seal in the app, the browser tab, the installed web app and the desktop app. Inside the app it wears the theme's pet and colours, and the browser tab icon takes the theme's colours. An icon already on a Home Screen may stay the same until it is removed and added again (#787).
 - The reader's controls on phones are now one deck at the bottom, within thumb reach: title, chapters and language, settings and exit, a filmstrip of pages, and the previous and next chapter. The phone More menu is gone; its actions are in reader settings. Chapters opens a list with the title's languages instead of leaving the reader, and the reader's top bar on wider screens has equal padding on every side (#774).
 - the chapter language button now sits with Sort and Download, the unread count moved into the filter, and titles without a language choice no longer leave a blank line.
 - on phones (<600px), tapping Theme inside the More bottom sheet now opens a second page in the same sheet with Back navigation, all themes and color modes, and a capped scrollable desktop/tablet popover; also straightens More row dividers, removes the Default theme badge, and wraps page header actions.
