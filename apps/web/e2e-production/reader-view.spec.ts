@@ -191,6 +191,40 @@ test('Given the paged reader at scale 1, When double-clicking, Then it zooms to 
   await expect.poll(async () => (await zoomState(layer)).scale).toBe(1);
 });
 
+test('Given a page still loading, When it is zoomed before its image decodes, Then the zoom stays', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  // Every page image waits until the zoom has landed, so the decode always comes second (#819).
+  const zoomLanded = Promise.withResolvers<void>();
+  await routeMangaDexImages(page, 'pages', async (route) => {
+    await zoomLanded.promise;
+    await route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      body: grayscalePng(800, 800),
+    });
+  });
+  await openReader(page);
+  const layer = page.getByTestId('reader-zoom-layer');
+  const pageBox = page.getByTestId('reader-page-box').first();
+  const surface = (await page.getByTestId('reader-surface').boundingBox())!;
+  await expect(pageBox.locator('img')).toHaveCount(0);
+
+  await page.mouse.dblclick(surface.x + surface.width / 2, surface.y + surface.height / 2);
+  await expect.poll(async () => (await zoomState(layer)).scale).toBeGreaterThan(1);
+  const zoomed = await zoomState(layer);
+
+  zoomLanded.resolve();
+  // The placeholder is portrait: a square box means the decoded size reached the reader.
+  await expect(pageBox.locator('img')).toBeVisible({ timeout: 20_000 });
+  await expect
+    .poll(async () => pageBox.evaluate((box) => box.offsetWidth === box.offsetHeight))
+    .toBe(true);
+  expect(await zoomState(layer)).toEqual(zoomed);
+});
+
 test('Given a zoomed page, When the page changes, Then the zoom resets to scale 1', async ({
   page,
   quickOnboarding,

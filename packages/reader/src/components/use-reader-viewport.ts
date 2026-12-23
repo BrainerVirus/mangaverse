@@ -37,7 +37,7 @@ export function useReaderViewport(): {
       // viewport instead of collapsing every fit box to zero.
       if (width <= 0 || height <= 0) return;
       // An unchanged box keeps the previous object: a fresh viewport rebuilds
-      // the session (and resets zoom) even when nothing moved.
+      // the session even when nothing moved.
       setViewport((previous) =>
         previous.width === width && previous.height === height
           ? previous
