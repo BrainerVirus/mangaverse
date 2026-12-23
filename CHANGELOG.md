@@ -25,6 +25,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - on phones, moving focus to a control near the bottom of the screen now scrolls it clear of the navigation bar.
+- a theme picked while the app was still loading is no longer replaced by the old one.
 - a mouse-wheel zoom is kept when a page finishes loading or the window resizes.
 - zooming while a page was still loading no longer resets when the image arrives.
 - Going Back to the library right after opening a title now returns to where you were instead of the top (#770).

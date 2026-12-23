@@ -263,6 +263,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [appliedTheme, awaitingDefinition, settings]);
 
   const updateSettings = (nextSettings: ThemeSettings) => {
+    // A choice is newer than any stored row still on its way: a late hydration must not undo it.
+    hydratedRef.current = true;
     setSettings(nextSettings);
     persistRef.current?.(nextSettings);
   };
