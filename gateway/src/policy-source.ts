@@ -14,9 +14,15 @@
  * Both are read at most every 60 s per isolate.
  */
 import type { KvNamespaceLike } from './kill-switch.ts';
-import { createPolicyRegistry, resolveTrustRoot, type PolicyRegistry } from './policy-artifact.ts';
+import {
+  createPolicyRegistry,
+  resolveTrustRoot,
+  type PolicyRegistry,
+  type TrustRoot,
+} from './policy-artifact.ts';
 import {
   isPolicyRevision,
+  samePolicyContent,
   verifyPolicyBundle,
   type PolicyChannel,
   type VerifiedBundle,
@@ -106,8 +112,14 @@ export function createPolicySource(options: PolicySourceOptions): PolicySource {
   let active: ActivePolicy | null = null;
   let readAt = 0;
   let inflight: Promise<ActivePolicy> | null = null;
-  /** The saved bundle rarely changes; checking ~40 signatures every minute would cost CPU. */
+  /** The saved bundle rarely changes; checking it again every minute would cost CPU. */
   let lastSaved: { readonly raw: string; readonly result: VerifiedBundle } | null = null;
+  /** The same for a bundle in KV that is not used, under the keys it was checked with. */
+  let lastUnused: {
+    readonly raw: string;
+    readonly trustRoot: TrustRoot;
+    readonly rejected: string | null;
+  } | null = null;
 
   async function verifySaved(raw: string): Promise<VerifiedBundle> {
     if (lastSaved?.raw === raw) return lastSaved.result;
@@ -152,25 +164,47 @@ export function createPolicySource(options: PolicySourceOptions): PolicySource {
     let saved = firstSaved;
     for (let attempt = 0; attempt < SAVE_ATTEMPTS; attempt += 1) {
       const base = await baseline(saved.bundle);
+      const root = base.trustRoot;
       const refuse = (reason: string): ActivePolicy => {
         log?.({ event: 'policy_rejected', reason, using: base.policy.revision });
         return { ...base.policy, rejected: reason };
       };
       if (offered.failed) return refuse('kv_unavailable');
       const { raw } = offered;
-      if (raw === null || (raw === saved.bundle && base.policy.origin === 'bundle')) {
-        return base.policy;
+      if (raw === null) return base.policy;
+      if (raw === saved.bundle) {
+        const result = await verifySaved(raw);
+        return result.ok ? base.policy : refuse(result.reason);
+      }
+      if (lastUnused?.raw === raw && lastUnused.trustRoot === root) {
+        return lastUnused.rejected === null ? base.policy : refuse(lastUnused.rejected);
       }
       const candidate = await verifyPolicyBundle(raw, {
         channel,
-        trustRoot: base.trustRoot,
+        trustRoot: root,
         bundleKeys,
         nowMs: now(),
       });
-      if (!candidate.ok) return refuse(candidate.reason);
-      if (candidate.revision <= base.floor) return refuse('older');
+      if (!candidate.ok) {
+        // Time alone can make this one valid, so it is checked again.
+        if (candidate.reason !== 'key_not_yet_valid') {
+          lastUnused = { raw, trustRoot: root, rejected: candidate.reason };
+        }
+        return refuse(candidate.reason);
+      }
+      if (candidate.revision <= base.floor) {
+        // After a deploy, KV often still holds the bundle that `policy.json` was signed with.
+        const isDeployed =
+          base.policy.origin === 'deployed' &&
+          candidate.revision === deployedRevision &&
+          samePolicyContent(candidate.content, artifact);
+        lastUnused = { raw, trustRoot: root, rejected: isDeployed ? null : 'older' };
+        return isDeployed ? base.policy : refuse('older');
+      }
       if (await store.save(raw, saved.version)) {
         log?.({ event: 'policy_applied', channel, revision: candidate.revision });
+        // Checked with the deployed keys alone, as `verifySaved` would.
+        if (root === (await trustRoot)) lastSaved = { raw, result: candidate };
         const { registry, revision } = candidate;
         return { registry, origin: 'bundle', revision, rejected: null };
       }

@@ -7,6 +7,7 @@
  * policy (and `GATEWAY_TRUST_ROOT`) says which keys count, and its `bundleKeys` says which of
  * them may sign a bundle.
  */
+import { canonicalDocumentText } from './canonical.ts';
 import { createPolicyRegistry, type PolicyRegistry, type TrustRoot } from './policy-artifact.ts';
 import {
   CATALOG_TRUST_FORMAT_VERSION,
@@ -48,6 +49,8 @@ export type VerifiedBundle =
       /** The deployed keys plus this bundle's own revocations. */
       readonly trustRoot: TrustRoot;
       readonly registry: PolicyRegistry;
+      /** The signed fields, to compare with another policy. */
+      readonly content: Readonly<Record<string, unknown>>;
     }
   | { readonly ok: false; readonly reason: string; readonly revision?: number };
 
@@ -69,6 +72,22 @@ export function policyChannel(raw: string | undefined): PolicyChannel {
 
 export function isPolicyRevision(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+}
+
+/** True when two policies decide every request alike, whatever their revision or keys. */
+export function samePolicyContent(
+  left: Readonly<Record<string, unknown>>,
+  right: Readonly<Record<string, unknown>>,
+): boolean {
+  const text = (policy: Readonly<Record<string, unknown>>): string =>
+    canonicalDocumentText([
+      policy['policyVersion'],
+      policy['minimumClientVersion'],
+      policy['revokedKeys'] ?? [],
+      policy['revokedDigests'] ?? [],
+      policy['entries'],
+    ]);
+  return text(left) === text(right);
 }
 
 function bundleSigningBytes(bundle: Readonly<Record<string, unknown>>): Uint8Array {
@@ -96,8 +115,8 @@ function parseBundle(raw: string): Readonly<Record<string, unknown>> | undefined
 }
 
 /**
- * Verifies one bundle text. Nothing in it is used before the signature is checked. An entry
- * that does not verify is dropped on its own, as in the deployed policy.
+ * Verifies one bundle text. Nothing in it is used before the signature is checked. The registry
+ * checks each entry before its first use, and drops a bad one on its own, as in the deployed policy.
  */
 export async function verifyPolicyBundle(raw: string, trust: BundleTrust): Promise<VerifiedBundle> {
   if (raw.length > MAX_POLICY_BUNDLE_LENGTH) return { ok: false, reason: 'too_large' };
@@ -146,7 +165,7 @@ export async function verifyPolicyBundle(raw: string, trust: BundleTrust): Promi
     },
     { trustRoot, nowMs: trust.nowMs },
   );
-  const { fatal } = await registry.summary();
+  const { fatal } = await registry.header();
   if (fatal !== undefined) return { ok: false, reason: fatal, revision };
-  return { ok: true, revision, trustRoot, registry };
+  return { ok: true, revision, trustRoot, registry, content: bundle };
 }

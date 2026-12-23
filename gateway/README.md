@@ -237,7 +237,16 @@ canonical JSON without `signature`). Each entry keeps its own signature. Unlike 
 `policy.json` may sign a bundle.
 
 **Which policy is used.** The highest revision among the deployed `policy.json`, the last accepted bundle and the one
-in KV. A bundle must be higher than the other two; the same revision with other content is refused.
+in KV. A bundle must be higher than the other two; the same revision with other content is refused. The same revision
+with the same content as the deployed policy or the saved bundle changes nothing and is not reported as rejected.
+
+**Raise `revision` with every edit.** Only the revision decides, so an edited `policy.json` that keeps its old number can
+lose to a published bundle, and nothing says so. `sign` raises it for you. After a hand edit, raise it yourself:
+`pnpm gateway:policy check`, part of `pnpm lint`, fails when a policy file differs from `main` without a higher
+revision. New keys in `publisherKeys` and `bundleKeys` need none, because they always come from the deployed file.
+
+**When entries are checked.** The bundle's signature is checked once per bundle text. Each entry's digest, plan and own
+signature are checked before its first use, for the requested source only; `/health` checks them all.
 
 **Why the last accepted bundle is also saved in the Durable Object.** With KV alone, a missing, damaged or older bundle
 would send a new isolate back to a `policy.json` that may still list a source you removed. Instead:
@@ -273,8 +282,10 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 
 - `draft` takes the requests from the recipe and asks for what a recipe cannot say: image hosts, image paths, redirects
   and whether images need a `Referer`. Review the diff before signing; an unsigned entry opens nothing.
-- `sign` shows the hosts each new entry opens, asks for confirmation, raises the revision and checks the bundle with the
-  Worker's own code. It uses no network and never prints the key.
+- `sign` shows what the bundle opens, closes and changes, and which revocations it drops. It compares with the last bundle
+  signed on this computer (`gateway/.policy/`) or the policy on `origin/main`, whichever has the higher revision, so run
+  `git fetch` first. With neither, it lists every entry. Then it asks for confirmation, raises the revision and checks
+  the bundle with the Worker's own code. It uses no network and never prints the key.
 - The nightly policy lives in `policy.nightly.json`, which the first nightly draft creates from `policy.json`. A deploy
   bundles only `policy.json`. If its revision passes nightly's, nightly-only sources close until nightly is signed again.
 - Keep the entry of every version still listed in the catalogue's `webReleases`; a request selects by provider, version
@@ -514,9 +525,20 @@ Redeploy after a gateway change with `npx wrangler@4.172.1 deploy` from `gateway
 7. Check `GET /health` with the token, `/registry/mangadex/1`, then one reviewed
    request with a real session token.
 
-A takedown is a KV write, no deploy:
-`npx wrangler@4.172.1 kv key put disabled-routes '["mangadex:pages"]' --binding GATEWAY_KV --remote`
-(add `--env nightly` for nightly). Without `--remote`, wrangler 4 only writes to this computer and the source stays up.
+A takedown is a KV write, no deploy. **Each write replaces the whole list**, so anything you leave out opens again. Read
+the current value first, then write it back with the new item added:
+
+```sh
+npx wrangler@4.172.1 kv key get disabled-providers --binding GATEWAY_KV --remote
+# a whole source; "manhwaus" stands for what was already listed
+npx wrangler@4.172.1 kv key put disabled-providers '["manhwaus","mangagoku"]' --binding GATEWAY_KV --remote
+
+npx wrangler@4.172.1 kv key get disabled-routes --binding GATEWAY_KV --remote
+# one operation of a source
+npx wrangler@4.172.1 kv key put disabled-routes '["mangadex:pages"]' --binding GATEWAY_KV --remote
+```
+
+Add `--env nightly` for nightly. Without `--remote`, wrangler 4 only uses a copy on this computer and the source stays up.
 
 ### Nightly Worker (not created yet)
 

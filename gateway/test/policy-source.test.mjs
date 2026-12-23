@@ -105,6 +105,23 @@ async function setup({ bundled = [entry("alpha")], bundledRevision = 5, env } = 
   };
 }
 
+/** Counts signature checks while `run` works; each one costs Worker CPU. */
+async function countVerifies(run) {
+  const { subtle } = crypto;
+  const real = subtle.verify;
+  let count = 0;
+  subtle.verify = function verify(algorithm, ...rest) {
+    if ((algorithm.name ?? algorithm) === "Ed25519") count += 1;
+    return real.call(this, algorithm, ...rest);
+  };
+  try {
+    await run();
+  } finally {
+    subtle.verify = real;
+  }
+  return count;
+}
+
 async function ask(harness, url, identity = {}) {
   const id = new URL(url).hostname.split(".")[0];
   const response = await harness.gateway.handle(
@@ -218,6 +235,76 @@ test("the same revision with other content is refused", async () => {
   const isolate = await s.isolate();
   assert.equal(await ask(isolate, BETA), "403 plan_not_found");
   assert.equal((await health(isolate)).rejected, "older");
+});
+
+test("a bundle the deploy already contains is not reported, and is checked once", async () => {
+  const s = await setup({ bundledRevision: 6, bundled: [entry("alpha"), entry("beta")] });
+  // Published after the deploy, so never saved.
+  s.values[KEY] = await s.bundle(6, [entry("alpha"), entry("beta")]);
+  const isolate = await s.isolate();
+  assert.equal(await ask(isolate, ALPHA), 200);
+  assert.deepEqual(await health(isolate), {
+    channel: "stable",
+    origin: "deployed",
+    revision: 6,
+    rejected: null,
+  });
+  s.clock.advance(61_000);
+  assert.equal(await countVerifies(() => ask(isolate, ALPHA)), 0);
+});
+
+test("the saved bundle is not reported when a deploy has caught up with it", async () => {
+  const s = await setup();
+  s.values[KEY] = await s.bundle(6, [entry("alpha"), entry("beta")]);
+  assert.equal(await ask(await s.isolate(), BETA), 200);
+  const isolate = await s.isolate({ policy: { ...s.policy, revision: 6 } });
+  assert.equal(await ask(isolate, ALPHA), 200);
+  const { origin, rejected } = await health(isolate);
+  assert.deepEqual({ origin, rejected }, { origin: "deployed", rejected: null });
+});
+
+test("a refused bundle is checked once and still reported", async () => {
+  const s = await setup();
+  s.values[KEY] = await s.bundle(4, [entry("alpha"), entry("beta")]);
+  const isolate = await s.isolate();
+  await ask(isolate, ALPHA);
+  s.clock.advance(61_000);
+  assert.equal(await countVerifies(() => ask(isolate, ALPHA)), 0);
+  assert.equal((await health(isolate)).rejected, "older");
+});
+
+test("a key that is not valid yet is tried again, not remembered as refused", async () => {
+  const s = await setup();
+  const next = await createTestSigningKey({ keyId: "next-key" });
+  const validFrom = new Date(s.clock.now() + 30_000).toISOString();
+  const policy = {
+    ...s.policy,
+    publisherKeys: [...s.policy.publisherKeys, { ...next.keyRecord, validFrom }],
+    bundleKeys: [next.keyId],
+  };
+  s.values[KEY] = await s.bundle(6, [entry("alpha"), entry("beta")], {}, next);
+  const isolate = await s.isolate({ policy });
+  assert.equal(await ask(isolate, BETA), "403 plan_not_found");
+  assert.equal((await health(isolate)).rejected, "key_not_yet_valid");
+  s.clock.advance(61_000);
+  assert.equal(await ask(isolate, BETA), 200);
+});
+
+test("a request checks the bundle and its own source's entries, not every source", async () => {
+  const s = await setup();
+  const others = Array.from({ length: 10 }, (_, index) => entry(`other${index}`));
+  const forged = JSON.parse(await s.bundle(6, [entry("alpha"), entry("beta"), ...others]));
+  // The entry signature still counts, although the bundle's own signature covers the entry.
+  forged.entries[1].signature = forged.entries[0].signature;
+  const { signature: _signature, ...unsigned } = forged;
+  s.values[KEY] = JSON.stringify(await signPolicyBundle(unsigned, signer(s.key)));
+  const isolate = await s.isolate();
+  assert.equal(await countVerifies(() => ask(isolate, ALPHA)), 2);
+  s.clock.advance(61_000);
+  assert.equal(await countVerifies(() => ask(isolate, ALPHA)), 0);
+  assert.equal(await ask(isolate, BETA), "503 plan_verification_failed");
+  const report = await (await isolate.gateway.handle(healthRequest("t"))).json();
+  assert.equal(report.policyEntries, 11);
 });
 
 test("a deploy with a newer policy wins over the saved bundle", async () => {

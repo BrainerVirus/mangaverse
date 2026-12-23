@@ -1345,17 +1345,14 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       return json({ error: 'not_found' }, 404, cors);
     }
     const { registry } = await policySource.current();
-    const summary = await registry.summary();
-    if (summary.fatal !== undefined) return json({ error: 'policy_unavailable' }, 503, cors);
-    const entry = summary.entries.find(
-      (candidate) =>
-        candidate.providerId === providerId && candidate.revision === Number(revisionRaw),
-    );
+    const { fatal, minimumClientVersion } = await registry.header();
+    if (fatal !== undefined) return json({ error: 'policy_unavailable' }, 503, cors);
+    const entry = await registry.findPublic(providerId, Number(revisionRaw));
     if (entry === undefined) return json({ error: 'not_found' }, 404, cors);
     return new Response(
       JSON.stringify({
         policyVersion: 1,
-        minimumClientVersion: summary.minimumClientVersion,
+        minimumClientVersion,
         entry,
         signedDescriptor: gatewaySignedDescriptor(entry),
       }),

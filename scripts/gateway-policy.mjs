@@ -6,12 +6,15 @@
  *                       [--redirect "from-host https://to-host/path"]... [--referer | --no-referer]
  *   pnpm gateway:policy promote <provider-id>
  *   pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n]
+ *   pnpm gateway:policy check
  *
  * `draft` adds an unsigned entry to the policy file and asks for what a recipe cannot state.
  * `promote` copies a source that was checked on nightly to the stable policy. `sign` is for the
- * owner only: it signs the new entries and the whole bundle, checks the result with the
- * Worker's own code, and prints the command that publishes it. Nothing here uses the network.
+ * owner only: it shows what changes, signs the new entries and the whole bundle, checks the
+ * result with the Worker's own code, and prints the command that publishes it. `check` runs in
+ * `pnpm lint` and refuses an edited policy with the old revision. Nothing here uses the network.
  */
+import { spawnSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, sign as signBytes } from "node:crypto";
 import {
   existsSync,
@@ -29,7 +32,11 @@ import { parseArgs } from "node:util";
 import { documentDigest } from "../gateway/src/canonical.ts";
 import { compileReviewedDocument } from "../gateway/src/plan.ts";
 import { resolveTrustRoot } from "../gateway/src/policy-artifact.ts";
-import { signPolicyBundle, verifyPolicyBundle } from "../gateway/src/policy-bundle.ts";
+import {
+  samePolicyContent,
+  signPolicyBundle,
+  verifyPolicyBundle,
+} from "../gateway/src/policy-bundle.ts";
 import { descriptorSigningBytes, gatewaySignedDescriptor } from "../gateway/src/signatures.ts";
 
 const GATEWAY_DIR = fileURLToPath(new URL("../gateway", import.meta.url));
@@ -64,6 +71,19 @@ function readPolicies(gatewayDir, channel) {
     deployed,
     policy: existsSync(files.working) ? readJson(files.working) : deployed,
   };
+}
+
+function git(cwd, ...args) {
+  // A git hook sets these, and `./` paths would then resolve against the wrong folder.
+  const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, GIT_INDEX_FILE: _index, ...env } = process.env;
+  const { status, stdout } = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+  return status === 0 ? stdout : null;
+}
+
+/** The file as it is in a commit, or null when the commit or the file is not there. */
+function readCommitted(file, commit) {
+  const text = git(path.dirname(file), "show", `${commit}:./${path.basename(file)}`);
+  return text === null ? null : JSON.parse(text);
 }
 
 const nameOf = (entry) => `${entry.providerId} ${entry.version} (revision ${entry.revision})`;
@@ -225,17 +245,35 @@ function hostsOf(document) {
   return [...new Set([...urls, ...images, ...redirects])];
 }
 
+function validity({ validFrom, validUntil }) {
+  const parts = [validFrom && `from ${validFrom}`, validUntil && `until ${validUntil}`];
+  return parts.filter(Boolean).join(" ") || "always";
+}
+
+/** What the owner can set on an entry outside its document, as shown on screen. */
+const switchesOf = (entry) => ({
+  enabled: entry.enabled ? "yes" : "no",
+  valid: validity(entry),
+  "disabled operations": [...(entry.disabledOperations ?? [])].sort().join(", ") || "none",
+});
+
 function describe({ document, ...entry }) {
   const paths = [
     ...new Set(Object.values(document.resources ?? {}).flatMap((r) => r.pathTemplates)),
   ];
-  return [
-    nameOf(entry),
-    `  hosts:       ${hostsOf(document).join(", ")}`,
-    `  operations:  ${Object.keys(document.operations).join(", ")}`,
-    `  image paths: ${paths.join(", ") || "none"}`,
-    `  Referer:     ${document.imageReferer === "origin" ? document.source : "not sent"}`,
-  ].join("\n");
+  const redirects = (document.redirects ?? []).flatMap(({ from, to, pathTemplates }) =>
+    pathTemplates.map((template) => `${from} -> ${to}${template}`),
+  );
+  const rows = {
+    hosts: hostsOf(document).join(", "),
+    operations: Object.keys(document.operations).join(", "),
+    "image paths": paths.join(", ") || "none",
+    redirects: redirects.join(", ") || "none",
+    Referer: document.imageReferer === "origin" ? document.source : "not sent",
+    ...switchesOf(entry),
+  };
+  const lines = Object.entries(rows).map(([name, value]) => `  ${`${name}:`.padEnd(21)}${value}`);
+  return [nameOf(entry), ...lines].join("\n");
 }
 
 async function loadRecipe(file) {
@@ -316,15 +354,90 @@ function signEntry(entry, { keyId, sign }) {
   return { providerId, version, revision, digest, ...signed, ...rest };
 }
 
-/** Digests are recomputed, so hand edits to a draft are signed as they are now. */
-async function signEntries(entries, signer) {
+/** Digests are recomputed, so hand edits to a draft are shown and signed as they are now. */
+async function refreshDrafts(entries) {
   return Promise.all(
     entries.map(async (entry) =>
       entry.signature === undefined
-        ? signEntry({ ...entry, digest: await documentDigest(entry.document) }, signer)
+        ? { ...entry, digest: await documentDigest(entry.document) }
         : entry,
     ),
   );
+}
+
+/**
+ * The policy people use now, as far as this computer knows: the newest of the last signed bundle
+ * and the policy files on origin/main. Files on disk do not count, because they hold the edits
+ * that `sign` has to show.
+ */
+async function readBaseline(files, trust, log) {
+  const found = [];
+  if (existsSync(files.bundle)) {
+    const raw = readFileSync(files.bundle, "utf8");
+    const result = await verifyPolicyBundle(raw, trust);
+    if (result.ok) found.push({ name: "the last signed bundle", policy: result.content });
+    else log(`Ignored ${files.bundle}: ${result.reason}`);
+  }
+  for (const file of new Set([files.working, files.deployed])) {
+    const policy = readCommitted(file, "origin/main");
+    if (policy) found.push({ name: `${path.basename(file)} on origin/main`, policy });
+  }
+  const revisionOf = ({ policy }) => policy.revision ?? 0;
+  return found.sort((left, right) => revisionOf(right) - revisionOf(left))[0] ?? null;
+}
+
+/** Hosts of the entries that can answer requests. */
+function openHosts({ entries, revokedKeys = [], revokedDigests = [] }, nowMs) {
+  const open = entries.filter(
+    ({ enabled, validUntil, digest, keyId }) =>
+      enabled &&
+      !(validUntil && Date.parse(validUntil) <= nowMs) &&
+      !revokedDigests.includes(digest) &&
+      !revokedKeys.includes(keyId),
+  );
+  return new Set(open.flatMap(({ document }) => hostsOf(document)));
+}
+
+/** Everything a signature would change, as text. */
+function describeChanges(before, after, nowMs) {
+  const idOf = ({ providerId, revision, digest }) => `${providerId}/${revision}/${digest}`;
+  const old = new Map(before.entries.map((entry) => [idOf(entry), entry]));
+  const kept = new Set(after.entries.map(idOf));
+  const missing = (from, to) => [...from].filter((item) => !new Set(to).has(item));
+  const revocations = ({ revokedKeys = [], revokedDigests = [] }) => [
+    ...revokedKeys,
+    ...revokedDigests,
+  ];
+  const changed = after.entries.flatMap((entry) => {
+    const previous = old.get(idOf(entry));
+    if (!previous) return [];
+    const was = switchesOf(previous);
+    const lines = Object.entries(switchesOf(entry))
+      .filter(([name, value]) => value !== was[name])
+      .map(([name, value]) => `  ${name}: ${was[name]} -> ${value}`);
+    return lines.length > 0 ? [[nameOf(entry), ...lines].join("\n")] : [];
+  });
+  const blocks = [
+    ["Opened", after.entries.filter((entry) => !old.has(idOf(entry))).map(describe)],
+    ["Closed", before.entries.filter((entry) => !kept.has(idOf(entry))).map(describe)],
+    ["Changed", changed],
+  ];
+  const [hostsBefore, hostsAfter] = [openHosts(before, nowMs), openHosts(after, nowMs)];
+  const lists = [
+    ["Hosts opened", missing(hostsAfter, hostsBefore)],
+    ["Hosts closed", missing(hostsBefore, hostsAfter)],
+    ["Revocations removed", missing(revocations(before), revocations(after))],
+    ["Revocations added", missing(revocations(after), revocations(before))],
+  ];
+  const clients = [before.minimumClientVersion, after.minimumClientVersion];
+  if (clients[0] !== undefined && clients[0] !== clients[1]) {
+    lists.push(["Minimum client version", [clients.join(" -> ")]]);
+  }
+  const text = [
+    ...blocks.map(([title, items]) => items.length > 0 && `${title}:\n${items.join("\n")}`),
+    ...lists.map(([title, items]) => items.length > 0 && `${title}: ${items.join(", ")}`),
+  ].filter(Boolean);
+  return text.length > 0 ? text.join("\n") : "No changes.";
 }
 
 export async function sign({
@@ -338,24 +451,33 @@ export async function sign({
 }) {
   const { files, deployed, policy } = readPolicies(gatewayDir, channel);
   const signer = loadSigner(keyFile, deployed);
-  const lowest = Math.max(deployed.revision, policy.revision) + 1;
+  const root = await resolveTrustRoot(deployed, undefined);
+  if (!root.ok) throw new PolicyStop(`policy.json has unusable keys: ${root.reason}`);
+  const trust = { channel, trustRoot: root.value, bundleKeys: deployed.bundleKeys, nowMs };
+
+  const baseline = await readBaseline(files, trust, log);
+  const used = [deployed, policy, baseline?.policy].map((item) => item?.revision ?? 0);
+  const lowest = Math.max(...used) + 1;
   const next = revision ?? lowest;
   if (!Number.isSafeInteger(next) || next < lowest) {
     throw new PolicyStop(`--revision must be ${lowest} or higher.`);
   }
 
-  const drafts = policy.entries.filter((entry) => entry.signature === undefined);
-  log(`Channel ${channel}, revision ${next}, ${policy.entries.length} entries.`);
-  log(drafts.length > 0 ? `New:\n${drafts.map(describe).join("\n")}` : "No new entries.");
-  const absent = deployed.entries.filter(
-    ({ digest }) => !policy.entries.some((entry) => entry.digest === digest),
+  const current = { ...policy, entries: await refreshDrafts(policy.entries) };
+  log(`Channel ${channel}, revision ${next}, ${current.entries.length} entries.`);
+  log(
+    baseline
+      ? `Compared with ${baseline.name} (revision ${baseline.policy.revision ?? "none"}):`
+      : "Nothing to compare with, so this is everything the bundle holds:",
   );
-  if (absent.length > 0) log(`Closed on this channel: ${absent.map(nameOf).join(", ")}`);
+  log(describeChanges(baseline?.policy ?? { entries: [] }, current, nowMs));
   if (!/^yes$/i.test((await ask('\nType "yes" to sign: ')).trim())) {
     throw new PolicyStop("Nothing was signed.");
   }
 
-  const entries = await signEntries(policy.entries, signer);
+  const entries = current.entries.map((entry) =>
+    entry.signature === undefined ? signEntry(entry, signer) : entry,
+  );
   const ids = entries.map((entry) => `${entry.providerId}/${entry.revision}`);
   if (new Set(ids).size !== ids.length) {
     throw new PolicyStop("Two entries of one source have the same revision.");
@@ -376,10 +498,6 @@ export async function sign({
     ),
   );
 
-  const root = await resolveTrustRoot(deployed, undefined);
-  if (!root.ok) throw new PolicyStop(`policy.json has unusable keys: ${root.reason}`);
-  const { bundleKeys } = deployed;
-  const trust = { channel, trustRoot: root.value, bundleKeys, nowMs };
   const result = await verifyPolicyBundle(bundle, trust);
   if (!result.ok) throw new PolicyStop(`The gateway would refuse this bundle: ${result.reason}`);
   const summary = await result.registry.summary();
@@ -403,11 +521,39 @@ Signed and checked. What is left for you:
 3. Run pnpm format and commit ${path.basename(files.working)}.`);
 }
 
+// --- check ---------------------------------------------------------------------------------------
+
+/**
+ * A policy is chosen by its revision alone, so an edit that keeps the old one can lose to a bundle
+ * that is already published. Keys need no new revision: they always come from the deployed file.
+ */
+export function checkRevisions({ gatewayDir, log }) {
+  const base = git(gatewayDir, "merge-base", "origin/main", "HEAD")?.trim();
+  if (!base) {
+    if (process.env.CI) throw new PolicyStop("The policy check needs origin/main and its history.");
+    log("Policy revisions not checked: there is no origin/main here.");
+    return;
+  }
+  for (const channel of ["stable", "nightly"]) {
+    const { working } = policyFiles(gatewayDir, channel);
+    const before = existsSync(working) ? readCommitted(working, base) : null;
+    if (!before) continue;
+    const after = readJson(working);
+    const [was, is] = [before.revision ?? 0, after.revision ?? 0];
+    if (is > was || (is === was && samePolicyContent(before, after))) continue;
+    throw new PolicyStop(
+      `gateway/${path.basename(working)} changed but its revision is ${is === was ? "still " : ""}${is}. ` +
+        `The gateway may ignore the change. Set "revision" to ${was + 1} or higher, or run sign.`,
+    );
+  }
+}
+
 // --- Command -------------------------------------------------------------------------------------
 
 const USAGE = `Usage: pnpm gateway:policy draft <recipe.json> [options]
        pnpm gateway:policy promote <provider-id>
-       pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n]`;
+       pnpm gateway:policy sign --key <file.pem> [--channel nightly] [--revision n]
+       pnpm gateway:policy check`;
 
 export function parseCommand(argv) {
   let parsed;
@@ -435,6 +581,7 @@ export function parseCommand(argv) {
     draft: target !== undefined,
     promote: target !== undefined,
     sign: target === undefined && flags.key !== undefined,
+    check: target === undefined,
   }[command];
   if (!complete || rest.length > 0) throw new PolicyStop(USAGE);
   if (flags.channel !== "stable" && flags.channel !== "nightly") {
@@ -445,6 +592,10 @@ export function parseCommand(argv) {
 
 async function main(argv) {
   const { command, target, flags } = parseCommand(argv);
+  if (command === "check") {
+    checkRevisions({ gatewayDir: GATEWAY_DIR, log: console.log });
+    return;
+  }
   const interactive = !process.env.CI && process.stdin.isTTY && process.stdout.isTTY;
   if (command === "sign" && !interactive) {
     throw new PolicyStop("Run sign yourself in your own terminal, not in CI or an agent session.");

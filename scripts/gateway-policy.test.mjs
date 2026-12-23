@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,6 +11,7 @@ import { documentDigest } from "../gateway/src/canonical.ts";
 import { resolveTrustRoot } from "../gateway/src/policy-artifact.ts";
 import { verifyPolicyBundle } from "../gateway/src/policy-bundle.ts";
 import {
+  checkRevisions,
   draft,
   draftDocument,
   parseCommand,
@@ -17,6 +19,9 @@ import {
   promote,
   sign,
 } from "./gateway-policy.mjs";
+
+// A git hook sets these, and they would point git at this repository instead of the test's own.
+for (const name of ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"]) delete process.env[name];
 
 const request = (url, params = {}) => ({
   method: "GET",
@@ -113,6 +118,10 @@ function workspace(t) {
   writeFileSync(recipeFile, JSON.stringify(RECIPE));
   const lines = [];
   const read = (name) => JSON.parse(readFileSync(join(dir, name), "utf8"));
+  const git = (...args) => {
+    const identity = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+    execFileSync("git", [...identity, "-c", "commit.gpgsign=false", ...args], { cwd: dir });
+  };
   const base = { gatewayDir: dir, channel: "stable", log: (line) => lines.push(line) };
   return {
     dir,
@@ -120,6 +129,22 @@ function workspace(t) {
     deployed,
     read,
     output: () => lines.join("\n"),
+    /** What was logged since the last call. */
+    fresh: () => lines.splice(0).join("\n"),
+    /** Applies `change` to a policy file. */
+    edit(change, name = "policy.json") {
+      const policy = read(name);
+      change(policy);
+      writeFileSync(join(dir, name), JSON.stringify(policy));
+    },
+    /** Makes the policy files on disk the ones on origin/main. */
+    commitToMain() {
+      git("init", "--quiet");
+      git("add", "--", "*.json");
+      git("commit", "--quiet", "--no-verify", "--message", "policy");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+    },
+    check: () => checkRevisions(base),
     draft: (options) => draft({ ...base, recipeFile, flags: FLAGS, ...options }),
     sign: (options) => sign({ ...base, keyFile, ask: async () => "yes", ...options }),
     promote: () => promote({ ...base, providerId: "kumo" }),
@@ -256,18 +281,120 @@ test("a source goes to nightly first and is promoted with the same digest", asyn
   assert.deepEqual(await digests("stable"), await digests("nightly"));
 });
 
-test("sign says which deployed sources the bundle closes", async (t) => {
+test("after a promote, sign shows the hosts it is about to open", async (t) => {
+  const w = workspace(t);
+  await w.sign();
+  await w.draft({ channel: "nightly" });
+  await w.sign({ channel: "nightly" });
+  await w.promote();
+  w.fresh();
+  await w.sign();
+  const output = w.fresh();
+  assert.doesNotMatch(output, /No changes|No new entries/);
+  assert.match(output, /Compared with the last signed bundle \(revision 4\)/);
+  assert.match(output, /Opened:\nkumo 1\.0\.0 \(revision 1\)\n {2}hosts: +kumo\.example/);
+  assert.match(output, /Hosts opened: kumo\.example, \*\.kumo-cdn\.example/);
+  await w.sign();
+  assert.match(w.fresh(), /No changes/);
+});
+
+test("sign lists every entry when there is nothing to compare with", async (t) => {
   const w = workspace(t);
   await w.draft();
   await w.sign();
-  const policy = w.read("policy.json");
-  writeFileSync(join(w.dir, "policy.nightly.json"), JSON.stringify({ ...policy, entries: [] }));
-  await w.sign({ channel: "nightly" });
-  assert.match(w.output(), /Closed on this channel: kumo 1\.0\.0/);
+  rmSync(join(w.dir, ".policy"), { recursive: true });
+  w.fresh();
+  await w.sign();
+  assert.match(w.fresh(), /Nothing to compare with.*\nOpened:\nkumo 1\.0\.0/s);
+});
+
+test("without a signed bundle, sign compares with the policy on origin/main", async (t) => {
+  const w = workspace(t);
+  await w.draft();
+  await w.sign();
+  rmSync(join(w.dir, ".policy"), { recursive: true });
+  w.commitToMain();
+  w.fresh();
+  await w.sign();
+  assert.match(w.fresh(), /Compared with policy\.json on origin\/main \(revision 4\).*No changes/s);
+});
+
+test("an altered signed bundle is not trusted for the comparison", async (t) => {
+  const w = workspace(t);
+  await w.draft();
+  await w.sign();
+  w.edit((bundle) => (bundle.revision = 9), ".policy/stable.json");
+  w.fresh();
+  await w.sign();
+  assert.match(w.fresh(), /Ignored .*signature_invalid.*Nothing to compare with/s);
+});
+
+test("sign shows closed sources, changed switches and removed revocations", async (t) => {
+  const w = workspace(t);
+  await w.draft();
+  w.edit((policy) => {
+    policy.revokedDigests = ["a".repeat(64)];
+    policy.revokedKeys = ["old-key"];
+  });
+  await w.sign();
+  w.fresh();
+
+  w.edit((policy) => {
+    policy.revokedDigests = [];
+    policy.revokedKeys = [];
+    Object.assign(policy.entries[0], {
+      enabled: false,
+      validUntil: "2099-01-01T00:00:00Z",
+      disabledOperations: ["pages"],
+    });
+  });
+  await w.sign();
+  const changed = w.fresh();
+  assert.match(changed, /Changed:\nkumo 1\.0\.0 \(revision 1\)/);
+  assert.match(changed, /enabled: yes -> no/);
+  assert.match(changed, /valid: always -> until 2099-01-01T00:00:00Z/);
+  assert.match(changed, /disabled operations: none -> pages/);
+  assert.match(changed, /Hosts closed: kumo\.example/);
+  assert.match(changed, /Revocations removed: old-key, a{64}/);
+
+  w.edit((policy) => (policy.entries = []));
+  await w.sign();
+  assert.match(w.fresh(), /Closed:\nkumo 1\.0\.0/);
+});
+
+test("an entry is shown with its redirects, switches and validity", async (t) => {
+  const w = workspace(t);
+  const redirect = ["kumo.example https://img.kumo-cdn.example/covers/{file}"];
+  await w.draft({ flags: { ...FLAGS, redirect } });
+  assert.match(w.fresh(), /redirects: +kumo\.example -> https:\/\/img\.kumo-cdn\.example\/covers\/\{file\}/);
+  w.edit((policy) => {
+    const validFrom = "2026-01-01T00:00:00Z";
+    Object.assign(policy.entries[0], { enabled: false, validFrom, disabledOperations: ["search"] });
+  });
+  await w.sign();
+  const output = w.fresh();
+  assert.match(output, /enabled: +no/);
+  assert.match(output, /valid: +from 2026-01-01T00:00:00Z/);
+  assert.match(output, /disabled operations: +search/);
+});
+
+test("a policy edit without a higher revision fails the check", async (t) => {
+  const w = workspace(t);
+  w.commitToMain();
+  w.check();
+  w.edit((policy) => policy.publisherKeys.push({ ...policy.publisherKeys[0], keyId: "next-key" }));
+  w.check();
+  w.edit((policy) => (policy.minimumClientVersion = 3));
+  assert.throws(w.check, /policy\.json changed but its revision is still 3.*4 or higher/s);
+  w.edit((policy) => (policy.revision = 2));
+  assert.throws(w.check, PolicyStop);
+  w.edit((policy) => (policy.revision = 4));
+  w.check();
 });
 
 test("the command line is checked", () => {
   assert.equal(parseCommand(["draft", "a.json", "--no-referer"]).flags.referer, false);
+  assert.equal(parseCommand(["check"]).command, "check");
   for (const argv of [[], ["draft"], ["sign"], ["promote"], ["draft", "a", "b"], ["sign", "--x"]]) {
     assert.throws(() => parseCommand(argv), PolicyStop, argv.join(" "));
   }

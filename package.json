@@ -16,7 +16,7 @@
     "test:watch": "vitest watch",
     "test:stories": "vitest run --config storybook/vitest.config.mts",
     "bootstrap": "pnpm install",
-    "lint": "oxlint api apps packages storybook vitest.config.ts && node lint/state-baseline.mjs && node lint/state-baseline.mjs --profile ui && node lint/ui-sdk-boundary.mjs && node lint/css-conventions.mjs && node scripts/registry-check.mjs && node scripts/check-vercel-config.mjs",
+    "lint": "oxlint api apps packages storybook vitest.config.ts && node lint/state-baseline.mjs && node lint/state-baseline.mjs --profile ui && node lint/ui-sdk-boundary.mjs && node lint/css-conventions.mjs && node scripts/registry-check.mjs && node scripts/check-vercel-config.mjs && node scripts/gateway-policy.mjs check",
     "registry:check": "node scripts/registry-check.mjs",
     "lint:baseline": "node lint/state-baseline.mjs",
     "lint:ui-baseline": "node lint/state-baseline.mjs --profile ui",
