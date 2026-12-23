@@ -21,4 +21,29 @@ export type SourceCatalogKeys = Readonly<
   Record<SourceCatalogChannel, readonly SourceCatalogPublicKey[]>
 >;
 
-export const SOURCE_CATALOG_PUBLIC_KEYS: SourceCatalogKeys = { stable: [], nightly: [] };
+export const SOURCE_CATALOG_PUBLIC_KEYS: SourceCatalogKeys = {
+  stable: [
+    {
+      keyId: 'mangaverse-catalog-v1',
+      role: 'active',
+      publicKey: 'h4NkVbDN-VLqucwhnM42SL-GMkXL-bqqV84M1PKp6Jc',
+    },
+    {
+      keyId: 'mangaverse-catalog-backup-v1',
+      role: 'backup',
+      publicKey: 'jQDA4nnNrmAy14sWfFCf0MuUuBzN5UO02PT4Cm03Vg0',
+    },
+  ],
+  nightly: [
+    {
+      keyId: 'mangaverse-catalog-nightly-v1',
+      role: 'active',
+      publicKey: 'PgdXCloJAkB03iFke1Lnb6M2sGE39Ztt9gAvi6GE4Po',
+    },
+    {
+      keyId: 'mangaverse-catalog-nightly-backup-v1',
+      role: 'backup',
+      publicKey: 'sgsI3nustS91OjOzhEi2a1Ks9sL7NmlD6uaxvai25Io',
+    },
+  ],
+};
