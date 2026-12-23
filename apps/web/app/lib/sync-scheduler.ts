@@ -4,7 +4,8 @@ import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-ada
 import { readGatewayAccess, readSyncConfig, runSyncNow, syncQueryKeys } from '@/features/sync';
 import { onboardingQueryKeys } from '@/features/onboarding/query-keys';
 import { connectGatewayAccess, readGatewayConfig } from './gateway-routing.js';
-import { createSyncScheduler, type SyncLockManager } from './sync-scheduler-core.js';
+import { refreshSourceCatalogInBackground } from './source-catalog-refresh.js';
+import { createSyncScheduler, webLocks } from './sync-scheduler-core.js';
 import { subscribeSyncSessionChanged } from './sync-session-signal.js';
 import { reportSyncPassSettled } from './sync-pass-status.js';
 
@@ -30,6 +31,8 @@ import { reportSyncPassSettled } from './sync-pass-status.js';
  * it (#504): the gateway asks on demand and the session holder refreshes. On Electron the
  * desktop platform has no gateway, so nothing ever asks.
  *
+ * A pass that finds a session also brings the source catalogue up to date (#788).
+ *
  * Signing out (or removing the account) announces on `sync-session-signal` and the
  * scheduler clears its timer; signing in resumes it, so switching accounts cannot leave a
  * timer running against the previous session.
@@ -54,7 +57,7 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   const useGateway = !hasDesktopBridge() && readGatewayConfig() !== null;
   if (useGateway) connectGatewayAccess(() => readGatewayAccessFor(db, config));
 
-  const locks = lockManager();
+  const locks = webLocks();
   const scheduler = createSyncScheduler({
     ...(locks === undefined ? {} : { locks }),
     run: async () => {
@@ -63,6 +66,8 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
         void queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
         // A pulled completion field changes what the onboarding gate routes on.
         void queryClient.invalidateQueries({ queryKey: onboardingQueryKeys.all });
+        // Not awaited: the catalogue never holds the pass, its lock or its cadence.
+        if (outcome.kind !== 'signed-out') void refreshSourceCatalogInBackground(db, queryClient);
         return outcome.kind;
       } finally {
         reportSyncPassSettled();
@@ -76,9 +81,12 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   };
   window.addEventListener('online', onOnline);
   document.addEventListener('visibilitychange', onVisibilityChange);
-  const unsubscribeSession = subscribeSyncSessionChanged(({ signedIn, passCompleted }) =>
-    scheduler.setSignedIn(signedIn, { passCompleted }),
-  );
+  const unsubscribeSession = subscribeSyncSessionChanged(({ signedIn, passCompleted }) => {
+    scheduler.setSignedIn(signedIn, { passCompleted });
+    // The sign-in ran its own pass, so the scheduler's next one is minutes away.
+    if (signedIn && passCompleted)
+      void refreshSourceCatalogInBackground(db, queryClient, { force: true });
+  });
 
   scheduler.start();
   return () => {
@@ -88,11 +96,4 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
     scheduler.dispose();
     if (useGateway) connectGatewayAccess(undefined);
   };
-}
-
-/** The Web Locks manager when the platform has one; `undefined` otherwise. */
-function lockManager(): SyncLockManager | undefined {
-  const locks = (globalThis.navigator as (Navigator & { locks?: SyncLockManager }) | undefined)
-    ?.locks;
-  return typeof locks?.request === 'function' ? locks : undefined;
 }

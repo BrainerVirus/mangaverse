@@ -12,7 +12,7 @@ import {
 import { installChangeCapture, type ChangeCapture } from './change-capture.js';
 import { importSnapshot } from './import-snapshot.js';
 import { openNativeDatabase, type NativeDatabase } from './open-native.js';
-import { PROCEDURES } from './procedures.js';
+import { BACKGROUND_PROCEDURES, PROCEDURES } from './procedures.js';
 import { initializeAuth, type AuthSessionStore } from '../sync/account.js';
 import { configureSyncService, type SyncServiceConfig } from '../sync/operations.js';
 
@@ -59,6 +59,11 @@ function idOf(data: unknown): number | null {
   return parsed.success ? parsed.data : null;
 }
 
+function isBackgroundCall(data: unknown): boolean {
+  const method = (data as { method?: unknown } | null)?.method;
+  return typeof method === 'string' && BACKGROUND_PROCEDURES.has(method);
+}
+
 function failure(code: string, error: unknown, fallback: string): AppError {
   const cause = error as { message?: unknown; code?: unknown } | null;
   return createAppError({
@@ -71,7 +76,8 @@ function failure(code: string, error: unknown, fallback: string): AppError {
 /**
  * The data host: owns the native database and answers requests from every attached port,
  * strictly one at a time in arrival order, so an async repository never interleaves with
- * another call at its `await` points (ADR 0001, decision 5).
+ * another call at its `await` points (ADR 0001, decision 5). `BACKGROUND_PROCEDURES` are the
+ * exception.
  */
 export function createDataHost(options: {
   readonly databasePath: string;
@@ -94,6 +100,7 @@ export function createDataHost(options: {
   let database: NativeDatabase | null = null;
   let capture: ChangeCapture | null = null;
   let tail: Promise<void> = Promise.resolve();
+  let background: Promise<unknown> = Promise.resolve();
   let changeSeq = 0;
   const attached = new Set<DataHostPort>();
 
@@ -192,6 +199,7 @@ export function createDataHost(options: {
             'listSyncSessions',
             'revokeSyncSessionByRef',
             'renameSyncSession',
+            'fetchSourceCatalog',
           ].includes(request.method)
         ) {
           request.args[0] = null;
@@ -240,11 +248,13 @@ export function createDataHost(options: {
       attached.add(port);
       port.onClose?.(() => attached.delete(port));
       port.onMessage((data) => {
-        tail = tail.then(() => handle(port, data));
+        const task = tail.then(() => handle(port, data));
+        if (isBackgroundCall(data)) background = Promise.all([background, task]);
+        else tail = task;
       });
     },
     ports: () => attached.size,
-    idle: () => tail,
+    idle: () => Promise.all([tail, background]).then(() => undefined),
     close() {
       database?.close();
       database = null;

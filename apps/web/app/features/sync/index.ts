@@ -7,6 +7,7 @@
 export {
   completeSignIn,
   deleteMySyncData,
+  fetchSourceCatalog,
   readGatewayAccess,
   removeLocalSyncData,
   requestSignInCode,

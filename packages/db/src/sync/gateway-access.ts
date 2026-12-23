@@ -17,6 +17,7 @@ import { readAuthSession, persistSession, sessionStore } from './account.js';
 import {
   ensureFreshAuthSession,
   refreshAuthSession,
+  TOKEN_REFRESH_MARGIN_MS,
   type AuthResult,
   type SupabaseAuthConfig,
   type SyncAuthSession,
@@ -104,7 +105,8 @@ export function freshAuthSession(
   if (inFlight?.session === auth) return inFlight.result;
   const store = sessionStore(db);
   const attempt =
-    store?.refresh && (force || auth.expiresAt - (service.now ?? Date.now)() <= 120000)
+    store?.refresh &&
+    (force || auth.expiresAt - (service.now ?? Date.now)() <= TOKEN_REFRESH_MARGIN_MS)
       ? store.refresh(auth)
       : force
         ? refreshAuthSession(authConfig(service), auth)

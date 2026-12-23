@@ -116,8 +116,8 @@ export async function verifySourceCatalog(
       ? refuse('too_large', 'The catalogue is larger than the supported size.')
       : refuse('invalid', 'The catalogue is not valid JSON.');
   }
-  const keys = (options.keys ?? SOURCE_CATALOG_PUBLIC_KEYS)[options.channel];
-  const authentic = await authenticate(parsed.value, keys, options.subtle);
+  const keys = options.keys ?? SOURCE_CATALOG_PUBLIC_KEYS;
+  const authentic = await authenticate(parsed.value, keys[options.channel], options.subtle);
   if (!authentic.ok) return authentic;
   const { document, formatVersion, key, digest } = authentic.value;
 
@@ -142,7 +142,7 @@ export async function verifySourceCatalog(
   if (envelope.expiresAt !== undefined && nowMs >= Date.parse(envelope.expiresAt)) {
     return refuse('expired', 'The catalogue has expired.');
   }
-  const allowed = checkFloor(options.floor, { revision: envelope.revision, digest, key }, keys);
+  const allowed = checkFloor(options.floor, { revision: envelope.revision, digest, key }, options);
   if (!allowed.ok) return allowed;
   const conflict = findKeyConflict(envelope.publisherKeys);
   if (conflict !== undefined) {
@@ -214,6 +214,23 @@ async function authenticate(
 }
 
 /**
+ * Reads a floor back from storage, where its type proves nothing. One signed by a key of
+ * the other channel is damaged too: ignoring it would allow a rollback.
+ */
+export function readSourceCatalogFloor(
+  stored: unknown,
+  channel: SourceCatalogChannel,
+  keys: SourceCatalogKeys = SOURCE_CATALOG_PUBLIC_KEYS,
+): AppResult<SourceCatalogFloor> {
+  const parsed = sourceCatalogFloorSchema.safeParse(stored);
+  const other = channel === 'stable' ? 'nightly' : 'stable';
+  if (!parsed.success || keys[other].some((item) => item.keyId === parsed.data.keyId)) {
+    return refuse('floor_invalid', 'The saved catalogue revision is damaged.');
+  }
+  return ok(parsed.data);
+}
+
+/**
  * Refuses a catalogue older than the accepted one. The backup key replaces any
  * catalogue signed by the active key, whatever its revision, because a leaked
  * active key can sign the highest one. From then on the active key is refused.
@@ -223,16 +240,14 @@ function checkFloor(
   incoming: Pick<SourceCatalogFloor, 'revision' | 'digest'> & {
     readonly key: SourceCatalogPublicKey;
   },
-  keys: readonly SourceCatalogPublicKey[],
+  options: Pick<SourceCatalogVerificationOptions, 'channel' | 'keys'>,
 ): AppResult<void> {
   if (stored === null) return ok(undefined);
-  // It comes from storage, so its type proves nothing.
-  const parsed = sourceCatalogFloorSchema.safeParse(stored);
-  if (!parsed.success) {
-    return refuse('floor_invalid', 'The saved catalogue revision is damaged.');
-  }
-  const floor = parsed.data;
-  const floorKey = keys.find((item) => item.keyId === floor.keyId);
+  const keys = options.keys ?? SOURCE_CATALOG_PUBLIC_KEYS;
+  const read = readSourceCatalogFloor(stored, options.channel, keys);
+  if (!read.ok) return read;
+  const floor = read.value;
+  const floorKey = keys[options.channel].find((item) => item.keyId === floor.keyId);
   // This app version no longer trusts that key, so its revision counts for nothing.
   if (floorKey === undefined) return ok(undefined);
   if (floorKey.role !== incoming.key.role) {

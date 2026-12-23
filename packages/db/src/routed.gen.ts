@@ -81,6 +81,7 @@ export const exportBackupDocumentV1 = route(
   'exportBackupDocumentV1',
   procedures.exportBackupDocumentV1,
 );
+export const fetchSourceCatalog = route('fetchSourceCatalog', procedures.fetchSourceCatalog);
 export const findMigrationHistoryByProviders = route(
   'findMigrationHistoryByProviders',
   procedures.findMigrationHistoryByProviders,
@@ -494,6 +495,7 @@ export const ROUTED_PROCEDURE_NAMES = [
   'dismissReleaseEvent',
   'ensureReleaseBaseline',
   'exportBackupDocumentV1',
+  'fetchSourceCatalog',
   'findMigrationHistoryByProviders',
   'getAppSetting',
   'getAppSettings',

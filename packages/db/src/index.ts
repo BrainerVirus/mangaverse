@@ -70,6 +70,8 @@ export {
   createSupabaseSyncTransport,
   SyncRequestError,
   type SupabaseSyncConfig,
+  type SourceCatalogAnswer,
+  type SourceCatalogRequest,
   type SyncDeleteOutcome,
   type SyncOverview,
   type SyncPendingSignIn,
