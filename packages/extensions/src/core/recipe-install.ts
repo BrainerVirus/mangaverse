@@ -15,16 +15,22 @@ import {
   saveCatalogTrustState,
   withCatalogTrustLock,
 } from './catalog-trust-store.js';
+import {
+  checkPublished,
+  loadSourceTrust,
+  type SourceTrust,
+  type SourceTrustDependencies,
+} from './catalog/trust.js';
 import { recordConfirmedInstall } from './install-lifecycle.js';
 import { officialWebGateway } from './official-web.js';
 import { signaturesEqual } from './signature-equality.js';
-import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
 import { hostVersionAtLeast } from './host-version.js';
 import { fetchManifestFromUrl, validateManifestOrigin } from './manifest-fetch.js';
 import type { ExtensionFetchEnvironment } from './manifest-fetch.js';
 import {
   currentExtensionInstallPolicy,
+  desktopOnlyError,
   validateManifestInstallPolicy,
   validateRecipeRuntime,
   type ExtensionInstallPolicy,
@@ -42,11 +48,11 @@ import {
   publisherKeyRecordSchema,
   verifyDescriptorAgainstRecipe,
   verifySignedRecipeDescriptor,
-  type CatalogTrustRoot,
   type CatalogTrustState,
   type PublisherKeyRecord,
   type PublisherKeyTrustInfo,
   type SignedRecipeDescriptor,
+  type VerifiedRecipeDescriptor,
 } from './registry-signatures.js';
 
 export type RecipeInstallAuthenticity =
@@ -91,15 +97,11 @@ export type RecipeInstallInput =
   | { readonly kind: 'text'; readonly text: string }
   | { readonly kind: 'document'; readonly document: unknown };
 
-export interface RecipeInstallDependencies {
+export interface RecipeInstallDependencies extends SourceTrustDependencies {
   readonly db: AppDrizzleDb;
   /** Add links must not pin a key or advance its revision just by being opened. */
   readonly addLink?: { readonly fp?: string };
   readonly policy?: ExtensionInstallPolicy;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
-  /** Injection seam for tests; defaults to globalThis.crypto.subtle. */
-  readonly subtle?: SubtleCrypto | null;
 }
 
 const reviews = new WeakMap<
@@ -169,18 +171,29 @@ function parseEnvelopePublisherKeys(raw: unknown): AppResult<readonly PublisherK
   return ok(keys);
 }
 
-function verificationOptions(
+/** Verifies a descriptor against the shipped keys, the catalogue and this device's own keys. */
+async function verifyDescriptor(
+  descriptorRaw: unknown,
   deps: RecipeInstallDependencies,
-  trustState?: CatalogTrustState,
-  presentedKeys?: readonly PublisherKeyRecord[],
-) {
-  return {
-    trustRoot: deps.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT,
-    ...(trustState !== undefined ? { trustState } : {}),
+  presentedKeys: readonly PublisherKeyRecord[] = [],
+): Promise<
+  AppResult<{ readonly verified: VerifiedRecipeDescriptor; readonly sources: SourceTrust }>
+> {
+  const trustState = await loadCatalogTrustState(deps.db);
+  if (!trustState.ok) return trustState;
+  const sources = await loadSourceTrust(deps, trustState.value);
+  if (!sources.ok) return sources;
+  const verified = await verifySignedRecipeDescriptor(descriptorRaw, {
+    trustRoot: sources.value.trustRoot,
+    trustState: trustState.value,
     nowMs: (deps.now ?? Date.now)(),
     ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
-    ...(presentedKeys !== undefined && presentedKeys.length > 0 ? { presentedKeys } : {}),
-  };
+    ...(presentedKeys.length > 0 ? { presentedKeys } : {}),
+  });
+  if (!verified.ok) return verified;
+  const published = checkPublished(verified.value.descriptor, sources.value);
+  if (!published.ok) return published;
+  return ok({ verified: verified.value, sources: sources.value });
 }
 
 function checkMinimumHostVersion(
@@ -228,33 +241,36 @@ async function verifySignedRecipe(
     readonly descriptor: SignedRecipeDescriptor;
     readonly nextTrustState: CatalogTrustState;
     readonly keyTrust: PublisherKeyTrustInfo;
+    readonly sources: SourceTrust;
   }>
 > {
-  const stateResult = await loadCatalogTrustState(deps.db);
-  if (!stateResult.ok) return stateResult;
-  const verified = await verifySignedRecipeDescriptor(
-    descriptorRaw,
-    verificationOptions(deps, stateResult.value, presentedKeys),
-  );
-  if (!verified.ok) return verified;
-  const agreement = await verifyDescriptorAgainstRecipe(verified.value.descriptor, recipe);
+  const result = await verifyDescriptor(descriptorRaw, deps, presentedKeys);
+  if (!result.ok) return result;
+  const { verified, sources } = result.value;
+  const agreement = await verifyDescriptorAgainstRecipe(verified.descriptor, recipe);
   if (!agreement.ok) return agreement;
-  const minHost = checkMinimumHostVersion(verified.value.descriptor, deps);
+  const minHost = checkMinimumHostVersion(verified.descriptor, deps);
   if (!minHost.ok) return minHost;
   return ok({
-    descriptor: verified.value.descriptor,
-    nextTrustState: verified.value.trustState,
-    keyTrust: verified.value.keyTrust,
+    descriptor: verified.descriptor,
+    nextTrustState: verified.trustState,
+    keyTrust: verified.keyTrust,
+    sources,
   });
 }
+
+type VerifiedRecipe = Pick<VerifiedRecipeDescriptor, 'descriptor' | 'keyTrust'> & {
+  readonly sources: SourceTrust;
+};
 
 async function buildReview(
   recipe: Recipe,
   deps: RecipeInstallDependencies,
   manifestUrl: string | null,
-  descriptor: SignedRecipeDescriptor | null,
-  keyTrust?: PublisherKeyTrustInfo,
+  signed: VerifiedRecipe | null,
 ): Promise<AppResult<RecipeInstallReview>> {
+  const descriptor = signed?.descriptor ?? null;
+  const keyTrust = signed?.keyTrust;
   const fp = deps.addLink?.fp;
   if (fp !== undefined && fp !== keyTrust?.fingerprint && fp !== keyTrust?.displayFingerprint) {
     return err(
@@ -307,6 +323,7 @@ async function buildReview(
     desktopOnly: !officialWebGateway(
       { id: toExtensionInstallId(recipe.id), manifest, checksum },
       keyTrust ? { ...keyTrust, digest: checksum } : undefined,
+      signed?.sources,
     ),
     state: previous === null ? 'install' : 'update',
     recipe,
@@ -340,18 +357,17 @@ async function buildReview(
 
 async function finishSignedReview(
   recipe: Recipe,
-  descriptor: SignedRecipeDescriptor,
-  keyTrust: PublisherKeyTrustInfo,
+  signed: VerifiedRecipe,
   manifestUrl: string | null,
   deps: RecipeInstallDependencies,
   presentedKeys: readonly PublisherKeyRecord[] = [],
 ): Promise<AppResult<RecipeInstallReview>> {
-  const review = await buildReview(recipe, deps, manifestUrl, descriptor, keyTrust);
+  const review = await buildReview(recipe, deps, manifestUrl, signed);
   if (!review.ok || deps.addLink !== undefined) return review;
   // Update checks run concurrently: verify again against the latest state and
   // save under one lock, so no check drops another's pin or revision floor.
   return withCatalogTrustLock(deps.db, async () => {
-    const latest = await verifySignedRecipe(descriptor, recipe, deps, presentedKeys);
+    const latest = await verifySignedRecipe(signed.descriptor, recipe, deps, presentedKeys);
     if (!latest.ok) return latest;
     const saved = await saveCatalogTrustState(deps.db, latest.value.nextTrustState);
     return saved.ok ? review : saved;
@@ -393,14 +409,7 @@ async function prepareSignedEnvelope(
     publisherKeys.value,
   );
   if (!verified.ok) return verified;
-  return finishSignedReview(
-    recipe.value,
-    verified.value.descriptor,
-    verified.value.keyTrust,
-    manifestUrl,
-    deps,
-    publisherKeys.value,
-  );
+  return finishSignedReview(recipe.value, verified.value, manifestUrl, deps, publisherKeys.value);
 }
 
 async function prepareSignedDescriptorFromUrl(
@@ -411,30 +420,20 @@ async function prepareSignedDescriptorFromUrl(
 ): Promise<AppResult<RecipeInstallReview>> {
   const parsedDescriptor = parseSignedRecipeDescriptor(descriptorRaw);
   if (!parsedDescriptor.ok) return parsedDescriptor;
-  const stateResult = await loadCatalogTrustState(deps.db);
-  if (!stateResult.ok) return stateResult;
-  const verified = await verifySignedRecipeDescriptor(
-    parsedDescriptor.value,
-    verificationOptions(deps, stateResult.value),
-  );
-  if (!verified.ok) return verified;
-  const locator = validateManifestOrigin(verified.value.descriptor.artifactLocator);
+  const result = await verifyDescriptor(parsedDescriptor.value, deps);
+  if (!result.ok) return result;
+  const { verified, sources } = result.value;
+  const locator = validateManifestOrigin(verified.descriptor.artifactLocator);
   if (!locator.ok) return locator;
   const artifact = await fetchManifestFromUrl(locator.value, environment, 'recipe artifact');
   if (!artifact.ok) return artifact;
   const recipe = validateRecipeDocument(artifact.value.json);
   if (!recipe.ok) return recipe;
-  const agreement = await verifyDescriptorAgainstRecipe(verified.value.descriptor, recipe.value);
+  const agreement = await verifyDescriptorAgainstRecipe(verified.descriptor, recipe.value);
   if (!agreement.ok) return agreement;
-  const minHost = checkMinimumHostVersion(verified.value.descriptor, deps);
+  const minHost = checkMinimumHostVersion(verified.descriptor, deps);
   if (!minHost.ok) return minHost;
-  return finishSignedReview(
-    recipe.value,
-    verified.value.descriptor,
-    verified.value.keyTrust,
-    descriptorUrl,
-    deps,
-  );
+  return finishSignedReview(recipe.value, { ...verified, sources }, descriptorUrl, deps);
 }
 
 /**
@@ -574,6 +573,7 @@ export async function confirmRecipeInstall(
   }
 
   let keyTrust: PublisherKeyTrustInfo | null = null;
+  let sources: SourceTrust | undefined;
   // Set for an add-link install, whose publisher pin is saved after the write.
   let pendingPin: (() => Promise<AppResult<void>>) | undefined;
   if (expected.descriptor !== null) {
@@ -584,7 +584,7 @@ export async function confirmRecipeInstall(
       expected.linkKey === undefined ? [] : [expected.linkKey.record],
     );
     if (!reverified.ok) return reverified;
-    keyTrust = reverified.value.keyTrust;
+    ({ keyTrust, sources } = reverified.value);
     if (expected.linkKey !== undefined) {
       if (expected.linkKey.fingerprint !== keyTrust.fingerprint) {
         return err(
@@ -618,6 +618,16 @@ export async function confirmRecipeInstall(
     expected.manifestUrl ?? undefined,
   );
   if (!policy.ok) return policy;
+  if (
+    (deps.policy ?? currentExtensionInstallPolicy()).runtime === 'web' &&
+    officialWebGateway(
+      { id: toExtensionInstallId(recipe.id), manifest, checksum },
+      keyTrust === null ? undefined : { ...keyTrust, digest: checksum },
+      sources,
+    ) === undefined
+  ) {
+    return err(desktopOnlyError());
+  }
   const existing = installed.find((entry) => String(entry.id) === recipe.id);
   if (
     installSnapshot(existing) !== expected.previous &&

@@ -9,7 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSqlJsHarness } from '@app/db/testing';
 import { listInstalledExtensions, upsertInstalledExtension } from '@app/db';
 import { declineUnverifiedProvider, holdUnverifiedProvider, recipeChecksum } from '@app/extensions';
-import { emptyCatalogTrustState, saveCatalogTrustState } from '@app/extensions/core';
+import {
+  emptyCatalogTrustState,
+  refreshSourceCatalog,
+  saveCatalogTrustState,
+  sealSourceCatalog,
+  type SourceCatalogKeys,
+} from '@app/extensions/core';
+import type * as ExtensionsCore from '@app/extensions/core';
 import { validateRecipeDocument } from '@app/extensions-sdk';
 import {
   toChapterId,
@@ -23,6 +30,21 @@ const stored = vi.hoisted(() => ({ chapter: undefined as unknown }));
 vi.mock('@/data/reader-repository', () => ({
   getChapter: async () => stored.chapter,
 }));
+const catalog = vi.hoisted(() => ({ keys: undefined as unknown }));
+// The shipped catalogue keys cannot sign a fixture.
+vi.mock('@app/extensions/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof ExtensionsCore>();
+  return {
+    ...actual,
+    loadInstallLifecycles: ((deps, installed) =>
+      actual.loadInstallLifecycles(
+        catalog.keys === undefined
+          ? deps
+          : { ...deps, catalogKeys: catalog.keys as SourceCatalogKeys },
+        installed,
+      )) satisfies typeof actual.loadInstallLifecycles,
+  };
+});
 vi.mock('@app/db/browser', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getChapter: async () => stored.chapter,
@@ -134,6 +156,7 @@ beforeEach(() => {
 afterEach(() => {
   delete (globalThis as { mangaversePlatform?: unknown }).mangaversePlatform;
   stored.chapter = undefined;
+  catalog.keys = undefined;
   vi.restoreAllMocks();
 });
 
@@ -261,5 +284,79 @@ describe('held-by-default unsigned rows at every provider seam (S15 cutover)', (
     await registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
     expect(getProviderRefusal('comick-recipe')?.code).toBe('extensions.install.revoked');
     expect(getProviderBinding('comick-recipe')).toBeNull();
+  });
+
+  it('a source paused in the catalogue refuses new calls, keeps stored chapters and can resume', async () => {
+    const networkCalls = networkSpies();
+    const { db, recipeRow } = await setup();
+    await upsertInstalledExtension(db, {
+      ...recipeRow,
+      manifest: {
+        ...recipeRow.manifest,
+        signature: 'signature',
+        source: { ...recipeRow.manifest.source, publisher: 'family' },
+      },
+    });
+    const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
+      'sign',
+      'verify',
+    ])) as CryptoKeyPair;
+    const raw = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
+    const publicKey = Buffer.from(raw).toString('base64url');
+    const keys = { stable: [{ keyId: 'test', role: 'active', publicKey }], nightly: [] } as const;
+    catalog.keys = keys;
+    const publish = async (revision: number, status: string) => {
+      const envelope = await sealSourceCatalog(
+        {
+          formatVersion: 1,
+          catalogId: 'mangaverse',
+          channel: 'stable',
+          revision,
+          issuedAt: '2026-01-01T00:00:00Z',
+          keyId: 'test',
+          publisherKeys: [],
+          revokedKeys: [],
+          revokedDigests: [],
+          sources: [{ id: 'comick-recipe', status, descriptor: { publisherId: 'family' } }],
+        },
+        async (bytes) =>
+          new Uint8Array(
+            await crypto.subtle.sign({ name: 'Ed25519' }, pair.privateKey, bytes.slice()),
+          ),
+      );
+      const outcome = await refreshSourceCatalog(db, {
+        channel: 'stable',
+        keys,
+        force: true,
+        fetchCatalog: async () => ({ kind: 'current', revision, envelope }),
+      });
+      expect(outcome.kind).toBe('updated');
+    };
+    const register = async () =>
+      registerInstalledRecipeProviders(db, await listInstalledExtensions(db));
+    await register();
+    expect(getProviderBinding('comick-recipe')).not.toBeNull();
+
+    await publish(1, 'paused');
+    const paused = { code: 'extensions.source.paused' };
+    // Before anything is registered again.
+    await expect(resolveInstalledProvider(db, 'comick-recipe')).rejects.toMatchObject(paused);
+    await register();
+    expect(getProviderBinding('comick-recipe')).toBeNull();
+    expect(getRefusalForChapterId(CHAPTER_ID)).toMatchObject(paused);
+    stored.chapter = {
+      id: CHAPTER_ID,
+      mangaId: MANGA_ID,
+      providerId: 'comick-recipe',
+      pages: [{ index: 0, url: 'local://page-0' }],
+    };
+    await expect(ensureProviderChapterPages(db, CHAPTER_ID)).resolves.toBeUndefined();
+    expect((await readDownloadChapter(db, CHAPTER_ID))?.chapter).toBe(stored.chapter);
+    expect(networkCalls()).toBe(0);
+
+    await publish(2, 'available');
+    await register();
+    expect(getProviderBinding('comick-recipe')).not.toBeNull();
+    await expect(resolveInstalledProvider(db, 'comick-recipe')).resolves.not.toBeNull();
   });
 });

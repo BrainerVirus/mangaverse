@@ -112,7 +112,12 @@ async function tamper(change: (stored: Stored) => void): Promise<void> {
 
 describe('saving a catalogue', () => {
   it('starts empty, then keeps the exact envelope and verifies it again on load', async () => {
-    expect(await load()).toEqual({ catalog: null, fetchedAt: null, needsAppUpdate: false });
+    expect(await load()).toEqual({
+      catalog: null,
+      expired: null,
+      fetchedAt: null,
+      needsAppUpdate: false,
+    });
 
     const envelope = await seal(5);
     const fetchCatalog = server(current(envelope));
@@ -303,6 +308,45 @@ describe('a damaged floor', () => {
     expect(older).toHaveBeenCalledWith(undefined);
   });
 
+  describe('with a readable value and an expired envelope', () => {
+    const saveExpired = async (floor: Json, keyId = 'stable') => {
+      const envelope = await seal(5, { expiresAt: '2027-01-05T02:00:00Z', keyId });
+      await refresh(server(current(envelope)));
+      await tamper(({ channels }) => {
+        channels['stable']!.floor = { ...channels['stable']!.floor, ...floor };
+      });
+      now += 7 * HOUR;
+    };
+
+    it.each<[string, Json]>([
+      ['a lower revision', { revision: 2 }],
+      ['an unknown key', { keyId: 'nobody', revision: 1 }],
+    ])('%s: the envelope proves the higher one', async (_name, damage) => {
+      await saveExpired(damage);
+      expect(await load()).toMatchObject({ catalog: null, expired: { revision: 5 } });
+      expect(await refresh(server(current(await seal(4))))).toEqual({
+        kind: 'refused',
+        code: 'extensions.source_catalog.revision_rollback',
+      });
+      expect(await refresh(server(current(await seal(6))))).toMatchObject({ kind: 'updated' });
+    });
+
+    it('a higher revision stays, because it only refuses more', async () => {
+      await saveExpired({ revision: 9 });
+      expect(await load()).toMatchObject({ catalog: null, expired: null });
+      expect(await refresh(server(current(await seal(6))))).toMatchObject({ kind: 'refused' });
+    });
+
+    it('a floor of the backup key is never replaced by an envelope of the retired key', async () => {
+      await saveExpired({ revision: 1, keyId: 'stable-backup' });
+      expect(await load()).toMatchObject({ catalog: null, expired: null });
+      expect(await refresh(server(current(await seal(6))))).toEqual({
+        kind: 'refused',
+        code: 'extensions.source_catalog.key_retired',
+      });
+    });
+  });
+
   it('still protects when only the envelope is damaged, and asks for a full copy', async () => {
     await refresh(server(current(await seal(5))));
     await tamper(({ channels }) => {
@@ -318,7 +362,12 @@ describe('a damaged floor', () => {
 
   it('starts over like a new install when nothing saved can be trusted', async () => {
     await upsertAppSetting(db, SOURCE_CATALOG_SNAPSHOT_SETTING_KEY, 'garbage');
-    expect(await load()).toEqual({ catalog: null, fetchedAt: null, needsAppUpdate: false });
+    expect(await load()).toEqual({
+      catalog: null,
+      expired: null,
+      fetchedAt: null,
+      needsAppUpdate: false,
+    });
     expect(await refresh(server(current(await seal(3))))).toMatchObject({ kind: 'updated' });
     expect(await loadedRevision()).toBe(3);
   });

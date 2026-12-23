@@ -154,7 +154,7 @@ async function openRecipeReview(page: Page, document: string) {
   return dialog;
 }
 
-test('Given a web session, cancelling review writes nothing; an add link requires confirmation', async ({
+test('Given a web session, cancelling review writes nothing; an add link cannot install an unapproved recipe', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -197,9 +197,11 @@ test('Given a web session, cancelling review writes nothing; an add link require
   await expect(dialog.getByTestId('recipe-checksum')).toHaveText(/^[a-f0-9]{64}$/);
   await expect(dialog.getByTestId('recipe-review')).toContainText('comick-fixture');
   await dialog.getByRole('button', { name: 'Confirm install' }).click();
-  await expect(page).toHaveURL(/\/extensions\/comick-recipe/);
-  await page.reload();
-  await expect(page.getByRole('navigation', { name: 'Installed providers' })).toContainText(
-    'Comick (recipe)',
-  );
+  await expect(dialog).toContainText('available only in the MangaVerse desktop app', {
+    timeout: 20_000,
+  });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  const installed = page.getByRole('navigation', { name: 'Installed providers' });
+  await expect(installed.locator('li').first()).toBeVisible({ timeout: 30_000 });
+  await expect(installed).not.toContainText('Comick (recipe)');
 });

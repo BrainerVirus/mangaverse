@@ -78,6 +78,11 @@ export interface VerifiedSourceCatalog {
   /** Family keys and revocations vouched for by this catalogue, and nothing else. */
   readonly trustRoot: CatalogTrustRoot;
   readonly sources: readonly VerifiedCatalogSource[];
+  /**
+   * Paused source ids with their publisher, or `null` when it cannot be read. Taken from
+   * hidden entries too: whatever is wrong with an entry, it must not lift a pause.
+   */
+  readonly paused: ReadonlyMap<string, string | null>;
   /** Hidden entries, for diagnostics and for the publisher's own check. */
   readonly rejected: readonly RejectedCatalogSource[];
   /** Save this with the envelope and pass it to the next verification. */
@@ -140,7 +145,7 @@ export async function verifySourceCatalog(
     });
   }
   if (envelope.expiresAt !== undefined && nowMs >= Date.parse(envelope.expiresAt)) {
-    return refuse('expired', 'The catalogue has expired.');
+    return refuse('expired', 'The catalogue has expired.', { expiresAt: envelope.expiresAt });
   }
   const allowed = checkFloor(options.floor, { revision: envelope.revision, digest, key }, options);
   if (!allowed.ok) return allowed;
@@ -170,6 +175,7 @@ export async function verifySourceCatalog(
     keyId: key.keyId,
     trustRoot,
     sources,
+    paused: readPauses(envelope.sources),
     rejected,
     floor: { revision: envelope.revision, digest, keyId: key.keyId },
   });
@@ -287,6 +293,19 @@ function findKeyConflict(keys: readonly PublisherKeyRecord[]): string | undefine
 
 function entryId(entry: unknown): string | undefined {
   return isPlainObject(entry) && typeof entry['id'] === 'string' ? entry['id'] : undefined;
+}
+
+function readPauses(entries: readonly unknown[]): ReadonlyMap<string, string | null> {
+  const paused = new Map<string, string | null>();
+  for (const entry of entries) {
+    const id = entryId(entry);
+    if (!isPlainObject(entry) || id === undefined || entry['status'] !== 'paused') continue;
+    const descriptor = entry['descriptor'];
+    const publisherId = isPlainObject(descriptor) ? descriptor['publisherId'] : undefined;
+    const known = typeof publisherId === 'string' ? publisherId : null;
+    paused.set(id, paused.has(id) && paused.get(id) !== known ? null : known);
+  }
+  return paused;
 }
 
 async function verifySources(

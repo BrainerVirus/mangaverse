@@ -3674,6 +3674,11 @@ msgstr "Comprobación de actualización: no hay URL de manifiesto registrada."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "Búsqueda de actualizaciones: no hay ninguna actualización para esta fuente."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "Comprobación de actualización: la versión remota es anterior a la instalada."
 
@@ -4234,6 +4239,21 @@ msgstr "Este proveedor no admite esa opción."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "Esta fuente solo está disponible en la app de escritorio de MangaVerse."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "Esta no es la versión que MangaVerse publicó de esta fuente. Inténtalo más tarde."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "Esta fuente está en pausa por ahora. Los capítulos guardados se pueden seguir leyendo."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "El proveedor no está instalado."
 
@@ -4642,6 +4662,11 @@ msgstr "Error de red al comprobar actualizaciones."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "No hay ninguna URL de manifiesto registrada para este proveedor, por lo que no se pueden comprobar actualizaciones."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "MangaVerse no tiene ninguna actualización de esta fuente para este dispositivo."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

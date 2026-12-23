@@ -1,8 +1,10 @@
 import type { ExtensionInstallMetadata } from '@app/shared';
+import { isOfficialKey, type SourceTrust } from './catalog/trust.js';
 import { signaturesEqual } from './signature-equality.js';
 
 // Pin the signed releases reviewed for web. A family update requires review
 // even if the Worker descriptor and its independent digest stay unchanged.
+// Fallback for one stable release after the catalogue ships.
 const releases = [
   {
     id: 'manhwaus',
@@ -50,13 +52,58 @@ const releases = [
   },
 ];
 
-/** Install confirmation verifies the signature; registration rehashes the recipe. */
+interface VerifiedBinding {
+  readonly publisherId: string;
+  readonly keyId: string;
+  readonly digest: string;
+  readonly fingerprint: string;
+}
+
+type WebEntry = Pick<ExtensionInstallMetadata, 'manifest' | 'checksum' | 'id'>;
+
+export interface WebGateway {
+  readonly required: true;
+  readonly version: string;
+  readonly digest: string;
+}
+
+/**
+ * The gateway plan an install may use on web. When the catalogue lists the source, only the
+ * releases it approves run; the pins below cover a source it does not list. An expired
+ * catalogue approves nothing new, but a release it left out stays out.
+ *
+ * Install confirmation verifies the signature; registration rehashes the recipe.
+ */
 export function officialWebGateway(
-  entry: Pick<ExtensionInstallMetadata, 'manifest' | 'checksum' | 'id'>,
-  provenance:
-    | { publisherId: string; keyId: string; digest: string; fingerprint: string }
-    | undefined,
-) {
+  entry: WebEntry,
+  provenance: VerifiedBinding | undefined,
+  trust?: SourceTrust,
+): WebGateway | undefined {
+  const listing = trust?.limits?.sources.find((source) => source.id === String(entry.id));
+  if (trust === undefined || listing === undefined) return pinnedGateway(entry, provenance);
+  const release = listing.webReleases.find((item) => item.recipeDigest === entry.checksum);
+  if (release === undefined) return undefined;
+  if (trust.catalog === null) return pinnedGateway(entry, provenance);
+  const { manifest } = entry;
+  const { publisherId } = listing.descriptor;
+  if (
+    manifest.recipe === undefined ||
+    manifest.signature === undefined ||
+    String(manifest.id) !== listing.id ||
+    manifest.checksum !== release.recipeDigest ||
+    manifest.source.publisher !== publisherId ||
+    provenance?.publisherId !== publisherId ||
+    provenance.digest !== release.recipeDigest ||
+    !isOfficialKey(provenance, trust)
+  )
+    return undefined;
+  return { required: true, version: release.gatewayVersion, digest: release.gatewayDigest };
+}
+
+function pinnedGateway(
+  entry: WebEntry,
+  provenance: VerifiedBinding | undefined,
+): WebGateway | undefined {
   const { manifest } = entry;
   const release = releases.find((item) => item.id === entry.id && item.digest === entry.checksum);
   if (
@@ -73,5 +120,5 @@ export function officialWebGateway(
     provenance.fingerprint !== release.fingerprint
   )
     return undefined;
-  return { required: true, version: '1.0.0', digest: release.plan } as const;
+  return { required: true, version: '1.0.0', digest: release.plan };
 }

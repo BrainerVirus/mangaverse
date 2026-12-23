@@ -267,6 +267,10 @@ const ACTIVITY_MESSAGES: Readonly<Record<string, MessageDescriptor>> = {
     id: 'extensions.activity.updateCheck.noManifestUrl',
     message: 'Update check: no manifest URL is recorded.',
   }),
+  'extensions.update_check.not-offered': msg({
+    id: 'extensions.activity.updateCheck.notOffered',
+    message: 'Update check: no update is offered for this source.',
+  }),
   'extensions.update_check.invalid': msg({
     id: 'extensions.activity.updateCheck.invalid',
     message: 'Update check: the result is not valid.',

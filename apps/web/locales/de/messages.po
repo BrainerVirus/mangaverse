@@ -3674,6 +3674,11 @@ msgstr "Aktualisierungsprüfung: Es wird keine Manifest-URL aufgezeichnet."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "Aktualisierungsprüfung: Für diese Quelle wird kein Update angeboten."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "Update-Prüfung: Die Remote-Version ist älter als die installierte Version."
 
@@ -4234,6 +4239,21 @@ msgstr "Dieser Anbieter unterstützt diese Einstellung nicht."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "Diese Quelle ist nur in der MangaVerse-Desktop-App verfügbar."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "Das ist nicht die Version, die MangaVerse für diese Quelle veröffentlicht hat. Versuche es später erneut."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "Diese Quelle ist vorerst pausiert. Gespeicherte Kapitel bleiben lesbar."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "Anbieter ist nicht installiert."
 
@@ -4642,6 +4662,11 @@ msgstr "Netzwerkfehler beim Suchen nach Updates."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "Für diesen Anbieter ist keine Manifest-URL erfasst, daher können Aktualisierungen nicht überprüft werden."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "MangaVerse hat für diese Quelle kein Update für dieses Gerät."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

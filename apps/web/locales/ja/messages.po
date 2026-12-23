@@ -3674,6 +3674,11 @@ msgstr "更新確認: マニフェスト URL が記録されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "更新の確認: このソースに提供される更新はありません。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "更新確認: リモートのバージョンがインストール済みより古いです。"
 
@@ -4234,6 +4239,21 @@ msgstr "このプロバイダーはその設定をサポートしていません
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "このソースは MangaVerse デスクトップアプリでのみ利用できます。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "これは MangaVerse がこのソース用に公開したバージョンではありません。後でもう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "このソースは現在一時停止中です。保存済みのチャプターは引き続き読めます。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "プロバイダーがインストールされていません。"
 
@@ -4642,6 +4662,11 @@ msgstr "更新確認中のネットワークエラー。"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "このプロバイダーにはマニフェスト URL が記録されていないため、更新を確認できません。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "このデバイス向けのこのソースの更新は MangaVerse にありません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

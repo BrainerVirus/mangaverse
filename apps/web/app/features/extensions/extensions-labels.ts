@@ -713,6 +713,10 @@ const D = {
     id: 'extensions.detail.updateCheck.noManifestUrl',
     message: 'No manifest URL is recorded for this provider, so updates cannot be checked.',
   }),
+  detailUpdateCheckNotOffered: msg({
+    id: 'extensions.detail.updateCheck.notOffered',
+    message: 'MangaVerse has no update for this source on this device.',
+  }),
   detailUpdateCheckInvalid: msg({
     id: 'extensions.detail.updateCheck.invalid',
     message: 'The update check result is not valid.',
@@ -1685,6 +1689,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
         return tv(D.detailUpdateCheckOlder, { remoteVersion });
       }
       if (status === 'no-manifest-url') return t(D.detailUpdateCheckNoManifestUrl);
+      if (status === 'not-offered') return t(D.detailUpdateCheckNotOffered);
       if (status === 'invalid') return t(D.detailUpdateCheckInvalid);
       if (status === 'network-error') return t(D.detailUpdateCheckNetworkError);
       if (status === 'cancelled') return t(D.detailUpdateCheckCancelled);

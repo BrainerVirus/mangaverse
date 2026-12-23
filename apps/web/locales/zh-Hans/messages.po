@@ -3674,6 +3674,11 @@ msgstr "更新检查：未记录清单 URL。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "更新检查：此来源没有可用的更新。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "更新检查：远程版本早于已安装版本。"
 
@@ -4234,6 +4239,21 @@ msgstr "此提供方不支持该设置。"
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "此来源仅在 MangaVerse 桌面应用中可用。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "这不是 MangaVerse 为此来源发布的版本。请稍后重试。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "此来源目前已暂停。已存储的章节仍可阅读。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "提供方未安装。"
 
@@ -4642,6 +4662,11 @@ msgstr "检查更新时发生网络错误。"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "此提供方未记录清单 URL，因此无法检查更新。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "MangaVerse 没有适用于此设备的此来源更新。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

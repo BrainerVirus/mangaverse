@@ -20,7 +20,15 @@ import { z } from 'zod';
 import { loadCatalogTrustState } from './catalog-trust-store.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { recordExtensionLog } from './extension-logs.js';
-import { officialWebGateway } from './official-web.js';
+import {
+  isOfficialKey,
+  isSourcePaused,
+  loadSourceTrust,
+  sourcePausedError,
+  type SourceTrust,
+  type SourceTrustDependencies,
+} from './catalog/trust.js';
+import { officialWebGateway, type WebGateway } from './official-web.js';
 import {
   catalogKeyPinId,
   type CatalogTrustRoot,
@@ -95,7 +103,7 @@ type InstallProvenance = z.output<typeof provenanceSchema>;
 export type InstallLifecycleState = z.output<typeof lifecycleStateSchema>;
 
 export interface InstallLifecycle {
-  readonly webGateway?: NonNullable<ReturnType<typeof officialWebGateway>>;
+  readonly webGateway?: WebGateway;
   readonly providerId: string;
   readonly trustClass: InstallTrustClass;
   readonly revokedBy: InstallRevocationReason | null;
@@ -109,7 +117,9 @@ export interface InstallLifecycle {
    * reinstall lifts it; a confirmed unsigned install records Keep itself.
    */
   readonly heldByDefault: boolean;
-  /** Typed refusal for new provider calls (held or revoked); null when calls may start. */
+  /** MangaVerse paused this source in the catalogue. */
+  readonly paused: boolean;
+  /** Typed refusal for new provider calls (held, revoked or paused); null when calls may start. */
   readonly refusal: AppError | null;
   readonly canReinstall: boolean;
   readonly canDecline: boolean;
@@ -118,7 +128,9 @@ export interface InstallLifecycle {
 
 export interface InstallLifecycleContext {
   readonly trustState: CatalogTrustState;
+  /** Ignored when `sources` is given, which already contains it. */
   readonly trustRoot?: CatalogTrustRoot;
+  readonly sources?: SourceTrust;
   readonly lifecycle: InstallLifecycleState;
 }
 
@@ -165,18 +177,14 @@ function revocationFor(
   return null;
 }
 
+type OfficialKeys = Pick<SourceTrust, 'trustRoot' | 'catalogFingerprints'>;
+
 function signedKeyTrusted(
   provenance: InstallProvenance,
   trustState: CatalogTrustState,
-  trustRoot: CatalogTrustRoot,
+  sources: OfficialKeys,
 ): boolean {
-  const official = trustRoot.keys.some(
-    (key) =>
-      key.keyId === provenance.keyId &&
-      key.publisherId === provenance.publisherId &&
-      key.status === 'active',
-  );
-  if (official) return true;
+  if (isOfficialKey(provenance, sources)) return true;
   const custom = trustState.customKeys.some(
     (key) =>
       key.keyId === provenance.keyId &&
@@ -192,7 +200,7 @@ function baseTrustClass(
   entry: ExtensionInstallMetadata,
   provenance: InstallProvenance | undefined,
   trustState: CatalogTrustState,
-  trustRoot: CatalogTrustRoot,
+  sources: OfficialKeys,
 ): Exclude<InstallTrustClass, 'revoked'> {
   if (isBundledCodeInstall(entry)) return 'official-bundled';
   const signed =
@@ -207,15 +215,14 @@ function baseTrustClass(
   ) {
     return 'signed-unverified';
   }
-  return signedKeyTrusted(provenance, trustState, trustRoot)
-    ? 'signed-trusted'
-    : 'signed-unverified';
+  return signedKeyTrusted(provenance, trustState, sources) ? 'signed-trusted' : 'signed-unverified';
 }
 
 function refusalFor(
   providerId: string,
   revokedBy: InstallRevocationReason | null,
   held: 'explicit' | 'default' | null,
+  paused: boolean,
   isRecipe: boolean,
 ): AppError | null {
   if (revokedBy !== null) {
@@ -236,7 +243,7 @@ function refusalFor(
       { providerId, heldBy: held },
     );
   }
-  return null;
+  return paused ? sourcePausedError(providerId) : null;
 }
 
 /** Pure classification of one installed row; revocation wins over every other state. */
@@ -245,10 +252,13 @@ export function classifyInstall(
   context: InstallLifecycleContext,
 ): InstallLifecycle {
   const providerId = String(entry.id);
-  const trustRoot = context.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT;
+  const official: OfficialKeys = context.sources ?? {
+    trustRoot: context.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT,
+    catalogFingerprints: new Map(),
+  };
   const provenance = context.lifecycle.provenance[providerId];
-  const revokedBy = revocationFor(entry, provenance, context.trustState, trustRoot);
-  const base = baseTrustClass(entry, provenance, context.trustState, trustRoot);
+  const revokedBy = revocationFor(entry, provenance, context.trustState, official.trustRoot);
+  const base = baseTrustClass(entry, provenance, context.trustState, official);
   const trustClass: InstallTrustClass = revokedBy !== null ? 'revoked' : base;
   const stored = context.lifecycle.decisions[providerId];
   // A hold lasts until a verified reinstall or uninstall, whatever the digest;
@@ -266,7 +276,13 @@ export function classifyInstall(
   const heldByDefault = trustClass === 'unsigned' && decision === null;
   const held = decision === 'held' ? 'explicit' : heldByDefault ? 'default' : null;
   const webGateway =
-    held === null && revokedBy === null ? officialWebGateway(entry, provenance) : undefined;
+    held === null && revokedBy === null
+      ? officialWebGateway(entry, provenance, context.sources)
+      : undefined;
+  const paused =
+    isRecipe &&
+    context.sources !== undefined &&
+    isSourcePaused(context.sources, providerId, entry.manifest.source.publisher);
   return {
     ...(webGateway ? { webGateway } : {}),
     providerId,
@@ -275,7 +291,8 @@ export function classifyInstall(
     decision,
     needsDecision: unverified && decision === null,
     heldByDefault,
-    refusal: refusalFor(providerId, revokedBy, held, isRecipe),
+    paused,
+    refusal: refusalFor(providerId, revokedBy, held, paused, isRecipe),
     // Reinstall replaces a recipe row through full current verification; a
     // non-bundled code manifest has no recipe to re-verify. A recorded hold
     // keeps both exits whatever the row's trust is now: trusting its key later
@@ -368,10 +385,8 @@ export async function clearUninstallIntent(
   return saveInstallLifecycleState(db, { ...state.value, uninstallIntents });
 }
 
-export interface InstallLifecycleDependencies {
+export interface InstallLifecycleDependencies extends SourceTrustDependencies {
   readonly db: AppDrizzleDb;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
 }
 
 /** Fingerprint of the publisher key recorded at the last confirmed install, or null. */
@@ -395,10 +410,12 @@ export async function loadInstallLifecycles(
   ]);
   if (!trustState.ok) return trustState;
   if (!lifecycle.ok) return lifecycle;
+  const sources = await loadSourceTrust(deps, trustState.value);
+  if (!sources.ok) return sources;
   const context: InstallLifecycleContext = {
     trustState: trustState.value,
     lifecycle: lifecycle.value,
-    ...(deps.trustRoot !== undefined ? { trustRoot: deps.trustRoot } : {}),
+    sources: sources.value,
   };
   return ok(new Map(installed.map((entry) => [String(entry.id), classifyInstall(entry, context)])));
 }
@@ -460,15 +477,8 @@ async function decide(
         ? 'Kept this unverified provider by explicit choice.'
         : 'Put this unverified provider on hold until it is reinstalled.',
   });
-  const trustState = await loadCatalogTrustState(deps.db);
-  if (!trustState.ok) return trustState;
-  return ok(
-    classifyInstall(entry, {
-      trustState: trustState.value,
-      lifecycle: next,
-      ...(deps.trustRoot !== undefined ? { trustRoot: deps.trustRoot } : {}),
-    }),
-  );
+  const decided = await loadInstallLifecycles(deps, [entry]);
+  return decided.ok ? ok(decided.value.get(providerId)!) : decided;
 }
 
 /**
