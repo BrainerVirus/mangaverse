@@ -346,6 +346,42 @@ test('Given a slow source and a slower cover, When the title and its art arrive,
   expect(await readShifts(page)).toEqual([]);
 });
 
+test('Given the source name arrives after the title, Then it moves nothing on its line at 320, 360 and 390px', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize(PHONE);
+  await serveCover(page, artCover());
+  await openTitle(page);
+  await page.getByRole('button', { name: 'Add to library' }).click();
+  await expect(page.locator('[data-detail-summary]').getByText('In library')).toBeVisible();
+  await waitForPingQuiet(page);
+
+  const source = page.locator('[data-detail-source]');
+  await expect(source).toContainText('MangaDex');
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: PHONE.height });
+    // The line before its text, with it, and with a name longer than the screen.
+    const layouts = await source.evaluate((line) => {
+      const summary = line.closest('[data-detail-summary]')!;
+      const text = line.textContent ?? '';
+      const measure = (value: string) => {
+        line.textContent = value;
+        return [
+          ...summary.querySelectorAll('h1, [data-detail-source], [data-detail-source] ~ div *'),
+        ]
+          .map((element) => element.getBoundingClientRect())
+          .map(({ x, y, width: w, height }) => [x, y, w, height].map(Math.round).join(' '));
+      };
+      return [measure(''), measure('A source name '.repeat(12)), measure(text)];
+    });
+    expect(layouts[0]!.length).toBeGreaterThan(3);
+    expect(layouts[1], `${width}px, long name`).toEqual(layouts[0]);
+    expect(layouts[2], `${width}px, name`).toEqual(layouts[0]);
+  }
+});
+
 /** The lowest contrast between `target`'s ink and any pixel actually painted behind it. */
 async function worstContrast(page: Page, target: Locator): Promise<number> {
   const ink = await target.evaluate((element) => getComputedStyle(element).color);

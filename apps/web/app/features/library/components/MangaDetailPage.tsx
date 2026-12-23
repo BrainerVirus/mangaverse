@@ -624,8 +624,12 @@ function MangaTitleBlock({
       <DetailArtFade />
       {sourceLine !== '' || sourceExpected ? (
         // The source name resolves from the provider list a moment after the title: its line
-        // keeps its height meanwhile, so the title and everything under it never drop.
-        <p className="type-eyebrow min-h-lh text-muted-foreground max-tablet:order-3 max-tablet:flex max-tablet:min-h-6 max-tablet:items-center">
+        // keeps its height meanwhile, so the title and everything under it never drop. On a phone
+        // the badges share the line, so its width is a share of the row, never the text's own.
+        <p
+          data-detail-source=""
+          className="type-eyebrow min-h-lh text-muted-foreground max-tablet:order-3 max-tablet:min-w-40 max-tablet:flex-1 max-tablet:truncate max-tablet:leading-6"
+        >
           {sourceLine}
         </p>
       ) : null}
@@ -2157,7 +2161,7 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
       <div data-detail-header className={HERO_GRID}>
         <div data-page-header className={HERO_TITLE}>
           <DetailArtFade />
-          <div className="type-eyebrow max-tablet:order-3 max-tablet:flex max-tablet:min-h-6 max-tablet:items-center">
+          <div className="type-eyebrow max-tablet:order-3 max-tablet:flex max-tablet:min-h-6 max-tablet:min-w-40 max-tablet:flex-1 max-tablet:items-center">
             <Skeleton className="h-lh w-32" />
           </div>
           <div className={cn(HERO_TITLE_TYPE, 'max-tablet:order-1 max-tablet:basis-full')}>

@@ -745,7 +745,8 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   `detail-art-fade` eases over 8rem and is the solid canvas from the title block's first line down:
   text and controls never sit on art, so they keep the theme's own contrast over any cover. The
   title (`type-display-lg`) takes at most three lines; a cut title is its own disclosure and unfolds
-  upward over the art. Then one line of alternative titles, one line of source and badges, and one
+  upward over the art. Then one line of alternative titles, one line of source and badges (the
+  source takes the room the badges leave and truncates, so its late name moves nothing), and one
   action row: the reading action, the library toggle as its 44px icon, and the overflow menu. While
   chapters load a placeholder holds the reading action's place. Title, reading action and tabs fit
   the first screen at 390x844. Back floats over the art on a `poster-disc`; once the title has
