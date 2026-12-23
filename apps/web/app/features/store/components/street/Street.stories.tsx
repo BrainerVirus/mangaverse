@@ -1,4 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
+import { useMemo, type ReactNode } from 'react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { applyThemeToRoot, clearAppliedTheme } from '@/features/theme/apply-theme.js';
@@ -37,6 +44,20 @@ const HUNDRED = Array.from({ length: 100 }, (_, index) =>
   }),
 );
 
+/** The way to the list is a link, so the street needs a router; it goes nowhere. */
+function Routed({ children }: { readonly children: ReactNode }) {
+  const router = useMemo(
+    () =>
+      createRouter({
+        routeTree: createRootRoute({ component: () => children }),
+        history: createMemoryHistory(),
+      }),
+    [children],
+  );
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a story-only router, not the app's registered one.
+  return <RouterProvider router={router as never} />;
+}
+
 const meta = {
   title: 'Store/Street',
   component: StreetView,
@@ -61,7 +82,9 @@ const meta = {
       });
       return (
         <LocaleScope>
-          <Story />
+          <Routed>
+            <Story />
+          </Routed>
         </LocaleScope>
       );
     },

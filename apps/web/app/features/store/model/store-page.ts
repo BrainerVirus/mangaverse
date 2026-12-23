@@ -61,6 +61,15 @@ export function visibleWhenSignedOut(sources: readonly StoreSource[]): StoreSour
   );
 }
 
+/** Sources with an update, or that stopped responding: what the reader may want to look at. */
+export function selectWaiting(sources: readonly StoreSource[]): StoreSource[] {
+  return sources.filter(
+    (source) =>
+      source.installedVersion !== null &&
+      (source.state.kind === 'update' || source.notRespondingSince !== null),
+  );
+}
+
 export interface StoreFilter {
   readonly text: string;
   /** A base language, so `es` finds `es-419` too. */

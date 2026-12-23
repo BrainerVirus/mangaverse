@@ -1,6 +1,7 @@
 import {
   Chip,
   ChipGroup,
+  cn,
   EmptyNote,
   Input,
   SectionHeader,
@@ -23,6 +24,14 @@ import { KIND_LABELS } from './store-labels.js';
 import { usePlaceNames } from './use-place-names.js';
 
 const GRID = 'grid grid-cols-1 gap-3 @2xl:grid-cols-2 @5xl:grid-cols-3 @7xl:grid-cols-4';
+/** As many columns as there are streets, up to four. */
+const STREET_COLUMNS = [
+  '',
+  '',
+  '@2xl:grid-cols-2',
+  '@2xl:grid-cols-2 @5xl:grid-cols-3',
+  '@2xl:grid-cols-2 @5xl:grid-cols-4',
+] as const;
 const PLACEHOLDERS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 /** Fewer sources than this are found by looking. */
 const MIN_TO_FILTER = 4;
@@ -33,6 +42,8 @@ export interface StoreDirectoryProps {
   readonly actions: StoreActions;
   readonly offline: boolean;
   readonly isBusy: (sourceId: string) => boolean;
+  /** The streets side by side where there is room, as under the drawn street. */
+  readonly inColumns?: boolean;
 }
 
 /** Every source by street, with search and filters: the store without the drawing. */
@@ -42,6 +53,7 @@ export function StoreDirectory({
   actions,
   offline,
   isBusy,
+  inColumns = false,
 }: StoreDirectoryProps) {
   const { t, i18n } = useLingui();
   const { locale } = i18n;
@@ -121,9 +133,18 @@ export function StoreDirectory({
           })}
         </EmptyNote>
       ) : (
-        streets.map((street) => (
-          <Street key={street.language ?? 'more'} street={street} renderSource={row} />
-        ))
+        <div className="@container">
+          <div
+            className={cn(
+              'grid grid-cols-1 items-start gap-x-5 gap-y-6',
+              inColumns && STREET_COLUMNS[Math.min(streets.length, 4)],
+            )}
+          >
+            {streets.map((street) => (
+              <Street key={street.language ?? 'more'} street={street} renderSource={row} />
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

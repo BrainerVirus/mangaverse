@@ -14252,6 +14252,7 @@ msgstr "유형"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
 msgid "store.search.label"
 msgstr "소스 찾기"
 
@@ -14377,6 +14378,11 @@ msgid "store.signedOut.title"
 msgstr "계정으로 로그인하세요"
 
 #. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.foot"
+msgstr "MangaVerse 카탈로그 · {date} 목록"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.jumps"
 msgstr "거리 목록"
@@ -14397,9 +14403,31 @@ msgid "store.street.next"
 msgstr "다음 가게"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: date ?? ''
+#: app/features/store/StorePage.tsx
+msgid "store.street.offline"
+msgstr "오프라인, {0} 목록"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx
 msgid "store.street.previous"
 msgstr "이전 가게"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.title"
+msgstr "거리"
+
+#. Button: sources with an update or a problem.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.waiting"
+msgstr "{count, plural, one {#개 알림} other {#개 알림}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.installed"
+msgstr "{amount} · {installed}개 설치됨"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14487,11 +14515,12 @@ msgid "store.unreadable.title"
 msgstr "스토어를 읽을 수 없습니다"
 
 #. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.view.list"
 msgstr "목록"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "거리"

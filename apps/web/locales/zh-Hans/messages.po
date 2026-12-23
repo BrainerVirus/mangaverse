@@ -14252,6 +14252,7 @@ msgstr "类型"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
 msgid "store.search.label"
 msgstr "查找来源"
 
@@ -14377,6 +14378,11 @@ msgid "store.signedOut.title"
 msgstr "登录你的账户"
 
 #. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.foot"
+msgstr "MangaVerse 目录 · {date} 的列表"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.jumps"
 msgstr "街道列表"
@@ -14397,9 +14403,31 @@ msgid "store.street.next"
 msgstr "下一家店"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: date ?? ''
+#: app/features/store/StorePage.tsx
+msgid "store.street.offline"
+msgstr "离线，{0} 的列表"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx
 msgid "store.street.previous"
 msgstr "上一家店"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.title"
+msgstr "街道"
+
+#. Button: sources with an update or a problem.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.waiting"
+msgstr "{count, plural, one {# 条提醒} other {# 条提醒}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.installed"
+msgstr "{amount} · 已安装 {installed} 个"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14487,11 +14515,12 @@ msgid "store.unreadable.title"
 msgstr "无法读取商店"
 
 #. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.view.list"
 msgstr "列表"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "街道"

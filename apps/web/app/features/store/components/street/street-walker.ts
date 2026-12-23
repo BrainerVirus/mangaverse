@@ -63,6 +63,8 @@ export function createStreetWalker({
   onChange,
 }: StreetWalkerOptions): StreetWalker {
   let layout = measure(road);
+  /** A phone's shops are as wide as the street's height allows. */
+  let height = road.clientHeight;
   let index = start;
   /** The end of a walk under way; the shops passed on the way are not picked. */
   let target: number | null = null;
@@ -109,7 +111,7 @@ export function createStreetWalker({
     if (frame !== 0) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      report();
+      if (!refit()) report();
     });
   };
   const takeOver = () => {
@@ -121,7 +123,7 @@ export function createStreetWalker({
     clearTimeout(settling);
     const stoppedAt = road.scrollLeft;
     settling = setTimeout(() => {
-      if (road.scrollLeft !== stoppedAt) return;
+      if (road.scrollLeft !== stoppedAt || refit()) return;
       target = null;
       report();
     }, SETTLE_MS);
@@ -135,15 +137,23 @@ export function createStreetWalker({
     target = null;
   };
 
+  /**
+   * After a new size the reader is still at the same shop. The browser may clamp the scroll before
+   * the observer hears of the size, and that scroll says nothing about where the reader is.
+   */
+  const refit = (): boolean => {
+    if (road.clientWidth === layout.view && road.clientHeight === height) return false;
+    layout = measure(road);
+    height = road.clientHeight;
+    readSky();
+    placeAt(index);
+    return true;
+  };
+
   readSky();
   if (reducedMotion) for (const { move } of sky) move(0);
   placeAt(start);
-  const resize = new ResizeObserver(() => {
-    if (road.clientWidth === layout.view) return;
-    layout = measure(road);
-    readSky();
-    placeAt(index);
-  });
+  const resize = new ResizeObserver(refit);
   resize.observe(road);
   road.addEventListener('scroll', onScroll, { passive: true });
   road.addEventListener('scrollend', onScrollEnd);

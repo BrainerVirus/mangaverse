@@ -1,4 +1,5 @@
 import { Card, CardContent, cn } from '@app/design-system';
+import { useLingui } from '@lingui/react/macro';
 import { useMemo, type KeyboardEvent, type Ref } from 'react';
 
 import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
@@ -12,7 +13,7 @@ import { usePlaceNames } from '../use-place-names.js';
 import { shopForKey, type DrawnShops } from './street-walk.js';
 
 /** The width a shop has on the street, for the loading twin too. */
-export const SHOP_WIDTH = 'w-64 shrink-0 desktop:w-72';
+export const SHOP_WIDTH = 'street-shop-width shrink-0';
 
 interface StreetRoadProps {
   readonly ref: Ref<HTMLDivElement>;
@@ -41,7 +42,9 @@ export function StreetRoad({
   onOpen,
   onQuickLook,
 }: StreetRoadProps) {
+  const { t } = useLingui();
   const names = usePlaceNames();
+  const sign = t({ id: 'store.view.street', message: 'Street' });
   const longPress = useMemo(() => createLongPress(), []);
   const onKey = (event: KeyboardEvent, source: StoreSource) => {
     if (isQuickLookToggleKey(event)) {
@@ -59,14 +62,19 @@ export function StreetRoad({
     <div
       ref={ref}
       data-testid="street-road"
-      className="absolute inset-0 flex snap-x snap-mandatory items-end overflow-x-auto overflow-y-hidden overscroll-x-contain pb-5 scrollbar-none tablet:snap-none"
+      className="absolute inset-0 flex snap-x snap-mandatory items-end overflow-x-auto overflow-y-hidden overscroll-x-contain pb-6.5 scrollbar-none tablet:snap-none tablet:pl-4 desktop:pl-6"
     >
+      {/* Room for the first and the last shop to stand in the middle of a phone. */}
+      <span aria-hidden="true" className="w-1/3 shrink-0 tablet:hidden" />
       {places.map((place) => {
         const street = names.street(place.language);
         const kind = place.kind === null ? null : names.kind(place.kind);
         return (
           <div key={place.key} className="flex shrink-0 items-end">
-            <Arch title={kind ?? street} street={kind === null ? null : street} />
+            <Arch
+              title={kind ?? street}
+              small={kind === null ? (place.language === null ? null : sign) : street}
+            />
             <ul
               aria-label={kind === null ? street : `${street} · ${kind}`}
               className="flex shrink-0 items-end"
@@ -98,8 +106,7 @@ export function StreetRoad({
           </div>
         );
       })}
-      {/* Room for the last shop to stand in the middle of a phone. */}
-      <span aria-hidden="true" className="w-1/3 shrink-0 tablet:w-4" />
+      <span aria-hidden="true" className="w-1/2 shrink-0 tablet:w-4" />
     </div>
   );
 }
@@ -126,7 +133,12 @@ function StreetShop({
   return (
     <div data-stop="" className={cn(SHOP_WIDTH, 'group relative snap-center')}>
       {isDrawn ? <ShopSign source={source} /> : null}
-      <div className={cn('street-shop origin-bottom', !isSelected && 'scale-95')}>
+      <div
+        className={cn(
+          'street-shop origin-bottom',
+          !isSelected && 'scale-93 group-focus-within:scale-100 desktop:group-hover:scale-100',
+        )}
+      >
         <Shop
           source={source}
           drawn={isDrawn}
@@ -175,13 +187,13 @@ function ShopSign({ source }: { readonly source: StoreSource }) {
 }
 
 /** The gate of a street, or of one type in a long street. The list has the same name. */
-function Arch({ title, street }: { readonly title: string; readonly street: string | null }) {
+function Arch({ title, small }: { readonly title: string; readonly small: string | null }) {
   return (
-    <div aria-hidden="true" className="relative mx-3 h-60 w-36 shrink-0">
-      <span className="absolute inset-x-4 inset-y-0 border-x-6 border-edge" />
-      <span className="edge absolute inset-x-0 top-0 flex flex-col rounded-control bg-primary px-2 py-2 text-center text-primary-foreground">
-        {street === null ? null : <span className="type-meta truncate">{street}</span>}
-        <span className="type-label line-clamp-2 font-bold wrap-anywhere">{title}</span>
+    <div aria-hidden="true" className="relative mx-2 street-arch-height max-w-44 min-w-30 shrink-0">
+      <span className="absolute inset-x-3 inset-y-0 border-x-6 border-edge" />
+      <span className="edge relative flex flex-col rounded-control bg-primary px-2 py-2 text-center text-primary-foreground">
+        {small === null ? null : <span className="type-micro truncate">{small}</span>}
+        <span className="type-heading line-clamp-2">{title}</span>
       </span>
     </div>
   );
@@ -189,9 +201,9 @@ function Arch({ title, street }: { readonly title: string; readonly street: stri
 
 function Lamp() {
   return (
-    <span aria-hidden="true" className="flex w-8 shrink-0 flex-col items-center">
-      <span className="size-5 rounded-full border-2 border-edge bg-primary" />
-      <span className="h-32 w-1 bg-edge" />
+    <span aria-hidden="true" className="flex w-5 shrink-0 flex-col items-center">
+      <span className="h-6 w-5.5 shrink-0 rounded-full border-2 border-edge bg-primary" />
+      <span className="street-lamp-height w-1.25 bg-edge" />
     </span>
   );
 }

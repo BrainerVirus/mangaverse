@@ -1,6 +1,6 @@
 import { Button, ListRow, Skeleton } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 
 import { selectMainAction, type StoreActions } from '../model/store-actions.js';
 import type { StoreSource } from '../model/store-source.js';
@@ -36,7 +36,8 @@ export function SourceActionButton({
   const main = selectMainAction(source, offline);
   if (main === null) return null;
   const label = i18n._(ACTION_LABELS[main.name]);
-  const isQuiet = main.name === 'explore' || main.name === 'manage';
+  // In a row of the list it repeats on every line, so it stays quiet there.
+  const isQuiet = main.name === 'manage' || (main.name === 'explore' && size === 'sm');
   return (
     <Button
       type="button"
@@ -66,6 +67,11 @@ export function SourceRow({
   readonly busy: boolean;
 }) {
   const copy = useShopCopy(source);
+  // Beside open details another source takes their place, so Back still closes them.
+  const isReplacing = useSearch({
+    strict: false,
+    select: (search) => search.source !== undefined,
+  });
   const status = [copy.sign ?? copy.install, copy.plaque].filter((part) => part !== null);
   return (
     <ListRow as="li" tone="card" padding="md" className={ROW} data-source={source.id}>
@@ -76,7 +82,10 @@ export function SourceRow({
             <Link
               to="/extensions"
               search={(previous) => ({ view: previous.view, source: source.id })}
-              state={(previous) => ({ ...previous, navigationOpener: 'extensions' })}
+              replace={isReplacing}
+              state={(previous) =>
+                isReplacing ? previous : { ...previous, navigationOpener: 'extensions' }
+              }
               resetScroll={false}
               aria-label={copy.label}
               className="type-label min-w-0 truncate @xs:flex-1 @sm:flex-none after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"

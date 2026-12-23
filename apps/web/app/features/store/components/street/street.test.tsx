@@ -3,7 +3,9 @@
  */
 import '@testing-library/jest-dom/vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type * as RouterModule from '@tanstack/react-router';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LocaleScope } from '@/i18n/LocaleScope.js';
@@ -14,6 +16,13 @@ import type { StoreSource } from '../../model/store-source.js';
 import { SHOP_STATES, shopSource } from '../shop/shop-fixtures.js';
 import { SourceQuickLook } from './SourceQuickLook.js';
 import { StreetView, type StreetViewProps } from './StreetView.js';
+
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof RouterModule>()),
+  Link: ({ children, search }: Record<string, unknown>) => (
+    <a href={`?${JSON.stringify(search)}`}>{children as ReactNode}</a>
+  ),
+}));
 
 type Run = (id: string) => void;
 const actions = {
@@ -146,7 +155,7 @@ describe('StreetView', () => {
       dock()
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['', '', 'Details']);
+    ).toEqual(['Details', '', '']);
   });
 
   it('jumps to a street and says which one the reader is on', async () => {

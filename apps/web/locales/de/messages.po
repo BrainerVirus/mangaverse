@@ -14252,6 +14252,7 @@ msgstr "Art"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
 msgid "store.search.label"
 msgstr "Quelle suchen"
 
@@ -14377,6 +14378,11 @@ msgid "store.signedOut.title"
 msgstr "Melde dich mit deinem Konto an"
 
 #. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.foot"
+msgstr "MangaVerse-Katalog · Liste vom {date}"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetView.tsx
 msgid "store.street.jumps"
 msgstr "Straßen"
@@ -14397,9 +14403,31 @@ msgid "store.street.next"
 msgstr "Nächster Laden"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: date ?? ''
+#: app/features/store/StorePage.tsx
+msgid "store.street.offline"
+msgstr "Offline, Liste vom {0}"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx
 msgid "store.street.previous"
 msgstr "Vorheriger Laden"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.title"
+msgstr "Die Straße"
+
+#. Button: sources with an update or a problem.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.waiting"
+msgstr "{count, plural, one {# Hinweis} other {# Hinweise}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.installed"
+msgstr "{amount} · {installed} installiert"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14487,11 +14515,12 @@ msgid "store.unreadable.title"
 msgstr "Der Store konnte nicht gelesen werden"
 
 #. js-lingui-explicit-id
-#: app/features/store/StorePage.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.view.list"
 msgstr "Liste"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
 #: app/features/store/StorePage.tsx
 msgid "store.view.street"
 msgstr "Straße"

@@ -1,6 +1,8 @@
-import { Button, Kbd, Skeleton } from '@app/design-system';
+import { Kbd, Skeleton } from '@app/design-system';
 import type { ContentSelection } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
+import { Link } from '@tanstack/react-router';
+import { List } from 'lucide-react';
 
 import type { StoreActions } from '../../model/store-actions.js';
 import type { StoreSource } from '../../model/store-source.js';
@@ -12,7 +14,14 @@ import { SHOP_WIDTH, StreetRoad } from './StreetRoad.js';
 import { StreetScene } from './StreetScene.js';
 import { useStreetWalk } from './use-street-walk.js';
 
-const JUMPS = '-m-1 flex gap-2 overflow-x-auto overscroll-x-contain p-1 scrollbar-none';
+/** The scene grows in it on a phone. It goes from edge to edge of the page. */
+const STREET = '@container flex flex-col max-tablet:grow';
+const COUNTER =
+  'flex shrink-0 flex-col gap-2.5 border-t bg-surface px-4 pt-3.5 pb-2.5 tablet:gap-4 tablet:px-6 tablet:py-4 desktop:px-8';
+const JUMPS =
+  '-mx-4 -my-1 flex gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-1 tablet:px-1';
+const JUMP =
+  'inline-flex h-11 items-center gap-1.5 rounded-full bg-muted px-3.5 type-label whitespace-nowrap hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none desktop:pointer-fine:h-10';
 
 export interface StreetViewProps {
   /** At least MangaDex, which comes with the app. */
@@ -67,10 +76,15 @@ export function StreetView({
   });
   const source = shops[selected];
   if (source === undefined) return null;
+  /** Open details show the shop the reader steps to. */
+  const follow = (index: number) => {
+    const next = shops[index];
+    if (openId !== undefined && next !== undefined) onOpen(next.id);
+  };
   return (
     <section
       aria-label={t({ id: 'store.street.label', message: 'Street of sources' })}
-      className="flex flex-col gap-4"
+      className={STREET}
       data-testid="store-street"
     >
       <StreetScene farLayer={farLayer} nearLayer={nearLayer}>
@@ -81,23 +95,30 @@ export function StreetView({
           selected={selected}
           drawn={drawn}
           onWalk={walkTo}
-          onWalkWithFocus={walkWithFocus}
+          onWalkWithFocus={(index) => {
+            walkWithFocus(index);
+            follow(index);
+          }}
           onOpen={onOpen}
           onQuickLook={onQuickLook}
         />
       </StreetScene>
-      <StreetDock
-        source={source}
-        actions={actions}
-        offline={offline}
-        busy={isBusy(source.id)}
-        hasPrevious={selected > 0}
-        hasNext={selected < shops.length - 1}
-        onStep={(step) => walkTo(selected + step)}
-        onOpen={() => onOpen(source.id)}
-      />
-      <StreetJumps places={places} current={placeAt(selected)} onJump={walkTo} />
-      <StreetKeys />
+      <div className={COUNTER}>
+        <StreetDock
+          source={source}
+          actions={actions}
+          offline={offline}
+          busy={isBusy(source.id)}
+          hasPrevious={selected > 0}
+          hasNext={selected < shops.length - 1}
+          onStep={(step) => {
+            walkTo(selected + step);
+            follow(selected + step);
+          }}
+          onOpen={() => onOpen(source.id)}
+        />
+        <StreetJumps places={places} current={placeAt(selected)} onJump={walkTo} />
+      </div>
     </section>
   );
 }
@@ -118,30 +139,37 @@ function StreetJumps({
     <nav aria-label={t({ id: 'store.street.jumps', message: 'Streets' })}>
       <ul className={JUMPS}>
         {places.map((place) => {
-          const isCurrent = place.key === current?.key;
           const street = names.street(place.language);
           return (
             <li key={place.key} className="shrink-0">
-              <Button
+              <button
                 type="button"
-                size="sm"
-                variant={isCurrent ? 'secondary' : 'outline'}
-                aria-current={isCurrent ? 'location' : undefined}
+                className={JUMP}
+                aria-current={place.key === current?.key ? 'location' : undefined}
                 onClick={() => onJump(place.first)}
               >
                 {place.kind === null ? street : `${street} · ${names.kind(place.kind)}`}
                 {/* The space keeps the count apart when it is read out. */}{' '}
-                <span className="tabular-nums">{place.sources.length}</span>
-              </Button>
+                <span className="type-meta text-muted-foreground tabular-nums">
+                  {place.sources.length}
+                </span>
+              </button>
             </li>
           );
         })}
+        <li className="shrink-0">
+          <Link to="/extensions" search={{ view: 'list' }} className={JUMP}>
+            <List aria-hidden="true" className="size-4" />
+            {t({ id: 'store.view.list', message: 'List' })}
+          </Link>
+        </li>
       </ul>
     </nav>
   );
 }
 
-function StreetKeys() {
+/** The street's keys, at the end of the page. */
+export function StreetKeys() {
   const { t } = useLingui();
   const keys = [
     { keys: ['←', '→'], label: t({ id: 'store.keys.walk', message: 'Walk' }) },
@@ -170,14 +198,14 @@ function StreetKeys() {
 export function StreetPlaceholder() {
   const { t } = useLingui();
   return (
-    <div className="flex flex-col gap-4" data-testid="store-loading">
+    <div className={STREET} data-testid="store-loading">
       <output className="sr-only">
         {t({ id: 'store.loading', message: 'Loading the store' })}
       </output>
       <StreetScene>
         <div
           aria-hidden="true"
-          className="absolute inset-0 flex items-end justify-center gap-8 overflow-hidden pb-5 tablet:justify-start tablet:pl-42"
+          className="absolute inset-0 flex items-end justify-center gap-5 overflow-hidden pb-6.5 tablet:justify-start tablet:pl-38"
         >
           {['a', 'b', 'c', 'd', 'e'].map((key) => (
             <div key={key} className={SHOP_WIDTH}>
@@ -186,12 +214,13 @@ export function StreetPlaceholder() {
           ))}
         </div>
       </StreetScene>
-      <StreetDockPlaceholder />
-      <div aria-hidden="true" className="flex gap-2">
-        <Skeleton className="h-9 w-24 pointer-coarse:h-11" />
-        <Skeleton className="h-9 w-24 pointer-coarse:h-11" />
+      <div className={COUNTER}>
+        <StreetDockPlaceholder />
+        <div aria-hidden="true" className="flex gap-1.5">
+          <Skeleton className="h-11 w-24 desktop:pointer-fine:h-10" />
+          <Skeleton className="h-11 w-24 desktop:pointer-fine:h-10" />
+        </div>
       </div>
-      <span aria-hidden="true" className="hidden h-5 desktop:pointer-fine:block" />
     </div>
   );
 }
