@@ -13875,7 +13875,7 @@ msgstr "Bukan dari MangaVerse"
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.plaque.local"
-msgstr "Milikmu · tanpa tanda"
+msgstr "Milikmu · tak ditandatangani"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

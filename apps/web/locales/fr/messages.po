@@ -13880,7 +13880,7 @@ msgstr "À vous · non signée"
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.sign.desktopOnly"
-msgstr "Sur ordinateur"
+msgstr "Ordinateur uniquement"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

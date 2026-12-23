@@ -13825,7 +13825,7 @@ msgstr "코믹"
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.kind.manga"
-msgstr "망가"
+msgstr "일본 만화"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts

@@ -225,6 +225,21 @@ export const DerivedPalettes: Story = {
       ])}
     />
   ),
+  play: async ({ canvasElement }) => {
+    await expectSignsToFit(canvasElement);
+    const palettes = [...canvasElement.querySelectorAll('button')].map((shop) => [
+      ...new Set(
+        [...shop.querySelectorAll('[fill^="#"]')].map((shape) => shape.getAttribute('fill')),
+      ),
+    ]);
+    await expect(palettes).toHaveLength(5);
+    for (const palette of palettes) await expect(palette.length).toBeGreaterThan(2);
+    // Each id paints its own set of colours; two sets may still share one.
+    const repeated = palettes.filter((palette) =>
+      palettes.some((other) => other !== palette && palette.every((fill) => other.includes(fill))),
+    );
+    await expect(repeated).toEqual([]);
+  },
 };
 
 /** The placeholder has the box of the shop that replaces it. */
