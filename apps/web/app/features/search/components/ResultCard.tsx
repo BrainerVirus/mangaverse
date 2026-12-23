@@ -5,6 +5,7 @@ import type { MangaCardProps } from '@/components/manga/manga-card.js';
 import type { ActionMenuEntry } from '@app/design-system';
 import type { LibraryEntry, MangaIdentity } from '@app/shared';
 import { buildCardMenuItems } from '@/features/card-actions/card-menu.js';
+import { useChapterNews } from '@/stores/useSourceNumbersStore.js';
 import { useLibraryEntryForManga } from '@/features/card-actions/library-entries-context.js';
 
 export interface ResultCardProps {
@@ -18,7 +19,9 @@ export interface ResultCardProps {
   readonly onOpen: () => void;
   readonly onAction?: (action: string) => void;
   readonly coverSlot?: React.ReactNode;
-  readonly density?: 'grid' | 'rail';
+  readonly density?: 'grid' | 'rail' | 'cover' | 'tile' | 'line';
+  /** The source sends its numbers after its lists, so a card keeps the line for them. */
+  readonly lateNumbers?: boolean;
   /** Roving-grid state for the card's press area (a grid that owns the tab stop). */
   readonly pressButtonProps?: MangaCardProps['pressButtonProps'];
 }
@@ -43,8 +46,10 @@ function LocalizedResultCard({
   coverSlot,
   density = 'grid',
   pressButtonProps,
+  lateNumbers = false,
 }: ResultCardProps) {
   const { i18n } = useLingui();
+  const news = useChapterNews(manga.id);
   const contextEntry = useLibraryEntryForManga(manga.id);
   const resolvedEntry = entry ?? contextEntry;
   const items =
@@ -57,6 +62,11 @@ function LocalizedResultCard({
     <CachedMangaCard
       manga={manga}
       variant={density}
+      numbers={{
+        latestChapter: news?.chapter,
+        newChapters: news?.newChapters,
+        keepLine: lateNumbers,
+      }}
       {...(sourceLabel === undefined ? {} : { sourceLabel })}
       inLibrary={inLibrary || resolvedEntry !== undefined}
       onClick={onOpen}

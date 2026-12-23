@@ -8,7 +8,7 @@ import { getMangaCoverUrl } from '@app/shared';
 export function CachedMangaCard(props: MangaCardProps) {
   const context = useCoverCacheContext();
   const { manga, variant = 'grid' } = props;
-  const isGrid = variant === 'grid' || variant === 'rail';
+  const fillsCard = variant !== 'list' && variant !== 'compact';
   const isCompact = variant === 'compact';
   const hasCover = getMangaCoverUrl(manga) !== undefined;
 
@@ -17,7 +17,7 @@ export function CachedMangaCard(props: MangaCardProps) {
       data-cached-cover
       className={cn(
         'overflow-hidden bg-muted',
-        isGrid ? 'h-full min-h-0 w-full' : 'h-20 w-14 shrink-0 rounded-control',
+        fillsCard ? 'h-full min-h-0 w-full' : 'h-20 w-14 shrink-0 rounded-control',
         isCompact && 'h-16 w-12',
       )}
     >

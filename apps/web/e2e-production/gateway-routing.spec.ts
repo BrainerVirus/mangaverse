@@ -420,6 +420,11 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
       timeout: 20_000,
     });
     await expect(page.getByTestId('discover-section-popular-error')).toHaveCount(0);
+    // The new chapters come last, once every list has settled.
+    await expect
+      .poll(() => gateway.filter((call) => !isMangaDexSearch(call)).length, { timeout: 20_000 })
+      .toBeGreaterThan(0);
+    await page.waitForTimeout(1_000);
     const settled = gateway.length;
     await page.waitForTimeout(3_000);
     // Settled: no refetch loop, and no search reached the gateway twice.

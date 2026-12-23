@@ -2636,6 +2636,36 @@ msgid "discover.empty"
 msgstr "这里还没有内容。"
 
 #. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.action"
+msgstr "动作"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.fantasy"
+msgstr "奇幻"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.horror"
+msgstr "恐怖"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.romance"
+msgstr "恋爱"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sliceOfLife"
+msgstr "日常"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sports"
+msgstr "体育"
+
+#. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2708,6 +2738,21 @@ msgstr "发现需要网络连接"
 msgid "discover.open"
 msgstr "打开"
 
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.genres"
+msgstr "按类型浏览"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.mostRead"
+msgstr "最多人读"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.newChapters"
+msgstr "最新章节"
+
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2723,6 +2768,12 @@ msgstr "发现提供方"
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.retryMore"
 msgstr "重试加载更多作品"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/queries/provider-discover.ts
+msgid "discover.section.finished"
+msgstr "已完结：一口气读完"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -8332,6 +8383,12 @@ msgstr "已添加到收藏"
 msgid "mangaCard.favoriteRemoved"
 msgstr "已从收藏中移除"
 
+#. Under a title in the new chapters list: its newest chapter.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.latestChapter"
+msgstr "第 {chapter} 话"
+
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
@@ -8345,6 +8402,12 @@ msgstr "保存到书库：{title}"
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.moreActions"
 msgstr "{title} 的更多操作"
+
+#. Spoken for the +2 badge in the new chapters list.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.newChapters"
+msgstr "新章节：{newChapters}"
 
 #. js-lingui-explicit-id
 #: app/components/manga/OfflineBadge.tsx

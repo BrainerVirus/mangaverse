@@ -2636,6 +2636,36 @@ msgid "discover.empty"
 msgstr "Nothing here yet."
 
 #. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.action"
+msgstr "Action"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.fantasy"
+msgstr "Fantasy"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.horror"
+msgstr "Horror"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.romance"
+msgstr "Romance"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sliceOfLife"
+msgstr "Slice of life"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sports"
+msgstr "Sports"
+
+#. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2708,6 +2738,21 @@ msgstr "Discover needs a connection"
 msgid "discover.open"
 msgstr "Open"
 
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.genres"
+msgstr "Browse by genre"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.mostRead"
+msgstr "Most read"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.newChapters"
+msgstr "New chapters"
+
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2723,6 +2768,12 @@ msgstr "Discover providers"
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.retryMore"
 msgstr "Retry loading more titles"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/queries/provider-discover.ts
+msgid "discover.section.finished"
+msgstr "Finished: read in one go"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -8332,6 +8383,12 @@ msgstr "Added to favorites"
 msgid "mangaCard.favoriteRemoved"
 msgstr "Removed from favorites"
 
+#. Under a title in the new chapters list: its newest chapter.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.latestChapter"
+msgstr "Chapter {chapter}"
+
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
@@ -8345,6 +8402,12 @@ msgstr "Save to library: {title}"
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.moreActions"
 msgstr "More actions for {title}"
+
+#. Spoken for the +2 badge in the new chapters list.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.newChapters"
+msgstr "New chapters: {newChapters}"
 
 #. js-lingui-explicit-id
 #: app/components/manga/OfflineBadge.tsx

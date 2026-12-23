@@ -399,7 +399,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
   reason if the save fails. Undo or a second tap after a removal restores the whole entry. Holding
-  it peeks and never toggles. *Favorite* is a star. A list or compact row stacks the same heart
+  it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens
@@ -575,6 +575,8 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   does. From the tablet class it is a card whose title takes at most three lines; on a phone it is
   the poster below. Before
   provider metadata arrives reserve the five default rails, then use the provider's section list.
+  A section with no titles is left out, heading included; when a source has none at all the page
+  says "Nothing here yet." once.
 
 - **On a phone the Spotlight is a poster** (below 600px, `DiscoverPosterHero`): up to five covers,
   edge to edge from the top of the page, one per screen in a native snap scroller.
@@ -594,6 +596,30 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   - **Large art is an extra.** The card's cover shows first; the source's larger size
     (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
     only. It has its own place in the cover cache, so it never evicts the card's cover.
+
+- **On a phone each kind of section has its own shape** (below 600px, `DiscoverPhoneSections`), so
+  the page has a rhythm and a reader knows where they are without reading headings. Wider screens
+  keep one rail per section.
+
+  | Section      | Shape                                                    | Side margin | Between items | Space after |
+  | ------------ | -------------------------------------------------------- | ----------- | ------------- | ----------- |
+  | Spotlight    | the poster                                               | 0           | none          | 16px        |
+  | New chapters | news: three rows, 44px cover, title, chapter, +n badge   | 16px        | hairline      | 36px        |
+  | Most read    | chart: `chart-rank` numbers 1 to 5 beside 112px covers   | 16px        | 6px           | 40px        |
+  | Genres       | six flat `genre-tile` plates, two columns, one tone each | 16px        | 8px           | 44px        |
+  | Finished     | wall: four columns, two rows of bare covers              | 0           | 4px           | 28px        |
+  | Any other    | the usual rail of covers, after the shaped ones          | 16px        | 12px          | 32px        |
+  - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news,
+    and the heading itself (`type-shelf`, 44px target) on the chart and the wall. The rail alone loads
+    more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
+    heading moves. Both page orders are in the DOM while the first read runs and CSS picks one.
+  - A bare cover wears `cover-frame` (the theme's edge, shadow and a tighter corner) in the news and
+    the chart, and none on the wall. It has no caption and no heart: its name is there for screen
+    readers, and holding it, Shift+F10 or its actions button opens the peek sheet with Save.
+  - Chart numbers are ink outlines in the theme's display face, decorative; the list says "1." to
+    screen readers. The rail arrows step aside on a phone, where they would cut the heading.
+  - A genre tile needs no image and no request; its tone fades out before it reaches the name.
+  - Show only what the source supplies: no genres, wall, chapter line or badge without the data.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 

@@ -4,6 +4,7 @@ import {
   buildMangaDetailData,
   createMangaDexProvider,
   isMangadexAppMangaId,
+  MANGADEX_GENRES,
   MANGADEX_MANIFEST,
   MANGADEX_SECTION_DEFINITIONS,
   mangadexLargeCoverUrl,
@@ -55,7 +56,9 @@ export interface ProviderSectionDefinition {
     | 'browseRecent'
     | 'browseTopRated'
     | 'browseSpanishWebtoons'
-    | 'browseNewSpanishWebtoons';
+    | 'browseNewSpanishWebtoons'
+    | 'browseFinished'
+    | 'browseGenre';
   /**
    * Base language the section is curated for; absent means every selection.
    * Discover offers a required-language section only when the effective
@@ -63,6 +66,12 @@ export interface ProviderSectionDefinition {
    * as an empty placeholder for readers who did not choose its language.
    */
   readonly requiresLanguage?: string;
+  /** The source's own id for the genre a `browseGenre` section lists. */
+  readonly tagId?: string;
+  /** Only the phone's Discover has a place for it, so other widths never ask for it. */
+  readonly phoneOnly?: true;
+  /** The source picks each page's length, so a page is never cut to the size asked for. */
+  readonly ownPageSize?: true;
 }
 
 /**
@@ -115,6 +124,8 @@ export interface ProviderAppBinding {
   readonly providerId: string;
   readonly createProvider: () => ProviderContract;
   readonly sections: readonly ProviderSectionDefinition[];
+  /** Genres Discover offers as tiles; each opens like a section's "See all". */
+  readonly genres?: readonly ProviderSectionDefinition[];
   readonly isAppMangaId: (mangaId: MangaId) => boolean;
   readonly parseAppMangaId: (mangaId: MangaId) => string | null;
   readonly parseAppChapterId: (chapterId: ChapterId) => string | null;
@@ -126,6 +137,8 @@ export interface ProviderAppBinding {
     details: ProviderDetails,
     chapters: readonly ProviderChapter[],
   ) => MangaDetailData;
+  /** New chapters come in their own request (`getChapterNews`) after the lists. */
+  readonly lateNumbers?: true;
   /** A larger size of one of this source's cover URLs, for full-width art; absent when none. */
   readonly largeCoverUrl?: (coverUrl: string) => string | undefined;
   readonly toChapter: (providerMangaId: string, chapter: ProviderChapter) => Chapter;
@@ -167,12 +180,14 @@ const PROVIDER_BINDINGS: readonly ProviderAppBinding[] = [
         gate: gateFor('mangadex', MANGADEX_DEFAULT_RPM),
       }),
     sections: MANGADEX_SECTION_DEFINITIONS,
+    genres: MANGADEX_GENRES,
     isAppMangaId: isMangadexAppMangaId,
     parseAppMangaId: parseMangadexAppMangaId,
     parseAppChapterId: parseMangadexAppChapterId,
     toSearchIdentities: (items) => items.map(providerItemToMangaIdentity),
     toMangaDetailData: buildMangaDetailData,
     largeCoverUrl: mangadexLargeCoverUrl,
+    lateNumbers: true,
     toChapter: providerChapterToChapter,
     toChapterPages: toMangadexChapterPages,
   },

@@ -168,6 +168,14 @@ export type ProviderAuthState =
   | { readonly kind: 'session'; readonly label?: string }
   | { readonly kind: 'unknown' };
 
+/** What just came out for one title. */
+export interface ProviderChapterNews {
+  /** The newest chapter's number, as the source writes it. */
+  readonly chapter: string;
+  /** How many different chapters came out in the batch the source answered with. */
+  readonly newChapters: number;
+}
+
 export interface ProviderDownloadInfo {
   readonly chapterId: string;
   readonly urls: readonly string[];
@@ -216,6 +224,16 @@ export interface ProviderContract {
     ctx: ProviderContext,
     input: { readonly page?: number; readonly limit?: number },
   ) => Promise<ProviderSearchResult>;
+  /** Finished titles, most followed first. A page may hold more or fewer titles than `limit`. */
+  readonly browseFinished?: (
+    ctx: ProviderContext,
+    input: { readonly page?: number; readonly limit?: number },
+  ) => Promise<ProviderSearchResult>;
+  /** One genre's titles, most followed first; `tagId` is the source's own id for the genre. */
+  readonly browseGenre?: (
+    ctx: ProviderContext,
+    input: { readonly page?: number; readonly limit?: number; readonly tagId?: string },
+  ) => Promise<ProviderSearchResult>;
   readonly getDetails?: (
     ctx: ProviderContext,
     mangaId: ProviderMangaId,
@@ -237,6 +255,13 @@ export interface ProviderContract {
     ctx: ProviderContext,
     mangaId: ProviderMangaId,
   ) => Promise<ProviderSearchResult>;
+  /**
+   * The newest chapters across the source, by provider manga id, for a source whose lists do not
+   * carry them. One request; a title missing from the answer has no recent chapter to show.
+   */
+  readonly getChapterNews?: (
+    ctx: ProviderContext,
+  ) => Promise<ReadonlyMap<string, ProviderChapterNews>>;
   readonly getTags?: (ctx: ProviderContext) => Promise<readonly ProviderTag[]>;
   readonly login?: (
     ctx: ProviderContext,

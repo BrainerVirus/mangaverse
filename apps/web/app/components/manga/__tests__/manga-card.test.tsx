@@ -445,3 +445,13 @@ describe('MangaCard', () => {
     expect(unread.closest('.pointer-events-none')).toBeInTheDocument();
   });
 });
+
+describe('the source’s own numbers', () => {
+  const manga = createMockManga();
+  it('a news row names the newest chapter and counts what just came out', () => {
+    const numbers = { latestChapter: '77', newChapters: 2 };
+    render(<MangaCard manga={manga} variant="line" numbers={numbers} />);
+    const row = screen.getByRole('button', { name: /^Test Manga/ });
+    expect(row).toHaveAccessibleName(/Chapter 77.*New chapters: 2/);
+  });
+});

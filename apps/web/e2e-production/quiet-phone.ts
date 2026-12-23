@@ -32,7 +32,7 @@ function titles(name: string): string {
   const data = Array.from({ length: 16 }, (_, index) => ({
     ...first,
     id: `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`,
-    attributes: { ...first.attributes, title: { en: `${name} ${index}` } },
+    attributes: { ...first.attributes, title: { en: `${name} ${index}` }, status: 'completed' },
   }));
   return JSON.stringify({ ...base, data, total: 16 });
 }
@@ -226,8 +226,18 @@ const revealsLanded = (page: Page) =>
  * to start or land: a busy machine can do either late (#820).
  */
 export async function restingTops(page: Page): Promise<readonly number[]> {
-  await expect(page.locator(HEADINGS)).toHaveCount(5);
+  // Six lists and the genre tiles.
+  await expect(page.locator(HEADINGS)).toHaveCount(7);
   return (await headingTops(page)).laidOut;
+}
+
+/** Waits for the placeholders closely: a quick answer replaces them between two polls. */
+export async function placeholders(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => document.querySelectorAll('[data-testid="discover-grid-skeleton"]').length === 6,
+    undefined,
+    { polling: 20, timeout: 30_000 },
+  );
 }
 
 export const alerts = (page: Page) =>
@@ -252,7 +262,7 @@ export async function expectSamePlace(page: Page, before: readonly number[]): Pr
 }
 
 export async function expectSettled(page: Page, before: readonly number[]): Promise<void> {
-  await expect(page.locator('[data-discover-section-rail]')).toHaveCount(5, { timeout: 60_000 });
+  await expect(page.locator('[data-discover-section-rail]')).toHaveCount(6, { timeout: 60_000 });
   await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(0);
   await expectSamePlace(page, before);
   // Layout-shift entries exist on Chromium only; the heading positions cover WebKit.

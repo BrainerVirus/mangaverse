@@ -22,9 +22,11 @@ import { MANGADEX_MANIFEST } from './manifest.js';
 import { toChapters, toDetails, toPages, toSearchItem } from './mapping.js';
 import {
   parseAtHomeResponse,
+  parseChapterNewsResponse,
   parseCollectionResponse,
   parseDetailResponse,
   parseFeedResponse,
+  type MdMangaEntity,
 } from './schemas.js';
 
 export const MANGADEX_API_BASE = 'https://api.mangadex.org';
@@ -32,6 +34,8 @@ export const MANGADEX_API_BASE = 'https://api.mangadex.org';
 const MANGADEX_LONG_STRIP_TAG_ID = '3e2b8dae-350e-4ab8-a8ce-016e844b9f0d';
 /** The declared Spanish language group (Spain + Latin America). */
 const SPANISH_LANGUAGES: readonly string[] = ['es', 'es-419'];
+/** The largest page MangaDex answers for a list. */
+const MAX_LIST_LIMIT = 100;
 const FEED_PAGE_LIMIT = 500;
 /** Safety cap so a pathological feed cannot loop forever (20 × 500 = 10,000, matching MAX_RESULT_WINDOW). */
 const FEED_MAX_PAGES = 20;
@@ -155,7 +159,7 @@ function hasMorePages(
 export interface CreateMangaDexProviderOptions {
   /** The injected transport: main-process IPC on desktop, the page's fetch on web. */
   readonly fetchImpl: typeof globalThis.fetch;
-  /** The reviewed web gateway plan does not grant hasAvailableChapters. */
+  /** The reviewed web gateway plan grants neither hasAvailableChapters nor status. */
   readonly gateway?: boolean;
   /** Per-provider rate gate shared across every contract this app resolves. */
   readonly gate?: RequestGate;
@@ -251,15 +255,21 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
   const requestCollection = async (
     ctx: ProviderContext,
     params: URLSearchParams,
+    keep: (entity: MdMangaEntity) => boolean = () => true,
   ): Promise<ProviderSearchResult> => {
     const url = `${apiBase}/manga?${params.toString()}`;
     const collection = parseCollectionResponse(await requestJson(ctx, url, 'search'), '/manga');
     const offset = Number(params.get('offset') ?? '0');
     const languages = params.getAll('availableTranslatedLanguage[]');
-    const items = collection.entities.map((entity) => toSearchItem(entity, languages));
+    const items = collection.entities.filter(keep).map((entity) => toSearchItem(entity, languages));
     return {
       items,
-      hasMore: hasMorePages(collection.total, offset, items.length, Number(params.get('limit'))),
+      hasMore: hasMorePages(
+        collection.total,
+        offset,
+        collection.entities.length,
+        Number(params.get('limit')),
+      ),
     };
   };
 
@@ -322,6 +332,23 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     return requestCollection(ctx, params);
   };
 
+  /**
+   * The web gateway's reviewed plan has no `status` filter, so there a full page of the most
+   * followed titles is read and only the finished ones are kept: about a fifth of them.
+   */
+  const browseFinished = async (
+    ctx: ProviderContext,
+    input: { readonly page?: number; readonly limit?: number },
+  ): Promise<ProviderSearchResult> => {
+    const params = collectionParams(
+      options.gateway === true ? { ...input, limit: MAX_LIST_LIMIT } : input,
+      ctx,
+    );
+    params.set('order[followedCount]', 'desc');
+    if (options.gateway !== true) params.append('status[]', 'completed');
+    return requestCollection(ctx, params, (entity) => entity.attributes.status === 'completed');
+  };
+
   const fetchChapterFeed = async (ctx: ProviderContext, providerMangaId: string) => {
     const chapters = [];
     const languages = mangadexWireLanguages(feedLanguages(ctx));
@@ -356,6 +383,25 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     browseTopRated: (ctx, input) => browseOrdered(ctx, input.page, 'order[rating]', input.limit),
     browseSpanishWebtoons: (ctx, input) => curatedWebtoonBrowse(ctx, input, 'order[followedCount]'),
     browseNewSpanishWebtoons: (ctx, input) => curatedWebtoonBrowse(ctx, input, 'order[createdAt]'),
+    browseFinished,
+    browseGenre: async (ctx, input) => {
+      const params = collectionParams(input, ctx, {
+        requiredTags: input.tagId === undefined ? [] : [input.tagId],
+      });
+      params.set('order[followedCount]', 'desc');
+      return requestCollection(ctx, params);
+    },
+    getChapterNews: async (ctx) => {
+      const params = new URLSearchParams();
+      params.set('limit', String(MAX_LIST_LIMIT));
+      params.set('order[readableAt]', 'desc');
+      for (const rating of contentRatings(settingsOf(ctx)))
+        params.append('contentRating[]', rating);
+      const url = `${apiBase}/chapter?${params.toString()}`;
+      // Every language, like the "latest" list it sits on: that list is ordered by the newest
+      // upload in any language, and a filter here would leave its first titles without a chapter.
+      return parseChapterNewsResponse(await requestJson(ctx, url, 'search'), '/chapter');
+    },
     getDetails: async (ctx, mangaId) => {
       const params = new URLSearchParams();
       params.append('includes[]', 'cover_art');

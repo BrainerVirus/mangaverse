@@ -384,9 +384,6 @@ it('renders the Discover surface from the Spanish catalog', async () => {
   expect(screen.getByRole('button', { name: 'Abrir' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Añadir a la biblioteca' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Ver todo' })).toBeVisible();
-  expect(screen.getByTestId('discover-section-popular-empty')).toHaveTextContent(
-    'Todavía no hay nada aquí.',
-  );
 });
 
 it('switches pilot messages in place while retaining a pending code and its error', async () => {

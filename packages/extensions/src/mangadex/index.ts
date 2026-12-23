@@ -28,5 +28,5 @@ export {
   providerItemToMangaIdentity,
   toMangadexChapterPages,
 } from './identity-mapping.js';
-export { MANGADEX_SECTION_DEFINITIONS } from './discover.js';
+export { MANGADEX_GENRES, MANGADEX_SECTION_DEFINITIONS } from './discover.js';
 export type { MangadexSectionDefinition } from './discover.js';

@@ -34,7 +34,8 @@ import {
   type DiscoverSectionFailure,
   type ProviderSessionFailure,
 } from '@/features/search';
-import { DISCOVER_PREVIEW_SIZE } from '@/features/search/discover-sizes';
+import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
+import { DISCOVER_PREVIEW_SIZE, POSTER_HERO_QUERY } from '@/features/search/discover-sizes';
 import {
   useLocalDb,
   useLocalDbError,
@@ -58,6 +59,7 @@ import {
   transientRecoveryInterval,
   transientRetryDelay,
 } from '../queries/transient-retry.js';
+import { useChapterNewsOf } from '../queries/source-numbers.js';
 import { savedExpandedSection } from '../queries/saved-expanded-section.js';
 import { useHeldFailures } from '../queries/use-held-failures.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
@@ -299,7 +301,13 @@ function useExpandedSection(
   const sessionFailure =
     query.isError || query.isFetchNextPageError ? classifySessionFailure(query.error) : undefined;
 
-  return { expandedSection, state, retry, loadMore, sessionFailure };
+  return {
+    expandedSection,
+    state,
+    retry,
+    loadMore,
+    sessionFailure,
+  };
 }
 
 /** Only a ready, settled, error-free feed with nothing to show offers "Browse providers". */
@@ -351,6 +359,7 @@ function buildDiscoverData(
   i18n: I18n,
   railSections: readonly RailSectionLoadState[],
   heldFailures: readonly unknown[],
+  phone: boolean,
 ): DiscoverPageData | undefined {
   if (providers === undefined) return undefined;
   return {
@@ -365,14 +374,23 @@ function buildDiscoverData(
       return {
         providerId: provider.providerId,
         providerName: provider.providerName,
-        sections: provider.sections.map((section, index) =>
-          toDiscoverSection(
-            section,
-            sectionQueries[index],
-            i18n,
-            railSections[index],
-            heldFailures[index],
-          ),
+        genres: provider.genres,
+        // A phone-only section keeps its place among the queries, and is dropped after the join.
+        sections: provider.sections.flatMap((section, index) =>
+          section.phoneOnly && !phone
+            ? []
+            : [
+                {
+                  ...toDiscoverSection(
+                    section,
+                    sectionQueries[index],
+                    i18n,
+                    railSections[index],
+                    heldFailures[index],
+                  ),
+                  lateNumbers: getProviderBinding(provider.providerId)?.lateNumbers === true,
+                },
+              ],
         ),
       };
     }),
@@ -586,6 +604,7 @@ function useDiscoverActiveProvider(
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
   const { i18n } = useLingui();
+  const phone = useMinWidth(POSTER_HERO_QUERY);
   const activeProvider =
     providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
@@ -602,7 +621,12 @@ function useDiscoverActiveProvider(
     ),
     // An expanded-section deep link renders only the paged grid; hidden preview
     // queries for every rail must not fire while the expanded view is active.
-    enabled: dbReady && activeProviderId !== null && providerEnabled && !isExpandedView,
+    enabled:
+      dbReady &&
+      activeProviderId !== null &&
+      providerEnabled &&
+      !isExpandedView &&
+      (phone || section.phoneOnly !== true),
   }));
   const sectionQueries = useQueries({ queries: previews });
   const heldFailures = useHeldFailures(
@@ -665,10 +689,12 @@ function useDiscoverActiveProvider(
         i18n,
         continuations,
         heldFailures,
+        phone,
       )
     : undefined;
 
   return {
+    phone,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey: selectionScopeKey,
@@ -690,6 +716,7 @@ function useDiscoverFeed(
   const providerEnabled = account.providerEnabled;
   const sources = useDiscoverSources(db, dbStatus, providerEnabled);
   const {
+    phone,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey,
@@ -726,6 +753,20 @@ function useDiscoverFeed(
     providerEnabled,
     sources.explicitContent,
     stageSelectionScopeKey,
+  );
+
+  const listing = expandedSection !== null;
+  // After the lists, so the numbers never compete with the titles they belong to.
+  const listsSettled =
+    sectionQueries.length > 0 && sectionQueries.every((query) => !query.isFetching);
+  const latest = data?.providers
+    .find((provider) => provider.providerId === activeProviderId)
+    ?.sections.find((section) => section.id === 'latest');
+  useChapterNewsOf(
+    db,
+    activeProviderId,
+    latest?.results ?? [],
+    phone && !listing && providerEnabled && listsSettled,
   );
 
   return {

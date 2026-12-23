@@ -9,7 +9,7 @@ import {
   type Route,
 } from '@playwright/test';
 import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './helpers.js';
-import { isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
+import { answerList, isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * Discover as a storefront, round 3 (mobile audit round 2).
@@ -160,7 +160,7 @@ async function fakeGateway(
       if (options.status !== undefined && options.status >= 400) {
         return json(route, { error: 'gateway_failure' }, options.status);
       }
-      return json(route, SEARCH_FIXTURE);
+      return json(route, answerList(SEARCH_FIXTURE, target));
     },
   );
   return { count: () => count };
@@ -248,7 +248,10 @@ async function discoverGateFrames(page: Page): Promise<string[]> {
 
 /** The provider rows are section headings over horizontal cover rails, directly on the page. */
 async function expectCoverRails(page: Page): Promise<void> {
-  const sections = page.locator('section[aria-labelledby^="discover-section-"]');
+  // The genre tiles are links, not titles.
+  const sections = page.locator(
+    'section[aria-labelledby^="discover-section-"]:not([aria-labelledby$="-genres"])',
+  );
   await expect(sections.first()).toBeVisible({ timeout: 30_000 });
   const count = await sections.count();
   expect(count).toBeGreaterThan(0);
@@ -258,6 +261,13 @@ async function expectCoverRails(page: Page): Promise<void> {
     await expect(section.locator('[data-alert]')).toHaveCount(0);
     const rail = section.locator('[data-testid^="discover-section-"][data-discover-section-rail]');
     await expect(rail.first()).toBeVisible();
+    // On a phone the news, chart and wall have their own shapes (discover-rhythm.spec.ts).
+    const shape = await rail
+      .first()
+      .locator('[data-manga-card]')
+      .first()
+      .getAttribute('data-density');
+    if (shape !== 'rail') continue;
     await expect(rail.first().locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
   }
   // The rails sit on the page background: the stack is not inside a Card.
@@ -306,7 +316,7 @@ for (const engine of ENGINES) {
         // The Spotlight leads the rails (first Trending item), and every section rail is
         // one horizontal row of cover cards that scrolls sideways.
         await expect(page.getByTestId('discover-spotlight')).toBeVisible();
-        const firstSection = page.locator('section[aria-labelledby^="discover-section-"]').first();
+        const firstSection = page.locator('section[aria-labelledby="discover-section-trending"]');
         const railShape = await firstSection
           .locator('[data-testid^="discover-section-"][data-discover-section-rail]')
           .first()
@@ -391,7 +401,7 @@ for (const engine of ENGINES) {
         });
         await expect(note).toHaveCount(1);
         await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
-        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(6);
         await expect(note.getByRole('button', { name: 'Retry' })).toBeVisible();
 
         await page.waitForTimeout(1_000);
