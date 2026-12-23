@@ -1,4 +1,5 @@
-# Publishes the design-system Storybook to GitHub Pages on every relevant push to main.
+# Publishes the design-system Storybook, and the "How MangaVerse works" page under
+# how-it-works/, to GitHub Pages on every relevant push to main.
 # The site uses GitHub Pages project URL (https://<owner>.github.io/mangaverse/); the
 # Storybook build emits relative asset URLs, so no base-path configuration is needed.
 # Repository setup: Settings → Pages → Source: GitHub Actions (build_type: workflow).
@@ -10,6 +11,9 @@ on:
     paths:
       - "packages/design-system/**"
       - "storybook/**"
+      - "scripts/brand/**"
+      - "apps/web/app/features/theme/**"
+      - "packages/shared/src/theme-pet.ts"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

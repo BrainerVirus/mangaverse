@@ -151,3 +151,30 @@ test('Given an installed app, When the reader moves between routes and goes offl
   ]);
   expect(errors).toEqual([]);
 });
+
+test('Given the default tab icon, When the reader picks another theme, Then the tab icon recolours and survives a reload', async ({
+  page,
+}) => {
+  const tabIcon = () =>
+    page.evaluate(() =>
+      decodeURIComponent(
+        [...document.head.querySelectorAll('link[rel="icon"]')].at(-1)?.getAttribute('href') ?? '',
+      ),
+    );
+  await signInOnLanding(page);
+  await page.getByRole('button', { name: 'Get started', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Dark' })).toBeVisible();
+  expect(await tabIcon()).toBe('/favicon.svg');
+  await page.getByRole('button', { name: 'Select Gekiga theme' }).click();
+  await expect.poll(tabIcon).toContain('#b0141c');
+  await finishOnboarding(page);
+  await expect(page).toHaveURL(/\/library$/);
+
+  // The boot script restores it while the document loads, after the static tag.
+  await page.reload({ waitUntil: 'commit' });
+  await page.waitForFunction(() => document.getElementById('app-tab-icon') !== null);
+  expect(await tabIcon()).toContain('#b0141c');
+  await expect(page.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+  expect(await tabIcon()).toContain('#b0141c');
+  await expect(page.locator('#app-tab-icon')).toHaveCount(1);
+});
