@@ -121,6 +121,8 @@ export function lifecycle(
     decision: null,
     needsDecision: false,
     heldByDefault: false,
+    pause: null,
+    webRefusal: null,
     refusal: null,
     canReinstall: false,
     canDecline: false,

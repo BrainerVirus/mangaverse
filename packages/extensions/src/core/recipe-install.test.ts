@@ -335,7 +335,7 @@ describe('confirmRecipeInstall', () => {
     expect(result.ok).toBe(false);
   });
 
-  it.each(['web', 'desktop'] as const)('imports a reviewed recipe on %s', async (runtime) => {
+  it('imports a reviewed recipe on desktop, and refuses an unapproved one on web', async () => {
     const { db } = await createSqlJsHarness();
     const manifestUrl = 'https://example.com/recipe.json';
     const preview = parseExtensionImportDocument({
@@ -349,12 +349,17 @@ describe('confirmRecipeInstall', () => {
     const prepared = await prepareExtensionImport(preview.value, { fetch }, policy);
     if (!prepared.ok) throw new Error(prepared.error.message);
 
-    expect(await confirmExtensionImport(prepared.value, { db, policy: { runtime } })).toMatchObject(
-      {
-        ok: true,
-        value: { installed: ['Comick (recipe)'], warnings: [] },
-      },
-    );
+    const importOn = (runtime: 'web' | 'desktop') =>
+      confirmExtensionImport(prepared.value, { db, policy: { runtime } });
+    expect(await importOn('web')).toMatchObject({
+      ok: true,
+      value: { installed: [], warnings: [{ code: 'extensions.recipe.desktop_only' }] },
+    });
+    expect(await listInstalledProviders(db)).toMatchObject({ ok: true, value: [] });
+    expect(await importOn('desktop')).toMatchObject({
+      ok: true,
+      value: { installed: ['Comick (recipe)'], warnings: [] },
+    });
     const listed = await listInstalledProviders(db);
     expect(listed.ok && listed.value[0]).toMatchObject({
       enabled: false,

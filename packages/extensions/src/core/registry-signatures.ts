@@ -833,10 +833,22 @@ function mergeBaseKeys(
   state: CatalogTrustState,
 ): AppResult<Map<string, PublisherKeyRecord>> {
   const keys = new Map<string, PublisherKeyRecord>();
+  const official = new Set<PublisherKeyRecord>(root.keys);
   const pinnedRecords = Object.values(state.pinnedKeys).map((pin) => pin.record);
   for (const key of [...root.keys, ...state.customKeys, ...pinnedRecords]) {
     const existing = keys.get(key.keyId);
     if (existing !== undefined) {
+      // The device pinned this very key before it became official; the official record wins.
+      if (
+        official.has(existing) &&
+        !official.has(key) &&
+        key.status === 'active' &&
+        existing.publisherId === key.publisherId &&
+        existing.algorithm === key.algorithm &&
+        existing.publicKey === key.publicKey
+      ) {
+        continue;
+      }
       if (canonicalDocumentText(existing) !== canonicalDocumentText(key)) {
         return err(
           catalogError(

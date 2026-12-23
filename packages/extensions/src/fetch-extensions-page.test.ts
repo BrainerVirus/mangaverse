@@ -1,9 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { upsertExtensionRegistry, upsertInstalledExtension } from '@app/db';
 import { createSqlJsHarness } from '@app/db/testing';
-import { toExtensionInstallId, toProviderId } from '@app/shared';
+import { createAppError, ok, toExtensionInstallId, toProviderId } from '@app/shared';
 
+import type * as Core from './core/index.js';
 import { demoInstallMetadata, fetchExtensionsPage } from './fetch-extensions-page.js';
+
+const expired = vi.hoisted(() => ({ code: null as string | null }));
+// The shipped catalogue keys cannot sign a fixture.
+vi.mock('./core/index.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof Core>();
+  return {
+    ...actual,
+    loadInstallLifecycles: (async (deps, installed) => {
+      const result = await actual.loadInstallLifecycles(deps, installed);
+      if (!result.ok || expired.code === null) return result;
+      const webRefusal = createAppError({ code: expired.code, message: 'Expired.' });
+      return ok(new Map([...result.value].map(([id, row]) => [id, { ...row, webRefusal }])));
+    }) satisfies typeof actual.loadInstallLifecycles,
+  };
+});
+
+afterEach(() => {
+  expired.code = null;
+});
 
 describe('fetchExtensionsPage', () => {
   it('returns installed providers sorted by name', async () => {
@@ -94,6 +114,10 @@ describe('fetchExtensionsPage', () => {
     const web = await fetchExtensionsPage(db, 'web');
     expect(web.providers[0]?.isRecipe).toBe(true);
     expect(web.providers[0]?.recipeWebBlocked).toBe(true);
+    expect(web.providers[0]?.webApprovalExpired).toBe(false);
+    expired.code = 'extensions.source.catalog_expired';
+    const later = await fetchExtensionsPage(db, 'web');
+    expect(later.providers[0]).toMatchObject({ recipeWebBlocked: true, webApprovalExpired: true });
 
     const desktop = await fetchExtensionsPage(db, 'desktop');
     expect(desktop.providers[0]?.isRecipe).toBe(true);
