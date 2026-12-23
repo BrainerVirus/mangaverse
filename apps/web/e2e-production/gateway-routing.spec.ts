@@ -461,7 +461,9 @@ test('Given a signed-in web session, a desktop-only community recipe makes no se
   await expect(dialog.getByTestId('recipe-review')).toContainText('Desktop only');
 
   await dialog.getByRole('button', { name: 'Confirm install' }).click();
-  await expect(dialog).toBeHidden({ timeout: 20_000 });
+  await expect(dialog).toContainText('available only in the MangaVerse desktop app', {
+    timeout: 20_000,
+  });
 
   await search(page, 'solo');
   // Global Search also queries the bundled provider. Only that query may use the gateway.

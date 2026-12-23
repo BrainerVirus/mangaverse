@@ -3674,6 +3674,11 @@ msgstr "Controllo degli aggiornamenti: non viene registrato alcun URL manifest."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "Controllo aggiornamenti: nessun aggiornamento disponibile per questa fonte."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "Controllo aggiornamenti: la versione remota è precedente alla versione installata."
 
@@ -4234,6 +4239,26 @@ msgstr "Questo provider non supporta questa impostazione."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "L'elenco delle fonti su questo dispositivo non è aggiornato. Connettiti a Internet e accedi per usare di nuovo questa fonte."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "Questa fonte è disponibile solo nell'app desktop di MangaVerse."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "Questa non è la versione pubblicata da MangaVerse per questa fonte. Riprova più tardi."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "Questa fonte è in pausa per ora. I capitoli salvati restano leggibili."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "Il fornitore non è installato."
 
@@ -4642,6 +4667,11 @@ msgstr "Errore di rete durante il controllo degli aggiornamenti."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "Per questo provider non è registrato alcun URL manifest, pertanto non è possibile controllare gli aggiornamenti."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "MangaVerse non ha aggiornamenti di questa fonte per questo dispositivo."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5285,6 +5315,11 @@ msgstr "Impossibile controllare gli aggiornamenti di nessun provider."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.nothing"
 msgstr "Nessun provider installato ha un URL del manifest da controllare."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "Nessun aggiornamento trovato. Al momento alcune fonti non ricevono aggiornamenti su questo dispositivo."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6274,6 +6309,11 @@ msgstr "In attesa"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "In pausa"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "Revocato"
 
@@ -6326,6 +6366,16 @@ msgstr "{reason} Hai scelto di mantenerlo così com’è. Puoi comunque reinstal
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "Mantenuto come non verificato"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse ha messo in pausa questa fonte, quindi per ora non effettua nuove richieste. I capitoli già salvati su questo dispositivo restano leggibili."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "Fonte in pausa"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

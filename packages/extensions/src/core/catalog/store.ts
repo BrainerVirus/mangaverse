@@ -62,6 +62,11 @@ export interface SourceCatalogStoreOptions {
 
 export interface SourceCatalogSnapshot {
   readonly catalog: VerifiedSourceCatalog | null;
+  /**
+   * The saved catalogue once it has expired. It approves nothing any more, but what it
+   * revoked, paused or left out still holds.
+   */
+  readonly expired: VerifiedSourceCatalog | null;
   /** When `catalog` was last known to be the newest one. */
   readonly fetchedAt: string | null;
   /** A newer catalogue exists that only a newer app can read. */
@@ -91,13 +96,12 @@ export type SourceCatalogRefreshOutcome =
 interface OpenedEntry {
   readonly entry: StoredEntry | undefined;
   readonly catalog: VerifiedSourceCatalog | null;
+  readonly expired: VerifiedSourceCatalog | null;
   readonly floor: SourceCatalogFloor | null;
 }
 
-async function readChannels(db: AppDrizzleDb): Promise<StoredChannels> {
-  const parsed = storedSchema.safeParse(
-    await getAppSetting(db, SOURCE_CATALOG_SNAPSHOT_SETTING_KEY),
-  );
+function parseChannels(stored: unknown): StoredChannels {
+  const parsed = storedSchema.safeParse(stored);
   return parsed.success ? parsed.data.channels : {};
 }
 
@@ -131,21 +135,32 @@ async function openEntry(
   options: SourceCatalogStoreOptions,
   nowMs: number,
 ): Promise<AppResult<OpenedEntry>> {
-  if (entry === undefined) return ok({ entry, catalog: null, floor: null });
+  if (entry === undefined) return ok({ entry, catalog: null, expired: null, floor: null });
   const keys = options.keys ?? SOURCE_CATALOG_PUBLIC_KEYS;
   const floor = await openFloor(entry, options, keys);
   if (!floor.ok) return floor;
-  if (entry.envelope === undefined) return ok({ entry, catalog: null, floor: floor.value });
-  const verified = await verifySourceCatalog(entry.envelope, {
-    channel: options.channel,
-    floor: floor.value,
-    keys,
-    nowMs,
-    ...(options.subtle === undefined ? {} : { subtle: options.subtle }),
-  });
-  if (verified.ok) return ok({ entry, catalog: verified.value, floor: verified.value.floor });
+  const none = { entry, catalog: null, expired: null, floor: floor.value };
+  const { envelope } = entry;
+  if (envelope === undefined) return ok(none);
+  const verifyAt = (at: number) =>
+    verifySourceCatalog(envelope, {
+      channel: options.channel,
+      floor: floor.value,
+      keys,
+      nowMs: at,
+      ...(options.subtle === undefined ? {} : { subtle: options.subtle }),
+    });
+  const verified = await verifyAt(nowMs);
+  if (verified.ok) {
+    return ok({ ...none, catalog: verified.value, floor: verified.value.floor });
+  }
   if (verified.error.code === CRYPTO_UNSUPPORTED) return verified;
-  return ok({ entry, catalog: null, floor: floor.value });
+  const expiresAt = verified.error.details?.['expiresAt'];
+  if (typeof expiresAt !== 'string') return ok(none);
+  // As it stood just before it expired. It also has to pass the saved floor, so it replaces
+  // one with a lower revision or an unknown key, and never one signed by the backup key.
+  const expired = await verifyAt(Date.parse(expiresAt) - 1);
+  return ok(expired.ok ? { ...none, expired: expired.value, floor: expired.value.floor } : none);
 }
 
 function isTooNew(entry: StoredEntry | undefined): boolean {
@@ -157,11 +172,20 @@ export async function loadSourceCatalog(
   db: AppDrizzleDb,
   options: SourceCatalogStoreOptions,
 ): Promise<SourceCatalogSnapshot> {
-  const entry = (await readChannels(db))[options.channel];
+  return openSourceCatalog(await getAppSetting(db, SOURCE_CATALOG_SNAPSHOT_SETTING_KEY), options);
+}
+
+/** Verifies a value read from `SOURCE_CATALOG_SNAPSHOT_SETTING_KEY`. */
+export async function openSourceCatalog(
+  stored: unknown,
+  options: SourceCatalogStoreOptions,
+): Promise<SourceCatalogSnapshot> {
+  const entry = parseChannels(stored)[options.channel];
   const opened = await openEntry(entry, options, (options.now ?? Date.now)());
   const catalog = opened.ok ? opened.value.catalog : null;
   return {
     catalog,
+    expired: opened.ok ? opened.value.expired : null,
     fetchedAt: catalog === null ? null : (entry?.fetchedAt ?? null),
     needsAppUpdate: isTooNew(entry),
   };
@@ -207,7 +231,7 @@ async function refreshLocked(
 ): Promise<SourceCatalogRefreshOutcome> {
   const now = options.now ?? Date.now;
   const { channel } = options;
-  const channels = await readChannels(db);
+  const channels = parseChannels(await getAppSetting(db, SOURCE_CATALOG_SNAPSHOT_SETTING_KEY));
   const opened = await openEntry(channels[channel], options, now());
   if (!opened.ok) return { kind: 'failed', code: opened.error.code };
   const { entry, catalog, floor } = opened.value;

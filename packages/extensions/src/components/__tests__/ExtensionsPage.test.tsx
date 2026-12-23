@@ -229,6 +229,24 @@ describe('ExtensionsPage registry actions', () => {
     expect(within(providers).getByText(/Recipe/)).toBeInTheDocument();
     expect(within(providers).getByText(/Unavailable on web/)).toBeInTheDocument();
   });
+
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])('calls a blocked recipe desktop only unless its approval ran out (%s)', (expired, count) => {
+    const provider = {
+      ...INSTALLED,
+      isRecipe: true,
+      recipeWebBlocked: true,
+      webApprovalExpired: expired,
+    };
+    renderPage({
+      data: { providers: [provider], registries: [] },
+      selectedProviderId: provider.id,
+    });
+    expect(screen.queryAllByText('Desktop only')).toHaveLength(count);
+    expect(screen.queryAllByText('Unavailable on web')).toHaveLength(1 - count);
+  });
 });
 
 describe('ExtensionsPage provider states and actions', () => {

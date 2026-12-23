@@ -25,6 +25,7 @@ import {
   extensionPermissionLabel,
   extensionWarningText,
 } from './extensions-data-copy.js';
+import { localized } from '@/lib/localized-text';
 
 // Shared design-system chrome copy; these ids already exist in the catalog.
 const CLOSE = msg({ id: 'chrome.close', message: 'Close' });
@@ -182,6 +183,7 @@ const D = {
   // Provider trust badge.
   trustBadgeRevoked: msg({ id: 'extensions.trustBadge.revoked', message: 'Revoked' }),
   trustBadgeHeld: msg({ id: 'extensions.trustBadge.held', message: 'On hold' }),
+  trustBadgePaused: msg({ id: 'extensions.trustBadge.paused', message: 'Paused' }),
   trustBadgeBuiltIn: msg({ id: 'extensions.trustBadge.builtIn', message: 'Built-in' }),
 
   // Provider trust notice.
@@ -221,6 +223,15 @@ const D = {
     id: 'extensions.trustNotice.heldBody.keep',
     message:
       'You put it on hold, so new provider calls are refused until you keep it. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable.',
+  }),
+  trustNoticePausedTitle: msg({
+    id: 'extensions.trustNotice.pausedTitle',
+    message: 'Source paused',
+  }),
+  trustNoticePausedBody: msg({
+    id: 'extensions.trustNotice.pausedBody',
+    message:
+      'MangaVerse paused this source, so it makes no new calls for now. Chapters already stored on this device stay readable.',
   }),
   trustNoticeUnsignedReason: msg({
     id: 'extensions.trustNotice.unsignedReason',
@@ -569,6 +580,10 @@ const D = {
     id: 'extensions.page.checkSummary.upToDate',
     message: 'All providers are up to date.',
   }),
+  pageCheckNotOffered: msg({
+    id: 'extensions.page.checkSummary.notOffered',
+    message: 'No updates found. Some sources get no updates on this device right now.',
+  }),
   pageCheckAvailable: msg({
     id: 'extensions.page.checkSummary.available',
     message: 'Updates are available.',
@@ -712,6 +727,10 @@ const D = {
   detailUpdateCheckNoManifestUrl: msg({
     id: 'extensions.detail.updateCheck.noManifestUrl',
     message: 'No manifest URL is recorded for this provider, so updates cannot be checked.',
+  }),
+  detailUpdateCheckNotOffered: msg({
+    id: 'extensions.detail.updateCheck.notOffered',
+    message: 'MangaVerse has no update for this source on this device.',
   }),
   detailUpdateCheckInvalid: msg({
     id: 'extensions.detail.updateCheck.invalid',
@@ -1446,6 +1465,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
   const trustBadge: ProviderTrustBadgeLabels = {
     revoked: t(D.trustBadgeRevoked),
     held: t(D.trustBadgeHeld),
+    paused: t(D.trustBadgePaused),
     builtIn: t(D.trustBadgeBuiltIn),
     unverified: t(D.unverified),
   };
@@ -1459,6 +1479,9 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     heldTitle: t(D.trustNoticeHeldTitle),
     heldBody: (canReinstall) =>
       t(canReinstall ? D.trustNoticeHeldBodyReinstall : D.trustNoticeHeldBodyKeep),
+    pausedTitle: t(D.trustNoticePausedTitle),
+    pausedBody: t(D.trustNoticePausedBody),
+    pausedReason: (reason) => localized(reason, i18n.locale),
     unsignedReason: t(D.trustNoticeUnsignedReason),
     unverifiedKeyReason: t(D.trustNoticeUnverifiedKeyReason),
     keptUnverifiedTitle: t(D.trustNoticeKeptUnverifiedTitle),
@@ -1615,6 +1638,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
     },
     updateCheckSummary: {
       'up-to-date': t(D.pageCheckUpToDate),
+      'not-offered': t(D.pageCheckNotOffered),
       available: t(D.pageCheckAvailable),
       partial: t(D.pageCheckPartial),
       failed: t(D.pageCheckFailed),
@@ -1685,6 +1709,7 @@ export function extensionsPackageLabels(i18n: I18n): ExtensionsPackageLabels {
         return tv(D.detailUpdateCheckOlder, { remoteVersion });
       }
       if (status === 'no-manifest-url') return t(D.detailUpdateCheckNoManifestUrl);
+      if (status === 'not-offered') return t(D.detailUpdateCheckNotOffered);
       if (status === 'invalid') return t(D.detailUpdateCheckInvalid);
       if (status === 'network-error') return t(D.detailUpdateCheckNetworkError);
       if (status === 'cancelled') return t(D.detailUpdateCheckCancelled);

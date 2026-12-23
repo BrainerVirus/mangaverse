@@ -257,7 +257,8 @@ function summarizeChecks(checks: readonly ProviderUpdateCheck[]): ExtensionsUpda
   if (checks.length === 0) return 'nothing';
   if (failed === checks.length) return 'failed';
   if (failed > 0) return 'partial';
-  return checks.some((check) => check.status === 'available') ? 'available' : 'up-to-date';
+  if (checks.some((check) => check.status === 'available')) return 'available';
+  return checks.some((check) => check.status === 'not-offered') ? 'not-offered' : 'up-to-date';
 }
 
 /** Installs an already reviewed manifest and hands the new host set to main. */

@@ -190,6 +190,23 @@ const E = {
     message:
       'This provider is revoked. Stored chapters stay readable; new provider calls are refused.',
   }),
+  sourcePaused: msg({
+    id: 'extensions.coreError.source.paused',
+    message: 'This source is paused for now. Stored chapters stay readable.',
+  }),
+  sourceCatalogExpired: msg({
+    id: 'extensions.coreError.source.catalogExpired',
+    message:
+      'The source list on this device is out of date. Connect to the internet and sign in to use this source again.',
+  }),
+  sourceNotPublished: msg({
+    id: 'extensions.coreError.source.notPublished',
+    message: 'This is not the version MangaVerse published for this source. Try again later.',
+  }),
+  sourceDesktopOnly: msg({
+    id: 'extensions.coreError.source.desktopOnly',
+    message: 'This source is available only in the MangaVerse desktop app.',
+  }),
   installDecisionNotApplicable: msg({
     id: 'extensions.coreError.install.decisionNotApplicable',
     message: 'This provider is verified or already has this decision.',
@@ -410,6 +427,10 @@ const CORE_ERROR_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> = {
   'extensions.core.settings.unsupported': E.settingsUnsupported,
   'extensions.install.held': E.installHeld,
   'extensions.install.revoked': E.installRevoked,
+  'extensions.source.paused': E.sourcePaused,
+  'extensions.source.catalog_expired': E.sourceCatalogExpired,
+  'extensions.source.not_published': E.sourceNotPublished,
+  'extensions.recipe.desktop_only': E.sourceDesktopOnly,
   'extensions.install.decision_not_applicable': E.installDecisionNotApplicable,
   'extensions.install.lifecycle_store_invalid': E.installLifecycleStoreInvalid,
   'extensions.install.lifecycle_store_failed': E.installLifecycleStoreFailed,

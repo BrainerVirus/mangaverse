@@ -1,4 +1,16 @@
+import type { ReleaseChannel } from '@app/shared';
+
 let webAppVersion: string | undefined;
+let appChannel: ReleaseChannel = 'stable';
+
+/** The app names its own channel once at startup; only that channel's catalogue is read. */
+export function setAppChannel(channel: ReleaseChannel): void {
+  appChannel = channel;
+}
+
+export function getAppChannel(): ReleaseChannel {
+  return appChannel;
+}
 
 /** The web app names its build's version once at startup; desktop reads the preload bridge. */
 export function setWebAppVersion(version: string | undefined): void {

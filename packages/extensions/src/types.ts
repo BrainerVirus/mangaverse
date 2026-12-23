@@ -1,5 +1,6 @@
 import type {
   CapabilityDisplayRow,
+  LocalizedText,
   PermissionDisplayRow,
   ProviderSettingsValues,
 } from './core/index.js';
@@ -18,6 +19,8 @@ export interface InstalledProviderSummary {
   readonly isRecipe: boolean;
   /** Manifest compatibility only. Web recipes run direct GETs, never gateway requests. */
   readonly recipeWebBlocked: boolean;
+  /** Blocked on web only until this device gets a current catalogue. */
+  readonly webApprovalExpired?: boolean;
   /** S15 cutover trust and lifecycle state; absent only in fixtures that predate it. */
   readonly trust?: ProviderTrustSummary;
 }
@@ -36,7 +39,9 @@ export interface ProviderTrustSummary {
   readonly decision: 'declined' | 'held' | null;
   readonly needsDecision: boolean;
   /** Why new provider calls are refused, or null when they may start. */
-  readonly refused: 'held' | 'revoked' | null;
+  readonly refused: 'held' | 'revoked' | 'paused' | null;
+  /** The owner's reason while the source is paused, when it can be read. */
+  readonly pausedReason?: LocalizedText | null;
   /** Held because an unsigned row has no decision yet, not by the user's choice. */
   readonly heldByDefault: boolean;
   readonly canReinstall: boolean;

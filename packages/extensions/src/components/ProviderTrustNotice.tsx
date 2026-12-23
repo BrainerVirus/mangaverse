@@ -12,12 +12,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@app/design-system';
+import type { LocalizedText } from '../core/index.js';
 import type { ProviderTrustSummary } from '../types.js';
 import { withLabelDefaults } from './label-defaults.js';
 
 export interface ProviderTrustBadgeLabels {
   readonly revoked: string;
   readonly held: string;
+  readonly paused: string;
   readonly builtIn: string;
   readonly unverified: string;
 }
@@ -25,6 +27,7 @@ export interface ProviderTrustBadgeLabels {
 export const DEFAULT_PROVIDER_TRUST_BADGE_LABELS: ProviderTrustBadgeLabels = {
   revoked: 'Revoked',
   held: 'On hold',
+  paused: 'Paused',
   builtIn: 'Built-in',
   unverified: 'Unverified',
 };
@@ -56,6 +59,13 @@ export function ProviderTrustBadge({
       </Badge>
     );
   }
+  if (trust.refused === 'paused') {
+    return (
+      <Badge variant="outline" data-testid="provider-trust-badge">
+        {copy.paused}
+      </Badge>
+    );
+  }
   if (trust.trustClass === 'official-bundled') {
     return (
       <Badge variant="soft" data-testid="provider-trust-badge">
@@ -82,6 +92,10 @@ export interface ProviderTrustNoticeLabels {
   readonly heldTitle: string;
   /** Keyed by whether a verified reinstall is possible for this provider. */
   readonly heldBody: (canReinstall: boolean) => string;
+  readonly pausedTitle: string;
+  readonly pausedBody: string;
+  /** The owner's reason in the reader's language. */
+  readonly pausedReason: (reason: LocalizedText) => string;
   readonly unsignedReason: string;
   readonly unverifiedKeyReason: string;
   readonly keptUnverifiedTitle: string;
@@ -113,6 +127,10 @@ export const DEFAULT_PROVIDER_TRUST_NOTICE_LABELS: ProviderTrustNoticeLabels = {
     `You put it on hold, so new provider calls are refused until you keep it${
       canReinstall ? ' or reinstall it from a signed source' : ''
     }. Trusting its publisher key later does not lift the hold. Chapters already stored on this device stay readable.`,
+  pausedTitle: 'Source paused',
+  pausedBody:
+    'MangaVerse paused this source, so it makes no new calls for now. Chapters already stored on this device stay readable.',
+  pausedReason: (reason) => reason.en,
   unsignedReason: 'It was installed without a publisher signature.',
   unverifiedKeyReason: 'Its publisher key has not been verified out of band on this device.',
   keptUnverifiedTitle: 'Kept as unverified',
@@ -147,6 +165,7 @@ function noticeCopy(
 ): {
   readonly title: string;
   readonly body: string;
+  readonly reason?: string;
   readonly destructive: boolean;
 } | null {
   if (trust.refused === 'revoked') {
@@ -170,6 +189,15 @@ function noticeCopy(
       destructive: false,
     };
   }
+  if (trust.refused === 'paused') {
+    const reason = trust.pausedReason ?? null;
+    return {
+      title: labels.pausedTitle,
+      body: labels.pausedBody,
+      ...(reason === null ? {} : { reason: labels.pausedReason(reason) }),
+      destructive: false,
+    };
+  }
   if (trust.trustClass !== 'unsigned' && trust.trustClass !== 'signed-unverified') return null;
   const why = trust.trustClass === 'unsigned' ? labels.unsignedReason : labels.unverifiedKeyReason;
   if (trust.decision === 'declined') {
@@ -183,6 +211,16 @@ function noticeCopy(
     title: labels.unverifiedTitle,
     body: labels.unverifiedBody(why),
     destructive: false,
+  };
+}
+
+/** Keep lifts a hold (default or chosen) but never a revocation; nothing here lifts a pause. */
+function availableActions(trust: ProviderTrustSummary) {
+  const { refused } = trust;
+  return {
+    reinstall: trust.canReinstall && refused !== 'paused',
+    decline: trust.canDecline && refused !== 'revoked' && refused !== 'paused',
+    hold: trust.canHold && refused === null,
   };
 }
 
@@ -245,10 +283,10 @@ export function ProviderTrustNotice({
   if (trust === undefined) return null;
   const notice = noticeCopy(trust, copy);
   if (notice === null) return null;
-  const reinstall = trust.canReinstall && onReinstall !== undefined;
-  // Keep lifts a hold (default or chosen) but never a revocation.
-  const decline = trust.canDecline && trust.refused !== 'revoked' && onDecline !== undefined;
-  const holdAction = trust.canHold && trust.refused === null ? onHold : undefined;
+  const actions = availableActions(trust);
+  const reinstall = actions.reinstall && onReinstall !== undefined;
+  const decline = actions.decline && onDecline !== undefined;
+  const holdAction = actions.hold ? onHold : undefined;
   const hold = holdAction !== undefined;
   return (
     <Alert
@@ -258,6 +296,7 @@ export function ProviderTrustNotice({
       <AlertTitle>{notice.title}</AlertTitle>
       <AlertDescription>
         <div className="flex flex-col gap-3">
+          {notice.reason === undefined ? null : <p>{notice.reason}</p>}
           <p>{notice.body}</p>
           {reinstall || decline || hold ? (
             <div className="flex flex-wrap gap-2">

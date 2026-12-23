@@ -3674,6 +3674,11 @@ msgstr "更新確認: マニフェスト URL が記録されていません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "更新の確認: このソースに提供される更新はありません。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "更新確認: リモートのバージョンがインストール済みより古いです。"
 
@@ -4234,6 +4239,26 @@ msgstr "このプロバイダーはその設定をサポートしていません
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "このデバイスのソース一覧は期限切れです。このソースを再び使うには、インターネットに接続してサインインしてください。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "このソースは MangaVerse デスクトップアプリでのみ利用できます。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "これは MangaVerse がこのソース用に公開したバージョンではありません。後でもう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "このソースは現在一時停止中です。保存済みのチャプターは引き続き読めます。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "プロバイダーがインストールされていません。"
 
@@ -4642,6 +4667,11 @@ msgstr "更新確認中のネットワークエラー。"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "このプロバイダーにはマニフェスト URL が記録されていないため、更新を確認できません。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "このデバイス向けのこのソースの更新は MangaVerse にありません。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5285,6 +5315,11 @@ msgstr "どのプロバイダーもアップデートを確認できませんで
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.nothing"
 msgstr "確認できるマニフェストURLを持つプロバイダーがインストールされていません。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "更新は見つかりませんでした。現在、このデバイスでは更新を受け取れないソースがあります。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6274,6 +6309,11 @@ msgstr "保留中"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "一時停止中"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "失効"
 
@@ -6326,6 +6366,16 @@ msgstr "{reason} そのまま保持することを選択しました。署名済
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "未検証のまま保持"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse がこのソースを一時停止したため、現在は新しいリクエストを行いません。このデバイスに保存済みのチャプターは引き続き読めます。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "ソースは一時停止中"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

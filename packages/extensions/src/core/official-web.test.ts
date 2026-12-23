@@ -1,9 +1,13 @@
+import { createSqlJsHarness } from '@app/db/testing';
 import { describe, expect, it } from 'vitest';
 import { toExtensionInstallId, toProviderId, type ProviderManifest } from '@app/shared';
 
+import { createSignedTestKey } from './__tests__/signed-fixture.js';
+import { refreshSourceCatalog, sealSourceCatalog } from './catalog/index.js';
+import { loadSourceTrust, type SourceTrust } from './catalog/trust.js';
 import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
 import { officialWebGateway } from './official-web.js';
-import { publisherKeyFingerprint } from './registry-signatures.js';
+import { emptyCatalogTrustState, publisherKeyFingerprint } from './registry-signatures.js';
 
 const OFFICIAL_CASES = [
   {
@@ -75,6 +79,41 @@ function makeEntry(item: (typeof OFFICIAL_CASES)[number]) {
   };
 }
 
+/** What the app reads from a signed catalogue with these raw entries. */
+async function trustFrom(sources: readonly unknown[]): Promise<SourceTrust> {
+  const { db } = await createSqlJsHarness();
+  const key = await createSignedTestKey('catalog');
+  const keys = {
+    stable: [{ keyId: key.keyId, role: 'active', publicKey: key.keyRecord.publicKey }],
+    nightly: [],
+  } as const;
+  const envelope = await sealSourceCatalog(
+    {
+      formatVersion: 1,
+      catalogId: 'mangaverse',
+      channel: 'stable',
+      revision: 1,
+      issuedAt: '2026-01-01T00:00:00Z',
+      keyId: key.keyId,
+      publisherKeys: [],
+      revokedKeys: [],
+      revokedDigests: [],
+      sources,
+    },
+    async (bytes) =>
+      new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, key.privateKey, bytes.slice())),
+  );
+  const outcome = await refreshSourceCatalog(db, {
+    channel: 'stable',
+    keys,
+    fetchCatalog: async () => ({ kind: 'current', revision: 1, envelope }),
+  });
+  expect(outcome).toMatchObject({ kind: 'updated' });
+  const trust = await loadSourceTrust({ db, catalogKeys: keys }, emptyCatalogTrustState());
+  if (!trust.ok) throw new Error(trust.error.message);
+  return trust.value;
+}
+
 describe('officialWebGateway', () => {
   it.each(OFFICIAL_CASES)(
     'approves pinned official family $id with its publisherId and returns its Worker plan digest',
@@ -115,6 +154,41 @@ describe('officialWebGateway', () => {
         provenance,
       ),
     ).toBeUndefined();
+  });
+
+  describe('with a catalogue', () => {
+    const item = OFFICIAL_CASES[3];
+    const provenance = {
+      publisherId: item.publisherId,
+      keyId: item.keyId,
+      digest: item.digest,
+      fingerprint: item.fingerprint,
+    };
+    const pinned = { required: true, version: '1.0.0', digest: item.plan };
+    /** An entry the catalogue hides, because nothing else about it is readable. */
+    const hidden = async (overrides: Record<string, unknown> = {}) =>
+      trustFrom([
+        {
+          id: item.id,
+          status: 'available',
+          descriptor: { publisherId: item.publisherId, digest: 'a'.repeat(64) },
+          webReleases: [],
+          ...overrides,
+        },
+      ]);
+
+    it('drops a pinned release that a hidden entry withdrew', async () => {
+      expect(officialWebGateway(makeEntry(item), provenance, await hidden())).toBeUndefined();
+      expect(
+        officialWebGateway(makeEntry(item), provenance, await hidden({ webReleases: 'all' })),
+      ).toBeUndefined();
+    });
+
+    it('keeps a pinned release that a hidden entry still lists, and sources without an entry', async () => {
+      const kept = await hidden({ webReleases: [{ recipeDigest: item.digest }] });
+      expect(officialWebGateway(makeEntry(item), provenance, kept)).toEqual(pinned);
+      expect(officialWebGateway(makeEntry(item), provenance, await trustFrom([]))).toEqual(pinned);
+    });
   });
 
   it('ships all official family keys in OFFICIAL_CATALOG_TRUST_ROOT with matching fingerprints', async () => {
