@@ -117,6 +117,20 @@ interface Mounted {
   readonly layer: HTMLElement;
 }
 
+function render(root: Root, data: ReaderPageData) {
+  act(() => {
+    root.render(
+      <ReaderScreen
+        data={data}
+        isLoading={false}
+        isError={false}
+        chromeVisible={true}
+        onToggleChrome={() => {}}
+      />,
+    );
+  });
+}
+
 /**
  * jsdom has no layout: the component reads the viewport from its container, so
  * every measured element reports the fixed rect the reader would see at 800x600.
@@ -126,17 +140,7 @@ function mount(overrides: Partial<ReaderSettings> = {}): Mounted {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
-  act(() => {
-    root.render(
-      <ReaderScreen
-        data={buildData(overrides)}
-        isLoading={false}
-        isError={false}
-        chromeVisible={true}
-        onToggleChrome={() => {}}
-      />,
-    );
-  });
+  render(root, buildData(overrides));
 
   const surface = container.querySelector<HTMLElement>('[data-testid="reader-surface"]');
   const layer = container.querySelector<HTMLElement>('[data-testid="reader-zoom-layer"]');
@@ -145,14 +149,31 @@ function mount(overrides: Partial<ReaderSettings> = {}): Mounted {
     configurable: true,
     value: () => VIEWPORT_RECT,
   });
-  Object.defineProperty(surface, 'clientWidth', { value: VIEWPORT_RECT.width });
-  Object.defineProperty(surface, 'clientHeight', { value: VIEWPORT_RECT.height });
+  Object.defineProperty(surface, 'clientWidth', { configurable: true, value: VIEWPORT_RECT.width });
+  Object.defineProperty(surface, 'clientHeight', {
+    configurable: true,
+    value: VIEWPORT_RECT.height,
+  });
   Object.defineProperty(layer, 'getBoundingClientRect', {
     configurable: true,
     value: () => VIEWPORT_RECT,
   });
 
   return { root, container, surface, layer };
+}
+
+/** The window shrinks: the surface reports the smaller box and its observers fire. */
+function shrink(surface: HTMLElement) {
+  Object.defineProperty(surface, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => SHRUNK_RECT,
+  });
+  Object.defineProperty(surface, 'clientWidth', { configurable: true, value: SHRUNK_RECT.width });
+  Object.defineProperty(surface, 'clientHeight', {
+    configurable: true,
+    value: SHRUNK_RECT.height,
+  });
+  fireResize();
 }
 
 function unmount({ root, container }: Mounted) {
@@ -518,6 +539,38 @@ describe('ReaderScreen zoom and pan', () => {
     );
     unmount(mounted);
   });
+
+  it.each([
+    ['a page decodes and then the reader shrinks', true],
+    ['the reader shrinks', false],
+  ])(
+    'Given a wheel zoom that has not come to rest, When %s, Then the scale is kept and the pan stays on the page',
+    async (_name, decodes) => {
+      const mounted = mount({ wheelBehavior: 'zoom' });
+      fireResize();
+      // Zooming at the bottom-right corner pans as far as the 800x600 box allows.
+      wheel(mounted.layer, { deltaY: -100, ctrlKey: true, clientX: 800, clientY: 600 });
+      await settleFrame();
+      const scale = scaleOf(mounted.layer);
+      expect(scale).toBeGreaterThan(1);
+      expect(translateOf(mounted.layer).x).toBeCloseTo(800 - 800 * scale, 2);
+
+      if (decodes) {
+        const data = buildData({ wheelBehavior: 'zoom' });
+        const pages = data.chapter.pages.map((page, index) =>
+          index === 0 ? { ...page, image: { ...page.image, width: 820 } } : page,
+        );
+        render(mounted.root, { ...data, chapter: { ...data.chapter, pages } });
+        await settleWheel();
+      }
+      shrink(mounted.surface);
+
+      expect(scaleOf(mounted.layer)).toBe(scale);
+      expect(translateOf(mounted.layer).x).toBeCloseTo(300 - 300 * scale, 2);
+      expect(translateOf(mounted.layer).y).toBeCloseTo(200 - 200 * scale, 2);
+      unmount(mounted);
+    },
+  );
 
   it('Given two pointers, When pinching over one frame, Then the scale follows the separation', async () => {
     const mounted = mount({ minZoom: 1, maxZoom: 3 });
