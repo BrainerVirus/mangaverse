@@ -16,6 +16,17 @@ export {
   sealSourceCatalog,
   sourceCatalogSigningText,
 } from './signing.js';
+export {
+  SOURCE_CATALOG_SNAPSHOT_SETTING_KEY,
+  loadSourceCatalog,
+  refreshSourceCatalog,
+} from './store.js';
+export type {
+  SourceCatalogRefreshOptions,
+  SourceCatalogRefreshOutcome,
+  SourceCatalogSnapshot,
+  SourceCatalogStoreOptions,
+} from './store.js';
 export { verifySourceCatalog } from './verify.js';
 export type {
   RejectedCatalogSource,

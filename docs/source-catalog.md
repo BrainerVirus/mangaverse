@@ -1,7 +1,7 @@
 # Source catalogue
 
 The signed list of sources the provider store shows (#788). Code: `packages/extensions/src/core/catalog`.
-Nothing in the app reads it yet. While `public-keys.ts` lists no key for a channel, every catalogue of that channel is
+The app downloads and saves it, but no screen shows it yet. While `public-keys.ts` lists no key for a channel, every catalogue of that channel is
 refused.
 
 ## Signing
@@ -28,7 +28,7 @@ refused.
 | Envelope fields                                                | `invalid`                                    |
 | Catalogue names the app's own channel                          | `wrong_channel`                              |
 | `expiresAt`, when present                                      | `expired`                                    |
-| The saved floor is readable                                    | `floor_invalid`                              |
+| The saved floor is readable and belongs to this channel        | `floor_invalid`                              |
 | Not the active key after a backup catalogue was accepted       | `key_retired`                                |
 | Revision not lower than the last accepted one                  | `revision_rollback`                          |
 | Same revision, same content                                    | `revision_conflict`                          |
@@ -41,7 +41,8 @@ reason. The publisher must refuse to publish while `rejected` is not empty.
 
 Save the returned `floor` (revision, digest and signing key id) together with the exact envelope text, per channel,
 and pass it to every later call. Pass `null` only when no catalogue was ever accepted. A damaged floor is refused as
-`floor_invalid`; do not turn it into `null`, because that would allow a rollback.
+`floor_invalid`; do not turn it into `null`, because that would allow a rollback. A floor signed by a key of the other
+channel counts as damaged. `store.ts` does all of this, see [On the device](#on-the-device).
 
 The two revision checks compare catalogues signed by keys with the same role. A catalogue signed by the backup key
 replaces one signed by the active key at any revision, see [Recovering from a leak](#recovering-from-a-leak). A floor
@@ -69,6 +70,24 @@ it was meant to stop. Only fields that are safe to ignore may be added to format
   catalogue as `invalid`. Fail the build before that and warn when a list gets close. Do not drop old entries to make
   room, because that lifts their revocation; raising the limit needs an app release first.
 - `webReleases` must be empty unless `platforms` includes `web`; otherwise the source is hidden.
+
+### On the device
+
+`core/catalog/store.ts` keeps one `app_settings` value, `extensions.catalog.snapshot`. It stays on the device, out of
+sync and backups, and signing out does not remove it. For each channel it holds the exact envelope, `fetchedAt` and the
+floor, and every read verifies the envelope again.
+
+- **When it asks.** After each sync pass (start, focus, reconnect, every few minutes), but only if the saved catalogue
+  was confirmed six hours ago or more. Right after signing in, and through `refreshSourceCatalogNow`, always. After a
+  failure the automatic requests back off from 30 seconds to 30 minutes.
+- **Who asks.** `fetchSourceCatalog` in `@app/db` runs where the token lives and returns the envelope only. It does not
+  hold up other local calls while it waits for the network. Only `refreshSourceCatalogNow` may refresh the session
+  token; automatic requests use the one the sync pass left.
+- **Failures.** Anything but a verified catalogue leaves the saved one in place and shows no message. A catalogue in a
+  newer format sets `needsAppUpdate`, which stays until the app can read that format or a readable one arrives.
+- **Damaged floor.** It is rebuilt from the saved envelope, verified again; an expired one works too. If the envelope is
+  also unusable, the device starts over like a new install, because refusing would lock it out for good.
+- **Damaged envelope.** The floor still applies, and the next request asks for a full copy.
 
 ### `expiresAt`
 
@@ -174,7 +193,8 @@ as `key_retired`. The other channel has its own keys and is not affected. Backup
    catalogues used: a device that already holds that number is told nothing changed. Every later catalogue must be
    signed with the backup key too.
 3. Ship an app version without the leaked key. Give the old backup key the role `active` and add a new offline key as
-   `backup`. Do not add a new `active` key while the old backup keeps its role: devices that recovered would refuse it.
+   `backup`. Never use a key id again, not even for a replacement key: devices remember who signed their last catalogue
+   by that id, so a reused one would pass for the leaked key or the key it replaced. Do not add a new `active` key while the old backup keeps its role: devices that recovered would refuse it.
 
 A device that has not received the recovery catalogue, including a new install of an old version, still accepts the
 leaked key until it does or until it updates.

@@ -76,11 +76,13 @@ function failure(code: AuthFailure['code'], message: string): AuthFailure {
   return { ok: false, code, message };
 }
 
-async function rpc<T>(
+/** Calls one session-gated function of the `sync` schema. */
+export async function callSyncRpc<T>(
   config: SupabaseAuthConfig,
   accessToken: string,
   fn: string,
   body: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<AuthResult<T>> {
   if (decodeSessionId(accessToken) === undefined) {
     return failure(
@@ -102,6 +104,7 @@ async function rpc<T>(
       'Content-Profile': 'sync',
     },
     body: JSON.stringify(body),
+    ...(signal === undefined ? {} : { signal }),
   }).catch(() => undefined);
   if (response === undefined) {
     return failure('unreachable', 'Could not reach the sync service. Check your connection.');
@@ -188,11 +191,16 @@ export async function registerSyncSession(
   accessToken: string,
   input: { readonly deviceId: string; readonly label?: string | null; readonly platform: string },
 ): Promise<AuthResult<RegisteredSyncSession>> {
-  const result = await rpc<Record<string, unknown>>(config, accessToken, 'register_session', {
-    p_device_id: input.deviceId,
-    p_label: input.label ?? null,
-    p_platform: input.platform,
-  });
+  const result = await callSyncRpc<Record<string, unknown>>(
+    config,
+    accessToken,
+    'register_session',
+    {
+      p_device_id: input.deviceId,
+      p_label: input.label ?? null,
+      p_platform: input.platform,
+    },
+  );
   if (!result.ok) return result;
   const body = result.value;
   if (
@@ -213,7 +221,12 @@ export async function listSyncSessions(
   config: SupabaseAuthConfig,
   accessToken: string,
 ): Promise<AuthResult<readonly SyncSessionInfo[]>> {
-  const result = await rpc<Record<string, unknown>>(config, accessToken, 'list_sessions', {});
+  const result = await callSyncRpc<Record<string, unknown>>(
+    config,
+    accessToken,
+    'list_sessions',
+    {},
+  );
   if (!result.ok) return result;
   const rows = result.value?.sessions;
   if (!Array.isArray(rows)) {
@@ -238,7 +251,7 @@ export async function revokeSyncSession(
   if (!SESSION_REF_FORMAT.test(sessionRef)) {
     return failure('server-error', 'That session reference is not valid.');
   }
-  const result = await rpc<Record<string, unknown>>(config, accessToken, 'revoke_session', {
+  const result = await callSyncRpc<Record<string, unknown>>(config, accessToken, 'revoke_session', {
     p_session_id: sessionRef,
   });
   if (!result.ok) return result;

@@ -10,6 +10,7 @@ import {
   type AppResult,
 } from '@app/shared';
 import {
+  BACKGROUND_PROCEDURES,
   DATA_HOST_ERROR,
   configureSyncService,
   PROCEDURES,
@@ -186,12 +187,19 @@ function broadcast(event: BrowserHostEvent): void {
   for (const port of ports) port.postMessage(event);
 }
 
-async function executeRequest(request: BrowserHostRequest): Promise<BrowserHostReply> {
-  const answer = await run(request).catch(
+async function execute(request: BrowserHostRequest): Promise<AppResult<unknown>> {
+  return run(request).catch(
     (error: unknown): AppResult<unknown> =>
       (request.kind === 'flush' ? quotaFailure(error) : undefined) ??
       failure(DATA_HOST_ERROR.procedureFailed, error, 'The request failed.'),
   );
+}
+
+/** Makes what the request wrote durable, then builds its reply. Runs one at a time. */
+async function settle(
+  request: BrowserHostRequest,
+  answer: AppResult<unknown>,
+): Promise<BrowserHostReply> {
   // An explicit flush already tried to write. Don't repeat a known quota failure.
   if (request.kind === 'flush' && !answer.ok && answer.error.code === 'storage-full') {
     return { id: request.id, result: answer, flushed: false };
@@ -222,6 +230,22 @@ async function executeRequest(request: BrowserHostRequest): Promise<BrowserHostR
   return { id: request.id, result: answer, flushed: flushedNow };
 }
 
+async function executeRequest(request: BrowserHostRequest): Promise<BrowserHostReply> {
+  return settle(request, await execute(request));
+}
+
+/** Waits for the network outside the queue; only the start and the flush take a turn. */
+function executeInBackground(request: BrowserHostRequest): Promise<BrowserHostReply> {
+  return execute(request).then((answer) => {
+    const reply = tail.then(() => settle(request, answer));
+    tail = reply.then(
+      () => undefined,
+      () => undefined,
+    );
+    return reply;
+  });
+}
+
 function attach(port: WorkerPort): void {
   ports.add(port);
   const deduper = createReplyDeduper<BrowserHostReply>();
@@ -239,6 +263,12 @@ function attach(port: WorkerPort): void {
           ),
           flushed: false,
         } satisfies BrowserHostReply);
+        return;
+      }
+      if (request.kind === 'call' && BACKGROUND_PROCEDURES.has(request.method)) {
+        void deduper
+          .run(request.id, () => executeInBackground(request))
+          .then((answer) => port.postMessage(answer));
         return;
       }
       // A relay re-posts until it hears back; execute each id once and reuse the reply.

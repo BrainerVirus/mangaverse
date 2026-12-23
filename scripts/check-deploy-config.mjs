@@ -96,6 +96,7 @@ export function readDeployEnv(env = process.env) {
     supabaseUrl: (env.SUPABASE_URL ?? "").trim(),
     anonKey: (env.SUPABASE_ANON_KEY ?? "").trim(),
     gatewayUrl: (env.GATEWAY_URL ?? "").trim(),
+    channel: resolveChannel(env.MANGAVERSE_CHANNEL),
   };
 }
 
@@ -221,6 +222,16 @@ export function artifactDefects(profile, config, directory) {
   for (const [name, value] of expected) {
     if (value !== "" && !text.includes(value)) {
       defects.push(`${name}="${value}" is not in the artifact at ${directory}`);
+    }
+  }
+  // app-channel.ts reads this mark. Without it, or with both, the store would ask for the
+  // wrong catalogue channel.
+  if (profile === "web-served") {
+    const marks = new Set(text.match(/mangaverse-channel:(?:nightly|stable)/g));
+    if (marks.size !== 1 || !marks.has(`mangaverse-channel:${config.channel}`)) {
+      defects.push(
+        `the artifact at ${directory} is not built for the ${config.channel} channel (found: ${[...marks].join(", ") || "no channel"})`,
+      );
     }
   }
   if (config.supabaseUrl === "" || config.anonKey === "") {

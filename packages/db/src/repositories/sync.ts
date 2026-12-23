@@ -5,6 +5,7 @@
  * and token storage therefore live beside the database that owns the outbox.
  */
 import type { AppDrizzleDb } from '../adapter.js';
+import * as catalog from '../sync/catalog.js';
 import * as operations from '../sync/operations.js';
 import type { SyncServiceConfig } from '../sync/operations.js';
 
@@ -72,6 +73,16 @@ export async function signOutSync(db: AppDrizzleDb, scope?: { previewId: string 
 
 export async function removeLocalSyncData(db: AppDrizzleDb) {
   await operations.removeLocalSyncData(db);
+}
+
+/** The account's signed source catalogue, still unverified (`sync/catalog.ts`). */
+export async function fetchSourceCatalog(
+  db: AppDrizzleDb,
+  config: SyncServiceConfig | null,
+  request: catalog.SourceCatalogRequest,
+  now?: number,
+) {
+  return catalog.fetchSourceCatalog(db, config, request, now);
 }
 
 export async function listSyncSessions(

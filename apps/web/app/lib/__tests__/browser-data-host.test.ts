@@ -652,6 +652,38 @@ describe('browser data host worker protocol edges', () => {
     });
   });
 
+  it('a catalogue request on a slow network does not hold up local calls, and answers once per id', async () => {
+    const { replies, sendRaw } = await attachRaw(fakeDirectory());
+    sendRaw({ id: 1, kind: 'open', snapshot: null });
+    await vi.waitFor(() => expect(replies).toHaveLength(1));
+    const { PROCEDURES } = await import('@app/db/browser');
+    const spec = PROCEDURES.get('fetchSourceCatalog')!;
+    const network = Promise.withResolvers<unknown>();
+    const run = vi.spyOn(spec, 'run').mockReturnValue(network.promise);
+
+    const request = {
+      id: 2,
+      kind: 'call',
+      method: 'fetchSourceCatalog',
+      args: [null, { channel: 'stable' }],
+    };
+    sendRaw(request);
+    sendRaw(request);
+    sendRaw({ id: 3, kind: 'call', method: 'upsertAppSetting', args: ['k', true] });
+    await vi.waitFor(() => expect(replies).toContainEqual(expect.objectContaining({ id: 3 })));
+    expect(replies).not.toContainEqual(expect.objectContaining({ id: 2 }));
+
+    network.resolve({ kind: 'empty' });
+    await vi.waitFor(() =>
+      expect(replies).toContainEqual({
+        id: 2,
+        result: { ok: true, value: { kind: 'empty' } },
+        flushed: false,
+      }),
+    );
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('flush before open is a no-op success', async () => {
     const { replies, sendRaw } = await attachRaw(fakeDirectory());
 

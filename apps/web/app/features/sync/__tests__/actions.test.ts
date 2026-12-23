@@ -15,6 +15,7 @@ vi.mock('@/data/sync-repository', () => ({
   beginSyncSignIn: vi.fn<() => void>(),
   completeSyncSignIn: vi.fn<() => void>(),
   deleteSyncData: vi.fn<() => void>(),
+  fetchSourceCatalog: vi.fn<() => void>(),
   isLocalSyncHandle: mocks.isLocalSyncHandle,
   listSyncSessions: vi.fn<() => void>(),
   readSyncGatewayAccess: vi.fn<() => void>(),

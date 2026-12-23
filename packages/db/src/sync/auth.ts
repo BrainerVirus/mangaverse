@@ -432,12 +432,15 @@ export async function refreshAuthSession(
   return { ok: true, value: refreshed };
 }
 
+/** An access token this close to its expiry is refreshed before it is used. */
+export const TOKEN_REFRESH_MARGIN_MS = 120_000;
+
 /** Refreshes when the access token is within two minutes of expiry. */
 export async function ensureFreshAuthSession(
   config: SupabaseAuthConfig,
   session: SyncAuthSession,
 ): Promise<AuthResult<SyncAuthSession>> {
   const now = (config.now ?? Date.now)();
-  if (session.expiresAt - now > 120_000) return { ok: true, value: session };
+  if (session.expiresAt - now > TOKEN_REFRESH_MARGIN_MS) return { ok: true, value: session };
   return refreshAuthSession(config, session);
 }

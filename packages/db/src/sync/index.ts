@@ -45,6 +45,7 @@ export {
   type SupabaseAuthConfig,
   type SyncAuthSession,
 } from './auth.js';
+export type { SourceCatalogAnswer, SourceCatalogRequest } from './catalog.js';
 export type { SyncSessionInfo } from './session-access.js';
 export {
   configureSyncService,
