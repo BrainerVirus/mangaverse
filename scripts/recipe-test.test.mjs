@@ -1,0 +1,322 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { chmod, mkdtemp, readdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+import { createRecorder, GATEWAY_NOTE, main, parseCommand, RECORDING_NOTE } from "./recipe-test.mjs";
+
+const run = promisify(execFile);
+const sdk = new URL("../packages/extensions-sdk/src/recipe/", import.meta.url);
+const recipeFile = fileURLToPath(new URL("examples/html-fixture.recipe.json", sdk));
+const catalog = await readFile(new URL("fixtures/html/catalog.html", sdk));
+const script = fileURLToPath(new URL("recipe-test.mjs", import.meta.url));
+const base = [recipeFile, "--query", "one"];
+
+let folder;
+before(async () => {
+  folder = await mkdtemp(path.join(tmpdir(), "recipe-test-"));
+});
+after(() => rm(folder, { recursive: true, force: true }));
+
+const page = (body = catalog, status = 200) => ({
+  kind: "response",
+  status,
+  headers: { "content-type": "text/html", "set-cookie": ["session=secret"] },
+  body,
+  finalUrl: "",
+});
+
+/** Runs the command with a fake socket under the app's real transport checks. */
+async function command(argv, { hop = () => page(), addresses = ["93.184.216.34"] } = {}) {
+  const lines = [];
+  const errors = [];
+  const hops = [];
+  const code = await main(argv, {
+    print: (line) => lines.push(line),
+    printError: (line) => errors.push(line),
+    transport: {
+      paceMs: 0,
+      resolveHostAddresses: async () => addresses,
+      requestHop: async (request) => {
+        hops.push(request);
+        return hop(request);
+      },
+    },
+  });
+  return { code, output: lines.join("\n"), errors: errors.join("\n"), hops };
+}
+
+/** Every file in a folder with its bytes, to compare before and after a run. */
+async function contents(directory) {
+  const names = (await readdir(directory)).sort();
+  return Promise.all(
+    names.map(async (name) => [name, await readFile(path.join(directory, name), "hex")]),
+  );
+}
+
+test("a live pass prints one line per request and the gateway limit", async () => {
+  const { code, output, hops } = await command(base);
+  assert.equal(code, 0, output);
+  assert.equal(hops.length, 4);
+  assert.equal(output.match(/-> HTTP 200/g).length, 4);
+  assert.match(output, /search: 2 found: One & Only \| Second <Story>/);
+  assert.match(output, /^PASS$/m);
+  assert.ok(output.includes(GATEWAY_NOTE));
+  assert.match(hops[0].headers["user-agent"], /^MangaVerse\/\d/);
+});
+
+test("a private address is refused before any connection", async () => {
+  const { code, output, hops } = await command(base, { addresses: ["127.0.0.1"] });
+  assert.equal(code, 1);
+  assert.equal(hops.length, 0);
+  assert.match(output, /network\.blocked-address/);
+});
+
+test("a redirect off the declared domains is refused", async () => {
+  const { code, output, hops } = await command(base, {
+    hop: () => ({ kind: "redirect", location: "https://other.example.org/", status: 302 }),
+  });
+  assert.equal(code, 1);
+  assert.equal(hops.length, 1);
+  assert.match(output, /network\.blocked-url/);
+});
+
+test("an unreachable site exits 2 and stops asking", async () => {
+  const { code, output, hops } = await command(base, {
+    hop: () => {
+      throw Object.assign(new Error("refused"), { code: "network.connect-refused" });
+    },
+  });
+  assert.equal(code, 2);
+  assert.equal(hops.length, 1);
+  assert.match(output, /Not run: detail, chapters, pages/);
+});
+
+test("a recording replays with no network and holds no headers", async () => {
+  const directory = path.join(folder, "recording");
+  assert.equal((await command([...base, "--record", directory])).code, 0);
+  assert.deepEqual((await readdir(directory)).sort(), [
+    "01-search.html",
+    "02-detail.html",
+    "03-chapters.html",
+    "04-pages.html",
+    "recording.json",
+  ]);
+  assert.doesNotMatch(await readFile(path.join(directory, "recording.json"), "utf8"), /secret/);
+
+  // The real process, so the exit code and the default query are the ones CI sees.
+  const { stdout } = await run(process.execPath, [
+    script,
+    recipeFile,
+    "--replay",
+    directory,
+    "--json",
+  ]);
+  const report = JSON.parse(stdout);
+  assert.equal(report.outcome, "pass");
+  assert.equal(report.mode, "replay");
+  assert.equal(report.note, undefined);
+  assert.equal(report.requests.length, 4);
+
+  const changed = await command([recipeFile, "--replay", directory, "--query", "two"]);
+  assert.equal(changed.code, 1);
+  assert.equal(changed.hops.length, 0);
+  assert.match(changed.output, /Record it again/);
+
+  // A site that is down keeps the good recording.
+  const down = await command([...base, "--record", directory], { hop: () => page(catalog, 503) });
+  assert.equal(down.code, 2);
+  assert.equal((await readdir(directory)).length, 5);
+
+  // Recording a shorter run replaces the old files.
+  await command([...base, "--op", "search", "--record", directory]);
+  assert.deepEqual((await readdir(directory)).sort(), ["01-search.html", "recording.json"]);
+});
+
+test("a blocked step keeps the good recording, even when the recipe has a problem too", async () => {
+  const directory = path.join(folder, "blocked");
+  assert.equal((await command([...base, "--record", directory])).code, 0);
+  const good = await contents(directory);
+
+  const recipe = JSON.parse(await readFile(recipeFile, "utf8"));
+  recipe.operations.search.map.coverUrl.selector = "img.no-such-cover";
+  const file = path.join(folder, "broken-cover.json");
+  await writeFile(file, JSON.stringify(recipe));
+  let requests = 0;
+  const { code, output } = await command([file, "--query", "one", "--record", directory], {
+    hop: () => {
+      requests += 1;
+      return requests === 1 ? page() : page(Buffer.from("Blocked. Your IP: 203.0.113.7"), 403);
+    },
+  });
+
+  assert.equal(requests, 2);
+  assert.equal(code, 1);
+  assert.match(output, /coverUrl is missing in 2 of 2/);
+  assert.match(output, /Responses not saved/);
+  assert.deepEqual(await contents(directory), good);
+});
+
+test("a run that does not pass saves nothing", async (t) => {
+  const blocked = Buffer.from("<html><body>Just a moment... Your IP: 203.0.113.7</body></html>");
+  const answers = {
+    "a 200 challenge page": () => page(blocked),
+    "a 404": () => page(blocked, 404),
+    "a 406": () => page(blocked, 406),
+    "a redirect off the declared domains": () => ({
+      kind: "redirect",
+      location: "https://other.example.org/blocked",
+      status: 302,
+    }),
+    "a redirect loop": ({ url }) => ({ kind: "redirect", location: String(url), status: 302 }),
+  };
+
+  for (const [name, answer] of Object.entries(answers)) {
+    for (const first of [1, 2]) {
+      for (const existing of [true, false]) {
+        const target = existing ? "a good recording" : "a new folder";
+        await t.test(`${name} from request ${first}, into ${target}`, async () => {
+          const directory = path.join(await mkdtemp(path.join(folder, "not-passed-")), "recording");
+          const record = [...base, "--record", directory];
+          if (existing) assert.equal((await command(record)).code, 0);
+          const before = existing ? await contents(directory) : undefined;
+
+          let requests = 0;
+          const { code, output } = await command(record, {
+            hop: (request) => {
+              requests += 1;
+              return requests < first ? page() : answer(request);
+            },
+          });
+
+          assert.ok(requests >= first);
+          assert.notEqual(code, 0);
+          if (existing) assert.deepEqual(await contents(directory), before);
+          else assert.equal(existsSync(directory), false);
+          assert.match(output, /Responses not saved: only a run that passes is saved\./);
+        });
+      }
+    }
+  }
+});
+
+test("an answer that refuses the reader is never recorded", async () => {
+  const recordedStatuses = async (statuses) => {
+    const queue = [...statuses];
+    const recorder = createRecorder(async () => ({
+      ok: true,
+      value: { status: queue.shift(), headers: {}, bodyText: "Your IP: 203.0.113.7" },
+    }));
+    for (const _ of statuses) await recorder.send({ operation: "search", stepIndex: 0 });
+    return recorder.responses.map(({ status }) => status);
+  };
+  assert.deepEqual(await recordedStatuses([401, 403, 408, 425, 429, 451, 500, 503, 520]), []);
+  assert.deepEqual(await recordedStatuses([200, 404]), [200]);
+});
+
+test("saving a recording says to check it before committing", async () => {
+  const text = await command([...base, "--record", path.join(folder, "note-text")]);
+  assert.ok(text.output.includes(RECORDING_NOTE));
+  // With --json, stdout stays one JSON document.
+  const json = await command([...base, "--json", "--record", path.join(folder, "note-json")]);
+  assert.equal(JSON.parse(json.output).outcome, "pass");
+  assert.ok(json.errors.includes(RECORDING_NOTE));
+  assert.ok(!(await command(base)).output.includes(RECORDING_NOTE));
+});
+
+test("a replay reads regular files only", async () => {
+  const directory = path.join(folder, "links");
+  assert.equal((await command([...base, "--record", directory])).code, 0);
+  const replaceWithLink = async (name) => {
+    const target = path.join(folder, `outside-${name}`);
+    await rename(path.join(directory, name), target);
+    await symlink(target, path.join(directory, name));
+  };
+  await replaceWithLink("01-search.html");
+  const body = await command([recipeFile, "--replay", directory]);
+  assert.equal(body.code, 1);
+  assert.match(body.output, /01-search\.html is missing or is not a regular file/);
+
+  await replaceWithLink("recording.json");
+  const index = await command([recipeFile, "--replay", directory]);
+  assert.equal(index.code, 1);
+  assert.match(index.errors, /No recording found/);
+});
+
+test(
+  "a failed build exits 1, not the code for an unreachable site",
+  { skip: process.platform === "win32" },
+  async () => {
+    const manifest = JSON.parse(
+      await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    const bin = await mkdtemp(path.join(folder, "bin-"));
+    const exitCode = async (turbo, node) => {
+      for (const [name, code] of Object.entries({ turbo, node })) {
+        await writeFile(path.join(bin, name), `#!/bin/sh\nexit ${code}\n`);
+        await chmod(path.join(bin, name), 0o755);
+      }
+      return run("/bin/sh", ["-c", manifest.scripts["recipe:test"]], {
+        env: { PATH: bin },
+      }).then(
+        () => 0,
+        (error) => error.code,
+      );
+    };
+    assert.equal(await exitCode(2, 0), 1);
+    assert.equal(await exitCode(0, 2), 2);
+    assert.equal(await exitCode(0, 0), 0);
+  },
+);
+
+test("a recording cannot name files outside its folder", async () => {
+  const directory = await mkdtemp(path.join(folder, "bad-"));
+  await writeFile(
+    path.join(directory, "recording.json"),
+    JSON.stringify({ formatVersion: 1, responses: [{ file: "../../package.json" }] }),
+  );
+  const { code, errors } = await command([recipeFile, "--replay", directory]);
+  assert.equal(code, 1);
+  assert.match(errors, /is not a recording/);
+});
+
+test("--record leaves a folder with other files alone", async () => {
+  const directory = await mkdtemp(path.join(folder, "used-"));
+  await writeFile(path.join(directory, "notes.txt"), "mine");
+  const { code, hops } = await command([...base, "--record", directory]);
+  assert.equal(code, 1);
+  assert.equal(hops.length, 0);
+  assert.deepEqual(await readdir(directory), ["notes.txt"]);
+});
+
+test("an invalid recipe exits 1 and names the field", async () => {
+  const recipe = JSON.parse(await readFile(recipeFile, "utf8"));
+  delete recipe.operations.search.map.title;
+  const file = path.join(folder, "invalid.json");
+  await writeFile(file, JSON.stringify(recipe));
+  const { code, output, hops } = await command([file]);
+  assert.equal(code, 1);
+  assert.equal(hops.length, 0);
+  assert.match(output, /operations\.search\.map\.title/);
+});
+
+test("site text cannot send control codes to the terminal", async () => {
+  const body = Buffer.from(catalog.toString().replace("One &amp; Only", "One\u001b[2J"));
+  const { output } = await command([...base, "--op", "search"], { hop: () => page(body) });
+  assert.match(output, /2 found: One/);
+  assert.ok(!output.includes("\u001b"));
+});
+
+test("wrong arguments are explained", async () => {
+  assert.throws(() => parseCommand([]), /Name one recipe file/);
+  assert.throws(() => parseCommand(["a", "--op", "nope"]), /Unknown operation/);
+  assert.throws(() => parseCommand(["a", "--record", "x", "--replay", "y"]), /not both/);
+  const { code, errors } = await command([path.join(folder, "missing.json")]);
+  assert.equal(code, 1);
+  assert.match(errors, /Cannot read/);
+});
