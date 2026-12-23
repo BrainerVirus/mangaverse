@@ -13824,6 +13824,117 @@ msgid "storage.yes"
 msgstr "是"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.comic"
+msgstr "漫画"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.manga"
+msgstr "日漫"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.manhwa"
+msgstr "韩漫"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.webtoon"
+msgstr "条漫"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.adult"
+msgstr "仅限成人"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.installed"
+msgstr "已安装"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.languages"
+msgstr "{count, plural, one {# 种语言} other {# 种语言}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.notInstalled"
+msgstr "未安装"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.bundled"
+msgstr "应用自带"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.draft"
+msgstr "草稿"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.external"
+msgstr "非 MangaVerse 提供"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.local"
+msgstr "你的 · 未签名"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.desktopOnly"
+msgstr "仅限桌面版"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.disabled"
+msgstr "已关闭"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.held"
+msgstr "已搁置"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.needsAppUpdate"
+msgstr "需要更新应用"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.notResponding"
+msgstr "无响应"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.paused"
+msgstr "已暂停"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.revoked"
+msgstr "已屏蔽"
+
+#. Under "Not responding". {date} is a date such as "Feb 14, 2027".
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.since"
+msgstr "自 {date} 起"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.updateReady"
+msgstr "更新 {version} 已就绪"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.updateToReview"
+msgstr "更新 {version} 待查看"
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.account"
 msgstr "账户"

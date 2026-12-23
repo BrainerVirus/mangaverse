@@ -2,7 +2,10 @@ import { fileURLToPath } from 'node:url';
 import type { StorybookConfig } from '@storybook/react-vite';
 
 const config: StorybookConfig = {
-  stories: ['../../packages/design-system/stories/**/*.stories.@(ts|tsx)'],
+  stories: [
+    '../../packages/design-system/stories/**/*.stories.@(ts|tsx)',
+    '../../apps/web/app/**/*.stories.tsx',
+  ],
   addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-vitest'],
   framework: {
     name: '@storybook/react-vite',
