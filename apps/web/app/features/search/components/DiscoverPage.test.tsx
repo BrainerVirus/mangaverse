@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
@@ -111,6 +111,122 @@ function renderPage(props: Partial<Parameters<typeof DiscoverPage>[0]> = {}) {
     />,
   );
 }
+
+describe('Discover on a phone', () => {
+  const { matchMedia } = globalThis;
+  const titles = Array.from({ length: 7 }, (_, index) => ({
+    ...MANGA,
+    id: toMangaId(`poster-${index}`),
+    canonicalTitle: `Poster ${index}`,
+  }));
+  const trending = pageData([
+    { id: 'trending', title: 'Trending', status: 'ok', results: titles },
+    { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
+  ]);
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn<(query: string) => MediaQueryList>(
+        (query) =>
+          ({
+            matches: query === '(width < 37.5rem)',
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            addListener: () => {},
+            removeListener: () => {},
+          }) as unknown as MediaQueryList,
+      ),
+    );
+  });
+  // Not `unstubAllGlobals`: that would also drop the shared setup's own stubs.
+  afterEach(() => vi.stubGlobal('matchMedia', matchMedia));
+
+  it('Given a loaded Trending section, Then the poster lists its first five titles and each reaches its handlers', () => {
+    const onOpenManga = vi.fn<(mangaId: MangaIdentity['id']) => void>();
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    renderPage({
+      data: trending,
+      libraryMangaIds: new Set([titles[1]!.id]),
+      onOpenManga,
+      onResultAction,
+    });
+    const hero = screen.getByTestId('discover-spotlight');
+    const slides = within(hero).getAllByRole('listitem');
+    expect(within(hero).getByRole('list', { name: 'Spotlight · Trending' })).toBeInTheDocument();
+    expect(slides).toHaveLength(5);
+
+    const open = within(slides[1]!).getByRole('button', { name: 'Open' });
+    expect(open).toHaveAccessibleDescription('Poster 1');
+    fireEvent.click(open);
+    expect(onOpenManga).toHaveBeenLastCalledWith(titles[1]!.id);
+
+    const saved = within(slides[1]!).getByRole('button', { name: 'Save to library: Poster 1' });
+    expect(saved).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(saved);
+    expect(onResultAction).toHaveBeenLastCalledWith(titles[1], 'unheart');
+    fireEvent.click(within(slides[0]!).getByRole('button', { name: 'Save to library: Poster 0' }));
+    expect(onResultAction).toHaveBeenLastCalledWith(titles[0], 'add-to-library');
+  });
+
+  it('Given one title, Then there are no position dots', () => {
+    renderPage({ data: pageData([{ id: 'trending', title: 'Trending', results: [MANGA] }]) });
+    expect(screen.queryByRole('button', { name: /^Show title/ })).toBeNull();
+  });
+
+  it('Given the page is offline, Then its note follows the poster and still precedes the sections', () => {
+    renderPage({ data: trending, offline: true });
+    const note = screen.getByTestId('discover-offline-note');
+    const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(
+      screen.getByTestId('discover-spotlight').compareDocumentPosition(note) & follows,
+    ).toBeTruthy();
+    expect(
+      note.compareDocumentPosition(screen.getByTestId('discover-section-trending')) & follows,
+    ).toBeTruthy();
+  });
+
+  it('Given an outage, Then one calm note lies on the empty poster, ahead of the sections, and retries them all', () => {
+    const onRetrySection = vi.fn<(sectionId: string) => void>();
+    const error = {
+      kind: 'provider-unavailable',
+      message: 'Taking longer.',
+      transient: true,
+    } as const;
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', status: 'error', error },
+        { id: 'latest', title: 'Latest', status: 'error', error },
+      ]),
+      onRetrySection,
+    });
+    const note = screen.getByTestId('discover-quiet-note');
+    expect(
+      note.compareDocumentPosition(screen.getByRole('heading', { name: 'Trending' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(within(note).getByRole('button', { name: 'Retry' }));
+    expect(onRetrySection.mock.calls).toEqual([['trending'], ['latest']]);
+  });
+
+  it('Given every section failed, Then there is no poster and the page keeps its ordinary header', () => {
+    renderPage({
+      data: pageData([
+        {
+          id: 'latest',
+          title: 'Latest',
+          status: 'error',
+          error: { kind: 'provider-unavailable', message: 'Down' },
+        },
+      ]),
+      offline: true,
+    });
+    expect(screen.queryByTestId('discover-spotlight')).toBeNull();
+    expect(screen.getByTestId('discover-offline-note')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('max-tablet:');
+  });
+});
 
 describe('Discover page composition', () => {
   it('shows Spotlight from the Trending section and renders section items in a horizontal rail', () => {

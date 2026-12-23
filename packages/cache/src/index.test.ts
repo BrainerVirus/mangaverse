@@ -47,6 +47,7 @@ describe('@app/cache entries', () => {
       'holdReaderLocks',
       'imageDecodeCapabilities',
       'isImageFormatFailureCode',
+      'largeCoverCacheId',
       'listCachedChapterPageIndexes',
       'markChapterPagesAsRead',
       'markChapterPagesDownloaded',

@@ -30,7 +30,60 @@ export interface PageHeaderProps {
   /** Badges or other status rows that belong under the description, inside the title column. */
   meta?: React.ReactNode;
   actions?: React.ReactNode;
+  /**
+   * On a phone the header lies over full-bleed art: one 44px row with the title on a solid plate of
+   * the page colour, so it reads over any picture, and no count or description. From the tablet
+   * class it is the ordinary header.
+   */
+  overArt?: boolean;
   className?: string;
+}
+
+/** The plate under the title, or the accessory, while the header lies over art. */
+const ART_PLATE = 'max-tablet:bg-background';
+
+function TitleRow({
+  title,
+  count,
+  countLabel,
+  overArt,
+}: {
+  readonly title: PageHeaderProps['title'];
+  readonly count: PageHeaderProps['count'];
+  readonly countLabel: PageHeaderProps['countLabel'];
+  readonly overArt: boolean;
+}) {
+  const accessory = React.use(PageHeaderAccessoryContext);
+  return (
+    <div
+      className={cn(
+        'flex flex-wrap items-center gap-3',
+        overArt && 'max-tablet:h-11 max-tablet:flex-nowrap',
+      )}
+    >
+      <h1
+        className={cn(
+          'type-display-lg min-w-0 break-words',
+          count === undefined && 'flex-1',
+          overArt &&
+            'max-tablet:type-heading max-tablet:flex max-tablet:h-11 max-tablet:flex-none max-tablet:items-center max-tablet:rounded-btn max-tablet:px-4',
+          overArt && ART_PLATE,
+        )}
+      >
+        {title}
+      </h1>
+      {count !== undefined ? (
+        <Badge size="meta" variant="soft" className={cn(overArt && 'max-tablet:hidden')}>
+          {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
+        </Badge>
+      ) : null}
+      {overArt && accessory != null ? (
+        <span className={cn('empty:hidden max-tablet:rounded-badge', ART_PLATE)}>{accessory}</span>
+      ) : (
+        accessory
+      )}
+    </div>
+  );
 }
 
 export function PageHeader({
@@ -41,13 +94,20 @@ export function PageHeader({
   back,
   meta,
   actions,
+  overArt = false,
   className,
 }: PageHeaderProps) {
-  const accessory = React.use(PageHeaderAccessoryContext);
   return (
     // The header is its own container: the actions row reacts to the width of the content
     // column, not the viewport, so a narrow main column in a wide window still wraps.
-    <div data-page-header className={cn('@container', className)}>
+    <div
+      data-page-header
+      className={cn(
+        '@container',
+        overArt && 'max-tablet:pointer-events-none max-tablet:relative max-tablet:z-10',
+        className,
+      )}
+    >
       <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
         <div className="flex min-w-0 flex-col gap-2">
           {back ? (
@@ -62,20 +122,12 @@ export function PageHeader({
               {back.label}
             </Button>
           ) : null}
-          <div className="flex flex-wrap items-center gap-3">
-            <h1
-              className={cn('type-display-lg min-w-0 break-words', count === undefined && 'flex-1')}
-            >
-              {title}
-            </h1>
-            {count !== undefined ? (
-              <Badge size="meta" variant="soft">
-                {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
-              </Badge>
-            ) : null}
-            {accessory}
-          </div>
-          {description ? <p className="type-body text-muted-foreground">{description}</p> : null}
+          <TitleRow title={title} count={count} countLabel={countLabel} overArt={overArt} />
+          {description ? (
+            <p className={cn('type-body text-muted-foreground', overArt && 'max-tablet:hidden')}>
+              {description}
+            </p>
+          ) : null}
           {meta ? <div className="flex flex-wrap gap-2">{meta}</div> : null}
         </div>
         {actions ? (

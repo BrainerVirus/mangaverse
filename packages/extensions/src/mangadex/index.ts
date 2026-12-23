@@ -3,6 +3,7 @@ export {
   MANGADEX_AT_HOME_LOCATOR_TTL_MAX_MS,
   MANGADEX_AT_HOME_LOCATOR_TTL_MIN_MS,
   MANGADEX_AT_HOME_LOCATOR_TTL_MS,
+  mangadexLargeCoverUrl,
 } from './mapping.js';
 export {
   createMangaDexProvider,

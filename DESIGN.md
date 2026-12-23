@@ -566,8 +566,28 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   for two rows at the widest column count (16 titles). Reserve both equal-height rows even
   for a single result, and the same minimum Spotlight height while loading and loaded. The Spotlight
   draws from Trending, else from the first section that loads with titles; it is absent when none
-  does, and its title takes at most three lines. Before
+  does. From the tablet class it is a card whose title takes at most three lines; on a phone it is
+  the poster below. Before
   provider metadata arrives reserve the five default rails, then use the provider's section list.
+
+- **On a phone the Spotlight is a poster** (below 600px, `DiscoverPosterHero`): up to five covers,
+  edge to edge from the top of the page, one per screen in a native snap scroller.
+  - **Height comes from the screen** (`poster-hero-height`: 600px at 390x844, never under 24rem), not
+    from the cover or the text, and the loading frame is the same box, so nothing moves. The title
+    paints without waiting for its art.
+  - **Text never sits on art.** The cover fades into the solid page colour, and the section label, a
+    title of at most two lines, Open and the library heart stand on that colour, so they keep the
+    theme's own contrast over any cover.
+  - **The header lies over the art** (`PageHeader overArt`): the title, the Offline chip and the
+    source tabs each sit on a solid plate of the page colour; the count and the description step
+    aside. Offline, settings and DNS notes go under the poster and never push it down;
+    the calm outage note lies over the empty frame, so Retry is on the first screen.
+  - **The swipe belongs to the browser.** There are no touch handlers, a 16px strip at the start edge
+    stays outside the scroller for the system Back swipe, and 44px dots and Tab reach every slide.
+    Reduced motion makes the dots jump.
+  - **Large art is an extra.** The card's cover shows first; the source's larger size
+    (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
+    only. It has its own place in the cover cache, so it never evicts the card's cover.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 
