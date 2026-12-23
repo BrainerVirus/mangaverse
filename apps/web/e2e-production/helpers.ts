@@ -489,6 +489,18 @@ export async function mockSupabaseSignIn(page: Page): Promise<void> {
         });
       }
       if (path === '/rest/v1/accounts') return signInJson(route, [{ generation: 0 }]);
+      // Asked only with a token that names a session, which the default one does not.
+      if (path === '/rest/v1/rpc/session_state') {
+        return signInJson(route, { status: 'active', cutover_enabled: true });
+      }
+      if (path === '/rest/v1/rpc/register_session') {
+        const { p_device_id } = request.postDataJSON() as { readonly p_device_id: string };
+        return signInJson(route, {
+          session_ref: 'e2e-session',
+          device_id: p_device_id,
+          server_time: new Date().toISOString(),
+        });
+      }
       if (path === '/rest/v1/rpc/push') {
         return signInJson(route, {
           accepted: [],

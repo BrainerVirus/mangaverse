@@ -1,0 +1,398 @@
+import { expect, type Page } from '@playwright/test';
+
+import {
+  E2E_ACCOUNT_EMAIL,
+  finishOnboarding,
+  openOnboarding,
+  routeAuthBroker,
+  signInOnLanding,
+  test,
+} from './helpers.js';
+import { canonicalText, createPublisherKey, signedBundle } from './signed-recipe.js';
+
+test.describe.configure({ timeout: 180_000 });
+
+type Json = Readonly<Record<string, unknown>>;
+
+const FAMILY = 'https://family.example.org';
+/** The server refuses a token without a session id, so the app does not even ask with one. */
+const SESSION_TOKEN = [{ alg: 'none' }, { session_id: 'eeeeeeee-eeee-4eee-8eee-000000000001' }, {}]
+  .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url'))
+  .join('.');
+const text = (en: string, es = en) => ({ en, es });
+
+function recipe(id: string, name: string, extra: Json = {}): Json & { readonly version: string } {
+  const host = `${id}.example.org`;
+  return {
+    schemaVersion: 1,
+    id,
+    name,
+    version: '1.0.0',
+    source: `https://${host}`,
+    domains: [host],
+    languages: ['es'],
+    contentFlags: { nsfw: false, suggestive: false, violence: true },
+    capabilities: ['search'],
+    operations: {
+      search: {
+        response: 'json',
+        request: {
+          method: 'GET',
+          url: `https://${host}/search?q={query}`,
+          params: { query: { type: 'string', required: false, default: '' } },
+        },
+        items: 'json.data[]',
+        map: { mangaId: 'id', title: 'title' },
+      },
+    },
+    ...extra,
+  };
+}
+
+/**
+ * A store on the production build, without a change to it: the served scripts get this run's
+ * channel and catalogue key in place of the real ones, so the app verifies a catalogue that
+ * only this run can sign. The real keys stay the only ones in the bundle.
+ */
+async function openFixtureStore(page: Page) {
+  const catalogKey = await createPublisherKey('mangaverse', 'mangaverse-catalog-nightly-v1');
+  const family = await createPublisherKey('family');
+  const state = { answer: 'current' as 'current' | 'fail', sources: [] as Json[], revision: 0 };
+
+  await routeAuthBroker(page.context(), async (url) => {
+    const { pathname } = new URL(String(url));
+    if (pathname === '/rest/v1/accounts') return Response.json([{ generation: 0 }]);
+    if (pathname === '/rest/v1/rpc/session_state') {
+      return Response.json({ status: 'active', cutover_enabled: true });
+    }
+    return Response.json({
+      access_token: SESSION_TOKEN,
+      refresh_token: 'fixture-cookie',
+      expires_in: 3600,
+      user: { id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', email: E2E_ACCOUNT_EMAIL },
+    });
+  });
+  await signInOnLanding(page);
+  await openOnboarding(page);
+  await finishOnboarding(page);
+
+  await page.route(/\.js(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body
+        .replaceAll('mangaverse-channel:stable', 'mangaverse-channel:nightly')
+        .replaceAll('PgdXCloJAkB03iFke1Lnb6M2sGE39Ztt9gAvi6GE4Po', catalogKey.key.publicKey),
+    });
+  });
+  await page.route('**/rest/v1/rpc/get_catalog', async (route) => {
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers': '*, authorization',
+      'content-type': 'application/json',
+    };
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (state.answer === 'fail') return route.fulfill({ status: 429, headers, body: '{}' });
+    const document = {
+      formatVersion: 1,
+      catalogId: 'mangaverse',
+      channel: 'nightly',
+      revision: state.revision,
+      issuedAt: '2026-12-01T00:00:00Z',
+      keyId: catalogKey.key.keyId,
+      publisherKeys: [family.key],
+      revokedKeys: [],
+      revokedDigests: [],
+      sources: state.sources,
+    };
+    const signature = await catalogKey.sign(`mangaverse.catalog.v1\n${canonicalText(document)}`);
+    return route.fulfill({
+      headers,
+      body: JSON.stringify({
+        status: 'current',
+        revision: state.revision,
+        envelope: JSON.stringify({ ...document, signature }),
+      }),
+    });
+  });
+
+  const entry = async (
+    document: ReturnType<typeof recipe>,
+    extra: Json = {},
+    signed: Json = {},
+  ) => {
+    const id = String(document.id);
+    const url = `${FAMILY}/${id}-${document.version}.json`;
+    const { body, descriptor } = await signedBundle(url, JSON.stringify(document), family, {
+      revision: Number(document.version.split('.')[1]) + 1,
+      ...signed,
+    });
+    await page.route(url, (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        headers: { 'access-control-allow-origin': '*' },
+        body,
+      }),
+    );
+    return {
+      id,
+      name: document.name,
+      kind: 'manga',
+      pitch: text(`Reads ${id}`, `Lee ${id}`),
+      description: text(`Everything about ${id}.`, `Todo sobre ${id}.`),
+      releaseNotes: text('Faster search.', 'Busca más rápido.'),
+      publishedAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-01T00:00:00Z',
+      status: 'available',
+      platforms: ['desktop', 'web'],
+      bundleUrl: url,
+      descriptor,
+      webReleases: [
+        { recipeDigest: descriptor.digest, gatewayVersion: '1.0.0', gatewayDigest: 'd'.repeat(64) },
+      ],
+      ...extra,
+    };
+  };
+  const others = await Promise.all([
+    entry(recipe('tinta', 'Librería Tinta', { languages: ['es', 'en'] })),
+    entry(recipe('faro', 'Faro Comics', { languages: ['en'] }), {
+      kind: 'comic',
+      status: 'paused',
+      pausedReason: text('The site is moving.', 'El sitio se muda.'),
+    }),
+    entry(recipe('volga', 'Volga Read', { languages: ['ru'] }), {
+      platforms: ['desktop'],
+      webReleases: [],
+    }),
+    entry(recipe('nube', 'Nube Toons'), { kind: 'webtoon' }, { minHostVersion: '99.0.0' }),
+    entry(
+      recipe('noche', 'Medianoche', {
+        contentFlags: { nsfw: true, suggestive: true, violence: false },
+      }),
+    ),
+  ]);
+  const publish = async (kumo: Json) => {
+    state.revision += 1;
+    state.sources = [
+      await entry(recipe('kumo', 'Kumo Scans', kumo), { kind: 'manhwa' }),
+      ...others,
+    ];
+  };
+  await publish({});
+  return { state, publish };
+}
+
+const store = (page: Page) => page.getByTestId('store-page');
+const details = (page: Page) => page.getByTestId('source-details');
+const review = (page: Page) => page.getByTestId('source-review');
+
+/** Screenshots for a review by eye, only when a folder is given. */
+async function shot(page: Page, name: string) {
+  const folder = process.env.STORE_SHOTS;
+  if (folder !== undefined) await page.screenshot({ path: `${folder}/${name}.png` });
+}
+
+async function expectNoSidewaysScroll(page: Page) {
+  const spill = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(spill).toBeLessThanOrEqual(0);
+}
+
+test('Given the stable app, Extensions is the page it was', async ({
+  page,
+  noServiceWorkerOnboarding,
+}) => {
+  await page.goto('/extensions?source=kumo&view=list');
+  await expect(page.getByRole('heading', { level: 1, name: 'Extensions' })).toBeVisible();
+  await expect(store(page)).toHaveCount(0);
+});
+
+test('Given the nightly store, a reader finds, installs and updates a source', async ({
+  page,
+  noServiceWorker,
+}) => {
+  const fixture = await openFixtureStore(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/extensions');
+  await expect(store(page)).toHaveAttribute('data-store-state', 'open', { timeout: 30_000 });
+
+  await test.step('every state has its words and only what it can do', async () => {
+    await expect(page.getByRole('link', { name: /^MangaDex, .*Installed/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Faro Comics, .*Paused/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Volga Read, .*Desktop only/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Medianoche/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Update the app Nube Toons' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: /(Faro Comics|Volga Read)$/ })).toHaveCount(0);
+    await shot(page, 'list-1440');
+  });
+
+  await test.step('search and filters', async () => {
+    await page.getByRole('searchbox', { name: 'Find a source' }).fill('libreria');
+    await expect(store(page).locator('[data-source]')).toHaveCount(1);
+    await page.getByRole('searchbox', { name: 'Find a source' }).fill('zzz');
+    await expect(store(page).getByText(/No source matches/)).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Find a source' }).fill('');
+    await page.getByRole('radio', { name: 'Webtoon' }).click();
+    await expect(store(page).locator('[data-source]')).toHaveCount(1);
+    await page.getByRole('radio', { name: 'All types' }).click();
+  });
+
+  await test.step('details open by link, and Back closes them', async () => {
+    const row = page.getByRole('link', { name: /^Faro Comics/ });
+    await row.focus();
+    await page.keyboard.press('Enter');
+    await expect(details(page)).toContainText('The site is moving.');
+    await expect(page).toHaveURL(/source=faro/);
+    await page.goBack();
+    await expect(details(page)).toBeHidden();
+    await row.click();
+    await expect(details(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
+    await expect(row).toBeFocused();
+    await expect(page).not.toHaveURL(/source=/);
+  });
+
+  await test.step('nothing is installed before the reader confirms', async () => {
+    await page.getByRole('link', { name: /^Kumo Scans/ }).click();
+    await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await expect(review(page)).toBeVisible();
+    for (const fact of [
+      `${FAMILY}/kumo-1.0.0.json`,
+      'family',
+      '1.0.0',
+      'Spanish',
+      'kumo.example.org',
+      'Violence',
+    ]) {
+      await expect(review(page)).toContainText(fact);
+    }
+    await expect(review(page).getByTestId('source-facts')).toContainText(/[a-f0-9]{64}/);
+    await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+    // The details made room for it.
+    await expect(details(page)).toBeHidden();
+    await shot(page, 'review-1440');
+    await review(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(details(page).getByRole('button', { name: 'Install Kumo Scans' })).toBeVisible();
+    await expect(review(page)).toBeHidden();
+    await expect(details(page)).toBeInViewport({ ratio: 1 });
+    await shot(page, 'details-1440');
+    await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await review(page).getByRole('button', { name: 'Install' }).click();
+    await expect(details(page).getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('an update that adds a site is reviewed', async () => {
+    await fixture.publish({
+      version: '1.1.0',
+      domains: ['kumo.example.org', 'images.example.org'],
+    });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByRole('button', { name: 'Review Kumo Scans' }).click({ timeout: 20_000 });
+    await expect(review(page).getByTestId('update-additions')).toContainText('images.example.org');
+    await expect(review(page)).toContainText('1.0.0 → 1.1.0');
+    await shot(page, 'update-1440');
+    await review(page).getByRole('button', { name: 'Update' }).click();
+    await expect(review(page)).toBeHidden({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible();
+  });
+
+  await test.step('an update that asks for nothing new is one tap', async () => {
+    await fixture.publish({
+      version: '1.2.0',
+      domains: ['kumo.example.org', 'images.example.org'],
+    });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByRole('button', { name: 'Update Kumo Scans' }).click({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(review(page)).toBeHidden();
+  });
+
+  await test.step('its settings keep their page, and Back returns to the store', async () => {
+    await page.getByRole('link', { name: /^Kumo Scans/ }).click();
+    await details(page).getByRole('button', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/extensions\/kumo/);
+    await expect(page.getByRole('heading', { name: 'Kumo Scans' }).first()).toBeVisible();
+    await page.goBack();
+    await expect(details(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
+  await test.step('a server that refuses keeps the saved list, offline too', async () => {
+    fixture.state.answer = 'fail';
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(page.getByText(/429|limit/i)).toHaveCount(0);
+    await page.context().setOffline(true);
+    await expect(store(page).getByText(/offline, list from/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Install Librería Tinta' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeEnabled();
+    await shot(page, 'offline-1440');
+    await page.context().setOffline(false);
+  });
+});
+
+test('Given no saved list, a refusal is a calm page that can try again', async ({
+  page,
+  noServiceWorker,
+}) => {
+  const fixture = await openFixtureStore(page);
+  fixture.state.answer = 'fail';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/extensions');
+  await expect(page.getByRole('heading', { name: 'The store did not open' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole('link', { name: /^MangaDex/ })).toBeVisible();
+  await expect(page.getByText(/429/)).toHaveCount(0);
+  await shot(page, 'failed-390');
+  fixture.state.answer = 'current';
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('link', { name: /^Kumo Scans/ })).toBeVisible({ timeout: 20_000 });
+});
+
+for (const width of [320, 390, 834]) {
+  test(`Given a ${width}px screen, the store and its panels fit and never jump`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(() => {
+      const shifts: number[] = [];
+      Object.assign(globalThis, { storeShifts: shifts });
+      new PerformanceObserver((list) => {
+        for (const item of list.getEntries()) {
+          const shift = item as PerformanceEntry & { value: number; hadRecentInput: boolean };
+          if (!shift.hadRecentInput) shifts.push(shift.value);
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+    });
+    await page.goto('/extensions');
+    await expect(store(page)).toHaveAttribute('data-store-state', 'open', { timeout: 30_000 });
+    await expectNoSidewaysScroll(page);
+    await shot(page, `list-${width}`);
+    const shifts = await page.evaluate(
+      () => (globalThis as unknown as { storeShifts: number[] }).storeShifts,
+    );
+    expect(shifts.reduce((total, value) => total + value, 0)).toBeLessThan(0.02);
+
+    await page.getByRole('link', { name: /^Kumo Scans/ }).click();
+    await expect(details(page).getByRole('button', { name: 'Install Kumo Scans' })).toBeVisible();
+    await expect(details(page)).toBeInViewport({ ratio: 1 });
+    await shot(page, `details-${width}`);
+    await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+    await expect(review(page).getByRole('button', { name: 'Install' })).toBeInViewport();
+    await shot(page, `review-${width}`);
+  });
+}
