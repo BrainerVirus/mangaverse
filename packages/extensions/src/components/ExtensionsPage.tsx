@@ -55,6 +55,8 @@ import {
 /** What a check the user asked for found, announced once it finishes. */
 export type ExtensionsUpdateCheckSummary =
   | 'up-to-date'
+  /** No update, and at least one source gets none on this device. */
+  | 'not-offered'
   | 'available'
   | 'partial'
   | 'failed'
@@ -229,6 +231,7 @@ export const DEFAULT_EXTENSIONS_PAGE_LABELS: ExtensionsPageLabels = {
   contentFlagNames: { nsfw: 'NSFW', suggestive: 'Suggestive', violence: 'Violence' },
   updateCheckSummary: {
     'up-to-date': 'All providers are up to date.',
+    'not-offered': 'No updates found. Some sources get no updates on this device right now.',
     available: 'Updates are available.',
     partial: 'Some providers could not be checked.',
     failed: 'Could not check any provider for updates.',
@@ -441,7 +444,11 @@ function ExtensionsProviderDetail({
               <Badge variant="destructive">{labels.unreachable(unreachableCause)}</Badge>
             )}
             {provider.recipeWebBlocked ? (
-              <Badge variant="destructive">{labels.recipeUnavailableOnWeb}</Badge>
+              <Badge variant="destructive">
+                {provider.webApprovalExpired === true
+                  ? labels.unavailableOnWebSuffix
+                  : labels.recipeUnavailableOnWeb}
+              </Badge>
             ) : null}
           </div>
         </div>

@@ -24,6 +24,15 @@ export function currentExtensionInstallPolicy(): ExtensionInstallPolicy {
   };
 }
 
+/** A recipe that web may not run: it is unsigned, or its release is not approved there. */
+export function desktopOnlyError() {
+  return createAppError({
+    code: 'extensions.recipe.desktop_only',
+    message: 'This source is available only in the MangaVerse desktop app.',
+    retryable: false,
+  });
+}
+
 export function validateRecipeRuntime(policy: ExtensionInstallPolicy): AppResult<void> {
   if (policy.runtime === 'desktop' || policy.runtime === 'web') return ok(undefined);
   return err(

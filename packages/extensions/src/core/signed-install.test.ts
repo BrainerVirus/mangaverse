@@ -48,6 +48,7 @@ import type * as OfficialWeb from './official-web.js';
 vi.mock('./official-web.js', async (importOriginal) => {
   const actual = await importOriginal<typeof OfficialWeb>();
   return {
+    ...actual,
     officialWebGateway: (...args: Parameters<typeof actual.officialWebGateway>) =>
       args[0].manifest.id === 'web-recipe' && args[0].manifest.version === '1.0.0'
         ? { required: true, version: '1.0.0', digest: 'plan' }

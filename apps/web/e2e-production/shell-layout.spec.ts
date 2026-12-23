@@ -502,7 +502,7 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
 
-test('Given the detail page at 390px, Then the title fills the width beside the cover and the description uses the full content width', async ({
+test('Given the detail page at 390px, Then the title and the description use the full content width over full-bleed art', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -521,8 +521,7 @@ test('Given the detail page at 390px, Then the title fills the width beside the 
       Number.parseFloat(style.paddingRight);
     const title = section.querySelector('h1') as HTMLElement;
     const description = section.querySelector('[data-detail-synopsis] p') as HTMLElement | null;
-    // Canvas Hero + Sticky Cover: the title sits beside the 112px cover, so its row is
-    // cover + gap + title across the full content width (358 − 112 − 16 = 230 at 390px).
+    // Art fades into the page (#772): the cover bleeds to both edges behind the title.
     const cover = section.querySelector('[data-detail-cover]') as HTMLElement | null;
     const coverRect = cover?.getBoundingClientRect();
     const titleRect = title.getBoundingClientRect();
@@ -530,14 +529,12 @@ test('Given the detail page at 390px, Then the title fills the width beside the 
       contentWidth,
       titleWidth: titleRect.width,
       coverWidth: coverRect?.width ?? 0,
-      coverGap: coverRect === undefined ? 0 : titleRect.x - coverRect.right,
       descriptionWidth: description?.getBoundingClientRect().width ?? 0,
     };
   });
 
-  expect(geometry.titleWidth + geometry.coverWidth + geometry.coverGap).toBeGreaterThanOrEqual(
-    geometry.contentWidth - 1,
-  );
+  expect(geometry.titleWidth).toBeGreaterThanOrEqual(geometry.contentWidth - 1);
+  expect(geometry.coverWidth).toBe(390);
   expect(geometry.descriptionWidth).toBeGreaterThanOrEqual(geometry.contentWidth - 1);
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });

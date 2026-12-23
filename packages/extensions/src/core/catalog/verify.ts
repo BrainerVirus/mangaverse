@@ -26,11 +26,13 @@ import {
 import {
   catalogEnvelopeSchema,
   catalogSourceSchema,
+  pausedReasonSchema,
   signedCatalogHeadSchema,
   SOURCE_CATALOG_FORMAT_VERSION,
   SOURCE_CATALOG_MAX_BYTES,
   sourceCatalogFloorSchema,
   type CatalogSource,
+  type LocalizedText,
   type SourceCatalogChannel,
 } from './schema.js';
 import { sourceCatalogSigningText } from './signing.js';
@@ -68,6 +70,26 @@ export interface RejectedCatalogSource {
   readonly message: string;
 }
 
+export interface SourcePause {
+  /** The owner's reason, or `null` when it cannot be read. */
+  readonly reason: LocalizedText | null;
+}
+
+/**
+ * What one entry says about its source, read without the rest of the entry. It may only
+ * hold something back, never approve it: nothing in it was checked beyond the signature of
+ * the catalogue. A digest that cannot be read is simply not listed.
+ */
+export interface CatalogClaim {
+  /** The entry's id and its descriptor's, which differ only in a damaged entry. */
+  readonly ids: readonly string[];
+  /** `null` when it cannot be read; the claim then covers every publisher. */
+  readonly publisherId: string | null;
+  readonly digest: string | null;
+  readonly webDigests: readonly string[];
+  readonly pause: SourcePause | null;
+}
+
 export interface VerifiedSourceCatalog {
   readonly channel: SourceCatalogChannel;
   readonly revision: number;
@@ -78,6 +100,11 @@ export interface VerifiedSourceCatalog {
   /** Family keys and revocations vouched for by this catalogue, and nothing else. */
   readonly trustRoot: CatalogTrustRoot;
   readonly sources: readonly VerifiedCatalogSource[];
+  /**
+   * One per entry, hidden ones included: whatever is wrong with an entry, it must not lift
+   * the limits of its source.
+   */
+  readonly claims: readonly CatalogClaim[];
   /** Hidden entries, for diagnostics and for the publisher's own check. */
   readonly rejected: readonly RejectedCatalogSource[];
   /** Save this with the envelope and pass it to the next verification. */
@@ -140,7 +167,7 @@ export async function verifySourceCatalog(
     });
   }
   if (envelope.expiresAt !== undefined && nowMs >= Date.parse(envelope.expiresAt)) {
-    return refuse('expired', 'The catalogue has expired.');
+    return refuse('expired', 'The catalogue has expired.', { expiresAt: envelope.expiresAt });
   }
   const allowed = checkFloor(options.floor, { revision: envelope.revision, digest, key }, options);
   if (!allowed.ok) return allowed;
@@ -170,6 +197,7 @@ export async function verifySourceCatalog(
     keyId: key.keyId,
     trustRoot,
     sources,
+    claims: envelope.sources.flatMap(readClaim),
     rejected,
     floor: { revision: envelope.revision, digest, keyId: key.keyId },
   });
@@ -287,6 +315,28 @@ function findKeyConflict(keys: readonly PublisherKeyRecord[]): string | undefine
 
 function entryId(entry: unknown): string | undefined {
   return isPlainObject(entry) && typeof entry['id'] === 'string' ? entry['id'] : undefined;
+}
+
+function readClaim(entry: unknown): readonly CatalogClaim[] {
+  if (!isPlainObject(entry)) return [];
+  const descriptor = isPlainObject(entry['descriptor']) ? entry['descriptor'] : {};
+  const text = (value: unknown) => (typeof value === 'string' ? value : null);
+  const ids = [text(entry['id']), text(descriptor['providerId'])].filter((id) => id !== null);
+  const releases: readonly unknown[] = Array.isArray(entry['webReleases'])
+    ? entry['webReleases']
+    : [];
+  const reason = pausedReasonSchema.safeParse(entry['pausedReason']);
+  return [
+    {
+      ids,
+      publisherId: text(descriptor['publisherId']),
+      digest: text(descriptor['digest']),
+      webDigests: releases
+        .map((release) => (isPlainObject(release) ? text(release['recipeDigest']) : null))
+        .filter((digest) => digest !== null),
+      pause: entry['status'] === 'paused' ? { reason: reason.data ?? null } : null,
+    },
+  ];
 }
 
 async function verifySources(

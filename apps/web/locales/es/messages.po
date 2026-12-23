@@ -1744,6 +1744,12 @@ msgstr "Datos del manga"
 msgid "detail.favorited"
 msgstr "En favoritos"
 
+#. Button over a shortened title that shows all of it; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fullTitle"
+msgstr "Título completo: {title}"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.goBack"
@@ -3683,6 +3689,11 @@ msgstr "Comprobación de actualización: no hay URL de manifiesto registrada."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "Búsqueda de actualizaciones: no hay ninguna actualización para esta fuente."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "Comprobación de actualización: la versión remota es anterior a la instalada."
 
@@ -4243,6 +4254,26 @@ msgstr "Este proveedor no admite esa opción."
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "La lista de fuentes de este dispositivo está desactualizada. Conéctate a internet e inicia sesión para volver a usar esta fuente."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "Esta fuente solo está disponible en la app de escritorio de MangaVerse."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "Esta no es la versión que MangaVerse publicó de esta fuente. Inténtalo más tarde."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "Esta fuente está en pausa por ahora. Los capítulos guardados se pueden seguir leyendo."
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "El proveedor no está instalado."
 
@@ -4651,6 +4682,11 @@ msgstr "Error de red al comprobar actualizaciones."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "No hay ninguna URL de manifiesto registrada para este proveedor, por lo que no se pueden comprobar actualizaciones."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "MangaVerse no tiene ninguna actualización de esta fuente para este dispositivo."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5294,6 +5330,11 @@ msgstr "No se pudo buscar actualizaciones de ningún proveedor."
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.nothing"
 msgstr "Ningún proveedor instalado tiene una URL de manifiesto que comprobar."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "No hay actualizaciones. Algunas fuentes no reciben actualizaciones en este dispositivo por ahora."
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6283,6 +6324,11 @@ msgstr "En espera"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "En pausa"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "Revocada"
 
@@ -6335,6 +6381,16 @@ msgstr "{reason} Elegiste mantenerlo tal cual. Aún puedes reinstalarlo desde un
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "Mantenido como sin verificar"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse puso esta fuente en pausa, así que por ahora no hace peticiones nuevas. Los capítulos ya guardados en este dispositivo se pueden seguir leyendo."
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "Fuente en pausa"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -13620,6 +13676,7 @@ msgid "storage.downloadsNotReady"
 msgstr "Las descargas no están listas."
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.cancelled"
 msgstr "Pausada"
@@ -13635,6 +13692,7 @@ msgid "storage.downloadStatus.downloading"
 msgstr "Descargando"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.failed"
 msgstr "Error"

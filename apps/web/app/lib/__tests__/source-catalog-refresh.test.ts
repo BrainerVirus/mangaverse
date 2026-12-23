@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   fetchSourceCatalog: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   readSyncConfig: vi.fn<() => unknown>(),
   flushLocalDb: vi.fn<() => Promise<void>>(),
+  syncAllowlist: vi.fn<(db: unknown) => Promise<void>>(),
 }));
 
 vi.mock('@app/extensions/core', () => ({
@@ -22,6 +23,9 @@ vi.mock('@app/extensions/core', () => ({
 vi.mock('@/features/sync', () => ({
   fetchSourceCatalog: mocks.fetchSourceCatalog,
   readSyncConfig: mocks.readSyncConfig,
+}));
+vi.mock('../provider-allowlist-sync.js', () => ({
+  syncProviderNetworkAllowlist: mocks.syncAllowlist,
 }));
 vi.mock('../local-db.js', () => ({ flushLocalDb: mocks.flushLocalDb }));
 
@@ -48,6 +52,7 @@ beforeEach(() => {
   mocks.fetchSourceCatalog.mockReset();
   mocks.readSyncConfig.mockReset().mockReturnValue(CONFIG);
   mocks.flushLocalDb.mockReset().mockResolvedValue(undefined);
+  mocks.syncAllowlist.mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -92,6 +97,25 @@ describe('refreshing the source catalogue', () => {
     await refreshSourceCatalogNow(db, client);
     expect(mocks.flushLocalDb).not.toHaveBeenCalled();
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('rebuilds what the installed sources may reach after a new catalogue, silently', async () => {
+    answers({ kind: 'unchanged' });
+    await refreshSourceCatalogNow(db, client);
+    expect(mocks.syncAllowlist).not.toHaveBeenCalled();
+
+    answers({ kind: 'updated', revision: 5 });
+    mocks.flushLocalDb.mockImplementation(async () => {
+      expect(mocks.syncAllowlist).not.toHaveBeenCalled();
+    });
+    mocks.syncAllowlist.mockRejectedValue(new Error('main is gone'));
+    expect(await refreshSourceCatalogNow(db, client)).toEqual({ kind: 'updated', revision: 5 });
+    expect(mocks.syncAllowlist).toHaveBeenCalledExactlyOnceWith(db);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['extensions'] });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['extension-updates'],
+      refetchType: 'none',
+    });
   });
 
   it('does nothing in a build without an account service', async () => {

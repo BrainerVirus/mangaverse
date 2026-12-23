@@ -88,6 +88,8 @@
           "touch-hold",
           "peek-art",
           "poster-hero-height",
+          "detail-art-fade",
+          "detail-art-rows",
           "select-list-min",
           "select-popup-max",
           "reader-stage-background",

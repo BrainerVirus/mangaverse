@@ -12,7 +12,11 @@ import { getAppSetting, upsertAppSetting } from '@app/db';
 import type { AppResult } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
 
-import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
+import {
+  loadSourceTrust,
+  type SourceTrust,
+  type SourceTrustDependencies,
+} from './catalog/trust.js';
 import {
   buildPublisherKeyTrustInfo,
   catalogKeyPinId,
@@ -32,11 +36,7 @@ import {
 
 export const CATALOG_TRUST_STATE_SETTING_KEY = 'extensions.catalog.trust-state' as const;
 
-export interface CatalogTrustContext {
-  readonly db?: AppDrizzleDb;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
-  readonly subtle?: SubtleCrypto | null;
+export interface CatalogTrustContext extends SourceTrustDependencies {
   readonly presentedKeys?: readonly PublisherKeyRecord[];
 }
 
@@ -115,32 +115,38 @@ export function saveTrustStateFor(
   return saveCatalogTrustState(ctx.db, state);
 }
 
-export function verificationOptionsFor(
+export interface TrustedVerification {
+  readonly options: CatalogVerificationOptions;
+  readonly sources: SourceTrust;
+}
+
+export async function verificationOptionsFor(
   ctx: CatalogTrustContext,
   trustState: CatalogTrustState,
-): CatalogVerificationOptions {
-  return {
-    trustRoot: ctx.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT,
-    trustState,
-    nowMs: (ctx.now ?? Date.now)(),
-    ...(ctx.subtle !== undefined ? { subtle: ctx.subtle } : {}),
-    ...(ctx.presentedKeys !== undefined ? { presentedKeys: ctx.presentedKeys } : {}),
-  };
+): Promise<AppResult<TrustedVerification>> {
+  const sources = await loadSourceTrust(ctx, trustState);
+  if (!sources.ok) return sources;
+  return ok({
+    sources: sources.value,
+    options: {
+      trustRoot: sources.value.trustRoot,
+      trustState,
+      nowMs: (ctx.now ?? Date.now)(),
+      ...(ctx.subtle !== undefined ? { subtle: ctx.subtle } : {}),
+      ...(ctx.presentedKeys !== undefined ? { presentedKeys: ctx.presentedKeys } : {}),
+    },
+  });
 }
 
-export interface TrustCustomPublisherKeyInput {
+type KeyInputDependencies = Omit<SourceTrustDependencies, 'db'>;
+
+export interface TrustCustomPublisherKeyInput extends KeyInputDependencies {
   /** Public key trust info returned by verification/preview (public fields only). */
   readonly key: PublisherKeyTrustInfo;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
-  readonly subtle?: SubtleCrypto | null;
 }
 
-export interface PinCustomPublisherKeyInput {
+export interface PinCustomPublisherKeyInput extends KeyInputDependencies {
   readonly record: PublisherKeyRecord;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
-  readonly subtle?: SubtleCrypto | null;
 }
 
 function keyTrustError(code: string, message: string, details?: Readonly<Record<string, string>>) {
@@ -365,12 +371,14 @@ async function trustVerifiedKey(
   nowMs: number,
 ): Promise<AppResult<PublisherKeyTrustInfo>> {
   const subtle = input.subtle;
-  const rootResult = validateCatalogTrustRoot(input.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT);
-  if (!rootResult.ok) return rootResult;
-  const trustRoot = rootResult.value;
   const stateResult = await loadCatalogTrustState(db);
   if (!stateResult.ok) return stateResult;
   const trustState = stateResult.value;
+  const sources = await loadSourceTrust({ ...input, db }, trustState);
+  if (!sources.ok) return sources;
+  const rootResult = validateCatalogTrustRoot(sources.value.trustRoot);
+  if (!rootResult.ok) return rootResult;
+  const trustRoot = rootResult.value;
   const official = trustRoot.keys.find((candidate) => candidate.keyId === record.keyId);
   if (official !== undefined) {
     if (
@@ -443,12 +451,14 @@ async function pinKeyLocked(
   const subtle = input.subtle;
   const fingerprint = await publisherKeyFingerprint(record, subtle);
   if (!fingerprint.ok) return fingerprint;
-  const rootResult = validateCatalogTrustRoot(input.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT);
-  if (!rootResult.ok) return rootResult;
-  const trustRoot = rootResult.value;
   const stateResult = await loadCatalogTrustState(db);
   if (!stateResult.ok) return stateResult;
   const trustState = stateResult.value;
+  const sources = await loadSourceTrust({ ...input, db }, trustState);
+  if (!sources.ok) return sources;
+  const rootResult = validateCatalogTrustRoot(sources.value.trustRoot);
+  if (!rootResult.ok) return rootResult;
+  const trustRoot = rootResult.value;
   const official = trustRoot.keys.find((candidate) => candidate.keyId === record.keyId);
   if (official !== undefined) {
     if (

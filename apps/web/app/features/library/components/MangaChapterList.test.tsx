@@ -488,7 +488,7 @@ describe('MangaChapterList branch coverage', () => {
     const onDownloadCommand = vi.fn<(chapterId: string, command: string) => void>();
     render(
       <MangaChapterList
-        chapters={[chapter('c-1', 1), chapter('c-2', 2), chapter('c-3', 3), chapter('c-4', 4)]}
+        chapters={[1, 2, 3, 4, 5].map((index) => chapter(`c-${index}`, index))}
         downloads={[
           {
             chapterId: toChapterId('c-1'),
@@ -528,6 +528,16 @@ describe('MangaChapterList branch coverage', () => {
     expect(screen.getByText('Download paused')).toBeInTheDocument();
     expect(screen.getByText('Download failed')).toBeInTheDocument();
     expect(screen.getByText('Partial 2/4')).toBeInTheDocument();
+    // The phone's short texts; CSS shows one of the two.
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.getByText('Failed')).toBeInTheDocument();
+    expect(screen.getByText('2/4')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Chapter 3' })).toHaveAccessibleDescription(
+      'Download failed',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Open Chapter 5' }),
+    ).not.toHaveAccessibleDescription();
 
     const user = userEvent.setup({ delay: null });
     await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));

@@ -327,6 +327,7 @@ describe('extensions package label seam', () => {
           trustBadge: {
             revoked: 'Revocada',
             held: 'En espera',
+            paused: 'En pausa',
             builtIn: 'Integrada',
             unverified: 'Sin verificar',
           },

@@ -757,13 +757,35 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow
   element when off (the root attribute is distinct so selectors for the glow element never match
   `<html>`).
-- **Manga detail — Canvas Hero + Sticky Cover:** the hero sits directly on the canvas with no
+- **Manga detail on a phone — art fades into the page** (below 600px by the screen, so a small
+  landscape phone keeps the compact row): the cover is full-bleed art behind the title and the
+  actions, with no edge, radius, shadow or halo. The art row is `min(26rem, 49svh)` tall
+  (`detail-art-rows`), set by the screen and never by the cover or the text, and the title block
+  stands on its bottom, so nothing under it moves as the art, source name or badges arrive.
+  `detail-art-fade` eases over 8rem and is the solid canvas from the title block's first line down:
+  text and controls never sit on art, so they keep the theme's own contrast over any cover. The
+  title (`type-display-lg`) takes at most three lines; a cut title is its own disclosure and unfolds
+  upward over the art. Then one line of alternative titles, one line of source and badges (the
+  source takes the room the badges leave and truncates, so its late name moves nothing), and one
+  action row: the reading action, the library toggle as its 44px icon, and the overflow menu. While
+  chapters load a placeholder holds the reading action's place. Title, reading action and tabs fit
+  the first screen at 390x844. Back floats over the art on a `poster-disc`; once the title has
+  scrolled under it, a solid 56px canvas bar fades in with the title on one line (`aria-hidden`, the
+  h1 keeps the name) and the tabs stick below it on the same solid canvas. A page with that bar marks it `data-no-top-fade`.
+- **Saved downloads never hold up a title, at any width:** they are a read of their own, so the title
+  shows without them and their late answer moves nothing. The offline badge sits out of flow on the
+  cover's top end corner, on a solid canvas backing (level with Back on a phone); the "Offline" fact
+  keeps the room of its longest value while hidden, and a phone leaves it to the badge; a chapter's
+  download badge ends its title line and always stays on one line: on a phone it is an icon with a
+  short word or the page count, cut with an ellipsis if it must be, and its full text is the row's
+  description.
+- **Manga detail from 600px — Canvas Hero + Sticky Cover:** the hero sits directly on the canvas with no
   title plate, no saturated glow and a page-level Back above it; the cover column is always
   present (the 2:3 `CoverPlaceholder` when there is no cover) with the theme edge and elevation,
   and the frosted-only `CoverGlow` halo is masked to the cover column so it never reaches the title.
-  The eyebrow (source · status), display-face title (at most four lines on phones, unclamped from
-  the tablet container class), two-line-clamped alternative titles and badges lead the title block. Actions sit beside the title from the tablet container class and become
-  full-width primary then secondary/overflow rows on phones; at the desktop container class the
+  The eyebrow (source · status), display-face title (at most four lines on a narrow page, unclamped
+  from the tablet container class), two-line-clamped alternative titles and badges lead the title block. Actions sit beside the title from the tablet container class and become
+  full-width primary then secondary/overflow rows on a narrower page; at the desktop container class the
   page is two columns with a sticky left cover/actions/facts column and synopsis/tabs/chapters on
   the right, and the phone sticky CTA is suppressed. Section tabs use `Tabs variant="line"`
   (`data-stuck` sentinel); the bar is transparent at rest and fades in one `GlassSurface` only while

@@ -609,6 +609,11 @@ export async function verifyExtensionRegistryEntries(
     seenPresented.add(identity);
     presentedKeys.push(key);
   }
+  const trusted = await verificationOptionsFor(
+    { ...trust, ...(presentedKeys.length > 0 ? { presentedKeys } : {}) },
+    trustState,
+  );
+  if (!trusted.ok) return trusted;
   const verifiedEntries: RegistryProviderEntry[] = [];
   for (const entry of entries) {
     if (entry.descriptor === undefined) {
@@ -616,16 +621,10 @@ export async function verifyExtensionRegistryEntries(
       continue;
     }
     // react-doctor-disable-next-line react-doctor/async-await-in-loop -- entries share one publisher revision floor and must verify in document order so a replay inside the same document cannot slip through.
-    const verified = await verifySignedRecipeDescriptor(
-      entry.descriptor,
-      verificationOptionsFor(
-        {
-          ...trust,
-          ...(presentedKeys.length > 0 ? { presentedKeys } : {}),
-        },
-        trustState,
-      ),
-    );
+    const verified = await verifySignedRecipeDescriptor(entry.descriptor, {
+      ...trusted.value.options,
+      trustState,
+    });
     if (!verified.ok) return verified;
     trustState = verified.value.trustState;
     const descriptor = verified.value.descriptor;

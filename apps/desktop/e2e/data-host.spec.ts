@@ -3,9 +3,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { query } from './query-database.js';
 
 // The production build on the native data host (ADR 0001): the renderer never opens SQLite,
 // and a profile's sql.js snapshot is imported once on the first start.
@@ -46,14 +46,6 @@ async function launch(userDataDir: string): Promise<{ app: ElectronApplication; 
     session.defaultSession.enableNetworkEmulation({ offline: true });
   });
   return { app, page };
-}
-
-/** Reads the profile's native database the way an outside tool would, read-only. */
-function query<T>(userDataDir: string, sql: string): T[] {
-  const database = new DatabaseSync(join(userDataDir, DATABASE), { readOnly: true });
-  const rows = database.prepare(sql).all() as T[];
-  database.close();
-  return rows;
 }
 
 function appSetting<T>(userDataDir: string, key: string): T | undefined {

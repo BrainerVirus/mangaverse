@@ -6,13 +6,14 @@ import type {
 } from '@app/shared';
 import { toExtensionInstallId, toProviderId } from '@app/shared';
 
+import type { InstallLifecycle } from './core/index.js';
 import type { InstalledProviderSummary, ProviderTrustSummary } from './types.js';
 
 function summarizeInstalledProvider(
   provider: ExtensionInstallMetadata,
   runtime: 'web' | 'desktop',
   trust: ProviderTrustSummary | undefined,
-  hasWebGateway: boolean,
+  web: Pick<InstallLifecycle, 'webGateway' | 'webRefusal'> | undefined,
 ): InstalledProviderSummary {
   const enabledCapabilities = Object.values(provider.manifest.capabilities).filter(Boolean).length;
   const isRecipe = provider.manifest.recipe !== undefined;
@@ -29,7 +30,9 @@ function summarizeInstalledProvider(
     recipeWebBlocked:
       isRecipe &&
       runtime === 'web' &&
-      (!hasWebGateway || !provider.manifest.compatibility.platforms.includes('web')),
+      (web?.webGateway === undefined || !provider.manifest.compatibility.platforms.includes('web')),
+    webApprovalExpired:
+      runtime === 'web' && web?.webRefusal?.code === 'extensions.source.catalog_expired',
     ...(trust !== undefined ? { trust } : {}),
   };
 }
@@ -61,7 +64,7 @@ export async function fetchExtensionsPage(
         provider,
         runtime,
         lifecycle === undefined ? undefined : toProviderTrustSummary(lifecycle),
-        lifecycle?.webGateway !== undefined,
+        lifecycle,
       );
     }),
   ].sort((a, b) => a.name.localeCompare(b.name));

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { hashKey, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import type * as ThemeModule from '@/features/theme';
 import {
   buildThemeCssVariables,
@@ -404,6 +404,67 @@ describe('ThemeProvider stored settings', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
     });
     expect(container.querySelector('[data-testid="theme-probe"]')?.textContent).toBe('true');
+  });
+
+  it('Given a theme change just as the stored settings arrive, When they hydrate, Then the choice stays applied', async () => {
+    let stored = { themeId: 'default', dark: false };
+    let resolveSettings!: (value: { settings: typeof stored }) => void;
+    mocks.fetchThemeSettings
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveSettings = resolve;
+        }),
+      )
+      .mockImplementation(async () => ({ settings: stored }));
+    mocks.saveThemeSettings.mockImplementation(async (_db, next) => {
+      stored = next;
+      return { ok: true, value: undefined };
+    });
+
+    function PickDark() {
+      const { settings, setThemeSettings } = useTheme();
+      return (
+        <button
+          type="button"
+          data-testid="pick-dark"
+          onClick={() => setThemeSettings({ themeId: 'default', dark: true })}
+        >
+          {settings.dark ? 'dark' : 'light'}
+        </button>
+      );
+    }
+
+    const queryClient = createTestQueryClient();
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <ThemeSettingsBridge />
+            <PickDark />
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+    });
+
+    // The cache announces the row before React commits it, so this pick always lands after the
+    // old settings were read and before the bridge hydrates them (#833).
+    const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+      if (event.query.queryHash !== hashKey(themeQueryKeys.settings())) return;
+      if (event.type !== 'updated' || event.action.type !== 'success') return;
+      unsubscribe();
+      container.querySelector<HTMLButtonElement>('[data-testid="pick-dark"]')?.click();
+    });
+    await act(async () => {
+      resolveSettings({ settings: stored });
+    });
+
+    await vi.waitFor(() => {
+      expect(mocks.flushLocalDb).toHaveBeenCalledTimes(1);
+    });
+    expect(stored).toEqual({ themeId: 'default', dark: true });
+    expect(container.querySelector('[data-testid="pick-dark"]')?.textContent).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(localStorage.getItem('dark')).toBe('true');
   });
 
   it('Given a theme change, When saved, Then it flushes the local snapshot before settling and rapid toggles still commit the last choice', async () => {
