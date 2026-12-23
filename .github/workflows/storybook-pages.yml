@@ -9,13 +9,16 @@ on:
   push:
     branches: [main]
     paths:
+      # App stories reach other packages' source, and globals.css scans all of these for classes.
       - "packages/design-system/**"
+      - "packages/*/src/**"
+      - "packages/*/package.json"
+      - "apps/web/app/**"
+      - "apps/web/lingui*"
+      - "apps/web/package.json"
       - "storybook/**"
       - "scripts/brand/**"
-      - "apps/web/app/features/store/**"
-      - "apps/web/app/features/theme/**"
       - "apps/web/locales/**"
-      - "packages/shared/src/theme-pet.ts"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
@@ -55,7 +58,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Stories render the design-system source through storybook/vite.config.mts, so no
+      # storybook/vite.config.mts resolves every workspace package to its source, so no
       # package build is needed first.
       - name: Build Storybook
         run: pnpm storybook:build
