@@ -122,7 +122,7 @@ if (process.exitCode !== 1) {
 }
 
 if (process.exitCode !== 1) {
-  console.log("\n# PostgREST: sync.pull");
+  console.log("\n# PostgREST: sync.pull and the catalogue RPCs");
   try {
     execFileSync(process.execPath, [join(repoRoot, "scripts", "sync", "postgrest-rpc.mjs")], {
       stdio: "inherit",
