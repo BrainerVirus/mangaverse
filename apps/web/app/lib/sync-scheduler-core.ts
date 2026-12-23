@@ -18,6 +18,13 @@ export interface SyncLockManager {
   ): Promise<T>;
 }
 
+/** The Web Locks manager when the platform has one; `undefined` otherwise. */
+export function webLocks(): SyncLockManager | undefined {
+  const locks = (globalThis.navigator as (Navigator & { locks?: SyncLockManager }) | undefined)
+    ?.locks;
+  return typeof locks?.request === 'function' ? locks : undefined;
+}
+
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 
 export interface SyncSchedulerOptions {

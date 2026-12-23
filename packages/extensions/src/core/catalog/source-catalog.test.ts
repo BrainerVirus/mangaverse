@@ -359,6 +359,20 @@ describe('revision floor', () => {
   });
 });
 
+describe('floors of the two channels', () => {
+  it("refuses a floor signed by the other channel's key instead of ignoring it", async () => {
+    const envelope = await seal(catalog());
+    const { floor } = await accept(envelope);
+    for (const key of [nightly, nightlyBackup]) {
+      expect(await refusal(envelope, { floor: { ...floor, keyId: key.keyId } })).toBe(
+        'floor_invalid',
+      );
+    }
+    // A key this app version no longer ships on either channel is still ignored.
+    expect(await refusal(envelope, { floor: { ...floor, keyId: 'retired' } })).toBe('accepted');
+  });
+});
+
 describe('recovery with the backup key', () => {
   const recovery = (overrides: Json = {}) =>
     seal(catalog({ keyId: backup.keyId, revision: 11, ...overrides }), backup);

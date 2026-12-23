@@ -3,6 +3,7 @@ import {
   beginSyncSignIn,
   completeSyncSignIn,
   deleteSyncData,
+  fetchSourceCatalog as fetchSourceCatalogProcedure,
   isLocalSyncHandle,
   listSyncSessions,
   readSyncGatewayAccess,
@@ -14,6 +15,8 @@ import {
   runSyncPass,
   signOutSyncProcedure,
   type DbSyncRunOutcome,
+  type SourceCatalogAnswer,
+  type SourceCatalogRequest,
   type SyncPendingSignIn,
   type SyncRequestCodeResult,
   type SyncServiceConfig,
@@ -160,6 +163,15 @@ export async function runSyncNow(
   }
   reportSyncPassSettled();
   return outcome;
+}
+
+/** Asks this account's server for the signed source catalogue; the answer is unverified. */
+export function fetchSourceCatalog(
+  db: LocalDataHandle,
+  config: SyncConfig,
+  request: SourceCatalogRequest,
+): Promise<SourceCatalogAnswer> {
+  return fetchSourceCatalogProcedure(db, operationConfig(db, config), request);
 }
 
 /** This account's signed-in sessions, via the restricted server operations. */

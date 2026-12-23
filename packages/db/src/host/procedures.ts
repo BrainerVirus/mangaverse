@@ -724,10 +724,28 @@ export const PROCEDURE_INPUTS: { readonly [K in ProcedureName]: z.ZodType<readon
   renameSyncSession: z.tuple([syncServiceConfig, text, count.optional()]),
   deleteSyncData: z.tuple([syncServiceConfig, count.optional()]),
   readSyncGatewayAccess: z.tuple([syncServiceConfig, count.optional()]),
+  fetchSourceCatalog: z.tuple([
+    syncServiceConfig,
+    z.object({
+      channel: z.enum(['stable', 'nightly']),
+      knownRevision: z.number().int().min(1).optional(),
+      refreshToken: flag.optional(),
+    }),
+    count.optional(),
+  ]),
   signOutSync: z.tuple([z.strictObject({ previewId: z.uuid() }).optional()]),
   removeLocalSyncData: z.tuple([]),
   restoreSyncAfterGenerationStop: z.tuple([syncServiceConfig, count.optional()]),
 };
+
+/**
+ * Procedures that mostly wait for the network. A host starts one after the calls sent
+ * before it, but does not make later calls wait for it, so a slow connection never holds
+ * up local reads. Such a procedure must be safe to interleave with any other.
+ */
+export const BACKGROUND_PROCEDURES: ReadonlySet<string> = new Set<ProcedureName>([
+  'fetchSourceCatalog',
+]);
 
 type Procedure = (db: AppDrizzleDb, ...args: readonly unknown[]) => Promise<unknown>;
 

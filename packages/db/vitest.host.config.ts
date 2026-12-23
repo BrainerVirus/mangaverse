@@ -96,6 +96,7 @@ export default defineConfig({
       // Likewise: it calls the operation itself on the local handle. The routed procedure
       // over a MessageChannel is covered by host-operations.integration.test.ts.
       'src/sync/gateway-access.test.ts',
+      'src/sync/catalog.test.ts',
       // Drives the sync lifecycle against a local sql.js handle and a direct fetch/transport
       // seam. The procedure-level host flows over MessageChannel live in
       // host-operations.integration.test.ts (session heartbeat cadence/revocation/outage,
