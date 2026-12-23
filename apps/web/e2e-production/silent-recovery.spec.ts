@@ -8,6 +8,7 @@ import {
   openPhone,
   restingTops,
   shoot,
+  slowFrames,
 } from './quiet-phone.js';
 
 /**
@@ -39,6 +40,22 @@ for (const engine of ['chromium', 'webkit'] as const) {
         expect(gateway.imageTimes.length).toBeGreaterThan(0);
         expect(gateway.directImages).toEqual([]);
         await shoot(page, `${engine}-cold-load`);
+      } finally {
+        await close();
+      }
+    });
+
+    test('Given a phone too busy to run more than a frame every 1.2s, Then nothing moves either', async ({
+      browser,
+      baseURL,
+    }) => {
+      const { page, close } = await openPhone(engine, browser, baseURL);
+      try {
+        await slowFrames(page, 1_200);
+        await page.goto('/discover');
+        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        const before = await restingTops(page);
+        await expectSettled(page, before);
       } finally {
         await close();
       }
