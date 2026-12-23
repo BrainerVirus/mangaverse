@@ -65,6 +65,23 @@ new Promise(function (resolve) {
   }
 }).catch(function () {});
 
+// The tab icon in the saved theme's colours, from `app/features/theme/tab-icon.ts`. Browsers use
+// the last icon link, and Safari reads it once, when the page finishes loading.
+new Promise(function (resolve) {
+  resolve(paintTabIcon());
+
+  function paintTabIcon() {
+    var icon = localStorage.getItem("mangaverse.theme.tab-icon");
+    if (typeof icon !== "string" || !icon.startsWith("data:image/svg+xml,")) return;
+    var link = document.createElement("link");
+    link.id = "app-tab-icon";
+    link.rel = "icon";
+    link.type = "image/svg+xml";
+    link.href = icon;
+    document.head.appendChild(link);
+  }
+}).catch(function () {});
+
 new Promise(function (resolve) {
   resolve(preloadDisplayFont());
 

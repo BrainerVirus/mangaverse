@@ -12,7 +12,8 @@ import { isNavActive, sidebarNavGroups } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
 import { navItemLabel } from './release-badge.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
-import { ThemeMenu, ThemeSwatch, WordmarkSeal, useThemeSummary } from './ThemeMenu.js';
+import { BrandLogo } from '../BrandLogo.js';
+import { ThemeMenu, ThemeSwatch, useThemeSummary } from './ThemeMenu.js';
 import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
 
@@ -71,7 +72,7 @@ function LocalizedTabletRail() {
       >
         <div className="flex shrink-0 flex-col items-center gap-1 px-2 pt-3.5">
           <div className="grid size-9 place-items-center pb-1">
-            <WordmarkSeal />
+            <BrandLogo />
           </div>
         </div>
         <nav

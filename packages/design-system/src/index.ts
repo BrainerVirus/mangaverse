@@ -232,6 +232,9 @@ export type { NavListProps, NavRowProps } from './components/nav-list.js';
 export { Fact, FactList } from './components/fact-list.js';
 export type { FactListProps, FactProps } from './components/fact-list.js';
 
+export { BrandMark } from './components/brand-mark.js';
+export type { BrandMarkProps } from './components/brand-mark.js';
+
 export { Kbd } from './components/ui/kbd.js';
 export {
   Menu,

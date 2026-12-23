@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>How MangaVerse works</title>
+    <meta
+      name="description"
+      content="An illustrated tour of MangaVerse: your library, your place and your theme."
+    />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="tour.css" />
+    <script type="module" src="tour.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="hero">
+        <div>
+          <h1>Your manga shelf, on your own device</h1>
+          <p>
+            MangaVerse reads manga, comics and webtoons from the sources you add, and keeps your
+            library and your place with you.
+          </p>
+        </div>
+        <div id="hero-mark"></div>
+      </header>
+      <nav aria-label="Stops">
+        <a href="#library"><b>1</b>Your library</a>
+        <a href="#place"><b>2</b>Your place</a>
+        <a href="#theme"><b>3</b>Your theme</a>
+      </nav>
+      <section id="library" aria-labelledby="library-title">
+        <div>
+          <h2 id="library-title">Your library stays when the internet goes</h2>
+          <p>Titles, progress and settings are stored on your device.</p>
+          <p class="quiet">
+            Chapters you have already saved still open. New ones wait until you are back online.
+          </p>
+        </div>
+        <div class="stage">
+          <div id="library-art"></div>
+          <div class="controls">
+            <button type="button" id="network" class="on">Go offline</button>
+            <span id="library-status" role="status"></span>
+          </div>
+        </div>
+      </section>
+      <section id="place" aria-labelledby="place-title">
+        <div>
+          <h2 id="place-title">Close it and come back to the same page</h2>
+          <p>MangaVerse notes where you are as you read.</p>
+          <p class="quiet">Turn some pages, close the reader, then open it again.</p>
+        </div>
+        <div class="stage">
+          <div id="place-art"></div>
+          <div class="controls">
+            <button type="button" id="turn" class="on">Turn page</button>
+            <button type="button" id="toggle">Close</button>
+            <span id="place-status" role="status"></span>
+          </div>
+        </div>
+      </section>
+      <section id="theme" aria-labelledby="theme-title">
+        <div>
+          <h2 id="theme-title">Seven themes, one reader</h2>
+          <p>Each theme has its own colours, typeface and pet.</p>
+          <p class="quiet">The logo follows along.</p>
+        </div>
+        <div class="stage">
+          <div id="theme-art"></div>
+          <div class="controls" id="themes"></div>
+        </div>
+      </section>
+      <footer>
+        <a href="https://github.com/BrainerVirus/mangaverse">MangaVerse on GitHub</a>
+      </footer>
+    </main>
+  </body>
+</html>

@@ -1,8 +1,29 @@
 # MangaVerse
 
-[![CI](https://github.com/BrainerVirus/mangaverse/actions/workflows/ci.yml/badge.svg)](https://github.com/BrainerVirus/mangaverse/actions/workflows/ci.yml)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/banner-dark.svg">
+  <img src="docs/brand/banner-light.svg" alt="MangaVerse: manga, comics and webtoons, kept on your own device." width="100%">
+</picture>
 
-A local-first manga, comic and webtoon reader. The Electron desktop app is being built first as the complete product; an invite-only website follows. Your library, reading progress and settings live on your device, with optional invite-only sync of metadata between devices. MangaDex is the first built-in source; a provider SDK and extension packages make more possible.
+[![CI](https://github.com/BrainerVirus/mangaverse/actions/workflows/ci.yml/badge.svg)](https://github.com/BrainerVirus/mangaverse/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/BrainerVirus/mangaverse)](https://github.com/BrainerVirus/mangaverse/releases)
+
+**A calm reader for manga, comics and webtoons.** Your library, reading progress and settings live on your device. There is a desktop app, and a web version by invitation.
+
+**See it first:** [how MangaVerse works](https://brainervirus.github.io/mangaverse/how-it-works/), an illustrated tour you can play with.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/how-it-works-dark.svg">
+  <img src="docs/brand/how-it-works-light.svg" alt="A source sends pages to MangaVerse, which keeps them in your library on your device." width="100%">
+</picture>
+
+## Get started
+
+Download the [desktop app](https://github.com/BrainerVirus/mangaverse/releases), pick a theme, add a source and start reading.
+
+MangaDex is the first built-in source; a provider SDK and extension packages make more possible. Sync between devices is optional, by invitation, and covers metadata only.
 
 ## Status
 
@@ -24,7 +45,7 @@ The hosted web build is live at [mangaverse-web.vercel.app](https://mangaverse-w
 - **Providers**: `@app/extensions-sdk` contract + `@app/extensions/mangadex`; community extensions stay separate from the app shell
 - **Tooling**: TypeScript, pnpm workspaces, Turborepo, Vitest, Playwright (production E2E), oxlint
 
-## Getting started
+## Development
 
 ```sh
 pnpm install
@@ -42,6 +63,7 @@ Canonical commands:
 | `pnpm test`                                                             | Vitest suites                                    |
 | `pnpm build` (`--filter @app/web build`, `--filter @app/desktop build`) | production builds                                |
 | `pnpm test:e2e:production`                                              | Playwright against the built web app (port 5185) |
+| `pnpm brand:build`                                                      | redraw the logo files (macOS)                    |
 | `pnpm clean`                                                            | remove build outputs                             |
 
 ## Repository layout
