@@ -45,6 +45,7 @@ import {
 } from './providers-ops.js';
 import { confirmRecipeInstall, prepareRecipeInstall } from './recipe-install.js';
 import { recipeToManifest } from './recipe-manifest.js';
+import { loadSourceStatuses, recordSourceSuccess } from './source-status.js';
 import {
   emptyCatalogTrustState,
   type CatalogTrustRoot,
@@ -795,7 +796,9 @@ describe('explicit cutover flows on a real database', () => {
 
     // Uninstalling a non-bundled provider records no intent and leaves MangaDex's.
     await upsertInstalledExtension(db, await row(recipe()));
+    await recordSourceSuccess(db, 'edge-recipe');
     expect((await uninstallInstalledProvider('edge-recipe', { db })).ok).toBe(true);
+    expect(await loadSourceStatuses(db)).toEqual({});
     const afterRecipeUninstall = await loadUninstallIntentProviderIds(db);
     expect(afterRecipeUninstall.ok && [...afterRecipeUninstall.value]).toEqual(['mangadex']);
     const stored = await getAppSetting(db, INSTALL_LIFECYCLE_SETTING_KEY);

@@ -12,11 +12,12 @@ import {
   type ExtensionInstallMetadata,
   type ProviderManifest,
 } from '@app/shared';
+import { trackAnswerDate } from './answer-date.js';
 import { coreErrorMessage } from './core-error-copy.js';
 import { currentProviderRefusal, getProviderBinding } from './provider-registry.js';
 import { loadProviderCallSelection } from './provider-selection.js';
 import { reportBackgroundProviderFailure } from './provider-failure-report.js';
-import { markProviderReachable } from './provider-reachability.js';
+import { noteProviderFailure, noteProviderSuccess } from './provider-source-status.js';
 
 /** The provider's declared chapter-call budget, then its network budget, then a calm default. */
 function chapterRequestsPerMinute(manifest: ProviderManifest): number {
@@ -101,6 +102,7 @@ export function createLibraryUpdateProviderResolver(
       requestIntervalMs: Math.ceil(60_000 / rpm),
       listChapters: async (providerMangaId, { signal }) => {
         try {
+          const answer = trackAnswerDate();
           const chapters = await getChapters(
             {
               manifest: entry.manifest,
@@ -109,10 +111,11 @@ export function createLibraryUpdateProviderResolver(
               contentSelection: selection.contentSelection,
               contentSelectionResolution: selection.resolution,
               signal,
+              onAnswerAge: answer.onAnswerAge,
             },
             toProviderMangaId(providerMangaId),
           );
-          markProviderReachable(String(providerId));
+          noteProviderSuccess(db, String(providerId), answer);
           return chapters.map((chapter) => ({
             id: chapter.id,
             // Without it a new chapter is stored as unknown and hidden by a language choice.
@@ -125,12 +128,14 @@ export function createLibraryUpdateProviderResolver(
             ...(chapter.publishedAt === undefined ? {} : { publishedAt: chapter.publishedAt }),
           }));
         } catch (error) {
-          await recordProviderFailure(db, {
+          const failure = {
             providerId: String(providerId),
             operation: 'chapters',
             error,
             ...(signal !== undefined ? { signal } : {}),
-          });
+          } as const;
+          noteProviderFailure(db, failure);
+          await recordProviderFailure(db, failure);
           // A library refresh is background work: often no provider surface is open,
           // so one throttled toast per provider is the only way to say it failed.
           reportBackgroundProviderFailure({

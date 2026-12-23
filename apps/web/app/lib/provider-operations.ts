@@ -30,10 +30,12 @@ import {
 } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { actionFailureMessage } from './app-feedback.js';
+import { trackAnswerDate } from './answer-date.js';
 import { syncProviderNetworkAllowlist } from './provider-allowlist-sync.js';
 import { createUserInitiatedFetch } from './provider-fetch.js';
 import { currentProviderRefusal, getProviderBinding } from './provider-registry.js';
 import { loadProviderCallSelection } from './provider-selection.js';
+import { noteProviderFailure, noteProviderSuccess } from './provider-source-status.js';
 import { flushLocalDb } from './local-db.js';
 import { searchQueryKeys } from '@/features/search';
 import { useOnlineStatus } from './use-online-status.js';
@@ -120,6 +122,7 @@ async function probeHealth(
             settings,
           });
           if (selection.resolution.noMatch) return;
+          const answer = trackAnswerDate();
           await search(
             {
               manifest,
@@ -128,9 +131,14 @@ async function probeHealth(
               contentSelection: selection.contentSelection,
               contentSelectionResolution: selection.resolution,
               signal,
+              onAnswerAge: answer.onAnswerAge,
             },
             { query: manifest.name, limit: 1 },
-          );
+          ).catch((error: unknown) => {
+            noteProviderFailure(db, { providerId, operation: 'health', error, signal });
+            throw error;
+          });
+          noteProviderSuccess(db, providerId, answer);
         }
       : undefined;
 

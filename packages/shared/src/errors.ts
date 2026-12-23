@@ -269,6 +269,11 @@ export function rateLimitFailureOf(error: unknown): RateLimitInfo | undefined {
   return classifyAppError(error).rateLimit;
 }
 
+/** An untyped `fetch` rejection: no response arrived, and the browser says nothing more. */
+export function isFetchFailure(error: unknown): boolean {
+  return NETWORK_FAILURE.test(readSignals(error).text);
+}
+
 function kindOf(signals: FailureSignals, online: boolean | undefined): AppErrorKind {
   const { names, codes, text, status } = signals;
   // First: its text names the database, and a retry here can duplicate a committed write.

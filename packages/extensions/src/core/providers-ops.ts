@@ -17,6 +17,7 @@ import type { ExtensionCoreDependencies } from './confirm-install.js';
 import { forgetInstallLifecycle, isBundledCodeInstall } from './install-lifecycle.js';
 import { validateManifestInstallPolicy } from './install-policy.js';
 import { checkInstalledRecipe } from './recipe-install.js';
+import { forgetSourceStatus } from './source-status.js';
 
 export async function listInstalledProviders(
   db: AppDrizzleDb,
@@ -148,6 +149,8 @@ export async function uninstallInstalledProvider(
   await forgetInstallLifecycle(deps.db, id, {
     bundled: isBundledCodeInstall(cur.value),
   });
+  // The row is already gone; a leftover status must not turn that into a failure.
+  await forgetSourceStatus(deps.db, id).catch(() => undefined);
   await recordExtensionLog(deps.db, {
     providerId: id,
     level: 'info',
