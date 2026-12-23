@@ -7,6 +7,7 @@ import {
 import { withThemeSwitchGuard } from '@app/design-system/motion';
 
 import { setTitleBarColors } from '../../lib/window-chrome-store.js';
+import { resolveBrandColors } from './brand-colors.js';
 import { toHexColor } from './color.js';
 import { buildThemeCssVariablesForDefinition } from './derive.js';
 import { getBuiltInThemeDefinition } from './built-in-themes.js';
@@ -17,6 +18,7 @@ import {
 } from './material.js';
 import { writeThemePaintSnapshot } from './paint-snapshot.js';
 import { resolveThemeAppearance, resolveThemePet } from './resolve-theme.js';
+import { applyTabIcon } from './tab-icon.js';
 import { applyThemeColorMeta } from './theme-color.js';
 import { resolveThemeCoverGlow, resolveThemeDisplayFont } from './presets.js';
 import { THEME_CSS_VARIABLES, type ThemeCssVariables } from './tokens.js';
@@ -97,6 +99,12 @@ function paintThemeOnRoot(
     displayFont.eyebrow === 'mono' ? 'var(--font-family-mono)' : 'var(--font-family-sans)',
   );
 
+  const brand = resolveBrandColors(settings.themeId, appearance);
+  root.style.setProperty('--brand-tile', brand.tile);
+  root.style.setProperty('--brand-ink', brand.ink);
+  root.style.setProperty('--brand-paper', brand.paper);
+  root.style.setProperty('--brand-radius', `${brand.radius}px`);
+
   void writeThemePaintSnapshot({
     appearance,
     background: cssVariables['--background'],
@@ -106,6 +114,7 @@ function paintThemeOnRoot(
 
   if (typeof document !== 'undefined' && root === document.documentElement) {
     applyThemeColorMeta(document, cssVariables['--background']);
+    applyTabIcon(document, settings.themeId);
   }
 
   // The desktop's overlay controls sit on the title bar, which paints the sidebar's chrome colours.
@@ -113,6 +122,8 @@ function paintThemeOnRoot(
   const symbolColor = toHexColor(cssVariables['--sidebar-foreground']);
   if (color !== undefined && symbolColor !== undefined) setTitleBarColors(color, symbolColor);
 }
+
+const BRAND_VARIABLES = ['--brand-tile', '--brand-ink', '--brand-paper', '--brand-radius'] as const;
 
 const DISPLAY_VARIABLES = [
   '--font-display',
@@ -125,7 +136,12 @@ const DISPLAY_VARIABLES = [
 ] as const;
 
 export function clearAppliedTheme(root: HTMLElement): void {
-  for (const key of [...THEME_CSS_VARIABLES, ...THEME_MATERIAL_VARIABLES, ...DISPLAY_VARIABLES]) {
+  for (const key of [
+    ...THEME_CSS_VARIABLES,
+    ...THEME_MATERIAL_VARIABLES,
+    ...DISPLAY_VARIABLES,
+    ...BRAND_VARIABLES,
+  ]) {
     root.style.removeProperty(key);
   }
   delete root.dataset.wash;

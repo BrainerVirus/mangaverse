@@ -12,7 +12,8 @@ import { isNavActive, sidebarNavGroups, type NavItem } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
 import { navItemLabel } from './release-badge.js';
 import { SidebarConnectivity } from '../connectivity/ConnectivityChip.js';
-import { ThemeMenu, ThemeSwatch, WordmarkSeal, useThemeSummary } from './ThemeMenu.js';
+import { BrandLogo } from '../BrandLogo.js';
+import { ThemeMenu, ThemeSwatch, useThemeSummary } from './ThemeMenu.js';
 
 function ShortcutKeys({ shortcut }: { readonly shortcut: readonly string[] }) {
   return (
@@ -171,7 +172,7 @@ function LocalizedDesktopSidebar() {
             expanded ? 'h-13 justify-start gap-2.5 px-2 pb-1' : 'justify-center pb-2',
           )}
         >
-          <WordmarkSeal />
+          <BrandLogo size="lg" />
           {expanded ? (
             <span data-wordmark="" className="text-lg font-semibold text-foreground">
               MangaVerse

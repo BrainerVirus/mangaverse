@@ -19,13 +19,16 @@
         "scripts/sync/*.mjs",
         "scripts/perf/*.mjs",
         "scripts/email/build-otp-template.mjs",
-        "scripts/email/OtpEmail.tsx"
+        "scripts/email/OtpEmail.tsx",
+        // Bundled by path from scripts/brand/build-tour.mjs through esbuild.
+        "scripts/brand/tour.{js,css}"
       ],
       // The shadcn CLI is driven by opencode.json (the MCP server command) and the
       // documented `pnpm dlx shadcn@latest ...` invocations, never imported.
       "ignoreDependencies": ["shadcn"],
       // The Supabase CLI is a documented local prerequisite, not a package dependency.
-      "ignoreBinaries": ["supabase"],
+      // `iconutil` ships with macOS; only `pnpm brand:build` calls it.
+      "ignoreBinaries": ["supabase", "iconutil"],
       // The Storybook workspace lives under storybook/, not the plugin's default .storybook/;
       // its main config names the addons, and the vitest config runs the stories.
       "storybook": {

@@ -347,10 +347,10 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
 - **Navigation — Ink Spine (all classes):** the rail paints the theme canvas texture; the active
   item is a raised paper tab with the theme edge and elevation, a primary icon seal and a 5px
   primary spine on the window edge (on phones the active item uses the primary pill/seal). The
-  expanded desktop sidebar carries the wordmark seal, a `Jump to…` command field (Ctrl/⌘K), small
+  expanded desktop sidebar carries the logo and wordmark (§7.7), a `Jump to…` command field (Ctrl/⌘K), small
   caps section labels with a hairline rule, a theme row with name-over-mode taking the 7-theme
   menu plus appearance control, a Collapse control with the Ctrl/⌘\\ hint, and the local-library
-  line. Collapsed and tablet rails keep the seal and icon treatment with tooltips; the phone More
+  line. Collapsed and tablet rails keep the logo, seal and icon treatment with tooltips; the phone More
   sheet repeats the theme row, which turns the sheet to its Theme page (§7.4). Library counts show
   only the existing local unseen count above 0;
   source-attention dots appear only from a cheap existing local signal. Today none exists in the
@@ -604,7 +604,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   positions, reduced motion instant; popup state stays local (opening never re-renders the parent).
 - **Onboarding (Option B, Step-local masthead):** there is no sticky header bar, texture band or
   duplicate step text. Each step opens in the scroll content with an in-flow ruled masthead
-  (`WordmarkSeal` + wordmark; compact 24px seal) and a single step label once in the body
+  (`BrandLogo` + wordmark; compact 24px logo) and a single step label once in the body
   ("Step 2 of 6 · Appearance") above the h1. Setup is required (no Skip button or skip action).
   A sticky full-bleed footer (`data-onboarding-footer`, safe-area bottom, `data-no-bottom-fade`)
   carries the six-segment progress rule across its top edge (completed 55% primary, current
@@ -622,7 +622,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   removal button keeps the localized name).
 - **Landing & sign-in (Option A, Hero + Action Card):** top-aligned and never vertically centred,
   so the hero stays put through email/code/error/resize/keyboard changes. The theme's hero texture
-  is a decorative top band (max 300px, faded before text), the wordmark seal and `type-display-xl`
+  is a decorative top band (max 300px, faded before text), the logo and `type-display-xl`
   promise lead, the decorative cover strip is five illustrated inline-SVG covers (blade, moon, burst,
   wave and sun, each with its title; fixed `--art-*` palette, the blade stripe and burst taking the
   theme primary, the theme's `texture-cover` halftone over all five, `aria-hidden`), and the three
@@ -821,6 +821,26 @@ looping animation or ScrollTrigger to the reading surface.
   close row and a Close reader text button, with no extra Previous chapter button; the caught-up
   state keeps its stamp-style seal and "You're caught up" with no primary. Errors keep Retry, Skip
   or Back as appropriate and chapter completion offers an explicit final state, not a dead end.
+
+### 7.7. Logo
+
+The logo is **Peek** (#787): a theme pet peeking over an open book whose top edge draws an M. Its
+geometry lives only in `packages/design-system/src/components/brand-art.ts`; never redraw or copy it. The
+eyes and the book never move. Only the head and the colours change.
+
+- **Brand version:** Sumi on Hanko Pop's stamp red. The favicon, installed and desktop icons,
+  README and docs always use it. `pnpm brand:build` regenerates them, and
+  `scripts/brand/brand.test.mjs` fails when an SVG is stale.
+- **In the app:** `BrandLogo` (24, 32 or 36px) wears the active theme's pet (or the pinned one) and
+  paints `--brand-tile`, `--brand-ink`, `--brand-paper` and `--brand-radius`, which the theme layer
+  sets per theme. Classic and custom themes wear the brand version. The logo is decorative; the
+  name beside it keeps the theme's display face.
+- **Browser tab:** the icon keeps Sumi and takes the applied theme's light colours, one per theme.
+  It changes only when a theme is applied, with no timer or animation. `theme-boot.js` restores it
+  while the page loads. Safari may show a change only after a reload.
+- **Small sizes:** up to 32px the pupils and page lines are dropped, and the mark fills more of the
+  tile. Icons that a platform crops (maskable, Apple touch) are opaque, square and inside the 80%
+  safe circle.
 
 ## 8. Source registry and proof
 

@@ -5,6 +5,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Cloud, CloudOff, Lock } from 'lucide-react';
 import { landingRise, useReducedMotion } from '@app/design-system/motion';
 import { AmbientBackdrop, Badge, Card, buttonSizes, buttonVariants, cn } from '@app/design-system';
+import { BrandLogo } from '../../components/BrandLogo.js';
 import { readSyncConfig } from '../sync/config.js';
 import { accountGateRequired } from '../../lib/account-gate.js';
 import {
@@ -22,43 +23,6 @@ const SignInGate = lazy(() =>
     default: module.SignInGate,
   })),
 );
-
-/** The brand seal, drawn from theme tokens (same seal as the shell wordmark). */
-function LandingSeal() {
-  return (
-    <svg className="size-7 shrink-0" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-      <rect
-        x="2"
-        y="2"
-        width="28"
-        height="28"
-        rx="7"
-        fill="var(--primary)"
-        stroke="var(--edge)"
-        strokeWidth="2"
-      />
-      <rect
-        x="5.5"
-        y="5.5"
-        width="21"
-        height="21"
-        rx="4.5"
-        fill="none"
-        stroke="var(--primary-foreground)"
-        strokeWidth="1.4"
-        opacity=".75"
-      />
-      <path
-        d="M10 22V11l6 7 6-7v11"
-        fill="none"
-        stroke="var(--primary-foreground)"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function Highlights() {
   const { t } = useLingui();
@@ -182,7 +146,7 @@ function LocalizedLandingPage() {
       <div ref={stackRef} className="relative flex flex-1 flex-col">
         <header className="relative flex items-center px-4 py-4 tablet:px-8 tablet:py-5">
           <span className="inline-flex items-center gap-2.5">
-            <LandingSeal />
+            <BrandLogo />
             <span data-wordmark className="text-lg leading-none text-foreground">
               MangaVerse
             </span>
