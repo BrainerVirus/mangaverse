@@ -50,7 +50,7 @@ for (const width of [390, 1440]) {
       await page.goto(`/${origin}`);
       if (origin === 'search')
         await page.getByRole('searchbox', { name: 'Search manga' }).fill('berserk');
-      const card = page.getByRole('button', { name: /Kuro no Shoukanshi/ }).first();
+      const card = page.getByRole('button', { name: /^Kuro no Shoukanshi/ }).first();
       await expect(card).toBeVisible({ timeout: 30_000 });
       const start = await index(page);
       await card.click();

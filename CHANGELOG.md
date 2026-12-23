@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- On phones, Discover opens with full-width covers you can swipe, each with its title, Open and a heart to save it, and the next section showing below (#771).
 - on phones, the title page opens with the cover art behind the header, fading into the page.
 - a title's offline badge now sits on its cover, and a chapter's download badge beside its name, so neither moves the page when it appears.
 - Covers are now posters: the art fills the card with the title inside it, so more titles fit on screen. The heart means "in my library" everywhere and saves in one tap with Undo, Favorite is now a star, and holding a cover opens a large preview with its main actions. List and compact rows have the heart too (#770).

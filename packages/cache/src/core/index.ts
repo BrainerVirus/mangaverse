@@ -8,6 +8,7 @@ export {
   CACHE_RETENTION_DOWNLOAD,
   buildCoverBlobKey,
   buildCoverCacheEntryId,
+  largeCoverCacheId,
   buildPageBlobKey,
   buildPageCacheEntryId,
   formatCacheBytes,

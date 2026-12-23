@@ -23,7 +23,7 @@ import {
 import { evictCacheToLimit, runCacheMaintenance } from './cache-maintenance.js';
 import { configureByteFetchScheduler, resetByteFetchScheduler } from './byte-fetch-scheduler.js';
 import { blobLockName } from './blob-writes.js';
-import { buildCoverBlobKey, buildCoverPageKey } from './constants.js';
+import { buildCoverBlobKey, buildCoverPageKey, largeCoverCacheId } from './constants.js';
 import { installFakeWebLocks } from './testing/fake-web-locks.js';
 
 type HarnessDb = Awaited<ReturnType<typeof createSqlJsHarness>>['db'];
@@ -271,6 +271,30 @@ describe('cover cache store', () => {
     });
     expect(cachedNew?.fromCache).toBe(true);
     expect(cachedNew?.objectUrl).not.toBe(old?.objectUrl);
+  });
+
+  it('Given a card cover and a large one of the same title, When both are stored, Then neither evicts the other', async () => {
+    const { db } = await createSqlJsHarness();
+    const adapter = createMockAdapter();
+    const base = { db, adapter, providerId: 'mangadex' };
+    const card = {
+      ...base,
+      mangaId: 'dev-md-1',
+      remoteUrl: 'https://uploads.mangadex.org/covers/1/a.jpg.256.jpg',
+    };
+    const large = {
+      ...base,
+      mangaId: largeCoverCacheId('dev-md-1'),
+      remoteUrl: 'https://uploads.mangadex.org/covers/1/a.jpg.512.jpg',
+    };
+    await resolveCoverObjectUrl(card);
+    await resolveCoverObjectUrl(large);
+    expect((await getCachedCoverObjectUrl(card))?.fromCache).toBe(true);
+    expect((await getCachedCoverObjectUrl(large))?.fromCache).toBe(true);
+    // Ordinary cover rows: the size limit still reclaims both.
+    await evictCacheToLimit(db, adapter, { limitBytes: 0 });
+    expect(await getCachedCoverObjectUrl(card)).toBeUndefined();
+    expect(await getCachedCoverObjectUrl(large)).toBeUndefined();
   });
 
   it('Given an in-flight fetch for the old URL, When a new URL resolves for the same cover, Then they never share an object URL', async () => {

@@ -2704,6 +2704,7 @@ msgstr "Descubra precisa de conexão"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.open"
 msgstr "Abrir"
 
@@ -2801,6 +2802,12 @@ msgstr "Não foi possível ler as configurações"
 msgid "discover.settingsFailedMessage"
 msgstr "O Discover mostra apenas conteúdo seguro. Tente novamente carregar suas preferências de conteúdo."
 
+#. Position dot under the Discover poster: shows that title.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPosterHero.tsx
+msgid "discover.showPoster"
+msgstr "Mostrar título {number} de {total}"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
@@ -2817,8 +2824,10 @@ msgid "discover.signIn.title"
 msgstr "Faça login para procurar provedores"
 
 #. Spotlight label followed by the section it draws from.
+#. Spotlight label followed by the section it draws from.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.spotlight"
 msgstr "Destaque · {sectionTitle}"
 
@@ -8324,8 +8333,10 @@ msgid "mangaCard.favoriteRemoved"
 msgstr "Removido dos favoritos"
 
 #. Toggle button on a cover: pressed means the title is in the library.
+#. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
 #: app/components/manga/LibraryHeart.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "mangaCard.libraryHeart"
 msgstr "Salvar na biblioteca: {title}"
 

@@ -173,6 +173,7 @@
       "files": [
         "e2e-production/cards-spacing.spec.ts",
         "e2e-production/command-palette.spec.ts",
+        "e2e-production/discover-poster-hero.spec.ts",
         "e2e-production/discover-round3.spec.ts",
         "e2e-production/extensions-composition.spec.ts",
         "e2e-production/settings-spacing.spec.ts",

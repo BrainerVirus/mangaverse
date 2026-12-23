@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
- * Whether the viewport is at least `query` wide (a `(min-width: …)` media query). The server and
+ * Whether the viewport matches `query`, a width media query (usually `(min-width: …)`). The server and
  * hydration pass answer false; a viewport answer arrives with the first client read.
  */
 export function useMinWidth(query: string): boolean {

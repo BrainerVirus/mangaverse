@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toChapters, toDetails, toPages, toSearchItem } from './mapping.js';
+import { mangadexLargeCoverUrl, toChapters, toDetails, toPages, toSearchItem } from './mapping.js';
 import type { MdChapterEntity, MdMangaEntity } from './schemas.js';
 
 function manga(
@@ -185,5 +185,22 @@ describe('MangaDex mapping branch behavior', () => {
         locatorExpiresAt: expect.any(String) as unknown as string,
       },
     ]);
+  });
+});
+
+describe('mangadexLargeCoverUrl', () => {
+  it('Given a card cover, Then it names the 512px rendition of the same file', () => {
+    expect(
+      mangadexLargeCoverUrl('https://uploads.mangadex.org/covers/manga-1/cover.png.256.jpg'),
+    ).toBe('https://uploads.mangadex.org/covers/manga-1/cover.png.512.jpg');
+  });
+
+  it('Given any other URL, Then there is no larger one', () => {
+    for (const url of [
+      'https://uploads.mangadex.org/covers/manga-1/cover.png',
+      'https://example.test/covers/manga-1/cover.png.256.jpg',
+    ]) {
+      expect(mangadexLargeCoverUrl(url)).toBeUndefined();
+    }
   });
 });

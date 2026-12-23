@@ -23,6 +23,7 @@ import {
   SectionHeader,
   SectionHeaderSkeleton,
   Skeleton,
+  cn,
   Tabs,
   TabsContent,
   TabsTrigger,
@@ -56,6 +57,12 @@ import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
+import {
+  DiscoverPosterHero,
+  DiscoverPosterHeroSkeleton,
+  POSTER_HERO_QUERY,
+} from './DiscoverPosterHero.js';
+import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
 import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
 import { LibraryEntriesProvider } from '@/features/card-actions/library-entries-context.js';
 
@@ -160,6 +167,8 @@ export interface DiscoverPageProps {
   onOpenChapter?: (chapterId: ChapterId) => void;
   /** Card overflow actions (add to library, open source); omitted leaves them inert. */
   onResultAction?: (manga: MangaIdentity, action: string) => void;
+  /** A sharper cover for the phone's poster, when the title's source offers one. */
+  largeCoverUrl?: (manga: MangaIdentity) => string | undefined;
   /** Library membership for result-card badges. */
   libraryMangaIds?: ReadonlySet<MangaId>;
   /** Library entries for in-library result-card quick actions. */
@@ -953,18 +962,21 @@ function LoadMoreFailure({
 }
 
 /**
- * The provider tab strip, the Spotlight card and rail-shaped sections: each skeleton holds the
- * geometry it will be replaced by (proposal §3.5, M2 settle), so the loaded page does not jump.
- * Three section skeletons stand in for the provider's sections; the rest is below the fold.
+ * The Spotlight's loading frame: same card, cover and text rhythm it will replace, or on a phone
+ * the poster's. Both are in the DOM and CSS picks one, so the first paint needs no screen read.
  */
-/** The Spotlight's loading frame: same card, cover and text rhythm it will replace. */
-function DiscoverSpotlightSkeleton() {
+function DiscoverSpotlightSkeleton({ poster = true }: { readonly poster?: boolean }) {
   return (
-    <Card
-      aria-hidden="true"
-      data-testid="discover-spotlight-skeleton"
-      className="relative overflow-hidden"
-    >
+    <div aria-hidden="true" data-testid="discover-spotlight-skeleton">
+      {poster ? <DiscoverPosterHeroSkeleton /> : null}
+      <DiscoverSpotlightCardSkeleton hiddenOnPhones={poster} />
+    </div>
+  );
+}
+
+function DiscoverSpotlightCardSkeleton({ hiddenOnPhones }: { readonly hiddenOnPhones: boolean }) {
+  return (
+    <Card className={cn('relative overflow-hidden', hiddenOnPhones && 'max-tablet:hidden')}>
       <div className="texture-hero absolute inset-x-0 top-0 h-7" />
       <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
         <Skeleton className="mt-3 aspect-2/3 w-30 shrink-0" />
@@ -980,16 +992,30 @@ function DiscoverSpotlightSkeleton() {
   );
 }
 
+/**
+ * The provider tab strip, the Spotlight card and rail-shaped sections: each skeleton holds the
+ * geometry it will be replaced by (proposal §3.5, M2 settle), so the loaded page does not jump.
+ * Three section skeletons stand in for the provider's sections; the rest is below the fold.
+ */
 function DiscoverLoading({
   providerName,
   offline = false,
+  poster,
+  notices,
 }: {
   readonly providerName?: string | undefined;
   readonly offline?: boolean;
+  /** A phone's page opens with the poster; a "See all" page does not. */
+  readonly poster: boolean;
+  readonly notices: ReactNode;
 }) {
   const { t } = useLingui();
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" data-discover-loading>
+    <div
+      className={cn('flex flex-col gap-4', poster && 'max-tablet:gap-2')}
+      aria-busy="true"
+      data-discover-loading
+    >
       {/* One polite status per page; every placeholder below is aria-hidden. While offline the
           in-context connectivity note is the one live region, so the loading status stays quiet. */}
       {offline ? null : (
@@ -1004,10 +1030,11 @@ function DiscoverLoading({
         </output>
       )}
       <Skeleton className="h-11 w-48 max-w-full" />
-      <div className="flex flex-col gap-6" aria-hidden="true">
-        <DiscoverSpotlightSkeleton />
+      <div className="flex flex-col gap-6">
+        <DiscoverSpotlightSkeleton poster={poster} />
+        {notices}
         {Array.from({ length: 5 }, (_, sectionIndex) => (
-          <div key={sectionIndex} className="flex flex-col gap-3">
+          <div key={sectionIndex} className="flex flex-col gap-3" aria-hidden="true">
             <SectionHeaderSkeleton action />
             <DiscoverRailSkeleton />
           </div>
@@ -1085,6 +1112,7 @@ function LocalizedDiscoverPage({
   onOpenManga,
   onOpenChapter,
   onResultAction,
+  largeCoverUrl,
   libraryMangaIds,
   libraryEntries,
   onSeeAllSection,
@@ -1126,6 +1154,30 @@ function LocalizedDiscoverPage({
 
   const sourceLabels = providerLabelMap(providers);
 
+  // On a phone the poster is the top of the page, behind the title and the tabs (DESIGN.md
+  // §7.4.1), so the page's notes go under it instead of pushing it down.
+  const phone = useMinWidth(POSTER_HERO_QUERY);
+  const loadingPoster = expandedSection === null;
+  const posterLeads =
+    !sessionGated &&
+    failure === undefined &&
+    (sessionPending || isLoading
+      ? loadingPoster
+      : activeProvider !== undefined && hasSpotlight(activeProvider, isExpandedView, offline));
+  const notices = sessionPending ? null : (
+    <>
+      {offline && failure === undefined && !isExpandedView ? (
+        <DiscoverOfflineNote onOpenLibrary={onOpenLibrary} />
+      ) : null}
+      <DiscoverSettingsSurface
+        settingsFailure={settingsFailure}
+        onRetrySettings={onRetrySettings}
+      />
+      {dnsSuggestion}
+    </>
+  );
+  const noticesUnderPoster = phone && posterLeads;
+
   return (
     <LibraryEntriesProvider entries={libraryEntries}>
       <PageContainer>
@@ -1135,6 +1187,7 @@ function LocalizedDiscoverPage({
             className="flex min-w-0 flex-1 flex-col gap-4"
           >
             <PageHeader
+              overArt={posterLeads}
               title={t({ id: 'discover.title', message: 'Discover' })}
               description={t({
                 id: 'discover.description',
@@ -1154,7 +1207,12 @@ function LocalizedDiscoverPage({
             {sessionGated ? (
               <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
             ) : sessionPending ? (
-              <DiscoverLoading providerName={activeProvider?.providerName} offline={offline} />
+              <DiscoverLoading
+                providerName={activeProvider?.providerName}
+                offline={offline}
+                poster={loadingPoster}
+                notices={null}
+              />
             ) : (
               <>
                 <DiscoverLoadingSurface
@@ -1163,6 +1221,8 @@ function LocalizedDiscoverPage({
                   failure={failure}
                   providerName={activeProvider?.providerName}
                   offline={offline}
+                  poster={loadingPoster}
+                  notices={noticesUnderPoster ? notices : null}
                 />
                 <DiscoverFailureSurface
                   failure={failure}
@@ -1174,14 +1234,7 @@ function LocalizedDiscoverPage({
                   activeProviderName={activeProvider?.providerName}
                   renderCheckConnection={renderCheckConnection}
                 />
-                {offline && failure === undefined && !isExpandedView ? (
-                  <DiscoverOfflineNote onOpenLibrary={onOpenLibrary} />
-                ) : null}
-                <DiscoverSettingsSurface
-                  settingsFailure={settingsFailure}
-                  onRetrySettings={onRetrySettings}
-                />
-                {dnsSuggestion}
+                {noticesUnderPoster ? null : notices}
                 <DiscoverHintSurface
                   failure={failure}
                   showProviderHint={showProviderHint}
@@ -1197,6 +1250,9 @@ function LocalizedDiscoverPage({
                   onSelectProvider={onSelectProvider}
                   onOpenManga={onOpenManga}
                   {...(onResultAction === undefined ? {} : { onResultAction })}
+                  phone={phone}
+                  notices={noticesUnderPoster && !isLoading ? notices : null}
+                  largeCoverUrl={largeCoverUrl}
                   {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
                   onSeeAllSection={onSeeAllSection}
                   onBackFromSection={onBackFromSection}
@@ -1229,7 +1285,11 @@ function DiscoverLoadingSurface({
   failure,
   providerName,
   offline,
+  poster,
+  notices,
 }: {
+  poster: boolean;
+  notices: ReactNode;
   isLoading: boolean;
   isExpandedView: boolean;
   failure: DiscoverPageFailure | undefined;
@@ -1237,7 +1297,14 @@ function DiscoverLoadingSurface({
   offline: boolean;
 }) {
   if (!isLoading || isExpandedView || failure !== undefined) return null;
-  return <DiscoverLoading providerName={providerName} offline={offline} />;
+  return (
+    <DiscoverLoading
+      providerName={providerName}
+      offline={offline}
+      poster={poster}
+      notices={notices}
+    />
+  );
 }
 
 function DiscoverFailureSurface({
@@ -1371,7 +1438,10 @@ function DiscoverBrowserSurface({
   onCopyDetails,
   renderCheckConnection,
   offline,
-}: {
+  phone,
+  largeCoverUrl,
+  notices,
+}: PosterPanelProps & {
   browserRef: Ref<HTMLDivElement>;
   offline: boolean;
   failure: DiscoverPageFailure | undefined;
@@ -1398,6 +1468,9 @@ function DiscoverBrowserSurface({
   if (failure !== undefined) return null;
   return (
     <DiscoverProviderBrowser
+      phone={phone}
+      largeCoverUrl={largeCoverUrl}
+      notices={notices}
       browserRef={browserRef}
       offline={offline}
       providers={providers}
@@ -1445,13 +1518,47 @@ function spotlightSection(sections: readonly DiscoverSection[]): DiscoverSection
   );
 }
 
+/** Whether the Spotlight slot holds anything: a title, or the frame of one that may still come. */
+function hasSpotlight(
+  provider: DiscoverProviderFeed,
+  isExpandedView: boolean,
+  offline: boolean,
+): boolean {
+  if (isExpandedView || failedSectionsOf(provider, isExpandedView, offline).length > 0) {
+    return false;
+  }
+  const section = spotlightSection(provider.sections);
+  return (
+    section !== undefined &&
+    (section.results.length > 0 ||
+      section.status === 'loading' ||
+      section.error?.transient === true)
+  );
+}
+
+/** What only the phone's poster needs, passed from the page to the Spotlight slot. */
+interface PosterProps {
+  readonly phone: boolean;
+  readonly largeCoverUrl: DiscoverPageProps['largeCoverUrl'] | undefined;
+}
+
+interface PosterPanelProps extends PosterProps {
+  /** The page's notes, when they belong under the poster. */
+  readonly notices: ReactNode;
+}
+
 /** The Spotlight slot: a loading frame while its section settles, then the real Spotlight. */
 function DiscoverSpotlightSlot({
   provider,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
-}: {
+  phone,
+  largeCoverUrl,
+  quietNote,
+}: PosterProps & {
+  /** The calm note, when the empty poster frame carries it. */
+  quietNote: ReactNode;
   provider: DiscoverProviderFeed;
   onOpenManga: (mangaId: MangaId) => void;
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -1465,12 +1572,26 @@ function DiscoverSpotlightSlot({
   }
   if (spotlightManga === undefined && section.error?.transient === true) {
     return (
-      <div className={STILL_PLACEHOLDER_CLASSES}>
+      <div className={cn('relative', STILL_PLACEHOLDER_CLASSES)}>
         <DiscoverSpotlightSkeleton />
+        {quietNote}
       </div>
     );
   }
   if (spotlightManga === undefined) return null;
+  if (phone) {
+    return (
+      <DiscoverPosterHero
+        key={`${provider.providerId}:${section.id}`}
+        titles={section.results}
+        sectionTitle={section.title}
+        largeCoverUrl={largeCoverUrl}
+        libraryMangaIds={libraryMangaIds}
+        onOpenManga={onOpenManga}
+        onResultAction={onResultAction}
+      />
+    );
+  }
   return (
     <DiscoverSpotlight
       manga={spotlightManga}
@@ -1495,7 +1616,10 @@ function DiscoverRailSections({
   onRetrySection,
   onCopyDetails,
   renderCheckConnection,
-}: {
+  phone,
+  largeCoverUrl,
+  notices,
+}: PosterPanelProps & {
   provider: DiscoverProviderFeed;
   offline: boolean;
   onOpenManga: (mangaId: MangaId) => void;
@@ -1516,6 +1640,21 @@ function DiscoverRailSections({
   );
   // Placed once every section has settled, so the note never jumps from one slot to another.
   const firstQuiet = hasLoadingSection ? undefined : quietSections[0];
+  const quietNote =
+    firstQuiet?.error !== undefined && !offline ? (
+      <QuietFailureNote
+        message={firstQuiet.error.message}
+        onRetry={
+          onRetrySection === undefined
+            ? undefined
+            : () => {
+                for (const quiet of quietSections) onRetrySection(quiet.id);
+              }
+        }
+      />
+    ) : null;
+  // A phone's empty poster fills the first screen: the note goes over it, not under the fold.
+  const noteOnPoster = phone && spotlightSection(provider.sections)?.results.length === 0;
   return (
     <>
       {hasLoadingSection && !offline ? (
@@ -1529,10 +1668,14 @@ function DiscoverRailSections({
       ) : null}
       <DiscoverSpotlightSlot
         provider={provider}
+        phone={phone}
+        largeCoverUrl={largeCoverUrl}
+        quietNote={noteOnPoster ? quietNote : null}
         onOpenManga={onOpenManga}
         {...(onResultAction === undefined ? {} : { onResultAction })}
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
       />
+      {notices}
       {provider.sections.map((section) => (
         <DiscoverSectionPreview
           key={section.id}
@@ -1544,20 +1687,7 @@ function DiscoverRailSections({
           {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
           onSeeAll={() => onSeeAllSection(provider.providerId, section.id)}
           onRetry={onRetrySection === undefined ? undefined : () => onRetrySection(section.id)}
-          quietNote={
-            section === firstQuiet && section.error !== undefined && !offline ? (
-              <QuietFailureNote
-                message={section.error.message}
-                onRetry={
-                  onRetrySection === undefined
-                    ? undefined
-                    : () => {
-                        for (const quiet of quietSections) onRetrySection(quiet.id);
-                      }
-                }
-              />
-            ) : null
-          }
+          quietNote={section === firstQuiet && !noteOnPoster ? quietNote : null}
           onLoadMore={
             onLoadMoreRailSection === undefined
               ? undefined
@@ -1702,7 +1832,10 @@ function DiscoverProviderPanel({
   onCopyDetails,
   renderCheckConnection,
   offline,
-}: {
+  phone,
+  largeCoverUrl,
+  notices,
+}: PosterPanelProps & {
   offline: boolean;
   provider: DiscoverProviderFeed;
   isExpandedView: boolean;
@@ -1753,6 +1886,9 @@ function DiscoverProviderPanel({
   }
   return (
     <DiscoverRailSections
+      phone={phone}
+      largeCoverUrl={largeCoverUrl}
+      notices={notices}
       provider={provider}
       offline={offline}
       onOpenManga={onOpenManga}
@@ -1793,7 +1929,10 @@ function DiscoverProviderBrowser({
   onCopyDetails,
   renderCheckConnection,
   offline,
-}: {
+  phone,
+  largeCoverUrl,
+  notices,
+}: PosterPanelProps & {
   browserRef: Ref<HTMLDivElement>;
   /** Offline with every section failed: the page-level offline note speaks, not an error. */
   offline: boolean;
@@ -1818,15 +1957,27 @@ function DiscoverProviderBrowser({
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
   if (providers.length === 0 || activeProvider === undefined) return null;
+  const posterLeads = hasSpotlight(activeProvider, isExpandedView, offline);
   return (
     <div ref={browserRef} className="flex flex-col gap-4">
       <Tabs value={activeProvider.providerId} onValueChange={onSelectProvider}>
-        <DiscoverProviderTabs providers={providers} onSelectProvider={onSelectProvider} />
+        {/* Over the phone's poster the strip hugs its tabs, on a solid plate of the page. */}
+        <div
+          className={cn(
+            posterLeads &&
+              'max-tablet:relative max-tablet:z-10 max-tablet:w-fit max-tablet:max-w-full max-tablet:rounded-control max-tablet:bg-background',
+          )}
+        >
+          <DiscoverProviderTabs providers={providers} onSelectProvider={onSelectProvider} />
+        </div>
 
         {/* 24px between rails, 12px inside one: the section reads as heading + covers. */}
         <TabsContent value={activeProvider.providerId}>
           <div className="flex flex-col gap-6">
             <DiscoverProviderPanel
+              phone={phone}
+              largeCoverUrl={largeCoverUrl}
+              notices={notices}
               provider={activeProvider}
               isExpandedView={isExpandedView}
               expandedSectionState={expandedSectionState}

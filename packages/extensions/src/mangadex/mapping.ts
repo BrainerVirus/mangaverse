@@ -70,11 +70,22 @@ function pickLocalizedOptional(
   return picked.length > 0 ? picked : undefined;
 }
 
+/** MangaDex serves each cover at 256 and 512px wide beside the original upload. */
+const CARD_COVER_SUFFIX = '.256.jpg';
+
 function resolveCoverUrl(manga: MdMangaEntity): string | undefined {
   const relation = manga.relationships?.find((rel) => rel.type === 'cover_art');
   const fileName = relation?.attributes?.fileName;
   if (fileName === undefined) return undefined;
-  return `${COVER_BASE}/${manga.id}/${fileName}.256.jpg`;
+  return `${COVER_BASE}/${manga.id}/${fileName}${CARD_COVER_SUFFIX}`;
+}
+
+/** The 512px rendition of a card cover, for full-width art; other URLs have none. */
+export function mangadexLargeCoverUrl(coverUrl: string): string | undefined {
+  if (!coverUrl.startsWith(`${COVER_BASE}/`) || !coverUrl.endsWith(CARD_COVER_SUFFIX)) {
+    return undefined;
+  }
+  return `${coverUrl.slice(0, -CARD_COVER_SUFFIX.length)}.512.jpg`;
 }
 
 function mapContentRating(raw: string | undefined): ContentRating {

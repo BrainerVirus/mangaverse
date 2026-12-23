@@ -6,6 +6,7 @@ import {
   isMangadexAppMangaId,
   MANGADEX_MANIFEST,
   MANGADEX_SECTION_DEFINITIONS,
+  mangadexLargeCoverUrl,
   parseMangadexAppChapterId,
   parseMangadexAppMangaId,
   providerChapterToChapter,
@@ -125,6 +126,8 @@ export interface ProviderAppBinding {
     details: ProviderDetails,
     chapters: readonly ProviderChapter[],
   ) => MangaDetailData;
+  /** A larger size of one of this source's cover URLs, for full-width art; absent when none. */
+  readonly largeCoverUrl?: (coverUrl: string) => string | undefined;
   readonly toChapter: (providerMangaId: string, chapter: ProviderChapter) => Chapter;
   readonly toChapterPages: (
     releaseId: string,
@@ -169,6 +172,7 @@ const PROVIDER_BINDINGS: readonly ProviderAppBinding[] = [
     parseAppChapterId: parseMangadexAppChapterId,
     toSearchIdentities: (items) => items.map(providerItemToMangaIdentity),
     toMangaDetailData: buildMangaDetailData,
+    largeCoverUrl: mangadexLargeCoverUrl,
     toChapter: providerChapterToChapter,
     toChapterPages: toMangadexChapterPages,
   },
