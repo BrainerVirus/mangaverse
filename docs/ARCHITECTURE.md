@@ -367,9 +367,10 @@ keys are in [`source-catalog.md`](source-catalog.md); the code is `packages/exte
 Broken sources are detected from the calls the app already makes, with no background checks: three failures
 in a row, at least ten minutes from first to last. One success clears it. Offline, cancelled, rate-limited and
 gateway-refused calls do not count, and an old copy from the gateway is neither a success nor a failure. A call
-that nothing answered (DNS, connection, timeout) counts only within two minutes of an answer from any source, so a
-network without internet does not mark every source broken. The status stays on the device; the rules are in
-`packages/extensions/src/core/source-status.ts`.
+that nothing answered (DNS, connection, timeout) counts only within two minutes of an answer from any source and at
+least five minutes after that source's last counted failure, so a network without internet does not mark every
+source broken. With no other answers, a dead domain is not marked. The status stays on the device; the rules are
+in `packages/extensions/src/core/source-status.ts`.
 
 Runtime safety layers:
 

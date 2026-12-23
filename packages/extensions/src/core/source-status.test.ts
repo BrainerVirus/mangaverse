@@ -294,8 +294,8 @@ describe('failures that may be this device having no connection', () => {
     const limited = error('extensions.sdk.request.http_error', { status: 429 });
     await fail(db, 0, serverError, 'other');
     await fail(db, 1, dnsFailed, 'dead');
-    await fail(db, 5, dnsFailed, 'dead');
-    await fail(db, 6, limited, 'other');
+    await fail(db, 6, dnsFailed, 'dead');
+    await fail(db, 7, limited, 'other');
     await recordConnection(db, at(10));
     await fail(db, 11, dnsFailed, 'dead');
     expect(await broken(db, 'dead')).toBe(true);
@@ -317,6 +317,40 @@ describe('failures that may be this device having no connection', () => {
     await recordSourceSuccess(db, 'alive', at(60));
     expect(await broken(db)).toBe(false);
   });
+
+  it('Given retries at both ends of one outage, Then each source counts one failure per end', async () => {
+    const { db } = await createSqlJsHarness();
+    const ids = ['a', 'b', 'alive'];
+    await recordSourceSuccess(db, 'alive', at(0));
+    for (const minutes of [0.5, 1, 1.5, 59]) {
+      for (const id of ids) await fail(db, minutes, dnsFailed, id);
+    }
+    for (const minutes of [60, 60.2, 60.4]) {
+      await recordConnection(db, at(minutes));
+      for (const id of ids) await fail(db, minutes + 0.1, dnsFailed, id);
+    }
+    const statuses = await loadSourceStatuses(db);
+    for (const id of ids) {
+      expect(isSourceBroken(statuses[id])).toBe(false);
+      expect(statuses[id]?.failureCount).toBe(2);
+    }
+  });
+
+  it.each([
+    ['exactly two minutes before', 0, 2, 1],
+    ['more than two minutes before', 0, 2.01, undefined],
+    ['exactly two minutes after', 2, 0, 1],
+    ['more than two minutes after', 2.01, 0, undefined],
+  ])(
+    'Given an answer %s the failure, Then it counts only inside the window',
+    async (_name, answeredAt, failedAt, count) => {
+      const { db } = await createSqlJsHarness();
+      if (answeredAt < failedAt) await recordConnection(db, at(answeredAt));
+      await fail(db, failedAt, dnsFailed);
+      if (answeredAt > failedAt) await recordConnection(db, at(answeredAt));
+      expect((await loadSourceStatuses(db))['src']?.failureCount).toBe(count);
+    },
+  );
 
   it('Given repeated failures wait for one answer, Then they count once', async () => {
     const { db } = await createSqlJsHarness();

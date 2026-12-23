@@ -23,6 +23,12 @@ const FAILURE_WRITE_INTERVAL_MS = 60_000;
  * Shorter than the broken span, so one lost connection can never fill that span.
  */
 const CONNECTION_WINDOW_MS = 2 * 60_000;
+/**
+ * The least time between two counted failures where nothing answered. Longer than both
+ * sides of the connection window, so one answer never proves two, and one outage adds
+ * at most one at each end: below the three that mean broken.
+ */
+const NO_ANSWER_SPACING_MS = 5 * 60_000;
 
 const timestamp = z.iso.datetime();
 const sourceStatusSchema = z.object({
@@ -223,6 +229,15 @@ function afterFailure(previous: SourceStatus | undefined, now: number): SourceSt
   return repeats ? undefined : next;
 }
 
+/** A failure where nothing answered; one too close to the last counted failure adds nothing. */
+function afterNoAnswer(previous: SourceStatus | undefined, now: number): SourceStatus | undefined {
+  const last = previous?.lastFailureAt;
+  if (last !== undefined && Math.abs(now - Date.parse(last)) < NO_ANSWER_SPACING_MS) {
+    return undefined;
+  }
+  return afterFailure(previous, now);
+}
+
 function afterSuccess(previous: SourceStatus | undefined, now: number): SourceStatus | undefined {
   if (previous?.failureCount === 0 && previous.lastSuccessAt !== undefined) {
     const age = now - Date.parse(previous.lastSuccessAt);
@@ -300,7 +315,7 @@ function takeProvenFailures(
     .filter(([, failedAt]) => isNear(failedAt, now))
     .map(
       ([id, failedAt]) =>
-        [id, (previous?: SourceStatus) => afterFailure(previous, failedAt)] as const,
+        [id, (previous?: SourceStatus) => afterNoAnswer(previous, failedAt)] as const,
     );
   connection.waiting.clear();
   return proven;
@@ -309,7 +324,9 @@ function takeProvenFailures(
 /**
  * Counts a failure that is the source's fault. When nothing answered, it counts only
  * next to an answer from any source, just before or just after: without one the
- * device may have no internet, and every source would look broken.
+ * device may have no internet, and every source would look broken. It must also come at
+ * least five minutes after the source's last counted failure, so retries around one
+ * outage do not add up. A device with no other answers never marks a dead domain.
  */
 export async function recordSourceFailure(
   db: AppDrizzleDb,
@@ -320,7 +337,8 @@ export async function recordSourceFailure(
   const signals = readSignals(input.error);
   const proven = provesConnection(signals) ? takeProvenFailures(db, now) : [];
   const counts = countsAsSourceFailure(input);
-  if (counts && mayBeNoConnection(input.error, signals)) {
+  const noAnswer = mayBeNoConnection(input.error, signals);
+  if (counts && noAnswer) {
     const { answeredAt, waiting } = connectionOf(db);
     if (answeredAt === undefined || !isNear(answeredAt, now)) {
       waiting.set(input.providerId, now);
@@ -328,7 +346,7 @@ export async function recordSourceFailure(
     }
   }
   const own: readonly (readonly [string, StatusChange])[] = counts
-    ? [[input.providerId, (previous) => afterFailure(previous, now)]]
+    ? [[input.providerId, (previous) => (noAnswer ? afterNoAnswer : afterFailure)(previous, now)]]
     : [];
   if (proven.length + own.length > 0) await updateEach(db, [...proven, ...own]);
 }
