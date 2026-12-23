@@ -752,6 +752,11 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   the first screen at 390x844. Back floats over the art on a `poster-disc`; once the title has
   scrolled under it, a solid 56px canvas bar fades in with the title on one line (`aria-hidden`, the
   h1 keeps the name) and the tabs stick below it on the same solid canvas. A page with that bar marks it `data-no-top-fade`.
+- **Saved downloads never hold up a title, at any width:** they are a read of their own, so the title
+  shows without them and their late answer moves nothing. The offline badge sits out of flow on the
+  cover's top end corner, on a solid canvas backing (level with Back on a phone); the "Offline" fact
+  keeps the room of its longest value while hidden, and a phone leaves it to the badge; a chapter's download badge ends its title line,
+  which truncates.
 - **Manga detail from 600px — Canvas Hero + Sticky Cover:** the hero sits directly on the canvas with no
   title plate, no saturated glow and a page-level Back above it; the cover column is always
   present (the 2:3 `CoverPlaceholder` when there is no cover) with the theme edge and elevation,

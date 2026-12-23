@@ -670,12 +670,7 @@ function useMangaDetailRouteElement() {
       <MangaDetailPage
         mangaId={mangaId}
         data={detailOrNull(data)}
-        // The saved downloads are a local read of their own: with the title, or the offline badge
-        // lands after it and wraps the badge row.
-        isLoading={
-          isPageLoading(dbStatus, localDetailQuery.isLoading || downloadsQuery.isLoading) ||
-          awaitingFirstDetail
-        }
+        isLoading={isPageLoading(dbStatus, localDetailQuery.isLoading) || awaitingFirstDetail}
         isError={isPageError(dbStatus, localDetailQuery.isError)}
         {...loadRetry}
         onBack={() =>

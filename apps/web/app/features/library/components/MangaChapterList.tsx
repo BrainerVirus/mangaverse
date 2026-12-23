@@ -567,8 +567,19 @@ function ChapterRowContent({
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
         )}
         <span className="min-w-0">
-          <span id={`chapter-title-${chapter.id}`} className="block truncate font-medium">
-            {chapter.title}
+          {/* The saved state ends the title's line, which truncates: read apart from the chapters, it
+              can land late, and in the wrapping line below it would add a line to the row. */}
+          <span className="flex min-w-0 items-center gap-2">
+            <span id={`chapter-title-${chapter.id}`} className="min-w-0 truncate font-medium">
+              {chapter.title}
+            </span>
+            {presentation !== undefined && download !== undefined ? (
+              <span className="-my-1 flex max-w-2/3 shrink-0">
+                <Badge as="span" variant={presentation.badge.variant} title={presentation.title}>
+                  {presentation.badge.label}
+                </Badge>
+              </span>
+            ) : null}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {chapter.language !== undefined && chapter.language !== 'und' ? (
@@ -601,11 +612,6 @@ function ChapterRowContent({
                 })}
               >
                 {t({ id: 'chapters.pagesCached', message: 'Pages cached' })}
-              </Badge>
-            ) : null}
-            {presentation !== undefined && download !== undefined ? (
-              <Badge as="span" variant={presentation.badge.variant} title={presentation.title}>
-                {presentation.badge.label}
               </Badge>
             ) : null}
           </span>

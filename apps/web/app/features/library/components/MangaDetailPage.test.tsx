@@ -1994,7 +1994,7 @@ describe('MangaDetailPage offline confidence', () => {
     expect(within(facts).getByText('4 of 4 chapters offline')).toBeInTheDocument();
   });
 
-  it('Given no offline chapters, Then the offline badge and fact row are hidden', () => {
+  it('Given no offline chapters, Then the badge is absent and the fact only holds its place', () => {
     render(
       <MangaDetailPage
         mangaId={MANGA_ID}
@@ -2008,7 +2008,9 @@ describe('MangaDetailPage offline confidence', () => {
 
     expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
     const facts = screen.getByLabelText('Reading progress');
-    expect(within(facts).queryByText('Offline')).toBeNull();
-    expect(within(facts).queryByText(/chapters offline/)).toBeNull();
+    const reserved = within(facts).getByText('Offline').closest('[data-slot="fact"]');
+    expect(reserved).toHaveAttribute('aria-hidden', 'true');
+    expect(reserved).toHaveClass('invisible');
+    expect(within(facts).queryByText('0 of 4 chapters offline')).toBeNull();
   });
 });

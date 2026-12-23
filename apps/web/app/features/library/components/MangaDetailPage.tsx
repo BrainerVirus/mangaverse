@@ -349,6 +349,44 @@ function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
 }
 
 /**
+ * The saved chapters fact. The downloads are a read of their own that can land late, so the fact
+ * holds the room of its longest value from the first paint and shows only when there is something
+ * saved: its arrival never wraps the row or pushes what follows. A phone has no room to hold
+ * without a blank line, and the badge on the art gives the same count there.
+ */
+function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
+  const { t } = useLingui();
+  const { totalChapters } = offline;
+  const count = (offlineChapters: number) =>
+    t({
+      id: 'quickLook.offline.progress',
+      message: plural(totalChapters, {
+        one: `${offlineChapters} of # chapter offline`,
+        other: `${offlineChapters} of # chapters offline`,
+      }),
+    });
+  const shown = offline.state === 'complete' || offline.state === 'partial';
+  return (
+    <DesignFact
+      term={t({ id: 'mangaCard.offline', message: 'Offline' })}
+      className={cn('max-tablet:hidden', !shown && 'invisible')}
+      {...(shown ? {} : { 'aria-hidden': true })}
+    >
+      <span className="grid">
+        {offline.state === 'complete' ? null : (
+          <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+            {count(totalChapters)}
+          </span>
+        )}
+        {shown ? (
+          <span className="col-start-1 row-start-1">{count(offline.offlineChapters)}</span>
+        ) : null}
+      </span>
+    </DesignFact>
+  );
+}
+
+/**
  * Per-title progress facts as one inline FactList row (proposal §3.5 hero). The updated
  * stamp prefers the provider's release date and falls back to the row's `createdAt`: a
  * provider re-check bumps `updatedAt` on unchanged chapters too.
@@ -365,9 +403,6 @@ function ReadingFacts({ entry, chapters, readStates, offline }: ReadingFactsProp
       : undefined;
   const newest = latestChapter(chapters);
   const updatedAt = newest?.publishedAt ?? newest?.createdAt;
-  const showOffline = offline?.state === 'complete' || offline?.state === 'partial';
-  const offlineChapters = offline?.offlineChapters ?? 0;
-  const totalChapters = offline?.totalChapters ?? 0;
 
   return (
     <FactList
@@ -400,16 +435,8 @@ function ReadingFacts({ entry, chapters, readStates, offline }: ReadingFactsProp
       <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>
         {localizeLibraryStatus(i18n, entry.status)}
       </DesignFact>
-      {showOffline && offline !== undefined ? (
-        <DesignFact term={t({ id: 'mangaCard.offline', message: 'Offline' })}>
-          {t({
-            id: 'quickLook.offline.progress',
-            message: plural(totalChapters, {
-              one: `${offlineChapters} of # chapter offline`,
-              other: `${offlineChapters} of # chapters offline`,
-            }),
-          })}
-        </DesignFact>
+      {offline !== undefined && offline.totalChapters > 0 ? (
+        <OfflineFact offline={offline} />
       ) : null}
     </FactList>
   );
@@ -601,7 +628,6 @@ function MangaTitleBlock({
   inLibrary,
   sourceName,
   sourceExpected,
-  offline,
   setTitleNode,
 }: {
   manga: MangaIdentity;
@@ -610,7 +636,6 @@ function MangaTitleBlock({
   sourceName: string | undefined;
   /** A source is attached, so its name is coming even if the provider list has not answered. */
   sourceExpected: boolean;
-  offline?: OfflineSummary | undefined;
 }) {
   const { t, i18n } = useLingui();
   // `unknown` is the absence of a provider status, so it gets no text.
@@ -653,7 +678,6 @@ function MangaTitleBlock({
             {rating.label}
           </Badge>
         ) : null}
-        <OfflineBadge summary={offline} />
       </div>
     </div>
   );
@@ -979,13 +1003,19 @@ const HERO_COVER_IMAGE =
  * the shared 2:3 placeholder when the title has no cover so the grid never jumps. It carries
  * the card's `data-flip-id` for the morph (m7).
  */
-function MangaDetailCover({ view }: { readonly view: MangaDetailView }) {
+function MangaDetailCover({
+  view,
+  offline,
+}: {
+  readonly view: MangaDetailView;
+  readonly offline: OfflineSummary;
+}) {
   const { data, customCoverUrl, coverUrl } = view;
   const { manga } = data;
   const coverIsCustom = customCoverUrl !== undefined && customCoverUrl === coverUrl;
 
   return (
-    <div className={cn('relative isolate', HERO_COVER)}>
+    <div className={cn('relative tablet:isolate', HERO_COVER)}>
       {coverUrl !== undefined ? (
         <MangaCoverHalo
           manga={manga}
@@ -1016,6 +1046,13 @@ function MangaDetailCover({ view }: { readonly view: MangaDetailView }) {
             <div aria-hidden="true" className="texture-cover size-full bg-muted tablet:hidden" />
           </>
         )}
+      </div>
+      {/* Out of flow, as on a poster: the downloads can land after the title and move nothing.
+          On a phone it is level with Back and above the art's fade. */}
+      <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-end max-tablet:inset-x-4 max-tablet:top-4 max-tablet:z-20">
+        <span data-detail-offline="" className="flex rounded-badge bg-background">
+          <OfflineBadge summary={offline} />
+        </span>
       </div>
     </div>
   );
@@ -2074,11 +2111,10 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
               : providerDisplayName(view.activeMapping.providerId, props.providerLabels)
           }
           sourceExpected={view.activeMapping !== undefined}
-          offline={offlineSummary}
         />
 
         <div data-detail-side className={HERO_SIDE}>
-          <MangaDetailCover view={view} />
+          <MangaDetailCover view={view} offline={offlineSummary} />
 
           <DetailPrimaryActions
             props={props}

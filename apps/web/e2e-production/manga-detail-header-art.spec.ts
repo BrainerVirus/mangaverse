@@ -382,6 +382,110 @@ test('Given the source name arrives after the title, Then it moves nothing on it
   }
 });
 
+type DownloadsRead = 'held' | 'failed';
+
+/**
+ * Stops the saved-downloads read on its way to the data host: held until `release`, or failed
+ * first with its retry held. The page only gets an answer when the test says so.
+ */
+async function stopDownloadsRead(page: Page): Promise<{
+  arm: (mode: DownloadsRead) => Promise<void>;
+  release: () => Promise<void>;
+}> {
+  await page.addInitScript(() => {
+    const post = Reflect.get(MessagePort.prototype, 'postMessage') as (...args: unknown[]) => void;
+    const held: (() => void)[] = [];
+    let mode = localStorage.getItem('e2e-downloads-read');
+    MessagePort.prototype.postMessage = function (this: MessagePort, ...args: [never, never]) {
+      const message = args[0] as { method?: string } | null;
+      if (mode === null || message?.method !== 'listDownloadsForManga') {
+        return post.apply(this, args);
+      }
+      document.documentElement.dataset.downloadsRead = mode;
+      if (mode === 'failed') {
+        mode = 'held';
+        return post.call(this, { ...message, method: 'e2eNoSuchProcedure' });
+      }
+      held.push(() => post.apply(this, args));
+    };
+    Object.assign(window, {
+      releaseDownloads: () => {
+        mode = null;
+        for (const send of held.splice(0)) send();
+      },
+    });
+  });
+  return {
+    arm: (mode) =>
+      page.evaluate((value) => localStorage.setItem('e2e-downloads-read', value), mode),
+    release: () =>
+      page.evaluate(() =>
+        (window as unknown as { releaseDownloads: () => void }).releaseDownloads(),
+      ),
+  };
+}
+
+test('Given the saved-downloads read is slow or fails, Then the saved title does not wait for it and its late answer moves nothing at any width', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveCover(page, artCover());
+  await observeLayoutShift(page);
+  const downloads = await stopDownloadsRead(page);
+  await openTitle(page);
+  await page.getByRole('button', { name: 'Add to library' }).click();
+  await page.getByRole('button', { name: 'More actions for chapter 1' }).click();
+  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  const badge = page.locator('[data-detail-header]').getByLabel('1 of 1 chapter offline');
+  await expect(badge).toBeVisible({ timeout: 60_000 });
+  await waitForPingQuiet(page);
+
+  const places = () =>
+    page
+      .locator(
+        '[data-detail-summary], [data-detail-summary] *, [data-detail-cover], [data-detail-actions], [data-slot="fact"], [data-detail-synopsis], [data-detail-tabs-bar], li[data-position]',
+      )
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const name = element.getAttributeNames().find((key) => key.startsWith('data-'));
+          return `${element.tagName} ${name} ${[x, y, width, height].map(Math.round).join(' ')}`;
+        }),
+      );
+
+  for (const mode of ['held', 'failed'] as const) {
+    await downloads.arm(mode);
+    for (const width of [320, 360, 390, 667, 834, 1440]) {
+      const label = `${mode}, ${width}px`;
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(MANGA_PATH);
+      // The read never answers here, so a title that waits for it never shows.
+      await expect(page.getByRole('heading', { level: 1 }), label).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('[data-detail-cover] img')).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('data-downloads-read', 'held');
+      await waitForPingQuiet(page);
+      await expect(badge).toHaveCount(0);
+      await page.locator('[data-detail-source]').evaluate((line) => {
+        line.textContent = 'A source name '.repeat(12);
+      });
+      // The swapped name may wrap on a wide page: let that shift report before counting.
+      await page.waitForTimeout(300);
+      const before = await places();
+      const shifts = (await readShifts(page)).length;
+
+      await downloads.release();
+      await expect(badge, label).toBeVisible();
+      await expect(page.locator('[data-detail-facts]')).toContainText('1 of 1 chapter offline');
+      await page.waitForTimeout(300);
+      expect.soft(await places(), label).toEqual(before);
+      expect.soft((await readShifts(page)).slice(shifts), label).toEqual([]);
+      await shot(page, `late-downloads-${mode}-${width}`);
+    }
+  }
+});
+
 /** The lowest contrast between `target`'s ink and any pixel actually painted behind it. */
 async function worstContrast(page: Page, target: Locator): Promise<number> {
   const ink = await target.evaluate((element) => getComputedStyle(element).color);
