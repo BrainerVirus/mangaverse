@@ -159,6 +159,18 @@ test("committed policy is signed, verifies against its owner public key, and the
   assert.equal(summary.entries[0].publisherId, entry.publisherId);
 });
 
+test("every committed entry is signed, by a bundle key or the reference key", () => {
+  const usable = ["mangaverse-slice13-reference", ...policyArtifact.bundleKeys];
+  const unsigned = policyArtifact.entries
+    .filter((entry) => !entry.signature || !usable.includes(entry.keyId))
+    .map((entry) => entry.providerId);
+  assert.deepEqual(
+    unsigned,
+    [],
+    "the owner must run `pnpm gateway:policy sign` before this merges",
+  );
+});
+
 test("gateway policy compilation refuses unsigned, tampered, swapped, key-substituted and revoked entries closed", async () => {
   const document = policyArtifact.entries[0].document;
   const digest = await descriptorDigest(document);
