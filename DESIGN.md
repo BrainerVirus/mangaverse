@@ -408,6 +408,32 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   pointer also sees the menu button on hover or focus; on touch the art stays clear, and the button
   remains for screen readers and appears with keyboard focus.
 
+### 7.3.1. Store shops
+
+A source in the store is a shop front (`Shop`, `apps/web/app/features/store/components/shop`), drawn as
+inline SVG from the source's own data. Never use hosted artwork, logos or HTML from the catalogue.
+
+- **Colour exception.** The building (walls, roof, awning, window, name board, language sign,
+  scaffolding, workbench) takes the source's five catalogue colours (sky, glow, light, mid, ink), or a
+  set derived from its id. They go only in SVG `fill` and `stroke` attributes, never in a class or
+  inline style. Everything the app says uses theme tokens: signs, shutter, parcel, +18 badge, pet and
+  the space around the shop. No other surface may paint source colours this way.
+- **Contrast.** `inkOn` picks the source's ink, its light, black or white, whichever first reads at
+  4.5:1 on the name board and language sign. Signs are `card` with `card-foreground`. An `edge` outline
+  keeps a dark shop visible on a dark page.
+- **State is never colour alone.** Lights on and the theme pet at the door mean it works here. A parcel
+  with a version is an update, and a "!" seal means it asks for something new. A shutter carries "Not
+  responding" with its date, or "Paused" with the reason. A door sign says why it cannot be used.
+  Drafts wear scaffolding, the reader's own recipe a workbench, adult sources a curtain with +18.
+- **One button, one name.** The button's name says the source, type, languages and state; the drawing
+  is `aria-hidden`. A pause reason is cut on the sign but whole in the name, so the view around the
+  shop must also show it.
+- **Fixed box.** Every state and `ShopPlaceholder` share one 350:440 view box and fill the width they
+  are given. Give a shop at least 240px, where its smallest text is about 10px; the dock and the
+  details repeat it at normal sizes. Signs shrink, wrap and then cut; they never grow the box.
+- **Still.** The pet at the door does not loop, because many shops share the screen. The only motion
+  is the `press-poster` scale, which reduced motion removes.
+
 ### 7.4. Controls, overlays and feedback
 
 - Use `Button` variants: one clear primary action, secondary/ghost for supporting actions,

@@ -13818,6 +13818,117 @@ msgid "storage.yes"
 msgstr "sim"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.comic"
+msgstr "Quadrinhos"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.manga"
+msgstr "Mangá"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.manhwa"
+msgstr "Manhwa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.kind.webtoon"
+msgstr "Webtoon"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.adult"
+msgstr "Só para adultos"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.installed"
+msgstr "Instalada"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.languages"
+msgstr "{count, plural, one {# idioma} other {# idiomas}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.notInstalled"
+msgstr "Não instalada"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.bundled"
+msgstr "Vem com o app"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.draft"
+msgstr "Rascunho"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.external"
+msgstr "Não é do MangaVerse"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.plaque.local"
+msgstr "Sua · sem assinatura"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.desktopOnly"
+msgstr "Só no desktop"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.disabled"
+msgstr "Desativada"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.held"
+msgstr "Em espera"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.needsAppUpdate"
+msgstr "Requer um app mais novo"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.notResponding"
+msgstr "Não responde"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.paused"
+msgstr "Em pausa"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.revoked"
+msgstr "Bloqueada"
+
+#. Under "Not responding". {date} is a date such as "Feb 14, 2027".
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.since"
+msgstr "Desde {date}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.updateReady"
+msgstr "Atualização {version} pronta"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.updateToReview"
+msgstr "Atualização {version} para revisar"
+
+#. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx
 msgid "sync.account"
 msgstr "Conta"
