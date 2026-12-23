@@ -13,7 +13,7 @@ import type { AppDrizzleDb } from '@app/db';
 import type { AppResult } from '@app/shared';
 import { createAppError, err, ok } from '@app/shared';
 
-import { OFFICIAL_CATALOG_TRUST_ROOT } from './catalog-trust.js';
+import { loadSourceTrust, type SourceTrustDependencies } from './catalog/trust.js';
 import { loadCatalogTrustState, trustCustomPublisherKey } from './catalog-trust-store.js';
 import {
   buildPublisherKeyTrustInfo,
@@ -49,19 +49,12 @@ export interface ManualPublisherKeyPreview {
   readonly recorded: boolean;
 }
 
-export interface PreviewManualPublisherKeyOptions {
-  readonly db?: AppDrizzleDb;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly subtle?: SubtleCrypto | null;
-}
+export type PreviewManualPublisherKeyOptions = SourceTrustDependencies;
 
-export interface TrustManualPublisherKeyInput {
+export interface TrustManualPublisherKeyInput extends Omit<SourceTrustDependencies, 'db'> {
   readonly input: ManualPublisherKeyInput;
   /** Full fingerprint shown before confirmation; core enforces exact equality. */
   readonly confirmedFingerprint: string;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
-  readonly subtle?: SubtleCrypto | null;
 }
 
 function keyTrustError(
@@ -196,15 +189,17 @@ export async function previewManualPublisherKey(
   if (!fingerprintResult.ok) return fingerprintResult;
   const fingerprint = fingerprintResult.value;
   const displayFingerprint = displayPublisherKeyFingerprint(fingerprint);
-  const rootResult = validateCatalogTrustRoot(options.trustRoot ?? OFFICIAL_CATALOG_TRUST_ROOT);
-  if (!rootResult.ok) return rootResult;
-  const trustRoot = rootResult.value;
   let trustState = emptyCatalogTrustState();
   if (options.db !== undefined) {
     const stateResult = await loadCatalogTrustState(options.db);
     if (!stateResult.ok) return stateResult;
     trustState = stateResult.value;
   }
+  const sources = await loadSourceTrust(options, trustState);
+  if (!sources.ok) return sources;
+  const rootResult = validateCatalogTrustRoot(sources.value.trustRoot);
+  if (!rootResult.ok) return rootResult;
+  const trustRoot = rootResult.value;
   if (
     trustRoot.revokedKeys?.includes(record.keyId) ||
     trustState.revokedKeyIds.includes(record.keyId) ||
@@ -279,6 +274,7 @@ export async function trustManualPublisherKey(
   return trustCustomPublisherKey(db, {
     key: buildPublisherKeyTrustInfo(record, fingerprint, 'first-use'),
     ...(input.trustRoot !== undefined ? { trustRoot: input.trustRoot } : {}),
+    ...(input.catalogKeys !== undefined ? { catalogKeys: input.catalogKeys } : {}),
     ...(input.now !== undefined ? { now: input.now } : {}),
     ...(input.subtle !== undefined ? { subtle: input.subtle } : {}),
   });

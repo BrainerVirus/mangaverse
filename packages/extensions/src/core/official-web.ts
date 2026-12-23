@@ -1,8 +1,13 @@
-import type { ExtensionInstallMetadata } from '@app/shared';
+import type { AppError, ExtensionInstallMetadata } from '@app/shared';
+import { createAppError } from '@app/shared';
+import { claimsFor, isOfficialKey, type SourceTrust } from './catalog/trust.js';
+import type { CatalogClaim } from './catalog/verify.js';
+import { desktopOnlyError } from './install-policy.js';
 import { signaturesEqual } from './signature-equality.js';
 
 // Pin the signed releases reviewed for web. A family update requires review
 // even if the Worker descriptor and its independent digest stay unchanged.
+// Fallback for one stable release after the catalogue ships.
 const releases = [
   {
     id: 'manhwaus',
@@ -50,13 +55,80 @@ const releases = [
   },
 ];
 
-/** Install confirmation verifies the signature; registration rehashes the recipe. */
+interface VerifiedBinding {
+  readonly publisherId: string;
+  readonly keyId: string;
+  readonly digest: string;
+  readonly fingerprint: string;
+}
+
+type WebEntry = Pick<ExtensionInstallMetadata, 'manifest' | 'checksum' | 'id'>;
+
+export interface WebGateway {
+  readonly required: true;
+  readonly version: string;
+  readonly digest: string;
+}
+
+/**
+ * The gateway plan an install may use on web. A release that an entry of its source does
+ * not list never runs. For the listed ones, a current catalogue decides; the pins below cover
+ * a source without a readable entry, and an expired catalogue, which approves nothing itself.
+ *
+ * Install confirmation verifies the signature; registration rehashes the recipe.
+ */
 export function officialWebGateway(
-  entry: Pick<ExtensionInstallMetadata, 'manifest' | 'checksum' | 'id'>,
-  provenance:
-    | { publisherId: string; keyId: string; digest: string; fingerprint: string }
-    | undefined,
-) {
+  entry: WebEntry,
+  provenance: VerifiedBinding | undefined,
+  trust?: SourceTrust,
+): WebGateway | undefined {
+  if (!isListedForWeb(entry, claimsFor(trust, String(entry.id)))) return undefined;
+  const listing = trust?.catalog?.sources.find((source) => source.id === String(entry.id));
+  if (trust === undefined || listing === undefined) return pinnedGateway(entry, provenance);
+  const release = listing.webReleases.find((item) => item.recipeDigest === entry.checksum);
+  const { manifest } = entry;
+  const { publisherId } = listing.descriptor;
+  if (
+    release === undefined ||
+    manifest.recipe === undefined ||
+    manifest.signature === undefined ||
+    String(manifest.id) !== listing.id ||
+    manifest.checksum !== release.recipeDigest ||
+    manifest.source.publisher !== publisherId ||
+    provenance?.publisherId !== publisherId ||
+    provenance.digest !== release.recipeDigest ||
+    !isOfficialKey(provenance, trust)
+  )
+    return undefined;
+  return { required: true, version: release.gatewayVersion, digest: release.gatewayDigest };
+}
+
+function isListedForWeb(
+  { checksum }: Pick<WebEntry, 'checksum'>,
+  claims: readonly CatalogClaim[],
+): boolean {
+  return claims.every((claim) => checksum !== undefined && claim.webDigests.includes(checksum));
+}
+
+/** Why web may not run a recipe that has no gateway plan. */
+export function webRefusal(
+  entry: Pick<WebEntry, 'id' | 'checksum'>,
+  trust?: SourceTrust,
+): AppError {
+  const claims = claimsFor(trust, String(entry.id));
+  const expired = trust?.catalog === null && claims.length > 0 && isListedForWeb(entry, claims);
+  if (!expired) return desktopOnlyError();
+  return createAppError({
+    code: 'extensions.source.catalog_expired',
+    message: 'The saved source catalogue has expired, so it no longer approves this source.',
+    details: { providerId: String(entry.id) },
+  });
+}
+
+function pinnedGateway(
+  entry: WebEntry,
+  provenance: VerifiedBinding | undefined,
+): WebGateway | undefined {
   const { manifest } = entry;
   const release = releases.find((item) => item.id === entry.id && item.digest === entry.checksum);
   if (
@@ -73,5 +145,5 @@ export function officialWebGateway(
     provenance.fingerprint !== release.fingerprint
   )
     return undefined;
-  return { required: true, version: '1.0.0', digest: release.plan } as const;
+  return { required: true, version: '1.0.0', digest: release.plan };
 }

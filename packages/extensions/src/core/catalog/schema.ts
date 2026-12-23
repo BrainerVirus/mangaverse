@@ -87,10 +87,13 @@ const sourceFields = z.object({
     }),
 });
 
+/** Why a source is paused, by locale. */
+export const pausedReasonSchema = localizedText(300);
+
 export const catalogSourceSchema = z
   .discriminatedUnion('status', [
     sourceFields.extend({ status: z.literal('available') }),
-    sourceFields.extend({ status: z.literal('paused'), pausedReason: localizedText(300) }),
+    sourceFields.extend({ status: z.literal('paused'), pausedReason: pausedReasonSchema }),
     sourceFields.extend({ status: z.literal('draft') }),
   ])
   .refine((source) => source.webReleases.length === 0 || source.platforms.includes('web'), {

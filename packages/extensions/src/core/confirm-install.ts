@@ -9,7 +9,12 @@ import { validateRecipeDocument } from '@app/extensions-sdk';
 import { matchesReviewedManifest, transitionExtensionInstall } from './install-session.js';
 import type { ExtensionInstallSession } from './install-types.js';
 import { recordExtensionLog, recordProviderFailure } from './extension-logs.js';
-import { validateManifestInstallPolicy, type ExtensionInstallPolicy } from './install-policy.js';
+import {
+  currentExtensionInstallPolicy,
+  desktopOnlyError,
+  validateManifestInstallPolicy,
+  type ExtensionInstallPolicy,
+} from './install-policy.js';
 import { validateManifestOrigin } from './manifest-fetch.js';
 import { isPreparedRecipeManifest } from './prepare-install.js';
 import {
@@ -18,19 +23,16 @@ import {
   withCatalogTrustLock,
   verificationOptionsFor,
 } from './catalog-trust-store.js';
+import { checkPublished, type SourceTrustDependencies } from './catalog/trust.js';
 import { clearUninstallIntent } from './install-lifecycle.js';
 import {
   verifyDescriptorAgainstRecipe,
   verifySignedRecipeDescriptor,
-  type CatalogTrustRoot,
 } from './registry-signatures.js';
 
-export interface ExtensionCoreDependencies {
+export interface ExtensionCoreDependencies extends SourceTrustDependencies {
   readonly db: AppDrizzleDb;
   readonly policy?: ExtensionInstallPolicy;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
-  readonly subtle?: SubtleCrypto | null;
 }
 
 export async function confirmExtensionInstall(
@@ -61,6 +63,7 @@ export async function confirmExtensionInstall(
     const trustContext = {
       db: deps.db,
       ...(deps.trustRoot !== undefined ? { trustRoot: deps.trustRoot } : {}),
+      ...(deps.catalogKeys !== undefined ? { catalogKeys: deps.catalogKeys } : {}),
       ...(deps.now !== undefined ? { now: deps.now } : {}),
       ...(deps.subtle !== undefined ? { subtle: deps.subtle } : {}),
     };
@@ -68,10 +71,11 @@ export async function confirmExtensionInstall(
     const trusted = await withCatalogTrustLock(deps.db, async () => {
       const stateResult = await loadTrustStateFor(trustContext);
       if (!stateResult.ok) return stateResult;
-      const verified = await verifySignedRecipeDescriptor(
-        descriptor,
-        verificationOptionsFor(trustContext, stateResult.value),
-      );
+      const options = await verificationOptionsFor(trustContext, stateResult.value);
+      if (!options.ok) return options;
+      const published = checkPublished(descriptor, options.value.sources);
+      if (!published.ok) return published;
+      const verified = await verifySignedRecipeDescriptor(descriptor, options.value.options);
       if (!verified.ok) return verified;
       const agreement = await verifyDescriptorAgainstRecipe(
         verified.value.descriptor,
@@ -89,6 +93,10 @@ export async function confirmExtensionInstall(
   const manifest = { ...sanitized, source: { ...sanitized.source, manifestUrl: origin.value } };
   const allowed = validateManifestInstallPolicy(manifest, deps.policy, origin.value);
   if (!allowed.ok) return allowed;
+  // This path records no key binding, so no recipe it installs can be approved for web.
+  if (isRecipe && (deps.policy ?? currentExtensionInstallPolicy()).runtime === 'web') {
+    return err(desktopOnlyError());
+  }
   const existing = (await listInstalledExtensions(deps.db)).find(
     (entry) => String(entry.id) === String(manifest.id),
   );

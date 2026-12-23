@@ -8,7 +8,6 @@ import {
   withoutRecipeFields,
 } from '@app/shared';
 import { validateRecipeDocument } from '@app/extensions-sdk';
-import type { AppDrizzleDb } from '@app/db';
 import type { PlatformAdapter, RecipeInstallLink } from '@app/platform';
 import {
   isExtensionInstallProtocolUrl,
@@ -22,6 +21,7 @@ import {
   transitionExtensionInstall,
 } from './install-session.js';
 import type { ExtensionInstallSession, ExtensionInstallSource } from './install-types.js';
+import { checkPublished, type SourceTrustDependencies } from './catalog/trust.js';
 import {
   loadTrustStateFor,
   saveTrustStateFor,
@@ -47,17 +47,12 @@ import {
   parseSignedRecipeDescriptor,
   verifyDescriptorAgainstRecipe,
   verifySignedRecipeDescriptor,
-  type CatalogTrustRoot,
   type PublisherKeyRecord,
   type PublisherKeyTrustInfo,
   type SignedRecipeDescriptor,
 } from './registry-signatures.js';
 
-export interface ExtensionTrustDependencies {
-  readonly db?: AppDrizzleDb;
-  readonly trustRoot?: CatalogTrustRoot;
-  readonly now?: () => number;
-  readonly subtle?: SubtleCrypto | null;
+export interface ExtensionTrustDependencies extends SourceTrustDependencies {
   readonly presentedKeys?: readonly PublisherKeyRecord[];
 }
 
@@ -213,16 +208,14 @@ async function prepareSignedRegistryEntry(
   const verifyNow = async () => {
     const stateResult = await loadTrustStateFor(trust);
     if (!stateResult.ok) return stateResult;
-    return verifySignedRecipeDescriptor(
-      descriptor,
-      verificationOptionsFor(
-        {
-          ...trust,
-          ...(presentedKeys.length > 0 ? { presentedKeys } : {}),
-        },
-        stateResult.value,
-      ),
+    const trusted = await verificationOptionsFor(
+      { ...trust, ...(presentedKeys.length > 0 ? { presentedKeys } : {}) },
+      stateResult.value,
     );
+    if (!trusted.ok) return trusted;
+    const published = checkPublished(descriptor, trusted.value.sources);
+    if (!published.ok) return published;
+    return verifySignedRecipeDescriptor(descriptor, trusted.value.options);
   };
   const verified = await verifyNow();
   if (!verified.ok) return verified;

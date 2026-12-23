@@ -1,7 +1,7 @@
 # Source catalogue
 
 The signed list of sources the provider store shows (#788). Code: `packages/extensions/src/core/catalog`.
-The app downloads and saves it, but no screen shows it yet. While `public-keys.ts` lists no key for a channel, every catalogue of that channel is
+The app downloads and saves it and installed sources follow it, but no screen shows it yet. While `public-keys.ts` lists no key for a channel, every catalogue of that channel is
 refused.
 
 ## Signing
@@ -85,14 +85,47 @@ floor, and every read verifies the envelope again.
   token; automatic requests use the one the sync pass left.
 - **Failures.** Anything but a verified catalogue leaves the saved one in place and shows no message. A catalogue in a
   newer format sets `needsAppUpdate`, which stays until the app can read that format or a readable one arrives.
-- **Damaged floor.** It is rebuilt from the saved envelope, verified again; an expired one works too. If the envelope is
+- **Damaged floor.** It is rebuilt from the saved envelope, verified again; an expired one works too. The same happens
+  when the floor is readable but has an unknown key or a lower revision than the envelope. If the envelope is
   also unusable, the device starts over like a new install, because refusing would lock it out for good.
 - **Damaged envelope.** The floor still applies, and the next request asks for a full copy.
 
+### What it changes for installed sources
+
+`core/catalog/trust.ts` combines the saved catalogue with the keys shipped in the app. A source belongs to an entry when
+both the id and the publisher match.
+
+| In the catalogue                             | Effect                                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| A family key                                 | Official while the current catalogue lists it, checked by fingerprint                                         |
+| `revokedKeys`, `revokedDigests`, revoked key | The source is revoked: no new calls, no installs                                                              |
+| `status: "paused"`                           | No new calls, installs or updates; stored chapters stay readable. Also covers an exact unsigned copy          |
+| `descriptor.digest`, `webReleases`           | The only releases of that source that can be installed                                                        |
+| `webReleases`                                | The only releases that run on web. A source without an entry falls back to the four pins in `official-web.ts` |
+| `descriptor.version`                         | Updates come from comparing it; only a newer release is fetched, and it must have the listed digest           |
+
+- **No usable catalogue** (never fetched, damaged, unknown key): only the shipped keys and pins count, and updates ask each
+  source's own URL as before. Installed sources keep running.
+- **Hidden entries.** An entry the app refuses (unknown `status`, descriptor out of date, repeated id) approves nothing, but
+  its source keeps its limits. The app reads the id, publisher, digests and pause from it and uses them only to refuse: a
+  release it does not list cannot be installed and does not run on web, not even a pinned one. A digest that cannot be
+  read counts as not listed, a publisher that cannot be read covers every publisher, and every copy of a repeated entry
+  must list the release. An entry without any readable id limits nothing, because nothing says which source it is about.
+- **Unsigned copies.** On desktop, an unsigned copy of a paused release is paused too. Any edit to the recipe changes its
+  digest and makes it the reader's own recipe, which a pause does not cover.
+- **Revocation limit.** The app checks its own revocations and the catalogue's as one list, with at most 128 key ids and
+  128 digests. A key in `publisherKeys` with `status: "revoked"` counts as a key id. Past the limit every signed install
+  and update is refused; installed sources keep running and revoked ones stay stopped. So `revokedKeys` plus revoked
+  `publisherKeys` plus the app's own list must stay within 128, and the same goes for the digests.
+- **Key id conflicts.** If the device already pinned another key under the same id, the catalogue's key is ignored there.
+- **Web.** A recipe without web approval is refused when it is installed and again when it is registered.
+
 ### `expiresAt`
 
-Optional. An expired catalogue is refused from the cache too, so a device that stays offline past that date loses
-the store and its web approvals. Leave it out unless that is wanted.
+Optional. An expired catalogue approves nothing: a device that stays offline past that date loses the store, the family
+keys that are not shipped in the app and the web approvals. What it revoked, paused or left out still holds, and no
+updates are offered until a newer one arrives. On web, a source it had approved says that the source list is out of date,
+not that it is only for desktop. Leave it out unless that is wanted.
 
 ## Publishing
 

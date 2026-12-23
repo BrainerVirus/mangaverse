@@ -369,12 +369,13 @@ describe('extension logs and trust store edges', () => {
 
     expect(await loadTrustStateFor({})).toMatchObject({ ok: true });
     expect(await saveTrustStateFor({}, state)).toMatchObject({ ok: true });
-    const defaults = verificationOptionsFor({}, state);
-    expect(defaults.trustRoot).toBe(OFFICIAL_CATALOG_TRUST_ROOT);
-    expect(Number.isFinite(defaults.nowMs)).toBe(true);
-    expect(defaults).not.toHaveProperty('subtle');
-    const explicit = verificationOptionsFor({ now: () => 123, subtle: null }, state);
-    expect(explicit).toMatchObject({ nowMs: 123, subtle: null });
+    const defaults = await verificationOptionsFor({}, state);
+    if (!defaults.ok) throw new Error(defaults.error.message);
+    expect(defaults.value.options.trustRoot).toBe(OFFICIAL_CATALOG_TRUST_ROOT);
+    expect(Number.isFinite(defaults.value.options.nowMs)).toBe(true);
+    expect(defaults.value.options).not.toHaveProperty('subtle');
+    const explicit = await verificationOptionsFor({ now: () => 123, subtle: null }, state);
+    expect(explicit).toMatchObject({ value: { options: { nowMs: 123, subtle: null } } });
   });
 });
 

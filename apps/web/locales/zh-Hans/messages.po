@@ -3680,6 +3680,11 @@ msgstr "更新检查：未记录清单 URL。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-data-copy.ts
+msgid "extensions.activity.updateCheck.notOffered"
+msgstr "更新检查：此来源没有可用的更新。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-data-copy.ts
 msgid "extensions.activity.updateCheck.older"
 msgstr "更新检查：远程版本早于已安装版本。"
 
@@ -4240,6 +4245,26 @@ msgstr "此提供方不支持该设置。"
 
 #. js-lingui-explicit-id
 #: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.catalogExpired"
+msgstr "此设备上的来源列表已过期。请连接互联网并登录，以便再次使用此来源。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.desktopOnly"
+msgstr "此来源仅在 MangaVerse 桌面应用中可用。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.notPublished"
+msgstr "这不是 MangaVerse 为此来源发布的版本。请稍后重试。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
+msgid "extensions.coreError.source.paused"
+msgstr "此来源目前已暂停。已存储的章节仍可阅读。"
+
+#. js-lingui-explicit-id
+#: app/lib/core-error-copy.ts
 msgid "extensions.coreError.update.notInstalled"
 msgstr "提供方未安装。"
 
@@ -4648,6 +4673,11 @@ msgstr "检查更新时发生网络错误。"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.detail.updateCheck.noManifestUrl"
 msgstr "此提供方未记录清单 URL，因此无法检查更新。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.detail.updateCheck.notOffered"
+msgstr "MangaVerse 没有适用于此设备的此来源更新。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -5291,6 +5321,11 @@ msgstr "无法检查任何提供方的更新。"
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.page.checkSummary.nothing"
 msgstr "没有已安装的提供方记录了可检查的清单网址。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.page.checkSummary.notOffered"
+msgstr "未找到更新。部分来源目前在此设备上不提供更新。"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -6280,6 +6315,11 @@ msgstr "已暂停"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustBadge.paused"
+msgstr "暂停中"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustBadge.revoked"
 msgstr "已撤销"
 
@@ -6332,6 +6372,16 @@ msgstr "{reason} 你选择保持原样。你仍然可以从已签名来源重新
 #: app/features/extensions/extensions-labels.ts
 msgid "extensions.trustNotice.keptUnverifiedTitle"
 msgstr "作为未验证保留"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedBody"
+msgstr "MangaVerse 已暂停此来源，因此目前不会发起新请求。已存储在此设备上的章节仍可阅读。"
+
+#. js-lingui-explicit-id
+#: app/features/extensions/extensions-labels.ts
+msgid "extensions.trustNotice.pausedTitle"
+msgstr "来源已暂停"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts

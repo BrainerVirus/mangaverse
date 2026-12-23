@@ -50,9 +50,12 @@ async function prepareLinkReview(
 }
 
 describe('prepareProtocolExtensionInstall', () => {
-  it.each(['desktop', 'web'] as const)(
-    'Given a pinned %s link, rejects tampering and pins only the confirmed publisher',
-    async (runtime) => {
+  it.each([
+    ['desktop', { ok: true }, 1],
+    ['web', { ok: false, error: { code: 'extensions.recipe.desktop_only' } }, 0],
+  ] as const)(
+    'Given a pinned %s link, rejects tampering and pins only on a confirm it allows',
+    async (runtime, outcome, installs) => {
       const { db } = await createSqlJsHarness();
       const key = await createSignedTestKey();
       const hash = await publisherKeyFingerprint(key.keyRecord);
@@ -103,12 +106,11 @@ describe('prepareProtocolExtensionInstall', () => {
       expect(await listInstalledExtensions(db)).toHaveLength(0);
       const before = await loadCatalogTrustState(db);
       expect(before.ok && before.value.pinnedKeys).toEqual({});
-      expect(await confirmRecipeInstall(result.value, deps)).toMatchObject({ ok: true });
+      expect(await confirmRecipeInstall(result.value, deps)).toMatchObject(outcome);
       const after = await loadCatalogTrustState(db);
-      expect(after.ok && Object.values(after.value.pinnedKeys)).toMatchObject([
-        { fingerprint: hash.value, trusted: false },
-      ]);
-      expect(await listInstalledExtensions(db)).toHaveLength(1);
+      const pins = [{ fingerprint: hash.value, trusted: false }].slice(0, installs);
+      expect(after.ok && Object.values(after.value.pinnedKeys)).toMatchObject(pins);
+      expect(await listInstalledExtensions(db)).toHaveLength(installs);
     },
   );
   it('parses mangaverse handoff url', async () => {

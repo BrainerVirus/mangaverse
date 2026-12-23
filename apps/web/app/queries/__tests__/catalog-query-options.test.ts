@@ -16,7 +16,7 @@ it('reads the saved catalogue without a request, and answers when there is none'
   vi.stubGlobal('fetch', fetchImpl);
   const { db } = await createSqlJsHarness();
   const data = await new QueryClient().fetchQuery(sourceCatalogQueryOptions(db));
-  expect(data).toEqual({ catalog: null, fetchedAt: null, needsAppUpdate: false });
+  expect(data).toEqual({ catalog: null, expired: null, fetchedAt: null, needsAppUpdate: false });
   expect(fetchImpl).not.toHaveBeenCalled();
 });
 

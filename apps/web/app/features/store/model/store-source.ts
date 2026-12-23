@@ -7,7 +7,6 @@ import {
   OFFICIAL_CATALOG_TRUST_ROOT,
   type CatalogSource,
   type InstallLifecycle,
-  type LocalizedText,
   type ProviderUpdateCheck,
   type SourceStatuses,
   type VerifiedCatalogSource,
@@ -20,6 +19,8 @@ import {
   type ExtensionInstallMetadata,
   type ProviderManifest,
 } from '@app/shared';
+
+import { localized } from '@/lib/localized-text';
 
 const BUNDLED_ID = String(MANGADEX_MANIFEST.id);
 const NEW_FOR_MS = 30 * 24 * 60 * 60_000;
@@ -90,10 +91,6 @@ const KNOWN_STATUSES: ReadonlySet<string> = new Set<CatalogSource['status']>([
   'paused',
   'draft',
 ]);
-
-function localized(text: LocalizedText, locale: string): string {
-  return text[locale] ?? text[locale.split('-')[0] ?? ''] ?? text.en;
-}
 
 /** Whether the release the catalogue offers now may run on web. */
 function isCurrentReleaseOnWeb(listing: VerifiedCatalogSource): boolean {
