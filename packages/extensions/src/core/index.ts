@@ -79,6 +79,15 @@ export type {
   ProviderActivitySummary,
   ProviderOperation,
 } from './extension-logs.js';
+export {
+  SOURCE_STATUS_SETTING_KEY,
+  isSourceBroken,
+  loadSourceStatuses,
+  recordConnection,
+  recordSourceFailure,
+  recordSourceSuccess,
+} from './source-status.js';
+export type { SourceFailureInput, SourceStatus, SourceStatuses } from './source-status.js';
 export { parseSemver, compareSemver, runProviderHealthCheck } from './health-check.js';
 export type {
   ProviderHealthCheckDependencies,

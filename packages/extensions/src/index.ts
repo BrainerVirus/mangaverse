@@ -103,7 +103,17 @@ export {
   type ExtensionLogLevel,
   type ProviderActivitySummary,
 } from './provider-activity.js';
-export { recordProviderFailure } from './core/index.js';
+export {
+  isSourceBroken,
+  loadSourceStatuses,
+  recordConnection,
+  recordProviderFailure,
+  recordSourceFailure,
+  recordSourceSuccess,
+  type SourceFailureInput,
+  type SourceStatus,
+  type SourceStatuses,
+} from './core/index.js';
 export {
   applyProviderUpdate,
   checkAllProviderUpdates,

@@ -15,21 +15,28 @@ export function answerDate(results: object): number | undefined {
   return dates.get(results);
 }
 
+export interface AnswerTracker {
+  readonly onAnswerAge: (ageMs: number) => void;
+  /** Whether any part was the gateway's old copy, given because the source failed. */
+  readonly isOldCopy: () => boolean;
+  readonly date: <T extends object>(results: T) => T;
+}
+
 /**
  * Follows one provider call. The date counts from before the request, so time spent on the
  * way never makes a copy look newer than it is, and a call made of several requests is as old
  * as its oldest part.
  */
-export function trackAnswerDate(): {
-  readonly onAnswerAge: (ageMs: number) => void;
-  readonly date: <T extends object>(results: T) => T;
-} {
+export function trackAnswerDate(): AnswerTracker {
   const askedAt = Date.now();
   let oldestMs = 0;
+  let oldCopy = false;
   return {
     onAnswerAge: (ageMs) => {
+      oldCopy = true;
       oldestMs = Math.max(oldestMs, ageMs);
     },
+    isOldCopy: () => oldCopy,
     date: (results) => {
       setAnswerDate(results, askedAt - oldestMs);
       return results;

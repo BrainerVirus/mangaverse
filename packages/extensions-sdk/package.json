@@ -50,6 +50,10 @@
     "./recipe": {
       "types": "./dist/recipe/index.d.ts",
       "default": "./dist/recipe/index.js"
+    },
+    "./recipe-test": {
+      "types": "./dist/recipe-test.d.ts",
+      "default": "./dist/recipe-test.js"
     }
   },
   "scripts": {
