@@ -77,6 +77,7 @@ if (sub === "deployment-branch-policies") {
 if (method === "PUT") {
   const body = JSON.parse(input);
   const rules = [{ type: "branch_policy" }];
+  if (state.returnsWaitTimer) rules.push({ type: "wait_timer", wait_timer: body.wait_timer });
   if (body.reviewers && !state.ignoreReviewers) {
     rules.push({
       type: "required_reviewers",
@@ -85,6 +86,7 @@ if (method === "PUT") {
     });
   }
   state.environments[name] = {
+    can_admins_bypass: true,
     protection_rules: rules,
     deployment_branch_policy: body.deployment_branch_policy,
     branches: [],
@@ -250,7 +252,71 @@ describe("a first run", () => {
   });
 });
 
+describe("the steps left for the owner", () => {
+  const untick = /untick "Allow administrators to bypass/;
+
+  it("asks to untick the admin bypass of production only", () => {
+    run();
+    assert.match(output.at(-1), untick);
+    assert.match(output.at(-1), /choose "production"/);
+    assert.doesNotMatch(output.at(-1), /choose "nightly"/);
+  });
+
+  it("no longer asks once the bypass is off", () => {
+    run();
+    changeState((state) => {
+      state.environments.production.can_admins_bypass = false;
+    });
+    run();
+    assert.doesNotMatch(output.at(-1), untick);
+    assert.match(output.at(-1), /1\. Copy the whole folder/);
+  });
+});
+
 describe("running again", () => {
+  it("accepts its own environments when GitHub returns the zero wait timer", () => {
+    changeState((state) => {
+      state.returnsWaitTimer = true;
+    });
+    run();
+    const before = writes().length;
+    run();
+    assert.equal(writes().length, before);
+  });
+
+  for (const name of ["production", "nightly"]) {
+    it(`stores the same key again when the ${name} upload could not be confirmed`, () => {
+      changeState((state) => {
+        state.failOn = `environments/${name}/secrets/`;
+      });
+      assert.throws(() => run(), refusal(/HTTP 500/));
+      assert.ok(readState().secrets[name], "the upload itself went through");
+      const files = readKeyFiles();
+      run();
+      assert.deepEqual(readKeyFiles(), files);
+      const { secrets } = readState();
+      assert.equal(secrets.production.value, files["mangaverse-catalog-v1.pem"]);
+      assert.equal(secrets.nightly.value, files["mangaverse-catalog-nightly-v1.pem"]);
+      const before = writes().length;
+      run();
+      assert.equal(writes().length, before, "the upload is now recorded");
+    });
+  }
+
+  it("deletes private-key files left by a killed run and nothing else", () => {
+    mkdirSync(keysDir, { mode: 0o700 });
+    const leftover = join(keysDir, `${FILES[0]}.4242.tmp`);
+    const other = join(keysDir, "notes.4242.tmp");
+    for (const path of [leftover, other]) writeFileSync(path, "x", { mode: 0o600 });
+    run({ dryRun: true });
+    assert.ok(existsSync(leftover));
+    assert.ok(output.some((line) => line.startsWith(`would delete ${leftover}`)));
+    run();
+    assert.ok(!existsSync(leftover));
+    assert.ok(existsSync(other));
+    assert.ok(output.some((line) => line.startsWith(`Deleted ${leftover}`)));
+  });
+
   it("changes nothing after a complete run", () => {
     run();
     const before = { files: readKeyFiles(), writes: writes().length };
@@ -355,29 +421,49 @@ describe("refusing to replace anything", () => {
     deployment_branch_policy: { protected_branches: false, custom_branch_policies: true },
     branches: [{ name: "main", type: "branch" }],
   });
-  for (const [what, name, environment, message] of [
-    ["no approval", "production", protection([]), /reviewers are nobody/],
-    ["another reviewer", "production", protection([OWNER.id, 8]), /reviewers are u7, u8/],
-    ["an unexpected approval", "nightly", protection([OWNER.id]), /expected nobody/],
-    ["a wait timer", "nightly", protection([], [{ type: "wait_timer" }]), /wait_timer/],
-    [
-      "every branch allowed",
-      "nightly",
-      { ...protection([]), deployment_branch_policy: null },
-      /not limited to chosen branches/,
-    ],
-    [
-      "another branch allowed",
-      "nightly",
-      { ...protection([]), branches: [{ name: "main" }, { name: "dev" }] },
-      /expected only branch main/,
-    ],
-    [
-      "a tag named main",
-      "nightly",
-      { ...protection([]), branches: [{ name: "main", type: "tag" }] },
-      /tag main/,
-    ],
+  for (const { what, name, environment, message } of [
+    {
+      what: "no approval",
+      name: "production",
+      environment: protection([]),
+      message: /reviewers are nobody/,
+    },
+    {
+      what: "another reviewer",
+      name: "production",
+      environment: protection([OWNER.id, 8]),
+      message: /reviewers are u7, u8/,
+    },
+    {
+      what: "an unexpected approval",
+      name: "nightly",
+      environment: protection([OWNER.id]),
+      message: /expected nobody/,
+    },
+    {
+      what: "a wait timer",
+      name: "nightly",
+      environment: protection([], [{ type: "wait_timer", wait_timer: 30 }]),
+      message: /wait_timer/,
+    },
+    {
+      what: "every branch allowed",
+      name: "nightly",
+      environment: { ...protection([]), deployment_branch_policy: null },
+      message: /not limited to chosen branches/,
+    },
+    {
+      what: "another branch allowed",
+      name: "nightly",
+      environment: { ...protection([]), branches: [{ name: "main" }, { name: "dev" }] },
+      message: /expected only branch main/,
+    },
+    {
+      what: "a tag named main",
+      name: "nightly",
+      environment: { ...protection([]), branches: [{ name: "main", type: "tag" }] },
+      message: /tag main/,
+    },
   ]) {
     it(`stops when ${name} exists with ${what}`, () => {
       changeState((state) => {
@@ -436,6 +522,36 @@ describe("the command", () => {
     assert.match(result.stderr, /your own terminal/);
     assert.equal(readState().calls.length, 0);
     assert.ok(!existsSync(keysDir));
+  });
+
+  for (const value of ["child_process", "http,CHILD_PROCESS", "child*", "*"]) {
+    it(`refuses NODE_DEBUG=${value}, which would print the keys`, () => {
+      env.NODE_DEBUG = value;
+      refusesUntouched(/NODE_DEBUG/);
+      assert.equal(readState().calls.length, 0);
+    });
+  }
+
+  it("accepts a NODE_DEBUG that does not cover child processes", () => {
+    env.NODE_DEBUG = "http,net";
+    run({ dryRun: true });
+    assert.match(output[0], /Dry run/);
+  });
+
+  it("still runs on a Node without import.meta.main", () => {
+    const hook = `import { registerHooks } from "node:module";
+      registerHooks({ load(url, context, next) {
+        const loaded = next(url, context);
+        if (!url.endsWith("/setup-keys.mjs")) return loaded;
+        return { ...loaded, source: "import.meta.main = undefined;" + loaded.source };
+      } });`;
+    const result = spawnSync(
+      process.execPath,
+      ["--import", `data:text/javascript,${encodeURIComponent(hook)}`, SCRIPT, "--dryrun"],
+      { env, encoding: "utf8" },
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Usage/);
   });
 
   it("refuses an unknown option instead of ignoring it", () => {

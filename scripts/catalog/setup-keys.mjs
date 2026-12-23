@@ -1,15 +1,19 @@
 // `pnpm catalog:setup-keys`: the owner's one-time setup of the source catalogue signing keys.
 // See docs/source-catalog.md, "Creating the keys". Every check runs before the first change, and
-// the script never replaces a key, an environment or a secret. Private keys go to the key folder
+// the script never replaces a key, an environment or a secret; the one exception is a secret whose
+// upload by this script was interrupted. Private keys go to the key folder
 // and to `gh secret set` over stdin; they are never printed and never passed as an argument.
 import { spawnSync } from "node:child_process";
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import {
   chmodSync,
+  existsSync,
   linkSync,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -115,6 +119,16 @@ function writeNewPrivateFile(path, text) {
   }
 }
 
+/** Private-key files that a killed run left behind. No run ever reads them. */
+function findLeftovers(keysDir) {
+  if (!lstatOrNull(keysDir)?.isDirectory()) return [];
+  return readdirSync(keysDir)
+    .filter(
+      (name) => KEY_IDS.some((id) => name.startsWith(`${id}.pem.`)) && /\.\d+\.tmp$/.test(name),
+    )
+    .map((name) => join(keysDir, name));
+}
+
 function createKey(keysDir, id) {
   const { privateKey } = generateKeyPairSync("ed25519");
   const pem = privateKey.export({ type: "pkcs8", format: "pem" });
@@ -142,7 +156,9 @@ function renderPublicKeys(keys) {
 
 // --- Upload record -------------------------------------------------------------------------------
 // GitHub never returns a secret's value. This file remembers which uploads this script made, so a
-// second run can tell them from a secret somebody else stored. It holds nothing private.
+// second run can tell them from a secret somebody else stored. An upload is recorded as pending
+// before it starts, so a run that stops before the result is known can store the same key again.
+// It holds nothing private.
 
 function readProgress(keysDir) {
   try {
@@ -161,6 +177,18 @@ function saveProgress(keysDir, progress) {
 }
 
 // --- GitHub --------------------------------------------------------------------------------------
+
+/** With this on, Node prints every `spawnSync` input, which would show the private keys. */
+function debugShowsKeys(nodeDebug) {
+  return (nodeDebug ?? "").split(",").some((entry) => {
+    const pattern = entry
+      .trim()
+      .split("*")
+      .map((part) => part.replace(/[^\w]/g, "\\$&"))
+      .join(".*");
+    return new RegExp(`^${pattern}$`, "i").test("child_process");
+  });
+}
 
 function createGitHub(env) {
   const run = (args, input) => {
@@ -223,6 +251,7 @@ function protectionProblems(environment, needsApproval, user) {
   let reviewers = [];
   for (const rule of environment.protection_rules ?? []) {
     if (rule.type === "branch_policy") continue;
+    if (rule.type === "wait_timer" && rule.wait_timer === 0) continue;
     if (rule.type === "required_reviewers") {
       reviewers = rule.reviewers ?? [];
       if (rule.prevent_self_review) problems.push("you could not approve your own runs");
@@ -300,16 +329,16 @@ function inspect({ keysDir, publicKeysFile, github }) {
     const { environment, active } = channel;
     const state = readEnvironment(github, channel, user, problems);
     const secret = state === "missing" ? null : github.get(secretPath(environment));
+    const ours = progress[environment];
+    const sameKey = ours !== undefined && ours.publicKey === keys.get(active)?.publicKey;
+    const interrupted = sameKey && ours.pending === true;
     if (secret && missingKeys.length > 0) {
       problems.push(
         `${SECRET} already exists in "${environment}", but these private keys are not in ` +
           `${keysDir}: ${missingKeys.join(", ")}. New keys would not match it.`,
       );
-    } else if (secret) {
-      const ours = progress[environment];
-      const isOurs =
-        ours?.updatedAt === secret.updated_at && ours?.publicKey === keys.get(active)?.publicKey;
-      if (!isOurs) {
+    } else if (secret && !interrupted) {
+      if (!sameKey || ours.updatedAt !== secret.updated_at) {
         problems.push(
           `${SECRET} already exists in "${environment}", and there is no record that this script ` +
             "stored it. GitHub cannot show its value. If you are sure it may be replaced, delete " +
@@ -317,7 +346,7 @@ function inspect({ keysDir, publicKeysFile, github }) {
         );
       }
     }
-    return { ...channel, state, hasSecret: secret !== null };
+    return { ...channel, state, hasSecret: secret !== null && !interrupted };
   });
 
   if (problems.length > 0) {
@@ -325,12 +354,14 @@ function inspect({ keysDir, publicKeysFile, github }) {
       `Nothing was changed. Fix this first:\n${problems.map((line) => `- ${line}`).join("\n")}`,
     );
   }
-  return { user, keys, missingKeys, progress, source, sourceIsEmpty, channels };
+  const leftovers = findLeftovers(keysDir);
+  return { user, keys, missingKeys, leftovers, progress, source, sourceIsEmpty, channels };
 }
 
-function planLines({ user, missingKeys, sourceIsEmpty, channels }, keysDir) {
+function planLines({ user, missingKeys, leftovers, sourceIsEmpty, channels }, keysDir) {
   const line = (todo, text) => `${todo ? "would" : "done: "} ${text}`;
   return [
+    ...leftovers.map((path) => line(true, `delete ${path}, left by an interrupted run`)),
     ...KEY_IDS.map((id) =>
       line(missingKeys.includes(id), `create ${join(keysDir, `${id}.pem`)} (0600)`),
     ),
@@ -371,8 +402,12 @@ function setUpEnvironment(github, channel, user) {
 }
 
 function apply(found, { keysDir, publicKeysFile, github, log }) {
-  const { user, keys, missingKeys, progress, source, sourceIsEmpty, channels } = found;
+  const { user, keys, missingKeys, leftovers, progress, source, sourceIsEmpty, channels } = found;
   mkdirSync(keysDir, { recursive: true, mode: 0o700 });
+  for (const path of leftovers) {
+    rmSync(path);
+    log(`Deleted ${path}, left by an interrupted run`);
+  }
   for (const id of missingKeys) {
     keys.set(id, createKey(keysDir, id));
     log(`Created ${join(keysDir, `${id}.pem`)}`);
@@ -389,6 +424,8 @@ function apply(found, { keysDir, publicKeysFile, github, log }) {
     }
     if (hasSecret) continue;
     const { pem, publicKey } = keys.get(active);
+    progress[environment] = { publicKey, pending: true };
+    saveProgress(keysDir, progress);
     github.setSecret(environment, pem);
     const updatedAt = github.get(secretPath(environment))?.updated_at;
     if (!updatedAt) throw new SetupStop(`GitHub does not list ${SECRET} in "${environment}".`);
@@ -396,24 +433,43 @@ function apply(found, { keysDir, publicKeysFile, github, log }) {
     saveProgress(keysDir, progress);
     log(`Stored ${active} as ${SECRET} in "${environment}"`);
   }
+  // Only the settings page can turn this off, so it becomes a step for the owner.
+  return channels
+    .filter(({ needsApproval }) => needsApproval)
+    .map(({ environment }) => environment)
+    .filter((name) => github.get(environmentPath(name))?.can_admins_bypass !== false);
 }
 
-function nextSteps(keysDir) {
+function nextSteps(keysDir, bypassable) {
+  const steps = [
+    ...bypassable.map(
+      (name) => `Make the approval of "${name}" binding for admins too. Open
+     https://github.com/${REPO}/settings/environments
+   choose "${name}", untick "Allow administrators to bypass configured protection rules"
+   and save.`,
+    ),
+    `Copy the whole folder ${keysDir} to offline storage, such as a USB stick.`,
+    `Check the copy. This must print nothing:
+     diff -rq "${keysDir}" /path/to/the/copy`,
+    `Delete the folder from this computer:
+     rm -r "${keysDir}"`,
+    `Commit this file and open a PR. It holds public keys only:
+     ${PUBLIC_KEYS_PATH}`,
+  ];
   return `
 Done. What is left for you:
 
-1. Copy the whole folder ${keysDir} to offline storage, such as a USB stick.
-2. Check the copy. This must print nothing:
-     diff -rq "${keysDir}" /path/to/the/copy
-3. Delete the folder from this computer:
-     rm -r "${keysDir}"
-4. Commit this file and open a PR. It holds public keys only:
-     ${PUBLIC_KEYS_PATH}
+${steps.map((step, index) => `${index + 1}. ${step}`).join("\n")}
 
 Never share the .pem files or paste them anywhere.`;
 }
 
 export function setupKeys({ home, publicKeysFile, env, log, dryRun = false }) {
+  if (debugShowsKeys(env.NODE_DEBUG)) {
+    throw new SetupStop(
+      "NODE_DEBUG includes child_process, which would print the private keys. Run: unset NODE_DEBUG",
+    );
+  }
   const context = {
     keysDir: join(home, "mangaverse-keys"),
     publicKeysFile,
@@ -426,14 +482,15 @@ export function setupKeys({ home, publicKeysFile, env, log, dryRun = false }) {
     for (const line of planLines(found, context.keysDir)) log(line);
     return;
   }
+  let bypassable;
   try {
-    apply(found, context);
+    bypassable = apply(found, context);
   } catch (error) {
     log("\nStopped part way. Fix the problem below and run the same command again.");
     log("Keys that were already created are kept and used again.\n");
     throw error;
   }
-  log(nextSteps(context.keysDir));
+  log(nextSteps(context.keysDir, bypassable));
 }
 
 function main(args) {
@@ -456,7 +513,14 @@ function main(args) {
   });
 }
 
-if (import.meta.main) {
+/** `import.meta.main` needs Node 24.2; on an older one the command would silently do nothing. */
+function isCommand() {
+  const started = process.argv[1];
+  if (!started || !existsSync(started)) return false;
+  return realpathSync(started) === realpathSync(fileURLToPath(import.meta.url));
+}
+
+if (isCommand()) {
   try {
     main(process.argv.slice(2));
   } catch (error) {
