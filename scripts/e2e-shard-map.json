@@ -56,12 +56,14 @@
     },
     {
       "shard": 5,
-      "estimatedSeconds": 593.75,
+      "estimatedSeconds": 628.75,
       "files": [
         "e2e-production/backup-complete.spec.ts",
         "e2e-production/design-audit.spec.ts",
         "e2e-production/design-foundation.spec.ts",
         "e2e-production/grid-skeleton-contract.spec.ts",
+        "e2e-production/manga-card-hold.spec.ts",
+        "e2e-production/manga-card-touch.spec.ts",
         "e2e-production/manga-detail-controls.spec.ts",
         "e2e-production/manga-detail-design.spec.ts",
         "e2e-production/manga-detail-mappings.spec.ts",

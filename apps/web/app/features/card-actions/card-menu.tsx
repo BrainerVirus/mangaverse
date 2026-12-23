@@ -1,7 +1,17 @@
 import type { I18n } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import type { ActionMenuEntry } from '@app/design-system';
-import { Check, Download, Heart, Tags, Trash2 } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  Download,
+  ExternalLink,
+  Eye,
+  Heart,
+  Star,
+  Tags,
+  Trash2,
+} from 'lucide-react';
 import type { LibraryEntry, LibraryStatus } from '@app/shared';
 import { LIBRARY_STATUS_ENTRIES } from '@/features/library/status-labels.js';
 
@@ -10,6 +20,8 @@ export const CARD_ACTION = {
   open: 'open',
   quickLook: 'quick-look',
   addToLibrary: 'add-to-library',
+  /** The filled heart: removes at once and offers Undo, unlike the menu row, which asks first. */
+  unheart: 'unheart',
   toggleFavorite: 'toggle-favorite',
   categories: 'categories',
   downloadNextUnread: 'download-next-unread',
@@ -33,25 +45,52 @@ export interface CardMenuInput {
   readonly inLibrary?: boolean | undefined;
 }
 
+function openItem(i18n: I18n): ActionMenuEntry {
+  return {
+    value: CARD_ACTION.open,
+    label: i18n._(msg({ id: 'mangaCard.openTitle', message: 'Open title' })),
+    quickLabel: i18n._(msg({ id: 'discover.open', message: 'Open' })),
+    icon: <BookOpen aria-hidden="true" className="size-4" />,
+  };
+}
+
+function quickLookItem(i18n: I18n, { tile = false } = {}): ActionMenuEntry {
+  const label = i18n._(msg({ id: 'quickLook.title', message: 'Quick look' }));
+  return {
+    value: CARD_ACTION.quickLook,
+    label,
+    ...(tile ? { quickLabel: label } : {}),
+    icon: <Eye aria-hidden="true" className="size-4" />,
+  };
+}
+
+function openSourceItem(i18n: I18n): ActionMenuEntry {
+  return {
+    value: CARD_ACTION.openSource,
+    label: i18n._(msg({ id: 'mangaCard.openSource', message: 'Open source' })),
+    quickLabel: i18n._(msg({ id: 'detail.fact.source', message: 'Source' })),
+    icon: <ExternalLink aria-hidden="true" className="size-4" />,
+  };
+}
+
 function notInLibraryItems(i18n: I18n): ActionMenuEntry[] {
   return [
-    {
-      value: CARD_ACTION.open,
-      label: i18n._(msg({ id: 'mangaCard.openTitle', message: 'Open title' })),
-    },
-    {
-      value: CARD_ACTION.quickLook,
-      label: i18n._(msg({ id: 'quickLook.title', message: 'Quick look' })),
-    },
+    openItem(i18n),
+    quickLookItem(i18n, { tile: true }),
     { type: 'separator' },
     {
       value: CARD_ACTION.addToLibrary,
       label: i18n._(msg({ id: 'discover.addToLibrary', message: 'Add to library' })),
+      quickLabel: i18n._(
+        msg({
+          id: 'mangaCard.quick.save',
+          comment: 'Short tile label under a heart icon; saves the title to the library.',
+          message: 'Save',
+        }),
+      ),
+      icon: <Heart aria-hidden="true" className="size-4" />,
     },
-    {
-      value: CARD_ACTION.openSource,
-      label: i18n._(msg({ id: 'mangaCard.openSource', message: 'Open source' })),
-    },
+    openSourceItem(i18n),
   ];
 }
 
@@ -61,14 +100,8 @@ export function buildCardMenuItems(i18n: I18n, input: CardMenuInput): readonly A
   if (entry === undefined) {
     if (input.inLibrary === true) {
       return [
-        {
-          value: CARD_ACTION.open,
-          label: i18n._(msg({ id: 'mangaCard.openTitle', message: 'Open title' })),
-        },
-        {
-          value: CARD_ACTION.quickLook,
-          label: i18n._(msg({ id: 'quickLook.title', message: 'Quick look' })),
-        },
+        openItem(i18n),
+        quickLookItem(i18n),
         { type: 'separator' },
         {
           value: 'in-library',
@@ -76,10 +109,7 @@ export function buildCardMenuItems(i18n: I18n, input: CardMenuInput): readonly A
           icon: <Check aria-hidden="true" className="size-4" />,
           disabled: true,
         },
-        {
-          value: CARD_ACTION.openSource,
-          label: i18n._(msg({ id: 'mangaCard.openSource', message: 'Open source' })),
-        },
+        openSourceItem(i18n),
       ];
     }
     return notInLibraryItems(i18n);
@@ -114,22 +144,17 @@ export function buildCardMenuItems(i18n: I18n, input: CardMenuInput): readonly A
   const canDownloadNextUnread = entry.unreadCount > 0;
 
   return [
-    {
-      value: CARD_ACTION.open,
-      label: i18n._(msg({ id: 'mangaCard.openTitle', message: 'Open title' })),
-    },
-    {
-      value: CARD_ACTION.quickLook,
-      label: i18n._(msg({ id: 'quickLook.title', message: 'Quick look' })),
-    },
+    openItem(i18n),
+    quickLookItem(i18n),
     { type: 'separator' },
     {
       value: CARD_ACTION.toggleFavorite,
       label: entry.favorite
         ? i18n._(msg({ id: 'detail.removeFavorite', message: 'Remove favorite' }))
         : i18n._(msg({ id: 'library.favorite', message: 'Favorite' })),
+      quickLabel: i18n._(msg({ id: 'library.favorite', message: 'Favorite' })),
       icon: (
-        <Heart aria-hidden="true" className={entry.favorite ? 'size-4 fill-current' : 'size-4'} />
+        <Star aria-hidden="true" className={entry.favorite ? 'size-4 fill-current' : 'size-4'} />
       ),
     },
     { type: 'separator' },
@@ -143,14 +168,18 @@ export function buildCardMenuItems(i18n: I18n, input: CardMenuInput): readonly A
     {
       value: CARD_ACTION.downloadNextUnread,
       label: i18n._(msg({ id: 'mangaCard.downloadNextUnread', message: 'Download next unread' })),
+      quickLabel: i18n._(
+        msg({
+          id: 'mangaCard.quick.download',
+          comment: 'Short tile label under a download icon; downloads the next unread chapter.',
+          message: 'Download',
+        }),
+      ),
       icon: <Download aria-hidden="true" className="size-4" />,
       disabled: !canDownloadNextUnread,
     },
     { type: 'separator' },
-    {
-      value: CARD_ACTION.openSource,
-      label: i18n._(msg({ id: 'mangaCard.openSource', message: 'Open source' })),
-    },
+    openSourceItem(i18n),
     { type: 'separator' },
     {
       value: CARD_ACTION.removeFromLibrary,

@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Covers are now posters: the art fills the card with the title inside it, so more titles fit on screen. The heart means "in my library" everywhere and saves in one tap with Undo, Favorite is now a star, and holding a cover opens a large preview with its main actions. List and compact rows have the heart too (#770).
 - the app now remembers on this device when a source stops responding, so the coming source store can say since when (#788).
 - New logo: a reader peeking over an open book. It replaces the temporary gold M and red seal in the app, the browser tab, the installed web app and the desktop app. Inside the app it wears the theme's pet and colours, and the browser tab icon takes the theme's colours. An icon already on a Home Screen may stay the same until it is removed and added again (#787).
 - The reader's controls on phones are now one deck at the bottom, within thumb reach: title, chapters and language, settings and exit, a filmstrip of pages, and the previous and next chapter. The phone More menu is gone; its actions are in reader settings. Chapters opens a list with the title's languages instead of leaving the reader, and the reader's top bar on wider screens has equal padding on every side (#774).
@@ -20,6 +21,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Going Back to the library right after opening a title now returns to where you were instead of the top (#770).
+- Removing a title no longer warns that its progress and favorite are gone at once: they come back if you undo or add it again before closing or reloading the app (#770).
 - install checks, diagnostics and backups now use the app's real version instead of a fixed placeholder.
 - The "L-shaped" tap layout can open the reader controls again: its centre was covered by page-turn zones (#774).
 - The installed web app (iPhone and iPad Home Screen, Android, desktop) keeps every route in its own window instead of opening browser bars, with its own icons and a status bar colour that follows the theme. An existing Home Screen icon has to be removed and added again (#765).

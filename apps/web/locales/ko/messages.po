@@ -1716,6 +1716,7 @@ msgid "detail.fact.lastUpdated"
 msgstr "마지막 업데이트"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
@@ -2570,7 +2571,6 @@ msgid "diagnostics.yes"
 msgstr "예"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
@@ -2696,6 +2696,7 @@ msgid "discover.offline.title"
 msgstr "탐색에는 연결이 필요합니다"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.open"
 msgstr "열기"
@@ -6464,6 +6465,11 @@ msgid "feedback.saving"
 msgstr "저장 중…"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
+msgid "feedback.undo"
+msgstr "실행 취소"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6855,6 +6861,7 @@ msgid "library.activity"
 msgstr "활동"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
 #: app/queries/library-mutation-options.ts
 msgid "library.added"
 msgstr "라이브러리에 추가됨"
@@ -7287,6 +7294,11 @@ msgid "library.recentlyUpdated.previous"
 msgstr "이전 최근 업데이트된 작품"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
+msgid "library.removed"
+msgstr "라이브러리에서 제거됨"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.cancel"
 msgstr "라이브러리에 유지"
@@ -7299,7 +7311,7 @@ msgstr "작품 제거"
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.description"
-msgstr "읽기 진행률과 즐겨찾기가 이 기기에서 제거됩니다. 언제든지 작품을 다시 추가할 수 있습니다."
+msgstr "앱을 닫거나 새로고침하기 전에 실행 취소하거나 작품을 다시 추가하면 읽기 진행률과 즐겨찾기도 복원됩니다."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
@@ -7939,6 +7951,7 @@ msgid "library.unreadCount"
 msgstr "{count}개 읽지 않음"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8254,6 +8267,12 @@ msgstr "즐겨찾기에 추가됨"
 msgid "mangaCard.favoriteRemoved"
 msgstr "즐겨찾기에서 제거됨"
 
+#. Toggle button on a cover: pressed means the title is in the library.
+#. js-lingui-explicit-id
+#: app/components/manga/LibraryHeart.tsx
+msgid "mangaCard.libraryHeart"
+msgstr "라이브러리에 저장: {title}"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8274,16 +8293,26 @@ msgid "mangaCard.offlinePartial"
 msgstr "{offlineChapters}/{totalChapters} 오프라인"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
 msgstr "소스 열기"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openTitle"
 msgstr "작품 열기"
+
+#. Short tile label under a download icon; downloads the next unread chapter.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.quick.download"
+msgstr "다운로드"
+
+#. Short tile label under a heart icon; saves the title to the library.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.quick.save"
+msgstr "저장"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8315,7 +8344,6 @@ msgid "mangaCard.readingProgress"
 msgstr "{0} 읽기 진행률"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
@@ -10064,7 +10092,6 @@ msgid "quickLook.sheetDescription"
 msgstr "그리드를 떠나지 않고 이 제목을 미리 봅니다."
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/quick-look/components/QuickLookHost.tsx
 msgid "quickLook.title"

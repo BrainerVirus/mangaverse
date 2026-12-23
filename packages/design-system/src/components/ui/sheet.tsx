@@ -356,6 +356,8 @@ interface SheetContentProps extends Omit<
    * header/footer in view while `SheetBody` scrolls between them (reader settings).
    */
   layout?: 'scroll' | 'fixed';
+  /** The close button sits over artwork: it gets the solid poster disc instead of bare ink. */
+  closeOnArt?: boolean;
 }
 
 /** Whether the sheet panel paints the reader stage tier (§7.6). */
@@ -393,6 +395,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       onEscapeKeyDown,
       closeLabel = 'Close',
       layout = 'scroll',
+      closeOnArt = false,
       ...props
     },
     ref,
@@ -482,6 +485,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                   buttonSizes.icon,
                   'absolute top-4 right-4 text-muted-foreground',
                   surface === 'glass' && 'text-foreground',
+                  closeOnArt &&
+                    'poster-disc text-stage-foreground hover:poster-disc hover:text-stage-foreground',
                 )}
                 aria-label={closeLabel}
               >

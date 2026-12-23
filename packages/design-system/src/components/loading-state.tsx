@@ -22,8 +22,6 @@ export interface LoadingStateProps {
    * browse-role row (Discover).
    */
   columns?: 'browse' | 'related' | 'row';
-  /** `grid` only: reserve the one-line caption a library card carries under its cover. */
-  caption?: boolean;
   /** `sections` only: placeholder rows inside each card. */
   rows?: number;
 }
@@ -52,19 +50,14 @@ function DetailSkeleton() {
 }
 
 /**
- * A cover-shaped cell: the card's own aspect ratio, plus its caption line when it has one. Cover
+ * A cover-shaped cell: the card's own aspect ratio. Cover
  * placeholders carry the theme's cover texture (DESIGN.md §2.6) over the skeleton fill; the
  * geometry is the final card's.
  */
-function GridCell({ caption, className }: { caption: boolean; className?: string }) {
+function GridCell({ className }: { className?: string }) {
   return (
     <div className={className}>
       <Skeleton className="aspect-2/3 w-full rounded-box texture-cover" />
-      {caption ? (
-        <div className="mt-1 px-1">
-          <Skeleton className="h-4 w-16 rounded-control" />
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -72,12 +65,10 @@ function GridCell({ caption, className }: { caption: boolean; className?: string
 function GridSkeleton({
   count,
   columns,
-  caption,
   baseId,
 }: {
   count: number | undefined;
   columns: 'browse' | 'related' | 'row';
-  caption: boolean;
   baseId: string;
 }) {
   const explicit = count !== undefined && count > 0;
@@ -99,11 +90,7 @@ function GridSkeleton({
       {Array.from({ length: cells }).map((_, i) => {
         const className = cellClass();
         return (
-          <GridCell
-            key={`${baseId}-${i}`}
-            caption={caption}
-            {...(className === undefined ? {} : { className })}
-          />
+          <GridCell key={`${baseId}-${i}`} {...(className === undefined ? {} : { className })} />
         );
       })}
     </div>
@@ -153,21 +140,13 @@ function SectionsSkeleton({
   );
 }
 
-export function LoadingState({
-  type,
-  count,
-  columns = 'browse',
-  caption = false,
-  rows = 2,
-}: LoadingStateProps) {
+export function LoadingState({ type, count, columns = 'browse', rows = 2 }: LoadingStateProps) {
   const itemCount = type === 'list' ? 8 : type === 'sections' ? 3 : 1;
   const actualCount = count !== undefined && count > 0 ? count : itemCount;
   const baseId = useId();
   return (
     <StateFrame padding="none" align="stretch" className="@container w-full">
-      {type === 'grid' && (
-        <GridSkeleton count={count} columns={columns} caption={caption} baseId={baseId} />
-      )}
+      {type === 'grid' && <GridSkeleton count={count} columns={columns} baseId={baseId} />}
       {type === 'list' && (
         // The `DividedList` geometry (DESIGN.md §7.3): rows split by one hairline, no box per
         // row, flush first and last rows, so the skeleton lands on the final list's lines.

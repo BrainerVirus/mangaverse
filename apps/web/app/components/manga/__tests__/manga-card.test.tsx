@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, cleanup } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
+import { LONG_PRESS_MS } from '@/lib/long-press.js';
+import { LocaleScope } from '@/i18n/LocaleScope';
+import { LibraryHeart } from '../LibraryHeart.js';
 import { MangaCard } from '../manga-card.js';
 import type {
   MangaId,
@@ -68,7 +71,7 @@ const offlineSummary = (
 
 describe('MangaCard offline badge', () => {
   it.each(['grid', 'rail'] as const)(
-    'Given a %s cover card with a partial title, Then the offline badge sits bottom-end opposite unread',
+    'Given a %s poster with a partial title, Then offline sits with the title and unread opposite the heart',
     (variant) => {
       render(
         <MangaCard
@@ -81,32 +84,14 @@ describe('MangaCard offline badge', () => {
 
       const offline = screen.getByText('3/4 offline');
       expect(offline).toHaveAttribute('aria-label', '3 of 4 chapters offline');
-      expect(offline.closest('.pointer-events-none')).toHaveClass(
+      expect(offline.closest('[data-poster-text]')).not.toBeNull();
+      expect(screen.getByText('2 unread').closest('.pointer-events-none')).toHaveClass(
         'absolute',
-        'right-2',
-        'bottom-2',
+        'left-2',
+        'top-2',
       );
-      const unread = screen.getByText('2 unread');
-      expect(unread.closest('.pointer-events-none')).toHaveClass('absolute', 'left-2', 'top-2');
-      // The cover plates overlay the cover inside the press button, not a meta row.
-      expect(offline.closest('button')?.querySelector('[data-manga-cover]')).not.toBeNull();
     },
   );
-
-  it('Given a complete title on a grid card, Then it shows the compact Offline badge on the cover only', () => {
-    render(
-      <MangaCard manga={createMockManga()} variant="grid" offline={offlineSummary('complete')} />,
-    );
-
-    const badges = screen.getAllByText('Offline');
-    expect(badges).toHaveLength(1);
-    expect(badges[0]).toHaveAttribute('aria-label', '4 of 4 chapters offline');
-    expect(badges[0]?.closest('.pointer-events-none')).toHaveClass(
-      'absolute',
-      'right-2',
-      'bottom-2',
-    );
-  });
 
   it.each(['list', 'compact'] as const)(
     'Given a %s row with offline chapters, Then the badge is in the meta row, not over the cover',
@@ -205,25 +190,96 @@ describe('MangaCard', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it('renders grid variant correctly', () => {
-    const manga = createMockManga();
-    const { container } = render(<MangaCard manga={manga} variant="grid" />);
+  it.each(['grid', 'rail'] as const)(
+    'Given the %s variant, Then the 2:3 cover is the whole card and the title sits inside it',
+    (variant) => {
+      const { container } = render(
+        <MangaCard manga={createMockManga()} variant={variant} statusLabel="Reading" />,
+      );
 
-    expect(container.querySelector('[data-manga-card]')).toHaveClass(
-      'rounded-box',
-      'border-edge',
-      'bg-card',
-      'shadow-sm',
+      const card = container.querySelector('[data-manga-card]');
+      expect(card).toHaveClass('aspect-2/3', 'rounded-box');
+      const cover = container.querySelector('[data-manga-cover]');
+      expect(cover).toHaveClass('absolute', 'inset-0');
+      expect(cover).toHaveAttribute('data-flip-id', 'test-id');
+      // Absolute text: no title length or late data can change the card's box.
+      expect(screen.getByText('Test Manga')).toHaveClass('line-clamp-2');
+      expect(screen.getByText('Test Manga').closest('[data-poster-text]')).toHaveClass('absolute');
+    },
+  );
+
+  it.each(['grid', 'list', 'compact'] as const)(
+    'Given a %s card with an action runner, When the heart is tapped, Then it asks to save or remove and never opens the title',
+    async (variant) => {
+      // The heart's pop reads the reduced-motion preference, which jsdom does not implement.
+      vi.stubGlobal('matchMedia', () => ({
+        matches: true,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const user = userEvent.setup();
+      const onClick = vi.fn<() => void>();
+      const onAction = vi.fn<(action: string) => void>();
+      const card = (saved: boolean) => (
+        <MangaCard
+          manga={createMockManga()}
+          variant={variant}
+          onClick={onClick}
+          onAction={onAction}
+          libraryItem={saved}
+        />
+      );
+      const { rerender } = render(card(false));
+      const heart = screen.getByRole('button', { name: 'Save to library: Test Manga' });
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+      await user.click(heart);
+      expect(onAction).toHaveBeenLastCalledWith('add-to-library');
+
+      rerender(card(true));
+      expect(heart).toHaveAttribute('aria-pressed', 'true');
+      await user.click(heart);
+      expect(onAction).toHaveBeenLastCalledWith('unheart');
+      expect(onClick).not.toHaveBeenCalled();
+      vi.unstubAllGlobals();
+    },
+  );
+
+  it('Given a saved title, When its heart is held, Then it asks to peek and never to remove', () => {
+    vi.useFakeTimers();
+    const onToggle = vi.fn<(inLibrary: boolean) => void>();
+    const onHold = vi.fn<() => void>();
+    const manga = createMockManga();
+    render(
+      <LocaleScope>
+        <LibraryHeart
+          mangaId={manga.id}
+          title="Test Manga"
+          saved
+          tabIndex={0}
+          onToggle={onToggle}
+          onHold={onHold}
+        />
+      </LocaleScope>,
     );
-    expect(container.querySelector('[data-manga-cover]')).toHaveAttribute(
-      'data-flip-id',
-      'test-id',
-    );
-    expect(container.querySelector('[data-manga-cover]')).toHaveClass('aspect-2/3');
-    expect(
-      container.querySelector('[data-manga-card] > div > button')?.firstElementChild,
-    ).toHaveClass('relative');
+    const heart = screen.getByRole('button', { name: 'Save to library: Test Manga' });
+
+    fireEvent.pointerDown(heart, { pointerType: 'touch', isPrimary: true });
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    fireEvent.pointerUp(heart, { pointerType: 'touch', isPrimary: true });
+    fireEvent.click(heart, { detail: 1 });
+    vi.useRealTimers();
+
+    expect(onHold).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
   });
+
+  it.each(['grid', 'list', 'compact'] as const)(
+    'Given no action runner, Then a %s card shows no heart it could not honour',
+    (variant) => {
+      render(<MangaCard manga={createMockManga()} variant={variant} />);
+      expect(screen.queryByRole('button', { name: /^Save to library/ })).toBeNull();
+    },
+  );
 
   it.each(['grid', 'list', 'compact'] as const)(
     'Given the %s variant, When it is hovered or focused, Then script never moves or scales the card',
@@ -249,16 +305,6 @@ describe('MangaCard', () => {
     },
   );
 
-  it('Given the grid variant, Then the cover is inset and the title remains in the frame', () => {
-    const { container } = render(<MangaCard manga={createMockManga()} variant="grid" />);
-
-    // The cover must not touch the 1px border: a rounded clip against a border at a fractional
-    // device pixel leaks the art into the border ring (Windows 125/150%).
-    expect(container.querySelector('[data-manga-card] > div')).toHaveClass('p-1.5');
-    expect(container.querySelector('[data-manga-cover]')).toHaveClass('rounded-control');
-    expect(container.querySelector('[data-card-plate]')).toBeNull();
-  });
-
   it('Given an unread count, Then the card shows a badge and hides zero', () => {
     const first = render(<MangaCard manga={createMockManga()} unreadCount={3} />);
     expect(screen.getByText('3 unread')).toBeInTheDocument();
@@ -268,7 +314,7 @@ describe('MangaCard', () => {
     expect(screen.queryByText('0 unread')).toBeNull();
   });
 
-  it('Given the grid variant, Then the source and title sit inside the card below the cover', () => {
+  it('Given the grid variant, Then the source and title sit inside the poster', () => {
     render(<MangaCard manga={createMockManga()} variant="grid" sourceLabel="MangaDex" />);
     expect(screen.getByText('Test Manga')).toBeInTheDocument();
     expect(screen.getByText('MangaDex')).toBeInTheDocument();
@@ -382,7 +428,7 @@ describe('MangaCard', () => {
     },
   );
 
-  it('Given the grid variant, Then unread stamps overlay the cover and rating is in the meta row', () => {
+  it('Given the grid variant, Then unread stamps overlay the cover and rating is on the title fade', () => {
     render(
       <MangaCard
         manga={createMockManga({ contentRating: 'suggestive' })}

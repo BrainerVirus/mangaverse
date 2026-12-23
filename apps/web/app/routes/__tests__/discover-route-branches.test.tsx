@@ -170,6 +170,11 @@ vi.mock('../../queries/library-query-options.js', () => ({
   }),
 }));
 
+vi.mock('@/data/library-repository', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLibraryEntryForManga: async () => undefined,
+}));
+
 vi.mock('../../queries/library-mutation-options.js', () => ({
   createAddToLibraryMutationOptions: (...args: unknown[]) =>
     mocks.createAddToLibraryMutationOptions(...(args as never[])),
@@ -322,11 +327,14 @@ describe('/discover route callbacks and branches', () => {
       { id: 'm' },
       'add-to-library',
     );
-    expect(mocks.createAddToLibraryMutationOptions).toHaveBeenCalledWith(
-      mocks.db,
-      expect.any(QueryClient),
-      'm',
-      { id: 'm' },
+    await waitFor(() =>
+      expect(mocks.createAddToLibraryMutationOptions).toHaveBeenCalledWith(
+        mocks.db,
+        expect.any(QueryClient),
+        'm',
+        { id: 'm' },
+        { announce: false },
+      ),
     );
     mocks.runSourceActionResult = true;
     (props.onResultAction as (manga: unknown, action: string) => void)(

@@ -55,7 +55,7 @@ export interface VirtualLibraryGridProps {
   layout: LibraryLayoutMode;
   onOpenManga: (mangaId: MangaId) => void;
   /** Card overflow actions; omitted leaves them inert. */
-  onCardAction?: (manga: MangaIdentity, action: string, entry: LibraryEntry) => void;
+  onCardAction?: ((manga: MangaIdentity, action: string, entry: LibraryEntry) => void) | undefined;
   selectionMode?: boolean;
   selectedIds?: ReadonlySet<LibraryEntryId>;
   onToggleSelected?: (entryId: LibraryEntryId) => void;
@@ -196,7 +196,7 @@ function LocalizedVirtualLibraryGrid({
   const itemsKey = useMemo(() => items.map((item) => item.entry.id).join(','), [items]);
 
   const columnCount = getColumnCount(layout, containerWidth, tabletOrDesktop);
-  const rowGap = getRowGap(layout);
+  const rowGap = getRowGap(layout, tabletOrDesktop);
   const rowCount = getLibraryRowCount(items.length, columnCount);
   const estimateRowSize = useMemo(
     () => estimateRowHeight(layout, containerWidth, columnCount, rowGap),

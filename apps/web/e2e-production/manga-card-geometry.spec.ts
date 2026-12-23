@@ -238,8 +238,9 @@ async function attach(testInfo: TestInfo, page: Page, card: Locator, name: strin
   await testInfo.attach(name, { body, contentType: 'image/png' });
 }
 
-function expectNoLeak(found: Leaks, label: string): void {
-  expect(found.edges, `${label}: cover colour in the border ring`).toBe(0);
+/** A poster's cover is the card, so it reaches the edges by design; a row insets it. */
+function expectNoLeak(found: Leaks, label: string, poster: boolean): void {
+  if (!poster) expect(found.edges, `${label}: cover colour in the border ring`).toBe(0);
   expect(found.bottom, `${label}: cover colour on the bottom edge`).toBe(0);
 }
 
@@ -267,7 +268,7 @@ async function expectCalmCard(
   await page.mouse.move(1, 1);
   await page.waitForTimeout(300);
   const rest = await measure(cards, extra);
-  expectNoLeak(await leaks(page, card, grid), `${label} rest`);
+  expectNoLeak(await leaks(page, card, grid), `${label} rest`, grid);
   await attach(testInfo, page, card, `${label}-rest`);
 
   const box = (await card.boundingBox())!;
@@ -276,7 +277,7 @@ async function expectCalmCard(
   // Longer than any lift tween (DURATION.quick, 140ms) plus the colour transition.
   await page.waitForTimeout(500);
   const hover = await measure(cards, extra);
-  expectNoLeak(await leaks(page, card, grid), `${label} hover`);
+  expectNoLeak(await leaks(page, card, grid), `${label} hover`, grid);
   await attach(testInfo, page, card, `${label}-hover`);
   expectSameBoxes(hover, rest, `${label} hover`);
   expect(hover.boxShadows[index], `${label}: hover still elevates the card`).not.toBe(
@@ -289,7 +290,7 @@ async function expectCalmCard(
     .toBe(true);
   await page.waitForTimeout(300);
   const focus = await measure(cards, extra);
-  expectNoLeak(await leaks(page, card, grid), `${label} focus`);
+  expectNoLeak(await leaks(page, card, grid), `${label} focus`, grid);
   await attach(testInfo, page, card, `${label}-focus`);
   expectSameBoxes(focus, rest, `${label} focus`);
   expect(focus.boxShadows[index], `${label}: focus draws the ring`).not.toBe(
@@ -358,7 +359,7 @@ for (const run of RUNS) {
       const cards = page.locator('[data-library-card] [data-manga-card]');
       await expect(cards.first()).toBeVisible({ timeout: 20_000 });
       // The saved title carries a content rating above safe: its caution badge sits in the meta row.
-      await expect(page.getByText('Suggestive')).toBeVisible();
+      await expect(cards.first().getByText('Suggestive')).toBeVisible();
 
       for (const layout of ['Grid', 'List', 'Compact'] as const) {
         await page.getByRole('radio', { name: layout, exact: true }).click();

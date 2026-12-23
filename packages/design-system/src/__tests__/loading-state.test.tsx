@@ -32,14 +32,10 @@ describe('LoadingState', () => {
     ).toEqual([2, 3, 5, 6]);
   });
 
-  it('sizes every grid cell as a 2:3 cover and adds a caption line only on request', () => {
+  it('sizes every grid cell as a 2:3 cover with nothing under it', () => {
     const plain = render(<LoadingState type="grid" count={2} />);
     expect(plain.container.querySelectorAll('.aspect-2\\/3')).toHaveLength(2);
     expect(plain.container.querySelector('.mt-1')).toBeNull();
-    plain.unmount();
-
-    const captioned = render(<LoadingState type="grid" count={2} caption />);
-    expect(captioned.container.querySelectorAll('.mt-1')).toHaveLength(2);
   });
 
   it('uses browse and related named grid roles', () => {

@@ -54,6 +54,9 @@ import {
   type ProviderMappingId,
 } from '@app/shared';
 import { notify, useStateReducer } from '@app/design-system';
+import { LibraryEntriesProvider } from '@/features/card-actions/library-entries-context.js';
+import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
+import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
 import {
   createAddToLibraryMutationOptions,
   createLibraryOrganizationMutationOptions,
@@ -568,6 +571,18 @@ function useMangaDetailRouteElement() {
   );
   const organizeMutation = useMutation(createLibraryOrganizationMutationOptions(db, queryClient));
 
+  // Related covers carry the same heart and menu as every other cover.
+  const libraryIndexQuery = useQuery({
+    ...libraryCardIndexQueryOptions(db!),
+    enabled: db !== null,
+  });
+  const libraryEntries = libraryIndexQuery.data?.entriesByManga;
+  const cardActions = useMangaCardActions({
+    db,
+    queryClient,
+    categories: libraryIndexQuery.data?.categories ?? [],
+  });
+
   const providerMutation = useMutation({
     meta: saveFeedback(
       t({ id: 'detail.sourceUpdateError', message: 'Could not update the source.' }),
@@ -651,104 +666,116 @@ function useMangaDetailRouteElement() {
   ]);
 
   return (
-    <MangaDetailPage
-      mangaId={mangaId}
-      data={detailOrNull(data)}
-      isLoading={isPageLoading(dbStatus, localDetailQuery.isLoading) || awaitingFirstDetail}
-      isError={isPageError(dbStatus, localDetailQuery.isError)}
-      {...loadRetry}
-      onBack={() =>
-        goBackOrLibrary({
-          canGoBack: () => router.history.canGoBack(),
-          back: () => router.history.back(),
-          openLibrary: () => void navigate({ to: '/library', replace: true }),
-        })
-      }
-      onOpenChapter={(chapterId) => void navigate(readerLocation(chapterId))}
-      onAddToLibrary={() => addMutation.mutate(toLibraryEntryId(globalThis.crypto.randomUUID()))}
-      onRemoveFromLibrary={() => removeMutation.mutate()}
-      onToggleFavorite={() => favoriteMutation.mutate(!(data?.libraryEntry?.favorite ?? false))}
-      onCategoriesChange={categoriesChangeHandler(data, organizeMutation.mutateAsync)}
-      onStatusChange={(status) => {
-        const entryId = data?.libraryEntry?.id;
-        if (entryId === undefined) return;
-        organizeMutation.mutate({
-          type: 'set_entries_status',
-          entryIds: [entryId],
-          status,
-        });
-      }}
-      isLibraryActionPending={isLibraryActionPending}
-      providerLabels={providerLabels}
-      isProviderActionPending={providerMutation.isPending}
-      onSelectProvider={(mappingId) => providerMutation.mutateAsync({ type: 'select', mappingId })}
-      onSetDefaultProvider={(mappingId) =>
-        providerMutation.mutateAsync({ type: 'default', mappingId })
-      }
-      onSetPreferredChapterSource={(mappingId) =>
-        providerMutation.mutateAsync({ type: 'preferred', mappingId })
-      }
-      isChapterActionPending={chapterMutation.isPending}
-      isChaptersLoading={isLanguageLoading}
-      chapterWindow={chapterWindowProp}
-      {...(chaptersError === undefined ? {} : { chaptersError })}
-      onRetryChapters={() => void chapterHydrationQuery.refetch()}
-      onSetChapterRead={(chapterId, read) =>
-        chapterMutation.mutateAsync({ type: 'set', chapterId, read })
-      }
-      onMarkPreviousChaptersRead={(chapterId) =>
-        chapterMutation.mutateAsync({ type: 'previous', chapterId })
-      }
-      {...(downloadsQuery.data === undefined ? {} : { downloads: downloadsQuery.data })}
-      downloadProgress={downloadProgress}
-      isDownloadPending={downloadEngine === null}
-      onDownloadCommand={runDownloadCommand}
-      isCoverActionPending={coverMutation.isPending}
-      onSetCoverImageUrl={(url) => coverMutation.mutateAsync(url)}
-      onOpenMigration={(providerId) =>
-        void navigate({
-          to: '/migration',
-          search: buildMigrationHandoff(mangaId, providerId),
-        })
-      }
-      onOpenProviderSettings={(providerId) =>
-        void navigate({ to: '/extensions/$providerId', params: { providerId } })
-      }
-      onOpenReaderSettings={() =>
-        void navigate({ to: '/settings/reader', search: { title: String(mangaId) } } as never)
-      }
-      {...pickRelatedProps({
-        canRecommend: providerCapability(activeProvider, 'metadata.recommendations'),
-        canRelate: providerCapability(activeProvider, 'metadata.relatedTitles'),
-        recommendations: recommendationsQuery,
-        relatedTitles: relatedTitlesQuery,
-        fallbackMessage: providerRequestFailed,
-      })}
-      onOpenRelatedManga={(relatedMangaId) =>
-        void navigate({ to: '/manga/$id', params: { id: relatedMangaId } })
-      }
-      duplicates={duplicatesState}
-      isMergePending={mergeMutation.isPending}
-      loadMergePreview={(targetId, sourceId) => {
-        if (db === null) {
-          throw new Error(t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }));
+    <LibraryEntriesProvider entries={libraryEntries}>
+      <MangaDetailPage
+        mangaId={mangaId}
+        data={detailOrNull(data)}
+        isLoading={isPageLoading(dbStatus, localDetailQuery.isLoading) || awaitingFirstDetail}
+        isError={isPageError(dbStatus, localDetailQuery.isError)}
+        {...loadRetry}
+        onBack={() =>
+          goBackOrLibrary({
+            canGoBack: () => router.history.canGoBack(),
+            back: () => router.history.back(),
+            openLibrary: () => void navigate({ to: '/library', replace: true }),
+          })
         }
-        return previewMergeMangaIdentities(db, targetId, sourceId);
-      }}
-      onMerge={(input) => mergeMutation.mutateAsync(input).then(() => undefined)}
-      onMerged={(targetId) => {
-        if (targetId !== mangaId) {
-          void navigate({ to: '/manga/$id', params: { id: targetId }, replace: true });
+        onOpenChapter={(chapterId) => void navigate(readerLocation(chapterId))}
+        onAddToLibrary={() => addMutation.mutate(toLibraryEntryId(globalThis.crypto.randomUUID()))}
+        onRemoveFromLibrary={() => removeMutation.mutate()}
+        onToggleFavorite={() => favoriteMutation.mutate(!(data?.libraryEntry?.favorite ?? false))}
+        onCategoriesChange={categoriesChangeHandler(data, organizeMutation.mutateAsync)}
+        onStatusChange={(status) => {
+          const entryId = data?.libraryEntry?.id;
+          if (entryId === undefined) return;
+          organizeMutation.mutate({
+            type: 'set_entries_status',
+            entryIds: [entryId],
+            status,
+          });
+        }}
+        isLibraryActionPending={isLibraryActionPending}
+        providerLabels={providerLabels}
+        isProviderActionPending={providerMutation.isPending}
+        onSelectProvider={(mappingId) =>
+          providerMutation.mutateAsync({ type: 'select', mappingId })
         }
-      }}
-      isUnmergePending={unmergeMutation.isPending}
-      loadUnmergePreview={(mappingId) => {
-        if (db === null) {
-          throw new Error(t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }));
+        onSetDefaultProvider={(mappingId) =>
+          providerMutation.mutateAsync({ type: 'default', mappingId })
         }
-        return previewUnmergeProviderMapping(db, mangaId, mappingId);
-      }}
-      onUnmerge={(mappingId) => unmergeMutation.mutateAsync(mappingId).then(() => undefined)}
-    />
+        onSetPreferredChapterSource={(mappingId) =>
+          providerMutation.mutateAsync({ type: 'preferred', mappingId })
+        }
+        isChapterActionPending={chapterMutation.isPending}
+        isChaptersLoading={isLanguageLoading}
+        chapterWindow={chapterWindowProp}
+        {...(chaptersError === undefined ? {} : { chaptersError })}
+        onRetryChapters={() => void chapterHydrationQuery.refetch()}
+        onSetChapterRead={(chapterId, read) =>
+          chapterMutation.mutateAsync({ type: 'set', chapterId, read })
+        }
+        onMarkPreviousChaptersRead={(chapterId) =>
+          chapterMutation.mutateAsync({ type: 'previous', chapterId })
+        }
+        {...(downloadsQuery.data === undefined ? {} : { downloads: downloadsQuery.data })}
+        downloadProgress={downloadProgress}
+        isDownloadPending={downloadEngine === null}
+        onDownloadCommand={runDownloadCommand}
+        isCoverActionPending={coverMutation.isPending}
+        onSetCoverImageUrl={(url) => coverMutation.mutateAsync(url)}
+        onOpenMigration={(providerId) =>
+          void navigate({
+            to: '/migration',
+            search: buildMigrationHandoff(mangaId, providerId),
+          })
+        }
+        onOpenProviderSettings={(providerId) =>
+          void navigate({ to: '/extensions/$providerId', params: { providerId } })
+        }
+        onOpenReaderSettings={() =>
+          void navigate({ to: '/settings/reader', search: { title: String(mangaId) } } as never)
+        }
+        {...pickRelatedProps({
+          canRecommend: providerCapability(activeProvider, 'metadata.recommendations'),
+          canRelate: providerCapability(activeProvider, 'metadata.relatedTitles'),
+          recommendations: recommendationsQuery,
+          relatedTitles: relatedTitlesQuery,
+          fallbackMessage: providerRequestFailed,
+        })}
+        onOpenRelatedManga={(relatedMangaId) =>
+          void navigate({ to: '/manga/$id', params: { id: relatedMangaId } })
+        }
+        onRelatedCardAction={(manga, action) =>
+          cardActions.runAction(manga, action, libraryEntries?.get(manga.id))
+        }
+        duplicates={duplicatesState}
+        isMergePending={mergeMutation.isPending}
+        loadMergePreview={(targetId, sourceId) => {
+          if (db === null) {
+            throw new Error(
+              t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }),
+            );
+          }
+          return previewMergeMangaIdentities(db, targetId, sourceId);
+        }}
+        onMerge={(input) => mergeMutation.mutateAsync(input).then(() => undefined)}
+        onMerged={(targetId) => {
+          if (targetId !== mangaId) {
+            void navigate({ to: '/manga/$id', params: { id: targetId }, replace: true });
+          }
+        }}
+        isUnmergePending={unmergeMutation.isPending}
+        loadUnmergePreview={(mappingId) => {
+          if (db === null) {
+            throw new Error(
+              t({ id: 'detail.dbNotReady', message: 'Local database is not ready.' }),
+            );
+          }
+          return previewUnmergeProviderMapping(db, mangaId, mappingId);
+        }}
+        onUnmerge={(mappingId) => unmergeMutation.mutateAsync(mappingId).then(() => undefined)}
+      />
+      {cardActions.dialogs}
+    </LibraryEntriesProvider>
   );
 }

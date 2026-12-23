@@ -117,6 +117,20 @@ export function optimisticallyAddMangaToLibrary(
   });
 }
 
+export function optimisticallyRestoreLibraryEntry(
+  queryClient: QueryCacheReader,
+  entry: LibraryEntry,
+): void {
+  for (const [queryKey, detail] of getLibraryDetailQueries(queryClient, entry.mangaId)) {
+    if (detail === undefined || detail === null) continue;
+    queryClient.setQueryData(queryKey, { ...detail, libraryEntry: entry });
+  }
+  patchCardIndexEntries(queryClient, (entries) => {
+    entries.set(entry.mangaId, entry);
+    return true;
+  });
+}
+
 export function optimisticallyRemoveMangaFromLibrary(
   queryClient: QueryCacheReader,
   mangaId: MangaId,

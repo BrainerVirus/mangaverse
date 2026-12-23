@@ -675,7 +675,7 @@ test('Given a Discover rail card at 1440px, When Add to library is chosen from i
 test.describe('card quick actions on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('Given a search result on a phone, When Quick look is chosen from the always-visible overflow sheet, Then the action sheet closes and Quick Look opens', async ({
+  test('Given a search result on a phone, When Quick look is chosen from the card’s action sheet, Then the action sheet closes and Quick Look opens', async ({
     page,
     quickOnboarding,
     mockMangaDex,
@@ -696,23 +696,13 @@ test.describe('card quick actions on a phone', () => {
     }
     await expect(alpha).toBeVisible();
 
+    // The art stays clear on touch; the button is still there for a screen reader or a keyboard.
     const overflow = page.getByRole('button', { name: 'More actions for Quick Look Alpha' });
-    await expect(overflow).toBeVisible();
-    const opacity = await overflow.evaluate((element) => {
-      const wrapper = element.parentElement;
-      return wrapper === null ? '' : getComputedStyle(wrapper).opacity;
-    });
-    expect(opacity).toBe('1');
-    await overflow.tap();
-    const actionSheet = page.getByRole('dialog', { name: 'Actions for Quick Look Alpha' });
+    await overflow.focus();
+    await page.keyboard.press('Enter');
+    const actionSheet = page.getByRole('dialog', { name: /Actions for Quick Look Alpha/ });
     await expect(actionSheet).toBeVisible();
-    await expect(
-      actionSheet.getByRole('heading', { name: 'Actions for Quick Look Alpha' }),
-    ).toBeVisible();
-    await actionSheet
-      .locator('[data-slot="action-menu-row"]')
-      .filter({ hasText: /^Quick look$/ })
-      .tap();
+    await actionSheet.getByRole('button', { name: 'Quick look' }).tap();
 
     const quickLook = page.getByRole('dialog', { name: 'Quick Look Alpha', exact: true });
     await expect(actionSheet).toHaveCount(0);

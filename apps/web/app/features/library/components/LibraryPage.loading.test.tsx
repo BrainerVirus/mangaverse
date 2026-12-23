@@ -98,17 +98,15 @@ describe('LibraryPage while the library loads', () => {
     expect(screen.queryByText('Clear filters')).not.toBeInTheDocument();
   });
 
-  it('marks only the rows as a placeholder region, with two full rows of 2:3 covers and captions', () => {
+  it('marks only the rows as a placeholder region, with two full rows of 2:3 posters', () => {
     const { container } = renderLibrary();
 
     const region = container.querySelector('[data-library-loading]');
     expect(region).toHaveAttribute('aria-busy', 'true');
     const covers = region?.querySelectorAll('.aspect-2\\/3') ?? [];
     expect(covers).toHaveLength(16);
-    // Each cell carries the caption line the loaded card has under its cover.
-    for (const cover of covers) {
-      expect(cover.parentElement?.querySelector('.mt-1')).not.toBeNull();
-    }
+    // The loaded poster has nothing under it, so a caption line here would shift the page.
+    expect(region?.querySelector('.mt-1')).toBeNull();
   });
 
   it.each([320, 390, 599, 600, 768, 1024, 1280])(

@@ -28,8 +28,8 @@ import { DialogContent, Select } from '@/components/LocalizedChrome';
 import {
   ArrowRightLeft,
   CheckSquare,
-  Heart,
-  HeartOff,
+  Star,
+  StarOff,
   ListChecks,
   MoreHorizontal,
   Tags,
@@ -201,7 +201,7 @@ function LocalizedBulkEditBar({
               })
             }
           >
-            <Heart aria-hidden className="size-4" />
+            <Star aria-hidden className="size-4" />
             <span className="max-sm:sr-only">
               {t({ id: 'library.favorite', message: 'Favorite' })}
             </span>
@@ -274,7 +274,7 @@ function LocalizedBulkEditBar({
               {
                 value: 'unfavorite',
                 label: t({ id: 'library.unfavoriteSelected', message: 'Unfavorite selected' }),
-                icon: <HeartOff aria-hidden className="size-4" />,
+                icon: <StarOff aria-hidden className="size-4" />,
               },
               ...(onMigrateSelected === undefined
                 ? []

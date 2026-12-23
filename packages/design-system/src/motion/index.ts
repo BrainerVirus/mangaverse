@@ -76,6 +76,7 @@ export {
   type RouteTransitionOptions,
   type RouteTransitionVariant,
 } from './route-transitions/route-enter-exit.js';
+export { posterLift, togglePop, type PosterMotionOptions } from './shell/poster.js';
 export { landingRise, type LandingRiseOptions } from './shell/landing-rise.js';
 export { pillGlide, type PillGlideOptions, type PillRect } from './shell/pill-glide.js';
 export {

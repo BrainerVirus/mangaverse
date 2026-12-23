@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-test('Given a library card over dark art, Then its title and source sit inside the frame below the cover', async ({
+test('Given a library card over dark art, Then its title sits inside the cover in white on the fixed ink', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -26,33 +26,18 @@ test('Given a library card over dark art, Then its title and source sit inside t
   await page.goto('/library');
   const frame = page.locator('[data-library-card] [data-manga-card]').first();
   await expect(frame).toBeVisible({ timeout: 20_000 });
-  // Frame v2: no title plate over the art; the cover slot holds no text at all.
-  await expect(page.locator('[data-card-plate]')).toHaveCount(0);
-  const cover = frame.locator('[data-manga-cover]');
-  await expect(cover.getByText(TITLE)).toHaveCount(0);
+  const cover = (await frame.locator('[data-manga-cover]').boundingBox())!;
+  const card = (await frame.boundingBox())!;
+  expect(cover.height).toBeCloseTo(card.height, 0);
+  expect(card.height / card.width).toBeCloseTo(1.5, 1);
 
-  const paint = await frame.evaluate((element) => {
-    const styles = getComputedStyle(element);
-    return { backgroundColor: styles.backgroundColor };
-  });
-  // The frame is painted in the theme's own card token: white on the default light preset.
-  expect(paint.backgroundColor).toBe('rgb(255, 255, 255)');
-
-  const title = frame.getByText(TITLE);
-  const layout = await title.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    const styles = getComputedStyle(element);
-    return { top: rect.top, width: rect.width, height: rect.height, color: styles.color };
-  });
-  const coverBox = await cover.evaluate((element) => {
-    const rect = element.getBoundingClientRect();
-    return { bottom: rect.bottom, height: rect.height };
-  });
-  // The title sits below the cover box, inside the frame (frame padding is 6px).
-  expect(layout.top).toBeGreaterThanOrEqual(coverBox.bottom);
-  expect(layout.width, JSON.stringify(layout)).toBeGreaterThan(0);
-  expect(layout.height, JSON.stringify(layout)).toBeGreaterThan(0);
-  expect(layout.color).not.toBe('rgba(0, 0, 0, 0)');
+  const title = frame.locator('[data-manga-card-title]');
+  await expect(title).toHaveText(TITLE);
+  await expect(title).toHaveCSS('color', 'rgb(255, 255, 255)');
+  const text = (await title.boundingBox())!;
+  // On the darkest part of the fade, inside the art.
+  expect(text.y).toBeGreaterThan(cover.y + cover.height * 0.5);
+  expect(text.y + text.height).toBeLessThan(cover.y + cover.height);
 });
 
 test('Given a library card, When it opens and Back is pressed, Then the library returns', async ({

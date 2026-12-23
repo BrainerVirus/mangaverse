@@ -132,8 +132,10 @@ export {
   optimisticallyAddMangaToLibrary,
   optimisticallyApplyLibraryOrganizationAction,
   optimisticallyRemoveMangaFromLibrary,
+  optimisticallyRestoreLibraryEntry,
   optimisticallySetMangaFavorite,
 } from './optimistic-library-cache.js';
+export { lastRemovedEntry } from './last-removed-entry.js';
 export { libraryQueryKeys } from './query-keys.js';
 export {
   DEFAULT_LIBRARY_VIEW_STATE,

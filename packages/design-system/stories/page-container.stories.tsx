@@ -20,7 +20,7 @@ const meta = {
       <div className="flex flex-col gap-6">
         <PageHeader title="Library" count={214} countLabel="series" />
         <output aria-label="Loading library" className="block">
-          <LoadingState type="grid" caption />
+          <LoadingState type="grid" />
         </output>
       </div>
     </PageContainer>
