@@ -79,6 +79,8 @@ async function upload(envelope, { apiUrl, serviceKey, channel, revision, fetchIm
   try {
     response = await fetchImpl(`${apiUrl}/rest/v1/rpc/publish_catalog`, {
       method: "POST",
+      // The service key rides in `apikey`, which fetch would carry to another origin.
+      redirect: "error",
       headers: {
         apikey: serviceKey,
         Authorization: `Bearer ${serviceKey}`,
@@ -117,9 +119,16 @@ export async function runCli(argv, io) {
     }
     const catalog = await verify(envelope, { channel, keys: io.keys });
     const { apiUrl, serviceKey } = resolveConfig({ hosted, ...io });
+    // Hosted writes send the service key over the network.
+    const target = new URL(apiUrl);
+    if (hosted && target.protocol !== "https:") {
+      throw new PublishError("--hosted needs an https SUPABASE_URL");
+    }
     const { revision } = catalog;
     await upload(envelope, { apiUrl, serviceKey, channel, revision, fetchImpl: io.fetchImpl });
-    io.stdout(`${JSON.stringify({ channel, revision, sources: catalog.sources.length })}\n`);
+    io.stdout(
+      `${JSON.stringify({ channel, revision, sources: catalog.sources.length, host: target.host })}\n`,
+    );
     return 0;
   } catch (error) {
     const known = error instanceof PublishError || error instanceof InviteAdminError;

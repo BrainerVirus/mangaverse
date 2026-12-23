@@ -48,7 +48,12 @@ const STABLE = ["--channel", "stable", "--file", "catalog.json"];
 test("a verified envelope is uploaded with its exact text", async () => {
   const { code, out, requests } = await run(["--hosted", ...STABLE]);
   assert.equal(code, 0);
-  assert.deepEqual(JSON.parse(out), { channel: "stable", revision: 42, sources: 1 });
+  assert.deepEqual(JSON.parse(out), {
+    channel: "stable",
+    revision: 42,
+    sources: 1,
+    host: "project.example.test",
+  });
   assert.equal(requests.length, 1);
   const [{ url, init }] = requests;
   assert.equal(url, "https://project.example.test/rest/v1/rpc/publish_catalog");
@@ -59,6 +64,19 @@ test("a verified envelope is uploaded with its exact text", async () => {
     p_revision: 42,
     p_envelope: ENVELOPE,
   });
+});
+
+test("the upload never follows a redirect", async () => {
+  const { requests } = await run(["--hosted", ...STABLE]);
+  assert.equal(requests[0].init.redirect, "error");
+});
+
+test("--hosted refuses plain http before sending the key", async () => {
+  const env = { SUPABASE_URL: "http://project.example.test", SUPABASE_SERVICE_ROLE_KEY: SECRET };
+  const { code, err, requests } = await run(["--hosted", ...STABLE], { env });
+  assert.equal(code, 1);
+  assert.match(err, /https/);
+  assert.equal(requests.length, 0);
 });
 
 test("without --hosted only the local stack is used", async () => {
