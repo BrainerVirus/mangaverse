@@ -21,6 +21,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- zooming while a page was still loading no longer resets when the image arrives.
 - Going Back to the library right after opening a title now returns to where you were instead of the top (#770).
 - Removing a title no longer warns that its progress and favorite are gone at once: they come back if you undo or add it again before closing or reloading the app (#770).
 - install checks, diagnostics and backups now use the app's real version instead of a fixed placeholder.

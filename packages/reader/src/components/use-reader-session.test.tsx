@@ -6,6 +6,7 @@ import { getDefaultReaderSettings, toChapterPageId } from '@app/shared';
 import { useReaderSession } from './use-reader-session.js';
 import { toReaderEngineSettings } from '../core/to-reader-engine-settings.js';
 import type { ReaderPageData } from '../core/reader-page-data.js';
+import type { ReaderViewport, ZoomStateSummary } from '../core/types.js';
 
 const VIEWPORT = { width: 800, height: 600, orientation: 'portrait' } as const;
 
@@ -203,3 +204,97 @@ describe('useReaderSession retained strip decision', () => {
     container.remove();
   });
 });
+
+type ZoomTransform = Pick<ZoomStateSummary, 'scale' | 'translateX' | 'translateY'>;
+
+function ZoomProbe({
+  data,
+  viewport,
+  zoom,
+}: {
+  readonly data: ReaderPageData;
+  readonly viewport: ReaderViewport;
+  readonly zoom: ZoomTransform;
+}) {
+  const { readerState, setReaderState } = useReaderSession(data, viewport);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          setReaderState((state) =>
+            state === null ? state : { ...state, zoom: { ...state.zoom, ...zoom } },
+          )
+        }
+      >
+        Zoom
+      </button>
+      <output>{JSON.stringify(readerState?.zoom)}</output>
+    </>
+  );
+}
+
+describe('useReaderSession zoom across rebuilds', () => {
+  const SPREAD_VIEWPORT = { width: 800, height: 600, orientation: 'landscape' } as const;
+
+  /** Zooms a session, rebuilds it with new inputs and returns the zoom it ends with. */
+  function zoomAfterRebuild(
+    zoom: ZoomTransform,
+    next: { readonly data?: ReaderPageData; readonly viewport?: ReaderViewport },
+  ): unknown {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const render = (data: ReaderPageData, viewport: ReaderViewport) =>
+      act(() => root.render(<ZoomProbe data={data} viewport={viewport} zoom={zoom} />));
+    document.body.appendChild(container);
+    render(buildData(5, 0), VIEWPORT);
+    act(() => container.querySelector('button')?.click());
+    render(next.data ?? buildData(5, 0), next.viewport ?? VIEWPORT);
+    const result: unknown = JSON.parse(container.querySelector('output')?.textContent ?? 'null');
+    act(() => root.unmount());
+    container.remove();
+    return result;
+  }
+
+  function withSettings(patch: Partial<ReaderPageData['settings']>): ReaderPageData {
+    const data = buildData(5, 0);
+    return { ...data, settings: { ...data.settings, ...patch } };
+  }
+
+  const ZOOMED = { scale: 2, translateX: -700, translateY: -500 };
+
+  it('Given a zoomed page, When the same chapter refreshes, Then the zoom is kept', () => {
+    expect(zoomAfterRebuild(ZOOMED, {})).toMatchObject(ZOOMED);
+  });
+
+  it('Given a zoomed page, When the reader shrinks, Then the scale is kept and the pan stays on the page', () => {
+    expect(
+      zoomAfterRebuild(ZOOMED, { viewport: { width: 400, height: 500, orientation: 'portrait' } }),
+    ).toMatchObject({ scale: 2, translateX: -400, translateY: -500 });
+  });
+
+  it('Given a zoomed page, When the zoom limit drops below it, Then the scale follows the limit', () => {
+    expect(zoomAfterRebuild(ZOOMED, { data: withSettings({ maxZoom: 1.5 }) })).toMatchObject({
+      scale: 1.5,
+      maxZoom: 1.5,
+    });
+  });
+
+  it.each([
+    ['another chapter opens', { data: otherChapter() }],
+    ['the fit changes', { data: withSettings({ fitMode: 'cover' }) }],
+    ['the mode changes to the strip', { data: withSettings({ readingMode: 'vertical' }) }],
+    ['the layout changes to spreads', { viewport: SPREAD_VIEWPORT }],
+  ])('Given a zoomed page, When %s, Then the zoom resets', (_name, next) => {
+    expect(zoomAfterRebuild(ZOOMED, next)).toMatchObject({
+      scale: 1,
+      translateX: 0,
+      translateY: 0,
+    });
+  });
+});
+
+function otherChapter(): ReaderPageData {
+  const data = buildData(5, 0);
+  return { ...data, chapter: { ...data.chapter, id: 'chapter-2' } };
+}

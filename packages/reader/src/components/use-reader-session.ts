@@ -7,6 +7,7 @@ import {
 import type { ReaderPageData } from '../core/reader-page-data.js';
 import { markReaderPageTurn } from '../reader-timing.js';
 import { createReaderState } from '../core/state.js';
+import { carryZoom } from '../core/zoom.js';
 import {
   toReaderEngineSettings,
   withAutoStripDecision,
@@ -81,13 +82,12 @@ export function useReaderSession(
       // placeholder page 0 the empty session was built on.
       const filledAfterHydration =
         sameChapter && current.pages.length === 0 && sessionInput.chapter.pageCount > 0;
-      return createReaderState({
+      if (!sameChapter || filledAfterHydration) return createReaderState(sessionInput);
+      const rebuilt = createReaderState({
         ...sessionInput,
-        initialPageIndex:
-          sameChapter && !filledAfterHydration
-            ? current.activePageIndex
-            : (sessionInput.initialPageIndex ?? 0),
+        initialPageIndex: current.activePageIndex,
       });
+      return carryZoom(current, rebuilt, sessionInput.viewport);
     });
   }
 
