@@ -38,6 +38,7 @@ All notable changes to this project are documented here. The format follows
 
 - pnpm catalog:setup-keys creates the catalogue signing keys and the protected publishing environments in one step.
 - pnpm recipe:test runs a source recipe end to end and can record and replay its responses.
+- a daily check for recipe repositories opens an issue when a source stops working and closes it when the source works again (#808).
 - groundwork for the provider store: a signed source catalogue format that the app verifies before trusting.
 - groundwork for the provider store: the sync server can store the signed source catalogue and hand it to signed-in accounts, with a script to publish it.
 - The first time a reading mode is opened, the reader briefly shows what each part of the page does when tapped. The first tap already works and hides it, and reader settings can show it again (#774).

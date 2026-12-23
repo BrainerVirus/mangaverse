@@ -19,6 +19,8 @@
         "scripts/sync/*.mjs",
         "scripts/perf/*.mjs",
         "scripts/email/build-otp-template.mjs",
+        // Copied into recipe repositories by build.mjs and run there, never imported.
+        "scripts/recipe-health/source-health.mjs",
         "scripts/email/OtpEmail.tsx",
         // Bundled by path from scripts/brand/build-tour.mjs through esbuild.
         "scripts/brand/tour.{js,css}"
