@@ -755,8 +755,10 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
 - **Saved downloads never hold up a title, at any width:** they are a read of their own, so the title
   shows without them and their late answer moves nothing. The offline badge sits out of flow on the
   cover's top end corner, on a solid canvas backing (level with Back on a phone); the "Offline" fact
-  keeps the room of its longest value while hidden, and a phone leaves it to the badge; a chapter's download badge ends its title line,
-  which truncates.
+  keeps the room of its longest value while hidden, and a phone leaves it to the badge; a chapter's
+  download badge ends its title line and always stays on one line: on a phone it is an icon with a
+  short word or the page count, cut with an ellipsis if it must be, and its full text is the row's
+  description.
 - **Manga detail from 600px — Canvas Hero + Sticky Cover:** the hero sits directly on the canvas with no
   title plate, no saturated glow and a page-level Back above it; the cover column is always
   present (the 2:3 `CoverPlaceholder` when there is no cover) with the theme edge and elevation,

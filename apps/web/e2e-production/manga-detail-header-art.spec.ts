@@ -486,6 +486,107 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
   }
 });
 
+/** Serves two chapters whose page images never load, so a download ends failed. */
+async function serveTwoFailingChapters(page: Page): Promise<void> {
+  const feed = JSON.parse(readFileSync(`${fixturesDir}/feed.json`, 'utf8')) as {
+    data: { id: string; attributes: Record<string, unknown> }[];
+  };
+  const first = feed.data[0]!;
+  const second = {
+    ...first,
+    id: 'e2e00000-0000-4000-8000-000000000099',
+    attributes: { ...first.attributes, chapter: '2', title: 'Second Chapter' },
+  };
+  await routeMangaDex(page, 'feed', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...feed, data: [first, second], total: 2 }),
+    }),
+  );
+  await routeMangaDexImages(page, 'pages', (route) => route.abort('failed'));
+}
+
+test('Given a failed download in German, When the saved downloads land late, Then no chapter row moves at 320, 360, 390 and 430px', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveCover(page, artCover());
+  await serveTwoFailingChapters(page);
+  const downloads = await stopDownloadsRead(page);
+  await openTitle(page);
+  await page.getByRole('button', { name: 'Add to library' }).click();
+  await page.getByRole('button', { name: 'More actions for chapter 1' }).click();
+  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  const rows = page.locator('li[data-position]');
+  const row = rows.filter({ hasText: 'The Summoner' });
+  await expect(row.getByText('Download failed', { exact: true })).toBeVisible({ timeout: 60_000 });
+  await page.goto('/settings/app');
+  await page.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: 'German', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await waitForPingQuiet(page);
+
+  // The title's width is left out: it gives way to the badge on its own line.
+  const places = () =>
+    rows.evaluateAll((items) =>
+      items.map((item) =>
+        [item, item.querySelector('button')!, item.querySelector('[id^="chapter-title-"]')!].map(
+          (element) => {
+            const { x, y, height } = element.getBoundingClientRect();
+            return [x, y, height].map((value) => value.toFixed(1)).join(' ');
+          },
+        ),
+      ),
+    );
+  const openHeld = async (width: number) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(MANGA_PATH);
+    await expect(rows).toHaveCount(2, { timeout: 30_000 });
+    await expect(page.locator('[data-detail-cover] img')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-downloads-read', 'held');
+    await waitForPingQuiet(page);
+    await expect(row.getByText(/fehlgeschlagen/i)).toHaveCount(0);
+  };
+  const badge = row.locator('[id^="chapter-download-"]');
+  const press = row.locator('button').first();
+
+  await downloads.arm('held');
+  for (const width of [320, 360, 390, 430]) {
+    const label = `${width}px`;
+    await openHeld(width);
+    const before = await places();
+    await downloads.release();
+    await expect(row.getByText(/fehlgeschlagen/i).filter({ visible: true }), label).toBeVisible();
+    await page.waitForTimeout(300);
+    expect.soft(await places(), label).toEqual(before);
+    await expect.soft(row.getByText('Fehlgeschlagen', { exact: true }), label).toBeVisible();
+    await expect.soft(press, label).toHaveAccessibleDescription('Der Download ist fehlgeschlagen');
+    expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), label).toBe(width);
+    expect.soft(await page.locator('main').evaluate((main) => main.scrollWidth), label).toBe(width);
+    await shot(page, `late-failed-${width}`);
+
+    if (width !== 320) continue;
+    // A label longer than any translation is cut, never wrapped or pushed out of the row.
+    await row.getByText('Fehlgeschlagen', { exact: true }).evaluate((text) => {
+      text.textContent = 'Ein langes Wort '.repeat(4).slice(0, 60);
+    });
+    expect(await places(), 'long label').toEqual(before);
+    const [inner, outer] = [await box(badge), await box(press)];
+    expect(inner.x).toBeGreaterThanOrEqual(outer.x);
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
+  }
+
+  // From the tablet class the badge has room for its full text and drops the icon.
+  await openHeld(600);
+  await downloads.release();
+  await expect(badge.getByText('Der Download ist fehlgeschlagen')).toBeVisible();
+  await expect(badge.getByText('Fehlgeschlagen', { exact: true })).toBeHidden();
+  await expect(badge.locator('svg')).toBeHidden();
+});
+
 /** The lowest contrast between `target`'s ink and any pixel actually painted behind it. */
 async function worstContrast(page: Page, target: Locator): Promise<number> {
   const ink = await target.evaluate((element) => getComputedStyle(element).color);

@@ -16,14 +16,20 @@ import {
   ArrowUpDown,
   Check,
   CheckCheck,
+  CircleAlert,
+  Clock,
   Download,
   Languages,
+  LoaderCircle,
   MoreHorizontal,
+  Pause,
   Play,
   RotateCcw,
   Trash2,
+  TriangleAlert,
   Undo2,
   X,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   Alert,
@@ -197,6 +203,9 @@ interface DownloadPresentationCommand {
 interface DownloadPresentation {
   readonly badge: {
     readonly label: string;
+    /** Stands in for the full label on a phone, beside the icon. */
+    readonly shortLabel?: string;
+    readonly icon?: LucideIcon;
     readonly variant: 'secondary' | 'outline' | 'destructive';
   };
   readonly title: string;
@@ -238,6 +247,7 @@ function downloadPresentation(
       return {
         badge: {
           label: i18n._(msg({ id: 'chapters.download.queued', message: 'Queued' })),
+          icon: Clock,
           variant: 'secondary',
         },
         title: i18n._(msg({ id: 'chapters.download.waiting', message: 'Waiting to download' })),
@@ -253,6 +263,8 @@ function downloadPresentation(
               message: `Downloading ${completedPages}/${pageCount}`,
             }),
           ),
+          shortLabel: `${completedPages}/${pageCount}`,
+          icon: LoaderCircle,
           variant: 'secondary',
         },
         title: i18n._(
@@ -267,6 +279,7 @@ function downloadPresentation(
       return {
         badge: {
           label: i18n._(msg({ id: 'chapters.download.offline', message: 'Offline' })),
+          icon: Download,
           variant: 'secondary',
         },
         title: i18n._(
@@ -287,6 +300,8 @@ function downloadPresentation(
               message: `Partial ${completedPages}/${pageCount}`,
             }),
           ),
+          shortLabel: `${completedPages}/${pageCount}`,
+          icon: CircleAlert,
           variant: 'outline',
         },
         title: i18n._(
@@ -307,6 +322,8 @@ function downloadPresentation(
       return {
         badge: {
           label: i18n._(msg({ id: 'chapters.download.paused', message: 'Download paused' })),
+          shortLabel: i18n._(msg({ id: 'storage.downloadStatus.cancelled', message: 'Paused' })),
+          icon: Pause,
           variant: 'outline',
         },
         title: i18n._(
@@ -325,6 +342,8 @@ function downloadPresentation(
       return {
         badge: {
           label: i18n._(msg({ id: 'chapters.download.failed', message: 'Download failed' })),
+          shortLabel: i18n._(msg({ id: 'storage.downloadStatus.failed', message: 'Failed' })),
+          icon: TriangleAlert,
           variant: 'destructive',
         },
         title: i18n._(msg({ id: 'chapters.download.failedTitle', message: 'The download failed' })),
@@ -511,6 +530,41 @@ function ChapterActions({
   );
 }
 
+/** The saved state on one line: an icon with a short text on a phone, the full text from tablet. */
+function ChapterDownloadBadge({
+  id,
+  badge,
+  title,
+}: {
+  readonly id: string;
+  readonly badge: DownloadPresentation['badge'];
+  readonly title: string;
+}) {
+  const { icon: Icon, label, shortLabel, variant } = badge;
+  return (
+    <Badge
+      as="span"
+      id={id}
+      variant={variant}
+      title={title}
+      aria-label={label}
+      className="min-w-0"
+      icon={Icon === undefined ? undefined : <Icon aria-hidden className="tablet:hidden" />}
+    >
+      {shortLabel === undefined ? (
+        <span className="min-w-0 truncate">{label}</span>
+      ) : (
+        <>
+          <span aria-hidden className="min-w-0 truncate tablet:hidden">
+            {shortLabel}
+          </span>
+          <span className="min-w-0 truncate max-tablet:hidden">{label}</span>
+        </>
+      )}
+    </Badge>
+  );
+}
+
 /** One row's controls; the `<li>` and its positioning stay with the list. */
 function ChapterRowContent({
   chapter,
@@ -528,6 +582,7 @@ function ChapterRowContent({
 }: ChapterRowContentProps) {
   const { t, i18n } = useLingui();
   const presentation = downloadPresentation(download, i18n);
+  const downloadBadgeId = `chapter-download-${chapter.id}`;
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Open the sibling overflow menu (the same one the visible button opens) from the row press
   // area's right-click, Shift+F10 or ContextMenu key. The browser menu is suppressed only when
@@ -548,6 +603,7 @@ function ChapterRowContent({
           comment: 'Chapter row press button accessible name; chapter title follows.',
           message: `Open ${chapter.title}`,
         })}
+        aria-describedby={download === undefined ? undefined : downloadBadgeId}
         className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 ps-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ps-4"
         onClick={() => onOpenChapter(chapter.id)}
         onContextMenu={(event) => {
@@ -575,9 +631,11 @@ function ChapterRowContent({
             </span>
             {presentation !== undefined && download !== undefined ? (
               <span className="-my-1 flex max-w-2/3 shrink-0">
-                <Badge as="span" variant={presentation.badge.variant} title={presentation.title}>
-                  {presentation.badge.label}
-                </Badge>
+                <ChapterDownloadBadge
+                  id={downloadBadgeId}
+                  badge={presentation.badge}
+                  title={presentation.title}
+                />
               </span>
             ) : null}
           </span>

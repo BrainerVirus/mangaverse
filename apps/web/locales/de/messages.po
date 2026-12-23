@@ -13665,6 +13665,7 @@ msgid "storage.downloadsNotReady"
 msgstr "Downloads sind nicht bereit."
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.cancelled"
 msgstr "Angehalten"
@@ -13680,6 +13681,7 @@ msgid "storage.downloadStatus.downloading"
 msgstr "Herunterladen"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.failed"
 msgstr "Fehlgeschlagen"
