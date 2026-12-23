@@ -305,18 +305,59 @@ test("sign lists every entry when there is nothing to compare with", async (t) =
   rmSync(join(w.dir, ".policy"), { recursive: true });
   w.fresh();
   await w.sign();
-  assert.match(w.fresh(), /Nothing to compare with.*\nOpened:\nkumo 1\.0\.0/s);
+  assert.match(w.fresh(), /Nothing signed on this computer yet.*\nOpened:\nkumo 1\.0\.0/s);
 });
 
-test("without a signed bundle, sign compares with the policy on origin/main", async (t) => {
+const OPENED = /Opened:\nkumo 1\.0\.0 \(revision 1\)[^]*Hosts opened: kumo\.example/;
+const raiseRevision = (policy) => (policy.revision += 1);
+
+for (const signedBefore of [true, false]) {
+  const having = signedBefore ? "with" : "without";
+
+  test(`an unsigned draft merged to origin/main is still shown, ${having} a signed bundle`, async (t) => {
+    const w = workspace(t);
+    if (signedBefore) await w.sign();
+    await w.draft();
+    w.edit(raiseRevision);
+    w.commitToMain();
+    w.fresh();
+    await w.sign();
+    const output = w.fresh();
+    assert.doesNotMatch(output, /No changes/);
+    assert.match(output, OPENED);
+    assert.match(output.split("on origin/main")[1], OPENED, "main does not count it as open");
+  });
+
+  test(`a promoted entry merged to origin/main is still shown, ${having} a signed bundle`, async (t) => {
+    const w = workspace(t);
+    if (signedBefore) await w.sign();
+    await w.draft({ channel: "nightly" });
+    await w.sign({ channel: "nightly" });
+    await w.promote();
+    w.edit(raiseRevision);
+    w.commitToMain();
+    w.fresh();
+    await w.sign();
+    const output = w.fresh();
+    assert.doesNotMatch(output, /No changes/);
+    assert.match(output, OPENED);
+  });
+}
+
+test("sign shows a source that origin/main closed after the last signed bundle", async (t) => {
   const w = workspace(t);
   await w.draft();
   await w.sign();
-  rmSync(join(w.dir, ".policy"), { recursive: true });
+  const { entries } = w.read("policy.json");
+  w.edit((policy) => Object.assign(policy, { entries: [], revision: 5 }));
   w.commitToMain();
+  w.edit((policy) => (policy.entries = entries));
   w.fresh();
   await w.sign();
-  assert.match(w.fresh(), /Compared with policy\.json on origin\/main \(revision 4\).*No changes/s);
+  const output = w.fresh();
+  assert.match(output, /Compared with policy\.json on origin\/main \(revision 5\):\nOpened:\nkumo/);
+  assert.match(output, OPENED);
+  assert.match(output, /revision 6, 1 entries/);
 });
 
 test("an altered signed bundle is not trusted for the comparison", async (t) => {
@@ -326,7 +367,7 @@ test("an altered signed bundle is not trusted for the comparison", async (t) => 
   w.edit((bundle) => (bundle.revision = 9), ".policy/stable.json");
   w.fresh();
   await w.sign();
-  assert.match(w.fresh(), /Ignored .*signature_invalid.*Nothing to compare with/s);
+  assert.match(w.fresh(), /Ignored .*signature_invalid.*Nothing signed on this computer yet/s);
 });
 
 test("sign shows closed sources, changed switches and removed revocations", async (t) => {

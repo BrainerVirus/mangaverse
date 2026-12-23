@@ -283,9 +283,10 @@ pnpm gateway:policy sign --key path/to/gateway-key.pem
 - `draft` takes the requests from the recipe and asks for what a recipe cannot say: image hosts, image paths, redirects
   and whether images need a `Referer`. Review the diff before signing; an unsigned entry opens nothing.
 - `sign` shows what the bundle opens, closes and changes, and which revocations it drops. It compares with the last bundle
-  signed on this computer (`gateway/.policy/`) or the policy on `origin/main`, whichever has the higher revision, so run
-  `git fetch` first. With neither, it lists every entry. Then it asks for confirmation, raises the revision and checks
-  the bundle with the Worker's own code. It uses no network and never prints the key.
+  signed on this computer (`gateway/.policy/`); without one, it lists every entry. If there is none, or `origin/main` has
+  a higher revision, it also compares with `origin/main`, so run `git fetch` first. A draft or promoted source merged to
+  `main` is still shown as opened until you sign it. Then it asks for confirmation, raises the revision and checks the
+  bundle with the Worker's own code. It uses no network and never prints the key.
 - The nightly policy lives in `policy.nightly.json`, which the first nightly draft creates from `policy.json`. A deploy
   bundles only `policy.json`. If its revision passes nightly's, nightly-only sources close until nightly is signed again.
 - Keep the entry of every version still listed in the catalogue's `webReleases`; a request selects by provider, version

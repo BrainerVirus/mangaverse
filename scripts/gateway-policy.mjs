@@ -31,7 +31,7 @@ import { parseArgs } from "node:util";
 
 import { documentDigest } from "../gateway/src/canonical.ts";
 import { compileReviewedDocument } from "../gateway/src/plan.ts";
-import { resolveTrustRoot } from "../gateway/src/policy-artifact.ts";
+import { createPolicyRegistry, resolveTrustRoot } from "../gateway/src/policy-artifact.ts";
 import {
   samePolicyContent,
   signPolicyBundle,
@@ -365,25 +365,50 @@ async function refreshDrafts(entries) {
   );
 }
 
+const idOf = ({ providerId, revision, digest }) => `${providerId}/${revision}/${digest}`;
+const revisionOf = (policy) => policy?.revision ?? 0;
+
+/** The last bundle signed on this computer, or null: the only record of what the owner agreed to. */
+async function readSigned(files, trust, log) {
+  if (!existsSync(files.bundle)) return null;
+  const result = await verifyPolicyBundle(readFileSync(files.bundle, "utf8"), trust);
+  if (result.ok) return result.content;
+  log(`Ignored ${files.bundle}: ${result.reason}`);
+  return null;
+}
+
+/** The newest policy on origin/main, with only the entries the Worker would accept: a draft is not open. */
+async function readMain(files, nowMs) {
+  const [newest] = [...new Set([files.working, files.deployed])]
+    .map((file) => ({ name: path.basename(file), policy: readCommitted(file, "origin/main") }))
+    .filter(({ policy }) => policy !== null)
+    .sort((left, right) => revisionOf(right.policy) - revisionOf(left.policy));
+  if (!newest) return null;
+  const { name, policy } = newest;
+  const summary = await createPolicyRegistry(policy, { nowMs }).summary();
+  const accepted = new Set(summary.entries.map(idOf));
+  return { name, policy: { ...policy, entries: policy.entries.filter((e) => accepted.has(idOf(e))) } };
+}
+
 /**
- * The policy people use now, as far as this computer knows: the newest of the last signed bundle
- * and the policy files on origin/main. Files on disk do not count, because they hold the edits
- * that `sign` has to show.
+ * What to compare with. An entry on origin/main can be signed (`promote` copies signed entries) and
+ * still not be published, so main never replaces the last signed bundle. It is a second comparison,
+ * for a source that main closed after that bundle.
  */
-async function readBaseline(files, trust, log) {
-  const found = [];
-  if (existsSync(files.bundle)) {
-    const raw = readFileSync(files.bundle, "utf8");
-    const result = await verifyPolicyBundle(raw, trust);
-    if (result.ok) found.push({ name: "the last signed bundle", policy: result.content });
-    else log(`Ignored ${files.bundle}: ${result.reason}`);
+function comparisonsFor(signed, main) {
+  const list = [
+    signed
+      ? { title: `Compared with the last signed bundle (revision ${signed.revision}):`, policy: signed }
+      : {
+          title: "Nothing signed on this computer yet, so this is everything the bundle will hold:",
+          policy: { entries: [] },
+        },
+  ];
+  if (main && (!signed || revisionOf(main.policy) > signed.revision)) {
+    const title = `Compared with ${main.name} on origin/main (revision ${main.policy.revision ?? "none"}):`;
+    list.push({ title, policy: main.policy });
   }
-  for (const file of new Set([files.working, files.deployed])) {
-    const policy = readCommitted(file, "origin/main");
-    if (policy) found.push({ name: `${path.basename(file)} on origin/main`, policy });
-  }
-  const revisionOf = ({ policy }) => policy.revision ?? 0;
-  return found.sort((left, right) => revisionOf(right) - revisionOf(left))[0] ?? null;
+  return list;
 }
 
 /** Hosts of the entries that can answer requests. */
@@ -398,9 +423,8 @@ function openHosts({ entries, revokedKeys = [], revokedDigests = [] }, nowMs) {
   return new Set(open.flatMap(({ document }) => hostsOf(document)));
 }
 
-/** Everything a signature would change, as text. */
+/** Everything a signature would change, as text; empty when nothing does. */
 function describeChanges(before, after, nowMs) {
-  const idOf = ({ providerId, revision, digest }) => `${providerId}/${revision}/${digest}`;
   const old = new Map(before.entries.map((entry) => [idOf(entry), entry]));
   const kept = new Set(after.entries.map(idOf));
   const missing = (from, to) => [...from].filter((item) => !new Set(to).has(item));
@@ -437,7 +461,7 @@ function describeChanges(before, after, nowMs) {
     ...blocks.map(([title, items]) => items.length > 0 && `${title}:\n${items.join("\n")}`),
     ...lists.map(([title, items]) => items.length > 0 && `${title}: ${items.join(", ")}`),
   ].filter(Boolean);
-  return text.length > 0 ? text.join("\n") : "No changes.";
+  return text.join("\n");
 }
 
 export async function sign({
@@ -455,8 +479,9 @@ export async function sign({
   if (!root.ok) throw new PolicyStop(`policy.json has unusable keys: ${root.reason}`);
   const trust = { channel, trustRoot: root.value, bundleKeys: deployed.bundleKeys, nowMs };
 
-  const baseline = await readBaseline(files, trust, log);
-  const used = [deployed, policy, baseline?.policy].map((item) => item?.revision ?? 0);
+  const signed = await readSigned(files, trust, log);
+  const main = await readMain(files, nowMs);
+  const used = [deployed, policy, signed, main?.policy].map(revisionOf);
   const lowest = Math.max(...used) + 1;
   const next = revision ?? lowest;
   if (!Number.isSafeInteger(next) || next < lowest) {
@@ -465,12 +490,11 @@ export async function sign({
 
   const current = { ...policy, entries: await refreshDrafts(policy.entries) };
   log(`Channel ${channel}, revision ${next}, ${current.entries.length} entries.`);
-  log(
-    baseline
-      ? `Compared with ${baseline.name} (revision ${baseline.policy.revision ?? "none"}):`
-      : "Nothing to compare with, so this is everything the bundle holds:",
-  );
-  log(describeChanges(baseline?.policy ?? { entries: [] }, current, nowMs));
+  const changes = comparisonsFor(signed, main)
+    .map(({ title, policy: before }) => ({ title, text: describeChanges(before, current, nowMs) }))
+    .filter(({ text }) => text !== "")
+    .map(({ title, text }) => `${title}\n${text}`);
+  log(changes.length > 0 ? changes.join("\n\n") : "No changes.");
   if (!/^yes$/i.test((await ask('\nType "yes" to sign: ')).trim())) {
     throw new PolicyStop("Nothing was signed.");
   }
