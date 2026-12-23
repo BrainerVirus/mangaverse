@@ -21,49 +21,6 @@ import {
 } from '@/features/theme';
 import { useTheme } from '@/providers/theme-provider.js';
 
-/** The brand seal: a stamp-red square with the Mv monogram, drawn from theme tokens. */
-export function WordmarkSeal({ className }: { readonly className?: string | undefined }) {
-  return (
-    <svg
-      className={cn('size-8 shrink-0', className)}
-      viewBox="0 0 32 32"
-      width="32"
-      height="32"
-      aria-hidden="true"
-    >
-      <rect
-        x="2"
-        y="2"
-        width="28"
-        height="28"
-        rx="7"
-        fill="var(--primary)"
-        stroke="var(--edge)"
-        strokeWidth="2"
-      />
-      <rect
-        x="5.5"
-        y="5.5"
-        width="21"
-        height="21"
-        rx="4.5"
-        fill="none"
-        stroke="var(--primary-foreground)"
-        strokeWidth="1.4"
-        opacity=".75"
-      />
-      <path
-        d="M10 22V11l6 7 6-7v11"
-        fill="none"
-        stroke="var(--primary-foreground)"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 /**
  * A three-dot theme swatch. `themeId` paints that built-in theme's light swatch (the menu preview);
  * `live` paints the active theme's resolved tokens (footer and More sheet).

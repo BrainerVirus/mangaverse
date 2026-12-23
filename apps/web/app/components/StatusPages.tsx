@@ -16,7 +16,7 @@ import { LocaleScope } from '@/i18n/LocaleScope';
 
 import { accountGateRequired } from '../lib/account-gate.js';
 import { failureMessage } from '../lib/app-feedback.js';
-import { WordmarkSeal } from './shell/ThemeMenu.js';
+import { BrandLogo } from './BrandLogo.js';
 import { ThemedStatusPage } from './StatusPage.js';
 
 const ACTION_SIZE = buttonSizes.lg;
@@ -69,11 +69,11 @@ export function RootErrorPage(props: ErrorComponentProps) {
   );
 }
 
-/** The chromeless pages' wordmark: the seal and the name, as the shell and landing draw it. */
+/** The chromeless pages' wordmark: the logo and the name, as the shell and landing draw it. */
 function ChromelessWordmark({ className }: { readonly className?: string }) {
   return (
     <p className={cn('flex items-center gap-2.5 text-foreground', className)}>
-      <WordmarkSeal />
+      <BrandLogo />
       {/* oxlint-disable-next-line shadcn/no-unknown-classes -- app lint misses @utility classes. */}
       <span className="type-wordmark text-xl">MangaVerse</span>
     </p>
