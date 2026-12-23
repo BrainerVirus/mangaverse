@@ -17,6 +17,7 @@ jobs:
     # A manual run on another branch must not open or close issues about main.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Keep this above the 70 minutes that source-health.mjs gives all sources together.
     timeout-minutes: 90
     permissions:
       # The only grant. A public repository can be checked out without `contents: read`.

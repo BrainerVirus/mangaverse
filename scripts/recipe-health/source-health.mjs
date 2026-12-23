@@ -30,6 +30,8 @@ const COMMENT_EVERY_DAYS = 7;
 /** GitHub stops the schedule at 60 days without a commit. */
 const REMIND_AFTER_DAYS = 45;
 const SOURCE_TIMEOUT_MS = 15 * 60_000;
+/** For all sources together. The job stops at 90 minutes and still has to update the issues. */
+export const CHECK_TIMEOUT_MS = 70 * 60_000;
 const DAY_MS = 86_400_000;
 
 const BOT = "github-actions[bot]";
@@ -44,6 +46,8 @@ const VERSION = /^\d{1,6}\.\d{1,6}\.\d{1,6}$/;
 const EXAMPLE_HOST = /(?:^|\.)(?:example(?:\.(?:com|net|org))?|test|invalid|localhost)$/;
 
 const OUTCOMES = { 0: "pass", 1: "recipe-problem", 2: "site-unreachable" };
+
+const NOT_TESTED = { outcome: "not-tested", failures: [] };
 
 /** Safe to print: written here, with no outside text in it. */
 class HealthError extends Error {}
@@ -106,7 +110,7 @@ function readQueries() {
   throw new HealthError(`${OPTIONS_FILE} must map recipe files to { "query": "text" }.`);
 }
 
-function runRecipeTest(file, query) {
+function runRecipeTest(file, query, timeout) {
   const command = fileURLToPath(new URL("recipe-test.mjs", import.meta.url));
   return new Promise((resolve) => {
     execFile(
@@ -119,10 +123,14 @@ function runRecipeTest(file, query) {
         "--json",
         ...(query === undefined ? [] : [`--query=${query}`]),
       ],
-      { timeout: SOURCE_TIMEOUT_MS, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 },
+      { timeout, killSignal: "SIGKILL", maxBuffer: 64 * 1024 * 1024 },
       (error, stdout) => {
         if (error?.killed && error.signal === "SIGKILL" && error.code == null) {
-          resolve({ outcome: "site-unreachable", failures: ["The test took too long"] });
+          resolve({
+            outcome: "site-unreachable",
+            failures: ["The test took too long"],
+            timedOut: true,
+          });
           return;
         }
         // Node also exits 1 when the command itself crashes, so the exit code needs its report.
@@ -150,7 +158,14 @@ function runRecipeTest(file, query) {
   });
 }
 
-async function check(resultsFile) {
+export async function check(
+  resultsFile,
+  {
+    totalMs = CHECK_TIMEOUT_MS,
+    sourceMs = SOURCE_TIMEOUT_MS,
+    day = Math.floor(Date.now() / DAY_MS),
+  } = {},
+) {
   const files = readdirSync("recipes")
     .filter((name) => name.endsWith(".json"))
     .sort();
@@ -162,12 +177,21 @@ async function check(resultsFile) {
   const unknown = [...queries.keys()].some((name) => !files.includes(name));
   if (unknown) throw new HealthError(`${OPTIONS_FILE} names a recipe that does not exist.`);
   const results = [];
+  const end = performance.now() + totalMs;
+  // Another source is first every day, so slow ones cannot keep the same source untested.
+  const first = day % files.length;
   // One source at a time; the command itself starts at most one request every 2 seconds.
-  for (const file of files) {
+  for (const file of [...files.slice(first), ...files.slice(0, first)]) {
     const target = path.join("recipes", file);
-    const result = isExample(target)
-      ? { outcome: "skipped", failures: [] }
-      : await runRecipeTest(target, queries.get(file));
+    const left = Math.floor(end - performance.now());
+    let result;
+    if (isExample(target)) result = { outcome: "skipped", failures: [] };
+    else if (left <= 0) result = NOT_TESTED;
+    else {
+      result = await runRecipeTest(target, queries.get(file), Math.min(sourceMs, left));
+      // Stopped for the sake of the job, which says nothing about this source.
+      if (result.timedOut && left < sourceMs) result = NOT_TESTED;
+    }
     results.push({ file, ...result });
     console.log(
       [`${file}: ${result.outcome}`, ...result.failures.map((line) => `  ${line}`)].join("\n"),
@@ -217,9 +241,9 @@ This issue closes by itself when the source passes again. To stop hearing about 
 `;
 }
 
-function reminderBody(lastCommit) {
+function reminderBody(commit, lastCommit) {
   const stops = new Date(lastCommit + 60 * DAY_MS).toISOString().slice(0, 10);
-  return `<!-- source-health schedule inactive -->
+  return `<!-- source-health schedule ${commit} -->
 The last commit on main was on ${new Date(lastCommit).toISOString().slice(0, 10)}. GitHub turns off scheduled workflows after 60 days without repository activity, so the daily source check stops around ${stops}.
 
 Push any commit to main to keep it running. If it has already stopped, open **Actions → Source health** and choose **Enable workflow**.
@@ -283,8 +307,17 @@ function readState(file) {
   return {};
 }
 
+/** The newest issue of each kind decides: closing it as not planned mutes that kind. */
+function mutesOf(own) {
+  const newest = new Map();
+  for (const issue of own) if (!newest.has(issue.kind)) newest.set(issue.kind, issue);
+  return [...newest.values()].filter(
+    (issue) => issue.state === "closed" && issue.state_reason === "not_planned",
+  );
+}
+
 /** Brings the issue of one failing source up to date and returns what to log. */
-function reportFailure(result, entry, issue, github, context) {
+function reportFailure(result, entry, own, github, context) {
   const { file, outcome } = result;
   const title = TITLE[outcome](sourceName(file));
   const body = () => issueBody(result, entry.since, context);
@@ -293,7 +326,14 @@ function reportFailure(result, entry, issue, github, context) {
     entry.notedAt = context.now;
   };
 
-  if (issue?.state === "open") {
+  // First, so that a muted failure cannot take over an open issue about the other kind.
+  const mutes = mutesOf(own);
+  const mute = mutes.find((issue) => issue.kind === outcome);
+  if (mute !== undefined) return `muted: issue #${mute.number} was closed as not planned`;
+
+  const open = own.filter((issue) => issue.state === "open");
+  const issue = open.find(({ kind }) => kind === outcome) ?? open[0];
+  if (issue !== undefined) {
     // A lost state file must not cause a second comment about the same failure.
     if (entry.reported === undefined && issue.kind === outcome) noted();
     // One odd run (a timeout in the middle of a real break) is not news either.
@@ -313,23 +353,24 @@ function reportFailure(result, entry, issue, github, context) {
   }
 
   if (entry.failures < RUNS_BEFORE_ISSUE) return "first failed run, no issue yet";
-  if (issue?.state_reason === "not_planned") {
-    if (issue.kind === outcome) return `muted: issue #${issue.number} was closed as not planned`;
-    // One odd run must not get around the mute.
-    if (entry.sameRuns < RUNS_BEFORE_ISSUE) return "a new kind of failure, no issue yet";
+  // One odd run must not get around a mute.
+  if (mutes.length > 0 && entry.sameRuns < RUNS_BEFORE_ISSUE) {
+    return "a new kind of failure, no issue yet";
   }
   const created = github.create({ title, body: body(), assignees: [context.assignee] });
   noted();
   return `opened issue #${created.number}`;
 }
 
-function updateSource(result, state, issue, github, context) {
+function updateSource(result, state, own, github, context) {
   const { file, outcome, failures } = result;
   if (outcome === "skipped") return "skipped: an example source";
   if (outcome === "error") throw new HealthError("the test command itself failed");
+  if (outcome === "not-tested") throw new HealthError("not tested, the run was out of time");
   if (outcome === "pass") {
     delete state[file];
-    if (issue?.state !== "open") return "passes";
+    const issue = own.find((candidate) => candidate.state === "open");
+    if (issue === undefined) return "passes";
     github.edit(issue.number, { state: "closed", state_reason: "completed" });
     github.comment(issue.number, `The source passes again. [This run](${context.runUrl})`);
     return `passes, closed issue #${issue.number}`;
@@ -343,12 +384,15 @@ function updateSource(result, state, issue, github, context) {
     signature,
     sameRuns: previous?.signature === signature ? previous.sameRuns + 1 : 1,
   };
-  return reportFailure(result, state[file], issue, github, context);
+  return reportFailure(result, state[file], own, github, context);
 }
 
-function updateReminder(issue, github, context) {
-  const lastCommit =
-    Number(execFileSync("git", ["log", "-1", "--format=%ct"], { encoding: "utf8" })) * 1000;
+function updateReminder(own, github, context) {
+  const issue = own.find(({ state }) => state === "open") ?? own[0];
+  const [commit, seconds] = execFileSync("git", ["log", "-1", "--format=%H %ct"], {
+    encoding: "utf8",
+  }).split(" ");
+  const lastCommit = Number(seconds) * 1000;
   const quiet = context.now - lastCommit >= REMIND_AFTER_DAYS * DAY_MS;
   if (issue?.state === "open") {
     if (quiet) return `issue #${issue.number} is already open`;
@@ -356,11 +400,12 @@ function updateReminder(issue, github, context) {
     return `closed issue #${issue.number}`;
   }
   if (!quiet) return "active";
-  // Closed by hand without a commit since: they know.
-  if (issue !== undefined && Date.parse(issue.created_at) > lastCommit) return "already reminded";
+  // Closed by hand without a commit since: they know. The commit itself is compared, because its
+  // date can be older than the push. The check only closes a reminder after another commit.
+  if (issue?.kind === commit) return "already reminded";
   const created = github.create({
     title: "The daily source check will stop soon",
-    body: reminderBody(lastCommit),
+    body: reminderBody(commit, lastCommit),
     assignees: [context.assignee],
   });
   return `opened issue #${created.number}`;
@@ -384,10 +429,7 @@ function report(resultsFile, stateFile) {
   const state = readState(stateFile);
   const github = createGitHub(repository);
   const issues = github.list();
-  const issueFor = (source) => {
-    const own = issues.filter((issue) => issue.source === source);
-    return own.find((issue) => issue.state === "open") ?? own[0];
-  };
+  const issuesOf = (source) => issues.filter((issue) => issue.source === source);
 
   let failed = false;
   // One refused call must not hide the other sources.
@@ -401,7 +443,7 @@ function report(resultsFile, stateFile) {
   };
 
   for (const result of results) {
-    attempt(result.file, () => updateSource(result, state, issueFor(result.file), github, context));
+    attempt(result.file, () => updateSource(result, state, issuesOf(result.file), github, context));
   }
   const present = new Set(["schedule", ...results.map(({ file }) => file)]);
   for (const file of Object.keys(state)) if (!present.has(file)) delete state[file];
@@ -412,7 +454,7 @@ function report(resultsFile, stateFile) {
       return "closed, its recipe is gone";
     });
   }
-  attempt("schedule", () => updateReminder(issueFor("schedule"), github, context));
+  attempt("schedule", () => updateReminder(issuesOf("schedule"), github, context));
 
   mkdirSync(path.dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, `${JSON.stringify({ formatVersion: 1, sources: state }, null, 2)}\n`);

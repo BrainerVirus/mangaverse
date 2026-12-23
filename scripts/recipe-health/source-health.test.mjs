@@ -7,6 +7,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import { buildKit, writeKit } from "./build.mjs";
+import * as health from "./source-health.mjs";
 
 const DAY_MS = 86_400_000;
 const FILE = "demo.recipe.json";
@@ -48,7 +49,8 @@ const FAKE_COMMAND = `
 import { readFileSync, writeFileSync } from "node:fs";
 writeFileSync("arguments.json", JSON.stringify(process.argv.slice(2)));
 if (process.env.GH_TOKEN) throw new Error("the test command must not get the token");
-const { exitCode, crash, ...report } = JSON.parse(readFileSync("answer.json", "utf8"));
+const { exitCode, crash, hang, ...report } = JSON.parse(readFileSync("answer.json", "utf8"));
+if (hang) await new Promise((resolve) => setTimeout(resolve, 600_000));
 console.error("https://demo.site/?token=s3cr3t 203.0.113.7");
 if (crash) throw new Error("https://demo.site/?token=s3cr3t");
 console.log(JSON.stringify({ exitCode, ...report }));
@@ -84,6 +86,8 @@ const BROKEN = answer(1, {
   field: "title",
   message: "Just a moment 203.0.113.7",
 });
+
+const NOT_PLANNED = { state: "closed", state_reason: "not_planned" };
 
 let kit;
 let folder;
@@ -136,13 +140,10 @@ async function createRepository({ commitDaysAgo = 1 } = {}) {
     );
     return { status, output: stdout + stderr };
   };
-  /** One daily run. Returns its log, its exit code and what it wrote to GitHub. */
-  const day = async (reply) => {
-    await writeFile(inside("answer.json"), JSON.stringify(reply));
+  /** The second half of a daily run, on the results that the first half left. */
+  const report = async (checked = { output: "" }) => {
     const store = await readStore();
     await writeStore({ ...store, writes: [] });
-    const checked = step(["check", "out/results.json"], {});
-    assert.equal(checked.status, 0, checked.output);
     const reported = step(["report", "out/results.json", "out/state.json"], {
       FAKE_GH_STORE: inside("store.json"),
       GH_TOKEN: "s3cr3t",
@@ -158,12 +159,48 @@ async function createRepository({ commitDaysAgo = 1 } = {}) {
     }
     return { code: reported.status, output, issues, writes };
   };
+  /** One daily run. Returns its log, its exit code and what it wrote to GitHub. */
+  const day = async (reply) => {
+    await writeFile(inside("answer.json"), JSON.stringify(reply));
+    const checked = step(["check", "out/results.json"], {});
+    assert.equal(checked.status, 0, checked.output);
+    return report(checked);
+  };
+  /** Closes or reopens an issue as a person would. */
+  const byHand = async (number, change) => {
+    const store = await readStore();
+    Object.assign(
+      store.issues.find((issue) => issue.number === number),
+      change,
+    );
+    await writeStore(store);
+  };
+  /** The first half with other limits. Returns its results. */
+  const checkWithin = async (limits, reply) => {
+    await writeFile(inside("answer.json"), JSON.stringify(reply));
+    const code = `import { check } from "./scripts/source-health.mjs";
+      await check("out/results.json", ${JSON.stringify(limits)});`;
+    execFileSync(process.execPath, ["--input-type=module", "-e", code], { cwd });
+    return JSON.parse(await readFile(inside("out/results.json"), "utf8"));
+  };
   const age = async (days) => {
     const state = JSON.parse(await readFile(inside("out/state.json"), "utf8"));
     for (const entry of Object.values(state.sources)) entry.notedAt -= days * DAY_MS;
     await writeFile(inside("out/state.json"), JSON.stringify(state));
   };
-  return { cwd, inside, day, age, commit, setRecipe, readStore, writeStore };
+  return {
+    cwd,
+    inside,
+    day,
+    report,
+    byHand,
+    checkWithin,
+    age,
+    commit,
+    setRecipe,
+    readStore,
+    writeStore,
+  };
 }
 
 test("the second failed run in a row opens one assigned issue; a pass closes it", async () => {
@@ -241,17 +278,61 @@ test("losing the state file never duplicates an issue or a comment", async () =>
 });
 
 test("closing as not planned mutes that kind of failure only", async () => {
-  const { day, readStore, writeStore } = await createRepository();
+  const { day, byHand } = await createRepository();
   await day(BLOCKED);
   await day(BLOCKED);
-  const store = await readStore();
-  Object.assign(store.issues[0], { state: "closed", state_reason: "not_planned" });
-  await writeStore(store);
+  await byHand(1, NOT_PLANNED);
   const muted = await day(BLOCKED);
   assert.deepEqual(muted.writes, []);
   assert.match(muted.output, /muted/);
   assert.deepEqual((await day(BROKEN)).writes, []);
   assert.equal((await day(BROKEN)).issues.length, 2);
+});
+
+test("a mute outlives a newer issue about the other kind of failure", async () => {
+  const { day, byHand } = await createRepository();
+  await day(BLOCKED);
+  await day(BLOCKED);
+  await byHand(1, NOT_PLANNED);
+  await day(BROKEN);
+  assert.equal((await day(BROKEN)).issues.length, 2);
+  assert.equal((await day(PASS)).issues[1].state, "closed");
+  for (let run = 0; run < 3; run += 1) assert.deepEqual((await day(BLOCKED)).writes, []);
+
+  // Now the other kind is muted as well.
+  await day(BROKEN);
+  assert.equal((await day(BROKEN)).issues.length, 3);
+  await byHand(3, NOT_PLANNED);
+  for (const reply of [BLOCKED, BLOCKED, BROKEN, BROKEN, BLOCKED, BLOCKED]) {
+    assert.deepEqual((await day(reply)).writes, []);
+  }
+
+  // Reopening undoes one mute only.
+  await byHand(1, { state: "open", state_reason: "reopened" });
+  await day(PASS);
+  await day(BLOCKED);
+  assert.equal((await day(BLOCKED)).issues.length, 4);
+  await day(PASS);
+  await day(BROKEN);
+  assert.deepEqual((await day(BROKEN)).writes, []);
+});
+
+test("a muted failure leaves an open issue about the other kind alone", async () => {
+  const { day, age, byHand } = await createRepository();
+  await day(BLOCKED);
+  await day(BLOCKED);
+  await byHand(1, NOT_PLANNED);
+  await day(BROKEN);
+  const { title, body } = (await day(BROKEN)).issues[1];
+  await age(7);
+  for (let run = 0; run < 3; run += 1) {
+    const { issues, writes, output } = await day(BLOCKED);
+    assert.deepEqual(writes, []);
+    assert.deepEqual([issues[1].title, issues[1].body], [title, body]);
+    assert.match(output, /muted: issue #1/);
+  }
+  // The open issue still follows its own kind.
+  assert.match((await day(BROKEN)).writes[0].input.body, /Still failing/);
 });
 
 test("an issue from someone else cannot hide a broken source", async () => {
@@ -337,6 +418,59 @@ test("a quiet repository gets one reminder before GitHub stops the schedule", as
   assert.deepEqual((await day(PASS)).writes, []);
   commit(0);
   assert.equal((await day(PASS)).issues[0].state, "closed");
+});
+
+test("a commit dated before the reminder and pushed after it does not stop later reminders", async () => {
+  const { day, commit, byHand, readStore } = await createRepository({ commitDaysAgo: 100 });
+  await day(PASS);
+  // The reminder is from 50 days ago; the commit is from 51 days ago and was pushed after it.
+  await byHand(1, {
+    ...{ state: "closed", state_reason: "completed" },
+    created_at: new Date(Date.now() - 50 * DAY_MS).toISOString(),
+  });
+  commit(51);
+  assert.ok(Date.parse((await readStore()).issues[0].created_at) > Date.now() - 51 * DAY_MS);
+  assert.equal((await day(PASS)).issues.length, 2);
+});
+
+test("a reminder closed by hand stays closed until the next commit", async () => {
+  const { day, commit, byHand } = await createRepository({ commitDaysAgo: 50 });
+  await day(PASS);
+  await byHand(1, { state: "closed", state_reason: "completed" });
+  assert.deepEqual((await day(PASS)).writes, []);
+  commit(46);
+  assert.equal((await day(PASS)).issues.length, 2);
+});
+
+test("slow sources cannot use up the job: the rest is not tested and the run says so", async () => {
+  const { day, checkWithin, report, setRecipe } = await createRepository();
+  await day(BLOCKED);
+  const { issues } = await day(BLOCKED);
+  await setRecipe("a.recipe.json");
+  await setRecipe("z.recipe.json");
+  const hang = { exitCode: 0, hang: true };
+
+  const cut = await checkWithin({ totalMs: 500, day: 1 }, hang);
+  // Another source is first every day, so the last one gets its turn.
+  assert.deepEqual(
+    cut.map(({ file, outcome }) => [file, outcome]),
+    [FILE, "z.recipe.json", "a.recipe.json"].map((file) => [file, "not-tested"]),
+  );
+  const after = await report();
+  assert.equal(after.code, 1);
+  assert.deepEqual(after.writes, []);
+  assert.deepEqual(after.issues, issues);
+  assert.match(after.output, /z\.recipe\.json: not tested, the run was out of time/);
+  assert.match(after.output, /schedule: active/);
+
+  // A source that uses its own limit is a failure of that source.
+  const slow = await checkWithin({ sourceMs: 200 }, hang);
+  for (const { outcome } of slow) assert.equal(outcome, "site-unreachable");
+});
+
+test("the time for all sources leaves the job time to update the issues", () => {
+  const job = Number(/timeout-minutes: (\d+)/.exec(kit[".github/workflows/source-health.yml"])[1]);
+  assert.ok(health.CHECK_TIMEOUT_MS <= (job - 15) * 60_000);
 });
 
 test("the bundled command runs alone and matches the exit codes", async () => {
