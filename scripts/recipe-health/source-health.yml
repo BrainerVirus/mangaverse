@@ -1,0 +1,50 @@
+# Generated from MangaVerse scripts/recipe-health. Change it there, not here.
+#
+# Tests every recipe against its real site once a day and keeps one issue per broken source.
+# GitHub turns this schedule off after 60 days without a commit. The check opens an issue after
+# 45 days, so it cannot stop unnoticed. A commit on main keeps it running.
+name: Source health
+on:
+  schedule:
+    - cron: "37 9 * * *"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: source-health
+  cancel-in-progress: false
+jobs:
+  check:
+    # A manual run on another branch must not open or close issues about main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      # The only grant. A public repository can be checked out without `contents: read`.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      # How often each source has failed in a row. Losing it only delays an issue by one run.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .source-health/state.json
+          key: source-health-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: source-health-
+      # This step talks to the sites, so it gets no token.
+      - name: Test each source
+        run: node scripts/source-health.mjs check .source-health/results.json
+      - name: Update issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEALTH_ASSIGNEE: ${{ github.repository_owner }}
+        run: node scripts/source-health.mjs report .source-health/results.json .source-health/state.json
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() }}
+        with:
+          path: .source-health/state.json
+          key: source-health-${{ github.run_id }}-${{ github.run_attempt }}
