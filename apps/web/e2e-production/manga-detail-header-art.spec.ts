@@ -213,6 +213,94 @@ test('@webkit Given a phone, When the title scrolls away, Then a solid bar shows
   await expect(surface).toHaveCSS('opacity', '0');
 });
 
+test('@webkit Given tabs below the fold, When one jump takes them past the top edge, Then they stick on their own background', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await serveLongTitle(page);
+  await serveCover(page, artCover());
+  await page.setViewportSize({ width: 320, height: 568 });
+  await openTitle(page);
+  // The reading facts of a library title push the tabs below the fold at 320x568.
+  await page.getByRole('button', { name: 'Add to library' }).click();
+  await expect(page.locator('[data-detail-facts]')).toBeVisible();
+  await waitForPingQuiet(page);
+
+  const tabsBar = page.locator('[data-detail-tabs-bar]');
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 667, height: 375 },
+    { width: 844, height: 390 },
+  ]) {
+    const label = `${viewport.width}x${viewport.height}`;
+    await page.setViewportSize(viewport);
+    await openTitle(page);
+    await growChapters(page);
+    const fold = await box(page.locator('main'));
+    expect((await box(tabsBar)).y, label).toBeGreaterThan(fold.y + fold.height);
+    await expect(tabsBar).not.toHaveAttribute('data-stuck', '');
+
+    // One step: the bar is never on screen between the two positions.
+    await scrollMain(page, 900);
+    await expect(tabsBar, label).toHaveAttribute('data-stuck', '');
+    await expect(page.locator('[data-detail-stuck-surface]'), label).toHaveCSS('opacity', '1');
+    const phone = viewport.width < 600;
+    expect((await box(tabsBar)).y, label).toBeCloseTo(phone ? TOP_BAR : 0, 0);
+    if (phone) {
+      await expect(page.locator('[data-detail-top-bar]'), label).toHaveAttribute(
+        'data-collapsed',
+        '',
+      );
+    }
+    await shot(page, `jump-${label}`);
+
+    await scrollMain(page, 0);
+    await expect(tabsBar, label).not.toHaveAttribute('data-stuck', '');
+  }
+});
+
+test('@webkit Given a phone turned to landscape and back, When the page scrolls under the title bar, Then the tabs and the reading action still follow its edge', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await page.setViewportSize(PHONE);
+  await serveLongTitle(page);
+  await serveCover(page, artCover());
+  await openTitle(page);
+  await growChapters(page);
+  const tabsBar = page.locator('[data-detail-tabs-bar]');
+  const controls = page.locator('[data-detail-controls-slot] > *');
+  await expect(controls).toHaveCount(0);
+  await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
+  await expect(controls).not.toHaveCount(0);
+  await page.setViewportSize(PHONE);
+  await expect(controls).toHaveCount(0);
+  await scrollMain(page, 0);
+
+  // Both stop 20px below the screen's top, so under the 56px bar. A landscape observer
+  // left behind watches the screen's top instead, and would call them visible there.
+  const action = await box(primaryAction(page));
+  const stickyAction = page.locator('[data-detail-sticky-cta]');
+  await scrollMain(page, action.y + action.height + 200);
+  await expect(stickyAction).toBeVisible();
+  await scrollMain(page, action.y + action.height - 20);
+  await page.waitForTimeout(500);
+  await expect.soft(stickyAction).toBeVisible();
+
+  await scrollMain(page, 0);
+  const tabs = await box(tabsBar);
+  await scrollMain(page, tabs.y + 200);
+  await expect(tabsBar).toHaveAttribute('data-stuck', '');
+  await scrollMain(page, tabs.y - 20);
+  await page.waitForTimeout(500);
+  await expect(tabsBar).toHaveAttribute('data-stuck', '');
+});
+
 test('Given a slow source and a slower cover, When the title and its art arrive, Then nothing moves', async ({
   page,
   quickOnboarding,

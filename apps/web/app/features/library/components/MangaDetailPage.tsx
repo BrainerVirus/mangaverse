@@ -658,6 +658,14 @@ function MangaTitleBlock({
 /** The bar's height on a phone, as the observers below need it: `h-14`. */
 const TOP_BAR_INSET = '-56px 0px 0px 0px';
 
+/**
+ * Root margins for `isPastTop`: the root reaches far below the fold, so only the top edge changes
+ * the intersection. With the fold as an edge too, a jump from below it to past the top goes from
+ * "out" to "out" and the observer never reports it.
+ */
+const PAST_TOP_MARGIN = '0px 0px 100000px 0px';
+const PAST_TOP_BAR_MARGIN = '-56px 0px 100000px 0px';
+
 /** The shell's page scroller, which the phone's bars stick to (null falls back to the viewport). */
 function pageScroller(node: Element): Element | null {
   return node.closest('main');
@@ -695,12 +703,12 @@ function DetailTopBar({
           if (entry === undefined || !titleNode.isConnected) return;
           setCollapsed(isPastTop(entry));
         },
-        { root: pageScroller(titleNode), rootMargin: TOP_BAR_INSET },
+        { root: pageScroller(titleNode), rootMargin: PAST_TOP_BAR_MARGIN },
       );
       observer.observe(titleNode);
       return () => observer.disconnect();
     },
-    { dependencies: [titleNode] },
+    { dependencies: [titleNode], revertOnUpdate: true },
   );
 
   return (
@@ -1216,7 +1224,8 @@ function DetailTabs({
 
   // `useGSAP` owns the observer's lifecycle, as it does the sticky CTA's: no `useEffect`.
   // The first callback reports the sentinel's current position, so a reload mid-page is right.
-  // On a phone the bar sticks under the 56px title bar, so that is the edge it watches.
+  // On a phone the bar sticks under the 56px title bar, so that is the edge it watches;
+  // `revertOnUpdate` drops the old edge's observer when a rotation changes it.
   useGSAP(
     () => {
       if (sentinel === null || typeof IntersectionObserver === 'undefined') return;
@@ -1227,13 +1236,13 @@ function DetailTabs({
         },
         {
           root: pageScroller(sentinel),
-          rootMargin: stickyControls ? '0px' : TOP_BAR_INSET,
+          rootMargin: stickyControls ? PAST_TOP_MARGIN : PAST_TOP_BAR_MARGIN,
         },
       );
       observer.observe(sentinel);
       return () => observer.disconnect();
     },
-    { dependencies: [sentinel, stickyControls] },
+    { dependencies: [sentinel, stickyControls], revertOnUpdate: true },
   );
 
   return (
@@ -2021,7 +2030,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
       observer.observe(heroCtaNode);
       return () => observer.disconnect();
     },
-    { dependencies: [heroCtaNode, continueChapterId, hasTopBar] },
+    { dependencies: [heroCtaNode, continueChapterId, hasTopBar], revertOnUpdate: true },
   );
 
   const menuItems = buildDetailMenuItems(props, view, i18n);
