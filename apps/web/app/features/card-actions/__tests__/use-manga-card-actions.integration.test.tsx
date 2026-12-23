@@ -349,7 +349,7 @@ describe('card quick actions with the real repositories', () => {
       expect(await getLibraryEntryForManga(db, mangaId)).toBeUndefined();
     });
 
-    act(() => undoable.mock.calls[0]?.[0].onUndo());
+    act(() => void undoable.mock.calls[0]?.[0].onUndo());
     expect(heart).toHaveAttribute('aria-pressed', 'true');
     await waitFor(async () => {
       expect(await getLibraryEntryForManga(db, mangaId)).toBeDefined();
@@ -396,7 +396,7 @@ describe('card quick actions with the real repositories', () => {
     await waitFor(async () => expect(await current()).toEqual(before));
 
     // The toast now says "Added"; its Undo removes, and one more tap still restores everything.
-    act(() => undoable.mock.calls.at(-1)?.[0].onUndo());
+    act(() => void undoable.mock.calls.at(-1)?.[0].onUndo());
     await waitFor(async () => expect(await current()).toBeUndefined());
     act(() => actionsRef.current?.runAction(manga, 'add-to-library'));
     await waitFor(async () => expect(await current()).toEqual(before));
@@ -452,7 +452,7 @@ describe('card quick actions with the real repositories', () => {
     raw.run(
       "CREATE TRIGGER broken BEFORE INSERT ON library_category_memberships BEGIN SELECT RAISE(ABORT, 'disk is full'); END",
     );
-    act(() => undoable.mock.calls[0]?.[0].onUndo());
+    act(() => void undoable.mock.calls[0]?.[0].onUndo());
     expect(heart).toHaveAttribute('aria-pressed', 'true');
     await waitFor(() => expect(heart).toHaveAttribute('aria-pressed', 'false'));
     expect(dismiss).toHaveBeenCalledWith(manga.id);
