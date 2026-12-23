@@ -1,6 +1,6 @@
 {
   "policyVersion": 1,
-  "revision": 1,
+  "revision": 2,
   "minimumClientVersion": 2,
   "bundleKeys": ["mangaverse-gateway-official-v2"],
   "publisherKeys": [
@@ -162,6 +162,9 @@
       "version": "1.0.0",
       "revision": 1,
       "digest": "c1efd46b6559fa6af09298cb4211bb1247a2060406c0b0f0898e02669f2b897c",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "weqMEBd2M09HVsb85CiZxVH_NZ6FFOuSbNGps6d3icDs-Ejzc4WyPVFkyJnVWNUHqEWyFU7kiFe_Sf_CsqCKCw",
       "enabled": true,
       "document": {
         "schemaVersion": 2,
@@ -284,6 +287,9 @@
       "version": "1.0.0",
       "revision": 1,
       "digest": "cdfb2d8c9546bf0800b42abfcea5388090601db777ae4a6d548e8051ee7ec3fc",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "q-0RAKUc_0uTwvU_8CN9AsrevNQ4I9w7W8UNYsAqq8RroNOV8y6ZCtmAHNUsaNmtvlN5DetjvyHclUgmJqQMDA",
       "enabled": true,
       "document": {
         "schemaVersion": 2,
@@ -442,6 +448,9 @@
       "version": "1.0.0",
       "revision": 1,
       "digest": "cd4d294fc57dd073cffb7157c5dafac70393ed034817e93e8acfe673455183cb",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "dalAA2arBDcm4RDWydwq94_H8ygag0fH7hyegiYsT7HZV75CZA8atFwPA_SAzVJnKI8OIL87wu8wMkgQCuH3AA",
       "enabled": true,
       "document": {
         "schemaVersion": 2,
@@ -585,6 +594,9 @@
       "version": "1.0.0",
       "revision": 1,
       "digest": "b4732296238cfc5111acde0ebced19457dfe8f0c839627adae80ae51db09edff",
+      "publisherId": "mangaverse",
+      "keyId": "mangaverse-gateway-official-v2",
+      "signature": "bphjODgFImcJu9IHfXhYiCSFCj_L6T3qc0ARtPKeCz4Evv43L_IxfYgAufBzDtkGIDaPdY1o26tC8VfCcQWvDA",
       "enabled": true,
       "document": {
         "schemaVersion": 2,
