@@ -23,6 +23,10 @@ import { syncProviderNetworkAllowlistReported } from '@/lib/provider-allowlist-s
 import { refreshRecipeProviderBindings } from '@/lib/provider-registry.js';
 import { refreshSourceCatalogNow } from '@/lib/source-catalog-refresh.js';
 
+import { selectReviewStanding } from './model/review-standing.js';
+import { selectSourceFacts, type SourceFacts } from './model/store-page.js';
+import type { StoreSource } from './model/store-source.js';
+import type { ReviewEntry } from './use-review-entry.js';
 import type { Store } from './use-store.js';
 
 interface ReviewTarget {
@@ -31,46 +35,93 @@ interface ReviewTarget {
   readonly mode: 'install' | 'update';
 }
 
+/**
+ * One review. What the reader sees is frozen together with the release that is prepared from
+ * it, so a new list never changes the facts under a ready button.
+ */
+interface ReviewSession {
+  readonly id: string;
+  readonly target: ReviewTarget;
+  readonly source: StoreSource;
+  readonly facts: SourceFacts | null;
+  /** The release on screen; `null` for a source that comes with the app. */
+  readonly listing: { readonly digest: string; readonly bundleUrl: string } | null;
+  /** What the saved list says an update adds, until the download answers. */
+  readonly update: ProviderUpdateCheck | undefined;
+}
+
 type Prepared =
   | { readonly kind: 'bundled' }
   | { readonly kind: 'install'; readonly review: RecipeInstallReview }
   | { readonly kind: 'update'; readonly check: ProviderUpdateCheck };
 
+export type ReviewStatus = 'preparing' | 'ready' | 'applying' | 'failed' | 'changed' | 'gone';
+
 const BUNDLED_ID = String(MANGADEX_MANIFEST.id);
-/** The catalogue changed under the reader, so the saved copy is asked for again. */
-const CATALOG_MOVED: ReadonlySet<string> = new Set([
-  'extensions.source.paused',
-  'extensions.source.not_published',
-  'extensions.source.catalog_expired',
+const CHANGED = 'store.review.changed';
+const GONE = 'store.review.gone';
+/** The list moved under the reader, so a new one is asked for. */
+const MOVED: ReadonlyMap<string, 'changed' | 'gone'> = new Map([
+  // The download is not the listed release: the source published a newer one.
+  ['extensions.source.not_published', 'changed'],
+  [CHANGED, 'changed'],
+  ['extensions.source.paused', 'gone'],
+  ['extensions.source.catalog_expired', 'gone'],
+  [GONE, 'gone'],
 ]);
 
-function isCatalogMoved(error: unknown): boolean {
+function movedTo(error: unknown): 'changed' | 'gone' | undefined {
   const { code } = (error ?? {}) as { readonly code?: unknown };
-  return typeof code === 'string' && CATALOG_MOVED.has(code);
+  return typeof code === 'string' ? MOVED.get(code) : undefined;
 }
 
-function unavailable() {
-  return createAppError({
-    code: 'extensions.source.not_published',
-    message: 'The source is not offered any more.',
-  });
+const changed = () =>
+  createAppError({ code: CHANGED, message: 'The source published another release.' });
+
+function freeze(
+  { sources, catalog, installed, updates }: Store,
+  id: string,
+  target: ReviewTarget,
+): ReviewSession | null {
+  const source = sources.find((item) => item.id === target.id);
+  if (source === undefined) return null;
+  const listing = catalog?.sources.find((item) => item.id === target.id);
+  return {
+    id,
+    target,
+    source,
+    facts: selectSourceFacts(source, catalog, installed),
+    listing:
+      target.id === BUNDLED_ID || listing === undefined
+        ? null
+        : { digest: listing.descriptor.digest, bundleUrl: listing.bundleUrl },
+    update: target.mode === 'update' ? updates?.get(target.id) : undefined,
+  };
 }
 
 async function checkUpdate(db: LocalDataHandle, id: string): Promise<ProviderUpdateCheck> {
   const check = await checkProviderUpdate(id, { db, fetch: createUserInitiatedFetch() });
-  if (check.status !== 'available' || check.remoteManifest === undefined) throw unavailable();
-  return check;
+  if (check.status === 'available' && check.remoteManifest !== undefined) return check;
+  if (check.notPublished === true) throw changed();
+  const isFailure =
+    check.status === 'network-error' || check.status === 'invalid' || check.status === 'cancelled';
+  throw createAppError(
+    isFailure
+      ? { code: 'store.review.check_failed', message: 'The update could not be checked.' }
+      : { code: GONE, message: 'The update is not offered any more.' },
+  );
 }
 
-async function prepare(
-  db: LocalDataHandle,
-  { id, mode }: ReviewTarget,
-  catalog: Store['catalog'],
-): Promise<Prepared> {
-  if (id === BUNDLED_ID) return { kind: 'bundled' };
-  if (mode === 'update') return { kind: 'update', check: await checkUpdate(db, id) };
-  const listing = catalog?.sources.find((source) => source.id === id);
-  if (listing === undefined) throw unavailable();
+async function prepare(db: LocalDataHandle, { target, listing }: ReviewSession): Promise<Prepared> {
+  if (target.id === BUNDLED_ID) return { kind: 'bundled' };
+  if (listing === null) {
+    throw createAppError({ code: GONE, message: 'The source is not offered any more.' });
+  }
+  if (target.mode === 'update') {
+    const check = await checkUpdate(db, target.id);
+    if (check.remoteManifest?.checksum !== listing.digest) throw changed();
+    return { kind: 'update', check };
+  }
   const result = await prepareRecipeInstallFromUrl(
     listing.bundleUrl,
     { fetch: createUserInitiatedFetch() },
@@ -78,7 +129,7 @@ async function prepare(
   );
   if (!result.ok) throw result.error;
   // The facts on screen are the listing's, so the download must be that very release.
-  if (result.value.checksum !== listing.descriptor.digest) throw unavailable();
+  if (result.value.checksum !== listing.digest) throw changed();
   return { kind: 'install', review: result.value };
 }
 
@@ -101,7 +152,7 @@ async function apply(db: LocalDataHandle, { id }: ReviewTarget, prepared: Prepar
 
 /** A slow or busy site gets two more tries before the reader hears about it. */
 const PREPARE_RETRY = {
-  retry: (count: number, error: Error) => count < 2 && !isCatalogMoved(error),
+  retry: (count: number, error: Error) => count < 2 && movedTo(error) === undefined,
   retryDelay: (count: number) => 800 * 2 ** count,
 } as const;
 
@@ -109,21 +160,18 @@ const PREPARE_RETRY = {
  * Installing and updating from the store. Nothing is written before the reader confirms,
  * except an update that asks for nothing new, which is one tap.
  */
-export function useSourceReview(store: Store) {
+export function useSourceReview(store: Store, entry: ReviewEntry) {
   const { t } = useLingui();
   const queryClient = useQueryClient();
-  const { db, catalog } = store;
-  // The target outlives the closing dialog, so its content does not vanish as it fades.
-  const [target, setTarget] = useStateReducer(
-    (_previous: ReviewTarget | null, next: ReviewTarget | null) => next,
+  const { db } = store;
+  // The session outlives the closing dialog, so its content does not vanish as it fades.
+  const [session, setSession] = useStateReducer(
+    (_previous: ReviewSession | null, next: ReviewSession | null) => next,
     null,
   );
-  const [isOpen, setOpen] = useStateReducer((_previous: boolean, next: boolean) => next, false);
 
-  const refreshIfMoved = (error: unknown) => {
-    if (db !== null && isCatalogMoved(error)) {
-      void refreshSourceCatalogNow(db, queryClient);
-    }
+  const refreshIfMoved = async (error: unknown) => {
+    if (db !== null && movedTo(error) !== undefined) await refreshSourceCatalogNow(db, queryClient);
   };
   const installed = ({ name, mode }: ReviewTarget) => {
     void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
@@ -137,28 +185,33 @@ export function useSourceReview(store: Store) {
 
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- ruling: web-mutation-no-cache-write: preparing only downloads and verifies a release; the confirm mutation below invalidates once it is written.
   const preparing = useMutation({
-    mutationFn: (next: ReviewTarget) => prepare(db!, next, catalog),
+    mutationFn: (next: ReviewSession) => prepare(db!, next),
+    // Awaited, so another look already has the new list.
     onError: refreshIfMoved,
     ...PREPARE_RETRY,
     meta: { feedback: { surface: 'inline' } },
   });
   const confirming = useMutation({
-    mutationFn: (input: { readonly target: ReviewTarget; readonly prepared: Prepared }) =>
-      apply(db!, input.target, input.prepared),
+    mutationFn: (input: { readonly session: ReviewSession; readonly prepared: Prepared }) =>
+      apply(db!, input.session.target, input.prepared),
     onSuccess: (_result, input) => {
-      setOpen(false);
-      installed(input.target);
+      entry.leave(input.session.id);
+      installed(input.session.target);
     },
     onError: refreshIfMoved,
     meta: { feedback: { surface: 'inline' } },
   });
 
-  const open = (next: ReviewTarget) => {
-    if (db === null) return;
+  const start = (next: ReviewSession) => {
     confirming.reset();
-    setTarget(next);
-    setOpen(true);
+    setSession(next);
     preparing.mutate(next);
+  };
+  const open = (target: ReviewTarget) => {
+    const next = freeze(store, globalThis.crypto.randomUUID(), target);
+    if (db === null || next === null) return;
+    start(next);
+    entry.enter(next.id);
   };
 
   const quick = useMutation({
@@ -169,12 +222,22 @@ export function useSourceReview(store: Store) {
       return true;
     },
     onSuccess: (applied, next) => {
-      // It asks for more than the saved list said, so the reader decides.
+      const { name } = next;
       if (applied) installed(next);
-      else open(next);
+      // It asks for more than the saved list said, so the reader decides.
+      else if (entry.isFree()) open(next);
+      else {
+        notify.failure({
+          key: 'store-update-waits',
+          message: t({
+            id: 'store.toast.updateWaits',
+            message: `${name} was not updated. Its new version asks for something more, so review it first.`,
+          }),
+        });
+      }
       void queryClient.invalidateQueries({ queryKey: extensionsQueryKeys.all });
     },
-    onError: refreshIfMoved,
+    onError: (error) => void refreshIfMoved(error),
     ...PREPARE_RETRY,
     meta: {
       feedback: {
@@ -187,46 +250,51 @@ export function useSourceReview(store: Store) {
     },
   });
 
-  const prepared = preparing.variables === target ? preparing.data : undefined;
-  const status: 'preparing' | 'ready' | 'applying' | 'failed' = confirming.isPending
-    ? 'applying'
-    : confirming.isError || (preparing.variables === target && preparing.isError)
-      ? 'failed'
-      : prepared === undefined
-        ? 'preparing'
-        : 'ready';
+  const isPreparedHere = session !== null && preparing.variables === session;
+  const prepared = isPreparedHere ? preparing.data : undefined;
+  const isWritten = confirming.isSuccess && confirming.variables.session === session;
 
-  const failure = confirming.error ?? (preparing.variables === target ? preparing.error : null);
+  const selectStatus = (): ReviewStatus => {
+    if (session === null) return 'preparing';
+    if (confirming.isPending || isWritten) return 'applying';
+    const standing = selectReviewStanding(
+      { id: session.target.id, digest: session.listing?.digest ?? null },
+      store.sources,
+      store.catalog,
+    );
+    if (standing !== 'current') return standing;
+    const failure = confirming.error ?? (isPreparedHere ? preparing.error : null);
+    if (failure !== null) return movedTo(failure) ?? 'failed';
+    return prepared === undefined ? 'preparing' : 'ready';
+  };
+  const status = selectStatus();
 
   return {
-    target,
-    isOpen,
+    mode: session?.target.mode ?? 'install',
+    source: session?.source ?? null,
+    facts: session?.facts ?? null,
+    isOpen: session !== null && entry.openId === session.id && !isWritten,
     status,
-    /** The catalogue took the source back; trying again cannot help. */
-    isGone: isCatalogMoved(failure),
     /** What the update adds: from the saved catalogue at once, then from the download. */
-    update:
-      target?.mode !== 'update'
-        ? undefined
-        : prepared?.kind === 'update'
-          ? prepared.check
-          : store.updates?.get(target.id),
+    update: prepared?.kind === 'update' ? prepared.check : session?.update,
     updatingId: quick.isPending ? quick.variables.id : null,
     open,
     applyUpdate: (next: ReviewTarget) => {
       if (db !== null && !quick.isPending) quick.mutate(next);
     },
+    /** Another look, at what the store offers now. */
     retry: () => {
-      if (target !== null) open(target);
+      if (session === null || db === null) return;
+      start(freeze(store, session.id, session.target) ?? { ...session });
     },
     confirm: () => {
-      if (target !== null && prepared !== undefined && !confirming.isPending) {
-        confirming.mutate({ target, prepared });
+      if (session !== null && prepared !== undefined && status === 'ready') {
+        confirming.mutate({ session, prepared });
       }
     },
     /** Kept open while it writes, so a tap outside never hides an install under way. */
     close: () => {
-      if (!confirming.isPending) setOpen(false);
+      if (session !== null && !confirming.isPending) entry.leave(session.id);
     },
   };
 }

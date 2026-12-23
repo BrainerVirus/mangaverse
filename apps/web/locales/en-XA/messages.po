@@ -14100,12 +14100,22 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.applying"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -14354,6 +14364,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
 msgid "store.toast.stillDown"
 msgstr ""
 
@@ -14365,6 +14380,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/store/use-source-review.ts
 msgid "store.toast.updateFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
 msgstr ""
 
 #. js-lingui-explicit-id

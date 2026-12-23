@@ -76,6 +76,8 @@ function useStoreReads() {
     queryFn: () => refreshSourceCatalogNow(db!, queryClient),
     enabled: enabled && signedIn && online && saved.data !== undefined && catalog === null,
     retry: false,
+    // An answer from before a sign-in says nothing about this session.
+    staleTime: 0,
     meta: { feedback: { surface: 'silent' }, providerNetwork: true },
   });
 
@@ -125,6 +127,7 @@ export function useStore() {
       ? NO_SOURCES
       : buildStoreSources({
           catalog,
+          expired: saved.data?.expired ?? null,
           installed: device.data.installed,
           lifecycles: device.data.lifecycles,
           statuses: device.data.statuses,

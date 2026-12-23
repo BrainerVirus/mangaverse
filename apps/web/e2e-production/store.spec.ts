@@ -57,7 +57,16 @@ function recipe(id: string, name: string, extra: Json = {}): Json & { readonly v
 async function openFixtureStore(page: Page) {
   const catalogKey = await createPublisherKey('mangaverse', 'mangaverse-catalog-nightly-v1');
   const family = await createPublisherKey('family');
-  const state = { answer: 'current' as 'current' | 'fail', sources: [] as Json[], revision: 0 };
+  const state = {
+    answer: 'current' as 'current' | 'fail',
+    sources: [] as Json[],
+    revision: 0,
+    /** Extra fields of the signed list. */
+    extra: {} as Json,
+    asked: 0,
+    /** The next answers wait for it. */
+    hold: Promise.resolve(),
+  };
 
   await routeAuthBroker(page.context(), async (url) => {
     const { pathname } = new URL(String(url));
@@ -93,6 +102,8 @@ async function openFixtureStore(page: Page) {
       'content-type': 'application/json',
     };
     if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    state.asked += 1;
+    await state.hold;
     if (state.answer === 'fail') return route.fulfill({ status: 429, headers, body: '{}' });
     const document = {
       formatVersion: 1,
@@ -105,6 +116,7 @@ async function openFixtureStore(page: Page) {
       revokedKeys: [],
       revokedDigests: [],
       sources: state.sources,
+      ...state.extra,
     };
     const signature = await catalogKey.sign(`mangaverse.catalog.v1\n${canonicalText(document)}`);
     return route.fulfill({
@@ -179,8 +191,47 @@ async function openFixtureStore(page: Page) {
       ...others,
     ];
   };
+  const withdraw = () => {
+    state.revision += 1;
+    state.sources = others;
+  };
   await publish({});
-  return { state, publish };
+  return { state, publish, withdraw };
+}
+
+type Fixture = Awaited<ReturnType<typeof openFixtureStore>>;
+
+const isOpen = (page: Page) =>
+  expect(store(page)).toHaveAttribute('data-store-state', 'open', { timeout: 30_000 });
+
+/** The next loads run seven hours later, when the saved list is due for a refresh. */
+async function sevenHoursLater(page: Page) {
+  await page.addInitScript(() => {
+    const ahead = 7 * 60 * 60_000;
+    const RealDate = Date;
+    globalThis.Date = new Proxy(RealDate, {
+      construct: (target, input: [number]) =>
+        input.length === 0 ? new target(RealDate.now() + ahead) : new target(...input),
+      get: (target, key) =>
+        key === 'now' ? () => RealDate.now() + ahead : Reflect.get(target, key),
+    });
+  });
+}
+
+/** The list is old, and its background refresh is on the way until `answer` is called. */
+async function reloadWithRefreshUnderWay(page: Page, { state }: Fixture) {
+  let release = () => {};
+  state.hold = new Promise((resolve) => (release = resolve));
+  state.asked = 0;
+  await sevenHoursLater(page);
+  await page.reload();
+  await isOpen(page);
+  return {
+    answer: async () => {
+      await expect.poll(() => state.asked, { timeout: 60_000 }).toBeGreaterThan(0);
+      release();
+    },
+  };
 }
 
 const store = (page: Page) => page.getByTestId('store-page');
@@ -358,6 +409,201 @@ test('Given no saved list, a refusal is a calm page that can try again', async (
   fixture.state.answer = 'current';
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('link', { name: /^Kumo Scans/ })).toBeVisible({ timeout: 20_000 });
+});
+
+test('Given an open review, a new list never changes what the reader confirms', async ({
+  page,
+  noServiceWorker,
+}) => {
+  const fixture = await openFixtureStore(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/extensions');
+  await isOpen(page);
+  const refresh = await reloadWithRefreshUnderWay(page, fixture);
+  const old = fixture.state.sources[0]!;
+  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+
+  // The older release stays approved, so only the review itself can refuse it.
+  await fixture.publish({
+    version: '1.1.0',
+    domains: ['kumo.example.org', 'images.example.org'],
+  });
+  const [next, ...others] = fixture.state.sources;
+  const approved = [...(next!.webReleases as Json[]), ...(old.webReleases as Json[])];
+  fixture.state.sources = [{ ...next, webReleases: approved }, ...others];
+  await refresh.answer();
+
+  await expect(review(page)).toContainText('The list has changed', { timeout: 20_000 });
+  const facts = review(page).getByTestId('source-facts');
+  await expect(facts).toContainText('kumo-1.0.0.json');
+  await expect(facts).not.toContainText('images.example.org');
+  await expect(review(page).getByRole('button', { name: 'Install' })).toHaveCount(0);
+  await shot(page, 'review-changed-1440');
+
+  await review(page).getByRole('button', { name: 'Review again' }).click();
+  await expect(facts).toContainText('kumo-1.1.0.json');
+  await expect(facts).toContainText('images.example.org');
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toHaveCount(0);
+  await review(page).getByRole('button', { name: 'Install' }).click();
+  await expect(review(page)).toBeHidden({ timeout: 20_000 });
+  // What was installed is what was on screen: there is nothing left to update.
+  await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible();
+});
+
+test('Given a source withdrawn during its review, it says so until the reader closes it', async ({
+  page,
+  noServiceWorker,
+}) => {
+  const fixture = await openFixtureStore(page);
+  await page.goto('/extensions');
+  await isOpen(page);
+  const refresh = await reloadWithRefreshUnderWay(page, fixture);
+  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+  fixture.withdraw();
+  await refresh.answer();
+  await expect(page.locator('[data-source=kumo]')).toHaveCount(0, { timeout: 20_000 });
+  await expect(review(page)).toContainText('Install Kumo Scans');
+  await expect(review(page)).toContainText('not offered right now');
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeDisabled();
+  await shot(page, 'review-gone');
+  await review(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(review(page)).toBeHidden();
+  await page.getByRole('link', { name: /^Librería Tinta/ }).click();
+  await expect(details(page).getByRole('button', { name: /^Install/ })).toBeVisible();
+});
+
+test('Given a review, Back closes it first, from a row and from the details', async ({
+  page,
+  noServiceWorker,
+}) => {
+  await openFixtureStore(page);
+  await page.goto('/library');
+  await page.goto('/extensions');
+  await isOpen(page);
+  const install = page.getByRole('button', { name: 'Install Kumo Scans' });
+
+  await install.click();
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+  await page.goBack();
+  await expect(review(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/extensions(\?|$)/);
+  await expect(install).toBeVisible();
+
+  await page.getByRole('link', { name: /^Kumo Scans/ }).click();
+  await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+  await page.goBack();
+  await expect(review(page)).toBeHidden();
+  await expect(details(page).getByRole('button', { name: 'Install Kumo Scans' })).toBeVisible();
+  // Closing it with its own button leaves no entry behind either.
+  await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await review(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(details(page)).toBeVisible();
+  await page.goBack();
+  await expect(details(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/extensions(\?|$)/);
+});
+
+test('Given a source that is ahead of the list, the reader reviews it again', async ({
+  page,
+  noServiceWorker,
+}) => {
+  const fixture = await openFixtureStore(page);
+  await page.goto('/extensions');
+  await isOpen(page);
+  const address = String(fixture.state.sources[0]!.bundleUrl);
+  await fixture.publish({ version: '1.1.0' });
+  const { bundleUrl, ...rest } = fixture.state.sources[0]!;
+  const { body } = await page.evaluate(
+    async (url) => ({ body: await (await fetch(url)).text() }),
+    String(bundleUrl),
+  );
+  await page.route(address, (route) =>
+    route.fulfill({
+      contentType: 'application/json',
+      headers: { 'access-control-allow-origin': '*' },
+      body,
+    }),
+  );
+  fixture.state.sources = [{ ...rest, bundleUrl: address }, ...fixture.state.sources.slice(1)];
+  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await expect(review(page)).toContainText('The list has changed', { timeout: 20_000 });
+  await review(page).getByRole('button', { name: 'Review again' }).click();
+  await expect(review(page).getByTestId('source-facts')).toContainText('1.1.0');
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+});
+
+test('Given an expired list, an installed source is still from MangaVerse', async ({
+  page,
+  noServiceWorker,
+}) => {
+  const fixture = await openFixtureStore(page);
+  fixture.state.extra = { expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/extensions');
+  await isOpen(page);
+  await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await review(page).getByRole('button', { name: 'Install' }).click();
+  await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
+    timeout: 20_000,
+  });
+  fixture.state.answer = 'fail';
+  await sevenHoursLater(page);
+  await page.reload();
+  const row = page.locator('[data-source=kumo]');
+  await expect(row).toContainText('Needs a refresh', { timeout: 30_000 });
+  await expect(row).not.toContainText('Not from');
+  await shot(page, 'expired-390');
+});
+
+test('Given a session that ended, Refresh asks the reader to sign in', async ({
+  page,
+  noServiceWorker,
+}) => {
+  await openFixtureStore(page);
+  await page.goto('/extensions');
+  await isOpen(page);
+  await page.route('**/rest/v1/rpc/*', (route) =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 403,
+      headers: {
+        'access-control-allow-origin': '*',
+        'access-control-allow-headers': '*, authorization',
+      },
+      body: JSON.stringify({ message: 'session revoked' }),
+    }),
+  );
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByText('Your session ended. Sign in again')).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page).toHaveURL(/signIn=true&redirect=.*extensions/);
+  await shot(page, 'session-ended');
+});
+
+test('Given Spanish, no name or status is cut in the list', async ({ page, noServiceWorker }) => {
+  await openFixtureStore(page);
+  await page.goto('/settings/app');
+  await page.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: 'Spanish' }).click();
+  await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
+  for (const width of [320, 390, 834, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/extensions');
+    await isOpen(page);
+    await expect(store(page).getByText('Requiere una app más nueva')).toBeVisible();
+    const cut = await page
+      .locator('[data-source] a, [data-source] p')
+      .evaluateAll((lines) =>
+        lines.filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent),
+      );
+    expect(cut, `at ${width}px`).toEqual([]);
+    await expectNoSidewaysScroll(page);
+    await shot(page, `es-list-${width}`);
+  }
 });
 
 for (const width of [320, 390, 834]) {

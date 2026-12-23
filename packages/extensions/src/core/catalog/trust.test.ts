@@ -870,7 +870,7 @@ describe('updates by comparison', () => {
         ...updateDeps(),
         fetch: serve({ [bundleUrl(ID)]: served }),
       });
-      expect(check.status).toBe('invalid');
+      expect(check).toMatchObject({ status: 'invalid', notPublished: true });
       expect(check.remoteManifest).toBeUndefined();
     }
   });

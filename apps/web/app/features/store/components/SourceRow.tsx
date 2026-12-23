@@ -8,8 +8,14 @@ import { useShopCopy } from './shop/use-shop-copy.js';
 import { SourceMark } from './SourceMark.js';
 import { ACTION_LABELS } from './store-labels.js';
 
-/** The three lines never wrap, so a state, a language or a late answer moves no other row. */
-const ROW = 'relative flex min-h-22 items-center gap-3';
+/**
+ * One height for every row, and lines that never wrap, so a state or a late answer moves no
+ * other row. The status has the whole width under the button, because translations are long;
+ * in a very narrow row the button goes below, so the name has it too.
+ */
+const ROW = '@container relative';
+const ROW_CONTENT = 'flex min-h-28 items-center gap-3 @xs:min-h-16';
+const NAMES = 'flex w-full min-w-0 flex-col gap-0.5 @xs:w-auto @xs:flex-1';
 
 /** The button for what the source can do now, or nothing. */
 export function SourceActionButton({
@@ -62,32 +68,39 @@ export function SourceRow({
   const status = [copy.sign ?? copy.install, copy.plaque].filter((part) => part !== null);
   return (
     <ListRow as="li" tone="card" padding="md" className={ROW} data-source={source.id}>
-      <SourceMark source={source} />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Link
-          to="/extensions"
-          search={{ source: source.id }}
-          state={(previous) => ({ ...previous, navigationOpener: 'extensions' })}
-          resetScroll={false}
-          aria-label={copy.label}
-          className="type-label truncate after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-        >
-          {source.name}
-        </Link>
-        <p aria-hidden="true" className="type-meta truncate text-muted-foreground">
-          {[copy.kind, copy.languages].filter((part) => part !== null).join(' · ') || '—'}
-        </p>
-        <p aria-hidden="true" className="type-meta truncate text-muted-foreground">
-          {status.join(' · ')}
-        </p>
+      <div className={ROW_CONTENT}>
+        <SourceMark source={source} />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+          <div className={NAMES}>
+            <Link
+              to="/extensions"
+              search={{ source: source.id }}
+              state={(previous) => ({ ...previous, navigationOpener: 'extensions' })}
+              resetScroll={false}
+              aria-label={copy.label}
+              className="type-label truncate after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+            >
+              {source.name}
+            </Link>
+            <p aria-hidden="true" className="type-meta truncate text-muted-foreground">
+              {[copy.kind, copy.languages].filter((part) => part !== null).join(' · ') || '—'}
+            </p>
+          </div>
+          <p
+            aria-hidden="true"
+            className="type-meta w-full truncate pb-1.5 text-muted-foreground @xs:order-1 @xs:pb-0"
+          >
+            {status.join(' · ')}
+          </p>
+          <SourceActionButton
+            source={source}
+            actions={actions}
+            offline={offline}
+            busy={busy}
+            size="sm"
+          />
+        </div>
       </div>
-      <SourceActionButton
-        source={source}
-        actions={actions}
-        offline={offline}
-        busy={busy}
-        size="sm"
-      />
     </ListRow>
   );
 }
@@ -96,11 +109,13 @@ export function SourceRow({
 export function SourceRowPlaceholder() {
   return (
     <ListRow as="li" tone="card" padding="md" className={ROW} aria-hidden="true">
-      <Skeleton className="size-12 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <Skeleton className="h-4 w-2/3" />
-        <Skeleton className="h-3 w-1/2" />
-        <Skeleton className="h-3 w-1/3" />
+      <div className={ROW_CONTENT}>
+        <Skeleton className="size-12 shrink-0" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-3 w-1/2" />
+          <Skeleton className="h-3 w-1/3" />
+        </div>
       </div>
     </ListRow>
   );

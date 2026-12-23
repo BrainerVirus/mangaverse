@@ -33,6 +33,11 @@ describe('selectStorePage', () => {
     ['asks for the first time', { hasCatalog: false }, 'loading'],
     ['got nothing', { hasCatalog: false, firstRefresh: 'failed' }, 'failed'],
     ['got a refused list', { hasCatalog: false, firstRefresh: 'refused' }, 'failed'],
+    [
+      'learns that its session ended',
+      { hasCatalog: false, firstRefresh: 'signed-out' },
+      'signed-out',
+    ],
     ['learns that nothing is published', { hasCatalog: false, firstRefresh: 'empty' }, 'empty'],
     ['reads what just arrived', { hasCatalog: false, firstRefresh: 'updated' }, 'loading'],
     ['is too old', { hasCatalog: false, needsAppUpdate: true }, 'needs-app-update'],

@@ -74,6 +74,8 @@ export interface StoreSource {
 export interface StoreInput {
   /** `null` until a catalogue was verified on this device. */
   readonly catalog: Pick<VerifiedSourceCatalog, 'sources' | 'trustRoot'> | null;
+  /** The saved catalogue once it expired: it still names the families, and offers nothing. */
+  readonly expired: Pick<VerifiedSourceCatalog, 'trustRoot'> | null;
   readonly installed: readonly ExtensionInstallMetadata[];
   readonly lifecycles: ReadonlyMap<string, InstallLifecycle>;
   readonly statuses: SourceStatuses;
@@ -285,9 +287,9 @@ export function buildStoreSources(input: StoreInput): StoreSource[] {
       .map((listing) => [listing.id, listing]),
   );
   const publishers = new Set(
-    [...OFFICIAL_CATALOG_TRUST_ROOT.keys, ...(input.catalog?.trustRoot.keys ?? [])].map(
-      (key) => key.publisherId,
-    ),
+    [OFFICIAL_CATALOG_TRUST_ROOT, input.catalog?.trustRoot, input.expired?.trustRoot]
+      .flatMap((root) => root?.keys ?? [])
+      .map((key) => key.publisherId),
   );
   const installed = new Map(input.installed.map((entry) => [String(entry.id), entry]));
 

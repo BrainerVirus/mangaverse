@@ -195,7 +195,6 @@ const review = (mode: 'install' | 'update'): Story => ({
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the fields the dialog reads.
       update={mode === 'install' ? undefined : (UPDATE as unknown as ProviderUpdateCheck)}
       status="ready"
-      isGone={false}
       onConfirm={fn()}
       onRetry={fn()}
       onClose={fn()}

@@ -14100,6 +14100,11 @@ msgstr "オフラインです"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr "もう一度確認"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.applying"
 msgstr "保存中…"
 
@@ -14107,6 +14112,11 @@ msgstr "保存中…"
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.cancel"
 msgstr "キャンセル"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
+msgstr "リストが変わりました。続ける前に、このソースをもう一度確認してください。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14354,6 +14364,11 @@ msgstr "リストを更新できませんでした。このまま使い続けら
 
 #. js-lingui-explicit-id
 #: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr "セッションが終了しました。リストを更新するには、もう一度サインインしてください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
 msgid "store.toast.stillDown"
 msgstr "{name} はまだ応答しません"
 
@@ -14366,6 +14381,11 @@ msgstr "{name} は最新です"
 #: app/features/store/use-source-review.ts
 msgid "store.toast.updateFailed"
 msgstr "アップデートを完了できませんでした。今のバージョンは引き続き使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
+msgstr "{name} は更新されていません。新しいバージョンは追加の許可を求めるため、先に内容を確認してください。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx

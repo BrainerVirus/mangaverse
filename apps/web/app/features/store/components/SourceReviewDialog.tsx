@@ -18,6 +18,7 @@ import { LocalizedUpdateReviewList } from '@/features/extensions/index.js';
 
 import type { SourceFacts } from '../model/store-page.js';
 import type { StoreSource } from '../model/store-source.js';
+import type { ReviewStatus } from '../use-source-review.js';
 import { SourceFactsList } from './SourceFactsList.js';
 
 export interface SourceReviewDialogProps {
@@ -27,9 +28,7 @@ export interface SourceReviewDialogProps {
   readonly facts: SourceFacts | null;
   /** What the update adds; `undefined` for an install. */
   readonly update: ProviderUpdateCheck | undefined;
-  readonly status: 'preparing' | 'ready' | 'applying' | 'failed';
-  /** The source is not offered any more, so there is nothing to try again. */
-  readonly isGone: boolean;
+  readonly status: ReviewStatus;
   /** A warning about the reader's content languages. */
   readonly notice?: ReactNode;
   readonly onConfirm: () => void;
@@ -62,7 +61,6 @@ function Review({
   facts,
   update,
   status,
-  isGone,
   notice,
   onConfirm,
   onRetry,
@@ -115,11 +113,10 @@ function Review({
           />
         )}
       </DialogBody>
-      <Progress status={status} isGone={isGone} />
+      <Progress status={status} />
       <Answers
         updating={updating}
         status={status}
-        isGone={isGone}
         onConfirm={onConfirm}
         onRetry={onRetry}
         onClose={onClose}
@@ -128,27 +125,32 @@ function Review({
   );
 }
 
-type ReviewProgress = Pick<SourceReviewDialogProps, 'status' | 'isGone'>;
-
-function Progress({ status, isGone }: ReviewProgress) {
+function Progress({ status }: { readonly status: ReviewStatus }) {
   const { t } = useLingui();
   const progress = (): string => {
-    if (status === 'preparing') {
-      return t({ id: 'store.review.preparing', message: 'Checking the source…' });
-    }
-    if (status === 'applying') return t({ id: 'store.review.applying', message: 'Saving…' });
-    if (status === 'ready') {
-      return t({
-        id: 'store.review.ready',
-        message: 'Checked. Nothing changes until you confirm.',
-      });
-    }
-    return isGone
-      ? t({ id: 'store.review.gone', message: 'This source is not offered right now.' })
-      : t({
+    switch (status) {
+      case 'preparing':
+        return t({ id: 'store.review.preparing', message: 'Checking the source…' });
+      case 'applying':
+        return t({ id: 'store.review.applying', message: 'Saving…' });
+      case 'ready':
+        return t({
+          id: 'store.review.ready',
+          message: 'Checked. Nothing changes until you confirm.',
+        });
+      case 'changed':
+        return t({
+          id: 'store.review.changed',
+          message: 'The list has changed. Review this source again before you go on.',
+        });
+      case 'gone':
+        return t({ id: 'store.review.gone', message: 'This source is not offered right now.' });
+      case 'failed':
+        return t({
           id: 'store.review.failed',
           message: 'The source could not be checked now. Nothing was changed.',
         });
+    }
   };
   // Two lines are reserved, so the answer of the check moves nothing.
   return (
@@ -159,14 +161,12 @@ function Progress({ status, isGone }: ReviewProgress) {
 function Answers({
   updating,
   status,
-  isGone,
   onConfirm,
   onRetry,
   onClose,
-}: ReviewProgress &
-  Pick<SourceReviewDialogProps, 'onConfirm' | 'onRetry' | 'onClose'> & {
-    readonly updating: boolean;
-  }) {
+}: Pick<SourceReviewDialogProps, 'status' | 'onConfirm' | 'onRetry' | 'onClose'> & {
+  readonly updating: boolean;
+}) {
   const { t } = useLingui();
   return (
     <DialogFooter>
@@ -175,9 +175,11 @@ function Answers({
           ? t({ id: 'store.review.notNow', message: 'Not now' })
           : t({ id: 'store.review.cancel', message: 'Cancel' })}
       </Button>
-      {status === 'failed' && !isGone ? (
+      {status === 'failed' || status === 'changed' ? (
         <Button type="button" onClick={onRetry}>
-          {t({ id: 'store.review.retry', message: 'Try again' })}
+          {status === 'changed'
+            ? t({ id: 'store.review.again', message: 'Review again' })
+            : t({ id: 'store.review.retry', message: 'Try again' })}
         </Button>
       ) : (
         <Button

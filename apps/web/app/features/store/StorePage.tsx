@@ -16,6 +16,7 @@ import { StoreDirectory, StoreDirectoryPlaceholder } from './components/StoreDir
 import { StoreStatus, StoreTooNew } from './components/StoreStatus.js';
 import { selectSourceFacts } from './model/store-page.js';
 import { selectAlternatives } from './model/streets.js';
+import { useHoldBack, useReviewEntry } from './use-review-entry.js';
 import { useSourceReview } from './use-source-review.js';
 import { useStoreActions } from './use-store-actions.js';
 import { useStore, type Store } from './use-store.js';
@@ -23,7 +24,8 @@ import { useStore, type Store } from './use-store.js';
 /** The source store: every source by language, its details, and installing or updating it. */
 export function StorePage({ sourceId }: { readonly sourceId: string | undefined }) {
   const store = useStore();
-  const review = useSourceReview(store);
+  const review = useSourceReview(store, useReviewEntry());
+  useHoldBack(review.status === 'applying' && review.isOpen);
   const work = useStoreActions(store, review);
   return (
     <PageContainer>
@@ -126,10 +128,7 @@ function StorePanels({
   const navigate = useNavigate();
   const router = useRouter();
   const { sources, state, online, catalog, installed } = store;
-  const find = (id: string | undefined) => sources.find((source) => source.id === id) ?? null;
-  const factsOf = (source: ReturnType<typeof find>) =>
-    source === null ? null : selectSourceFacts(source, catalog, installed);
-  const shown = find(sourceId);
+  const shown = sources.find((source) => source.id === sourceId) ?? null;
   // The review waits until the sheet has left.
   const [isSheetUp, setSheetUp] = useStateReducer(
     (_previous: boolean, next: boolean) => next,
@@ -137,9 +136,9 @@ function StorePanels({
   );
   const detailsOpen =
     sourceId !== undefined && state !== 'loading' && !store.unreadable && !review.isOpen;
-  const reviewed = find(review.target?.id);
+  const { source: reviewed } = review;
   const reviewLanguages =
-    reviewed === null || review.target?.mode !== 'install'
+    reviewed === null || review.mode !== 'install'
       ? null
       : resolveContentSelection({
           app: contentLanguagesOf(store),
@@ -166,7 +165,7 @@ function StorePanels({
       <SourceDetails
         open={detailsOpen}
         source={shown}
-        facts={factsOf(shown)}
+        facts={shown === null ? null : selectSourceFacts(shown, catalog, installed)}
         alternatives={
           shown === null || shown.notRespondingSince === null
             ? []
@@ -180,13 +179,12 @@ function StorePanels({
         onSettled={setSheetUp}
       />
       <SourceReviewDialog
-        open={review.isOpen && !isSheetUp && reviewed !== null}
-        mode={review.target?.mode ?? 'install'}
+        open={review.isOpen && !isSheetUp}
+        mode={review.mode}
         source={reviewed}
-        facts={factsOf(reviewed)}
+        facts={review.facts}
         update={review.update}
         status={review.status}
-        isGone={review.isGone}
         notice={
           reviewLanguages?.noMatch === true ? (
             <ContentSelectionNoMatchAlert

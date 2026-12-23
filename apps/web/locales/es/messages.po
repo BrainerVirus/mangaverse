@@ -14100,6 +14100,11 @@ msgstr "Estás sin conexión"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr "Revisar de nuevo"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.applying"
 msgstr "Guardando…"
 
@@ -14107,6 +14112,11 @@ msgstr "Guardando…"
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.cancel"
 msgstr "Cancelar"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
+msgstr "La lista cambió. Revisa esta fuente de nuevo antes de seguir."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14354,6 +14364,11 @@ msgstr "No se pudo actualizar la lista. Puedes seguir usando esta."
 
 #. js-lingui-explicit-id
 #: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr "Tu sesión terminó. Entra de nuevo para actualizar la lista."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
 msgid "store.toast.stillDown"
 msgstr "{name} sigue sin responder"
 
@@ -14366,6 +14381,11 @@ msgstr "{name} está al día"
 #: app/features/store/use-source-review.ts
 msgid "store.toast.updateFailed"
 msgstr "La actualización no pudo terminar. La versión que tienes sigue funcionando."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
+msgstr "{name} no se actualizó. La versión nueva pide algo más, así que revísala antes."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx

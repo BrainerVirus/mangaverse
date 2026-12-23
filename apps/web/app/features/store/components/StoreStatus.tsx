@@ -10,6 +10,7 @@ import {
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 
+import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter.js';
 import { ThemedStatusPage } from '@/components/StatusPage.js';
 
 import type { StorePageState } from '../model/store-page.js';
@@ -43,8 +44,10 @@ export function StoreStatus({
           actions={
             canSignIn ? (
               <Link
-                to="/"
-                search={{ signIn: true, redirect: '/extensions' }}
+                // The desktop app has no landing page; its sign-in is in the settings.
+                {...(hasDesktopBridge()
+                  ? { to: '/settings/app' }
+                  : { to: '/', search: { signIn: true, redirect: '/extensions' } })}
                 className={cn(buttonVariants.default, buttonSizes.default)}
               >
                 {t({ id: 'store.signedOut.action', message: 'Sign in' })}

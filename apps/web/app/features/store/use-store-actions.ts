@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter.js';
+import { readSyncConfig, settleRefusedSession, syncQueryKeys } from '@/features/sync';
 import { probeProviderNow } from '@/lib/provider-operations.js';
 import { refreshSourceCatalogNow } from '@/lib/source-catalog-refresh.js';
 
@@ -44,9 +45,26 @@ export function useStoreActions(store: Store, review: SourceReview) {
 
   // react-doctor-disable-next-line react-doctor/query-mutation-missing-invalidation -- ruling: web-mutation-no-cache-write: `refreshSourceCatalogNow` invalidates the catalogue and everything it changes itself.
   const refreshing = useMutation({
-    mutationFn: () => refreshSourceCatalogNow(db!, queryClient),
+    mutationFn: async () => {
+      const outcome = await refreshSourceCatalogNow(db!, queryClient);
+      const config = readSyncConfig();
+      if (outcome.kind === 'signed-out' && config !== null) {
+        // The store then shows that it is signed out, or the web app its sign-in page.
+        await settleRefusedSession(db, config).catch(() => undefined);
+        await queryClient.invalidateQueries({ queryKey: syncQueryKeys.all });
+      }
+      return outcome;
+    },
     onSuccess: ({ kind }) => {
-      if (kind === 'failed' || kind === 'refused' || kind === 'empty') {
+      if (kind === 'signed-out') {
+        notify.failure({
+          key: 'store-refresh',
+          message: t({
+            id: 'store.toast.sessionEnded',
+            message: 'Your session ended. Sign in again to refresh the list.',
+          }),
+        });
+      } else if (kind === 'failed' || kind === 'refused' || kind === 'empty') {
         notify.failure({
           key: 'store-refresh',
           message: t({

@@ -323,6 +323,22 @@ describe('buildStoreSources', () => {
     expect(refused('extensions.recipe.desktop_only')).toBe('desktop-only');
   });
 
+  it('still knows its families from an expired catalogue, but offers nothing from it', () => {
+    const trustRoot = {
+      formatVersion: 1 as const,
+      keys: [listing('any').publisherKey],
+      revokedKeys: [],
+      revokedDigests: [],
+    };
+    const installed = [install('kumo')];
+    expect(buildOne('kumo', { listings: null, installed })?.origin).toBe('external');
+    expect(buildOne('kumo', { listings: null, installed, expired: { trustRoot } })).toMatchObject({
+      origin: 'catalog',
+      kind: null,
+    });
+    expect(ids(build({ listings: null, expired: { trustRoot } }))).toEqual(['mangadex']);
+  });
+
   it('does not offer a source when the app version cannot be read', () => {
     const listings = [listing('kumo', { minHostVersion: '1.0.0' })];
     expect(buildOne('kumo', { listings, appVersion: 'unknown' })?.state.kind).toBe(

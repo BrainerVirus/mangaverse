@@ -14100,6 +14100,11 @@ msgstr "你已离线"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr "重新查看"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.applying"
 msgstr "正在保存…"
 
@@ -14107,6 +14112,11 @@ msgstr "正在保存…"
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.cancel"
 msgstr "取消"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
+msgstr "列表已更改。继续之前，请重新查看此来源。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14354,6 +14364,11 @@ msgstr "无法刷新列表。你可以继续使用当前列表。"
 
 #. js-lingui-explicit-id
 #: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr "会话已结束。请重新登录以刷新列表。"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
 msgid "store.toast.stillDown"
 msgstr "{name} 仍未响应"
 
@@ -14366,6 +14381,11 @@ msgstr "{name} 已是最新"
 #: app/features/store/use-source-review.ts
 msgid "store.toast.updateFailed"
 msgstr "更新未能完成。你现有的版本仍可使用。"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
+msgstr "{name} 未更新。新版本需要更多内容，请先查看。"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx

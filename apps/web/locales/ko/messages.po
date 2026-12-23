@@ -14100,6 +14100,11 @@ msgstr "오프라인 상태입니다"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr "다시 검토"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.applying"
 msgstr "저장 중…"
 
@@ -14107,6 +14112,11 @@ msgstr "저장 중…"
 #: app/features/store/components/SourceReviewDialog.tsx
 msgid "store.review.cancel"
 msgstr "취소"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
+msgstr "목록이 바뀌었습니다. 계속하기 전에 이 소스를 다시 검토하세요."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14354,6 +14364,11 @@ msgstr "목록을 새로고침하지 못했습니다. 이 목록을 계속 사�
 
 #. js-lingui-explicit-id
 #: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr "세션이 종료되었습니다. 목록을 새로고침하려면 다시 로그인하세요."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
 msgid "store.toast.stillDown"
 msgstr "{name}이(가) 아직 응답하지 않습니다"
 
@@ -14366,6 +14381,11 @@ msgstr "{name}이(가) 최신 상태입니다"
 #: app/features/store/use-source-review.ts
 msgid "store.toast.updateFailed"
 msgstr "업데이트를 마치지 못했습니다. 지금 버전은 계속 작동합니다."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
+msgstr "{name} 소스를 업데이트하지 않았습니다. 새 버전이 추가 항목을 요청하므로 먼저 검토하세요."
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx

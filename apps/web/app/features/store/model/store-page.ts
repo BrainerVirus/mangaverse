@@ -36,9 +36,10 @@ export function selectStorePage(input: StorePageInput): StorePageState {
   switch (input.firstRefresh) {
     case 'empty':
       return 'empty';
+    case 'signed-out':
+      return 'signed-out';
     case 'failed':
     case 'refused':
-    case 'signed-out':
       return 'failed';
     default:
       return 'loading';

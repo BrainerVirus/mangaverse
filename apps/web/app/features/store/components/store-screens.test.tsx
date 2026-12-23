@@ -160,7 +160,6 @@ describe('SourceReviewDialog', () => {
         facts={FACTS}
         update={undefined}
         status="ready"
-        isGone={false}
         {...handlers}
         {...overrides}
       />,
@@ -196,9 +195,18 @@ describe('SourceReviewDialog', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
     expect(onRetry).toHaveBeenCalledOnce();
     cleanup();
-    const gone = review({ status: 'failed', isGone: true }).dialog;
+    const gone = review({ status: 'gone' }).dialog;
     expect(within(gone).queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(within(gone).getByRole('button', { name: 'Install' })).toBeDisabled();
     expect(within(gone).getByRole('status')).toHaveTextContent('not offered right now');
+  });
+
+  it('offers another look, not the install, once the list has changed', async () => {
+    const { dialog, onRetry } = review({ status: 'changed' });
+    expect(within(dialog).queryByRole('button', { name: 'Install' })).toBeNull();
+    expect(within(dialog).getByRole('status')).toHaveTextContent('The list has changed');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Review again' }));
+    expect(onRetry).toHaveBeenCalledOnce();
   });
 
   it('names exactly what an update adds', () => {
