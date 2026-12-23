@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro';
-import { WordmarkSeal } from '@/components/shell/ThemeMenu.js';
+import { BrandLogo } from '@/components/BrandLogo.js';
 
 import { ONBOARDING_STEP_IDS } from '../constants.js';
 import type { OnboardingStepId } from '../types.js';
@@ -18,7 +18,7 @@ export function useStepLabels(): Record<OnboardingStepId, string> {
 }
 
 /**
- * Option B "Step-local masthead": no sticky top bar or texture band — the compact seal and
+ * Option B "Step-local masthead": no sticky top bar or texture band — the compact logo and
  * wordmark sit in the scroll content as a ruled masthead and scroll away with the step.
  */
 export function OnboardingMasthead() {
@@ -28,7 +28,7 @@ export function OnboardingMasthead() {
       className="mb-5 flex min-h-14 items-center border-b border-border pt-2.5 pb-3 sm:mb-6.5 sm:min-h-16"
     >
       <span className="inline-flex min-w-0 shrink-0 items-center gap-2">
-        <WordmarkSeal className="size-6" />
+        <BrandLogo size="sm" />
         <span data-wordmark="" className="text-sm text-foreground">
           MangaVerse
         </span>

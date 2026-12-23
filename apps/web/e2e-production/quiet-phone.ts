@@ -160,10 +160,15 @@ export async function openPhone(
   };
 }
 
+/** How far the page is scrolled: the shell scrolls `main`, never the window. */
+const scrolledBy = (page: Page) => page.locator('main').evaluate((main) => main.scrollTop);
+
+/** Where each section heading is laid out, wherever the page is scrolled. */
 const headingTops = (page: Page) =>
-  page
-    .locator('h2[id^="discover-section-"]')
-    .evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top + window.scrollY));
+  page.locator('h2[id^="discover-section-"]').evaluateAll((items) => {
+    const scrolled = document.querySelector('main')!.scrollTop;
+    return items.map((el) => el.getBoundingClientRect().top + scrolled);
+  });
 
 /** Whether a reveal (GSAP writes it as an inline transform) still offsets the sections. */
 const isRevealing = (page: Page) =>
@@ -202,7 +207,9 @@ export const alerts = (page: Page) =>
 export async function expectSamePlace(page: Page, before: readonly number[]): Promise<void> {
   const moved = (await headingTops(page)).map((top, index) => Math.abs(top - before[index]!));
   expect(moved).toHaveLength(before.length);
-  expect(Math.max(...moved)).toBeLessThanOrEqual(1);
+  expect(Math.max(...moved), 'headings moved in the layout').toBeLessThanOrEqual(1);
+  // Every caller stays at the top, so a scroll is a jump the reader would see.
+  expect(await scrolledBy(page), 'the page scrolled').toBe(0);
 }
 
 export async function expectSettled(page: Page, before: readonly number[]): Promise<void> {

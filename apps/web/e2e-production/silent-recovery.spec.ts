@@ -96,8 +96,11 @@ for (const engine of ['chromium', 'webkit'] as const) {
         expect(
           await page.evaluate(() => (Reflect.get(globalThis, '__note') as Element).isConnected),
         ).toBe(true);
-        gateway.api = () => 'ok';
+        // Retry is pressed while the source is still down. Were it back, that background attempt
+        // could fill the first slot and move the note down the page just before the press.
         await note.getByRole('button', { name: 'Reintentar' }).click();
+        await expect(note).toHaveCount(0);
+        gateway.api = () => 'ok';
         await expectSettled(page, before);
       } finally {
         await close();
