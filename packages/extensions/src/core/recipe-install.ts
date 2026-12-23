@@ -584,7 +584,10 @@ export async function confirmRecipeInstall(
   let sources: SourceTrust | undefined;
   // Set for an add-link install, whose publisher pin is saved after the write.
   let pendingPin: (() => Promise<AppResult<void>>) | undefined;
-  if (expected.descriptor !== null) {
+  if (expected.descriptor === null) {
+    const allowed = await checkUnsignedCopy(deps, recipe.id, checksum);
+    if (!allowed.ok) return allowed;
+  } else {
     const reverified = await verifySignedRecipe(
       expected.descriptor,
       recipe,

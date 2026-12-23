@@ -136,6 +136,7 @@ export {
   loadInstallLifecycles,
   loadUninstallIntentProviderIds,
   toProviderTrustSummary,
+  clearUninstallIntent,
 } from './install-lifecycle.js';
 export type { InstallLifecycle, InstallTrustClass } from './install-lifecycle.js';
 export type {

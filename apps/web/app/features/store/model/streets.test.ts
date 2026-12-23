@@ -167,4 +167,17 @@ describe('selectAlternatives', () => {
       'spanish',
     ]);
   });
+
+  it('offers a source with an update waiting, unless that one is broken too', () => {
+    const sources = build({
+      listings: [listing('broken'), listing('fresh'), listing('stale')],
+      installed: [install('broken'), install('fresh'), install('stale')],
+      statuses: { broken: BROKEN, stale: BROKEN },
+      updates: [update('fresh'), update('stale')],
+    });
+    const broken = sources.find((source) => source.id === 'broken')!;
+    const ids = selectAlternatives(broken, sources, 'es').map((source) => source.id);
+    expect(ids).toContain('fresh');
+    expect(ids).not.toContain('stale');
+  });
 });

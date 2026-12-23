@@ -13887,23 +13887,342 @@ msgid "storage.yes"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
+msgid "store.action.check"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.explore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.install"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.manage"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/StorePage.tsx
+msgid "store.action.refresh"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.review"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.update"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.action.updateApp"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.alternatives"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missingTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.new"
+msgstr ""
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.releaseNotes"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.address"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.checksum"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.content"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.languages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.none"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.permissions"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.publisher"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.sites"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.unsigned"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.version"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manga"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manhwa"
 msgstr ""
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.kind.other"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.webtoon"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.loading"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.desktopOnly"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.disabled"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.held"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.kept"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsAppUpdate"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsRefresh"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.paused"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.review"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.revoked"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.applying"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.cancel"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.failed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.gone"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.notNow"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.preparing"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.ready"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.review.retry"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateBody"
+msgstr ""
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateTitle"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allKinds"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allLanguages"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.empty"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.kind"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.label"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.language"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.placeholder"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -13968,6 +14287,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.needsRefresh"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.sign.notResponding"
 msgstr ""
 
@@ -13995,6 +14319,111 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.updateToReview"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.action"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.street.more"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.offline"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.sources"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.updated"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.answers"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.installed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.stillDown"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updated"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateFailed"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.title"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.title"
 msgstr ""
 
 #. js-lingui-explicit-id

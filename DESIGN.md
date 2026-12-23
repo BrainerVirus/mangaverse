@@ -417,7 +417,8 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   scaffolding, workbench) takes the source's five catalogue colours (sky, glow, light, mid, ink), or a
   set derived from its id. They go only in SVG `fill` and `stroke` attributes, never in a class or
   inline style. Everything the app says uses theme tokens: signs, shutter, parcel, +18 badge, pet and
-  the space around the shop. No other surface may paint source colours this way.
+  the space around the shop. The one other place is `SourceMark`, the 48px
+  awning with an initial that stands for the shop in a list row; it follows the same rules.
 - **Contrast.** `inkOn` picks the source's ink, its light, black or white, whichever first reads at
   4.5:1 on the name board and language sign. Signs are `card` with `card-foreground`. An `edge` outline
   keeps a dark shop visible on a dark page.
@@ -433,6 +434,11 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   details repeat it at normal sizes. Signs shrink, wrap and then cut; they never grow the box.
 - **Still.** The pet at the door does not loop, because many shops share the screen. The only motion
   is the `press-poster` scale, which reduced motion removes.
+- **List and panels.** The directory (`StoreDirectory`) is the complete equivalent of the street: a row
+  is a `ListRow tone="card"` with three lines that never wrap, one main action, and a stretched link to
+  the details. A message about the whole page follows the sources that already work, so its arrival moves
+  none of them. Details are a right `Sheet`, full width under 600px. The review is a `Dialog` that becomes
+  a bottom drawer on a phone, and its status line reserves its height. The two are never up together.
 
 ### 7.4. Controls, overlays and feedback
 

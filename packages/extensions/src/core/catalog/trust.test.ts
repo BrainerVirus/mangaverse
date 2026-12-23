@@ -500,6 +500,18 @@ describe('paused sources', () => {
     expect(await lifecycle()).toMatchObject({ pause: null, refusal: null });
   });
 
+  it('stop an unsigned copy that was reviewed before the pause', async () => {
+    const item = await release();
+    const review = await prepareRecipeInstall({ kind: 'document', document: item.recipe }, deps());
+    if (!review.ok) throw new Error(review.error.message);
+    await publish([entry(item, [], paused)]);
+    expect(await confirmRecipeInstall(review.value, deps())).toMatchObject({
+      ok: false,
+      error: { code: 'extensions.source.paused' },
+    });
+    expect(await listInstalledExtensions(db)).toEqual([]);
+  });
+
   it("reach the screens with the owner's reason", async () => {
     const item = await release();
     await publish([entry(item)]);
@@ -858,7 +870,7 @@ describe('updates by comparison', () => {
         ...updateDeps(),
         fetch: serve({ [bundleUrl(ID)]: served }),
       });
-      expect(check.status).toBe('invalid');
+      expect(check).toMatchObject({ status: 'invalid', notPublished: true });
       expect(check.remoteManifest).toBeUndefined();
     }
   });

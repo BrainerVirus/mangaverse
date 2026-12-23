@@ -466,7 +466,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-storybook-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
-      # Stories render the design-system source through storybook/vite.config.mts, so no
+      # storybook/vite.config.mts resolves every workspace package to its source, so no
       # package build is needed first.
       - name: Build Storybook
         run: pnpm storybook:build

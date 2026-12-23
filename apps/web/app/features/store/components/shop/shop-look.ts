@@ -5,6 +5,7 @@ export type ShopSign =
   | 'not-responding'
   | 'paused'
   | 'desktop-only'
+  | 'needs-refresh'
   | 'needs-app-update'
   | 'revoked'
   | 'held'
@@ -26,7 +27,7 @@ interface ShopLook {
 function selectSign({ state, notRespondingSince }: StoreSource): ShopSign | null {
   if (state.kind === 'stopped') return state.reason;
   if (state.kind === 'paused' || state.kind === 'desktop-only') return state.kind;
-  if (state.kind === 'needs-app-update') return state.kind;
+  if (state.kind === 'needs-app-update' || state.kind === 'needs-refresh') return state.kind;
   // An update can hide that the source is broken, so the parcel then waits at the shutter.
   return state.kind === 'not-responding' || notRespondingSince !== null ? 'not-responding' : null;
 }

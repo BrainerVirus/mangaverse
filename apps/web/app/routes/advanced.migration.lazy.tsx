@@ -17,7 +17,7 @@ function MigrationRoute() {
         onStepChange: (step) =>
           void navigate({
             to: '/advanced/migration',
-            search: (previous) => ({ ...previous, step }),
+            search: { ...search, step },
           }),
       })}
       onClearHandoff={() => void navigate({ to: '/advanced/migration', search: {}, replace: true })}

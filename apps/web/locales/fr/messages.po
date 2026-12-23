@@ -13887,24 +13887,343 @@ msgid "storage.yes"
 msgstr "oui"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
+msgid "store.action.check"
+msgstr "Vérifier"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.explore"
+msgstr "Explorer"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.install"
+msgstr "Installer"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.manage"
+msgstr "Réglages"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/StorePage.tsx
+msgid "store.action.refresh"
+msgstr "Actualiser"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.review"
+msgstr "Examiner"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.update"
+msgstr "Mettre à jour"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.action.updateApp"
+msgstr "Mettre à jour l’app"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.alternatives"
+msgstr "Autres dans la même langue"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missing"
+msgstr "Le lien est peut-être ancien, ou la source n’est plus proposée."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missingTitle"
+msgstr "Cette source n’est pas dans la boutique"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.new"
+msgstr "Nouveau"
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.releaseNotes"
+msgstr "Nouveautés de la {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.body"
+msgstr "Les nouvelles apparaîtront ici."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.title"
+msgstr "Pas encore d’autres sources"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.address"
+msgstr "Adresse de la source"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.checksum"
+msgstr "Somme SHA-256"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.content"
+msgstr "Contenu"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.languages"
+msgstr "Langues"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.none"
+msgstr "Aucun"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.permissions"
+msgstr "Autorisations"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.publisher"
+msgstr "Éditeur"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.sites"
+msgstr "Sites auxquels elle se connecte"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.title"
+msgstr "À propos de la source"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.unsigned"
+msgstr "Aucun · non signée"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.version"
+msgstr "Version"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.body"
+msgstr "Ce que vous avez installé fonctionne toujours. Réessayez dans un instant."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.title"
+msgstr "La boutique ne s’est pas ouverte"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "BD"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manga"
 msgstr "Manga"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manhwa"
 msgstr "Manhwa"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.kind.other"
+msgstr "Autres"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.webtoon"
 msgstr "Webtoon"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.loading"
+msgstr "Chargement de la boutique"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.desktopOnly"
+msgstr "Cette source ne fonctionne que dans l’app de bureau."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.disabled"
+msgstr "Vous avez désactivé cette source. Réactivez-la dans ses réglages."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.held"
+msgstr "L’app n’utilise pas cette source tant que vous ne l’autorisez pas dans ses réglages."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.kept"
+msgstr "Vos chapitres téléchargés et votre progression sont toujours là."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsAppUpdate"
+msgstr "Cette source nécessite MangaVerse {version} ou une version plus récente."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsRefresh"
+msgstr "La liste enregistrée est trop ancienne pour utiliser cette source ici. Actualisez-la pour continuer."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.paused"
+msgstr "MangaVerse a mis cette source en pause. Vos chapitres téléchargés s’ouvrent toujours."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.review"
+msgstr "La nouvelle version demande quelque chose de plus : vous l’examinez d’abord."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.revoked"
+msgstr "Cette version a été retirée par sécurité, l’app ne l’utilise donc pas."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.body"
+msgstr "La boutique s’ouvrira ici quand vous serez de nouveau en ligne."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.title"
+msgstr "Vous êtes hors ligne"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr "Examiner à nouveau"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.applying"
+msgstr "Enregistrement…"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.cancel"
+msgstr "Annuler"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
+msgstr "La liste a changé. Examinez à nouveau cette source avant de continuer."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.failed"
+msgstr "La source n’a pas pu être vérifiée. Rien n’a changé."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.gone"
+msgstr "Cette source n’est pas proposée pour le moment."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installBody"
+msgstr "Une source est une liste d’instructions, pas un programme. Elle ne peut se connecter qu’aux sites ci-dessous."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installTitle"
+msgstr "Installer {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.notNow"
+msgstr "Pas maintenant"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.preparing"
+msgstr "Vérification de la source…"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.ready"
+msgstr "Vérifiée. Rien ne change avant votre confirmation."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.review.retry"
+msgstr "Réessayer"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateBody"
+msgstr "Regardez ce qui change avant de mettre à jour."
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateTitle"
+msgstr "Mettre à jour {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allKinds"
+msgstr "Tous les types"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allLanguages"
+msgstr "Toutes les langues"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.empty"
+msgstr "Aucune source ne correspond. Essayez un autre nom, une autre langue ou un autre type."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.kind"
+msgstr "Type"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.label"
+msgstr "Chercher une source"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.language"
+msgstr "Langue"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.placeholder"
+msgstr "Chercher une source"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -13968,6 +14287,11 @@ msgstr "Appli plus récente requise"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.needsRefresh"
+msgstr "Liste à actualiser"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.sign.notResponding"
 msgstr "Ne répond pas"
 
@@ -13996,6 +14320,111 @@ msgstr "Mise à jour {version} prête"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.updateToReview"
 msgstr "Mise à jour {version} à vérifier"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.action"
+msgstr "Se connecter"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.body"
+msgstr "D’autres sources sont liées à votre compte."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.title"
+msgstr "Connectez-vous à votre compte"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.street.more"
+msgstr "Plus de langues"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.offline"
+msgstr "{amount} · hors ligne, liste du {date}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.sources"
+msgstr "{count, plural, one {# source} other {# sources}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.updated"
+msgstr "{amount} · liste du {date}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.title"
+msgstr "Boutique"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.answers"
+msgstr "{name} répond de nouveau"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.installed"
+msgstr "{name} est installée"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshed"
+msgstr "La liste est à jour"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshFailed"
+msgstr "La liste n’a pas pu être actualisée. Vous pouvez continuer avec celle-ci."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr "Votre session est terminée. Reconnectez-vous pour actualiser la liste."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.stillDown"
+msgstr "{name} ne répond toujours pas"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updated"
+msgstr "{name} est à jour"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateFailed"
+msgstr "La mise à jour n’a pas abouti. Votre version actuelle fonctionne toujours."
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
+msgstr "{name} n’a pas été mise à jour. La nouvelle version demande quelque chose de plus : examinez-la d’abord."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.body"
+msgstr "Mettez l’app à jour pour voir les dernières sources. Les vôtres fonctionnent toujours."
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.title"
+msgstr "La boutique nécessite un MangaVerse plus récent"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.body"
+msgstr "Les données enregistrées sur cet appareil ne se sont pas ouvertes. Rechargez l’app pour réessayer."
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.title"
+msgstr "La boutique n’a pas pu être lue"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

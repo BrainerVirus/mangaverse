@@ -177,4 +177,22 @@ describe('refreshing the source catalogue', () => {
     expect(await refreshSourceCatalogNow(db, client)).toEqual({ kind: 'fresh' });
     expect(mocks.refresh).toHaveBeenCalledTimes(2);
   });
+
+  it('a pass that waited for the lock sees the failure of the one before it', async () => {
+    let last: Promise<unknown> = Promise.resolve();
+    const request = (_name: string, _options: unknown, run: () => Promise<unknown>) => {
+      last = last.then(run);
+      return last;
+    };
+    Object.defineProperty(window.navigator, 'locks', { configurable: true, value: { request } });
+    answers({ kind: 'failed', code: 'x' });
+    await Promise.all([
+      refreshSourceCatalogInBackground(db, client),
+      refreshSourceCatalogInBackground(db, client),
+    ]);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    // The one that asked nothing must not clear the wait either.
+    await refreshSourceCatalogInBackground(db, client);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  });
 });

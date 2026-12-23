@@ -173,6 +173,7 @@ export function build(overrides: InputOverrides = {}): StoreSource[] {
               revokedDigests: [],
             },
           },
+    expired: null,
     installed: [],
     lifecycles: new Map(lifecycles.map((item) => [item.providerId, item])),
     statuses: {},

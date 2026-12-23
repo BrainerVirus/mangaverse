@@ -169,7 +169,7 @@
     },
     {
       "shard": 12,
-      "estimatedSeconds": 505.7,
+      "estimatedSeconds": 545.7,
       "files": [
         "e2e-production/cards-spacing.spec.ts",
         "e2e-production/command-palette.spec.ts",
@@ -178,6 +178,7 @@
         "e2e-production/extensions-composition.spec.ts",
         "e2e-production/settings-spacing.spec.ts",
         "e2e-production/shell-round2.spec.ts",
+        "e2e-production/store.spec.ts",
         "e2e-production/sync-signin.spec.ts",
         "e2e-production/web-offline.spec.ts"
       ]

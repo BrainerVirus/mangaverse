@@ -6,6 +6,7 @@ import { formatters } from '@/i18n/formatters.js';
 import { languageDisplayName } from '@/lib/language-options.js';
 
 import type { StoreSource } from '../../model/store-source.js';
+import { KIND_LABELS } from '../store-labels.js';
 import { selectShopLook, type ShopPlaque, type ShopSign } from './shop-look.js';
 
 /** Languages spoken by name; a longer list is read as a count. */
@@ -16,6 +17,10 @@ interface ShopCopy {
   /** The line under the sign: since when, or the owner's reason. */
   readonly detail: string | null;
   readonly plaque: string | null;
+  readonly kind: string | null;
+  readonly languages: string | null;
+  /** Installed, not installed, or the update that waits. */
+  readonly install: string;
   /** The shop's whole accessible name; the drawing itself is hidden. */
   readonly label: string;
 }
@@ -34,6 +39,8 @@ export function useShopCopy(source: StoreSource): ShopCopy {
         return t({ id: 'store.shop.sign.paused', message: 'Paused' });
       case 'desktop-only':
         return t({ id: 'store.shop.sign.desktopOnly', message: 'Desktop only' });
+      case 'needs-refresh':
+        return t({ id: 'store.shop.sign.needsRefresh', message: 'Needs a refresh' });
       case 'needs-app-update':
         return t({ id: 'store.shop.sign.needsAppUpdate', message: 'Needs a newer app' });
       case 'revoked':
@@ -54,18 +61,6 @@ export function useShopCopy(source: StoreSource): ShopCopy {
         return t({ id: 'store.shop.plaque.local', message: 'Yours · unsigned' });
       case 'external':
         return t({ id: 'store.shop.plaque.external', message: 'Not from MangaVerse' });
-    }
-  };
-  const kindText = (kind: NonNullable<StoreSource['kind']>): string => {
-    switch (kind) {
-      case 'manga':
-        return t({ id: 'store.kind.manga', message: 'Manga' });
-      case 'manhwa':
-        return t({ id: 'store.kind.manhwa', message: 'Manhwa' });
-      case 'webtoon':
-        return t({ id: 'store.kind.webtoon', message: 'Webtoon' });
-      case 'comic':
-        return t({ id: 'store.kind.comic', message: 'Comic' });
     }
   };
   const languagesText = (): string | null => {
@@ -106,17 +101,11 @@ export function useShopCopy(source: StoreSource): ShopCopy {
   const detail = detailText();
   const plaque = look.plaque === null ? null : plaqueText(look.plaque);
   const adult = look.curtain ? t({ id: 'store.shop.adult', message: 'Adults only' }) : null;
-  const label = [
-    source.name,
-    source.kind === null ? null : kindText(source.kind),
-    languagesText(),
-    adult,
-    plaque,
-    installText(),
-    sign,
-    detail,
-  ]
+  const kind = source.kind === null ? null : i18n._(KIND_LABELS[source.kind]);
+  const languages = languagesText();
+  const install = installText();
+  const label = [source.name, kind, languages, adult, plaque, install, sign, detail]
     .filter((part) => part !== null)
     .join(', ');
-  return { sign, detail, plaque, label };
+  return { sign, detail, plaque, kind, languages, install, label };
 }

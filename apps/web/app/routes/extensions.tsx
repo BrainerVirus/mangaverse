@@ -17,6 +17,10 @@ const extensionsSearchSchema = z.object({
   provider: z.string().optional(),
   /** S15 reinstall target: the recipe review must replace this same provider. */
   reinstall: z.string().min(1).max(256).optional().catch(undefined),
+  /** Store: the source whose details are open. */
+  source: z.string().min(1).max(256).optional().catch(undefined),
+  /** Store: `list` asks for the directory, the only view until the street exists. */
+  view: z.literal('list').optional().catch(undefined),
 });
 
 type ExtensionsSearch = {
@@ -25,6 +29,8 @@ type ExtensionsSearch = {
   key?: boolean;
   provider?: string | undefined;
   reinstall?: string | undefined;
+  source?: string | undefined;
+  view?: 'list' | undefined;
 };
 
 export const Route = createFileRoute('/extensions')({

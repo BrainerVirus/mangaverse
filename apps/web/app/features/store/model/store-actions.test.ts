@@ -13,6 +13,7 @@ describe('selectMainAction', () => {
     [{ kind: 'update', version: '1.1.0', needsReview: false }, 'applyUpdate', false],
     [{ kind: 'update', version: '1.1.0', needsReview: true }, 'reviewUpdate', false],
     [{ kind: 'not-responding' }, 'check', false],
+    [{ kind: 'needs-refresh' }, 'refresh', false],
     [{ kind: 'needs-app-update', minVersion: '2.0.0' }, 'updateApp', false],
     [{ kind: 'stopped', reason: 'held' }, 'manage', true],
   ])('%o offers %s', (state, name, worksOffline) => {
