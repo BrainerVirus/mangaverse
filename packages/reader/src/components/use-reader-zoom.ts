@@ -31,9 +31,10 @@ function applyZoomStyle(layer: HTMLDivElement | null, zoom: ZoomStateSummary): v
  * That is what keeps a pinch from re-rendering the reader (and everything that
  * reads `readerState`) at 60 Hz.
  *
- * React stays the source of truth at rest: any committed state change (page
- * turn, mode change, settings) is mirrored onto the layer before paint, so a
- * re-render during a gesture cannot resurrect a stale transform.
+ * React stays the source of truth at rest: a committed zoom change (page turn,
+ * mode change, settings) is mirrored onto the layer before paint. Any other
+ * state change leaves the live zoom alone, so a page that decodes during a
+ * gesture cannot resurrect a stale transform.
  */
 export function useReaderZoom({
   readerState,
@@ -44,9 +45,8 @@ export function useReaderZoom({
 }): ReaderZoomController {
   const layerRef = useRef<HTMLDivElement | null>(null);
   const zoomRef = useRef<ZoomStateSummary>(readerState.zoom);
-  // The value the layer currently shows. A state sync only re-applies the
-  // transform when the committed zoom actually differs, so a page-turn render
-  // at scale 1 does not fight a running gesture.
+  // The value the layer currently shows, so a commit of the zoom a gesture
+  // already painted does not write the style again.
   const shownRef = useRef<ZoomStateSummary | null>(null);
 
   useLayoutEffect(() => {
@@ -55,7 +55,7 @@ export function useReaderZoom({
       shownRef.current = readerState.zoom;
       applyZoomStyle(layerRef.current, readerState.zoom);
     }
-  }, [readerState]);
+  }, [readerState.zoom]);
 
   const setZoomLayer = useCallback((node: HTMLDivElement | null) => {
     layerRef.current = node;

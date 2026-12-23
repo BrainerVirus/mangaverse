@@ -1,4 +1,4 @@
-import type { ZoomStateSummary } from './types';
+import type { ReaderState, ReaderViewport, ZoomStateSummary } from './types';
 
 export interface ZoomSettings {
   minZoom: number;
@@ -111,4 +111,49 @@ export function clampZoomTransform(
     translateX,
     translateY,
   };
+}
+
+function showsSameView(current: ReaderState, next: ReaderState): boolean {
+  return (
+    current.mode === 'page' &&
+    next.mode === 'page' &&
+    current.layout === next.layout &&
+    current.settings.fitMode === next.settings.fitMode &&
+    current.visiblePageIndexes.length === next.visiblePageIndexes.length &&
+    current.visiblePageIndexes.every((page, index) => page === next.visiblePageIndexes[index])
+  );
+}
+
+/**
+ * Carries the reader's zoom into a state rebuilt for the same chapter. Page data
+ * and the viewport change under an open page (a decoded size, a refetch, a
+ * resize), and none of that is the reader zooming out. A different view (page,
+ * mode, layout or fit) starts unzoomed. An unchanged zoom keeps its identity,
+ * so a gesture still in progress is not overwritten.
+ */
+export function carryZoom(
+  current: ReaderState,
+  next: ReaderState,
+  viewport: ReaderViewport,
+): ReaderState {
+  if (!showsSameView(current, next)) return next;
+  const { zoom } = current;
+  const { minZoom, maxZoom } = next.zoom;
+  const bounded = { ...zoom, minZoom, maxZoom };
+  const { width, height } = viewport;
+  const carried = clampZoomTransform(
+    // Scale 1 is the resting view, even under a minimum zoom above it.
+    zoom.scale === 1 ? bounded : { ...bounded, scale: clampZoomScale(bounded, zoom.scale) },
+    width,
+    height,
+    width,
+    height,
+  );
+  const unchanged =
+    carried.scale === zoom.scale &&
+    carried.translateX === zoom.translateX &&
+    carried.translateY === zoom.translateY &&
+    minZoom === zoom.minZoom &&
+    maxZoom === zoom.maxZoom;
+  return { ...next, zoom: unchanged ? zoom : carried };
 }
