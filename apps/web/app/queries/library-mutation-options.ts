@@ -3,10 +3,12 @@ import type { AppDrizzleDb } from '@app/db';
 import {
   addMangaToLibrary,
   applyLibraryOrganizationAction,
+  lastRemovedEntry,
   libraryQueryKeys,
   optimisticallyAddMangaToLibrary,
   optimisticallyApplyLibraryOrganizationAction,
   optimisticallyRemoveMangaFromLibrary,
+  optimisticallyRestoreLibraryEntry,
   optimisticallySetMangaFavorite,
   removeMangaFromLibrary,
   setMangaFavorite,
@@ -37,6 +39,7 @@ export function createAddToLibraryMutationOptions(
   queryClient: QueryClient,
   mangaId: MangaId,
   manga?: MangaIdentity,
+  { announce = true }: { readonly announce?: boolean } = {},
 ) {
   return {
     meta: saveFeedback(
@@ -46,7 +49,8 @@ export function createAddToLibraryMutationOptions(
           message: 'Could not add this title to your library.',
         }),
       ),
-      i18n._(msg({ id: 'library.added', message: 'Added to library' })),
+      // A caller with its own toast (the one that offers Undo) does not need a second one.
+      announce ? i18n._(msg({ id: 'library.added', message: 'Added to library' })) : undefined,
     ),
     mutationFn: async (entryId: LibraryEntryId) => {
       assertDb(db);
@@ -74,11 +78,18 @@ export function createAddToLibraryMutationOptions(
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.all });
       await queryClient.cancelQueries({ queryKey: libraryQueryKeys.detail(mangaId) });
 
+      // A title removed a moment ago comes back as it was, so show that, not a blank entry.
+      const removed = lastRemovedEntry(db, mangaId);
+      if (removed !== undefined) {
+        optimisticallyRestoreLibraryEntry(queryClient, removed);
+        return;
+      }
       const detail = queryClient.getQueryData<MangaDetailData | null>(
         libraryQueryKeys.detail(mangaId),
       );
-      if (detail !== undefined && detail !== null) {
-        optimisticallyAddMangaToLibrary(queryClient, mangaId, detail.manga, entryId);
+      const identity = detail?.manga ?? manga;
+      if (identity !== undefined) {
+        optimisticallyAddMangaToLibrary(queryClient, mangaId, identity, entryId);
       }
     },
     onError: () => {

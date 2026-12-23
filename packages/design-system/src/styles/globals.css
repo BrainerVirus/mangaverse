@@ -231,7 +231,7 @@
 
 /* UX W2.2: cover columns are named roles, measured from their content container. The same
    thresholds control tracks and placeholder cells, so pending and loaded states cannot disagree.
-   Phone tracks use 148px covers; tablet/desktop tracks use 168px covers (DESIGN.md §6). The two
+   Phone tracks use 140px covers 8px apart; tablet/desktop tracks use 168px covers 16px apart (DESIGN.md §6). The two
    regimes are exclusive on the screen class (37.5rem = the JS `innerWidth >= 600` edge), so a
    phone step's shown cells can never leak into a tablet container: each step also re-hides the
    cells past its own count, keeping CSS identical to `getCoverGridColumnCount` at every width. */
@@ -244,11 +244,12 @@
   }
   .cover-grid-browse,
   .cover-grid-related {
+    gap: 0.5rem;
     grid-template-columns: repeat(1, minmax(0, 1fr));
   }
 
   @media (width < 37.5rem) {
-    @container (min-width: 312px) {
+    @container (min-width: 288px) {
       .cover-grid-browse,
       .cover-grid-related {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -266,7 +267,7 @@
         display: none;
       }
     }
-    @container (min-width: 476px) {
+    @container (min-width: 436px) {
       .cover-grid-browse,
       .cover-grid-related {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -284,7 +285,7 @@
         display: none;
       }
     }
-    @container (min-width: 640px) {
+    @container (min-width: 584px) {
       .cover-grid-browse,
       .cover-grid-related {
         grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -302,7 +303,7 @@
         display: none;
       }
     }
-    @container (min-width: 804px) {
+    @container (min-width: 732px) {
       .cover-grid-browse,
       .cover-grid-related {
         grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -320,7 +321,7 @@
         display: none;
       }
     }
-    @container (min-width: 968px) {
+    @container (min-width: 880px) {
       .cover-grid-browse,
       .cover-grid-related {
         grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -338,7 +339,7 @@
         display: none;
       }
     }
-    @container (min-width: 1132px) {
+    @container (min-width: 1028px) {
       .cover-grid-browse {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
@@ -353,7 +354,7 @@
         display: none;
       }
     }
-    @container (min-width: 1296px) {
+    @container (min-width: 1176px) {
       .cover-grid-browse {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
@@ -371,6 +372,7 @@
   @media (width >= 37.5rem) {
     .cover-grid-browse,
     .cover-grid-related {
+      gap: 1rem;
       grid-template-columns: repeat(1, minmax(0, 1fr));
     }
     .cover-grid-browse-clamp > :nth-child(n + 3),
@@ -642,6 +644,9 @@
   --glass-depth-rim-stage: rgb(255 255 255 / 0.08);
   --glass-depth-shade-stage: rgb(0 0 0 / 0.5);
   --glass-depth-caustic-stage: rgb(126 146 255 / 0.05);
+  /* Poster cards: fixed ink over any cover, never themed, so white text always clears 4.5:1. */
+  --poster-ink: rgb(6 8 12 / 0.95);
+  --poster-disc: rgb(10 12 16);
   --stage-foreground: #ffffff;
   --stage-sheet: rgb(16 16 18 / 0.94);
   --stage-sheet-opaque: rgb(16 16 18 / 1);
@@ -1565,6 +1570,75 @@
   }
 }
 
+/* DESIGN.md §7.3 — the poster card. It gives a little under the finger; the title sits inside the
+   cover on `poster-fade`, and controls over art sit on the solid `poster-disc` (no blur). */
+@utility press-poster {
+  transition-property: scale;
+  transition-duration: var(--transition-duration-micro);
+  transition-timing-function: var(--ease-ink-out);
+
+  &:active {
+    scale: var(--press-poster-scale);
+  }
+}
+
+/* Clips the finished picture once. `overflow: hidden` rounds the cover and the fade separately,
+   which leaves a light hairline of cover along the dark bottom corners. */
+@utility poster-clip {
+  clip-path: inset(0 round var(--radius-box));
+}
+
+@utility poster-fade {
+  background-image: linear-gradient(
+    to top,
+    var(--poster-ink) 0 18%,
+    color-mix(in srgb, var(--poster-ink) 78%, transparent) 38%,
+    transparent 60%
+  );
+}
+
+@utility poster-disc {
+  background-color: var(--poster-disc);
+  color: var(--stage-foreground);
+}
+
+/* A cover the user can hold: no iOS image callout, no text selection, no image drag. */
+@utility touch-hold {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+
+  & img {
+    -webkit-user-drag: none;
+  }
+}
+
+/* The large cover at the top of a peek sheet. It dissolves into whatever the sheet is made of.
+   The title starts a fixed `--peek-overlap` above the cover's end and grows down onto the sheet,
+   and the fade keeps a length floor, so on a short screen a long title still sits on faded art. */
+@utility peek-art {
+  --peek-overlap: 3.25rem;
+  --peek-fade: linear-gradient(
+    to top,
+    transparent max(12%, 2rem),
+    rgb(0 0 0 / 0.3) max(38%, 5.5rem),
+    #000 max(64%, 8.5rem)
+  );
+  height: min(20.5rem, 42svh);
+  margin-bottom: calc(var(--peek-overlap) * -1);
+  -webkit-mask-image: var(--peek-fade);
+  mask-image: var(--peek-fade);
+
+  & img {
+    object-position: 50% 10%;
+
+    @media (width >= 37.5rem) {
+      object-position: 50% 28%;
+    }
+  }
+}
+
 @utility width-transition {
   transition-property: width;
   transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
@@ -2110,6 +2184,7 @@
   /* The ink stamp (m1): a solid control travels 2px into its offset; a ghost control scales. */
   --press-depth: 2px;
   --press-scale: 0.96;
+  --press-poster-scale: 0.97;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2125,6 +2200,7 @@
     --motion-stagger-step: 0ms;
     --press-depth: 0px;
     --press-scale: 1;
+    --press-poster-scale: 1;
   }
 }
 
@@ -2138,6 +2214,7 @@
   --motion-stagger-step: 0ms;
   --press-depth: 0px;
   --press-scale: 1;
+  --press-poster-scale: 1;
 }
 
 /* m19 — a theme swap is instant: while the root carries `data-theme-switching`

@@ -181,6 +181,11 @@ vi.mock('../../queries/library-query-options.js', () => ({
     },
   }),
 }));
+vi.mock('@/data/library-repository', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLibraryEntryForManga: async () => undefined,
+}));
+
 vi.mock('../../queries/library-mutation-options.js', () => ({
   createAddToLibraryMutationOptions: (...args: unknown[]) =>
     mocks.createAddToLibraryMutationOptions(...(args as never[])),
@@ -463,6 +468,7 @@ describe('/search route internal branches', () => {
       expect.any(QueryClient),
       MANGA.id,
       MANGA,
+      { announce: false },
     );
     expect(build).toHaveBeenCalled();
     mocks.runSourceActionResult = true;

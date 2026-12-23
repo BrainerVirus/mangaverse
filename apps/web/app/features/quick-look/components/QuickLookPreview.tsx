@@ -26,7 +26,7 @@ import {
   type MangaIdentity,
   type MangaStatus,
 } from '@app/shared';
-import { Check, Download, Library, Play } from 'lucide-react';
+import { Check, Download, Heart, Play } from 'lucide-react';
 import type { ChapterDownloadState } from '@/features/downloads/types.js';
 import type { MangaDetailData } from '@/features/library/types.js';
 import { readChapterIds } from '@/features/library/chapter-list.js';
@@ -349,7 +349,7 @@ function QuickLookActions({
           disabled={isAddPending}
           onClick={onAddToLibrary}
         >
-          <Library aria-hidden="true" />
+          <Heart aria-hidden="true" />
           {isAddPending
             ? t({ id: 'quickLook.adding', message: 'Adding…' })
             : t({ id: 'discover.addToLibrary', message: 'Add to library' })}

@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Covers are now posters: the art fills the card with the title inside it, so more titles fit on screen. The heart means "in my library" everywhere and saves in one tap with Undo, Favorite is now a star, and holding a cover opens a large preview with its main actions. List and compact rows have the heart too (#770).
 - the app now remembers on this device when a source stops responding, so the coming source store can say since when (#788).
 - New logo: a reader peeking over an open book. It replaces the temporary gold M and red seal in the app, the browser tab, the installed web app and the desktop app. Inside the app it wears the theme's pet and colours, and the browser tab icon takes the theme's colours. An icon already on a Home Screen may stay the same until it is removed and added again (#787).
 - The reader's controls on phones are now one deck at the bottom, within thumb reach: title, chapters and language, settings and exit, a filmstrip of pages, and the previous and next chapter. The phone More menu is gone; its actions are in reader settings. Chapters opens a list with the title's languages instead of leaving the reader, and the reader's top bar on wider screens has equal padding on every side (#774).
@@ -20,6 +21,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Going Back to the library right after opening a title now returns to where you were instead of the top (#770).
+- Removing a title no longer warns that its progress and favorite are gone at once: they come back if you undo or add it again before closing or reloading the app (#770).
 - install checks, diagnostics and backups now use the app's real version instead of a fixed placeholder.
 - The "L-shaped" tap layout can open the reader controls again: its centre was covered by page-turn zones (#774).
 - The installed web app (iPhone and iPad Home Screen, Android, desktop) keeps every route in its own window instead of opening browser bars, with its own icons and a status bar colour that follows the theme. An existing Home Screen icon has to be removed and added again (#765).
@@ -36,6 +39,7 @@ All notable changes to this project are documented here. The format follows
 - pnpm catalog:setup-keys creates the catalogue signing keys and the protected publishing environments in one step.
 - pnpm recipe:test runs a source recipe end to end and can record and replay its responses.
 - groundwork for the provider store: a signed source catalogue format that the app verifies before trusting.
+- groundwork for the provider store: the sync server can store the signed source catalogue and hand it to signed-in accounts, with a script to publish it.
 - The first time a reading mode is opened, the reader briefly shows what each part of the page does when tapped. The first tap already works and hides it, and reader settings can show it again (#774).
 - Each title can have its own chapter language: a chip on the title page names the language and its chapter count, and opens a picker (a bottom sheet on phones) with the saved languages, the ones the source can load and All languages. The list, the unread count, Continue, the reader's next chapter and update checks follow the choice, which is saved with the library and included in backups and sync. A chapter that exists in several languages can also be opened in another one from its menu.
 - Discover and Search keep their last results on this device: a reload shows them at once and refreshes behind them, and they stay for up to 24 hours when a source rate-limits or is down. They are capped in number and size, left out of backups and sync, and forgotten when the account session changes or storage is cleared. The gateway likewise answers with its last metadata copy (up to 24 hours old) when a source refuses or fails (#766).

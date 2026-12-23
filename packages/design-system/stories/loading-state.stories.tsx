@@ -22,7 +22,7 @@ const CELL_INDEXES = [0, 1, 2, 3, 4, 5, 6, 7];
 const meta = {
   title: 'Feedback/LoadingState',
   component: LoadingState,
-  args: { type: 'grid', caption: true },
+  args: { type: 'grid' },
   argTypes: {
     type: { control: 'inline-radio', options: types },
     columns: { control: 'inline-radio', options: columns },
@@ -40,7 +40,7 @@ type Story = StoryObj<typeof meta>;
 
 /**
  * The library grid placeholder: two complete rows at whatever column count the content width
- * gives, each cover with its caption line.
+ * gives, each a plain 2:3 cover.
  */
 export const Default: Story = {};
 
@@ -128,7 +128,7 @@ export const Overflow: Story = {
   globals: { viewport: { value: 'mobile390' } },
   render: () => (
     <output aria-label="Loading" className="flex max-w-sm flex-col gap-10">
-      <LoadingState type="grid" caption />
+      <LoadingState type="grid" />
       <LoadingState type="detail" />
     </output>
   ),

@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
-  estimateSearchRowHeight,
   getSearchColumnCount,
   getSearchRowCount,
+  getSearchRowGap,
 } from './search-layout-metrics.js';
 
 describe('search layout metrics', () => {
@@ -21,9 +21,8 @@ describe('search layout metrics', () => {
     expect(getSearchRowCount(7, 3)).toBe(3);
   });
 
-  it('estimates row height from container width', () => {
-    const height = estimateSearchRowHeight(1200, 6, 16);
-    const itemWidth = (1200 - 16 * 5) / 6;
-    expect(height).toBe(Math.ceil(((itemWidth - 12) * 4) / 3 + 76));
+  it('spaces posters 8px apart on phones and 16px from the tablet class', () => {
+    expect(getSearchRowGap(false)).toBe(8);
+    expect(getSearchRowGap(true)).toBe(16);
   });
 });

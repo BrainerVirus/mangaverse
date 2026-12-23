@@ -21,7 +21,8 @@ import {
 } from '@app/design-system';
 import { RailControls, SheetContent } from '@/components/LocalizedChrome';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
-import type { ChapterId, LibraryEntryId, MangaId } from '@app/shared';
+import { buildCardMenuItems } from '@/features/card-actions/card-menu.js';
+import type { ChapterId, LibraryEntry, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { ChevronRight, RefreshCw } from 'lucide-react';
@@ -115,8 +116,12 @@ function LocalizedContinueReadingSection({
 
 export interface RecentlyUpdatedSectionProps {
   readonly items: readonly LibraryOverviewItem[];
-  readonly offlineByManga?: ReadonlyMap<MangaId, OfflineSummary>;
+  readonly offlineByManga?: ReadonlyMap<MangaId, OfflineSummary> | undefined;
   readonly onOpenManga: (mangaId: MangaId) => void;
+  /** Runs a card's heart and menu actions; omitted (selection mode) shows covers that only open. */
+  readonly onCardAction?:
+    | ((manga: MangaIdentity, action: string, entry?: LibraryEntry) => void)
+    | undefined;
 }
 
 /**
@@ -135,8 +140,9 @@ function LocalizedRecentlyUpdatedSection({
   items,
   offlineByManga,
   onOpenManga,
+  onCardAction,
 }: RecentlyUpdatedSectionProps) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const headingId = useId();
   const controller = useRailController();
   if (items.length === 0) return null;
@@ -171,8 +177,15 @@ function LocalizedRecentlyUpdatedSection({
               <CachedMangaCard
                 manga={item.item.manga}
                 variant="rail"
-                showOverflow={false}
+                showOverflow={onCardAction !== undefined}
                 libraryItem
+                menuItems={buildCardMenuItems(i18n, { entry: item.item.entry })}
+                {...(onCardAction === undefined
+                  ? {}
+                  : {
+                      onAction: (action: string) =>
+                        onCardAction(item.item.manga, action, item.item.entry),
+                    })}
                 {...(item.unreadCount > 0 ? { unreadCount: item.unreadCount } : {})}
                 {...(offline === undefined ? {} : { offline })}
                 onClick={() => onOpenManga(item.item.manga.id)}

@@ -105,6 +105,9 @@ function themePairs(themeId: string, appearance: ThemeAppearance): readonly Pair
     graphic('edge / sidebar', m['--edge'], v['--sidebar']),
     // Progress: the determinate fill against its `--muted` track (every size and the ink tone).
     graphic('progress-fill / muted (track)', m['--progress-fill'], v['--muted']),
+    // The library heart on a list or compact row, saved and (while a removal settles) not.
+    graphic('progress-fill (row heart) / card', m['--progress-fill'], v['--card']),
+    graphic('muted-foreground (row heart) / card', v['--muted-foreground'], v['--card']),
     graphic('foreground (ink tone) / muted (track)', v['--foreground'], v['--muted']),
     graphic('destructive / background', v['--destructive'], v['--background']),
   ];

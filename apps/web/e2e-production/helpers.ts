@@ -29,8 +29,8 @@ export const TINY_JPEG = Buffer.from(
   'base64',
 );
 
-/** A flat 8-bit grayscale PNG of any size; the recorded page fixtures are 1x1. */
-export function grayscalePng(width: number, height: number): Buffer {
+/** A flat 8-bit grayscale PNG of any size, mid-gray by default; the recorded page fixtures are 1x1. */
+export function grayscalePng(width: number, height: number, shade = 0x80): Buffer {
   const chunk = (type: string, data: Buffer) => {
     const length = Buffer.alloc(4);
     length.writeUInt32BE(data.length);
@@ -43,8 +43,8 @@ export function grayscalePng(width: number, height: number): Buffer {
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header.writeUInt8(8, 8);
-  // Each row is a filter byte (0) and `width` mid-gray pixels.
-  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width, 0x80)]);
+  // Each row is a filter byte (0) and `width` pixels of one shade.
+  const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width, shade)]);
   const pixels = Buffer.concat(Array.from({ length: height }, () => row));
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

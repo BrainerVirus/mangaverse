@@ -1716,6 +1716,7 @@ msgid "detail.fact.lastUpdated"
 msgstr "Zuletzt aktualisiert"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "detail.fact.source"
@@ -2570,7 +2571,6 @@ msgid "diagnostics.yes"
 msgstr "ja"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
@@ -2696,6 +2696,7 @@ msgid "discover.offline.title"
 msgstr "Entdecken braucht eine Verbindung"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.open"
 msgstr "Offen"
@@ -6464,6 +6465,11 @@ msgid "feedback.saving"
 msgstr "Sparen…"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
+msgid "feedback.undo"
+msgstr "Rückgängig"
+
+#. js-lingui-explicit-id
 #: app/features/invites/components/InvitesPanel.tsx
 #: app/routes/advanced.lazy.tsx
 msgid "invites.description"
@@ -6855,6 +6861,7 @@ msgid "library.activity"
 msgstr "Aktivität"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
 #: app/queries/library-mutation-options.ts
 msgid "library.added"
 msgstr "Zur Bibliothek hinzugefügt"
@@ -7287,6 +7294,11 @@ msgid "library.recentlyUpdated.previous"
 msgstr "Vorheriger, kürzlich aktualisierter Titel"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
+msgid "library.removed"
+msgstr "Aus der Bibliothek entfernt"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.cancel"
 msgstr "In der Bibliothek aufbewahren"
@@ -7299,7 +7311,7 @@ msgstr "Titel entfernen"
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
 msgid "library.removeDialog.description"
-msgstr "Der Lesefortschritt und der Favorit werden von diesem Gerät entfernt. Sie können den Titel jederzeit wieder hinzufügen."
+msgstr "Lesefortschritt und Favorit kommen zurück, wenn Sie dies rückgängig machen oder den Titel wieder hinzufügen, bevor Sie die App schließen oder neu laden."
 
 #. js-lingui-explicit-id
 #: app/features/library/components/ConfirmRemoveFromLibraryDialog.tsx
@@ -7939,6 +7951,7 @@ msgid "library.unreadCount"
 msgstr "{count} ungelesen"
 
 #. js-lingui-explicit-id
+#: app/features/card-actions/library-membership.ts
 #: app/queries/library-mutation-options.ts
 #: app/routes/library.lazy.tsx
 msgid "library.updateError"
@@ -8254,6 +8267,12 @@ msgstr "Zu den Favoriten hinzugefügt"
 msgid "mangaCard.favoriteRemoved"
 msgstr "Aus den Favoriten entfernt"
 
+#. Toggle button on a cover: pressed means the title is in the library.
+#. js-lingui-explicit-id
+#: app/components/manga/LibraryHeart.tsx
+msgid "mangaCard.libraryHeart"
+msgstr "In der Bibliothek speichern: {title}"
+
 #. Overflow button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8274,16 +8293,26 @@ msgid "mangaCard.offlinePartial"
 msgstr "{offlineChapters}/{totalChapters} offline"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openSource"
 msgstr "Open Source"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 msgid "mangaCard.openTitle"
 msgstr "Titel öffnen"
+
+#. Short tile label under a download icon; downloads the next unread chapter.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.quick.download"
+msgstr "Laden"
+
+#. Short tile label under a heart icon; saves the title to the library.
+#. js-lingui-explicit-id
+#: app/features/card-actions/card-menu.tsx
+msgid "mangaCard.quick.save"
+msgstr "Speichern"
 
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
@@ -8315,7 +8344,6 @@ msgid "mangaCard.readingProgress"
 msgstr "{0} Lesefortschritt"
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "mangaCard.removeFromLibrary"
@@ -10064,7 +10092,6 @@ msgid "quickLook.sheetDescription"
 msgstr "Sieh dir eine Vorschau dieses Titels an, ohne das Raster zu verlassen."
 
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/quick-look/components/QuickLookHost.tsx
 msgid "quickLook.title"

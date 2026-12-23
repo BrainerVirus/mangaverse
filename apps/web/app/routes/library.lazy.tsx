@@ -1,4 +1,4 @@
-import { createLazyFileRoute, useNavigate, useRouterState } from '@tanstack/react-router';
+import { createLazyFileRoute, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLingui } from '@lingui/react/macro';
 import { useCallback, useMemo, useState } from 'react';
@@ -52,6 +52,7 @@ import { saveFeedback } from '../lib/feedback.js';
 import { useLibraryUpdateCheck } from '../lib/library-update-check.js';
 import { subscribeToLocalChanges } from '../lib/local-db.js';
 import { readerSessionState } from '../lib/navigation-history.js';
+import { useOwnHistoryIndex } from '../lib/use-own-history-index.js';
 import { useLocalDb, useLocalDbStatus, useLocalDbRetry } from '../providers/local-db-provider.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
@@ -243,9 +244,7 @@ function providerAlternateSource(
 
 function LibraryRoute() {
   const search = Route.useSearch();
-  const historyIndex = useRouterState({
-    select: (state) => state.location.state.__TSR_index ?? 0,
-  });
+  const historyIndex = useOwnHistoryIndex('/library');
   return (
     <LocaleScope>
       <LibraryRouteContent

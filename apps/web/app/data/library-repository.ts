@@ -29,6 +29,7 @@ export {
   recordReleaseEvents,
   removeLibraryEntriesFromCategories,
   removeLibraryEntry,
+  restoreLibraryEntry,
   renameLibraryView,
   reorderLibraryCategories,
   setLibraryCategoryPinned,
