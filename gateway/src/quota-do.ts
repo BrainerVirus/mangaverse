@@ -8,6 +8,9 @@
  * isolates can never both spend the last unit. The gateway refuses closed when
  * the binding is missing or a call fails; KV is never used for strict atomic
  * budgets.
+ *
+ * It also keeps the last accepted policy bundle (policy-source.ts), for the same reason:
+ * every isolate has to see one answer.
  */
 import {
   createQuotaState,
@@ -32,6 +35,8 @@ import {
   type QuotaState,
   type QuotaStatus,
 } from './limits.ts';
+import { MAX_POLICY_BUNDLE_LENGTH } from './policy-bundle.ts';
+import type { SavedBundle } from './policy-source.ts';
 
 export interface QuotaEnv {
   readonly USER_RPM?: string;
@@ -345,6 +350,24 @@ export class QuotaDurableObject {
     return this.state;
   }
 
+  /** Stores text only; the gateway verifies a bundle before saving it and after reading it. */
+  async handlePolicy(body: unknown): Promise<Response | undefined> {
+    if (!isRecord(body)) return undefined;
+    const { action, bundle, expectedVersion } = body;
+    if (action !== 'policy_read' && action !== 'policy_save') return undefined;
+    const saved = (await this.ctx.storage.get<SavedBundle>('policy')) ?? {
+      bundle: null,
+      version: 0,
+    };
+    if (action === 'policy_read') return Response.json({ ok: true, ...saved });
+    if (readString(bundle, MAX_POLICY_BUNDLE_LENGTH) === undefined) {
+      return Response.json({ error: 'bad_action' }, { status: 400 });
+    }
+    if (expectedVersion !== saved.version) return Response.json({ ok: true, saved: false });
+    await this.ctx.storage.put('policy', { bundle, version: saved.version + 1 });
+    return Response.json({ ok: true, saved: true });
+  }
+
   async handle(request: Request): Promise<Response> {
     let body: unknown;
     try {
@@ -352,6 +375,8 @@ export class QuotaDurableObject {
     } catch {
       return Response.json({ error: 'bad_action' }, { status: 400 });
     }
+    const policy = await this.handlePolicy(body);
+    if (policy !== undefined) return policy;
     const action = parseAction(body);
     if (action === undefined) return Response.json({ error: 'bad_action' }, { status: 400 });
     const state = await this.load(action.now);

@@ -1158,11 +1158,12 @@ test("cache hits skip host/park DO RPCs and keep serving cached metadata during 
     },
   });
 
-  // Miss performs count, user, host, release (no redundant park_check).
+  // Miss performs count, user, host, release (no redundant park_check). The policy is read
+  // once a minute per isolate.
   const first = await harness.gateway.handle(metaRequest(SEARCH, harness.token, "search"));
   assert.equal(first.status, 200);
   assert.equal(first.headers.get("cache-control"), "private, max-age=60");
-  assert.deepEqual(actions, ["count", "user", "host", "release"]);
+  assert.deepEqual(actions, ["count", "policy_read", "user", "host", "release"]);
 
   // Cache hit performs only count and user — zero host/park/release DO RPCs.
   actions.length = 0;

@@ -5,8 +5,9 @@
  * fetches one reviewed provider destination on behalf of a signed-in, invited
  * user. The gateway:
  *
- * - compiles the reviewed descriptor document from `gateway/policy.json` on
- *   the server and verifies its canonical digest;
+ * - compiles the reviewed descriptor document from `gateway/policy.json`, or
+ *   from a newer signed bundle in KV (policy-source.ts), on the server and
+ *   verifies its canonical digest;
  * - checks GET-only, origin, declared domain, path template, query names and
  *   literal values, header subset, language mode/count and redirect edges
  *   against that compiled plan before any outbound request;
@@ -51,7 +52,9 @@ import {
   validatePlanIntent,
   type CompiledOperationPlan,
 } from './plan.ts';
-import { createPolicyRegistry, type CompiledPolicyEntry } from './policy-artifact.ts';
+import type { CompiledPolicyEntry } from './policy-artifact.ts';
+import { policyChannel } from './policy-bundle.ts';
+import { createPolicySource, type PolicyStore } from './policy-source.ts';
 import { gatewaySignedDescriptor } from './signatures.ts';
 import { isBlockedNetworkHost, parseTargetUrl } from './policy.ts';
 import { quotaConfigFromEnv, type QuotaEnv } from './quota-do.ts';
@@ -110,6 +113,8 @@ export interface GatewayEnv extends AuthEnv, KillSwitchEnv, QuotaEnv {
   readonly GATEWAY_MAX_BYTES?: string;
   /** Secret required on GET /health (`x-health-token` header). Unset fails closed (404). */
   readonly HEALTH_TOKEN?: string;
+  /** `nightly` accepts nightly policy bundles; anything else accepts stable ones. */
+  readonly GATEWAY_CHANNEL?: string;
   /** Optional owner public-key trust-root JSON (never private keys). */
   readonly GATEWAY_TRUST_ROOT?: string;
   readonly QUOTA_TIMEOUT_MS?: string;
@@ -145,7 +150,6 @@ interface RequestContext {
   readonly log: ((event: Record<string, unknown>) => void) | undefined;
   readonly cors: Readonly<Record<string, string>>;
   readonly killSwitch: ReturnType<typeof createKillSwitch>;
-  readonly policy: ReturnType<typeof createPolicyRegistry>;
   readonly quota: QuotaClient;
   readonly hold: HoldBurst;
 }
@@ -192,6 +196,7 @@ interface QuotaStatusSnapshot {
 }
 
 interface QuotaClient {
+  readonly policyStore: PolicyStore;
   countInvocation(): Promise<InvocationDecision>;
   consumeUser(userId: string, holdMs: number): Promise<{ readonly ok: true } | QuotaRefusal>;
   consumeHost(
@@ -259,6 +264,26 @@ function createQuotaClient(ctx: {
   }
 
   return {
+    policyStore: {
+      async read() {
+        const { ok, bundle, version } = await call({ action: 'policy_read' });
+        if (
+          ok !== true ||
+          (bundle !== null && typeof bundle !== 'string') ||
+          typeof version !== 'number'
+        ) {
+          throw new LimiterUnavailableError('policy_read_shape');
+        }
+        return { bundle, version };
+      },
+      async save(bundle, expectedVersion) {
+        const body = await call({ action: 'policy_save', bundle, expectedVersion });
+        if (body['ok'] !== true || typeof body['saved'] !== 'boolean') {
+          throw new LimiterUnavailableError('policy_save_shape');
+        }
+        return body['saved'];
+      },
+    },
     async countInvocation() {
       const body = await call({ action: 'count' });
       if (
@@ -1159,10 +1184,6 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     deps.fetchImpl ??
     ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
   const log = deps.log;
-  const policy = createPolicyRegistry(deps.policy ?? policyArtifact, {
-    ...(env.GATEWAY_TRUST_ROOT !== undefined ? { trustRootOverride: env.GATEWAY_TRUST_ROOT } : {}),
-    nowMs: now(),
-  });
   const auth = createAuthVerifier({
     env,
     deps: { fetchImpl, now, ...(log !== undefined ? { log } : {}) },
@@ -1173,6 +1194,15 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
   const maxBytes = readPositiveInt(env.GATEWAY_MAX_BYTES, DEFAULT_MAX_BYTES);
   const quotaTimeoutMs = readPositiveInt(env.QUOTA_TIMEOUT_MS, DEFAULT_QUOTA_TIMEOUT_MS);
   const quota = createQuotaClient({ env, now, timeoutMs: quotaTimeoutMs });
+  const policySource = createPolicySource({
+    deployed: deps.policy ?? policyArtifact,
+    trustRootOverride: env.GATEWAY_TRUST_ROOT,
+    channel: policyChannel(env.GATEWAY_CHANNEL),
+    kv: env.GATEWAY_KV,
+    store: quota.policyStore,
+    now,
+    log,
+  });
   const hold = createBurstHold(
     readNonNegativeInt(env.QUOTA_HOLD_MS, DEFAULT_QUOTA_HOLD_MS),
     deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
@@ -1211,7 +1241,8 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     if (!tokenMatches(request.headers.get('x-health-token') ?? '', expected)) {
       return json({ error: 'unauthorized' }, 401, cors);
     }
-    const summary = await policy.summary();
+    const policy = await policySource.current();
+    const summary = await policy.registry.summary();
     let status: QuotaStatusSnapshot | undefined;
     let limiterAvailable = true;
     try {
@@ -1260,6 +1291,12 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
         limiterAvailable,
         policyEntries: summary.entries.length,
         policyFailures: summary.failures,
+        policy: {
+          channel: policySource.channel,
+          origin: policy.origin,
+          revision: policy.revision,
+          rejected: policy.rejected,
+        },
         minimumClientVersion: summary.minimumClientVersion,
         limits,
         cache: cache.stats(),
@@ -1307,7 +1344,9 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     if (!PROVIDER_PATTERN.test(providerId) || !/^[1-9][0-9]{0,9}$/.test(revisionRaw)) {
       return json({ error: 'not_found' }, 404, cors);
     }
-    const summary = await policy.summary();
+    const { registry } = await policySource.current();
+    const summary = await registry.summary();
+    if (summary.fatal !== undefined) return json({ error: 'policy_unavailable' }, 503, cors);
     const entry = summary.entries.find(
       (candidate) =>
         candidate.providerId === providerId && candidate.revision === Number(revisionRaw),
@@ -1408,7 +1447,8 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       return json({ error: 'plan_denied', constraint: 'header' }, 403, cors);
     }
 
-    const evaluation = await policy.evaluate({
+    const { registry } = await policySource.current();
+    const evaluation = await registry.evaluate({
       providerId: providerParam,
       version: versionParam !== undefined && versionParam.length > 0 ? versionParam : undefined,
       digest: digestParam !== undefined && digestParam.length > 0 ? digestParam : undefined,
@@ -1531,7 +1571,6 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       log,
       cors,
       killSwitch,
-      policy,
       quota,
       hold,
     };

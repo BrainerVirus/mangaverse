@@ -2,3 +2,5 @@
 .wrangler/
 .dev.vars
 node_modules/
+# Signed bundles from `pnpm gateway:policy sign`; the policy files are the source.
+.policy/

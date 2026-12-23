@@ -4,7 +4,8 @@ A Cloudflare Worker that fetches reviewed provider destinations for the website.
 MangaDex does not allow cross-origin API or image requests and requires other
 sites to proxy them ([limitations](https://api.mangadex.org/docs/2-limitations/));
 a static page with no server cannot read them. The Worker is an invite-only,
-owner-policy-scoped GET gateway for the reviewed entries in `policy.json`.
+owner-policy-scoped GET gateway for the reviewed entries in `policy.json` or in a newer signed bundle
+([Signed policy bundle](#signed-policy-bundle-788)).
 
 Proposal references: §S14, §4 “Gateway v2”, §A.5 T4 (S14a). The desktop transport
 (`apps/desktop/src/main/main-process-fetch.ts`) remains independent and does not
@@ -223,26 +224,82 @@ key, 64-byte signature, verify true). When a runtime lacks it the gateway
 refuses `crypto_unsupported` and the client refuses typed
 `extensions.catalog.crypto_unsupported` rather than skipping verification.
 
+## Signed policy bundle (#788)
+
+A new source needs no deploy: the owner signs a **bundle**, the same entries as `policy.json` in one document, and
+stores it in KV under `policy:active`. Every isolate looks for a new one at most every 60 s, and KV itself can take
+another minute to show a write everywhere.
+
+A bundle has `policyVersion`, `minimumClientVersion`, `channel`, `revision`, `keyId`, optional `revokedKeys` and
+`revokedDigests`, `entries`, and a `signature` over all of it (`mangaverse.gateway-policy.v1`, a newline, then the
+canonical JSON without `signature`). Each entry keeps its own signature. Unlike `policy.json`, it may not carry
+`publisherKeys`: only a deploy or `GATEWAY_TRUST_ROOT` can add a key, and only the ids in `bundleKeys` in the deployed
+`policy.json` may sign a bundle.
+
+**Which policy is used.** The highest revision among the deployed `policy.json`, the last accepted bundle and the one
+in KV. A bundle must be higher than the other two; the same revision with other content is refused.
+
+**Why the last accepted bundle is also saved in the Durable Object.** With KV alone, a missing, damaged or older bundle
+would send a new isolate back to a `policy.json` that may still list a source you removed. Instead:
+
+| In KV                                            | What the Worker does                                              |
+| ------------------------------------------------ | ----------------------------------------------------------------- |
+| Nothing, or KV is down                           | Keeps the last accepted bundle, or `policy.json` if there is none |
+| Unsigned, altered, other channel, older, too big | The same, and `/health` says why in `policy.rejected`             |
+| The saved bundle cannot be read                  | A running isolate keeps its policy; a new one answers 503         |
+| The saved bundle's key has expired               | 503 until a newer bundle is signed with a valid key               |
+
+- **Going back** to an older policy means signing it again with a higher revision.
+- **Deleting `policy:active` undoes nothing.** To stop a source at once use `disabled-providers`.
+- **Leaked gateway key:** deploy a `policy.json` with the key revoked and a new one in `bundleKeys`. Bundles signed with
+  the old key are dropped, whatever their revision.
+- **Channels:** `GATEWAY_CHANNEL` is `nightly` on the nightly Worker. Missing or misspelled means `stable`, so a
+  nightly bundle never works in production.
+- `/health` reports `policy: { channel, origin, revision, rejected }`; `origin` is `deployed`, `bundle` or
+  `unavailable`. Logs: `policy_applied`, `policy_rejected`, `policy_saved_unusable`, `policy_store_unavailable`.
+
+### Adding a source without a deploy
+
+Nightly first, then production. Only the owner has the gateway key, so only the owner can run `sign`.
+
+```sh
+pnpm gateway:policy draft path/to/source.recipe.json --channel nightly
+pnpm gateway:policy sign --key path/to/gateway-key.pem --channel nightly
+# run the publish command it prints, then check the source on nightly
+pnpm gateway:policy promote <provider-id>
+pnpm gateway:policy sign --key path/to/gateway-key.pem
+# run the publish command it prints
+```
+
+- `draft` takes the requests from the recipe and asks for what a recipe cannot say: image hosts, image paths, redirects
+  and whether images need a `Referer`. Review the diff before signing; an unsigned entry opens nothing.
+- `sign` shows the hosts each new entry opens, asks for confirmation, raises the revision and checks the bundle with the
+  Worker's own code. It uses no network and never prints the key.
+- The nightly policy lives in `policy.nightly.json`, which the first nightly draft creates from `policy.json`. A deploy
+  bundles only `policy.json`. If its revision passes nightly's, nightly-only sources close until nightly is signed again.
+- Keep the entry of every version still listed in the catalogue's `webReleases`; a request selects by provider, version
+  and digest.
+
 ## Quotas, limits and kill switch
 
-| Control                   | Default                                                          | Where                                                                                                                                |
-| ------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Per-account rate (steady) | 60/min (refill 1/s)                                              | `USER_RPM` var                                                                                                                       |
-| Per-account burst         | 6 tokens (never full rpm)                                        | `USER_BURST` var                                                                                                                     |
-| Per-account day           | 10,000 / account (share of budget)                               | `USER_DAILY_BUDGET` var                                                                                                              |
-| Per-site rate (steady)    | 120/min per upstream host (refill 2/s)                           | `HOST_RPM` var                                                                                                                       |
-| Per-site burst            | 4 tokens (never full rpm)                                        | `HOST_BURST` var                                                                                                                     |
-| Per-account host share    | 50% of `HOST_RPM` (per host, per UTC minute)                     | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
-| Per-host concurrency      | 4 in-flight upstream requests, expiring leases                   | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
-| Shared daily budget       | 100,000 (minus reserve)                                          | `DAILY_BUDGET` var                                                                                                                   |
-| Budget reserve            | 5,000 (5% of a small budget)                                     | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
-| Metadata cache TTL        | 300 s (0 disables cache and single-flight)                       | `METADATA_CACHE_TTL_MS` var                                                                                                          |
-| Metadata stale limit      | 24 h total age, only while the source fails (0 disables)         | `METADATA_STALE_MAX_AGE_MS` var                                                                                                      |
-| Limiter timeout           | 5 s                                                              | `QUOTA_TIMEOUT_MS` var                                                                                                               |
-| Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
-| Upstream timeout          | 10 s default (`wrangler.jsonc` sets 20 s; plan may lower)        | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
-| Response cap              | 8 MiB (plan may lower)                                           | `GATEWAY_MAX_BYTES` var                                                                                                              |
-| Allowed origin            | `*`                                                              | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed)                        |
+| Control                   | Default                                                                      | Where                                                                                                                                |
+| ------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Per-account rate (steady) | 60/min (refill 1/s)                                                          | `USER_RPM` var                                                                                                                       |
+| Per-account burst         | 6 tokens (never full rpm)                                                    | `USER_BURST` var                                                                                                                     |
+| Per-account day           | 10,000 / account (share of budget)                                           | `USER_DAILY_BUDGET` var                                                                                                              |
+| Per-site rate (steady)    | 120/min per upstream host (refill 2/s)                                       | `HOST_RPM` var                                                                                                                       |
+| Per-site burst            | 4 tokens (never full rpm)                                                    | `HOST_BURST` var                                                                                                                     |
+| Per-account host share    | 50% of `HOST_RPM` (per host, per UTC minute)                                 | `HOST_USER_SHARE_PERCENT` var                                                                                                        |
+| Per-host concurrency      | 4 in-flight upstream requests, expiring leases                               | `HOST_CONCURRENCY` var; `HOST_CONCURRENCY_LEASE_MS` default 15 s (`wrangler.jsonc` sets 25 s)                                        |
+| Shared daily budget       | 100,000 (minus reserve); `wrangler.jsonc` sets 90,000, and 10,000 on nightly | `DAILY_BUDGET` var                                                                                                                   |
+| Budget reserve            | 5,000 (5% of a small budget)                                                 | `DAILY_BUDGET_RESERVE` var; keeps revoke/health/operator room                                                                        |
+| Metadata cache TTL        | 300 s (0 disables cache and single-flight)                                   | `METADATA_CACHE_TTL_MS` var                                                                                                          |
+| Metadata stale limit      | 24 h total age, only while the source fails (0 disables)                     | `METADATA_STALE_MAX_AGE_MS` var                                                                                                      |
+| Limiter timeout           | 5 s                                                                          | `QUOTA_TIMEOUT_MS` var                                                                                                               |
+| Upstream 429 park         | `Retry-After` / `x-ratelimit-retry-after`, else 60 s, clamp ≤1 h             | Durable Object state; provider-wide across reviewed host patterns (plus legacy endpoint/host keys) and bounded 0–50 ms resume jitter |
+| Upstream timeout          | 10 s default (`wrangler.jsonc` sets 20 s; plan may lower)                    | `GATEWAY_TIMEOUT_MS` var                                                                                                             |
+| Response cap              | 8 MiB (plan may lower)                                                       | `GATEWAY_MAX_BYTES` var                                                                                                              |
+| Allowed origin            | `*`                                                                          | `GATEWAY_ORIGIN` var: comma-separated exact http(s) origins (unset/empty is `*`; invalid entries fail closed)                        |
 
 **Smooth buckets, fairness and concurrency.** Each bucket refills at its steady
 `rpm / 60 s` rate and has a small separate burst capacity (`min(burst, rpm)`).
@@ -458,7 +515,22 @@ Redeploy after a gateway change with `npx wrangler@4.172.1 deploy` from `gateway
    request with a real session token.
 
 A takedown is a KV write, no deploy:
-`npx wrangler kv key put --binding GATEWAY_KV disabled-routes '["mangadex:pages"]'`.
+`npx wrangler@4.172.1 kv key put disabled-routes '["mangadex:pages"]' --binding GATEWAY_KV --remote`
+(add `--env nightly` for nightly). Without `--remote`, wrangler 4 only writes to this computer and the source stays up.
+
+### Nightly Worker (not created yet)
+
+`env.nightly` in `wrangler.jsonc` is a second Worker, `mangaverse-gateway-nightly`, with its own KV namespace, Durable
+Object and 10,000 of the account's 100,000 daily requests. It verifies sign-ins against one Supabase project, so create
+the nightly project first. From `gateway/`:
+
+1. `npx wrangler@4.172.1 kv namespace create GATEWAY_KV --env nightly`, then replace
+   `NIGHTLY_KV_NAMESPACE_NOT_CREATED` in `wrangler.jsonc` with the id it prints.
+2. `npx wrangler@4.172.1 deploy --env nightly`.
+3. `npx wrangler@4.172.1 secret put <name> --env nightly` for `SUPABASE_URL`, `SUPABASE_ANON_KEY` (nightly project),
+   `HEALTH_TOKEN` (a new one) and `GATEWAY_ORIGIN` (the nightly site only).
+4. Set `GATEWAY_URL` in the nightly Vercel project to the new Worker.
+5. Check `/health`: `policy.channel` must be `nightly`.
 
 ## Legal note (from the spec)
 

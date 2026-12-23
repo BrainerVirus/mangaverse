@@ -48,11 +48,17 @@ export interface PolicyArtifactInput {
   readonly revokedKeys?: unknown;
   readonly revokedDigests?: unknown;
   readonly entries?: unknown;
+  /** Only goes up. A KV bundle must be higher than the deployed policy (policy-source.ts). */
+  readonly revision?: unknown;
+  /** Key ids that may sign a KV bundle; must also be in the trust root. */
+  readonly bundleKeys?: unknown;
 }
 
 export interface PolicyRegistryOptions {
   /** JSON text or object from owner deployment env (`GATEWAY_TRUST_ROOT`). */
   readonly trustRootOverride?: unknown;
+  /** An already checked root, for a KV bundle, which carries no keys of its own. */
+  readonly trustRoot?: TrustRoot;
   readonly nowMs?: number;
 }
 
@@ -93,6 +99,8 @@ export interface PolicySummary {
   readonly minimumClientVersion: number;
   readonly entries: readonly PublicPolicyEntry[];
   readonly failures: number;
+  /** Why the whole policy is unusable, if it is. */
+  readonly fatal: string | undefined;
 }
 
 export type PolicyRefusalError =
@@ -213,6 +221,8 @@ const POLICY_ARTIFACT_FIELDS = new Set([
   'revokedKeys',
   'revokedDigests',
   'entries',
+  'revision',
+  'bundleKeys',
 ]);
 const OVERRIDE_WRAPPER_FIELDS = new Set(['publisherKeys', 'revokedKeys', 'revokedDigests']);
 
@@ -235,6 +245,45 @@ function normalizeOverrideRoot(
     };
   }
   return { ok: true, value: raw };
+}
+
+export interface TrustRoot {
+  readonly keys: readonly { readonly keyId: string }[];
+  readonly revokedKeys: readonly string[];
+  readonly revokedDigests: readonly string[];
+}
+
+/** The deployed public keys and revocations, with the owner's env override merged in. */
+export async function resolveTrustRoot(
+  artifact: Readonly<Record<string, unknown>>,
+  trustRootOverride: unknown,
+): Promise<
+  { readonly ok: true; readonly value: TrustRoot } | { readonly ok: false; readonly reason: string }
+> {
+  const overrideParsed = await parseTrustOverrideInput(trustRootOverride);
+  if (!overrideParsed.ok) return { ok: false, reason: 'trust_root_override_invalid' };
+  const artifactHasKeys = artifact['publisherKeys'] !== undefined;
+  if (!artifactHasKeys && trustRootOverride === undefined) {
+    return { ok: false, reason: 'trust_root_missing' };
+  }
+  const baseRootParsed = parseTrustRoot({
+    formatVersion: CATALOG_TRUST_FORMAT_VERSION,
+    keys: artifact['publisherKeys'] ?? [],
+    ...(artifact['revokedKeys'] !== undefined ? { revokedKeys: artifact['revokedKeys'] } : {}),
+    ...(artifact['revokedDigests'] !== undefined
+      ? { revokedDigests: artifact['revokedDigests'] }
+      : {}),
+  });
+  if (!baseRootParsed.ok) return { ok: false, reason: 'trust_root_invalid' };
+  let trustRoot = baseRootParsed.value;
+  if (overrideParsed.value !== undefined) {
+    const normalizedOverride = normalizeOverrideRoot(overrideParsed.value);
+    if (!normalizedOverride.ok) return { ok: false, reason: 'trust_root_override_invalid' };
+    const overrideRootParsed = parseTrustRoot(normalizedOverride.value);
+    if (!overrideRootParsed.ok) return { ok: false, reason: 'trust_root_override_invalid' };
+    trustRoot = mergeTrustRoots(baseRootParsed.value, overrideRootParsed.value);
+  }
+  return { ok: true, value: trustRoot };
 }
 
 async function compileState(
@@ -261,29 +310,12 @@ async function compileState(
   const rawEntries = artifact['entries'];
   if (!Array.isArray(rawEntries)) return { ...empty, fatal: 'entries' };
 
-  const overrideParsed = await parseTrustOverrideInput(options.trustRootOverride);
-  if (!overrideParsed.ok) return { ...empty, fatal: 'trust_root_override_invalid' };
-  const artifactHasKeys = artifact['publisherKeys'] !== undefined;
-  if (!artifactHasKeys && options.trustRootOverride === undefined) {
-    return { ...empty, fatal: 'trust_root_missing' };
-  }
-  const baseRootParsed = parseTrustRoot({
-    formatVersion: CATALOG_TRUST_FORMAT_VERSION,
-    keys: artifact['publisherKeys'] ?? [],
-    ...(artifact['revokedKeys'] !== undefined ? { revokedKeys: artifact['revokedKeys'] } : {}),
-    ...(artifact['revokedDigests'] !== undefined
-      ? { revokedDigests: artifact['revokedDigests'] }
-      : {}),
-  });
-  if (!baseRootParsed.ok) return { ...empty, fatal: 'trust_root_invalid' };
-  let trustRoot = baseRootParsed.value;
-  if (overrideParsed.value !== undefined) {
-    const normalizedOverride = normalizeOverrideRoot(overrideParsed.value);
-    if (!normalizedOverride.ok) return { ...empty, fatal: 'trust_root_override_invalid' };
-    const overrideRootParsed = parseTrustRoot(normalizedOverride.value);
-    if (!overrideRootParsed.ok) return { ...empty, fatal: 'trust_root_override_invalid' };
-    trustRoot = mergeTrustRoots(baseRootParsed.value, overrideRootParsed.value);
-  }
+  const trust =
+    options.trustRoot !== undefined
+      ? { ok: true as const, value: options.trustRoot }
+      : await resolveTrustRoot(artifact, options.trustRootOverride);
+  if (!trust.ok) return { ...empty, fatal: trust.reason };
+  const trustRoot = trust.value;
   const nowMs = options.nowMs ?? Date.now();
   if (!Number.isFinite(nowMs)) return { ...empty, fatal: 'verification_time_invalid' };
 
@@ -608,6 +640,7 @@ export function createPolicyRegistry(
     const current = await state();
     return {
       minimumClientVersion: current.minimumClientVersion,
+      fatal: current.fatal,
       entries: current.entries.map(publicEntryOf),
       failures:
         current.fatal !== undefined

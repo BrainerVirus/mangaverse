@@ -627,8 +627,8 @@ test("the kill switch reads KV at most once per cache window, not on every reque
   // allowance the daily budget is sized for — hence once per window.
   let reads = 0;
   const kv = {
-    async get() {
-      reads += 1;
+    async get(key) {
+      if (key.startsWith("disabled-")) reads += 1;
       return null;
     },
   };
