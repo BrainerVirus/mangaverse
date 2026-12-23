@@ -1,11 +1,11 @@
 /**
  * Public keys that may sign the source catalogue. Each channel has its own
  * active key and offline backup, so whoever can sign for nightly cannot sign
- * for stable. Public halves only; the owner creates the keys by following
- * docs/source-catalog.md.
+ * for stable. Public halves only; the owner fills the lists once with
+ * `pnpm catalog:setup-keys` (docs/source-catalog.md).
  *
- * The lists are empty until the owner has made them, so every catalogue is
- * refused as `extensions.source_catalog.key_unknown`. Never put a test key here.
+ * A channel with an empty list refuses every catalogue as
+ * `extensions.source_catalog.key_unknown`. Never put a test key here.
  */
 import type { SourceCatalogChannel } from './schema.js';
 
