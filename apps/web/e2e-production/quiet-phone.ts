@@ -160,54 +160,93 @@ export async function openPhone(
   };
 }
 
+/**
+ * Spaces the page's animation frames out, as a starved CI runner does (#820). GSAP counts a gap
+ * over 500ms as 33ms, so there a 140ms reveal lasts about five frames however long they take.
+ */
+export async function slowFrames(page: Page, gapMs: number): Promise<void> {
+  await page.addInitScript((gap) => {
+    const paint = globalThis.requestAnimationFrame.bind(globalThis);
+    let due = 0;
+    globalThis.requestAnimationFrame = (callback) => {
+      const wait = (now: number) => {
+        // Every callback asked for within one gap runs in the same frame.
+        if (now < due) return void paint(wait);
+        setTimeout(() => (due = Math.max(due, now + gap)));
+        callback(now);
+      };
+      return paint(wait);
+    };
+  }, gapMs);
+}
+
 /** How far the page is scrolled: the shell scrolls `main`, never the window. */
 const scrolledBy = (page: Page) => page.locator('main').evaluate((main) => main.scrollTop);
 
-/** Where each section heading is laid out, wherever the page is scrolled. */
+const HEADINGS = 'h2[id^="discover-section-"]';
+
+/** Where each section heading is on the page: as painted, and with any reveal's offset taken out. */
 const headingTops = (page: Page) =>
-  page.locator('h2[id^="discover-section-"]').evaluateAll((items) => {
+  page.locator(HEADINGS).evaluateAll((items) => {
     const scrolled = document.querySelector('main')!.scrollTop;
-    return items.map((el) => el.getBoundingClientRect().top + scrolled);
+    const painted = items.map((item) => item.getBoundingClientRect().top + scrolled);
+    const laidOut = items.map((item, index) => {
+      let offset = 0;
+      // GSAP writes a reveal as an inline transform, and every reveal here is a plain translation.
+      for (let el = item.parentElement; el !== null; el = el.parentElement) {
+        if (el.style.transform === '') continue;
+        offset += new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+      }
+      return painted[index]! - offset;
+    });
+    return { painted, laidOut };
   });
 
-/** Whether a reveal (GSAP writes it as an inline transform) still offsets the sections. */
-const isRevealing = (page: Page) =>
-  page.locator('h2[id^="discover-section-"]').evaluateAll((items) =>
-    items.some((item) => {
-      for (let el = item.parentElement; el !== null; el = el.parentElement) {
-        const { transform } = el.style;
-        if (transform !== '' && transform !== 'none') return true;
-      }
-      return false;
-    }),
-  );
+/**
+ * Waits for the page's own reveals to land, counted in the page's frames: a reveal advances per
+ * frame, so on a starved machine seconds say nothing about it (#820). 300 frames are 5s at 60Hz.
+ */
+const revealsLanded = (page: Page) =>
+  page.locator(HEADINGS).evaluateAll(async (items) => {
+    const revealing = () =>
+      items.some((item) => {
+        for (let el = item.parentElement; el !== null; el = el.parentElement) {
+          if (el.style.transform !== '' && el.style.transform !== 'none') return true;
+        }
+        return false;
+      });
+    for (let frame = 0; revealing(); frame += 1) {
+      if (frame === 300) throw new Error('a reveal still offsets the headings after 300 frames');
+      await new Promise(requestAnimationFrame);
+    }
+  });
 
 /**
- * The placeholder's place on the page, read once the page's own entry reveal has landed. Two
- * equal samples alone do not prove it: on a busy machine the reveal can sit on its first frame
- * (4px low) for longer than the gap between them.
+ * The placeholder's place in the layout. It is exact at any moment, so nothing waits for a reveal
+ * to start or land: a busy machine can do either late (#820).
  */
 export async function restingTops(page: Page): Promise<readonly number[]> {
-  let last = await headingTops(page);
-  await expect
-    .poll(async () => {
-      await page.waitForTimeout(100);
-      const next = await headingTops(page);
-      const still = !(await isRevealing(page)) && next.every((top, index) => top === last[index]);
-      last = next;
-      return still;
-    })
-    .toBe(true);
-  return last;
+  await expect(page.locator(HEADINGS)).toHaveCount(5);
+  return (await headingTops(page)).laidOut;
 }
 
 export const alerts = (page: Page) =>
   page.evaluate(() => [...(Reflect.get(globalThis, '__alerts') as Set<string>)]);
 
 export async function expectSamePlace(page: Page, before: readonly number[]): Promise<void> {
-  const moved = (await headingTops(page)).map((top, index) => Math.abs(top - before[index]!));
-  expect(moved).toHaveLength(before.length);
-  expect(Math.max(...moved), 'headings moved in the layout').toBeLessThanOrEqual(1);
+  const furthest = (tops: readonly number[]) => {
+    expect(tops).toHaveLength(before.length);
+    return Math.max(...tops.map((top, index) => Math.abs(top - before[index]!)));
+  };
+  expect(
+    furthest((await headingTops(page)).laidOut),
+    'headings moved in the layout',
+  ).toBeLessThanOrEqual(1);
+  await revealsLanded(page);
+  expect(
+    furthest((await headingTops(page)).painted),
+    'headings came to rest elsewhere',
+  ).toBeLessThanOrEqual(1);
   // Every caller stays at the top, so a scroll is a jump the reader would see.
   expect(await scrolledBy(page), 'the page scrolled').toBe(0);
 }
