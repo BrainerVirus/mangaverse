@@ -106,12 +106,9 @@ function Loaded({
 }: Omit<SourceDetailsProps, 'open' | 'onClose' | 'onSettled' | 'source'> & {
   readonly source: StoreSource;
 }) {
-  const { t, i18n } = useLingui();
+  const { t } = useLingui();
   const copy = useShopCopy(source);
-  const canManage =
-    source.installedVersion !== null && selectMainAction(source, false)?.name !== 'manage';
-  const hasMain = selectMainAction(source, offline) !== null;
-  const hasFooter = canManage || hasMain;
+  const hasFooter = hasActions(source, offline);
   return (
     <>
       <SheetBody tabIndex={0} className={cn('-mx-6 -mt-6', !hasFooter && '-mb-6')}>
@@ -159,18 +156,7 @@ function Loaded({
         </div>
       </SheetBody>
       {hasFooter ? (
-        <SheetFooter>
-          {canManage ? (
-            <Button type="button" variant="outline" onClick={() => actions.manage(source.id)}>
-              {i18n._(ACTION_LABELS.manage)}
-            </Button>
-          ) : null}
-          {hasMain ? (
-            <div className="flex flex-1 flex-col">
-              <SourceActionButton source={source} actions={actions} offline={offline} busy={busy} />
-            </div>
-          ) : null}
-        </SheetFooter>
+        <Actions source={source} actions={actions} offline={offline} busy={busy} />
       ) : null}
     </>
   );
@@ -242,5 +228,33 @@ function Alternatives({
         ))}
       </ul>
     </section>
+  );
+}
+
+const canManage = (source: StoreSource) =>
+  source.installedVersion !== null && selectMainAction(source, false)?.name !== 'manage';
+const hasActions = (source: StoreSource, offline: boolean) =>
+  canManage(source) || selectMainAction(source, offline) !== null;
+
+function Actions({
+  source,
+  actions,
+  offline,
+  busy,
+}: Pick<SourceDetailsProps, 'actions' | 'offline' | 'busy'> & { readonly source: StoreSource }) {
+  const { i18n } = useLingui();
+  return (
+    <SheetFooter>
+      {canManage(source) ? (
+        <Button type="button" variant="outline" onClick={() => actions.manage(source.id)}>
+          {i18n._(ACTION_LABELS.manage)}
+        </Button>
+      ) : null}
+      {selectMainAction(source, offline) !== null ? (
+        <div className="flex flex-1 flex-col">
+          <SourceActionButton source={source} actions={actions} offline={offline} busy={busy} />
+        </div>
+      ) : null}
+    </SheetFooter>
   );
 }
