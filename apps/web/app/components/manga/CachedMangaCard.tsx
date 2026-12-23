@@ -17,7 +17,9 @@ export function CachedMangaCard(props: MangaCardProps) {
       data-cached-cover
       className={cn(
         'overflow-hidden bg-muted',
-        isGrid ? 'h-full min-h-0 w-full' : 'h-20 w-14 shrink-0 rounded-control',
+        isGrid
+          ? 'h-full min-h-0 w-full cover-initial-rise-60'
+          : 'h-20 w-14 shrink-0 rounded-control',
         isCompact && 'h-16 w-12',
       )}
     >
@@ -32,7 +34,9 @@ export function CachedMangaCard(props: MangaCardProps) {
 
   const peekArt =
     context === null ? undefined : (
-      <CachedMangaCardCover manga={manga} className="size-full object-cover" />
+      <div className="contents cover-initial-rise-40">
+        <CachedMangaCardCover manga={manga} className="size-full object-cover" />
+      </div>
     );
 
   return <MangaCard {...props} {...(hasCover ? { coverSlot, peekArt } : {})} />;

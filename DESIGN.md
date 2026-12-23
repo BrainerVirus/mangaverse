@@ -561,6 +561,15 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   the placeholder returns. No label shows their age. A
   cover that replaces its placeholder fades in with `motion-safe:image-arrive`. Failures the user
   must act on (DNS, TLS, a blocked or refused source) keep the error surfaces above.
+- **A failed cover becomes a coloured card with the title's initial** (`CoverInitial`), in the exact
+  box of the cover: one of five fixed tones (`--cover-tone-1` to `-5`, picked from the title, the
+  same in every theme), the letter in the theme's display face at 44% of the cover's width. Where the
+  title fades over the art, `cover-initial-rise-*` lifts the letter clear of the fade. It is
+  not an error: no icon, no words. When the images work again the cover fades in over the card.
+  `@app/cache` checks a failed host with at most three covers, after 10 seconds and then less and
+  less often (every 5 minutes at the slowest), on coming back online or to the app, and never before
+  the time a rate limit names; the rest follow once one loads. A title that has no cover at all
+  keeps the `texture-cover` placeholder, and an image this device cannot show keeps its message.
 - **Discover loading is the real grid.** A section skeleton is the browse grid itself
   (`BROWSE_PREVIEW_GRID_CLASSES`, the same tracks as loaded cards: 140px phone / 168px tablet and
   desktop minimum, so 2 columns at 390, 3 at 834 and 6 at 1440; never shrink cards to force a

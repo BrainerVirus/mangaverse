@@ -3,7 +3,8 @@ import type { PlatformAdapter } from '@app/platform';
 import type { MangaId, ProviderId } from '@app/shared';
 
 import { resolveCoverObjectUrlOutcome } from '../cover-cache-store.js';
-import type { CoverCacheFailure } from '../image-codec.js';
+import { waitForCoverRecovery, type CoverRetryResult } from '../cover-recovery.js';
+import { isImageFormatFailureCode, type CoverCacheFailure } from '../image-codec.js';
 import { requestCacheMaintenance } from '../cache-maintenance.js';
 import { useCoverCacheContext, type CoverCacheContextValue } from './CoverCacheProvider.js';
 
@@ -119,6 +120,7 @@ interface CoverState {
   readonly request: string;
   readonly src: string | undefined;
   readonly arrived: boolean;
+  readonly recovered: boolean;
   readonly failed: boolean;
   readonly failure: CoverCacheFailure | undefined;
 }
@@ -138,6 +140,11 @@ const GENERIC_COVER_FAILURE: CoverCacheFailure = {
   message: 'The cover could not be loaded.',
 };
 
+/** Trying again cannot help an image this device cannot show, or a device with no room left. */
+function mayRecover(failure: CoverCacheFailure): boolean {
+  return !isImageFormatFailureCode(failure.code) && failure.code !== 'storage-full';
+}
+
 function reduceCover(state: CoverState, event: CoverEvent): CoverState {
   switch (event.type) {
     case 'reset':
@@ -146,19 +153,23 @@ function reduceCover(state: CoverState, event: CoverEvent): CoverState {
         context: event.context,
         request: event.request,
         src: event.clearSrc ? undefined : state.src,
+        recovered: false,
         failed: false,
         failure: undefined,
       };
     case 'resolved':
+      // Another card brought this cover back first: its own retry must not fade it in twice.
+      if (state.recovered && state.src === event.src) return state;
       return {
         ...state,
         src: event.src,
-        arrived: event.arrived,
+        arrived: event.arrived || state.failed,
+        recovered: state.failed,
         failed: false,
         failure: undefined,
       };
     case 'failed':
-      return { ...state, src: undefined, failed: true, failure: event.failure };
+      return { ...state, src: undefined, recovered: false, failed: true, failure: event.failure };
     default:
       return state;
   }
@@ -174,6 +185,9 @@ export function useCoverObjectUrl({
   readonly src: string | undefined;
   /** The image replaced a visible placeholder, so it may fade in; a memory hit never does. */
   readonly arrived: boolean;
+  /** The image replaced a failed cover's stand-in, which stays under it while it fades in. */
+  readonly recovered: boolean;
+  /** Stays true while the cover is tried again in the background. */
   readonly failed: boolean;
   /** Typed refusal for the failed cover (unsupported/mismatch vs generic). */
   readonly failure: CoverCacheFailure | undefined;
@@ -197,6 +211,7 @@ export function useCoverObjectUrl({
     request: requestKey,
     src: memorySrc,
     arrived: false,
+    recovered: false,
     failed: false,
     failure: undefined,
   });
@@ -225,8 +240,9 @@ export function useCoverObjectUrl({
     }
 
     let cancelled = false;
+    let stopWaiting: (() => void) | undefined;
 
-    void (async () => {
+    const load = async (): Promise<CoverRetryResult> => {
       const outcome = await resolveCoverObjectUrlOutcome({
         db: context.db,
         adapter: context.adapter,
@@ -234,7 +250,7 @@ export function useCoverObjectUrl({
         mangaId,
         remoteUrl,
         ...(userProvided ? { userProvided: true } : {}),
-      });
+      }).catch(() => ({ kind: 'failed' as const, failure: GENERIC_COVER_FAILURE }));
 
       let src = outcome.kind === 'resolved' ? outcome.result.objectUrl : undefined;
       if (src?.startsWith('blob:')) {
@@ -246,16 +262,16 @@ export function useCoverObjectUrl({
         else held = entry;
       }
 
-      if (cancelled) {
-        return;
-      }
+      if (cancelled) return { answered: false };
 
       if (outcome.kind !== 'resolved' || src === undefined) {
-        dispatch({
-          type: 'failed',
-          failure: outcome.kind === 'failed' ? outcome.failure : GENERIC_COVER_FAILURE,
-        });
-        return;
+        const failure = outcome.kind === 'failed' ? outcome.failure : GENERIC_COVER_FAILURE;
+        const { retryAfterMs } = failure;
+        dispatch({ type: 'failed', failure });
+        if (mayRecover(failure)) {
+          stopWaiting ??= waitForCoverRecovery({ remoteUrl, retryAfterMs, retry: load });
+        }
+        return { answered: isImageFormatFailureCode(failure.code), retryAfterMs };
       }
 
       dispatch({ type: 'resolved', src, arrived: true });
@@ -267,10 +283,13 @@ export function useCoverObjectUrl({
           limitBytes: context.cacheLimitBytes,
         });
       }
-    })();
+      return { answered: true };
+    };
+    void load();
 
     return () => {
       cancelled = true;
+      stopWaiting?.();
       if (held !== undefined) releaseCoverMemoryEntry(adapter, memoryKey, held);
     };
   }, [context, enabled, mangaId, memoryKey, providerId, remoteUrl, userProvided]);
@@ -278,6 +297,7 @@ export function useCoverObjectUrl({
   return {
     src: enabled ? (memorySrc ?? state.src) : undefined,
     arrived: state.arrived,
+    recovered: state.recovered,
     failed: memorySrc !== undefined ? false : state.failed,
     failure: memorySrc !== undefined ? undefined : state.failure,
     cacheReady: context !== null,

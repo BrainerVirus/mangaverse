@@ -4,6 +4,7 @@ import { Alert, AlertDescription, cn, StateFrame } from '@app/design-system';
 import { getMangaCoverUrl, type MangaId, type MangaIdentity, type ProviderId } from '@app/shared';
 import { useLingui } from '@lingui/react/macro';
 import { readerFormatFailureText } from '@/features/reader/reader-labels';
+import { CoverInitial } from './CoverInitial.js';
 
 export interface CachedCoverImageProps {
   readonly providerId: ProviderId | string;
@@ -66,7 +67,7 @@ export function CachedCoverImage({
 }: CachedCoverImageProps) {
   const { i18n } = useLingui();
   const { containerRef, visible } = useCoverInViewport();
-  const { src, arrived, failed, failure, cacheReady } = useCoverObjectUrl({
+  const { src, arrived, recovered, failed, failure, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
     remoteUrl,
@@ -82,7 +83,24 @@ export function CachedCoverImage({
   // The placeholder is static: a pulse cut off mid-cycle when the cover resolves reads as an
   // opacity dip, and it would keep looping under reduced motion. An arriving image fades in over
   // the slot's own muted ground, so placeholder -> image never shows a bare frame. An unsupported
-  // or mislabeled cover bytes refusal is surfaced as the typed format state instead.
+  // or mislabeled cover bytes refusal is surfaced as the typed format state instead. Any other
+  // failure shows the title's initial, and a cover that comes back fades in over that same card.
+  const showInitial = failed && formatFailure === undefined;
+  if (cacheReady && (showInitial || (recovered && src !== undefined))) {
+    return (
+      <CoverInitial title={alt} labelled={showInitial} className={className}>
+        {showInitial ? null : (
+          <img
+            src={src}
+            alt={alt}
+            className="cover-recovered motion-safe:image-arrive"
+            decoding="async"
+            data-cover-url={remoteUrl}
+          />
+        )}
+      </CoverInitial>
+    );
+  }
   if (!cacheReady || failed || src === undefined) {
     if (formatFailure !== undefined) {
       return (

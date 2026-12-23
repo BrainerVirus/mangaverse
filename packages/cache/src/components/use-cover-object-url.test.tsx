@@ -57,7 +57,7 @@ function Probe({
   readonly userProvided?: boolean;
   readonly enabled?: boolean;
 }) {
-  const { failed, src, cacheReady } = useCoverObjectUrl({
+  const { failed, recovered, src, cacheReady } = useCoverObjectUrl({
     providerId,
     mangaId,
     remoteUrl,
@@ -68,6 +68,7 @@ function Probe({
     <div>
       <output data-testid="ready">{String(cacheReady)}</output>
       <output data-testid="failed">{String(failed)}</output>
+      <output data-testid="recovered">{String(recovered)}</output>
       <output data-testid="src">{src ?? ''}</output>
     </div>
   );
@@ -375,6 +376,66 @@ describe('useCoverObjectUrl', () => {
     expect(mocks.resolve).toHaveBeenCalledTimes(2);
     expect(view.container.querySelector('[data-testid="src"]')?.textContent).toBe('blob:second');
     await view.unmount();
+  });
+
+  it('Given a cover that failed, When its host works again, Then it loads by itself and stays failed until then', async () => {
+    vi.useFakeTimers();
+    mocks.resolve.mockReset();
+    mocks.resolve.mockResolvedValue(undefined);
+    const { adapter } = createAdapter();
+    const view = mount(
+      <CoverCacheProvider db={{ id: 'db' } as never} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe />
+      </CoverCacheProvider>,
+    );
+    const text = (id: string) => view.container.querySelector(`[data-testid="${id}"]`)?.textContent;
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    await view.mountInitial();
+    await wait(10_000);
+    expect(mocks.resolve).toHaveBeenCalledTimes(2);
+    expect(text('failed')).toBe('true');
+
+    mocks.resolve.mockResolvedValue({ objectUrl: 'blob:back', fromCache: false });
+    await wait(20_000);
+    expect(text('src')).toBe('blob:back');
+    expect(text('failed')).toBe('false');
+    expect(text('recovered')).toBe('true');
+    await view.unmount();
+    vi.useRealTimers();
+  });
+
+  it('Given a lookup that throws, Then the cover counts as failed instead of waiting for ever', async () => {
+    mocks.resolve.mockReset();
+    mocks.resolve.mockRejectedValue(new Error('database closed'));
+    const { adapter } = createAdapter();
+    const view = mount(
+      <CoverCacheProvider db={{ id: 'db' } as never} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe />
+      </CoverCacheProvider>,
+    );
+    await view.mountInitial();
+    expect(view.container.querySelector('[data-testid="failed"]')?.textContent).toBe('true');
+    await view.unmount();
+  });
+
+  it('Given an image format this device cannot show, Then it is never fetched again', async () => {
+    vi.useFakeTimers();
+    mocks.resolve.mockReset();
+    mocks.resolve.mockResolvedValue({
+      kind: 'failed',
+      failure: { code: 'unsupported-format', message: 'no' },
+    });
+    const { adapter } = createAdapter();
+    const view = mount(
+      <CoverCacheProvider db={{ id: 'db' } as never} adapter={adapter} cacheLimitBytes={4096}>
+        <Probe />
+      </CoverCacheProvider>,
+    );
+    await view.mountInitial();
+    await act(() => vi.advanceTimersByTimeAsync(60 * 60_000));
+    expect(mocks.resolve).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    vi.useRealTimers();
   });
 
   const db = { id: 'db' } as never;

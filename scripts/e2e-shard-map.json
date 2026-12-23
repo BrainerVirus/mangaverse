@@ -185,8 +185,9 @@
     },
     {
       "shard": 13,
-      "estimatedSeconds": 510.91,
+      "estimatedSeconds": 570.91,
       "files": [
+        "e2e-production/cover-recovery.spec.ts",
         "e2e-production/library-updates.spec.ts",
         "e2e-production/loading-shell.spec.ts",
         "e2e-production/provider-settings.spec.ts",
