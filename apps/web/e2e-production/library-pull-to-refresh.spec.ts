@@ -133,11 +133,10 @@ test(
     await expect.poll(() => headingTop(page)).toBe(rest);
     await shot(page, 'pull-done');
     // No transform is left to trap fixed elements, and the browser did not reload the page.
-    expect(
-      await page
-        .locator('[data-pull-indicator]')
-        .evaluate((node) => node.parentElement?.style.transform),
-    ).toBe('');
+    // `headingTop` rounds, so the way back can still have a fraction of a pixel to go here.
+    await expect
+      .poll(() => indicator.evaluate((node) => node.parentElement?.style.transform))
+      .toBe('');
     expect(await page.evaluate(() => 'sameDocument' in window)).toBe(true);
     if (browserName === 'chromium') {
       const shifts = await readShifts(page);
