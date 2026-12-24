@@ -9,7 +9,12 @@ import {
   type Route,
 } from '@playwright/test';
 import { clickContinue, fixturesDir, signInOnLanding, test, TINY_JPEG } from './helpers.js';
-import { answerList, isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
+import {
+  answerList,
+  gatewayTarget,
+  isMangaDexImage,
+  routeMangaDexImages,
+} from './mangadex-route.js';
 
 /**
  * Discover as a storefront, round 3 (mobile audit round 2).
@@ -147,10 +152,9 @@ async function fakeGateway(
     async (route) => {
       const request = route.request();
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-      const url = new URL(request.url());
-      if (isMangaDexImage(url)) return route.fallback();
-      const target = url.searchParams.get('url') ?? '';
-      if (url.pathname !== '/fetch' || !target.startsWith('https://api.mangadex.org/')) {
+      if (isMangaDexImage(request)) return route.fallback();
+      const target = gatewayTarget(request);
+      if (!target.startsWith('https://api.mangadex.org/')) {
         return json(route, { error: 'not_available' }, 404);
       }
       count += 1;

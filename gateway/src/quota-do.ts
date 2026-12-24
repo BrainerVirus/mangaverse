@@ -16,6 +16,7 @@ import {
   createQuotaState,
   DEFAULT_LIMITS,
   normalizeQuotaState,
+  quotaAccountTag,
   quotaCheckPark,
   quotaConsumeHost,
   quotaConsumeUser,
@@ -380,7 +381,13 @@ export class QuotaDurableObject {
     const action = parseAction(body);
     if (action === undefined) return Response.json({ error: 'bad_action' }, { status: 400 });
     const state = await this.load(action.now);
-    const result = applyAction(state, this.config, action);
+    const result = applyAction(
+      state,
+      this.config,
+      'userId' in action
+        ? { ...action, userId: await quotaAccountTag(state, action.userId, action.now) }
+        : action,
+    );
     await this.ctx.storage.put('quota', state);
     return Response.json(result, {
       headers: { 'cache-control': 'no-store' },

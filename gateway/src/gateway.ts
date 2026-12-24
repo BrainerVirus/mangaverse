@@ -1,14 +1,16 @@
 /**
  * MangaVerse web gateway Worker (S14 / gateway v2).
  *
- * `GET /fetch?provider=<id>&version=<v>&digest=<sha256>&operation=<op>&url=<encoded>`
- * fetches one reviewed provider destination on behalf of a signed-in, invited
- * user. The gateway:
+ * `POST /fetch` with the form fields `provider`, `version`, `digest`, `operation` and
+ * `url` fetches one reviewed provider destination on behalf of a signed-in, invited
+ * user. The fields are in the body because Cloudflare can log URLs but not bodies.
+ * `GET /fetch?provider=...&url=...` still works for web clients released before that;
+ * remove it one release later. The gateway:
  *
  * - compiles the reviewed descriptor document from `gateway/policy.json`, or
  *   from a newer signed bundle in KV (policy-source.ts), on the server and
  *   verifies its canonical digest;
- * - checks GET-only, origin, declared domain, path template, query names and
+ * - checks GET-only upstream requests, origin, declared domain, path template, query names and
  *   literal values, header subset, language mode/count and redirect edges
  *   against that compiled plan before any outbound request;
  * - verifies Supabase JWTs and the invite/session gates exactly as S4/S5
@@ -92,6 +94,8 @@ const METADATA_CACHE_OPERATIONS: ReadonlySet<string> = new Set([
   'detail',
   'chapters',
 ]);
+/** Fits the longest URL and `headers` field the checks below accept, percent-encoded. */
+const MAX_FETCH_FORM_BYTES = 32 * 1024;
 const PROVIDER_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 const OPERATION_PATTERN = /^[a-z][A-Za-z0-9-]*$/;
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
@@ -415,11 +419,12 @@ function parseCorsPolicy(raw: string | undefined): CorsPolicy {
 
 function corsHeaders(policy: CorsPolicy, requestOrigin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
-    'access-control-allow-methods': 'GET, OPTIONS',
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
     'access-control-allow-headers': 'authorization, x-health-token',
     // `Age` lets the web client date a stale copy by when the source gave it.
     'access-control-expose-headers': 'retry-after, age',
-    // Browsers cap this (Chromium at 2 h); it saves a preflight only for a repeated URL.
+    // Browsers cap this (Chromium at 2 h). A POST always has the same URL, so one preflight
+    // covers them all; the GET form needs one per target.
     'access-control-max-age': '7200',
     vary: 'Origin',
   };
@@ -857,6 +862,37 @@ function normalizedHost(url: URL): string {
   return url.hostname.toLowerCase().replace(/\.$/, '');
 }
 
+/**
+ * `endpointClass`, but only with a first segment the reviewed policy spells out. Where it has
+ * a placeholder the segment can be a title, and this value is logged and stored.
+ */
+function reviewedEndpoint(
+  document: CompiledPolicyEntry['document'],
+  plan: CompiledOperationPlan,
+  host: string,
+  pathname: string,
+): string {
+  const endpoint = endpointClass(host, pathname);
+  const templates = [...plan.paths, ...document.redirects.flatMap((edge) => edge.paths)];
+  return templates.some(
+    (path) => !/^\/*[^/]*\{/.test(path) && endpointClass(host, path) === endpoint,
+  )
+    ? endpoint
+    : host;
+}
+
+/** The request's fields: a POST form body, or the query string of the older GET form. */
+async function readFetchFields(request: Request): Promise<URLSearchParams> {
+  if (request.method === 'GET') return new URL(request.url).searchParams;
+  try {
+    const body = await readCappedBody(request.body, MAX_FETCH_FORM_BYTES);
+    return new URLSearchParams(new TextDecoder().decode(body.bytes));
+  } catch {
+    // The caller went away mid-body.
+    return new URLSearchParams();
+  }
+}
+
 async function fetchUpstream(
   ctx: RequestContext,
   start: URL,
@@ -870,7 +906,7 @@ async function fetchUpstream(
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
     const host = normalizedHost(target);
-    const endpoint = endpointClass(host, target.pathname);
+    const endpoint = reviewedEndpoint(entry.document, plan, host, target.pathname);
     if (killSwitch.isHostDisabled(killState, host)) {
       return { kind: 'refused', response: json({ error: 'not_available' }, 404, ctx.cors) };
     }
@@ -1372,7 +1408,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     invocation: InvocationDecision,
     cors: Readonly<Record<string, string>>,
   ): Promise<Response> {
-    if (request.method !== 'GET') {
+    if (request.method !== 'GET' && request.method !== 'POST') {
       return json({ error: 'method_not_allowed' }, 405, cors);
     }
 
@@ -1398,7 +1434,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
       return json({ error: 'not_available' }, 404, cors);
     }
 
-    const params = new URL(request.url).searchParams;
+    const params = await readFetchFields(request);
     const raw = params.get('url');
     if (raw === null || raw.length === 0) {
       return json({ error: 'bad_url' }, 400, cors);
@@ -1491,7 +1527,7 @@ export function createGateway(env: GatewayEnv, deps: GatewayDeps = {}) {
     // disabled host is refused even when the path is not reviewed.
 
     const targetHost = normalizedHost(targetUrl);
-    const targetEndpoint = endpointClass(targetHost, targetUrl.pathname);
+    const targetEndpoint = reviewedEndpoint(entry.document, plan, targetHost, targetUrl.pathname);
 
     let userDecision: { readonly ok: true } | QuotaRefusal;
     try {

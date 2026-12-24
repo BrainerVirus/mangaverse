@@ -148,7 +148,7 @@ test("CORS preflight and fetch responses carry identical CORS policy headers", a
         `${origin ?? "no-origin"}: ${name}`,
       );
     }
-    assert.equal(options.headers.get("access-control-allow-methods"), "GET, OPTIONS");
+    assert.equal(options.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
     assert.equal(options.headers.get("access-control-allow-credentials"), null);
     assert.equal(fetchResponse.headers.get("access-control-allow-credentials"), null);
   }

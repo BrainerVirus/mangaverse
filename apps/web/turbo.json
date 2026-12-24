@@ -4,7 +4,14 @@
   "tasks": {
     "build": {
       // vite.config.ts bakes the release version from this file.
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/desktop/package.json"]
-    }
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/desktop/package.json",
+        "$TURBO_ROOT$/supabase/functions/_shared/**"
+      ]
+    },
+    // app/lib/invite-admin.server.ts re-exports the core from there.
+    "typecheck": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/**"] },
+    "test": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/supabase/functions/_shared/**"] }
   }
 }

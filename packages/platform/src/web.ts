@@ -117,11 +117,11 @@ async function gatewayAttempt(
     readonly targetUrl: string;
     readonly accessToken: string;
     readonly operation?: string;
-    readonly init?: RequestInit;
+    readonly signal: AbortSignal;
   },
   fetchImpl: typeof fetch,
 ): Promise<GatewayAttempt> {
-  const send = (accessToken: string, cache?: RequestCache) =>
+  const send = (accessToken: string) =>
     fetchThroughGateway(access.config, {
       targetUrl: input.targetUrl,
       providerId: access.providerId,
@@ -130,9 +130,7 @@ async function gatewayAttempt(
       ...(input.operation !== undefined ? { operation: input.operation } : {}),
       accessToken,
       fetchImpl,
-      ...(input.init === undefined && cache === undefined
-        ? {}
-        : { init: { ...input.init, ...(cache !== undefined ? { cache } : {}) } }),
+      signal: input.signal,
     });
   const first = await send(input.accessToken);
   if (first.status !== 401) return { kind: 'response', response: first };
@@ -144,7 +142,7 @@ async function gatewayAttempt(
   if (replacement === undefined || replacement.length === 0 || replacement === input.accessToken) {
     return { kind: 'expired' };
   }
-  const second = await send(replacement, 'no-store');
+  const second = await send(replacement);
   if (second.status !== 401) return { kind: 'response', response: second };
   if (second.body !== null) await second.body.cancel().catch(() => undefined);
   return { kind: 'expired' };
@@ -539,7 +537,7 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         targetUrl: input.url,
         accessToken: access.accessToken,
         ...(input.operation !== undefined ? { operation: input.operation } : {}),
-        init: { signal: controller.signal },
+        signal: controller.signal,
       },
       sharedFetch,
     )
@@ -584,7 +582,7 @@ export function createWebPlatformAdapter(environment?: WebPlatformEnvironment): 
         targetUrl: url,
         accessToken: access.accessToken,
         ...(operation !== undefined ? { operation } : {}),
-        init: { signal: controller.signal },
+        signal: controller.signal,
       },
       sharedFetch,
     )
