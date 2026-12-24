@@ -18,7 +18,8 @@
       "dependsOn": ["^build"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "passThroughEnv": ["VITEST_MAX_WORKERS"]
     },
     "test:e2e:production": {
       "dependsOn": ["^build"],
