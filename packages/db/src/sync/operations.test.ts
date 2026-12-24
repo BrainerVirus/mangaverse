@@ -44,6 +44,7 @@ function jwt(payload: Record<string, unknown>): string {
 }
 
 const SESSION_TOKEN = jwt({ sub: ACCOUNT, session_id: 'sess-a-0001' });
+const OTHER_SESSION_TOKEN = jwt({ sub: ACCOUNT, session_id: 'sess-b' });
 
 const SESSION: SyncAuthSession = {
   userId: ACCOUNT,
@@ -671,8 +672,7 @@ describe('runSyncPass', () => {
     const registration = service.requests.filter(
       (request) => request.path === '/rest/v1/rpc/register_session',
     );
-    // One registration at pass start and one forced heartbeat after the successful sync.
-    expect(registration).toHaveLength(2);
+    expect(registration).toHaveLength(1);
     expect(registration[0]?.body).toMatchObject({
       p_device_id: 'device',
       p_label: null,
@@ -680,10 +680,20 @@ describe('runSyncPass', () => {
     });
 
     expect(await runSyncPass(db, service.config, NOW + 60_000)).toMatchObject({ kind: 'synced' });
-    // The start-of-pass heartbeat is skipped inside the window; only the post-sync one runs.
     expect(
       service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
-    ).toHaveLength(3);
+    ).toHaveLength(1);
+
+    // Another session on this device is not covered by the first one's registration.
+    writeAuthSession(
+      db,
+      { ...SESSION, accessToken: OTHER_SESSION_TOKEN, sessionId: 'sess-b' },
+      NOW,
+    );
+    expect(await runSyncPass(db, service.config, NOW + 90_000)).toMatchObject({ kind: 'synced' });
+    expect(
+      service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
+    ).toHaveLength(2);
   });
 
   it('sends a heartbeat from a pass after the cadence window and stores the session label', async () => {
@@ -694,16 +704,18 @@ describe('runSyncPass', () => {
     const registration = service.requests.filter(
       (request) => request.path === '/rest/v1/rpc/register_session',
     );
-    // At +17min the start-of-pass heartbeat is due again, plus the post-sync one.
-    expect(registration).toHaveLength(4);
+    expect(registration).toHaveLength(2);
 
-    // Rename registers the label (4->5) and resets the heartbeat; the next pass only
-    // sends its forced post-sync heartbeat with that stored label (5->6).
+    // Renaming registers the label and counts as a heartbeat; the next due one repeats it.
     await renameSyncSession(db, service.config, '  My   Desk  ', NOW + 18 * 60_000);
     await runSyncPass(db, service.config, NOW + 19 * 60_000);
     expect(
       service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
-    ).toHaveLength(6);
+    ).toHaveLength(3);
+    await runSyncPass(db, service.config, NOW + 34 * 60_000);
+    expect(
+      service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session'),
+    ).toHaveLength(4);
     expect(
       service.requests.filter((request) => request.path === '/rest/v1/rpc/register_session').at(-1)
         ?.body,
@@ -848,25 +860,6 @@ describe('runSyncPass', () => {
       reason: 'generation-mismatch',
       pending: 0,
     });
-  });
-
-  it('signs out when the post-sync heartbeat is revoked', async () => {
-    const service = fakeService();
-    const db = await signedIn({ ...SESSION, accessToken: SESSION_TOKEN, sessionId: 'sess-a-0001' });
-    // First (sync-start) registration succeeds; the forced heartbeat revokes.
-    let registrations = 0;
-    service.state.override = async (request) => {
-      if (request.path === '/rest/v1/rpc/register_session') {
-        registrations += 1;
-        if (registrations === 2) return json(403, { message: 'session revoked' });
-      }
-      return undefined;
-    };
-    expect(await runSyncPass(db, service.config, NOW)).toMatchObject({
-      kind: 'signed-out',
-      reason: 'session-expired',
-    });
-    expect(readAuthSession(db)).toBeUndefined();
   });
 });
 

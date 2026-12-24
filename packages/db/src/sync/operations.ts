@@ -6,6 +6,7 @@
  */
 import { compareHlc } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
+import { stayInQueue, type OffQueue } from '../host/serial-queue.js';
 import {
   clearAccountSyncData,
   forgetSession,
@@ -20,7 +21,12 @@ import {
   writeKnownAccount,
   writeSessionLabel,
 } from './account.js';
-import { requestSignInCode, verifySignInCode, type SyncAuthSession } from './auth.js';
+import {
+  requestSignInCode,
+  verifySignInCode,
+  type AuthResult,
+  type SyncAuthSession,
+} from './auth.js';
 import {
   detectSyncPlatform,
   listSyncSessions as listRemoteSyncSessions,
@@ -39,6 +45,7 @@ import {
   type SyncServiceConfig,
 } from './gateway-access.js';
 import { getSyncSession, readSyncState, setSyncSession, writeSyncState } from './local-state.js';
+import { passNetwork, retryAfterMs, withDeadline } from './pass-network.js';
 import { clearLocalOnboardingRow, ensureAccountOnboardingTransferred } from './onboarding.js';
 import { enqueueLocalSnapshot, summarizeLocalSyncData, type SyncLocalCounts } from './snapshot.js';
 import { createSupabaseSyncTransport, SyncRequestError } from './transport.js';
@@ -111,7 +118,12 @@ export type SyncRunOutcome =
       readonly reason: SyncSessionEnd;
       readonly message: string;
     }
-  | { readonly kind: 'failed'; readonly message: string };
+  | {
+      readonly kind: 'failed';
+      readonly message: string;
+      /** The server asked for this pause; no request is made before it is over. */
+      readonly retryAfterMs?: number;
+    };
 
 export type SyncSignInMode = 'first' | 'second-account' | 'same-account';
 
@@ -165,6 +177,8 @@ interface PendingSignInState {
 const pendingSignIns = new WeakMap<AppDrizzleDb, PendingSignInState>();
 const attempts = new WeakMap<AppDrizzleDb, symbol>();
 
+const SESSION_CHANGED = { kind: 'failed', message: 'The sync session changed.' } as const;
+
 async function retirePreview(db: AppDrizzleDb, auth: SyncAuthSession) {
   const store = sessionStore(db);
   if (auth.slot) await store?.cancelPreview?.(auth.slot);
@@ -177,8 +191,17 @@ function restCredentials(
   auth: SyncAuthSession,
   session: SyncSession,
 ) {
+  // Other calls run while a pass waits for the network. After a sign-out, another sign-in or
+  // a deletion of the server copy its answers belong to a past state and must not be used.
   const ensureCurrent = () => {
-    if (readAuthSession(db) !== auth) throw new Error('The sync session changed.');
+    const current = getSyncSession(db);
+    if (
+      readAuthSession(db) !== auth ||
+      current?.accountId !== session.accountId ||
+      current.expectedGeneration !== session.expectedGeneration
+    ) {
+      throw new Error(SESSION_CHANGED.message);
+    }
   };
   const fetchImpl: typeof fetch = async (url, init) => {
     ensureCurrent();
@@ -232,23 +255,23 @@ async function withAuthRetry<T>(
   auth: SyncAuthSession,
   now: number,
   step: (auth: SyncAuthSession) => Promise<T>,
+  offQueue: OffQueue = stayInQueue,
 ): Promise<
   | { readonly kind: 'done'; readonly value: T | Error }
   | { readonly kind: 'expired' }
   | { readonly kind: 'failed'; readonly message: string }
 > {
   const first = await step(auth).catch((error: unknown) => toError(error));
-  if (readAuthSession(db) !== auth) return { kind: 'failed', message: 'The sync session changed.' };
+  if (readAuthSession(db) !== auth) return SESSION_CHANGED;
   if (!isUnauthorized(first)) return { kind: 'done', value: first };
-  const renewed = await freshAuthSession(db, service, auth, now, true);
+  const renewed = await freshOffQueue(db, service, auth, now, true, offQueue);
   if (!renewed.ok) {
     return renewed.code === 'session-expired'
       ? { kind: 'expired' }
       : { kind: 'failed', message: renewed.message };
   }
   const second = await step(renewed.value).catch((error: unknown) => toError(error));
-  if (readAuthSession(db) !== renewed.value)
-    return { kind: 'failed', message: 'The sync session changed.' };
+  if (readAuthSession(db) !== renewed.value) return SESSION_CHANGED;
   if (isUnauthorized(second)) return { kind: 'expired' };
   return { kind: 'done', value: second };
 }
@@ -266,9 +289,12 @@ async function expireSession(db: AppDrizzleDb): Promise<SyncRunOutcome> {
   };
 }
 
-/** Session-access heartbeat cadence: sign-in, successful sync, stale foreground. */
+/** How long one registration vouches for its session: a pass sends the next one after this. */
 const SESSION_HEARTBEAT_MS = 15 * 60_000;
-const sessionHeartbeats = new WeakMap<AppDrizzleDb, number>();
+const sessionHeartbeats = new WeakMap<
+  AppDrizzleDb,
+  { readonly sessionId: string | undefined; readonly at: number }
+>();
 
 type SessionRegistration =
   | { readonly kind: 'skipped' }
@@ -290,11 +316,10 @@ async function ensureSessionRegistered(
   auth: SyncAuthSession,
   session: SyncSession,
   now: number,
-  force: boolean,
 ): Promise<SessionRegistration> {
   if (auth.sessionId === undefined) return { kind: 'skipped' };
   const last = sessionHeartbeats.get(db);
-  if (!force && last !== undefined && now - last < SESSION_HEARTBEAT_MS) {
+  if (last?.sessionId === auth.sessionId && now - last.at < SESSION_HEARTBEAT_MS) {
     return { kind: 'skipped' };
   }
   const result = await registerSyncSession(authConfig(service), auth.accessToken, {
@@ -302,9 +327,9 @@ async function ensureSessionRegistered(
     label: readSessionLabel(db) ?? null,
     platform: detectSyncPlatform(),
   });
-  if (readAuthSession(db) !== auth) return { kind: 'failed', message: 'The sync session changed.' };
+  if (readAuthSession(db) !== auth) return SESSION_CHANGED;
   if (result.ok) {
-    sessionHeartbeats.set(db, now);
+    sessionHeartbeats.set(db, { sessionId: auth.sessionId, at: now });
     return { kind: 'registered' };
   }
   if (result.code === 'session-expired') return { kind: 'revoked' };
@@ -469,13 +494,56 @@ export async function completeSyncSignIn(
 }
 
 /**
+ * `freshAuthSession` for a pass that may leave the queue meanwhile. A refresh that is too slow
+ * goes on and saves its new session; only this answer gives up.
+ */
+async function freshOffQueue(
+  db: AppDrizzleDb,
+  service: SyncServiceConfig,
+  auth: SyncAuthSession,
+  now: number,
+  force: boolean,
+  offQueue: OffQueue,
+): Promise<AuthResult<SyncAuthSession>> {
+  const fresh = await offQueue(() =>
+    withDeadline(() => freshAuthSession(db, service, auth, now, force)).catch(
+      (error: unknown): AuthResult<SyncAuthSession> => ({
+        ok: false,
+        code: 'unreachable',
+        message: toError(error).message,
+      }),
+    ),
+  );
+  // Another account may have signed in before this pass had its turn again: a refusal of the
+  // old session must not end the new one.
+  if (readAuthSession(db) !== (fresh.ok ? fresh.value : auth)) {
+    return { ok: false, code: 'unreachable', message: SESSION_CHANGED.message };
+  }
+  return fresh;
+}
+
+/** The pass each database is running, with the session and generation it began with. */
+const runningPasses = new WeakMap<
+  AppDrizzleDb,
+  {
+    readonly auth: SyncAuthSession;
+    readonly generation: number;
+    readonly result: Promise<SyncRunOutcome>;
+  }
+>();
+
+/**
  * One sync pass for the signed-in account. Refreshes a near-expiry token first; a rejected
  * refresh or a 401 from the transport signs the session out without touching local data.
+ *
+ * A host passes `offQueue`, so local calls run while the pass waits for the network. A second
+ * call for the same session then shares the pass that is running.
  */
 export async function runSyncPass(
   db: AppDrizzleDb,
   config: SyncServiceConfig | null,
   now = Date.now(),
+  offQueue: OffQueue = stayInQueue,
 ): Promise<SyncRunOutcome> {
   const service = effectiveConfig(config);
   if (service === null) return { kind: 'failed', message: 'Sync is not configured in this build.' };
@@ -484,52 +552,83 @@ export async function runSyncPass(
   if (auth === undefined || session === undefined) {
     return { kind: 'signed-out', reason: 'signed-out', message: 'Not signed in.' };
   }
+  const running = runningPasses.get(db);
+  if (running?.auth === auth && running.generation === session.expectedGeneration) {
+    return offQueue(() => running.result);
+  }
 
+  const pause = retryAfterMs(db);
+  if (pause !== undefined) {
+    return {
+      kind: 'failed',
+      message: 'The account service is busy. Sync tries again soon.',
+      retryAfterMs: pause,
+    };
+  }
+  const result = syncOnce(db, service, auth, session, now, offQueue).then((outcome) => {
+    const asked = retryAfterMs(db);
+    return outcome.kind === 'failed' && asked !== undefined
+      ? { ...outcome, retryAfterMs: asked }
+      : outcome;
+  });
+  const pass = { auth, generation: session.expectedGeneration, result };
+  runningPasses.set(db, pass);
+  return result.finally(() => {
+    if (runningPasses.get(db) === pass) runningPasses.delete(db);
+  });
+}
+
+async function syncOnce(
+  db: AppDrizzleDb,
+  service: SyncServiceConfig,
+  auth: SyncAuthSession,
+  session: SyncSession,
+  now: number,
+  offQueue: OffQueue,
+): Promise<SyncRunOutcome> {
   // A guest or pre-existing device completion follows the signed-in account once, so the
   // engine's push below carries it even when the user chose to keep local data unsynced.
   ensureAccountOnboardingTransferred(db, now);
 
-  const fresh = await freshAuthSession(db, service, auth, now);
+  const fresh = await freshOffQueue(db, service, auth, now, false, offQueue);
   if (!fresh.ok) {
     if (fresh.code === 'session-expired') return expireSession(db);
     return { kind: 'failed', message: fresh.message };
   }
 
-  // Heartbeat on sign-in (first pass after completeSyncSignIn), on a stale
-  // foreground pass, and after a successful sync below. A revoked session
+  const network = passNetwork(db, service, offQueue);
+  // Heartbeat on the first pass of a session, then every 15 minutes. A revoked session
   // signs out here; an unverifiable one fails the pass without touching data.
-  const registration = await ensureSessionRegistered(db, service, fresh.value, session, now, false);
+  const registration = await ensureSessionRegistered(db, network, fresh.value, session, now);
   if (registration.kind === 'revoked') return expireSession(db);
   if (registration.kind === 'failed') return { kind: 'failed', message: registration.message };
 
-  const attempt = await withAuthRetry(db, service, fresh.value, now, (current) =>
-    createSyncEngine({
-      db,
-      transport: createSupabaseSyncTransport(restCredentials(db, service, current, session)),
-      session: {
-        accountId: session.accountId,
-        deviceId: session.deviceId,
-        expectedGeneration: session.expectedGeneration,
-      },
-    }).syncNow(),
+  const attempt = await withAuthRetry(
+    db,
+    service,
+    fresh.value,
+    now,
+    (current) =>
+      createSyncEngine({
+        db,
+        transport: createSupabaseSyncTransport(restCredentials(db, network, current, session)),
+        session: {
+          accountId: session.accountId,
+          deviceId: session.deviceId,
+          expectedGeneration: session.expectedGeneration,
+        },
+      }).syncNow(),
+    offQueue,
   );
   if (attempt.kind === 'expired') return expireSession(db);
   if (attempt.kind === 'failed') return { kind: 'failed', message: attempt.message };
   const result = attempt.value;
   if (result instanceof Error) return { kind: 'failed', message: result.message };
 
-  const outcome = result;
   const pending = countPendingOutbox(db, session.accountId);
-  if (outcome.stopped !== undefined) return { kind: 'stopped', reason: outcome.stopped, pending };
+  if (result.stopped !== undefined) return { kind: 'stopped', reason: result.stopped, pending };
   writeSyncState(db, session.accountId, { lastSyncedAt: new Date(now).toISOString() }, now);
-  // Successful-sync heartbeat. A transient failure here cannot unsync what
-  // just succeeded, so only a definitive revocation changes the outcome.
-  const current = readAuthSession(db);
-  if (current !== undefined) {
-    const heartbeat = await ensureSessionRegistered(db, service, current, session, now, true);
-    if (heartbeat.kind === 'revoked') return expireSession(db);
-  }
-  return { kind: 'synced', pushed: outcome.pushed, pulled: outcome.pulled, pending };
+  return { kind: 'synced', pushed: result.pushed, pulled: result.pulled, pending };
 }
 
 /** Deletes the server copy, clears this device's outbox and accepts the new generation. */
@@ -696,7 +795,7 @@ export async function renameSyncSession(
     return { kind: 'error', message: result.message };
   }
   writeSessionLabel(db, sanitized, now);
-  sessionHeartbeats.set(db, now);
+  sessionHeartbeats.set(db, { sessionId: fresh.auth.sessionId, at: now });
   return { kind: 'done' };
 }
 

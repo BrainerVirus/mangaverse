@@ -13,6 +13,7 @@ import { installChangeCapture, type ChangeCapture } from './change-capture.js';
 import { importSnapshot } from './import-snapshot.js';
 import { openNativeDatabase, type NativeDatabase } from './open-native.js';
 import { BACKGROUND_PROCEDURES, PROCEDURES } from './procedures.js';
+import { createSerialQueue, stayInQueue, type OffQueue } from './serial-queue.js';
 import { initializeAuth, type AuthSessionStore } from '../sync/account.js';
 import { configureSyncService, type SyncServiceConfig } from '../sync/operations.js';
 
@@ -77,7 +78,7 @@ function failure(code: string, error: unknown, fallback: string): AppError {
  * The data host: owns the native database and answers requests from every attached port,
  * strictly one at a time in arrival order, so an async repository never interleaves with
  * another call at its `await` points (ADR 0001, decision 5). `BACKGROUND_PROCEDURES` are the
- * exception.
+ * exception, and a sync pass leaves the queue while it waits for the network.
  */
 export function createDataHost(options: {
   readonly databasePath: string;
@@ -99,7 +100,7 @@ export function createDataHost(options: {
   configureSyncService(options.syncService ?? null);
   let database: NativeDatabase | null = null;
   let capture: ChangeCapture | null = null;
-  let tail: Promise<void> = Promise.resolve();
+  const queue = createSerialQueue();
   let background: Promise<unknown> = Promise.resolve();
   let changeSeq = 0;
   const attached = new Set<DataHostPort>();
@@ -136,7 +137,10 @@ export function createDataHost(options: {
     return ok({ imported });
   };
 
-  const run = (request: DataHostRequest): Promise<AppResult<unknown>> | AppResult<unknown> => {
+  const run = (
+    request: DataHostRequest,
+    offQueue: OffQueue,
+  ): Promise<AppResult<unknown>> | AppResult<unknown> => {
     switch (request.kind) {
       case 'status':
         return ok<DataHostStatus>({
@@ -206,7 +210,7 @@ export function createDataHost(options: {
         }
         // The validated original arguments run, so a schema never silently drops a field.
         return Promise.resolve()
-          .then(() => procedure.run(db, ...request.args))
+          .then(() => (procedure.inTurns?.(offQueue) ?? procedure.run)(db, ...request.args))
           .then(
             (value) => ok(value),
             (error: unknown) =>
@@ -216,11 +220,11 @@ export function createDataHost(options: {
     }
   };
 
-  const handle = (port: DataHostPort, data: unknown): Promise<void> => {
+  const handle = (port: DataHostPort, data: unknown, offQueue: OffQueue): Promise<void> => {
     const parsed = requestSchema.safeParse(data);
     const id = parsed.success ? parsed.data.id : idOf(data);
     const result = parsed.success
-      ? Promise.resolve(run(parsed.data))
+      ? Promise.resolve(run(parsed.data, offQueue))
       : Promise.resolve(
           err(
             createAppError({
@@ -248,13 +252,17 @@ export function createDataHost(options: {
       attached.add(port);
       port.onClose?.(() => attached.delete(port));
       port.onMessage((data) => {
-        const task = tail.then(() => handle(port, data));
-        if (isBackgroundCall(data)) background = Promise.all([background, task]);
-        else tail = task;
+        if (!isBackgroundCall(data)) {
+          void queue.run((offQueue) => handle(port, data, offQueue));
+          return;
+        }
+        // Takes a turn only to start, after the calls sent before it.
+        const task = queue.run(async () => undefined).then(() => handle(port, data, stayInQueue));
+        background = Promise.all([background, task]);
       });
     },
     ports: () => attached.size,
-    idle: () => Promise.all([tail, background]).then(() => undefined),
+    idle: () => Promise.all([queue.idle(), background]).then(() => undefined),
     close() {
       database?.close();
       database = null;

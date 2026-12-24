@@ -9,6 +9,12 @@
 /** What one scheduler-triggered pass did. Mirrors `SyncRunOutcome['kind']` plus `skipped`. */
 export type SyncPassResult = 'synced' | 'stopped' | 'signed-out' | 'failed' | 'skipped';
 
+/** A failed pass whose server said how long to wait. */
+export interface SyncRetryAfter {
+  readonly kind: 'failed';
+  readonly retryAfterMs: number;
+}
+
 /** The subset of `navigator.locks` this module uses (Web Locks, when available). */
 export interface SyncLockManager {
   request<T>(
@@ -29,7 +35,7 @@ type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 
 export interface SyncSchedulerOptions {
   /** Runs one pass. Must not reject; a thrown value is treated as `failed`. */
-  readonly run: () => Promise<SyncPassResult>;
+  readonly run: () => Promise<SyncPassResult | SyncRetryAfter>;
   /**
    * Whether an edit that no earlier pass tried to send is waiting. Asked while holding the
    * pass lock, so of several tabs that saw the edit only one sends it. Must not reject.
@@ -117,6 +123,10 @@ interface SchedulerState {
   paused: boolean;
   running: boolean;
   rerun: boolean;
+  /** The connection came back during the running pass, which may fail for the old reason. */
+  onlineDuringPass: boolean;
+  /** The server asked for no request before this. */
+  retryAt: number;
   failures: number;
   sessionEpoch: number;
   lastRunStartMs: number | null;
@@ -146,6 +156,8 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     paused: false,
     running: false,
     rerun: false,
+    onlineDuringPass: false,
+    retryAt: 0,
     failures: 0,
     sessionEpoch: 0,
     lastRunStartMs: null,
@@ -197,8 +209,9 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     );
   };
 
-  const startPass = (): Promise<SyncPassResult> => {
+  const startPass = (): Promise<SyncPassResult | SyncRetryAfter> => {
     state.lastRunStartMs = now();
+    state.onlineDuringPass = false;
     return options.run();
   };
 
@@ -264,7 +277,9 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     }
   };
 
-  const settlePass = (epoch: number, result: SyncPassResult): void => {
+  const settlePass = (epoch: number, settled: SyncPassResult | SyncRetryAfter): void => {
+    const result = typeof settled === 'string' ? settled : settled.kind;
+    const retryAfterMs = typeof settled === 'string' ? 0 : settled.retryAfterMs;
     state.running = false;
     state.lastPassCompletedAt = now();
     if (state.disposed) return;
@@ -282,9 +297,10 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       return;
     }
     state.failures = result === 'failed' ? state.failures + 1 : 0;
+    state.retryAt = now() + retryAfterMs;
     let delay =
       result === 'failed'
-        ? backoffDelayMs(state.failures, backoffBaseMs, backoffMaxMs)
+        ? Math.max(retryAfterMs, backoffDelayMs(state.failures, backoffBaseMs, backoffMaxMs))
         : intervalMs;
     if (state.rerun) {
       state.rerun = false;
@@ -292,21 +308,29 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       // the pass failed (then the backoff wins, so a down server is not hammered).
       if (result !== 'failed') delay = Math.min(delay, Math.max(coalesceMs, minGapMs));
     }
+    // The pass may have failed for want of the connection that is back now.
+    if (result === 'failed' && state.onlineDuringPass && retryAfterMs === 0) {
+      delay = afterGap(coalesceMs);
+    }
     schedule(delay, 'periodic');
     // After a failure the retry sends every edit; until then a down server is left alone.
     if (result === 'failed') clearEdit();
     else if (state.editDuringPass) scheduleEdit(afterGap(editDelayMs));
   };
 
-  const trigger = (): void => {
+  const trigger = (cameOnline: boolean): void => {
     if (state.disposed || state.paused || !state.started) return;
     if (state.running) {
       state.rerun = true;
+      state.onlineDuringPass ||= cameOnline;
       return;
     }
+    if (now() < state.retryAt) return;
     // A pass that just finished (including the sign-in action's own pass) already covers
-    // this trigger; a burst of online/visibility events must not buy another refresh.
+    // this trigger; a burst of online/visibility events must not buy another refresh. One
+    // that failed covers nothing once the connection is back.
     if (
+      !(cameOnline && state.failures > 0) &&
       state.lastPassCompletedAt !== null &&
       now() - state.lastPassCompletedAt < SYNC_TRIGGER_COOLDOWN_MS
     ) {
@@ -362,8 +386,8 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       // spending a second token refresh immediately.
       schedule(passCompleted ? intervalMs : 0, passCompleted ? 'periodic' : 'trigger');
     },
-    notifyOnline: trigger,
-    notifyVisible: trigger,
+    notifyOnline: () => trigger(true),
+    notifyVisible: () => trigger(false),
     notifyEdit: edited,
   };
 }

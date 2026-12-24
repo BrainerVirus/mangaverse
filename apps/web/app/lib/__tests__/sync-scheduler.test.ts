@@ -13,7 +13,7 @@ const ACCESS = { token: 'gateway-token' } as never;
 const mocks = vi.hoisted(() => ({
   readSyncConfig: vi.fn<() => unknown>(),
   readGatewayAccess: vi.fn<(...args: never[]) => unknown>(),
-  runSyncNow: vi.fn<(...args: never[]) => Promise<{ kind: string }>>(),
+  runSyncNow: vi.fn<(...args: never[]) => Promise<{ kind: string; retryAfterMs?: number }>>(),
   loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
   changeListener: undefined as ((event: unknown) => void) | undefined,
   unsubscribeChanges: vi.fn<() => void>(),
@@ -261,6 +261,17 @@ describe('edits', () => {
     expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
     dispose();
     expect(mocks.unsubscribeChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given the server names a time to come back, Then no pass runs before it', async () => {
+    mocks.runSyncNow.mockResolvedValue({ kind: 'failed', retryAfterMs: 90_000 });
+    const dispose = await started();
+    // Starting took six of the ninety seconds.
+    await vi.advanceTimersByTimeAsync(83_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    dispose();
   });
 
   it('Given a pass writes its own bookkeeping, Then that write starts no other pass', async () => {

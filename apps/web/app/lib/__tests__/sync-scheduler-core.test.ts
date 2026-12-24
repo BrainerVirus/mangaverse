@@ -9,6 +9,7 @@ import {
   SYNC_INTERVAL_MS,
   type SyncLockManager,
   type SyncPassResult,
+  type SyncRetryAfter,
 } from '../sync-scheduler-core.js';
 
 /** Defaults under test: a 5-minute cadence, 30 s → 30 min backoff, 1 s coalesce, 5 s gap. */
@@ -294,7 +295,7 @@ describe('sync scheduler core', () => {
     const scheduler = createSyncScheduler({ run, ...DEFAULTS });
     scheduler.start();
     await vi.advanceTimersByTimeAsync(0);
-    scheduler.notifyOnline();
+    scheduler.notifyVisible();
     release();
     await vi.advanceTimersByTimeAsync(0);
 
@@ -705,6 +706,86 @@ describe('a push soon after an edit', () => {
     locks.held = false;
     await vi.advanceTimersByTimeAsync(5_000);
     expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+});
+
+describe('a server that asked to wait', () => {
+  const later = (retryAfterMs: number) =>
+    vi
+      .fn<() => Promise<SyncPassResult | SyncRetryAfter>>()
+      .mockResolvedValueOnce({ kind: 'failed', retryAfterMs })
+      .mockResolvedValue('synced');
+
+  it('is left alone until then, whatever happens meanwhile', async () => {
+    const run = later(120_000);
+    const scheduler = createSyncScheduler({ run, hasUnsentEdits: async () => true, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(60_000);
+    scheduler.notifyOnline();
+    scheduler.notifyVisible();
+    scheduler.notifyEdit();
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('never shortens the backoff', async () => {
+    const run = later(1_000);
+    const scheduler = createSyncScheduler({ run, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(SYNC_BACKOFF_BASE_MS - 1);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+});
+
+describe('coming back online', () => {
+  it('tries again at once after a pass that just failed; a focus does not', async () => {
+    const run = scriptedRun('failed', 'synced');
+    const scheduler = createSyncScheduler({ run, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(2_000);
+    scheduler.notifyVisible();
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(run).toHaveBeenCalledTimes(1);
+    scheduler.notifyOnline();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('counts when it happens while a pass is failing', async () => {
+    const first = Promise.withResolvers<SyncPassResult>();
+    const run = vi
+      .fn<() => Promise<SyncPassResult>>()
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValue('failed');
+    const scheduler = createSyncScheduler({ run, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(10_000);
+    scheduler.notifyOnline();
+    first.resolve('failed');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    // Only once: that one failed with no new connection, so the backoff is back.
+    await vi.advanceTimersByTimeAsync(SYNC_BACKOFF_BASE_MS);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('still does not repeat a pass that just succeeded', async () => {
+    const run = scriptedRun('synced');
+    const scheduler = createSyncScheduler({ run, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(8_000);
+    scheduler.notifyOnline();
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(run).toHaveBeenCalledTimes(1);
     scheduler.dispose();
   });
 });
