@@ -7341,6 +7341,16 @@ msgstr "已读 {progressValue}%"
 msgid "library.provider"
 msgstr "提供方"
 
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.armed"
+msgstr "松开刷新"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.idle"
+msgstr "下拉刷新"
+
 #. Accessible name of the reading progress bar on a continue card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
@@ -8041,29 +8051,30 @@ msgid "library.updates.cancel"
 msgstr "取消更新"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.cancelledLabel"
 msgstr "已取消"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/updates/describe-update.ts
 msgid "library.updates.check"
 msgstr "检查更新"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checked"
 msgstr "{checked, plural, one {#个已检查} other {#个已检查}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checkedLabel"
 msgstr "已检查 {formatted}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checking"
 msgstr "正在检查更新… {summary}。"
 
@@ -8073,32 +8084,32 @@ msgid "library.updates.clearReport"
 msgstr "清除报告"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.cancelled"
 msgstr "{count, plural, one {#个已取消} other {#个已取消}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.done"
 msgstr "{count, plural, one {#个已完成} other {#个已完成}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.failed"
 msgstr "{count, plural, one {#个失败} other {#个失败}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.queued"
 msgstr "{count} 个排队中"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.running"
 msgstr "{count} 个运行中"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {#个已跳过} other {#个已跳过}}"
 
@@ -8110,7 +8121,7 @@ msgid "library.updates.failed"
 msgstr "失败"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.failedCount"
 msgstr "{failed, plural, one {#个失败} other {#个失败}}"
 
@@ -8120,7 +8131,8 @@ msgid "library.updates.failuresList"
 msgstr "更新失败"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.hint"
 msgstr "检查提供方是否有新章节。"
 
@@ -8132,7 +8144,7 @@ msgid "library.updates.newBadge"
 msgstr "{0} 个新的"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.newChapters"
 msgstr "{newChapters, plural, one {#个新章节} other {#个新章节}}"
 
@@ -8153,9 +8165,9 @@ msgstr "新章节"
 msgid "library.updates.noProviderSource"
 msgstr "无提供方来源"
 
-#. Update check progress on a narrow row; titles checked, then all titles.
+#. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.progress"
 msgstr "正在检查 {done}/{total}"
 
@@ -8176,17 +8188,13 @@ msgstr "阅读 {1} 的 {0}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
-msgid "library.updates.region"
-msgstr "书库更新"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.retryFailed"
 msgstr "重试失败项"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.review"
 msgstr "查看"
 
@@ -8198,25 +8206,31 @@ msgid "library.updates.skipped"
 msgstr "已跳过"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.skippedCount"
 msgstr "{skipped, plural, one {#个已跳过} other {#个已跳过}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.starting"
 msgstr "正在开始"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "library.updates.title"
 msgstr "更新"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.updatedChapters"
 msgstr "{updatedChapters, plural, one {#个已更新章节} other {#个已更新章节}}"
+
+#. Toast after a library check that found no new chapters.
+#. js-lingui-explicit-id
+#: app/features/library/update-labels.ts
+msgid "library.updates.upToDate"
+msgstr "已是最新"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -10035,6 +10049,7 @@ msgstr "更新检查完成。"
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "palette.updatesRunning"
 msgstr "正在检查更新…"
 

@@ -391,8 +391,12 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   progress legible. Identify multi-source and content warnings without relying on colour or hover.
 - **Library opens on what to read, with one layout at every width.** The title's line ends in Search
   and Filters (`titleActions`, 44px, never wrapping); the filter sheet also holds order, layout, Save
-  view, Select titles, Updates and Activity. A quiet row under it says when titles were last checked
-  and checks again; Review joins it only while a check runs or when one had problems. Then, in order:
+  view, Select titles, Updates and Activity. Checking for updates takes no row of its own. A phone
+  pulls the page down (`createPullToRefresh`: touch only, transforms only), and the page rests below
+  the progress while the check runs. From the tablet class up it is an icon before Search, which turns
+  and opens the progress while a check runs, and carries a dot when the last one had problems. A toast
+  says how a check ended. The filter sheet says when titles were last checked, leads to any problems
+  and, on a phone, has a button for the check, so the gesture is never the only way. Then, in order:
   one card to continue, up to three New chapters rows, and All saved. An empty shelf does not render
   and the title in progress is never repeated in New chapters. With nothing in progress the card
   starts an unread title and has no heading. A library of one title is that card alone, with titles to

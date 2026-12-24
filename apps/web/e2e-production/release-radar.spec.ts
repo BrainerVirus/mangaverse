@@ -151,12 +151,10 @@ test('Given two titles and a failing provider, When updates are checked, Then ev
   await addTitleToLibrary(page, MANGA_PATH, TITLE);
 
   // The first check for each title seeds its release baseline and records no events.
-  const libraryUpdates = page.getByRole('region', { name: 'Library updates' });
-  await libraryUpdates.getByRole('button', { name: 'Check for updates' }).click();
-  await expect(libraryUpdates.getByRole('status')).toContainText('2 checked', {
+  await page.locator('main').getByRole('button', { name: 'Check for updates' }).click();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Up to date' })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(libraryUpdates.getByRole('status')).toContainText('0 new chapters');
 
   await mockNewChapters(page);
   secondFails = true;

@@ -35,7 +35,9 @@ async function measureTitleLine(page: Page, longTitle: string) {
     const original = heading.textContent;
     const height = line.getBoundingClientRect().height;
     heading.textContent = text;
-    const buttons = [...line.querySelectorAll('button')].map((b) => b.getBoundingClientRect());
+    const buttons = [...line.querySelectorAll('button')]
+      .filter((b) => b.offsetParent !== null)
+      .map((b) => b.getBoundingClientRect());
     const title = heading.getBoundingClientRect();
     const result = {
       grew: line.getBoundingClientRect().height - height,
@@ -54,7 +56,7 @@ async function measureTitleLine(page: Page, longTitle: string) {
   }, longTitle);
 }
 
-test('Given a title too long for any screen, When the width or direction changes, Then Search and Filters stay whole on its line', async ({
+test('Given a title too long for any screen, When the width or direction changes, Then its icons stay whole on its line', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -78,7 +80,8 @@ test('Given a title too long for any screen, When the width or direction changes
       expect(line, `${dir} at ${width}px`).toEqual({
         grew: 0,
         overflow: 0,
-        buttons: 2,
+        // A phone pulls to check for updates; wider screens have an icon for it.
+        buttons: width < 600 ? 2 : 3,
         small: 0,
         outside: 0,
         covered: 0,

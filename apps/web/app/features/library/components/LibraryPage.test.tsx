@@ -443,7 +443,7 @@ describe('LibraryPage', () => {
       />,
     );
 
-    await user.click(screen.getByRole('button', { name: '1 failed. Review' }));
+    await pressInFilters(user, '1 failed. Review');
     const sheet = await screen.findByRole('dialog', { name: 'Updates' });
     expect(sheet).toHaveTextContent('1 checked');
     expect(sheet).toHaveTextContent('1 failed');
@@ -759,7 +759,7 @@ describe('LibraryPage branch coverage', () => {
       />,
     );
     expect(screen.getByRole('heading', { name: /Library/ })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Library updates' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Check for updates/ })).toBeNull();
 
     rerender(
       <LibraryPage
@@ -786,7 +786,7 @@ describe('LibraryPage branch coverage', () => {
         }}
       />,
     );
-    expect(screen.getByRole('region', { name: 'Library updates' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Check for updates/ })).toBeInTheDocument();
   });
 
   it('migrates a valid selection and ignores prevented Escape events', async () => {

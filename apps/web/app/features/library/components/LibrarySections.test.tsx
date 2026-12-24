@@ -8,7 +8,6 @@ import type { LibraryEntry, MangaIdentity } from '@app/shared';
 import { toChapterId, toLibraryEntryId, toMangaId } from '@app/shared';
 import {
   UpdateDigest,
-  LibraryUpdateRow,
   NewChaptersShelf,
   ReadingShelf,
   SimilarShelf,
@@ -355,53 +354,6 @@ describe('UpdateDigest digest branches', () => {
     expect(plainFresh).toHaveTextContent('4 new chapters');
     expect(within(plainFresh).queryByRole('button', { name: /Read/ })).toBeNull();
     expect(within(plainFresh).queryByRole('button', { name: 'Title One' })).toBeNull();
-  });
-});
-
-describe('LibraryUpdateRow', () => {
-  it('offers the check until one has run, with nothing to review', () => {
-    const onCheck = vi.fn<() => void>();
-    render(<LibraryUpdateRow updates={updates({ onCheck })} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Check for updates' }));
-    expect(onCheck).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /Review/ })).toBeNull();
-  });
-
-  it('refreshes from the time of the last check, with nothing to review when all went well', () => {
-    const onCheck = vi.fn<() => void>();
-    render(<LibraryUpdateRow updates={updates({ report: report(), onCheck })} />);
-    // A stored report is old news: it is not announced on arrival.
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
-    fireEvent.click(screen.getByRole('button', { name: /^Checked .*Check for updates$/ }));
-    expect(onCheck).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /Review/ })).toBeNull();
-  });
-
-  it('counts failures on the review button', () => {
-    render(
-      <LibraryUpdateRow
-        updates={updates({ report: report({ items: [reportItem({ status: 'failed' })] }) })}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: '1 failed. Review' }));
-    expect(screen.getByRole('dialog', { name: 'Updates' })).toHaveTextContent('1 failed');
-  });
-
-  it('shows progress while a check runs, ignores a second press and announces the result', () => {
-    const onCheck = vi.fn<() => void>();
-    const items = [reportItem(), reportItem({ entryId: 'e2', status: 'queued' })];
-    const { rerender } = render(
-      <LibraryUpdateRow
-        updates={updates({ status: 'running', report: report({ items }), onCheck })}
-      />,
-    );
-    const button = screen.getByRole('button', { name: /^Checking 1 of 2/ });
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(button);
-    expect(onCheck).not.toHaveBeenCalled();
-
-    rerender(<LibraryUpdateRow updates={updates({ report: report(), onCheck })} />);
-    expect(screen.getByRole('status')).toHaveTextContent('1 checked');
   });
 });
 

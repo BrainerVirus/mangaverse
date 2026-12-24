@@ -53,7 +53,14 @@ import { LibraryLoadingRegion } from './LibraryLoadingRegion.js';
 import { LibraryPaginator } from './LibraryPaginator.js';
 import { LibraryToolbar, type LibraryChrome } from './LibraryToolbar.js';
 import {
-  LibraryUpdateRow,
+  PullIndicator,
+  SheetUpdateActions,
+  UpdateCheckButton,
+  UpdateReviewSheet,
+} from './LibraryUpdates.js';
+import { useMinWidth } from '../hooks/use-min-width.js';
+import { usePullToRefresh } from '../hooks/use-pull-to-refresh.js';
+import {
   NewChaptersShelf,
   ReadingShelf,
   SimilarShelf,
@@ -173,11 +180,13 @@ function isSolo(input: {
 
 /** Selecting titles, Library → Updates and Library → Activity, at the end of the filter sheet. */
 function SheetPageActions({
+  updateActions,
   showSelect,
   onOpenUpdates,
   onOpenActivity,
   onToggleSelection,
 }: {
+  readonly updateActions: ReactNode;
   readonly showSelect: boolean;
   readonly onOpenUpdates: (() => void) | undefined;
   readonly onOpenActivity: (() => void) | undefined;
@@ -185,25 +194,28 @@ function SheetPageActions({
 }) {
   const { t } = useLingui();
   return (
-    <div className="mt-auto flex flex-wrap gap-2 border-t border-border pt-4">
-      {showSelect ? (
-        <Button type="button" variant="ghost" size="sm" onClick={onToggleSelection}>
-          <CheckSquare aria-hidden />
-          {t({ id: 'library.selectTitles', message: 'Select titles' })}
-        </Button>
-      ) : null}
-      {onOpenUpdates === undefined ? null : (
-        <Button type="button" variant="ghost" size="sm" onClick={onOpenUpdates}>
-          <RefreshCw aria-hidden />
-          {t({ id: 'library.updates.title', message: 'Updates' })}
-        </Button>
-      )}
-      {onOpenActivity === undefined ? null : (
-        <Button type="button" variant="ghost" size="sm" onClick={onOpenActivity}>
-          <Activity aria-hidden />
-          {t({ id: 'library.activity', message: 'Activity' })}
-        </Button>
-      )}
+    <div className="mt-auto flex flex-col gap-2 border-t border-border pt-4">
+      {updateActions}
+      <div className="flex flex-wrap gap-2">
+        {showSelect ? (
+          <Button type="button" variant="ghost" size="sm" onClick={onToggleSelection}>
+            <CheckSquare aria-hidden />
+            {t({ id: 'library.selectTitles', message: 'Select titles' })}
+          </Button>
+        ) : null}
+        {onOpenUpdates === undefined ? null : (
+          <Button type="button" variant="ghost" size="sm" onClick={onOpenUpdates}>
+            <RefreshCw aria-hidden />
+            {t({ id: 'library.updates.title', message: 'Updates' })}
+          </Button>
+        )}
+        {onOpenActivity === undefined ? null : (
+          <Button type="button" variant="ghost" size="sm" onClick={onOpenActivity}>
+            <Activity aria-hidden />
+            {t({ id: 'library.activity', message: 'Activity' })}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -240,8 +252,8 @@ function EmptyLibraryMenu({
   ];
   if (items.length === 0) return null;
   return (
-    // As wide as Search and Filters, which hold this place while the library is still loading.
-    <div className="flex w-24 justify-end">
+    // As wide as the icons that hold this place while the library is still loading.
+    <div className="flex w-24 justify-end tablet:w-37">
       <ActionMenu
         items={items}
         label={label}
@@ -266,12 +278,14 @@ function EmptyLibraryMenu({
   );
 }
 
-/** Search and Filters as two icons on the title's line. */
+/** Search and Filters as icons on the title's line, after the check where there is room for it. */
 function TitleActions({
   chrome,
   activeFilterCount,
   onToggleSearch,
+  checkButton,
 }: {
+  readonly checkButton: ReactNode;
   readonly chrome: LibraryChrome;
   readonly activeFilterCount: number;
   readonly onToggleSearch: () => void;
@@ -279,6 +293,7 @@ function TitleActions({
   const { t } = useLingui();
   return (
     <>
+      {checkButton}
       <Button
         type="button"
         variant="ghost"
@@ -975,7 +990,9 @@ function LibraryPageHeading({
   onToggleSearch,
   onOpenUpdates,
   onOpenActivity,
+  checkButton,
 }: {
+  readonly checkButton: ReactNode;
   readonly chrome: LibraryChrome;
   readonly hasControls: boolean;
   readonly activeFilterCount: number;
@@ -993,6 +1010,7 @@ function LibraryPageHeading({
             chrome={chrome}
             activeFilterCount={activeFilterCount}
             onToggleSearch={onToggleSearch}
+            checkButton={checkButton}
           />
         ) : (
           <EmptyLibraryMenu onOpenUpdates={onOpenUpdates} onOpenActivity={onOpenActivity} />
@@ -1000,6 +1018,60 @@ function LibraryPageHeading({
       }
     />
   );
+}
+
+/** Checking for updates: a pull on a phone, an icon on wider screens, and the review of either. */
+function useLibraryRefresh({
+  digest,
+  chrome,
+  enabled,
+  selecting,
+  contentRef,
+}: {
+  readonly contentRef: RefObject<HTMLDivElement | null>;
+  readonly digest: UpdateDigestProps | undefined;
+  readonly chrome: LibraryChrome;
+  readonly enabled: boolean;
+  readonly selecting: boolean;
+}) {
+  const phone = useMinWidth('(width < 37.5rem)');
+  const [reviewOpen, setReviewOpen] = useStateReducer(
+    (_open: boolean, next: boolean) => next,
+    false,
+  );
+  const updates = digest?.updates;
+  const running = updates?.status === 'running';
+  const indicatorRef = useRef<HTMLDivElement | null>(null);
+  usePullToRefresh({
+    contentRef,
+    indicatorRef,
+    active: phone && digest !== undefined,
+    enabled: enabled && !running && !selecting,
+    refreshing: running && !selecting,
+    onRefresh: () => updates?.onCheck(),
+  });
+  if (digest === undefined || updates === undefined) {
+    return { checkButton: null, sheetActions: null, indicator: null, review: null };
+  }
+  const openReview = () => {
+    chrome.onFiltersOpenChange(false);
+    setReviewOpen(true);
+  };
+  const fromSheet: LibraryUpdatesControl = {
+    ...updates,
+    onCheck: () => {
+      chrome.onFiltersOpenChange(false);
+      updates.onCheck();
+    },
+  };
+  return {
+    checkButton: <UpdateCheckButton updates={updates} disabled={!enabled} onReview={openReview} />,
+    sheetActions: (
+      <SheetUpdateActions updates={fromSheet} disabled={!enabled} onReview={openReview} />
+    ),
+    indicator: phone ? <PullIndicator updates={updates} indicatorRef={indicatorRef} /> : null,
+    review: <UpdateReviewSheet digest={digest} open={reviewOpen} onOpenChange={setReviewOpen} />,
+  };
 }
 
 export function LibraryPage(props: LibraryPageProps) {
@@ -1107,6 +1179,15 @@ function LocalizedLibraryPage({
   });
   const hasControls = hasLibraryControls({ isLoading, itemCount, filtersActive });
 
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const refresh = useLibraryRefresh({
+    contentRef,
+    digest,
+    chrome,
+    enabled: hasControls && !isLoading,
+    selecting: selection.selectionMode,
+  });
+
   useEscapeExitSelectionMode(selection.selectionMode, () => {
     setMigrationError(null);
     selection.toggleSelectionMode();
@@ -1114,7 +1195,8 @@ function LocalizedLibraryPage({
 
   return (
     <PageContainer>
-      <div className="flex items-start gap-6">
+      <div ref={contentRef} className="relative flex items-start gap-6">
+        {refresh.indicator}
         <section
           aria-label={t({ id: 'library.title', message: 'Library' })}
           className="flex min-w-0 flex-1 flex-col gap-6"
@@ -1126,6 +1208,7 @@ function LocalizedLibraryPage({
             onToggleSearch={toggleSearch}
             onOpenUpdates={onOpenUpdates}
             onOpenActivity={onOpenActivity}
+            checkButton={refresh.checkButton}
           />
           <LibraryToolbarRegion
             isLoading={isLoading}
@@ -1148,6 +1231,7 @@ function LocalizedLibraryPage({
             chrome={chrome}
             pageActions={
               <SheetPageActions
+                updateActions={refresh.sheetActions}
                 showSelect={itemCount > 0 && !isLoading && !selection.selectionMode}
                 onOpenUpdates={onOpenUpdates}
                 onOpenActivity={onOpenActivity}
@@ -1158,10 +1242,6 @@ function LocalizedLibraryPage({
               />
             }
           />
-
-          {digest !== undefined && itemCount > 0 && !solo && chrome.rowsReady ? (
-            <LibraryUpdateRow {...digest} disabled={isLoading} />
-          ) : null}
 
           <LibraryStatus
             isLoading={regionLoading}
@@ -1207,6 +1287,7 @@ function LocalizedLibraryPage({
         </section>
         {quickLookHost}
       </div>
+      {refresh.review}
     </PageContainer>
   );
 }

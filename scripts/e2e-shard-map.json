@@ -62,6 +62,7 @@
         "e2e-production/design-audit.spec.ts",
         "e2e-production/design-foundation.spec.ts",
         "e2e-production/grid-skeleton-contract.spec.ts",
+        "e2e-production/library-pull-to-refresh.spec.ts",
         "e2e-production/manga-card-hold.spec.ts",
         "e2e-production/manga-card-touch.spec.ts",
         "e2e-production/manga-detail-controls.spec.ts",

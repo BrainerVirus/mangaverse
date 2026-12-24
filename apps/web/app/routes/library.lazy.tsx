@@ -6,6 +6,7 @@ import { useStateReducer } from '@app/design-system';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
+  announceUpdateResult,
   chooseAnotherSourceSearch,
   createSavedLibraryView,
   deleteSavedLibraryView,
@@ -260,7 +261,7 @@ function LibraryRouteContent({
   readonly initialViewState: LibraryViewState;
   readonly shelfId: LibraryViewId | undefined;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const navigate = useNavigate({ from: '/library' });
   const queryClient = useQueryClient();
   const db = useLocalDb();
@@ -424,7 +425,12 @@ function LibraryRouteContent({
         updates={{
           status: updateCheck.running ? 'running' : 'idle',
           report: updateCheck.report ?? savedReport.data ?? undefined,
-          onCheck: () => void updateCheck.check(),
+          onCheck: () =>
+            void updateCheck
+              .check()
+              .then((report) =>
+                announceUpdateResult(report, i18n, () => void navigate({ to: '/library/updates' })),
+              ),
           onCancel: updateCheck.cancel,
           onRetry: (entryIds) => void updateCheck.retry(entryIds),
           onClearReport: () => void updateCheck.clearReport(),

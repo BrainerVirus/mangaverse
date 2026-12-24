@@ -7341,6 +7341,16 @@ msgstr "{progressValue}% gelesen"
 msgid "library.provider"
 msgstr "Anbieter"
 
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.armed"
+msgstr "Loslassen zum Aktualisieren"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.idle"
+msgstr "Zum Aktualisieren ziehen"
+
 #. Accessible name of the reading progress bar on a continue card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
@@ -8041,29 +8051,30 @@ msgid "library.updates.cancel"
 msgstr "Aktualisierungen abbrechen"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.cancelledLabel"
 msgstr "Abgesagt"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/updates/describe-update.ts
 msgid "library.updates.check"
-msgstr "Suchen Sie nach Updates"
+msgstr "Nach Updates suchen"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checked"
 msgstr "{checked, plural, one {# überprüft} other {# überprüft}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checkedLabel"
 msgstr "Überprüft {formatted}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checking"
 msgstr "Suche nach Updates… {summary}."
 
@@ -8073,32 +8084,32 @@ msgid "library.updates.clearReport"
 msgstr "Klarer Bericht"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.cancelled"
 msgstr "{count, plural, one {# abgebrochen} other {# abgebrochen}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.done"
 msgstr "{count, plural, one {# erledigt} other {# erledigt}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.failed"
 msgstr "{count, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.queued"
 msgstr "{count} in der Warteschlange"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.running"
 msgstr "{count} läuft"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {# übersprungen} other {# übersprungen}}"
 
@@ -8110,7 +8121,7 @@ msgid "library.updates.failed"
 msgstr "Fehlgeschlagen"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.failedCount"
 msgstr "{failed, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
@@ -8120,7 +8131,8 @@ msgid "library.updates.failuresList"
 msgstr "Aktualisierungsfehler"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.hint"
 msgstr "Suchen Sie bei Ihren Anbietern nach neuen Kapiteln."
 
@@ -8132,7 +8144,7 @@ msgid "library.updates.newBadge"
 msgstr "{0} neu"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.newChapters"
 msgstr "{newChapters, plural, one {# neues Kapitel} other {# neue Kapitel}}"
 
@@ -8153,9 +8165,9 @@ msgstr "Neue Kapitel"
 msgid "library.updates.noProviderSource"
 msgstr "Keine Anbieterquelle"
 
-#. Update check progress on a narrow row; titles checked, then all titles.
+#. Update check progress; titles checked, then all titles.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.progress"
 msgstr "{done} von {total} geprüft"
 
@@ -8176,17 +8188,13 @@ msgstr "Lesen Sie {0} von {1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
-msgid "library.updates.region"
-msgstr "Bibliotheksaktualisierungen"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.retryFailed"
 msgstr "Wiederholungsversuch fehlgeschlagen"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.review"
 msgstr "Ansehen"
 
@@ -8198,25 +8206,31 @@ msgid "library.updates.skipped"
 msgstr "Übersprungen"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.skippedCount"
 msgstr "{skipped, plural, one {# übersprungen} other {# übersprungen}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.starting"
 msgstr "beginnend"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "library.updates.title"
 msgstr "Aktualisierungen"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.updatedChapters"
 msgstr "{updatedChapters, plural, one {# aktualisiertes Kapitel} other {# aktualisierte Kapitel}}"
+
+#. Toast after a library check that found no new chapters.
+#. js-lingui-explicit-id
+#: app/features/library/update-labels.ts
+msgid "library.updates.upToDate"
+msgstr "Aktuell"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -10035,6 +10049,7 @@ msgstr "Update-Überprüfung abgeschlossen."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "palette.updatesRunning"
 msgstr "Suche nach Updates…"
 

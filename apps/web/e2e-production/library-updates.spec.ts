@@ -5,6 +5,7 @@ import { expect, type Page } from '@playwright/test';
 import {
   fixturesDir,
   keepUnsignedProvider,
+  openLibraryFilters,
   reloadDurable,
   test,
   waitForPingQuiet,
@@ -125,11 +126,23 @@ async function readFirstChapter(page: Page, path: string): Promise<void> {
   await waitForPingQuiet(page);
 }
 
-/** One saved title is a card of its own with no check row; narrowing by name brings the row. */
-const ONE_SAVED = `/library?q=${encodeURIComponent(SECOND_TITLE)}`;
+/** The check beside Search and Filters; its name also says what the last check left. */
+function checkButton(page: Page) {
+  return page.locator('main').getByRole('button', { name: /^Check for updates/ });
+}
 
-function updatesRegion(page: Page) {
-  return page.getByRole('region', { name: 'Library updates' });
+/** How a check ended, in a toast. */
+function resultToast(page: Page, text: string) {
+  return page.locator('[data-sonner-toast]').filter({ hasText: text });
+}
+
+/** The last report over the page, from the Filters sheet. */
+async function openReport(page: Page) {
+  await openLibraryFilters(page);
+  await page
+    .getByRole('dialog', { name: 'Filters' })
+    .getByRole('button', { name: '1 failed. Review' })
+    .click();
 }
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -210,11 +223,8 @@ test('Given two titles and one failing provider, When updates are checked, Then 
   await addTitleToLibrary(page, MANGA_PATH, TITLE);
 
   // The first check for each title seeds its release baseline and records no events.
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('2 checked', {
-    timeout: 30_000,
-  });
-  await expect(updatesRegion(page).getByRole('status')).toContainText('0 new chapters');
+  await checkButton(page).click();
+  await expect(resultToast(page, 'Up to date')).toBeVisible({ timeout: 30_000 });
 
   await mockNewChapter(page);
 
@@ -225,12 +235,13 @@ test('Given two titles and one failing provider, When updates are checked, Then 
   await page.goto('/library');
   await expect(page.getByRole('region', { name: 'Continue reading' })).toContainText(TITLE);
 
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
+  await checkButton(page).click();
 
   // The provider failure is reported per title; the other title still finishes.
-  const review = updatesRegion(page).getByRole('button', { name: '1 failed. Review' });
-  await expect(review).toBeVisible({ timeout: 30_000 });
-  await review.click();
+  await expect(resultToast(page, '1 failed')).toBeVisible({ timeout: 30_000 });
+  const failed = page.getByRole('button', { name: 'Check for updates. 1 failed' });
+  await expect(failed).toBeVisible();
+  await openReport(page);
   const report = page.getByRole('dialog', { name: 'Updates' });
   await expect(report).toContainText('1 new chapter');
   await expect(report).toContainText('1 failed');
@@ -240,8 +251,8 @@ test('Given two titles and one failing provider, When updates are checked, Then 
 
   // The last report survives a reload.
   await reloadDurable(page);
-  await expect(review).toBeVisible({ timeout: 20_000 });
-  await review.click();
+  await expect(failed).toBeVisible({ timeout: 20_000 });
+  await openReport(page);
   await expect(failures).toContainText(SECOND_TITLE);
 
   // Retry only the failed title; the merged report has no failures left.
@@ -258,11 +269,12 @@ test('Given two titles and one failing provider, When updates are checked, Then 
   // Clearing the report is persisted: a reload offers the first check again.
   await report.getByRole('button', { name: 'Clear report' }).click();
   await page.keyboard.press('Escape');
-  await expect(updatesRegion(page).getByText('Checked now')).toHaveCount(0);
   await reloadDurable(page);
-  await expect(
-    updatesRegion(page).getByRole('button', { name: 'Check for updates', exact: true }),
-  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'Check for updates', exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await openLibraryFilters(page);
+  await expect(page.getByRole('dialog', { name: 'Filters' }).getByText(/^Checked/)).toHaveCount(0);
 });
 
 test('Given a failing provider and an alternate source, When the failure is viewed in Extensions and Updates, Then Choose another source opens migration preselected', async ({
@@ -276,11 +288,9 @@ test('Given a failing provider and an alternate source, When the failure is view
   await addTitleToLibrary(page, SECOND_PATH, SECOND_TITLE);
 
   // Seed the baseline: the clean report keeps a healthy provider detail calm.
-  await page.goto(ONE_SAVED);
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('1 checked', {
-    timeout: 30_000,
-  });
+  await page.goto('/library');
+  await checkButton(page).click();
+  await expect(resultToast(page, 'Up to date')).toBeVisible({ timeout: 30_000 });
   await page.goto('/extensions/mangadex');
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
@@ -289,11 +299,9 @@ test('Given a failing provider and an alternate source, When the failure is view
 
   // Make the provider fail and persist the report.
   secondFails = true;
-  await page.goto(ONE_SAVED);
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('1 failed', {
-    timeout: 30_000,
-  });
+  await page.goto('/library');
+  await checkButton(page).click();
+  await expect(resultToast(page, '1 failed')).toBeVisible({ timeout: 30_000 });
   // The count shows while the run is still finishing; leave only once the report is durable.
   await waitForPingQuiet(page);
 

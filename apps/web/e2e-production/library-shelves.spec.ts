@@ -108,12 +108,13 @@ test('Given an empty library, When it opens, Then no shelf, search or filter sho
     await openLibrary(page, 0);
     await expect(page.getByRole('button', { name: 'Go to Discover' })).toBeInViewport();
     await shot(page, `0-${size.width}`);
-    for (const name of ['Continue reading', 'Start reading', 'New chapters', 'Library updates']) {
+    for (const name of ['Continue reading', 'Start reading', 'New chapters']) {
       await expect(page.getByRole('region', { name, exact: true })).toHaveCount(0);
     }
     await expect(page.getByRole('heading', { name: 'All saved', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Search library' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Filters/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Check for updates/ })).toHaveCount(0);
     await expectFits(page);
     const shifts = await readShifts(page);
     expect(sumShifts(shifts), JSON.stringify(shifts)).toBe(0);
@@ -201,29 +202,39 @@ test.describe('on a small touch phone', () => {
       await expect(page.locator('html')).toHaveAttribute('lang', look.locale, { timeout: 30_000 });
       await expect(page.locator('main h2:visible')).toHaveCount(3, { timeout: 30_000 });
 
-      const check = page.locator('main button:has(svg.lucide-rotate-cw)');
-      await check.tap();
-      await expect(check).not.toHaveAttribute('aria-disabled', 'true', { timeout: 60_000 });
+      // The phone's check, without a pull, is at the end of the filter sheet.
+      const sheet = page.getByRole('dialog');
+      const openSheet = () => page.locator('main button:has(svg.lucide-funnel)').tap();
+      await openSheet();
+      await sheet.locator('button:has(svg.lucide-rotate-cw)').tap();
+      await expect(sheet).toHaveCount(0);
+      await expect(page.locator('[data-sonner-toast]')).toBeVisible({ timeout: 60_000 });
       await waitForPingQuiet(page);
       await page.clock.setFixedTime(Date.now() + 23 * 3_600_000);
       await page.reload();
-      await expect(check).toContainText('23', { timeout: 30_000 });
+      await expect(page.locator('main h2:visible')).toHaveCount(3, { timeout: 30_000 });
       await shot(page, `look-${look.locale}-${look.themeId}`);
 
-      const clipped = await page.evaluate(() => {
-        const labels = document.querySelectorAll<HTMLElement>(
-          'main h1, main h2, main button, main button .truncate:not(li *)',
-        );
-        return [...labels]
-          .filter(
-            (label) =>
-              label.offsetParent !== null && label.closest('ul, [data-library-card]') === null,
-          )
-          .filter((label) => label.scrollWidth > label.clientWidth + 1)
-          .map((label) => label.textContent);
-      });
-      expect(clipped).toEqual([]);
+      const clipped = () =>
+        page.evaluate(() => {
+          const labels = document.querySelectorAll<HTMLElement>(
+            'main h1, main h2, main button, main button .truncate:not(li *), [role="dialog"] button',
+          );
+          return [...labels]
+            .filter(
+              (label) =>
+                label.offsetParent !== null && label.closest('ul, [data-library-card]') === null,
+            )
+            .filter((label) => label.scrollWidth > label.clientWidth + 1)
+            .map((label) => label.textContent);
+        });
+      expect(await clipped()).toEqual([]);
       await expectFits(page);
+      await openSheet();
+      await expect(sheet.getByText(/23/)).toBeVisible();
+      await sheet.getByText(/23/).scrollIntoViewIfNeeded();
+      await shot(page, `look-sheet-${look.locale}-${look.themeId}`);
+      expect(await clipped()).toEqual([]);
     });
   }
 });

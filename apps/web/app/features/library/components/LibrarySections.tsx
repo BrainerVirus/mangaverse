@@ -2,7 +2,6 @@ import type { I18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { useId } from 'react';
-import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Badge,
@@ -12,20 +11,15 @@ import {
   Rail,
   RailItem,
   SectionHeader,
-  Sheet,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  useStateReducer,
 } from '@app/design-system';
-import { SheetContent } from '@/components/LocalizedChrome';
 import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
 import { ResultCard } from '@/features/search/components/ResultCard.js';
 import type { ChapterId, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';
-import { ChevronRight, RefreshCw, RotateCw, TriangleAlert } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import type { LibraryOverviewData, LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
+import { checkedLabel, isProblem, summarize } from '../update-labels.js';
 import { ContinueCard } from './ContinueCard.js';
 import { TitlePress, type TitleAction } from './TitlePress.js';
 import { ChooseAnotherSourceButton, NoAlternateSourceHint } from './SourceSwitchControls.js';
@@ -259,160 +253,6 @@ function failureSource(
   return providerDisplayName(providerId, providerLabels) ?? humanizeProviderId(providerId);
 }
 
-function updateStatusCount(
-  i18n: I18n,
-  status: 'queued' | 'running' | 'done' | 'failed' | 'skipped' | 'cancelled',
-  count: number,
-): string {
-  switch (status) {
-    case 'queued':
-      return i18n._(msg({ id: 'library.updates.count.queued', message: `${count} queued` }));
-    case 'running':
-      return i18n._(msg({ id: 'library.updates.count.running', message: `${count} running` }));
-    case 'done':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.done',
-          message: plural(count, { one: '# done', other: '# done' }),
-        }),
-      );
-    case 'failed':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.failed',
-          message: plural(count, { one: '# failed', other: '# failed' }),
-        }),
-      );
-    case 'skipped':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.skipped',
-          message: plural(count, { one: '# skipped', other: '# skipped' }),
-        }),
-      );
-    case 'cancelled':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.cancelled',
-          message: plural(count, { one: '# cancelled', other: '# cancelled' }),
-        }),
-      );
-  }
-}
-
-function isProblem(item: LibraryUpdateItem): boolean {
-  return item.status === 'failed' || item.status === 'skipped';
-}
-
-function summarize(report: LibraryUpdateReport | undefined, running: boolean, i18n: I18n): string {
-  if (running) {
-    const items = report?.items ?? [];
-    const counts = ['queued', 'running', 'done', 'failed', 'skipped', 'cancelled'] as const;
-    const parts = counts
-      .map((status) => ({
-        status,
-        count: items.filter((item) => item.status === status).length,
-      }))
-      .filter((entry) => entry.count > 0)
-      .map((entry) => updateStatusCount(i18n, entry.status, entry.count));
-    const summary =
-      parts.length === 0
-        ? i18n._(msg({ id: 'library.updates.starting', message: 'starting' }))
-        : parts.join(' · ');
-    return i18n._(
-      msg({ id: 'library.updates.checking', message: `Checking for updates… ${summary}.` }),
-    );
-  }
-  if (report === undefined) {
-    return i18n._(
-      msg({
-        id: 'library.updates.hint',
-        message: 'Check your providers for new chapters.',
-      }),
-    );
-  }
-
-  const checked = report.items.filter((item) => item.status === 'done').length;
-  const newChapters = report.items.reduce((sum, item) => sum + item.newChapterCount, 0);
-  const updatedChapters = report.items.reduce((sum, item) => sum + item.updatedChapterCount, 0);
-  const failed = report.items.filter((item) => item.status === 'failed').length;
-  const skipped = report.items.filter((item) => item.status === 'skipped').length;
-  const parts = [
-    i18n._(
-      msg({
-        id: 'library.updates.checked',
-        message: plural(checked, { one: '# checked', other: '# checked' }),
-      }),
-    ),
-    i18n._(
-      msg({
-        id: 'library.updates.newChapters',
-        message: plural(newChapters, { one: '# new chapter', other: '# new chapters' }),
-      }),
-    ),
-  ];
-  if (updatedChapters > 0) {
-    parts.push(
-      i18n._(
-        msg({
-          id: 'library.updates.updatedChapters',
-          message: plural(updatedChapters, {
-            one: '# updated chapter',
-            other: '# updated chapters',
-          }),
-        }),
-      ),
-    );
-  }
-  if (failed > 0) {
-    parts.push(
-      i18n._(
-        msg({
-          id: 'library.updates.failedCount',
-          message: plural(failed, { one: '# failed', other: '# failed' }),
-        }),
-      ),
-    );
-  }
-  if (skipped > 0) {
-    parts.push(
-      i18n._(
-        msg({
-          id: 'library.updates.skippedCount',
-          message: plural(skipped, { one: '# skipped', other: '# skipped' }),
-        }),
-      ),
-    );
-  }
-  const summary = parts.join(' · ');
-  return report.status === 'cancelled'
-    ? `${i18n._(msg({ id: 'library.updates.cancelledLabel', message: 'Cancelled' }))} · ${summary}`
-    : summary;
-}
-
-/** "checked 2 hours ago" from the report's finish time; absent on a running or dateless report. */
-function checkedLabel(
-  report: LibraryUpdateReport | undefined,
-  running: boolean,
-  i18n: I18n,
-  short = false,
-): string | undefined {
-  if (running || report?.finishedAt === undefined) return undefined;
-  const finished = new Date(report.finishedAt);
-  if (Number.isNaN(finished.getTime())) return undefined;
-  const diffMinutes = Math.round((finished.getTime() - Date.now()) / 60_000);
-  const relative = short ? formatters().relativeShort : formatters().relative;
-  const formatted =
-    diffMinutes <= -1440
-      ? relative.format(Math.round(diffMinutes / 1440), 'day')
-      : diffMinutes <= -60
-        ? relative.format(Math.round(diffMinutes / 60), 'hour')
-        : short && diffMinutes > -1
-          ? relative.format(0, 'second')
-          : relative.format(diffMinutes, 'minute');
-  return i18n._(msg({ id: 'library.updates.checkedLabel', message: `Checked ${formatted}` }));
-}
-
 function DigestFailuresList({
   problems,
   running,
@@ -498,7 +338,7 @@ function DigestFailuresList({
 }
 
 /** The digest itself: status line, new-chapter titles, failures and the check actions. */
-function DigestBody({
+export function DigestBody({
   updates,
   disabled = false,
   providerLabels,
@@ -643,141 +483,5 @@ export function UpdateDigest(props: UpdateDigestProps) {
     <LocaleScope>
       <DigestBody {...props} />
     </LocaleScope>
-  );
-}
-
-/** What the refresh button says: progress while it runs, else when it last ran, else its action. */
-function refreshLabel(updates: LibraryUpdatesControl, i18n: I18n): string {
-  const { report, status } = updates;
-  const items = report?.items ?? [];
-  if (status === 'running') {
-    const total = items.length;
-    const done = items.filter(
-      (item) => item.status !== 'queued' && item.status !== 'running',
-    ).length;
-    return i18n._(
-      msg({
-        id: 'library.updates.progress',
-        comment: 'Update check progress on a narrow row; titles checked, then all titles.',
-        message: `Checking ${done} of ${total}`,
-      }),
-    );
-  }
-  return (
-    checkedLabel(report, false, i18n, true) ??
-    i18n._(msg({ id: 'library.updates.check', message: 'Check for updates' }))
-  );
-}
-
-/** True from the first run this row sees, so a stored report is not announced on every visit. */
-function useSawRun(running: boolean): boolean {
-  const [saw, see] = useStateReducer((_saw: boolean, next: true) => next, false);
-  if (running && !saw) see(true);
-  return saw || running;
-}
-
-/**
- * One quiet row of fixed height, whatever the report says and whenever it arrives. "Checked 2 h ago"
- * is also the refresh button. A second button opens the digest, and is there only while a check runs
- * or when the last one left something to fix.
- */
-export function LibraryUpdateRow(props: UpdateDigestProps) {
-  return (
-    <LocaleScope>
-      <LocalizedLibraryUpdateRow {...props} />
-    </LocaleScope>
-  );
-}
-
-function LocalizedLibraryUpdateRow(props: UpdateDigestProps) {
-  const { t, i18n: active } = useLingui();
-  const [reviewOpen, setReviewOpen] = useStateReducer(
-    (_open: boolean, next: boolean) => next,
-    false,
-  );
-  const { updates, disabled = false } = props;
-  const { report, status, onCheck } = updates;
-  const running = status === 'running';
-  const announce = useSawRun(running);
-  const label = refreshLabel(updates, active);
-  const action = t({ id: 'library.updates.check', message: 'Check for updates' });
-  const review = t({ id: 'library.updates.review', message: 'Review' });
-  const problems = (report?.items ?? []).filter(isProblem);
-  const failed = problems.filter((item) => item.status === 'failed').length;
-  const busy = running || disabled;
-
-  return (
-    <section
-      aria-label={t({ id: 'library.updates.region', message: 'Library updates' })}
-      className="flex h-11 min-w-0 items-center justify-between"
-    >
-      {/* Focus stays on the button while a check runs, so it is aria-disabled, not disabled. */}
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="-ms-2 min-w-0"
-        aria-disabled={busy || undefined}
-        onClick={() => {
-          if (!busy) onCheck();
-        }}
-      >
-        <RotateCw
-          aria-hidden
-          className={
-            running ? 'text-muted-foreground motion-safe:animate-spin' : 'text-muted-foreground'
-          }
-        />
-        <span className="truncate type-meta text-muted-foreground">{label}</span>
-        {label === action ? null : <span className="sr-only">. {action}</span>}
-      </Button>
-      {problems.length === 0 && !running ? null : (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="shrink-0"
-          onClick={() => setReviewOpen(true)}
-        >
-          {failed > 0 && !running ? (
-            <>
-              <TriangleAlert aria-hidden className="text-destructive" />
-              <span aria-hidden className="type-meta tabular-nums">
-                {failed}
-              </span>
-              <span className="sr-only">
-                {t({
-                  id: 'library.updates.failedCount',
-                  message: plural(failed, { one: '# failed', other: '# failed' }),
-                })}
-                . {review}
-              </span>
-            </>
-          ) : (
-            <span className="type-meta">{review}</span>
-          )}
-          <ChevronRight aria-hidden className="rtl:-scale-x-100" />
-        </Button>
-      )}
-      <output aria-live="polite" className="sr-only">
-        {announce && !reviewOpen ? summarize(report, running, active) : null}
-      </output>
-      <Sheet open={reviewOpen} onOpenChange={setReviewOpen}>
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle>{t({ id: 'library.updates.title', message: 'Updates' })}</SheetTitle>
-            <SheetDescription>
-              {t({
-                id: 'library.updates.hint',
-                message: 'Check your providers for new chapters.',
-              })}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
-            <DigestBody {...props} />
-          </div>
-        </SheetContent>
-      </Sheet>
-    </section>
   );
 }
