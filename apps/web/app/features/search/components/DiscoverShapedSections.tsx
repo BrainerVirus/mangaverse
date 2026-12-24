@@ -13,10 +13,10 @@ const WALL_COUNT = 8;
 const GENRE_COUNT = 6;
 
 const NEWS_LIST = 'flex flex-col divide-y divide-border desktop:max-w-225';
-/** Edge to edge: both take back the page's gutter, and the chart gives one to its content. */
+/** The chart scrolls edge to edge: it takes back the page's gutter and gives one to its content. */
 const CHART_ROW =
   '-mx-4 -my-0.5 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-6 desktop:-mx-12 desktop:scroll-px-12 desktop:px-12';
-const WALL_GRID = '-mx-4 grid grid-cols-4 gap-1 tablet:-mx-6 tablet:grid-cols-8 desktop:-mx-12';
+const WALL_GRID = 'grid grid-cols-4 gap-1 tablet:grid-cols-8';
 const GENRE_GRID = 'grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-6';
 
 /** What the page calls its shaped sections: by what they are for, not by how a source sorts. */

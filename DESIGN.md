@@ -698,7 +698,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   | New chapters | news: three rows, 44px cover, title, chapter, +n badge   | page        | hairline      | 36px        |
   | Most read    | chart: `chart-rank` numbers 1 to 5 beside 112px covers   | page        | 6px           | 40px        |
   | Genres       | six flat `genre-tile` plates, two columns, one tone each | page        | 8px           | 44px        |
-  | Finished     | wall: four columns, two rows of bare covers              | 0           | 4px           | 28px        |
+  | Finished     | wall: four columns, two rows of bare covers              | page        | 4px           | 28px        |
   | Any other    | the usual rail of covers, after the shaped ones          | page        | 12px          | 32px        |
   - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news,
     and the heading itself (`type-shelf`, 44px target) on the chart and the wall. The rail alone loads

@@ -202,10 +202,11 @@ for (const [width, genreColumns, wallColumns] of [
       await settledBox(tiles.nth(1)),
       await settledBox(tiles.nth(wallColumns - 1)),
     ];
-    expect(first.x).toBeCloseTo(main.left, 0);
+    // In the same gutter as every other section.
+    expect(first.x).toBeCloseTo(main.left + gutter, 0);
     expect(last.y).toBe(first.y);
     expect(second.x - first.x - first.width).toBeCloseTo(4, 0);
-    expect(last.x + last.width).toBeCloseTo(main.right, 0);
+    expect(last.x + last.width).toBeCloseTo(main.right - gutter, 0);
 
     // The room after each shape, measured to the next heading's row.
     const gapAfter = (id: string) =>
