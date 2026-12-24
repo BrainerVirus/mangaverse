@@ -614,13 +614,13 @@ for (const [name, open, arrived] of [
       refused += 1;
       await route.fulfill({
         status: 429,
-        headers: { 'content-type': 'application/json', 'retry-after': '1' },
+        headers: { 'content-type': 'application/json', 'retry-after': '5' },
         body: JSON.stringify({
           error: 'rate_limited',
           source: 'gateway_quota',
           scope: 'host_rate',
-          retryAfterMs: 1_000,
-          retryAfterSeconds: 1,
+          retryAfterMs: 5_000,
+          retryAfterSeconds: 5,
         }),
       });
     });
@@ -635,10 +635,9 @@ for (const [name, open, arrived] of [
     ).click();
     await expect(page).toHaveURL(arrived, { timeout: 40_000 });
     if (open === TITLE_BUTTON) {
-      // Only a title with chapters has it.
-      await expect(page.getByRole('button', { name: /^Start reading · Ch\./ }).first()).toBeVisible(
-        { timeout: 40_000 },
-      );
+      await expect(page.getByRole('button', { name: /^Open Ch\. 1/ })).toBeVisible({
+        timeout: 40_000,
+      });
     }
     await expect(page.getByText(/didn.t respond/)).toHaveCount(0);
   });
