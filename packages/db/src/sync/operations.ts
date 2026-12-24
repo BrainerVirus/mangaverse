@@ -9,6 +9,7 @@ import {
   clearAccountSyncData,
   forgetSession,
   countPendingOutbox,
+  newestPendingEdit,
   getOrCreateDeviceId,
   readAuthSession,
   readKnownAccount,
@@ -68,6 +69,8 @@ export interface SyncOverview {
   readonly email: string | null;
   readonly lastSyncedAt: string | null;
   readonly pending: number;
+  /** The clock of the newest change still to be sent; it moves with every edit. */
+  readonly newestUnsentEdit: string | null;
   /** True when another device deleted the account's sync data (spec lifecycle). */
   readonly generationStopped: boolean;
   readonly uploadLocalData: boolean;
@@ -82,6 +85,7 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   email: null,
   lastSyncedAt: null,
   pending: 0,
+  newestUnsentEdit: null,
   generationStopped: false,
   uploadLocalData: true,
 };
@@ -327,6 +331,7 @@ export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOve
     email: auth.email,
     lastSyncedAt: state.lastSyncedAt,
     pending: countPendingOutbox(db, session.accountId),
+    newestUnsentEdit: newestPendingEdit(db, session.accountId),
     generationStopped: state.generation > session.expectedGeneration,
     uploadLocalData: auth.uploadLocalData,
   };

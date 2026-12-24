@@ -14,6 +14,9 @@ const mocks = vi.hoisted(() => ({
   readSyncConfig: vi.fn<() => unknown>(),
   readGatewayAccess: vi.fn<(...args: never[]) => unknown>(),
   runSyncNow: vi.fn<(...args: never[]) => Promise<{ kind: string }>>(),
+  loadSyncOverview: vi.fn<(...args: never[]) => Promise<unknown>>(),
+  changeListener: undefined as ((event: unknown) => void) | undefined,
+  unsubscribeChanges: vi.fn<() => void>(),
   hasDesktopBridge: vi.fn<() => boolean>(),
   readGatewayConfig: vi.fn<() => unknown>(),
   connectGatewayAccess: vi.fn<(access: (() => unknown) | undefined) => void>(),
@@ -27,6 +30,7 @@ vi.mock('@/features/sync', () => ({
   readSyncConfig: mocks.readSyncConfig,
   readGatewayAccess: mocks.readGatewayAccess,
   runSyncNow: mocks.runSyncNow,
+  loadSyncOverview: mocks.loadSyncOverview,
   syncQueryKeys: { all: ['sync'] },
 }));
 
@@ -37,6 +41,13 @@ vi.mock('@/features/diagnostics/create-app-platform-adapter', () => ({
 vi.mock('../gateway-routing.js', () => ({
   connectGatewayAccess: mocks.connectGatewayAccess,
   readGatewayConfig: mocks.readGatewayConfig,
+}));
+
+vi.mock('../local-db.js', () => ({
+  subscribeToLocalChanges: (listener: (event: unknown) => void) => {
+    mocks.changeListener = listener;
+    return mocks.unsubscribeChanges;
+  },
 }));
 
 vi.mock('../sync-session-signal.js', () => ({
@@ -51,6 +62,10 @@ import { readGatewayAccessFor, startSyncScheduler } from '../sync-scheduler.js';
 import { SYNC_INTERVAL_MS } from '../sync-scheduler-core.js';
 
 const db = { handle: 'fake-db' } as never;
+
+function overview(newestUnsentEdit: string | null, generationStopped = false) {
+  return { signedIn: true, generationStopped, newestUnsentEdit };
+}
 
 function stubVisibility(state: string) {
   Object.defineProperty(document, 'visibilityState', {
@@ -69,6 +84,9 @@ beforeEach(() => {
   mocks.readGatewayConfig.mockReset().mockReturnValue(null);
   mocks.connectGatewayAccess.mockReset();
   mocks.unsubscribeSession.mockReset();
+  mocks.unsubscribeChanges.mockReset();
+  mocks.changeListener = undefined;
+  mocks.loadSyncOverview.mockReset().mockResolvedValue(overview(null));
   mocks.sessionListener = undefined;
   mocks.subscribe.mockReset().mockImplementation((listener: SessionListener) => {
     mocks.sessionListener = listener;
@@ -221,6 +239,94 @@ describe('startSyncScheduler', () => {
 
     await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS * 3);
     expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+});
+
+describe('edits', () => {
+  const WRITE = { kind: 'resync' };
+
+  async function started() {
+    const dispose = startSyncScheduler(db, new QueryClient());
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    return dispose;
+  }
+
+  it('Given an edit waiting to be sent, Then a pass runs about two seconds later', async () => {
+    const dispose = await started();
+    mocks.loadSyncOverview.mockResolvedValue(overview('0000000000000001-000000'));
+    mocks.changeListener?.(WRITE);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+    dispose();
+    expect(mocks.unsubscribeChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it('Given an edit the server refuses, Then it is not sent over and over', async () => {
+    const dispose = await started();
+    mocks.loadSyncOverview.mockResolvedValue(overview('0000000000000001-000000'));
+    // The pass writes its own bookkeeping, which is heard as one more change.
+    mocks.runSyncNow.mockImplementation(async () => {
+      mocks.changeListener?.(WRITE);
+      return { kind: 'synced' };
+    });
+    mocks.changeListener?.(WRITE);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
+
+    mocks.loadSyncOverview.mockResolvedValue(overview('0000000000000002-000000'));
+    mocks.changeListener?.(WRITE);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(3);
+    dispose();
+  });
+
+  it.each([
+    ['nothing is waiting', overview(null)],
+    ['sync waits for the person to choose', overview('0000000000000001-000000', true)],
+    ['nobody is signed in', { ...overview('0000000000000001-000000'), signedIn: false }],
+  ])('Given %s, Then a local write runs no pass', async (_case, answer) => {
+    const dispose = await started();
+    mocks.loadSyncOverview.mockResolvedValue(answer);
+    mocks.changeListener?.(WRITE);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+
+  it('Given the overview cannot be read, Then the write is left to the next pass', async () => {
+    const dispose = await started();
+    mocks.loadSyncOverview.mockRejectedValue(new Error('closed'));
+    mocks.changeListener?.(WRITE);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+
+  it('Given the desktop names the changed tables, Then only a queued change is looked at', async () => {
+    const dispose = await started();
+    const change = (table: string, op: string) => ({
+      kind: 'changes',
+      changes: [{ table, key: 'k', op }],
+    });
+    mocks.changeListener?.(change('chapters', 'insert'));
+    mocks.changeListener?.(change('sync_outbox', 'delete'));
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mocks.loadSyncOverview).not.toHaveBeenCalled();
+
+    mocks.changeListener?.(change('sync_outbox', 'update'));
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(mocks.loadSyncOverview).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+
+  it('Given the window gets the focus back, Then a pass pulls what changed elsewhere', async () => {
+    const dispose = await started();
+    await vi.advanceTimersByTimeAsync(16_000);
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
     dispose();
   });
 });

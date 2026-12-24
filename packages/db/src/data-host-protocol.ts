@@ -39,6 +39,8 @@ export const SYNCED_TABLES = {
   manga_provider_mappings: 'id',
   chapters: 'id',
   chapter_read_state: 'chapter_id',
+  // Written with every change that syncs, so a window knows there is something to send.
+  sync_outbox: 'id',
 } as const;
 
 export type SyncedTable = keyof typeof SYNCED_TABLES;

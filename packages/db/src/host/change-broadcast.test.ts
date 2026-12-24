@@ -27,6 +27,7 @@ import {
 import { installChangeCapture } from './change-capture.js';
 import { openNativeDatabase } from './open-native.js';
 import { createDataHost, type DataHost } from './serve.js';
+import { enqueueRecordUpsert, setSyncSession } from '../sync/local-state.js';
 
 const cleanups: (() => void)[] = [];
 
@@ -322,6 +323,19 @@ describe('change broadcast', () => {
         ['library_entries', b.entryId, 'update'],
       ],
     );
+  });
+});
+
+describe('changes waiting to sync', () => {
+  it('names a queued change, so a window can send a setting that no list shows', () => {
+    const native = openNativeDatabase(join(scratch(), 'outbox.sqlite'));
+    cleanups.push(() => native.close());
+    const capture = installChangeCapture(native.client);
+    setSyncSession(native.db, { accountId: 'a', deviceId: 'd', expectedGeneration: 0 });
+    enqueueRecordUpsert(native.db, 'reader_preferences', 'global', { id: 'global' });
+    expect(capture.drain()).toEqual([
+      { table: 'sync_outbox', key: expect.any(String), op: 'insert' },
+    ]);
   });
 });
 

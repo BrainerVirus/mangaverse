@@ -518,3 +518,193 @@ describe('sync scheduler core', () => {
     scheduler.dispose();
   });
 });
+
+describe('a push soon after an edit', () => {
+  /** A scheduler past its first pass, with the edits the device still has to send. */
+  async function started(options: {
+    run?: ReturnType<typeof scriptedRun>;
+    locks?: SyncLockManager;
+  }) {
+    const run = options.run ?? scriptedRun('synced');
+    const unsent = vi.fn<() => Promise<boolean>>(async () => true);
+    const scheduler = createSyncScheduler({
+      run,
+      hasUnsentEdits: unsent,
+      ...(options.locks === undefined ? {} : { locks: options.locks }),
+      ...DEFAULTS,
+    });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run).toHaveBeenCalledTimes(1);
+    return { run, unsent, scheduler };
+  }
+
+  it('pushes two seconds after an edit, however recent the last pass', async () => {
+    const { run, scheduler } = await started({});
+    await vi.advanceTimersByTimeAsync(6_000);
+    scheduler.notifyEdit();
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('sends a burst of edits in one pass, without waiting for the burst to end', async () => {
+    const { run, scheduler } = await started({});
+    await vi.advanceTimersByTimeAsync(6_000);
+    for (let edit = 0; edit < 4; edit += 1) {
+      scheduler.notifyEdit();
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('keeps the minimum gap between passes while edits keep coming', async () => {
+    const { run, scheduler } = await started({});
+    for (let second = 0; second < 20; second += 1) {
+      scheduler.notifyEdit();
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+    // One at start, then at most one every five seconds.
+    expect(run.mock.calls.length).toBeGreaterThan(2);
+    expect(run.mock.calls.length).toBeLessThanOrEqual(5);
+    scheduler.dispose();
+  });
+
+  it('runs no pass when nothing is waiting, and leaves the next pull where it was', async () => {
+    const { run, unsent, scheduler } = await started({});
+    unsent.mockResolvedValue(false);
+    // Local writes that sync nothing (covers, logs) happen all the time.
+    for (let elapsed = 0; elapsed < SYNC_INTERVAL_MS - 10_000; elapsed += 10_000) {
+      scheduler.notifyEdit();
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    expect(unsent).toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('still pulls on focus right after a check that found nothing to send', async () => {
+    const { run, unsent, scheduler } = await started({});
+    unsent.mockResolvedValue(false);
+    await vi.advanceTimersByTimeAsync(16_000);
+    scheduler.notifyEdit();
+    await vi.advanceTimersByTimeAsync(2_000);
+    scheduler.notifyVisible();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('honours a focus that arrives during the check', async () => {
+    const { run, unsent, scheduler } = await started({});
+    let answer!: (waiting: boolean) => void;
+    unsent.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(16_000);
+    scheduler.notifyEdit();
+    await vi.advanceTimersByTimeAsync(2_000);
+    scheduler.notifyVisible();
+    answer(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('sends an edit made during a pass in a pass of its own', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const run = vi.fn<() => Promise<SyncPassResult>>(async () => {
+      if (run.mock.calls.length === 1) await gate;
+      return 'synced';
+    });
+    const scheduler = createSyncScheduler({ run, hasUnsentEdits: async () => true, ...DEFAULTS });
+    scheduler.start();
+    await vi.advanceTimersByTimeAsync(0);
+    scheduler.notifyEdit();
+    release();
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('leaves an edit to the backoff while the server is failing', async () => {
+    const { run, unsent, scheduler } = await started({ run: scriptedRun('failed', 'synced') });
+    scheduler.notifyEdit();
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(unsent).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+
+  it('sends nothing after signing out', async () => {
+    const { run, unsent, scheduler } = await started({});
+    await vi.advanceTimersByTimeAsync(6_000);
+    scheduler.notifyEdit();
+    scheduler.setSignedIn(false);
+    scheduler.notifyEdit();
+    await vi.advanceTimersByTimeAsync(SYNC_INTERVAL_MS);
+    expect(unsent).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledTimes(1);
+    scheduler.dispose();
+  });
+
+  it('lets one tab send what both saw', async () => {
+    const locks = new FakeLocks();
+    const outbox = { waiting: false };
+    const passes: string[] = [];
+    const tab = (name: string) =>
+      createSyncScheduler({
+        locks,
+        run: async () => {
+          passes.push(name);
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          outbox.waiting = false;
+          return 'synced';
+        },
+        hasUnsentEdits: async () => outbox.waiting,
+        ...DEFAULTS,
+      });
+    const first = tab('first');
+    const second = tab('second');
+    first.start();
+    second.start();
+    await vi.advanceTimersByTimeAsync(6_000);
+    passes.length = 0;
+
+    outbox.waiting = true;
+    first.notifyEdit();
+    second.notifyEdit();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(passes).toEqual(['first']);
+    first.dispose();
+    second.dispose();
+  });
+
+  it('tries again when another tab was syncing and did not take the edit', async () => {
+    const locks = new FakeLocks();
+    const { run, scheduler } = await started({ locks });
+    await vi.advanceTimersByTimeAsync(6_000);
+    locks.held = true;
+    scheduler.notifyEdit();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(run).toHaveBeenCalledTimes(1);
+    locks.held = false;
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    scheduler.dispose();
+  });
+});

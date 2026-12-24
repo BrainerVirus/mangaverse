@@ -1,3 +1,4 @@
+import { compareHlc } from '@app/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
@@ -24,7 +25,14 @@ import {
   runSyncPass,
   signOutSync,
 } from './operations.js';
-import { clearSyncSession, getSyncSession, setSyncSession, writeSyncState } from './local-state.js';
+import {
+  clearSyncSession,
+  enqueueRecordUpsert,
+  getSyncSession,
+  setSyncSession,
+  writeSyncState,
+} from './local-state.js';
+import { syncOutbox } from '../schema.js';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const OTHER_ACCOUNT = '22222222-2222-4222-8222-222222222222';
@@ -312,6 +320,23 @@ describe('readSyncOverview', () => {
       generationStopped: true,
       uploadLocalData: true,
     });
+  });
+
+  it('names the newest change still waiting, and none once they are sent', async () => {
+    const db = await signedIn();
+    expect(readSyncOverview(db, true).newestUnsentEdit).toBeNull();
+    enqueueRecordUpsert(db, 'categories', 'c1', { id: 'c1' }, NOW);
+    const first = readSyncOverview(db, true).newestUnsentEdit;
+    enqueueRecordUpsert(db, 'categories', 'c2', { id: 'c2' }, NOW + 5);
+    const second = readSyncOverview(db, true).newestUnsentEdit;
+    // The same record again: the count stays at two, the mark still moves.
+    enqueueRecordUpsert(db, 'categories', 'c1', { id: 'c1' }, NOW + 9);
+    const third = readSyncOverview(db, true).newestUnsentEdit;
+    expect(compareHlc(first ?? '', second ?? '')).toBe(-1);
+    expect(compareHlc(second ?? '', third ?? '')).toBe(-1);
+
+    db.delete(syncOutbox).run();
+    expect(readSyncOverview(db, true)).toMatchObject({ pending: 0, newestUnsentEdit: null });
   });
 
   it('does not report a generation stop when the observed generation matches', async () => {

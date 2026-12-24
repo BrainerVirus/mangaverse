@@ -30,6 +30,11 @@ type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 export interface SyncSchedulerOptions {
   /** Runs one pass. Must not reject; a thrown value is treated as `failed`. */
   readonly run: () => Promise<SyncPassResult>;
+  /**
+   * Whether an edit that no earlier pass tried to send is waiting. Asked while holding the
+   * pass lock, so of several tabs that saw the edit only one sends it. Must not reject.
+   */
+  readonly hasUnsentEdits?: () => Promise<boolean>;
   readonly now?: () => number;
   readonly setTimeout?: (handler: () => void, ms: number) => TimerHandle;
   readonly clearTimeout?: (handle: TimerHandle) => void;
@@ -48,6 +53,8 @@ export interface SyncSchedulerOptions {
   readonly backoffMaxMs?: number;
   /** Quiet window that collapses a burst of online/visibility events into one pass. */
   readonly coalesceMs?: number;
+  /** How long an edit waits, so edits made together go in one pass. */
+  readonly editDelayMs?: number;
   /** Minimum gap between the start of two passes, so start+online+focus do not triple-run. */
   readonly minGapMs?: number;
 }
@@ -67,6 +74,8 @@ export interface SyncScheduler {
   notifyOnline(): void;
   /** A `visibilitychange` that became visible. */
   notifyVisible(): void;
+  /** A local write that may have to be sent; one that has nothing to send runs no pass. */
+  notifyEdit(): void;
 }
 
 /** How often an idle, signed-in device picks up another device's changes. */
@@ -77,6 +86,8 @@ export const SYNC_BACKOFF_BASE_MS = 30 * 1000;
 export const SYNC_BACKOFF_MAX_MS = 30 * 60 * 1000;
 /** A burst of online/visibility events within this window makes one pass. */
 const SYNC_TRIGGER_COALESCE_MS = 1_000;
+/** An edit reaches the server about this long after it is made. */
+const SYNC_EDIT_DELAY_MS = 2_000;
 /** Never start two passes closer together than this. */
 const SYNC_MIN_GAP_MS = 5_000;
 /**
@@ -112,6 +123,9 @@ interface SchedulerState {
   lastPassCompletedAt: number | null;
   timer: TimerHandle | undefined;
   pendingKind: PendingKind;
+  /** Its own timer, so a check that finds nothing to send never moves the next pull. */
+  editTimer: TimerHandle | undefined;
+  editDuringPass: boolean;
 }
 
 export function createSyncScheduler(options: SyncSchedulerOptions): SyncScheduler {
@@ -124,6 +138,7 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
   const backoffMaxMs = options.backoffMaxMs ?? SYNC_BACKOFF_MAX_MS;
   const coalesceMs = options.coalesceMs ?? SYNC_TRIGGER_COALESCE_MS;
   const minGapMs = options.minGapMs ?? SYNC_MIN_GAP_MS;
+  const editDelayMs = options.editDelayMs ?? SYNC_EDIT_DELAY_MS;
 
   const state: SchedulerState = {
     started: false,
@@ -137,6 +152,8 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     lastPassCompletedAt: null,
     timer: undefined,
     pendingKind: null,
+    editTimer: undefined,
+    editDuringPass: false,
   };
 
   const clearPending = (): void => {
@@ -145,6 +162,26 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       state.timer = undefined;
     }
     state.pendingKind = null;
+  };
+
+  const clearEdit = (): void => {
+    if (state.editTimer !== undefined) clearTimerFn(state.editTimer);
+    state.editTimer = undefined;
+    state.editDuringPass = false;
+  };
+
+  /** `delayMs`, or longer when the last pass started less than the minimum gap ago. */
+  const afterGap = (delayMs: number): number =>
+    state.lastRunStartMs === null
+      ? delayMs
+      : Math.max(delayMs, minGapMs - (now() - state.lastRunStartMs));
+
+  const scheduleEdit = (delayMs: number): void => {
+    clearEdit();
+    state.editTimer = setTimer(() => {
+      state.editTimer = undefined;
+      void runEditPass();
+    }, delayMs);
   };
 
   const schedule = (delayMs: number, kind: Exclude<PendingKind, null>): void => {
@@ -160,21 +197,24 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     );
   };
 
-  const execute = async (): Promise<SyncPassResult> => {
+  const startPass = (): Promise<SyncPassResult> => {
+    state.lastRunStartMs = now();
+    return options.run();
+  };
+
+  const execute = async <T>(run: () => Promise<T>): Promise<T | 'skipped'> => {
     const locks = options.locks;
-    if (locks === undefined) return options.run();
+    if (locks === undefined) return run();
     const progress = { ran: false };
     return (
       locks
         .request(PASS_LOCK_NAME, { mode: 'exclusive', ifAvailable: true }, async (lock) => {
           if (lock === null) return 'skipped';
           progress.ran = true;
-          return options.run();
+          return run();
         })
         // A throwing locks API must not disable sync: fall back to this tab only.
-        .catch((): SyncPassResult | Promise<SyncPassResult> =>
-          progress.ran ? 'skipped' : options.run(),
-        )
+        .catch<T | 'skipped'>(() => (progress.ran ? 'skipped' : run()))
     );
   };
 
@@ -186,9 +226,45 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     }
     state.running = true;
     const epoch = state.sessionEpoch;
-    state.lastRunStartMs = now();
     // `run` must resolve; a rejected pass still releases the running guard as `failed`.
-    const result = await execute().catch((): SyncPassResult => 'failed');
+    settlePass(epoch, await execute(startPass).catch((): SyncPassResult => 'failed'));
+  };
+
+  /**
+   * Sends waiting edits, if there are any. Finding none, or another tab at it, is not a pass:
+   * the next pull stays where it was and a focus right after still pulls.
+   */
+  const runEditPass = async (): Promise<void> => {
+    if (state.disposed || state.paused) return;
+    if (state.running) {
+      state.editDuringPass = true;
+      return;
+    }
+    state.running = true;
+    const epoch = state.sessionEpoch;
+    const result = await execute(async () =>
+      (await options.hasUnsentEdits?.()) === true ? startPass() : 'idle',
+    ).catch((): SyncPassResult => 'failed');
+    if (result !== 'idle' && result !== 'skipped') {
+      settlePass(epoch, result);
+      return;
+    }
+    state.running = false;
+    if (state.disposed) return;
+    if (epoch !== state.sessionEpoch) {
+      if (state.started && !state.paused) schedule(0, 'trigger');
+      return;
+    }
+    // The tab that was syncing may have started before this edit: look again later.
+    if (result === 'skipped') scheduleEdit(minGapMs);
+    else if (state.editDuringPass) scheduleEdit(editDelayMs);
+    if (state.rerun) {
+      state.rerun = false;
+      schedule(afterGap(coalesceMs), 'trigger');
+    }
+  };
+
+  const settlePass = (epoch: number, result: SyncPassResult): void => {
     state.running = false;
     state.lastPassCompletedAt = now();
     if (state.disposed) return;
@@ -202,6 +278,7 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     if (result === 'signed-out') {
       state.paused = true;
       clearPending();
+      clearEdit();
       return;
     }
     state.failures = result === 'failed' ? state.failures + 1 : 0;
@@ -216,6 +293,9 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       if (result !== 'failed') delay = Math.min(delay, Math.max(coalesceMs, minGapMs));
     }
     schedule(delay, 'periodic');
+    // After a failure the retry sends every edit; until then a down server is left alone.
+    if (result === 'failed') clearEdit();
+    else if (state.editDuringPass) scheduleEdit(afterGap(editDelayMs));
   };
 
   const trigger = (): void => {
@@ -234,12 +314,17 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     }
     // A burst of triggers already queued one pass; do not keep resetting its timer.
     if (state.pendingKind === 'trigger') return;
-    let delay = coalesceMs;
-    if (state.lastRunStartMs !== null) {
-      const remainingGap = minGapMs - (now() - state.lastRunStartMs);
-      if (remainingGap > delay) delay = remainingGap;
+    schedule(afterGap(coalesceMs), 'trigger');
+  };
+
+  const edited = (): void => {
+    if (state.disposed || state.paused || !state.started || state.failures > 0) return;
+    if (state.running) {
+      state.editDuringPass = true;
+      return;
     }
-    schedule(delay, 'trigger');
+    // Not restarted by the next edit: someone who keeps reading still syncs as they go.
+    if (state.editTimer === undefined) scheduleEdit(afterGap(editDelayMs));
   };
 
   return {
@@ -255,6 +340,7 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       state.paused = true;
       state.sessionEpoch += 1;
       clearPending();
+      clearEdit();
     },
     setSignedIn(signedIn: boolean, change?: { readonly passCompleted?: boolean }) {
       if (state.disposed) return;
@@ -262,6 +348,7 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
       state.sessionEpoch += 1;
       state.rerun = false;
       clearPending();
+      clearEdit();
       if (!signedIn) return;
       const passCompleted = change?.passCompleted === true;
       if (passCompleted) state.lastPassCompletedAt = now();
@@ -277,5 +364,6 @@ export function createSyncScheduler(options: SyncSchedulerOptions): SyncSchedule
     },
     notifyOnline: trigger,
     notifyVisible: trigger,
+    notifyEdit: edited,
   };
 }
