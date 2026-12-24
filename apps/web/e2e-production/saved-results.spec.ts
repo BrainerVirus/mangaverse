@@ -183,7 +183,8 @@ for (const engine of ['chromium', 'webkit'] as const) {
         await page.reload();
         await expect(rails(page)).toHaveCount(6, { timeout: 15_000 });
         const before = await restingTops(page);
-        await expect(rails(page).getByText('Newer Title 0')).toHaveCount(5, { timeout: 30_000 });
+        await expect(rails(page).getByText('Newer Title 0')).toHaveCount(6, { timeout: 30_000 });
+        await expect(rails(page).getByText('Quiet Title 0')).toHaveCount(0);
         await expectSettled(page, before);
         const seen = await page.evaluate(() => Reflect.get(globalThis, '__titles') as string[]);
         expect(seen).toEqual(['Quiet Title 0', 'Newer Title 0']);
