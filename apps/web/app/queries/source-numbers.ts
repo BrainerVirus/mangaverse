@@ -14,7 +14,7 @@ import { getProviderBinding, resolveInstalledProvider } from '../lib/provider-re
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After a refusal (a 429, or a gateway that does not allow the request yet) the source rests. */
 const REST_MS = 30 * 60 * 1000;
-/** Discover's five previews at most, and a request URL under the gateway's 4096 characters. */
+/** Five full previews. The request URL stays under the gateway's 4096 characters. */
 const MAX_IDS = 80;
 /** As long as Discover's own lists stay fresh. */
 const NEWS_STALE_MS = 5 * 60 * 1000;

@@ -22,6 +22,7 @@ const THEMES = [
   'Mecha Draft',
 ] as const;
 
+const NEWS_ONLY = 40;
 const idOf = (index: number) => `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`;
 
 async function serveTitles(page: Page, cover = 0xff): Promise<void> {
@@ -39,13 +40,16 @@ async function serveTitles(page: Page, cover = 0xff): Promise<void> {
       title: { en: index === 0 ? 'The Clockwork Academy’s Laziest Alchemist' : `Number ${index}` },
     },
   }));
-  await routeMangaDex(page, 'search', (route) =>
-    route.fulfill({
+  // Only the news lists this one, and a news row has no room for a score.
+  const news = { ...data[2]!, id: idOf(NEWS_ONLY) };
+  await routeMangaDex(page, 'search', (route, target) => {
+    const latest = new URL(target).searchParams.has('order[latestUploadedChapter]');
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ ...base, data, total: data.length }),
-    }),
-  );
+      body: JSON.stringify({ ...base, data: latest ? [news, ...data] : data, total: data.length }),
+    });
+  });
   await routeMangaDexImages(page, 'covers', (route) =>
     route.fulfill({
       status: 200,
@@ -123,6 +127,8 @@ for (const path of ['/discover', '/discover?provider=mangadex&section=popular'])
     expect(await boxes()).toEqual(before);
     expect((await readShifts(page)).slice(settled)).toEqual([]);
     expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain(idOf(0));
+    expect(asked[0]).not.toContain(idOf(NEWS_ONLY));
   });
 }
 

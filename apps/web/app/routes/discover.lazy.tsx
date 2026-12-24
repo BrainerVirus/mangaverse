@@ -35,6 +35,7 @@ import {
   type ProviderSessionFailure,
 } from '@/features/search';
 import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
+import { drawsPosters } from '@/features/search/components/discover-shapes';
 import { DISCOVER_PREVIEW_SIZE, POSTER_HERO_QUERY } from '@/features/search/discover-sizes';
 import {
   useLocalDb,
@@ -758,16 +759,18 @@ function useDiscoverFeed(
   );
 
   const listing = expandedSection !== null;
-  const titles = listing
+  const posterTitles = listing
     ? (expanded.state?.results ?? [])
     : (data?.providers.flatMap((provider) =>
-        provider.sections.flatMap((section) => section.results),
+        provider.sections.flatMap((section) =>
+          drawsPosters(section.id, phone) ? section.results : [],
+        ),
       ) ?? []);
   // After the lists, so a score never competes with the titles it belongs to.
   const listsSettled = listing
     ? !expanded.fetching
     : sectionQueries.length > 0 && sectionQueries.every((query) => !query.isFetching);
-  useCommunityScores(db, titles, providerEnabled && listsSettled);
+  useCommunityScores(db, posterTitles, providerEnabled && listsSettled);
   const latest = data?.providers
     .find((provider) => provider.providerId === activeProviderId)
     ?.sections.find((section) => section.id === 'latest');

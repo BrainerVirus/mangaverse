@@ -28,6 +28,11 @@ export function discoverShape(sectionId: string): DiscoverShape {
   return Object.hasOwn(SHAPE_BY_SECTION, sectionId) ? SHAPE_BY_SECTION[sectionId]! : 'rail';
 }
 
+/** Whether a section draws its titles as posters, the only cards with room for a score. */
+export function drawsPosters(sectionId: string, phone: boolean): boolean {
+  return !phone || discoverShape(sectionId) === 'rail';
+}
+
 export function phoneOrder<T extends { readonly id: string }>(sections: readonly T[]): T[] {
   const place = ({ id }: T) => {
     const index = SHAPED_IDS.indexOf(id);

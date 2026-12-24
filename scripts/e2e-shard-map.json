@@ -79,9 +79,10 @@
     },
     {
       "shard": 6,
-      "estimatedSeconds": 506.33,
+      "estimatedSeconds": 634.84,
       "files": [
         "e2e-production/dialogs-round2.spec.ts",
+        "e2e-production/discover-numbers.spec.ts",
         "e2e-production/manga-card-geometry.spec.ts",
         "e2e-production/manga-detail-redesign.spec.ts",
         "e2e-production/nav-redesign.spec.ts",
@@ -126,9 +127,10 @@
     },
     {
       "shard": 9,
-      "estimatedSeconds": 506.29,
+      "estimatedSeconds": 651.64,
       "files": [
         "e2e-production/discover-grid-loading.spec.ts",
+        "e2e-production/discover-rhythm.spec.ts",
         "e2e-production/multi-tab.spec.ts",
         "e2e-production/reader-background.spec.ts",
         "e2e-production/reader-display-downscale.spec.ts",

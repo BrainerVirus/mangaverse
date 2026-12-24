@@ -9,6 +9,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- On phones, each part of Discover now has its own shape: new chapters as a short list, the most read as a numbered chart, genres as tiles, finished series as a wall of covers, then the other sections (#775).
+- Covers show the readers' score and how many chapters there are, when the source gives them (#776). On the web, MangaDex scores and new chapter numbers wait for a gateway policy update.
 - On phones, Discover opens with full-width covers you can swipe, each with its title, Open and a heart to save it, and the next section showing below (#771).
 - on phones, the title page opens with the cover art behind the header, fading into the page.
 - a title's offline badge now sits on its cover, and a chapter's download badge beside its name, so neither moves the page when it appears.
