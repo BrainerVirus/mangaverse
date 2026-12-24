@@ -2,6 +2,7 @@ import type { I18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import {
+  Fragment,
   useCallback,
   useRef,
   type CSSProperties,
@@ -73,7 +74,6 @@ import type {
 } from '@/features/downloads/types.js';
 import {
   chaptersForMapping,
-  readChapterIds,
   selectChapters,
   type ChapterFilter,
   type ChapterSort,
@@ -311,6 +311,18 @@ function downloadPresentation(download: ChapterDownloadState, i18n: I18n): Downl
   }
 }
 
+/**
+ * The downloads a row shows: the one that says most and, beside a saved one, every other release
+ * that is still on its way or stopped, so it can be cancelled or tried again.
+ */
+function shownDownloads(row: ChapterRow): readonly ChapterDownloadState[] {
+  const [first, ...rest] = row.downloads;
+  if (first === undefined) return [];
+  const isSaved = ({ status }: ChapterDownloadState) =>
+    status === 'complete' || status === 'partial';
+  return isSaved(first) ? [first, ...rest.filter((download) => !isSaved(download))] : [first];
+}
+
 /** The icon that says what a download command does; a paused download resumes with Play. */
 function downloadCommandIcon(command: DownloadCommand, resume: boolean): ReactNode {
   switch (command) {
@@ -484,18 +496,20 @@ function ChapterActions({
  */
 function ChapterDownloadButton({
   row,
-  presentation,
+  presentations,
   disabled,
   onDownloadCommand,
 }: {
   readonly row: ChapterRow;
-  readonly presentation: DownloadPresentation | undefined;
+  /** One for each of the row's `shownDownloads`, in the same order. */
+  readonly presentations: readonly DownloadPresentation[];
   readonly disabled: boolean;
   onDownloadCommand: (chapterId: ChapterId, command: DownloadCommand) => void;
 }) {
   const { t, i18n } = useLingui();
   const { chapter, downloads } = row;
   const [shown] = downloads;
+  const [presentation, beside] = presentations;
   // A finished download swaps this button for a menu's: keep the keyboard where it was.
   const hasFocus = useRef(false);
   const focusProps = {
@@ -512,17 +526,13 @@ function ChapterDownloadButton({
     },
   };
 
-  /** Remove and Cancel reach every release of the row; the others only the one it shows. */
+  /** Remove and Cancel reach every release of the row; Retry the ones it shows. */
   const send = (command: DownloadCommand) => {
     if (shown === undefined || command === 'download') {
       onDownloadCommand(chapter.id, 'download');
       return;
     }
-    if (command === 'retry') {
-      onDownloadCommand(shown.chapterId, 'retry');
-      return;
-    }
-    for (const download of downloads) {
+    for (const download of command === 'retry' ? shownDownloads(row) : downloads) {
       const { commands } = downloadPresentation(download, i18n);
       if (commands.some((entry) => entry.command === command)) {
         onDownloadCommand(download.chapterId, command);
@@ -578,9 +588,14 @@ function ChapterDownloadButton({
       </Button>
     );
   }
-  const status = presentation.label;
+  const status =
+    beside === undefined ? presentation.label : `${presentation.label} · ${beside.label}`;
+  const offered = presentations.flatMap((entry) => entry.commands);
   const commands: readonly DownloadPresentationCommand[] = [
-    ...presentation.commands,
+    // The same command of two releases is one entry that reaches both.
+    ...offered.filter(
+      (entry, index) => offered.findIndex(({ command }) => command === entry.command) === index,
+    ),
     // Another release is the saved one; the one this row opens can still be fetched.
     ...(downloads.some((entry) => entry.chapterId === chapter.id)
       ? []
@@ -640,8 +655,8 @@ function ChapterRowContent({
   const { t, i18n } = useLingui();
   const { chapter, isRead } = row;
   const title = chapterLabel(chapter.title, i18n);
-  const [download] = row.downloads;
-  const presentation = download === undefined ? undefined : downloadPresentation(download, i18n);
+  const shown = shownDownloads(row);
+  const presentations = shown.map((download) => downloadPresentation(download, i18n));
   const metaId = `chapter-meta-${chapter.id}`;
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const longPress = useMemo(() => createLongPress(), []);
@@ -703,8 +718,10 @@ function ChapterRowContent({
           <ChapterMeta
             id={metaId}
             row={row}
-            downloadLabel={presentation?.label}
-            downloadStatus={download?.status}
+            downloads={shown.map(({ status }, index) => ({
+              status,
+              label: presentations[index]!.label,
+            }))}
           />
         </span>
       </button>
@@ -723,7 +740,7 @@ function ChapterRowContent({
       {onDownloadCommand === undefined ? null : (
         <ChapterDownloadButton
           row={row}
-          presentation={presentation}
+          presentations={presentations}
           disabled={isDownloadPending}
           onDownloadCommand={onDownloadCommand}
         />
@@ -740,31 +757,36 @@ function ChapterRowContent({
 function ChapterMeta({
   id,
   row,
-  downloadLabel,
-  downloadStatus,
+  downloads,
 }: {
   readonly id: string;
   readonly row: ChapterRow;
-  readonly downloadLabel: string | undefined;
-  readonly downloadStatus: ChapterDownloadState['status'] | undefined;
+  /** The row's own download, then those of its other releases that are not saved yet. */
+  readonly downloads: readonly {
+    readonly status: ChapterDownloadState['status'];
+    readonly label: string;
+  }[];
 }) {
   const { t } = useLingui();
   const { chapter, languages, isRead } = row;
   const codes = languages.map((tag) => tag.toUpperCase()).join(' · ');
   const hasMore = codes !== '' || chapter.publishedAt !== undefined;
+  const saved = downloads.find(({ status }) => status === 'complete');
+  // One more is enough on a line that never wraps; its menu acts on every one.
+  const inWords = downloads.slice(0, 2).filter((download) => download !== saved);
   return (
     <span id={id} className="min-h-lh truncate type-meta text-muted-foreground">
-      {downloadLabel === undefined || downloadStatus === 'complete' ? null : (
-        <>
+      {inWords.map(({ status, label }, index) => (
+        <Fragment key={status}>
           <span
             data-chapter-download=""
-            className={downloadStatus === 'failed' ? 'text-destructive' : 'text-foreground'}
+            className={status === 'failed' ? 'text-destructive' : 'text-foreground'}
           >
-            {downloadLabel}
+            {label}
           </span>
-          {hasMore ? ' · ' : null}
-        </>
-      )}
+          {hasMore || index < inWords.length - 1 ? ' · ' : null}
+        </Fragment>
+      ))}
       {codes}
       {chapter.publishedAt === undefined ? null : (
         <>
@@ -777,11 +799,11 @@ function ChapterMeta({
           ? t({ id: 'chapters.read', message: 'Read' })
           : t({ id: 'chapters.unread', message: 'Unread' })}
       </span>
-      {downloadStatus === 'complete' ? (
+      {saved !== undefined ? (
         <>
           {' '}
           <span data-chapter-download="" className="sr-only">
-            {downloadLabel}
+            {saved.label}
           </span>
         </>
       ) : null}
@@ -1147,13 +1169,12 @@ function downloadsWithProgress(
  * each write recounts the title's unread chapters.
  */
 async function markReleasesUnread(
-  [release, ...rest]: readonly Chapter[],
-  readIds: ReadonlySet<ChapterId>,
+  [release, ...rest]: readonly ChapterId[],
   setRead: (chapterId: ChapterId, read: boolean) => Promise<void> | void,
 ): Promise<void> {
   if (release === undefined) return;
-  if (readIds.has(release.id)) await setRead(release.id, false);
-  return markReleasesUnread(rest, readIds, setRead);
+  await setRead(release, false);
+  return markReleasesUnread(rest, setRead);
 }
 
 /** Moves focus to a row by its place in the list, mounting it first when it is out of the window. */
@@ -1402,11 +1423,7 @@ function LocalizedMangaChapterList({
       : (chapterId: ChapterId, read: boolean) =>
           read
             ? onSetChapterRead(chapterId, true)
-            : markReleasesUnread(
-                rowOf.get(chapterId)?.releases ?? [],
-                readChapterIds(readStates),
-                onSetChapterRead,
-              );
+            : markReleasesUnread(rowOf.get(chapterId)?.readIds ?? [], onSetChapterRead);
 
   const totalCount =
     language?.selection.kind === 'all'

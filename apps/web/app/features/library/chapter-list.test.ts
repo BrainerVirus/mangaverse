@@ -83,6 +83,16 @@ describe('continueInOtherLanguage', () => {
       })?.id,
     ).toBe('en-3');
   });
+
+  it('skips a number read in another language', () => {
+    expect(
+      nextUnreadChapter([spanishTwo, ...english], [readState('es-2', true)], {
+        mappingId: MAPPING_A,
+        lastReadChapterId: toChapterId('en-1'),
+        languages: ['en'],
+      })?.id,
+    ).toBe('en-3');
+  });
 });
 
 describe('chapter list selection', () => {

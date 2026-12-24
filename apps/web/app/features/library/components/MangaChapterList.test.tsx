@@ -209,6 +209,25 @@ describe('MangaChapterList', () => {
         ]),
       );
     });
+
+    it('When only Spanish is shown, Then a chapter read in English is read, and can be unmarked', async () => {
+      const onSetChapterRead = vi.fn<(id: string, read: boolean) => Promise<void>>(async () => {});
+      render(
+        <MangaChapterList
+          chapters={releases.filter(({ language }) => language === 'es')}
+          localChapters={releases}
+          readStates={[completed('en-1')]}
+          mappingId={MAPPING_ID}
+          onOpenChapter={() => {}}
+          onSetChapterRead={onSetChapterRead}
+        />,
+      );
+      expect(screen.getByRole('radio', { name: 'Unread 1' })).toBeInTheDocument();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Mark unread' }));
+      await waitFor(() => expect(onSetChapterRead.mock.calls).toEqual([['en-1', false]]));
+    });
   });
 
   it('shows download status and sends the matching per-row command', async () => {
@@ -321,6 +340,48 @@ describe('MangaChapterList', () => {
       expect(screen.getByRole('menuitem', { name: 'Download' })).toBeInTheDocument();
       await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
       expect(onDownloadCommand.mock.calls).toEqual([['saved', 'remove']]);
+    });
+
+    it('When the other release is downloading, Then the row shows it beside the saved one and can cancel it', async () => {
+      const running = {
+        ...saved,
+        chapterId: toChapterId('unsaved'),
+        status: 'downloading',
+        completedPages: 1,
+      } as const;
+      const { user, onDownloadCommand } = setup({
+        downloads: [saved, running],
+        downloadProgress: {
+          chapterId: toChapterId('unsaved'),
+          completedPages: 2,
+          pageCount: 3,
+        },
+      });
+      expect(screen.getByText('Downloading 2/3')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Open Chapter 1' })).toHaveAccessibleDescription(
+        /Offline$/,
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Download of chapter 1: Offline · Downloading 2/3' }),
+      );
+      expect(screen.getByRole('menuitem', { name: 'Remove' })).toBeInTheDocument();
+      await user.click(screen.getByRole('menuitem', { name: 'Cancel' }));
+      expect(onDownloadCommand.mock.calls).toEqual([['unsaved', 'cancel']]);
+    });
+
+    it('When the other release failed, Then the row says so and retries only that one', async () => {
+      const { user, onDownloadCommand } = setup({
+        downloads: [
+          saved,
+          { ...saved, chapterId: toChapterId('unsaved'), status: 'failed', completedPages: 0 },
+        ],
+      });
+      expect(screen.getByText('Download failed')).toBeVisible();
+      await user.click(
+        screen.getByRole('button', { name: 'Download of chapter 1: Offline · Download failed' }),
+      );
+      await user.click(await screen.findByRole('menuitem', { name: 'Retry' }));
+      expect(onDownloadCommand.mock.calls).toEqual([['unsaved', 'retry']]);
     });
 
     it('When both are saved, Then Remove removes both', async () => {

@@ -1,39 +1,138 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import {
-  chapterLanguageAllowed,
-  contentSelectionLanguages,
-  normalizeChapterLanguage,
-  parseContentSelection,
-  type LibraryEntry,
-  type LibraryEntryId,
-  type MangaId,
-  type ProviderMappingId,
-} from '@app/shared';
+import { eq, inArray, sql, type SQL } from 'drizzle-orm';
+import type { MangaId, ProviderMappingId } from '@app/shared';
 import type { AppDrizzleDb } from './adapter.js';
 import { readIdChunks } from './read-id-chunks.js';
-import { chapterReadState, chapters, mangaIdentities } from './schema.js';
+import {
+  chapterReadState,
+  chapters,
+  downloads,
+  libraryEntries,
+  mangaIdentities,
+  syncState,
+} from './schema.js';
+import {
+  CHAPTER_LANGUAGE_SQL_FUNCTION,
+  CHAPTER_NUMBERED_SQL_FUNCTION,
+} from './sqlite-functions.js';
+import { withTransaction } from './transactions.js';
 
 /**
- * Unread counts for one page of library rows. An internal query, not a host procedure:
- * the page asks the host for its rows and this runs beside it.
+ * Chapter counts for library rows, in the unit the title page lists: one per chapter number,
+ * whatever languages and releases it comes in. Internal queries, not host procedures.
  */
-export interface LibraryChapterCounts {
+interface LibraryChapterCounts {
   /** Chapters on the entry's reading mapping, or every mapping when it has none. */
   readonly chapterCount: number;
   readonly unreadCount: number;
 }
 
-/** Whether a stored chapter language is one the title is read in; no choice means every one. */
-export function titleLanguageFilter(stored: unknown): (language: string | null) => boolean {
-  const selection = parseContentSelection(stored);
-  const languages = selection === undefined ? undefined : contentSelectionLanguages(selection);
-  return (language) => chapterLanguageAllowed(languages, normalizeChapterLanguage(language));
+/** One source's counts for one title, in the languages the title is read in. */
+interface ChapterRowGroup {
+  readonly mangaId: string;
+  readonly providerMappingId: string;
+  readonly chapterCount: number;
+  readonly unreadCount: number;
+  readonly offlineCount: number;
+  /** Chapters with a failed download and nothing saved. */
+  readonly failedCount: number;
 }
 
-const unreadChapters = sql<number>`sum(
-  case when ${chapterReadState.completed} is null
-    or ${chapterReadState.completed} = 0 then 1 else 0 end
-)`;
+const named = (name: string) => sql.raw(name);
+const isNumbered = named(CHAPTER_NUMBERED_SQL_FUNCTION);
+const isChosen = named(CHAPTER_LANGUAGE_SQL_FUNCTION);
+
+/**
+ * `chapterRowKeyer` from `@app/shared` in SQL, so a page never reads a title's chapters into the
+ * process; change both together. A chapter counts when one of its releases is in a chosen
+ * language, and is read once any release is, chosen or not. The title is only parsed where several
+ * releases share a number, which is the only place it can matter.
+ */
+function chapterRowGroups(db: AppDrizzleDb, mangaIds: readonly string[]): ChapterRowGroup[] {
+  const volume = sql`nullif(${chapters.volume}, '')`;
+  const sameNumber = sql`(PARTITION BY ${chapters.mangaId}, ${chapters.chapterIndex},
+    ${chapters.providerMappingId})`;
+  return readIdChunks(mangaIds, (chunk) =>
+    db.all<ChapterRowGroup>(sql`
+      SELECT manga_id AS "mangaId", provider_mapping_id AS "providerMappingId",
+        sum(chosen) AS "chapterCount",
+        sum(chosen AND NOT is_read) AS "unreadCount",
+        sum(saved) AS "offlineCount",
+        sum(failed AND NOT saved) AS "failedCount"
+      FROM (
+        SELECT manga_id, provider_mapping_id, max(chosen) AS chosen, max(is_read) AS is_read,
+          max(chosen AND saved) AS saved, max(chosen AND failed) AS failed
+        FROM (
+          SELECT ${chapters.mangaId} AS manga_id,
+            ${chapters.providerMappingId} AS provider_mapping_id,
+            ${chapters.chapterIndex} AS chapter_index,
+            CASE
+              WHEN count(*) OVER ${sameNumber} = 1 THEN ''
+              WHEN NOT ${isNumbered}(${chapters.title}, ${chapters.chapterIndex})
+                THEN 'id:' || ${chapters.id}
+              WHEN min(${volume}) OVER ${sameNumber} <> max(${volume}) OVER ${sameNumber}
+                AND EXISTS (
+                  SELECT 1 FROM chapters a JOIN chapters b
+                    ON b.manga_id = a.manga_id AND b.chapter_index = a.chapter_index
+                    AND b.provider_mapping_id = a.provider_mapping_id
+                    AND b.language = a.language
+                    AND nullif(b.volume, '') <> nullif(a.volume, '')
+                  WHERE a.manga_id = ${chapters.mangaId}
+                    AND a.chapter_index = ${chapters.chapterIndex}
+                    AND a.provider_mapping_id = ${chapters.providerMappingId}
+                ) THEN 'volume:' || coalesce(${volume}, '')
+              ELSE ''
+            END AS row_key,
+            CASE WHEN ${mangaIdentities.chapterSelectionJson} IS NULL THEN 1
+              ELSE ${isChosen}(${mangaIdentities.chapterSelectionJson}, ${chapters.language})
+            END AS chosen,
+            coalesce(${chapterReadState.completed}, 0) AS is_read,
+            coalesce(${downloads.status} IN ('complete', 'partial'), 0) AS saved,
+            coalesce(${downloads.status} NOT IN
+              ('queued', 'downloading', 'complete', 'partial', 'cancelled'), 0) AS failed
+          FROM ${chapters}
+          LEFT JOIN ${mangaIdentities} ON ${mangaIdentities.id} = ${chapters.mangaId}
+          LEFT JOIN ${chapterReadState} ON ${chapterReadState.chapterId} = ${chapters.id}
+          LEFT JOIN ${downloads} ON ${downloads.chapterId} = ${chapters.id}
+            AND ${downloads.mangaId} = ${chapters.mangaId}
+          WHERE ${inArray(chapters.mangaId, chunk)}
+        )
+        GROUP BY manga_id, chapter_index, provider_mapping_id, row_key
+      )
+      GROUP BY manga_id, provider_mapping_id
+    `),
+  );
+}
+
+/** Adds up a title's groups on the source it is read from, or on every one when that has none. */
+function countsOnSource(
+  groups: readonly ChapterRowGroup[],
+  sourceMappingId: string | null | undefined,
+): Omit<ChapterRowGroup, 'mangaId' | 'providerMappingId'> {
+  const scoped = groups.filter(
+    (group) => group.providerMappingId === sourceMappingId && group.chapterCount > 0,
+  );
+  const total = { chapterCount: 0, unreadCount: 0, offlineCount: 0, failedCount: 0 };
+  for (const group of scoped.length > 0 ? scoped : groups) {
+    total.chapterCount += group.chapterCount;
+    total.unreadCount += group.unreadCount;
+    total.offlineCount += group.offlineCount;
+    total.failedCount += group.failedCount;
+  }
+  return total;
+}
+
+function groupsByManga(
+  db: AppDrizzleDb,
+  mangaIds: readonly string[],
+): Map<string, ChapterRowGroup[]> {
+  const byManga = new Map<string, ChapterRowGroup[]>();
+  for (const group of chapterRowGroups(db, mangaIds)) {
+    const list = byManga.get(group.mangaId);
+    if (list === undefined) byManga.set(group.mangaId, [group]);
+    else list.push(group);
+  }
+  return byManga;
+}
 
 /**
  * One title's unread chapters in the languages it is read in, on one mapping or on every one.
@@ -44,91 +143,141 @@ export function countUnreadChapters(
   mangaId: MangaId,
   providerMappingId?: ProviderMappingId,
 ): number {
-  const identity = db
-    .select({ chapterSelectionJson: mangaIdentities.chapterSelectionJson })
-    .from(mangaIdentities)
-    .where(eq(mangaIdentities.id, mangaId))
-    .get();
-  const isChosen = titleLanguageFilter(identity?.chapterSelectionJson);
-  return db
-    .select({ language: chapters.language, unreadCount: unreadChapters })
-    .from(chapters)
-    .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
-    .where(
-      providerMappingId === undefined
-        ? eq(chapters.mangaId, mangaId)
-        : and(eq(chapters.mangaId, mangaId), eq(chapters.providerMappingId, providerMappingId)),
+  return chapterRowGroups(db, [mangaId])
+    .filter(
+      (group) => providerMappingId === undefined || group.providerMappingId === providerMappingId,
     )
-    .groupBy(chapters.language)
-    .all()
-    .filter((group) => isChosen(group.language))
     .reduce((sum, group) => sum + group.unreadCount, 0);
 }
 
 /**
- * Unread counts for one page of library rows, grouped per title, mapping and language in SQL so a
- * page never reads a title's chapters into the process. Same rules as
- * `getLibraryChapterStats`: the active (then default) mapping wins, and a title with no
+ * Counts for a set of library rows: the active (then default) mapping wins, and a title with no
  * chapters on it falls back to every mapping. A title's own chapter languages narrow both.
  */
-export async function getLibraryUnreadCounts(
+export function getLibraryUnreadCounts<Id extends string>(
   db: AppDrizzleDb,
-  entries: readonly LibraryEntry[],
-): Promise<Map<LibraryEntryId, LibraryChapterCounts>> {
-  const counts = new Map<LibraryEntryId, LibraryChapterCounts>();
-  if (entries.length === 0) return counts;
-
+  entries: readonly {
+    readonly id: Id;
+    readonly mangaId: string;
+    readonly activeProviderMappingId?: string | null;
+  }[],
+): Map<Id, LibraryChapterCounts> {
+  if (entries.length === 0) return new Map();
   const mangaIds = entries.map((entry) => entry.mangaId);
-  const groups = readIdChunks(mangaIds, (chunk) =>
-    db
-      .select({
-        mangaId: chapters.mangaId,
-        providerMappingId: chapters.providerMappingId,
-        language: chapters.language,
-        chapterCount: sql<number>`count(*)`,
-        unreadCount: unreadChapters,
-      })
-      .from(chapters)
-      .leftJoin(chapterReadState, eq(chapterReadState.chapterId, chapters.id))
-      .where(inArray(chapters.mangaId, chunk))
-      .groupBy(chapters.mangaId, chapters.providerMappingId, chapters.language)
-      .all(),
-  );
-
-  const identityByMangaId = new Map(
+  const byManga = groupsByManga(db, mangaIds);
+  const defaultMapping = new Map(
     readIdChunks(mangaIds, (chunk) =>
       db
         .select({
           id: mangaIdentities.id,
-          defaultProviderMappingId: mangaIdentities.defaultProviderMappingId,
-          chapterSelectionJson: mangaIdentities.chapterSelectionJson,
+          mappingId: mangaIdentities.defaultProviderMappingId,
         })
         .from(mangaIdentities)
         .where(inArray(mangaIdentities.id, chunk))
         .all(),
-    ).map((row) => [row.id, row]),
+    ).map((row) => [row.id, row.mappingId]),
   );
+  return new Map(
+    entries.map((entry) => {
+      const { chapterCount, unreadCount } = countsOnSource(
+        byManga.get(entry.mangaId) ?? [],
+        entry.activeProviderMappingId ?? defaultMapping.get(entry.mangaId),
+      );
+      return [entry.id, { chapterCount, unreadCount }] as const;
+    }),
+  );
+}
 
-  const groupsByMangaId = new Map<string, (typeof groups)[number][]>();
-  for (const group of groups) {
-    const list = groupsByMangaId.get(group.mangaId);
-    if (list === undefined) groupsByMangaId.set(group.mangaId, [group]);
-    else list.push(group);
-  }
+/** Offline counts per title, on the source its page shows. Titles with no chapters are omitted. */
+export function countOfflineChapters(
+  db: AppDrizzleDb,
+  mangaIds: readonly string[],
+): {
+  readonly mangaId: string;
+  readonly totalChapters: number;
+  readonly offlineChapters: number;
+  readonly failedChapters: number;
+}[] {
+  const byManga = groupsByManga(db, mangaIds);
+  const sources = new Map(
+    readIdChunks([...byManga.keys()], (chunk) =>
+      db
+        .select({
+          id: mangaIdentities.id,
+          mappingId: sql<string | null>`coalesce(
+            nullif(${libraryEntries.activeProviderMappingId}, ''),
+            nullif(${mangaIdentities.preferredChapterSourceId}, ''),
+            ${mangaIdentities.defaultProviderMappingId}
+          )`,
+        })
+        .from(mangaIdentities)
+        .leftJoin(libraryEntries, eq(libraryEntries.mangaId, mangaIdentities.id))
+        .where(inArray(mangaIdentities.id, chunk))
+        .all(),
+    ).map((row) => [row.id, row.mappingId]),
+  );
+  return [...byManga].map(([mangaId, groups]) => {
+    const counts = countsOnSource(groups, sources.get(mangaId));
+    return {
+      mangaId,
+      totalChapters: counts.chapterCount,
+      offlineChapters: counts.offlineCount,
+      failedChapters: counts.failedCount,
+    };
+  });
+}
 
-  for (const entry of entries) {
-    const identity = identityByMangaId.get(entry.mangaId);
-    const isChosen = titleLanguageFilter(identity?.chapterSelectionJson);
-    const all = (groupsByMangaId.get(entry.mangaId) ?? []).filter((group) =>
-      isChosen(group.language),
-    );
-    const sourceMappingId = entry.activeProviderMappingId ?? identity?.defaultProviderMappingId;
-    const scoped = all.filter((group) => group.providerMappingId === sourceMappingId);
-    const rows = scoped.length > 0 ? scoped : all;
-    counts.set(entry.id, {
-      chapterCount: rows.reduce((sum, row) => sum + row.chapterCount, 0),
-      unreadCount: rows.reduce((sum, row) => sum + row.unreadCount, 0),
-    });
-  }
-  return counts;
+/**
+ * Whether the joined chapter `c` is unread in every release, as one `EXISTS` can tell: no other
+ * release with its number was read. Volumes that differ are taken for different chapters.
+ */
+export function unreadInEveryRelease(): SQL {
+  return sql`NOT EXISTS (
+    SELECT 1 FROM chapters other
+    JOIN chapter_read_state other_read
+      ON other_read.chapter_id = other.id AND other_read.completed = 1
+    WHERE other.manga_id = c.manga_id
+      AND other.chapter_index = c.chapter_index
+      AND other.provider_mapping_id = c.provider_mapping_id
+      AND (other.id = c.id OR (
+        coalesce(other.volume = c.volume, 1)
+        AND ${isNumbered}(other.title, other.chapter_index)
+        AND ${isNumbered}(c.title, c.chapter_index)
+      ))
+  )`;
+}
+
+const RECOUNTED_KEY = 'unread-per-chapter';
+
+/**
+ * The unread sort and smart shelves read the stored count, and one stored before chapters were
+ * counted once per number stays too high until something recounts its title. Runs at open, once
+ * per database; the counts are derived, so nothing is queued for sync.
+ */
+export function recountStoredUnreadOnce(db: AppDrizzleDb): void {
+  // An older or partial snapshot can lack the tables; there is nothing to recount then.
+  const tables = db.all(
+    sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('sync_state', 'chapters')`,
+  );
+  if (tables.length < 2) return;
+  const isCounted = db.select().from(syncState).where(eq(syncState.key, RECOUNTED_KEY)).get();
+  if (isCounted !== undefined) return;
+  const entries = db.select().from(libraryEntries).all();
+  if (entries.length === 0) return;
+  const counts = getLibraryUnreadCounts(db, entries);
+  withTransaction(db, (tx) => {
+    for (const entry of entries) {
+      const count = counts.get(entry.id);
+      // A restored title keeps its count until its chapters are here.
+      if (count === undefined || count.chapterCount === 0) continue;
+      if (count.unreadCount === entry.unreadCount) continue;
+      tx.update(libraryEntries)
+        .set({ unreadCount: count.unreadCount })
+        .where(eq(libraryEntries.id, entry.id))
+        .run();
+    }
+    tx.insert(syncState)
+      .values({ key: RECOUNTED_KEY, valueJson: true, updatedAt: new Date().toISOString() })
+      .run();
+  });
 }

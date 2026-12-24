@@ -79,7 +79,11 @@ import {
   type ProviderMappingId,
   type TrackingLink,
 } from '@app/shared';
-import { chaptersForMapping, continueInOtherLanguage, readChapterIds } from '../chapter-list.js';
+import {
+  chaptersForMapping,
+  continueInOtherLanguage,
+  readChapterIdsInAnyRelease,
+} from '../chapter-list.js';
 import { chapterLabel } from '../chapter-label.js';
 import { PosterNumbers } from '@/components/manga/manga-card';
 import { useCommunityScore } from '@/stores/useSourceNumbersStore.js';
@@ -1163,6 +1167,7 @@ function buildMangaDetailView(
   const activeMappingId = activeMapping?.id;
   const activeChapters = chaptersForMapping(chapters, activeMappingId);
   const rows = chapterRows(activeChapters, {
+    savedChapters: chaptersForMapping(allChapters, activeMappingId),
     languages: chapterWindow?.languageOrder,
     readStates: data.readStates,
     downloads,
@@ -1183,7 +1188,11 @@ function buildMangaDetailView(
   const continueChapter =
     lastReadChapter !== undefined &&
     !chapterLanguageAllowed(titleLanguages, normalizeChapterLanguage(lastReadChapter.language))
-      ? continueInOtherLanguage(activeChapters, lastReadChapter, readChapterIds(data.readStates))
+      ? continueInOtherLanguage(
+          activeChapters,
+          lastReadChapter,
+          readChapterIdsInAnyRelease(allChapters, data.readStates),
+        )
       : (lastReadChapter ??
         (lastReadId === undefined ? firstChapterRow(rows)?.chapter : undefined));
   const customCoverUrl = manga.userOverrides?.coverImageUrl;
