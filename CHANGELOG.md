@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The library opens on what to read: one title to continue, up to three with new chapters, then everything you saved; empty shelves are gone. Search and Filters are icons beside the title, and order, layout, saved views, Select titles, Updates and Activity are in the filter sheet. On phones, pull down to check for new chapters; wider screens have a button for it (#773).
 - On phones, Discover opens with full-width covers you can swipe, each with its title, Open and a heart to save it, and the next section showing below (#771).
 - on phones, the title page opens with the cover art behind the header, fading into the page.
 - a title's offline badge now sits on its cover, and a chapter's download badge beside its name, so neither moves the page when it appears.
