@@ -650,6 +650,28 @@
       }
     },
     {
+      "name": "sheet-icons",
+      "title": "Sheet Icons",
+      "description": "The phone sheets' own icons, with the paths of the approved mockups.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/sheet-icons.ts",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": [
+        "lucide-react"
+      ],
+      "meta": {
+        "version": "a3ad1060",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/a3ad1060/packages/design-system/src/components/sheet-icons.ts",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
       "name": "divided-list",
       "title": "Divided List",
       "description": "A divided list grouping rows without per-row borders.",
@@ -1292,7 +1314,7 @@
     {
       "name": "action-menu",
       "title": "Action Menu",
-      "description": "One action list: a Menu on a fine pointer, a bottom Sheet of 56px rows on a coarse pointer or below 600px.",
+      "description": "One action list: a Menu on a fine pointer, a bottom Sheet of 52px rows on a coarse pointer or below 600px.",
       "type": "registry:component",
       "files": [
         {

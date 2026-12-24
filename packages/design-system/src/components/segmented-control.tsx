@@ -39,6 +39,8 @@ export interface SegmentedControlProps<T extends string> {
   scroll?: boolean;
   /** `sm` is the 36px toolbar trough (44px on coarse pointers) that sits beside `SelectTrigger size="sm"`; `lg` is a 44px target that shows an option's icon beside its label. */
   size?: 'default' | 'sm' | 'lg';
+  /** The checked option is a plain fill with no theme edge, as in the phone's sheets. */
+  soft?: boolean;
   className?: string;
 }
 
@@ -47,9 +49,12 @@ export interface SegmentedControlProps<T extends string> {
 // stretch the theme's edge and radius).
 const INDICATOR_BASE =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform only; there is no token for that property list.
-  'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) rounded-btn transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+  'pointer-events-none absolute left-0 top-0 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) translate-x-(--segmented-control-indicator-left) translate-y-(--segmented-control-indicator-top) transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
-const INDICATOR = cn(INDICATOR_BASE, 'edge bg-surface-raised shadow-sm');
+const INDICATOR = cn(INDICATOR_BASE, 'rounded-btn edge bg-surface-raised shadow-sm');
+
+/** The trough's own corner; `bg-surface` stands apart from the raised sheet behind it. */
+const SOFT_INDICATOR = cn(INDICATOR_BASE, 'rounded-badge bg-surface shadow-sm');
 
 const ITEM = cn(
   buttonVariants.ghost,
@@ -106,6 +111,7 @@ export function SegmentedControl<T extends string>({
   fill = false,
   scroll = false,
   size = 'default',
+  soft = false,
   className,
 }: SegmentedControlProps<T>) {
   const stage = tone === 'stage';
@@ -134,7 +140,9 @@ export function SegmentedControl<T extends string>({
         className,
       )}
     >
-      {stage ? null : <UiSdkSegmentedControlIndicator aria-hidden className={INDICATOR} />}
+      {stage ? null : (
+        <UiSdkSegmentedControlIndicator aria-hidden className={soft ? SOFT_INDICATOR : INDICATOR} />
+      )}
       {options.map((option) => (
         <UiSdkSegmentedControlItem
           key={option.value}

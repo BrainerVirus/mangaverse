@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { cn } from '@app/design-system';
+import { cn, sheetRowClass } from '@app/design-system';
 import { isNavActive, type NavItem } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
 import { navItemLabel } from './release-badge.js';
@@ -24,15 +24,15 @@ export function SheetNavLinks({
   currentPath,
   onNavigate,
   releaseCount = 0,
-  divided = false,
+  rows = false,
   leading,
 }: {
   items: readonly NavItem[];
   currentPath: string;
   onNavigate: (item: NavItem) => void;
   releaseCount?: number;
-  /** Separate each direct row with a hairline, as the phone More sheet does. */
-  divided?: boolean;
+  /** The bottom sheet's plain 52px rows between hairlines, as the phone More sheet shows them. */
+  rows?: boolean;
   /** An extra row rendered above the links in the same inset and divider rhythm. */
   leading?: ReactNode;
 }) {
@@ -40,10 +40,10 @@ export function SheetNavLinks({
   return (
     // `-mx-3` pulls the rows' own 12px inset back out, so each icon lines up with the
     // sheet title while the hover and active fills still reach past the text.
-    // A divided row sits in a square wrapper that carries the hairline: on the rounded row itself
+    // A sheet row sits in a square wrapper that carries the hairline: on the rounded row itself
     // the line would bend around its corners.
-    <div className={cn('-mx-3 flex flex-col', divided ? 'divide-y divide-border' : 'gap-0.5')}>
-      {divided && leading !== undefined ? <div>{leading}</div> : leading}
+    <div className={cn('flex flex-col', rows ? 'divide-y divide-border' : '-mx-3 gap-0.5')}>
+      {rows && leading !== undefined ? <div>{leading}</div> : leading}
       {items.map((item) => {
         const { to, icon: Icon } = item;
         const label = i18n._(item.label);
@@ -61,22 +61,30 @@ export function SheetNavLinks({
               event.preventDefault();
               onNavigate(item);
             }}
-            className={cn(
-              'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-              isActive
-                ? 'bg-surface font-semibold text-foreground shadow-sm'
-                : 'text-foreground hover:bg-surface/70',
-            )}
+            className={
+              rows
+                ? cn(sheetRowClass, isActive && 'bg-muted font-semibold')
+                : cn(
+                    'flex min-h-11 items-center gap-3 rounded-control px-3 py-2 type-label transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                    isActive
+                      ? 'bg-surface font-semibold text-foreground shadow-sm'
+                      : 'text-foreground hover:bg-surface/70',
+                  )
+            }
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'grid size-8 shrink-0 place-items-center rounded-control',
-                isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
-              )}
-            >
-              <Icon className="size-5" />
-            </span>
+            {rows ? (
+              <Icon aria-hidden="true" />
+            ) : (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'grid size-8 shrink-0 place-items-center rounded-control',
+                  isActive ? 'bg-primary text-primary-foreground' : 'text-muted-foreground',
+                )}
+              >
+                <Icon className="size-5" />
+              </span>
+            )}
             {label}
             {itemCount > 0 ? (
               <span className="ms-auto">
@@ -85,7 +93,7 @@ export function SheetNavLinks({
             ) : null}
           </Link>
         );
-        return divided ? <div key={to}>{link}</div> : link;
+        return rows ? <div key={to}>{link}</div> : link;
       })}
     </div>
   );

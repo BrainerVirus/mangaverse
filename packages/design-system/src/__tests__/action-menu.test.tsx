@@ -77,7 +77,7 @@ describe('ActionMenu', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('Given a coarse pointer or a narrow window, When the trigger is pressed, Then the same actions open as a titled bottom sheet of 56px rows', async () => {
+  it('Given a coarse pointer or a narrow window, When the trigger is pressed, Then the same actions open as a titled bottom sheet of 52px rows', async () => {
     stubMedia(true);
     const user = userEvent.setup();
     renderActionMenu();
@@ -98,7 +98,7 @@ describe('ActionMenu', () => {
       'Share',
       'Remove from library',
     ]);
-    for (const row of rows) expect(row).toHaveClass('min-h-14');
+    for (const row of rows) expect(row).toHaveClass('min-h-13');
     // The separator splits the rows into two divided lists.
     expect(screen.getAllByRole('list')).toHaveLength(2);
   });

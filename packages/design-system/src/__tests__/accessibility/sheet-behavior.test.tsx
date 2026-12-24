@@ -301,7 +301,9 @@ describe('Sheet behavior parity', () => {
       expect(dialog).toHaveClass('fixed', 'z-50', 'overflow-y-auto', ...popupClasses);
       expect(dialog).toHaveAttribute('aria-modal', 'true');
       expect(dialog).toHaveAttribute('data-open');
-      const panel = dialog.querySelector('[data-glass-tier="thick"]');
+      const panel = dialog.querySelector(
+        side === 'bottom' ? '[data-sheet-surface="solid"]' : '[data-glass-tier="thick"]',
+      );
       expect(panel).toHaveClass(radius, 'flex-col', 'gap-4');
       expect(dialog.querySelector('.safe-area-bottom')).toHaveAttribute('aria-hidden', 'true');
     },
