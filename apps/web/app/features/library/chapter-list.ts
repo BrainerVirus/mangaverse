@@ -1,5 +1,4 @@
 import {
-  chapterGroupKey,
   chapterLanguageAllowed,
   normalizeChapterLanguage,
   type Chapter,
@@ -58,11 +57,6 @@ export function continueInOtherLanguage(
         (finished ? chapter.index > lastRead.index : chapter.index >= lastRead.index),
     ) ?? ordered.at(-1)
   );
-}
-
-/** Chapters per language: other releases of one chapter in one language count once. */
-export function countChapters(chapters: readonly Chapter[]): number {
-  return new Set(chapters.map(chapterGroupKey)).size;
 }
 
 function chapterTimestamp(chapter: Chapter): string | undefined {

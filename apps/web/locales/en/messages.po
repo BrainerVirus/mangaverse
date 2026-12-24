@@ -785,6 +785,12 @@ msgstr "Mark unread"
 msgid "chapters.action.readIn"
 msgstr "Read in {language}"
 
+#. Opens another release of this one chapter in another language: its name, then a number.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.action.readInVersion"
+msgstr "Read in {language}, version {version}"
+
 #. Opens another release of the same chapter in the same language; a number follows.
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -846,20 +852,17 @@ msgstr "{failedPages, plural, one {# page could not be downloaded} other {# page
 msgid "chapters.download.failedTitle"
 msgstr "The download failed"
 
+#. Button on a chapter row with a saved or stopped download, and the title of its menu: chapter number, then the state, such as "Offline" or "Download failed".
 #. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.download.notDownloaded"
-msgstr "Not downloaded"
+msgid "chapters.download.manage"
+msgstr "Download of chapter {0}: {status}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.download.offline"
 msgstr "Offline"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.download.offlineHint"
-msgstr "Download this chapter for offline reading"
 
 #. Completed pages over total pages for a partial chapter download.
 #. js-lingui-explicit-id
@@ -1634,16 +1637,20 @@ msgstr "Custom cover"
 msgid "detail.dbNotReady"
 msgstr "Local database is not ready."
 
+#. Accessible name of a button that cancels a chapter download; chapter number follows.
 #. Accessible name of the sticky download action that cancels a chapter download; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.download.cancel"
 msgstr "Cancel download: chapter {0}"
 
+#. Accessible name of a download button for a chapter; chapter number follows.
 #. Accessible name of the sticky download action for a chapter; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.download.download"
 msgstr "Download chapter {0}"
@@ -13792,7 +13799,6 @@ msgid "storage.downloadsNotReady"
 msgstr "Downloads are not ready."
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.cancelled"
 msgstr "Paused"
@@ -13808,7 +13814,6 @@ msgid "storage.downloadStatus.downloading"
 msgstr "Downloading"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.failed"
 msgstr "Failed"

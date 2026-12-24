@@ -83,7 +83,12 @@ import { chaptersForMapping, continueInOtherLanguage, readChapterIds } from '../
 import { chapterLabel } from '../chapter-label.js';
 import { PosterNumbers } from '@/components/manga/manga-card';
 import { useCommunityScore } from '@/stores/useSourceNumbersStore.js';
-import { chapterRows, firstChapterRow, type ChapterRow } from '../chapter-rows.js';
+import {
+  chapterRows,
+  firstChapterRow,
+  summarizeOfflineRows,
+  type ChapterRow,
+} from '../chapter-rows.js';
 import { shareTitle } from '@/lib/share-title.js';
 import { userFailureMessage } from '../failure-message.js';
 import { LIBRARY_STATUS_ENTRIES, localizeLibraryStatus } from '../status-labels.js';
@@ -93,7 +98,7 @@ import type {
   DownloadCommand,
   DownloadProgress,
 } from '@/features/downloads/types.js';
-import { summarizeOffline, type OfflineSummary } from '@/features/downloads/offline-summary.js';
+import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import { ConfirmRemoveFromLibraryDialog } from './ConfirmRemoveFromLibraryDialog.js';
 import { MangaChapterList } from './MangaChapterList.js';
@@ -348,6 +353,7 @@ interface ReadingFactsProps {
   readonly chapters: readonly Chapter[];
   readonly readStates?: readonly ChapterReadState[] | undefined;
   readonly offline?: OfflineSummary | undefined;
+  readonly showStatus: boolean;
 }
 
 function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
@@ -399,7 +405,14 @@ function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
  * stamp prefers the provider's release date and falls back to the row's `createdAt`: a
  * provider re-check bumps `updatedAt` on unchanged chapters too.
  */
-function ReadingFacts({ entry, unreadCount, chapters, readStates, offline }: ReadingFactsProps) {
+function ReadingFacts({
+  entry,
+  unreadCount,
+  chapters,
+  readStates,
+  offline,
+  showStatus,
+}: ReadingFactsProps) {
   const { t, i18n } = useLingui();
   const lastRead = chapters.find((chapter) => chapter.id === entry.lastReadChapterId);
   const lastReadState = readStates?.find((state) => state.chapterId === entry.lastReadChapterId);
@@ -442,9 +455,11 @@ function ReadingFacts({ entry, unreadCount, chapters, readStates, offline }: Rea
           <time dateTime={updatedAt}>{formatDate(updatedAt)}</time>
         </DesignFact>
       ) : null}
-      <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>
-        {localizeLibraryStatus(i18n, entry.status)}
-      </DesignFact>
+      {showStatus ? (
+        <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>
+          {localizeLibraryStatus(i18n, entry.status)}
+        </DesignFact>
+      ) : null}
       {offline !== undefined && offline.totalChapters > 0 ? (
         <OfflineFact offline={offline} />
       ) : null}
@@ -454,10 +469,10 @@ function ReadingFacts({ entry, unreadCount, chapters, readStates, offline }: Rea
 
 function ReadingFactsHost({
   view,
-  offline,
+  phone = false,
 }: {
   readonly view: MangaDetailView;
-  readonly offline: OfflineSummary | undefined;
+  readonly phone?: boolean;
 }) {
   const entry = view.data.libraryEntry;
   if (entry === undefined) return null;
@@ -471,7 +486,9 @@ function ReadingFactsHost({
       }
       chapters={view.allChapters}
       readStates={view.data.readStates}
-      offline={offline}
+      offline={view.offline}
+      // The About tab has the reading status picker, and the title's own status beside these.
+      showStatus={!phone}
     />
   );
 }
@@ -1116,6 +1133,8 @@ interface MangaDetailView {
   readonly activeChapters: readonly Chapter[];
   /** The active chapters as the list shows them: one per number. */
   readonly rows: readonly ChapterRow[];
+  /** Counted in rows, like the unread count; from every saved chapter while the list is empty. */
+  readonly offline: OfflineSummary;
   readonly continueChapter?: Chapter;
   readonly lastReadChapter?: Chapter;
   readonly customCoverUrl?: string;
@@ -1127,6 +1146,7 @@ function buildMangaDetailView(
   data: MangaDetailData,
   viewedMappingId: ProviderMappingId | null,
   chapterWindow?: ChapterWindowProps,
+  downloads?: readonly ChapterDownloadState[],
 ): MangaDetailView {
   const { manga, libraryEntry } = data;
   const allChapters = data.chapters;
@@ -1145,6 +1165,7 @@ function buildMangaDetailView(
   const rows = chapterRows(activeChapters, {
     languages: chapterWindow?.languageOrder,
     readStates: data.readStates,
+    downloads,
   });
   // Continue pins the stored last-read chapter by exact id, independent of the
   // active mapping or the language-filtered window. Only a profile with no
@@ -1170,6 +1191,7 @@ function buildMangaDetailView(
 
   return {
     data,
+    offline: summarizeOfflineRows(rows.length > 0 ? rows : chapterRows(allChapters, { downloads })),
     chapters,
     allChapters,
     activeChapters,
@@ -1600,12 +1622,7 @@ function AboutPanel({ props, view, phone }: DetailHostProps & { readonly phone: 
   const entry = view.data.libraryEntry;
   return (
     <div className="flex flex-col gap-6">
-      {phone ? (
-        <ReadingFactsHost
-          view={view}
-          offline={summarizeOffline(view.allChapters, props.downloads)}
-        />
-      ) : null}
+      {phone ? <ReadingFactsHost view={view} phone /> : null}
       <MangaFacts
         manga={view.data.manga}
         activeMapping={view.activeMapping}
@@ -2307,7 +2324,12 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     ...(props.loadUnmergePreview === undefined ? {} : { loadPreview: props.loadUnmergePreview }),
     ...(props.onUnmerge === undefined ? {} : { onUnmerge: props.onUnmerge }),
   });
-  const view = buildMangaDetailView(props.data, viewedMappingId, props.chapterWindow);
+  const view = buildMangaDetailView(
+    props.data,
+    viewedMappingId,
+    props.chapterWindow,
+    props.downloads,
+  );
   const { manga, libraryEntry } = view.data;
   const isLibraryPending = props.isLibraryActionPending ?? false;
 
@@ -2375,7 +2397,6 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   const description =
     manga.description === undefined ? '' : toReadableDescription(manga.description);
   const continueChapter = view.continueChapter;
-  const offlineSummary = summarizeOffline(view.allChapters, props.downloads);
 
   return (
     <section
@@ -2409,7 +2430,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
         />
 
         <div data-detail-side className={HERO_SIDE}>
-          <MangaDetailCover view={view} offline={offlineSummary} />
+          <MangaDetailCover view={view} offline={view.offline} />
 
           <DetailPrimaryActions
             props={props}
@@ -2421,7 +2442,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
           />
 
           {/* A phone's are in the About tab: under the synopsis they would push the chapters away. */}
-          {hasTopBar ? null : <ReadingFactsHost view={view} offline={offlineSummary} />}
+          {hasTopBar ? null : <ReadingFactsHost view={view} />}
         </div>
 
         <div data-detail-main className={HERO_MAIN}>

@@ -29,7 +29,6 @@ export { MangaRelatedTitles } from './components/MangaRelatedTitles.js';
 export {
   chaptersForMapping,
   chaptersInLanguages,
-  countChapters,
   filterChapters,
   nextUnreadChapter,
   readChapterIds,
@@ -38,6 +37,7 @@ export {
   type ChapterFilter,
   type ChapterSort,
 } from './chapter-list.js';
+export { chapterRowCounter } from './chapter-rows.js';
 export {
   fetchLibraryCardIndex,
   fetchLibraryItemsByIds,

@@ -443,8 +443,10 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
   const downloads = await stopDownloadsRead(page);
   await openTitle(page);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await page.getByRole('button', { name: 'More actions for chapter 1' }).click();
-  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: 'Download chapter 1', exact: true })
+    .click();
   const badge = page.locator('[data-detail-header]').getByLabel('1 of 1 chapter offline');
   await expect(badge).toBeVisible({ timeout: 60_000 });
   await waitForPingQuiet(page);
@@ -527,8 +529,10 @@ test('Given a failed download in German, When the saved downloads land late, The
   const downloads = await stopDownloadsRead(page);
   await openTitle(page);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await page.getByRole('button', { name: 'More actions for chapter 1' }).click();
-  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: 'Download chapter 1', exact: true })
+    .click();
   const rows = page.locator('li[data-position]');
   const row = rows.filter({ hasText: 'The Summoner' });
   await expect(row.getByText('Download failed', { exact: true })).toBeVisible({ timeout: 60_000 });
@@ -538,7 +542,6 @@ test('Given a failed download in German, When the saved downloads land late, The
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await waitForPingQuiet(page);
 
-  // The title's width is left out: it gives way to the badge on its own line.
   const places = () =>
     rows.evaluateAll((items) =>
       items.map((item) =>
@@ -559,7 +562,7 @@ test('Given a failed download in German, When the saved downloads land late, The
     await waitForPingQuiet(page);
     await expect(row.getByText(/fehlgeschlagen/i)).toHaveCount(0);
   };
-  const badge = row.locator('[id^="chapter-download-"]');
+  const badge = row.locator('[data-chapter-download]');
   const press = row.locator('button').first();
 
   await downloads.arm('held');
@@ -571,19 +574,19 @@ test('Given a failed download in German, When the saved downloads land late, The
     await expect(row.getByText(/fehlgeschlagen/i).filter({ visible: true }), label).toBeVisible();
     await page.waitForTimeout(300);
     expect.soft(await places(), label).toEqual(before);
-    await expect.soft(row.getByText('Fehlgeschlagen', { exact: true }), label).toBeVisible();
-    await expect.soft(press, label).toHaveAccessibleDescription(/Der Download ist fehlgeschlagen$/);
+    await expect.soft(badge, label).toHaveText('Download fehlgeschlagen');
+    await expect.soft(press, label).toHaveAccessibleDescription(/^Download fehlgeschlagen/);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), label).toBe(width);
     expect.soft(await page.locator('main').evaluate((main) => main.scrollWidth), label).toBe(width);
     await shot(page, `late-failed-${width}`);
 
     if (width !== 320) continue;
     // A label longer than any translation is cut, never wrapped or pushed out of the row.
-    await row.getByText('Fehlgeschlagen', { exact: true }).evaluate((text) => {
+    await badge.evaluate((text) => {
       text.textContent = 'Ein langes Wort '.repeat(4).slice(0, 60);
     });
     expect(await places(), 'long label').toEqual(before);
-    const [inner, outer] = [await box(badge), await box(press)];
+    const [inner, outer] = [await box(row.locator('[id^="chapter-meta-"]')), await box(press)];
     expect(inner.x).toBeGreaterThanOrEqual(outer.x);
     expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
   }

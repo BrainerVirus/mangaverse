@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { Check, ChevronDown, Globe, LoaderCircle, Undo2 } from 'lucide-react';
+import { ChevronDown, Globe, LoaderCircle, Undo2 } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import {
   Button,
@@ -159,9 +159,12 @@ export function ChapterLanguageText({
 export function ChapterLanguagePicker({
   choice,
   chapterCount,
+  totalCount,
 }: {
   readonly choice: ChapterLanguageChoice;
   readonly chapterCount: number;
+  /** The rows of every language together; unknown while one of them was never loaded. */
+  readonly totalCount: number | undefined;
 }) {
   const { t } = useLingui();
   const asSheet = useMinWidth(SHEET_QUERY);
@@ -203,6 +206,7 @@ export function ChapterLanguagePicker({
   const list = (
     <LanguageRows
       choice={choice}
+      totalCount={totalCount}
       onChoose={(selection) => {
         setOpen(false);
         choice.onChoose(selection);
@@ -263,20 +267,14 @@ function sortOptions(choice: ChapterLanguageChoice): readonly ChapterLanguageOpt
   );
 }
 
-/** Every chapter in every language; unknown while one of them was never loaded. */
-function totalCount(options: readonly ChapterLanguageOption[]): number | undefined {
-  return options.reduce<number | undefined>(
-    (total, { count }) => (total === undefined || count === undefined ? undefined : total + count),
-    0,
-  );
-}
-
 /** The title's own languages, each by its short code and its own name, then all of them. */
 function LanguageRows({
   choice,
+  totalCount,
   onChoose,
 }: {
   readonly choice: ChapterLanguageChoice;
+  readonly totalCount: number | undefined;
   readonly onChoose: (selection: ContentSelection | undefined) => void;
 }) {
   const { t } = useLingui();
@@ -312,7 +310,7 @@ function LanguageRows({
         <LanguageRow
           mark={<Globe aria-hidden className="size-4" />}
           label={selectionName(ALL_CONTENT_LANGUAGES)}
-          count={totalCount(choice.options)}
+          count={totalCount}
           selected={choice.selection.kind === 'all'}
           onSelect={() => onChoose(ALL_CONTENT_LANGUAGES)}
         />
@@ -372,7 +370,6 @@ function LanguageRow({
               <span className="type-meta wrap-break-word text-muted-foreground">{detail}</span>
             )}
           </span>
-          {selected ? <Check aria-hidden className="size-4 shrink-0" /> : null}
           {count === undefined ? null : (
             <span className="shrink-0 text-muted-foreground tabular-nums">
               <span aria-hidden>{count}</span>

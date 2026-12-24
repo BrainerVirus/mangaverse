@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   toChapterId,
@@ -12,6 +12,7 @@ import {
   type Chapter,
   type ChapterReadState,
 } from '@app/shared';
+import { LONG_PRESS_MS } from '@/lib/long-press.js';
 import { MangaChapterList } from './MangaChapterList.js';
 
 if (typeof HTMLElement.prototype.scrollIntoView !== 'function') {
@@ -247,22 +248,89 @@ describe('MangaChapterList', () => {
     expect(screen.getByText('Downloading 7/10')).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
-    await screen.findByRole('menuitem', { name: 'Retry' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Retry' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'retry');
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
-    await screen.findByRole('menuitem', { name: 'Remove' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'remove');
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 2' }));
-    await screen.findByRole('menuitem', { name: 'Cancel' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-2'), 'cancel');
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 3' }));
-    await screen.findByRole('menuitem', { name: 'Download' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Download' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-3'), 'download');
+    const partial = { name: 'Download of chapter 1: Partial 2/3' };
+    await user.click(screen.getByRole('button', partial));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Retry' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-1'), 'retry');
+    await user.click(screen.getByRole('button', partial));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-1'), 'remove');
+    await user.click(screen.getByRole('button', { name: 'Cancel download: chapter 2' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-2'), 'cancel');
+    await user.click(screen.getByRole('button', { name: 'Download chapter 3' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-3'), 'download');
+  });
+
+  describe.each([
+    ['another language', 'en'],
+    ['another release of the same language', 'es'],
+  ])('Given a row whose saved copy is in %s', (_, language) => {
+    const releases = [
+      { ...chapter('unsaved', 1), language: 'es' },
+      { ...chapter('saved', 1), language },
+      { ...chapter('next', 2), language: 'es' },
+    ];
+    const saved = {
+      chapterId: toChapterId('saved'),
+      status: 'complete',
+      pageCount: 3,
+      completedPages: 3,
+      failedPages: 0,
+    } as const;
+    const setup = (extra: Partial<Parameters<typeof MangaChapterList>[0]> = {}) => {
+      const onOpenChapter = vi.fn<(id: string) => void>();
+      const onDownloadCommand = vi.fn<(id: string, command: string) => void>();
+      render(
+        <MangaChapterList
+          chapters={releases}
+          languageOrder={['es', 'en']}
+          mappingId={MAPPING_ID}
+          downloads={[saved]}
+          onOpenChapter={onOpenChapter}
+          onDownloadCommand={onDownloadCommand}
+          {...extra}
+        />,
+      );
+      return { user: userEvent.setup(), onOpenChapter, onDownloadCommand };
+    };
+
+    it('Then it opens that copy, says it is offline, and is not downloaded again', async () => {
+      const { user, onOpenChapter, onDownloadCommand } = setup();
+      const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+      expect(open).toHaveAccessibleDescription(/Offline$/);
+      await user.click(open);
+      expect(onOpenChapter).toHaveBeenCalledWith('saved');
+      await user.click(screen.getByRole('button', { name: 'Download chapters' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'All unread' }));
+      expect(onDownloadCommand.mock.calls).toEqual([['next', 'download']]);
+    });
+
+    it('When the other release was started, Then the copy still shows and can be removed', async () => {
+      const { user, onOpenChapter, onDownloadCommand } = setup({
+        readStates: [
+          {
+            chapterId: toChapterId('unsaved'),
+            mangaId: MANGA_ID,
+            progress: { readPercent: 10, lastPageIndex: 1, completed: false },
+          },
+        ],
+      });
+      await user.click(screen.getByRole('button', { name: 'Open Chapter 1' }));
+      expect(onOpenChapter).toHaveBeenCalledWith('unsaved');
+      await user.click(screen.getByRole('button', { name: 'Download of chapter 1: Offline' }));
+      expect(screen.getByRole('menuitem', { name: 'Download' })).toBeInTheDocument();
+      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+      expect(onDownloadCommand.mock.calls).toEqual([['saved', 'remove']]);
+    });
+
+    it('When both are saved, Then Remove removes both', async () => {
+      const { user, onDownloadCommand } = setup({
+        downloads: [saved, { ...saved, chapterId: toChapterId('unsaved') }],
+      });
+      await user.click(screen.getByRole('button', { name: 'Download of chapter 1: Offline' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+      expect(onDownloadCommand.mock.calls.map(([id]) => id).sort()).toEqual(['saved', 'unsaved']);
+    });
   });
 
   it('filters to unread and read chapters', () => {
@@ -498,7 +566,10 @@ describe('MangaChapterList', () => {
       />,
     );
     const firstRow = screen.getAllByRole('listitem').at(-1)!;
-    expect(within(firstRow).getAllByRole('button')).toHaveLength(2);
+    expect(within(firstRow).getAllByRole('button')).toHaveLength(3);
+    expect(
+      within(firstRow).getByRole('button', { name: 'Download chapter 1' }),
+    ).toBeInTheDocument();
     expect(within(firstRow).getByRole('button', { name: 'Open Chapter 1' })).toBeInTheDocument();
     expect(
       within(firstRow).getByRole('button', { name: 'More actions for chapter 1' }),
@@ -580,27 +651,26 @@ describe('MangaChapterList branch coverage', () => {
     expect(screen.getByText('Download paused')).toBeInTheDocument();
     expect(screen.getByText('Download failed')).toBeInTheDocument();
     expect(screen.getByText('Partial 2/4')).toBeInTheDocument();
-    // The phone's short texts; CSS shows one of the two.
-    expect(screen.getByText('Paused')).toBeInTheDocument();
-    expect(screen.getByText('Failed')).toBeInTheDocument();
-    expect(screen.getByText('2/4')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Chapter 3' })).toHaveAccessibleDescription(
-      'Unread Download failed',
+      'Download failed Unread',
     );
     expect(screen.getByRole('button', { name: 'Open Chapter 5' })).toHaveAccessibleDescription(
       'Unread',
     );
 
     const user = userEvent.setup({ delay: null });
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel download: chapter 1' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'cancel');
 
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 2' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Download of chapter 2: Download paused' }),
+    );
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Resume' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-2'), 'retry');
 
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 3' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Download of chapter 3: Download failed' }),
+    );
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Retry' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-3'), 'retry');
   });
@@ -737,7 +807,7 @@ describe('MangaChapterList branch coverage', () => {
     const overflowItems = within(overflowMenu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent);
-    expect(overflowItems).toEqual(['Mark unread', 'Download']);
+    expect(overflowItems).toEqual(['Mark unread']);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
@@ -772,9 +842,63 @@ describe('MangaChapterList branch coverage', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
-    // The visible overflow button remains the primary path.
+    // Its own button is there for a pointer, the Tab key and a screen reader.
     await user.click(overflow);
     expect(await screen.findByRole('menu')).toBeVisible();
+  });
+
+  it('opens the row menu on a touch hold, and never the chapter under the finger', () => {
+    vi.useFakeTimers();
+    try {
+      const onOpenChapter = vi.fn<(chapterId: unknown) => void>();
+      render(
+        <MangaChapterList
+          chapters={chapters}
+          mappingId={MAPPING_ID}
+          onOpenChapter={onOpenChapter}
+          onSetChapterRead={() => {}}
+          onDownloadCommand={() => {}}
+        />,
+      );
+      const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+      const touch = { pointerType: 'touch', isPrimary: true };
+      // A tap only opens the chapter.
+      fireEvent.pointerDown(open, touch);
+      fireEvent.pointerUp(open, touch);
+      fireEvent.click(open, { detail: 1 });
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+      });
+      expect(onOpenChapter).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('menu')).toBeNull();
+
+      fireEvent.pointerDown(open, touch);
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+      });
+      fireEvent.pointerUp(open, touch);
+      fireEvent.click(open, { detail: 1 });
+      expect(screen.getByRole('menuitem', { name: 'Mark read' })).toBeInTheDocument();
+      expect(onOpenChapter).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows the menu button in the open where nothing can be downloaded', () => {
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+        onSetChapterRead={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /^Download chapter / })).toBeNull();
+    const menu = screen
+      .getByRole('button', { name: 'More actions for chapter 1' })
+      .closest('[data-chapter-menu]');
+    expect(menu).not.toHaveClass('opacity-0');
   });
 
   it('leaves the browser context menu alone and opens nothing when a row has no actions', () => {

@@ -11,7 +11,6 @@ import {
 import {
   chaptersForMapping,
   continueInOtherLanguage,
-  countChapters,
   nextUnreadChapter,
   readChapterIds,
   selectChapters,
@@ -138,16 +137,6 @@ describe('chapter list selection', () => {
         readIds,
       }),
     ).toEqual([]);
-  });
-
-  it('counts a chapter once per language, whatever its number of releases', () => {
-    const release = (id: string, language: string) => ({
-      ...chapters[0]!,
-      id: toChapterId(id),
-      language,
-    });
-    expect(countChapters([release('a', 'en'), release('b', 'en')])).toBe(1);
-    expect(countChapters([release('a', 'en'), release('b', 'es')])).toBe(2);
   });
 
   it('lists the newest chapter first', () => {

@@ -3,8 +3,7 @@ import type { AppDrizzleDb } from '@app/db';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   chaptersForMapping,
-  chaptersInLanguages,
-  countChapters,
+  chapterRowCounter,
   libraryQueryKeys,
   markPreviousChaptersRead,
   setChapterRead,
@@ -238,8 +237,9 @@ export function chapterLanguageOptions(input: {
     ...localChapterLanguagesFor(input.chapters, input.mappingId),
     ...(input.canFetch ? (input.available ?? []) : []),
   ]);
+  const countRows = chapterRowCounter(chapters);
   return tags.map((tag) => {
-    const count = countChapters(chaptersInLanguages(chapters, [tag]));
+    const count = countRows([tag]);
     return count === 0 ? { tag } : { tag, count };
   });
 }

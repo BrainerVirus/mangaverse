@@ -19,13 +19,6 @@ function readFixture<T>(name: string): T {
   return JSON.parse(readFileSync(`${fixturesDir}/${name}`, 'utf8')) as T;
 }
 
-/** Overflow actions render as a menu on a fine pointer and as sheet rows on a coarse one. */
-function overflowAction(page: Page, name: string) {
-  return page
-    .getByRole('menuitem', { name, exact: true })
-    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: new RegExp(`^${name}$`) }));
-}
-
 /**
  * Two chapters with two-page chapters, and an image switch the test flips to fail the
  * second chapter's pages so the download ends failed, then reloads through Retry missing pages.
@@ -82,8 +75,10 @@ async function mockTwoChapterTitle(page: Page): Promise<{ failImages: (failed: b
 }
 
 async function startChapterDownload(page: Page, chapterIndex: number): Promise<void> {
-  await page.getByRole('button', { name: `More actions for chapter ${chapterIndex}` }).click();
-  await overflowAction(page, 'Download').click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: `Download chapter ${chapterIndex}`, exact: true })
+    .click();
 }
 
 test.beforeEach(async ({ page }) => {

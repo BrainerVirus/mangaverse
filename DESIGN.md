@@ -909,8 +909,15 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 - **Chapter rows:** one row per chapter number, whatever its languages and releases, newest first.
   The title is "Chapter 12" in the app's language, then the chapter's own name; under it one quiet
   line, `ES · EN · 3 d` (relative under 30 days, then the date). Unread is a dot and read a check,
-  said in words in the row's description. A row opens the release already started, else the reader's
-  first language; its menu opens the others.
+  said in words in the row's description. A row opens the release already
+  started, else one saved on this device, else the reader's first language. At its end one 20px icon
+  shows the download across all the row's releases (arrow, clock, spinner, check, warning): it
+  downloads or cancels at once, and a saved or stopped one opens a menu with Remove, since that
+  cannot be undone. A running or stopped download also leads the quiet line in words. Everything
+  else (other languages and releases, read state) opens by holding the row, right-click, Shift+F10
+  or the menu key; as on a cover, the "⋯" button shows on hover or focus with a fine pointer and
+  stays for screen readers and keyboard focus on touch. Offline, unread and language counts are all
+  in rows.
 
 ### 7.6. Reader
 

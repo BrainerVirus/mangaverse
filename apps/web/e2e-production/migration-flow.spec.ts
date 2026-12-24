@@ -752,8 +752,10 @@ test('Given a title with reading progress and an offline download, When migrated
   // Download chapter 2 and remember its reader target, then go back to chapter 1
   // so the last-read chapter returns to chapter 1.
   await page.goto(`/manga/dev-md-${TITLES[0].id}`);
-  await page.getByRole('button', { name: 'More actions for chapter 2' }).click();
-  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: 'Download chapter 2', exact: true })
+    .click();
   await expect(page.getByText('1 of 2 chapters offline')).toBeVisible({ timeout: 60_000 });
   await waitForPingQuiet(page);
   await page.getByRole('button', { name: /Chapter 2 · The Second/ }).click({ force: true });

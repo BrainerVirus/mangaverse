@@ -130,7 +130,7 @@ describe('ChapterLanguagePicker', () => {
     expect(within(rows[1]!).getByText('Español')).toHaveAttribute('lang', 'es');
   });
 
-  it('Given no choice of its own, Then the title has no way back to offer, and all has its total', async () => {
+  it('Given no choice of its own, Then the title has no way back to offer, and all counts rows as its chip would', async () => {
     const { user } = setup({
       title: undefined,
       options: [
@@ -141,7 +141,7 @@ describe('ChapterLanguagePicker', () => {
     await user.click(chip());
     const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });
     expect(within(dialog).queryByRole('button', { name: /^Same as my settings/ })).toBeNull();
-    expect(within(dialog).getByRole('button', { name: /^All languages/ })).toHaveTextContent('3');
+    expect(within(dialog).getByRole('button', { name: /^All languages/ })).toHaveTextContent('2');
   });
 
   it.each([

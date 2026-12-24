@@ -639,7 +639,9 @@ it('keeps the resume play glyph on a paused download under Spanish copy', async 
       onDownloadCommand={() => {}}
     />,
   );
-  await user.click(screen.getByRole('button', { name: 'Más acciones para el capítulo 1' }));
+  await user.click(
+    screen.getByRole('button', { name: 'Descarga del capítulo 1: Descarga pausada' }),
+  );
   const resume = await screen.findByRole('menuitem', { name: 'Reanudar' });
   expect(resume.querySelector('.lucide-play')).not.toBeNull();
 });
