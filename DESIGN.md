@@ -672,6 +672,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     or "Continue" and the library heart, 48px each. The button fills the row on a phone.
   - **A source whose lists give no chapter count is asked for the poster on screen**, once the
     lists and their scores have settled: the title's own chapter request, kept on the device, so "Read ch. 1" opens at once.
+    It is an extra: it never joins the refresh queue, stops when the page is left, waits briefly,
+    and after a refusal leaves the source alone. A tap on a title always asks the source afresh.
   - **The page's gutter is 48px at desktop** (`PageContainer variant="poster"`), for the poster's text
     and every section under it, so they share one edge.
   - **"Read ch. 1" goes straight to the reader.** Chapters not on the device yet are asked for once,
@@ -683,7 +685,9 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     the empty frame, so Retry is on the first screen.
   - **The swipe belongs to the browser.** There are no touch handlers, a 16px strip at the start edge
     stays outside the scroller for the system Back swipe, and the position bars across the top (3px
-    lines in 44px targets) and Tab reach every slide. Reduced motion makes the bars jump.
+    lines in 44px targets) and Tab reach every slide. Reduced motion makes the bars jump. The bars
+    are white on a phone; from the tablet class up, where some stand on the page colour, the current
+    one is ink with a page-colour edge and the others are faint.
   - **Large art is an extra.** The card's cover shows first; the source's larger size
     (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
     only. It has its own place in the cover cache, so it never evicts the card's cover.

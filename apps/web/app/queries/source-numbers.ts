@@ -10,20 +10,16 @@ import {
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { addChapterNews, addCommunityScores } from '@/stores/useSourceNumbersStore.js';
 import { getProviderBinding, resolveInstalledProvider } from '../lib/provider-registry.js';
+import { BACKGROUND_LIMITS, isResting, rest, REST_MS } from './background-requests.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** After a refusal (a 429, or a gateway that does not allow the request yet) the source rests. */
-const REST_MS = 30 * 60 * 1000;
 /** Five full previews. The request URL stays under the gateway's 4096 characters. */
 const MAX_IDS = 80;
 /** As long as Discover's own lists stay fresh. */
 const NEWS_STALE_MS = 5 * 60 * 1000;
-const TIMEOUT_MS = 15_000;
-const GATE_WAIT_MS = 10_000;
 
 /** When each title was last asked about, so no title is asked twice in a day. */
 const askedAt = new Map<MangaId, number>();
-const restUntil = new Map<string, number>();
 
 /** Neither request is urgent, so neither waits long. */
 async function numbersContext(
@@ -35,8 +31,7 @@ async function numbersContext(
     manifest: provider.manifest,
     providerId,
     settings: await loadProviderSettings(db, providerId),
-    timeoutMs: TIMEOUT_MS,
-    maxGateWaitMs: GATE_WAIT_MS,
+    ...BACKGROUND_LIMITS,
   };
 }
 
@@ -51,16 +46,6 @@ function titlesBySource(mangas: readonly MangaIdentity[]): ReadonlyMap<string, r
     bySource.set(providerId, ids.add(manga.id));
   }
   return new Map([...bySource].map(([providerId, ids]) => [providerId, [...ids]]));
-}
-
-/** Leaves a source that refused alone for a while. The numbers are extras: a failure is silent. */
-function rest(providerId: string): null {
-  restUntil.set(providerId, Date.now() + REST_MS);
-  return null;
-}
-
-function isResting(providerId: string): boolean {
-  return (restUntil.get(providerId) ?? 0) > Date.now();
 }
 
 /** Asks one source about the titles it was not asked about today: one request for a page. */

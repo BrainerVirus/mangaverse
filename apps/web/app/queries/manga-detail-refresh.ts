@@ -68,7 +68,13 @@ export async function refreshMangaDetailForRoute(
   // Cancelled before any durable work (an abandoned navigation): the queue is left as it was.
   if (isCancelled(signal)) return false;
 
-  if (!queued) await enqueueMangaRefresh(db, mangaId, 'detail');
+  if (local === null || local.chapters.length === 0) {
+    // With nothing to read here, opening the title is a fresh chance: an earlier failure's backoff
+    // must not answer for the source.
+    await resetMangaRefreshJob(db, mangaId, 'detail');
+  } else if (!queued) {
+    await enqueueMangaRefresh(db, mangaId, 'detail');
+  }
   // Held back from the queue's log: when nothing is saved locally this call is
   // the page, so its failure is rethrown and the query cache logs it once.
   const failures: unknown[] = [];

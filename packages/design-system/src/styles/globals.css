@@ -1913,6 +1913,18 @@
   &[data-active="true"] {
     background-color: #fff;
   }
+
+  /* From the tablet class some bars stand on the page colour and some on the art. The one shown is
+     ink with a solid page-colour edge, so one of the two always stands out; the others are faint. */
+  @media (width >= 37.5rem) {
+    background-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 35%, transparent);
+
+    &[data-active="true"] {
+      background-color: var(--foreground);
+      box-shadow: 0 0 0 2px var(--background);
+    }
+  }
 }
 
 /* The page title and the poster's own text over art: smaller than a heading, on purpose. */

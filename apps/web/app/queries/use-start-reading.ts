@@ -6,6 +6,7 @@ import type { MangaId } from '@app/shared';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { fetchStartChapter } from '@/features/library';
 import { readerSessionState } from '../lib/navigation-history.js';
+import { stopLoadedChapters } from './loaded-chapters.js';
 import { mangaDetailRefreshQueryOptions } from './manga-detail-refresh.js';
 
 /**
@@ -35,7 +36,7 @@ export function useStartReading(db: LocalDataHandle | null): {
     const find = async () => {
       const saved = await fetchStartChapter(db, mangaId);
       if (saved !== undefined) return saved;
-      // Joins the poster's own chapter request when that one is still running.
+      await stopLoadedChapters(queryClient, mangaId);
       await queryClient.fetchQuery({
         ...mangaDetailRefreshQueryOptions(db, queryClient, mangaId),
         staleTime: 0,

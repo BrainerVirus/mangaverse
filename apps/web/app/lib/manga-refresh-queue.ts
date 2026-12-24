@@ -267,6 +267,15 @@ async function retireRefreshedJob(
     );
   });
 
+  publishRefreshedDetail(queryClient, mangaId, refreshed);
+}
+
+/** Shows what a source just sent for a title, on its open page and in the library. */
+export function publishRefreshedDetail(
+  queryClient: QueryClient,
+  mangaId: MangaId,
+  refreshed: MangaDetailData | null,
+): void {
   if (refreshed === null) return;
   if (queryClient.getQueryState(libraryQueryKeys.detail(mangaId)) !== undefined) {
     queryClient.setQueryData(libraryQueryKeys.detail(mangaId), refreshed);

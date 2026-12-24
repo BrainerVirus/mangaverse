@@ -12,7 +12,7 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
-import { worstContrast } from './contrast.js';
+import { lineContrast, worstContrast } from './contrast.js';
 import { observeLayoutShift, readShifts } from './loading-shift.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
@@ -29,6 +29,7 @@ const TITLES = [
   'The Summoner',
   'A sixth title',
 ];
+const TITLE_BUTTON = 'title';
 const SHOTS = process.env.POSTER_HERO_SHOTS_DIR;
 /** A folder of real covers (`NN.256.jpg`, `NN.512.jpg`) for the screenshots. */
 const COVERS = process.env.POSTER_HERO_COVERS_DIR;
@@ -517,6 +518,8 @@ for (const [width, mode, shade] of [
     await serveTitles(page);
     await serveCovers(page, { shade });
     const worst: Record<string, number> = {};
+    const firstBar: Record<string, number> = {};
+    const lastBar: Record<string, number> = {};
     for (const theme of THEMES) {
       await page.goto('/theme');
       await page.getByRole('button', { name: `Select ${theme} theme` }).click();
@@ -537,9 +540,107 @@ for (const [width, mode, shade] of [
         ratios.push(await worstContrast(page, text));
       }
       worst[theme] = Math.min(...ratios);
+      const line = (index: number) => bars(page).nth(index).locator('span');
+      firstBar[theme] = await lineContrast(page, line(0), line(1));
+      // The last bar stands on the art itself.
+      await bars(page).last().click();
+      await expect(bars(page).last()).toHaveAttribute('aria-current', 'true');
+      await shot(page, `bars-${width}-${theme.replaceAll(/[^a-z]+/gi, '-')}-${mode}`);
+      lastBar[theme] = await lineContrast(page, line(4), line(3));
     }
     test.info().annotations.push({ type: 'contrast', description: JSON.stringify(worst) });
     expect(Math.min(...Object.values(worst)), JSON.stringify(worst)).toBeGreaterThanOrEqual(4.5);
+    // The current position bar stands out from the others, on the page colour and on the art.
+    for (const bar of [firstBar, lastBar]) {
+      expect(Math.min(...Object.values(bar)), JSON.stringify(bar)).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
+test('@webkit Given a long title at 834px, Then the blurred ground under it paints, light and dark, and reads over any cover', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await serveTitles(page);
+  const art = { shade: 0x00 };
+  await serveCovers(page, art);
+  for (const [mode, shade] of [
+    ['Light', 0x00],
+    ['Dark', 0xff],
+  ] as const) {
+    art.shade = shade;
+    await page.goto('/theme');
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: mode, exact: true })
+      .click();
+    await waitForPingQuiet(page);
+    await openDiscover(page);
+    // The second pass needs a cover the first did not keep: each has its own slide.
+    const index = mode === 'Light' ? 0 : 3;
+    await bars(page).nth(index).click();
+    const slide = slides(page).nth(index);
+    await expect(slide.locator('[data-poster-art="large"]')).toBeVisible();
+    const title = slide.getByRole('heading', { level: 2 }).locator('span');
+    const ratio = await worstContrast(page, title);
+    expect(ratio, mode).toBeGreaterThanOrEqual(4.5);
+    // Without the ground the same text fails, so it is the ground that carries it.
+    const bare = await page.addStyleTag({
+      content: '.poster-hero-text::before { display: none !important }',
+    });
+    expect(await worstContrast(page, title), `${mode}, no ground`).toBeLessThan(ratio);
+    await bare.evaluate((style) => (style as HTMLStyleElement).remove());
+    await shot(page, `ground-834-${mode}`);
+  }
+});
+
+for (const [name, open, arrived] of [
+  ['its title page', TITLE_BUTTON, /\/manga\//],
+  ['"Read ch. 1"', 'Read ch. 1', /\/reader\//],
+] as const) {
+  test(`Given the poster's own chapter request got a 429, When ${name} is opened, Then the source is asked again and it loads`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.setViewportSize(PHONE);
+    let refused = 0;
+    await routeMangaDex(page, 'feed', async (route) => {
+      if (refused > 0) return route.fallback();
+      refused += 1;
+      await route.fulfill({
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '1' },
+        body: JSON.stringify({
+          error: 'rate_limited',
+          source: 'gateway_quota',
+          scope: 'host_rate',
+          retryAfterMs: 1_000,
+          retryAfterSeconds: 1,
+        }),
+      });
+    });
+    await page.goto('/discover');
+    await expect.poll(() => refused, { timeout: 40_000 }).toBe(1);
+    await waitForPingQuiet(page);
+    const slide = slides(page).first();
+    await (
+      open === TITLE_BUTTON
+        ? slide.getByRole('heading', { level: 2 }).getByRole('button')
+        : slide.getByRole('button', { name: open })
+    ).click();
+    await expect(page).toHaveURL(arrived, { timeout: 40_000 });
+    if (open === TITLE_BUTTON) {
+      // Only a title with chapters has it.
+      await expect(page.getByRole('button', { name: /^Start reading · Ch\./ }).first()).toBeVisible(
+        { timeout: 40_000 },
+      );
+    }
+    await expect(page.getByText(/didn.t respond/)).toHaveCount(0);
   });
 }
 
