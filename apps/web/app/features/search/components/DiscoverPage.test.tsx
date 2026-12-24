@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -125,6 +125,20 @@ describe('Discover’s poster and shaped sections', () => {
     { id: 'trending', title: 'Trending', status: 'ok', results: titles },
     { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
   ]);
+
+  // The heart's pop registers GSAP's plugins, which read `matchMedia`; jsdom has none.
+  const { matchMedia } = globalThis;
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }));
+  });
+  // Not `unstubAllGlobals`: that would also drop the shared setup's own stubs.
+  afterEach(() => vi.stubGlobal('matchMedia', matchMedia));
 
   it('Given a loaded Trending section, Then the poster lists its first five titles and each reaches its handlers', () => {
     const onOpenManga = vi.fn<(mangaId: MangaIdentity['id']) => void>();

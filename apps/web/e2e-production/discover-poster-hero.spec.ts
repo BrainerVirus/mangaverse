@@ -482,9 +482,9 @@ test('Given 600px and wider, Then the art stands on the right, the text on the l
     expect(art.width).toBeCloseTo(frame.width * 0.8, 0);
     expect(art.x + art.width).toBeCloseTo(right, 0);
     const title = await settledBox(slide.getByRole('heading', { level: 2 }));
-    expect(title.x + title.width).toBeLessThan(frame.x + frame.width * 0.6);
     // The mockup's text edge: 24px, and 48px from the desktop class, with the headings under it.
     const edge = main.x + (viewport.width >= 1100 ? 48 : 24);
+    expect(title.width).toBeLessThanOrEqual(Math.min(620, frame.width * 0.56) + 1);
     expect(title.x).toBe(edge);
     const heading = page.locator('main').getByRole('heading', { level: 2, name: 'New chapters' });
     expect((await settledBox(heading)).x).toBe(edge);
