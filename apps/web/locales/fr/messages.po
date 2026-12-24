@@ -2829,6 +2829,7 @@ msgid "discover.sectionLoadFallback"
 msgstr "Cette section n’a pas pu se charger. Réessayez dans un instant."
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.seeAll"
 msgstr "Voir tout"
@@ -6966,7 +6967,7 @@ msgstr "{selectedCount, plural, one {Actions pour # titre sélectionné} other {
 
 #. Accessible name of the active filter count badge.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.activeFilters"
 msgstr "{activeFilterCount} actif"
@@ -6991,6 +6992,12 @@ msgstr "Impossible d’ajouter ce titre à votre bibliothèque."
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.addToSelected"
 msgstr "Ajouter à la sélection"
+
+#. Library shelf heading: every title the reader saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.allSaved"
+msgstr "Tout ce qui est gardé"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -7170,7 +7177,6 @@ msgid "library.clearSelection"
 msgstr "Effacer la sélection"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "Continuer"
@@ -7180,17 +7186,19 @@ msgstr "Continuer"
 msgid "library.continue.chapterUnavailable"
 msgstr "Chapitre n’est plus disponible"
 
-#. Resume button accessible name; title follows.
+#. Continue button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
-msgid "library.continue.resume"
-msgstr "Reprendre {title}"
+msgid "library.continue.readTitle"
+msgstr "Continuer la lecture de {title}"
 
-#. Unit beside the library title total.
+#. Library shelf heading and button: the title in progress.
+#. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.countLabel"
-msgstr "{itemCount, plural, one {titre} other {titres}}"
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.continueReading"
+msgstr "Reprendre la lecture"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/EntryCategoriesDialog.tsx
@@ -7203,11 +7211,6 @@ msgstr "Créez d’abord une catégorie."
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "La base de données locale n’est pas prête."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.description"
-msgstr "Vos mangas, bandes dessinées et webtoons enregistrés"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
@@ -7248,6 +7251,7 @@ msgid "library.filterByStatus"
 msgstr "Filtrer par statut"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.filters"
@@ -7331,6 +7335,11 @@ msgid "library.more"
 msgstr "Plus"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.moreActions"
+msgstr "Autres actions de la bibliothèque"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.moreBulkActions"
 msgstr "Plus d’actions groupées pour les titres sélectionnés."
@@ -7372,9 +7381,7 @@ msgstr "Charger plus de titres"
 msgid "library.paginator.showing"
 msgstr "Affichage de {0} des titres {1}"
 
-#. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "{progressValue}% lire"
@@ -7385,29 +7392,21 @@ msgstr "{progressValue}% lire"
 msgid "library.provider"
 msgstr "Fournisseur"
 
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.armed"
+msgstr "Relâchez pour actualiser"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.idle"
+msgstr "Tirez pour actualiser"
+
 #. Accessible name of the reading progress bar on a continue card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
 msgid "library.readingProgress"
 msgstr "{title} progression de la lecture"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated"
-msgstr "Récemment mis à jour"
-
-#. Rail control label; moves to the next Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.next"
-msgstr "Titre suivant récemment mis à jour"
-
-#. Rail control label; moves to the previous Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.previous"
-msgstr "Titre précédent récemment mis à jour"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
@@ -7567,6 +7566,7 @@ msgid "library.savedViews.saveTitle"
 msgstr "Enregistrer cette vue"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.searchLabel"
 msgstr "Rechercher dans la bibliothèque"
@@ -7606,7 +7606,8 @@ msgid "library.selectTitle"
 msgstr "Sélectionnez {0}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/BulkEditBar.tsx
+#: app/features/card-actions/card-menu.tsx
+#: app/features/library/components/LibraryPage.tsx
 msgid "library.selectTitles"
 msgstr "Sélectionnez les titres"
 
@@ -7947,6 +7948,12 @@ msgstr "chapitres"
 msgid "library.shelves.unitPercent"
 msgstr "%"
 
+#. Library shelf heading: titles to try while only one is saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.similar"
+msgstr "Vous aimerez peut-être"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -8008,6 +8015,20 @@ msgstr "Dernière mise à jour · la plus ancienne"
 msgid "library.sortLabel"
 msgstr "Trier la bibliothèque"
 
+#. Start button accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+msgid "library.start.action"
+msgstr "Commencer à lire {title}"
+
+#. Button that opens the first unread chapter.
+#. Button that opens the first unread chapter.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.startReading"
+msgstr "Commencer la lecture"
+
 #. js-lingui-explicit-id
 #: app/features/library/status-labels.ts
 msgid "library.status.completed"
@@ -8061,6 +8082,7 @@ msgstr "Supprimer la sélection des favoris"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
@@ -8080,29 +8102,30 @@ msgid "library.updates.cancel"
 msgstr "Annuler les mises à jour"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.cancelledLabel"
 msgstr "Annulé"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/updates/describe-update.ts
 msgid "library.updates.check"
 msgstr "Vérifier les mises à jour"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checked"
 msgstr "{checked, plural, one {# vérifié} other {# vérifiés}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checkedLabel"
 msgstr "Vérifié {formatted}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checking"
 msgstr "Vérification des mises à jour… {summary}."
 
@@ -8112,32 +8135,32 @@ msgid "library.updates.clearReport"
 msgstr "Rapport clair"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.cancelled"
 msgstr "{count, plural, one {# annulé} other {# annulés}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.done"
 msgstr "{count, plural, one {# terminé} other {# terminés}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.failed"
 msgstr "{count, plural, one {# a échoué} other {# ont échoué}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.queued"
 msgstr "{count} en file d’attente"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.running"
 msgstr "{count} en cours d’exécution"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {# ignoré} other {# ignorés}}"
 
@@ -8149,7 +8172,7 @@ msgid "library.updates.failed"
 msgstr "Échec"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.failedCount"
 msgstr "{failed, plural, one {# a échoué} other {# ont échoué}}"
 
@@ -8159,7 +8182,8 @@ msgid "library.updates.failuresList"
 msgstr "Échecs de mise à jour"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.hint"
 msgstr "Vérifiez vos fournisseurs pour les nouveaux chapitres."
 
@@ -8171,7 +8195,7 @@ msgid "library.updates.newBadge"
 msgstr "{0} nouveau"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.newChapters"
 msgstr "{newChapters, plural, one {# nouveau chapitre} other {# nouveaux chapitres}}"
 
@@ -8192,6 +8216,12 @@ msgstr "Nouveaux chapitres"
 msgid "library.updates.noProviderSource"
 msgstr "Aucune source de fournisseur"
 
+#. Update check progress; titles checked, then all titles.
+#. js-lingui-explicit-id
+#: app/features/library/update-labels.ts
+msgid "library.updates.progress"
+msgstr "Vérification {done} sur {total}"
+
 #. Read button label; chapter title follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.chapterTitle
@@ -8209,19 +8239,15 @@ msgstr "Lire {0} de {1}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
-msgid "library.updates.region"
-msgstr "Mises à jour de la bibliothèque"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.retryFailed"
 msgstr "La nouvelle tentative a échoué"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.review"
-msgstr "Examen"
+msgstr "Voir"
 
 #. js-lingui-explicit-id
 #: app/features/extensions/extensions-labels.ts
@@ -8231,48 +8257,31 @@ msgid "library.updates.skipped"
 msgstr "Sauté"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.skippedCount"
 msgstr "{skipped, plural, one {# ignoré} other {# ignorés}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.starting"
 msgstr "commencer"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "library.updates.title"
 msgstr "Mises à jour"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.updatedChapters"
 msgstr "{updatedChapters, plural, one {# chapitre mis à jour} other {# chapitres mis à jour}}"
 
+#. Toast after a library check that found no new chapters.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext"
-msgstr "À suivre"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.empty"
-msgstr "Rien en cours pour l’instant. Ouvrez un chapitre de votre bibliothèque pour commencer."
-
-#. Rail control label; moves to the next Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.next"
-msgstr "Suivant titre suivant"
-
-#. Rail control label; moves to the previous Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.previous"
-msgstr "Titre précédent suivant"
+#: app/features/library/update-labels.ts
+msgid "library.updates.upToDate"
+msgstr "À jour"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -10120,6 +10129,7 @@ msgstr "Vérification des mises à jour terminée."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "palette.updatesRunning"
 msgstr "Vérification des mises à jour…"
 
@@ -11686,7 +11696,11 @@ msgid "releaseRadar.back"
 msgstr "Bibliothèque"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
 #. placeholder {0}: event.chapterIndex
+#. placeholder {0}: latestChapter.index
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.chapterFallback"
 msgstr "Chapitre {0}"

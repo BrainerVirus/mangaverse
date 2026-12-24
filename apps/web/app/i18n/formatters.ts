@@ -13,6 +13,8 @@ function createFormatters(locale: string) {
       maximumFractionDigits: 1,
     }),
     relative: new Intl.RelativeTimeFormat(locale),
+    /** "2 hr. ago", "now": for a line that must fit a phone. `narrow` reads "-2 h" in French. */
+    relativeShort: new Intl.RelativeTimeFormat(locale, { style: 'short', numeric: 'auto' }),
     list: new Intl.ListFormat(locale),
     collator: new Intl.Collator(locale, { numeric: true }),
     plural: new Intl.PluralRules(locale),

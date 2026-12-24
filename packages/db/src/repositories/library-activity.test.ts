@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { toChapterId, toProviderMappingId } from '@app/shared';
+import { toChapterId, toChapterPageId, toProviderMappingId } from '@app/shared';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import { libraryEntries, mangaProviderMappings, syncOutbox } from '../schema.js';
 import { createMangaIdentityWithInitialMapping } from './identities.js';
@@ -88,6 +88,57 @@ describe('library chapter activity', () => {
       unreadCount: 1,
       latestChapter: { title: 'Second 1', index: 1 },
     });
+  });
+
+  it('says where reading stopped, within the stored pages, and without a count when none are', async () => {
+    const { db, created, entry } = await setup();
+    const chapterId = toChapterId('reading');
+    const pages = [0, 1, 2].map((index) => ({
+      id: toChapterPageId(`reading-${index}`),
+      index,
+      image: { url: `https://example.test/${index}.jpg` },
+    }));
+    const chapter = {
+      chapterId,
+      mangaId: created.mangaId,
+      providerMappingId: created.mappingId,
+      title: 'Reading',
+      index: 1,
+    };
+    await upsertChapterWithPages(db, { ...chapter, pages: [] });
+    db.update(libraryEntries)
+      .set({ lastReadChapterId: chapterId })
+      .where(eq(libraryEntries.id, entry.id))
+      .run();
+    const stats = async () => {
+      const current = await getLibraryEntryForManga(db, entry.mangaId);
+      return (await getLibraryChapterStats(db, [current!])).get(entry.id);
+    };
+    expect((await stats())?.lastReadPosition).toBeUndefined();
+
+    const progress = { completed: false, updatedAt: '2026-01-01T00:00:00.000Z' };
+    await upsertChapterReadState(db, {
+      chapterId,
+      mangaId: created.mangaId,
+      progress: { ...progress, readPercent: 62, lastPageIndex: 1 },
+    });
+    expect((await stats())?.lastReadPosition).toEqual({ page: 2, percent: 62 });
+
+    await upsertChapterWithPages(db, { ...chapter, pages });
+    expect((await stats())?.lastReadPosition).toEqual({ page: 2, pageCount: 3, percent: 62 });
+
+    // The source dropped pages since: never "9 / 3".
+    await upsertChapterReadState(db, {
+      chapterId,
+      mangaId: created.mangaId,
+      progress: {
+        ...progress,
+        readPercent: 90,
+        lastPageIndex: 8,
+        updatedAt: '2026-01-02T00:00:00.000Z',
+      },
+    });
+    expect((await stats())?.lastReadPosition).toMatchObject({ page: 3, pageCount: 3 });
   });
 
   it('persists the live unread count without touching the resume timestamp', async () => {

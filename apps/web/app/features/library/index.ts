@@ -1,3 +1,4 @@
+export { announceUpdateResult } from './update-labels.js';
 export { LibraryPage, type LibraryPageProps } from './components/LibraryPage.js';
 export { ActivityPage, type ActivityPageProps } from './components/ActivityPage.js';
 export { UpdatesPage, type UpdatesPageProps } from './components/UpdatesPage.js';

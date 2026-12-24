@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import {
   toLibraryEntryId,
   toMangaId,
@@ -64,31 +64,13 @@ function renderLibrary(overrides: Partial<LibraryPageProps> = {}) {
 }
 
 describe('LibraryPage while the library loads', () => {
-  it('keeps the page chrome on screen: header, description, toolbar and view controls', () => {
+  it('keeps the title, Search and Filters on screen and names no shelf before it is known', () => {
     renderLibrary();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Library' })).toBeInTheDocument();
-    expect(screen.getByText('Your saved manga, comics, and webtoons')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Search library' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Filters/ })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Grid' })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: 'Compact' })).toBeInTheDocument();
-  });
-
-  it('does not claim a count it has not read yet', () => {
-    renderLibrary();
-
-    expect(screen.queryByText('0 titles')).not.toBeInTheDocument();
-    expect(screen.queryByText(/^\d+ titles?$/)).not.toBeInTheDocument();
-  });
-
-  it('shows the static update panel and shelf headings, with controls that need data disabled', () => {
-    renderLibrary();
-
-    const panel = screen.getByRole('region', { name: 'Library updates' });
-    expect(within(panel).getByRole('button', { name: 'Check for updates' })).toBeDisabled();
-    expect(screen.getByRole('heading', { level: 2, name: 'Up next' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Recently updated' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Select titles' })).toBeDisabled();
+    expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([]);
   });
 
   it('never shows an empty-library message before the rows have loaded', () => {
@@ -103,25 +85,17 @@ describe('LibraryPage while the library loads', () => {
 
     const region = container.querySelector('[data-library-loading]');
     expect(region).toHaveAttribute('aria-busy', 'true');
-    const covers = region?.querySelectorAll('.aspect-2\\/3') ?? [];
+    const covers = region?.querySelectorAll('[data-manga-card-skeleton]') ?? [];
     expect(covers).toHaveLength(16);
     // The loaded poster has nothing under it, so a caption line here would shift the page.
     expect(region?.querySelector('.mt-1')).toBeNull();
   });
 
-  it.each([320, 390, 599, 600, 768, 1024, 1280])(
-    'lays the placeholder out in the loaded grid’s columns at a %ipx content width',
-    (width) => {
-      const { container } = renderLibrary();
-
-      // The cover cell's parent is the grid itself (the shelves above carry grids of their own).
-      const cover = container.querySelector('[data-library-loading] .aspect-2\\/3');
-      const grid = cover?.parentElement?.parentElement;
-      expect(grid).toBeTruthy();
-      expect(grid).toHaveClass('cover-grid-browse', 'cover-grid-browse-skeleton');
-      expect(width).toBeGreaterThan(0);
-    },
-  );
+  it('lays the placeholder out in the loaded grid’s own columns', () => {
+    const { container } = renderLibrary();
+    const cover = container.querySelector('[data-manga-card-skeleton]');
+    expect(cover?.parentElement).toHaveClass('cover-grid-wall');
+  });
 
   it('keeps the grid placeholder in step with the chosen layout', () => {
     const { container } = renderLibrary({
@@ -129,7 +103,7 @@ describe('LibraryPage while the library loads', () => {
     });
 
     const region = container.querySelector('[data-library-loading]');
-    expect(region?.querySelector('.aspect-2\\/3')).toBeNull();
+    expect(region?.querySelector('[data-manga-card-skeleton]')).toBeNull();
     // A list row is the card's own box (gap-4, p-3) with its status line beneath.
     expect(region?.querySelectorAll('.gap-4.p-3')).toHaveLength(4);
   });
@@ -149,7 +123,6 @@ describe('LibraryPage while the library loads', () => {
 
     expect(container.querySelector('[data-library-loading]')).not.toBeNull();
     expect(screen.queryByRole('region', { name: 'Library titles' })).not.toBeInTheDocument();
-    expect(screen.getByText('2 titles')).toBeInTheDocument();
 
     rerender(
       <LibraryPage

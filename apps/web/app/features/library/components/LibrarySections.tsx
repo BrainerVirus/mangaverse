@@ -1,198 +1,200 @@
 import type { I18n } from '@lingui/core';
 import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { useCallback, useId, useSyncExternalStore } from 'react';
-import { formatters } from '@/i18n/formatters';
+import { useId } from 'react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   Badge,
   Button,
-  Card,
+  DividedList,
   ListRow,
   Rail,
   RailItem,
   SectionHeader,
-  Sheet,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  useRailController,
-  useStateReducer,
 } from '@app/design-system';
-import { RailControls, SheetContent } from '@/components/LocalizedChrome';
-import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
-import { buildCardMenuItems } from '@/features/card-actions/card-menu.js';
-import type { ChapterId, LibraryEntry, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
+import { CachedMangaCardCover } from '@/components/manga/CachedCoverImage.js';
+import { ResultCard } from '@/features/search/components/ResultCard.js';
+import type { ChapterId, LibraryEntryId, MangaId, MangaIdentity } from '@app/shared';
 import { humanizeProviderId, providerDisplayName } from '@app/shared';
-import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
-import { ChevronRight, RefreshCw } from 'lucide-react';
-import type { LibraryOverviewItem } from '../fetch-library-overview.js';
+import { RefreshCw } from 'lucide-react';
+import type { LibraryOverviewData, LibraryOverviewItem } from '../fetch-library-overview.js';
 import type { LibraryUpdateItem, LibraryUpdateReport } from '../update-queue.js';
+import { checkedLabel, isProblem, summarize } from '../update-labels.js';
 import { ContinueCard } from './ContinueCard.js';
+import { TitlePress, type TitleAction } from './TitlePress.js';
 import { ChooseAnotherSourceButton, NoAlternateSourceHint } from './SourceSwitchControls.js';
 
-/** A shelf's heading; the loading placeholder shows the same one, so its line box is shared. */
-export function ShelfHeading({ children }: { readonly children: string }) {
-  return <h2 className="type-heading">{children}</h2>;
-}
-
-export interface ContinueReadingSectionProps {
-  readonly items: readonly LibraryOverviewItem[];
-  readonly offlineByManga?: ReadonlyMap<MangaId, OfflineSummary>;
+export interface ReadingShelfProps {
+  readonly overview: LibraryOverviewData;
+  readonly onOpenManga: (mangaId: MangaId) => void;
+  readonly onCardAction?: TitleAction | undefined;
   readonly onResume: (chapterId: ChapterId) => void;
-  /** Render the empty message; hidden silently under an active filter. */
-  readonly showEmpty?: boolean;
+  /** Opens a title's first unread chapter. */
+  readonly onStart: (mangaId: MangaId) => void;
 }
 
 /**
- * "Up next" (proposal §3.5): the resume queue as one rail of ContinueCards, ordered by the
- * last accepted read event. One row tall, so the collection's first cover row stays visible
- * on a phone even with every shelf populated.
+ * The first shelf: the one title to read now. That is the last one read, under "Continue reading",
+ * or else the newest unread one, whose button already says "Start reading". With neither there is
+ * no shelf.
  */
-export function ContinueReadingSection(props: ContinueReadingSectionProps) {
+export function ReadingShelf(props: ReadingShelfProps) {
   return (
     <LocaleScope>
-      <LocalizedContinueReadingSection {...props} />
+      <LocalizedReadingShelf {...props} />
     </LocaleScope>
   );
 }
 
-function LocalizedContinueReadingSection({
-  items,
-  offlineByManga,
+function LocalizedReadingShelf({
+  overview,
+  onOpenManga,
+  onCardAction,
   onResume,
-  showEmpty = false,
-}: ContinueReadingSectionProps) {
+  onStart,
+}: ReadingShelfProps) {
   const { t } = useLingui();
-  const headingId = useId();
-  const controller = useRailController();
-  if (items.length === 0 && !showEmpty) return null;
-  const heading = t({ id: 'library.upNext', message: 'Up next' });
-
+  const [resumed] = overview.continueReading;
+  const item = resumed ?? overview.startReading?.[0];
+  if (item === undefined) return null;
+  const heading =
+    resumed === undefined
+      ? t({
+          id: 'library.startReading',
+          comment: 'Button that opens the first unread chapter.',
+          message: 'Start reading',
+        })
+      : t({
+          id: 'library.continueReading',
+          comment: 'Library shelf heading and button: the title in progress.',
+          message: 'Continue reading',
+        });
   return (
-    <section aria-label={heading} className="flex flex-col gap-3">
-      <SectionHeader
-        title={heading}
-        id={headingId}
-        action={
-          <RailControls
-            controller={controller}
-            previousLabel={t({
-              id: 'library.upNext.previous',
-              comment: 'Rail control label; moves to the previous Up next card.',
-              message: 'Previous up next title',
-            })}
-            nextLabel={t({
-              id: 'library.upNext.next',
-              comment: 'Rail control label; moves to the next Up next card.',
-              message: 'Next up next title',
-            })}
-          />
-        }
+    <section aria-label={heading} className="flex w-full max-w-4xl flex-col gap-3">
+      {resumed === undefined ? null : <h2 className="type-heading">{heading}</h2>}
+      <ContinueCard
+        item={item}
+        onOpenManga={onOpenManga}
+        onCardAction={onCardAction}
+        {...(resumed === undefined ? { onStart } : { onResume })}
       />
-      {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {t({
-            id: 'library.upNext.empty',
-            message: 'Nothing in progress yet. Open a chapter from your library to start.',
-          })}
-        </p>
-      ) : (
-        <Rail labelledBy={headingId} size="card" controller={controller}>
-          {items.map((item) => (
-            <RailItem key={item.item.entry.id}>
-              <ContinueCard
-                item={item}
-                offline={offlineByManga?.get(item.item.manga.id)}
-                onResume={onResume}
-              />
-            </RailItem>
-          ))}
-        </Rail>
-      )}
     </section>
   );
 }
 
-export interface RecentlyUpdatedSectionProps {
+export interface NewChaptersShelfProps {
   readonly items: readonly LibraryOverviewItem[];
-  readonly offlineByManga?: ReadonlyMap<MangaId, OfflineSummary> | undefined;
   readonly onOpenManga: (mangaId: MangaId) => void;
-  /** Runs a card's heart and menu actions; omitted (selection mode) shows covers that only open. */
-  readonly onCardAction?:
-    | ((manga: MangaIdentity, action: string, entry?: LibraryEntry) => void)
-    | undefined;
+  /** Runs a row's menu actions; omitted (selection mode) leaves rows that only open. */
+  readonly onCardAction?: TitleAction | undefined;
 }
 
 /**
- * Titles with chapters past the last read one, newest persisted chapter first, as a rail of
- * cover cards. The per-title backlog detail lives on the title page and in the update digest.
+ * Titles with chapters past the last read one, newest first, one row each. The title in Continue
+ * reading is not repeated here.
  */
-export function RecentlyUpdatedSection(props: RecentlyUpdatedSectionProps) {
+export function NewChaptersShelf(props: NewChaptersShelfProps) {
   return (
     <LocaleScope>
-      <LocalizedRecentlyUpdatedSection {...props} />
+      <LocalizedNewChaptersShelf {...props} />
     </LocaleScope>
   );
 }
 
-function LocalizedRecentlyUpdatedSection({
-  items,
-  offlineByManga,
-  onOpenManga,
-  onCardAction,
-}: RecentlyUpdatedSectionProps) {
-  const { t, i18n } = useLingui();
-  const headingId = useId();
-  const controller = useRailController();
+function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChaptersShelfProps) {
+  const { t } = useLingui();
   if (items.length === 0) return null;
-  const heading = t({ id: 'library.recentlyUpdated', message: 'Recently updated' });
-
+  const heading = t({ id: 'library.updates.newChaptersList', message: 'New chapters' });
   return (
-    <section aria-label={heading} className="flex flex-col gap-3">
+    <section aria-label={heading} className="flex w-full max-w-4xl flex-col gap-3">
+      <h2 className="type-heading">{heading}</h2>
+      <DividedList>
+        {items.map(({ item, latestChapter, unreadCount: count }) => (
+          <li key={item.entry.id} className="group relative">
+            <TitlePress
+              manga={item.manga}
+              entry={item.entry}
+              onOpen={() => onOpenManga(item.manga.id)}
+              onAction={onCardAction}
+              className="flex w-full items-center gap-3 rounded-control px-1 py-2 transition-colors hover:bg-muted"
+            >
+              <span className="aspect-2/3 w-11 shrink-0 overflow-hidden rounded-control edge bg-muted shadow-sm">
+                <CachedMangaCardCover manga={item.manga} className="size-full object-cover" />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate type-label">{item.manga.canonicalTitle}</span>
+                {latestChapter === undefined ? null : (
+                  <span className="truncate type-meta text-muted-foreground">
+                    {t({
+                      id: 'releaseRadar.chapterFallback',
+                      message: `Chapter ${latestChapter.index}`,
+                    })}
+                  </span>
+                )}
+              </span>
+              <Badge as="span" size="meta" className="shrink-0">
+                <span aria-hidden>+{count}</span>
+                <span className="sr-only">
+                  {t({ id: 'library.unreadCount', message: `${count} unread` })}
+                </span>
+              </Badge>
+            </TitlePress>
+          </li>
+        ))}
+      </DividedList>
+    </section>
+  );
+}
+
+export interface SimilarShelfProps {
+  readonly items: readonly MangaIdentity[];
+  readonly onOpenManga: (mangaId: MangaId) => void;
+  readonly onCardAction?: ((manga: MangaIdentity, action: string) => void) | undefined;
+  readonly onSeeAll: () => void;
+}
+
+/** Titles to try next, from the only saved one's source, so a library of one still leads somewhere. */
+export function SimilarShelf(props: SimilarShelfProps) {
+  return (
+    <LocaleScope>
+      <LocalizedSimilarShelf {...props} />
+    </LocaleScope>
+  );
+}
+
+function LocalizedSimilarShelf({ items, onOpenManga, onCardAction, onSeeAll }: SimilarShelfProps) {
+  const { t } = useLingui();
+  const headingId = useId();
+  if (items.length === 0) return null;
+  const heading = t({
+    id: 'library.similar',
+    comment: 'Library shelf heading: titles to try while only one is saved.',
+    message: 'You might like',
+  });
+  return (
+    <section aria-label={heading} className="flex flex-col gap-1">
       <SectionHeader
         title={heading}
         id={headingId}
         action={
-          <RailControls
-            controller={controller}
-            previousLabel={t({
-              id: 'library.recentlyUpdated.previous',
-              comment: 'Rail control label; moves to the previous Recently updated card.',
-              message: 'Previous recently updated title',
-            })}
-            nextLabel={t({
-              id: 'library.recentlyUpdated.next',
-              comment: 'Rail control label; moves to the next Recently updated card.',
-              message: 'Next recently updated title',
-            })}
-          />
+          <Button type="button" variant="ghost" size="sm" className="-me-3" onClick={onSeeAll}>
+            {t({ id: 'discover.seeAll', message: 'See all' })}
+          </Button>
         }
       />
-      <Rail labelledBy={headingId} size="cover-md" controller={controller}>
-        {items.map((item) => {
-          const offline = offlineByManga?.get(item.item.manga.id);
-          return (
-            <RailItem key={item.item.entry.id}>
-              <CachedMangaCard
-                manga={item.item.manga}
-                variant="rail"
-                showOverflow={onCardAction !== undefined}
-                libraryItem
-                menuItems={buildCardMenuItems(i18n, { entry: item.item.entry })}
-                {...(onCardAction === undefined
-                  ? {}
-                  : {
-                      onAction: (action: string) =>
-                        onCardAction(item.item.manga, action, item.item.entry),
-                    })}
-                {...(item.unreadCount > 0 ? { unreadCount: item.unreadCount } : {})}
-                {...(offline === undefined ? {} : { offline })}
-                onClick={() => onOpenManga(item.item.manga.id)}
-              />
-            </RailItem>
-          );
-        })}
+      <Rail labelledBy={headingId} size="cover-sm">
+        {items.map((manga) => (
+          <RailItem key={manga.id}>
+            <ResultCard
+              manga={manga}
+              density="rail"
+              onOpen={() => onOpenManga(manga.id)}
+              {...(onCardAction === undefined
+                ? {}
+                : { onAction: (action: string) => onCardAction(manga, action) })}
+            />
+          </RailItem>
+        ))}
       </Rail>
     </section>
   );
@@ -217,9 +219,9 @@ interface DigestChapterRef {
   readonly chapterTitle: string;
 }
 
-export interface LibraryUpdatePanelProps {
+export interface UpdateDigestProps {
   readonly updates: LibraryUpdatesControl;
-  /** The panel is static chrome and shows while the library loads; a check needs the database. */
+  /** A check needs the database. */
   readonly disabled?: boolean;
   /** Registered provider names keyed by provider id, for the failure rows. */
   readonly providerLabels?: Readonly<Record<string, string>>;
@@ -249,189 +251,6 @@ function failureSource(
     return i18n._(msg({ id: 'library.updates.noProviderSource', message: 'No provider source' }));
   }
   return providerDisplayName(providerId, providerLabels) ?? humanizeProviderId(providerId);
-}
-
-function updateStatusCount(
-  i18n: I18n,
-  status: 'queued' | 'running' | 'done' | 'failed' | 'skipped' | 'cancelled',
-  count: number,
-): string {
-  switch (status) {
-    case 'queued':
-      return i18n._(msg({ id: 'library.updates.count.queued', message: `${count} queued` }));
-    case 'running':
-      return i18n._(msg({ id: 'library.updates.count.running', message: `${count} running` }));
-    case 'done':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.done',
-          message: plural(count, { one: '# done', other: '# done' }),
-        }),
-      );
-    case 'failed':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.failed',
-          message: plural(count, { one: '# failed', other: '# failed' }),
-        }),
-      );
-    case 'skipped':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.skipped',
-          message: plural(count, { one: '# skipped', other: '# skipped' }),
-        }),
-      );
-    case 'cancelled':
-      return i18n._(
-        msg({
-          id: 'library.updates.count.cancelled',
-          message: plural(count, { one: '# cancelled', other: '# cancelled' }),
-        }),
-      );
-  }
-}
-
-function isProblem(item: LibraryUpdateItem): boolean {
-  return item.status === 'failed' || item.status === 'skipped';
-}
-
-function summarize(report: LibraryUpdateReport | undefined, running: boolean, i18n: I18n): string {
-  if (running) {
-    const items = report?.items ?? [];
-    const counts = ['queued', 'running', 'done', 'failed', 'skipped', 'cancelled'] as const;
-    const parts = counts
-      .map((status) => ({
-        status,
-        count: items.filter((item) => item.status === status).length,
-      }))
-      .filter((entry) => entry.count > 0)
-      .map((entry) => updateStatusCount(i18n, entry.status, entry.count));
-    const summary =
-      parts.length === 0
-        ? i18n._(msg({ id: 'library.updates.starting', message: 'starting' }))
-        : parts.join(' · ');
-    return i18n._(
-      msg({ id: 'library.updates.checking', message: `Checking for updates… ${summary}.` }),
-    );
-  }
-  if (report === undefined) {
-    return i18n._(
-      msg({
-        id: 'library.updates.hint',
-        message: 'Check your providers for new chapters.',
-      }),
-    );
-  }
-
-  const checked = report.items.filter((item) => item.status === 'done').length;
-  const newChapters = report.items.reduce((sum, item) => sum + item.newChapterCount, 0);
-  const updatedChapters = report.items.reduce((sum, item) => sum + item.updatedChapterCount, 0);
-  const failed = report.items.filter((item) => item.status === 'failed').length;
-  const skipped = report.items.filter((item) => item.status === 'skipped').length;
-  const parts = [
-    i18n._(
-      msg({
-        id: 'library.updates.checked',
-        message: plural(checked, { one: '# checked', other: '# checked' }),
-      }),
-    ),
-    i18n._(
-      msg({
-        id: 'library.updates.newChapters',
-        message: plural(newChapters, { one: '# new chapter', other: '# new chapters' }),
-      }),
-    ),
-  ];
-  if (updatedChapters > 0) {
-    parts.push(
-      i18n._(
-        msg({
-          id: 'library.updates.updatedChapters',
-          message: plural(updatedChapters, {
-            one: '# updated chapter',
-            other: '# updated chapters',
-          }),
-        }),
-      ),
-    );
-  }
-  if (failed > 0) {
-    parts.push(
-      i18n._(
-        msg({
-          id: 'library.updates.failedCount',
-          message: plural(failed, { one: '# failed', other: '# failed' }),
-        }),
-      ),
-    );
-  }
-  if (skipped > 0) {
-    parts.push(
-      i18n._(
-        msg({
-          id: 'library.updates.skippedCount',
-          message: plural(skipped, { one: '# skipped', other: '# skipped' }),
-        }),
-      ),
-    );
-  }
-  const summary = parts.join(' · ');
-  return report.status === 'cancelled'
-    ? `${i18n._(msg({ id: 'library.updates.cancelledLabel', message: 'Cancelled' }))} · ${summary}`
-    : summary;
-}
-
-/** "checked 2 hours ago" from the report's finish time; absent on a running or dateless report. */
-function checkedLabel(
-  report: LibraryUpdateReport | undefined,
-  running: boolean,
-  i18n: I18n,
-): string | undefined {
-  if (running || report?.finishedAt === undefined) return undefined;
-  const finished = new Date(report.finishedAt);
-  if (Number.isNaN(finished.getTime())) return undefined;
-  const diffMinutes = Math.round((finished.getTime() - Date.now()) / 60_000);
-  const relative = formatters().relative;
-  const formatted =
-    diffMinutes <= -1440
-      ? relative.format(Math.round(diffMinutes / 1440), 'day')
-      : diffMinutes <= -60
-        ? relative.format(Math.round(diffMinutes / 60), 'hour')
-        : relative.format(diffMinutes, 'minute');
-  return i18n._(msg({ id: 'library.updates.checkedLabel', message: `Checked ${formatted}` }));
-}
-
-/** Below the `sm` breakpoint the digest collapses to one line; Tailwind's `sm` is 640px. */
-const PHONE_QUERY = '(max-width: 639.98px)';
-
-function usePhonePresentation(): boolean {
-  const subscribe = useCallback((onChange: () => void) => {
-    if (typeof window.matchMedia !== 'function') return () => {};
-    const query = window.matchMedia(PHONE_QUERY);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-  }, []);
-  const read = useCallback(
-    () =>
-      typeof window.matchMedia === 'function' ? window.matchMedia(PHONE_QUERY).matches : false,
-    [],
-  );
-  return useSyncExternalStore(subscribe, read, () => false);
-}
-
-interface DigestBodyProps {
-  readonly updates: LibraryUpdatesControl;
-  readonly disabled: boolean;
-  readonly providerLabels: Readonly<Record<string, string>> | undefined;
-  readonly onOpenManga: ((mangaId: MangaId) => void) | undefined;
-  readonly onOpenChapter: ((chapterId: ChapterId) => void) | undefined;
-  readonly digestChapters: ReadonlyMap<LibraryEntryId, DigestChapterRef> | undefined;
-  readonly onChooseAnotherSource?: ((item: LibraryUpdateItem) => void) | undefined;
-  readonly canChooseAnotherSource?:
-    | ((providerId: LibraryUpdateItem['providerId']) => boolean)
-    | undefined;
-  readonly onManageProviders?: (() => void) | undefined;
 }
 
 function DigestFailuresList({
@@ -519,9 +338,9 @@ function DigestFailuresList({
 }
 
 /** The digest itself: status line, new-chapter titles, failures and the check actions. */
-function DigestBody({
+export function DigestBody({
   updates,
-  disabled,
+  disabled = false,
   providerLabels,
   onOpenManga,
   onOpenChapter,
@@ -529,7 +348,7 @@ function DigestBody({
   onChooseAnotherSource,
   canChooseAnotherSource,
   onManageProviders,
-}: DigestBodyProps) {
+}: UpdateDigestProps) {
   const { t, i18n: active } = useLingui();
   const { report, status, onCheck, onCancel, onRetry, onClearReport, onOpenUpdates } = updates;
   const running = status === 'running';
@@ -658,96 +477,11 @@ function DigestBody({
   );
 }
 
-/**
- * The update digest (proposal §3.5): one card on tablet and up; on a phone a single line
- * ("3 new chapters · checked 2h ago · Review") that opens the same digest in a sheet, so the
- * collection's first cover row stays in the first viewport.
- */
-export function LibraryUpdatePanel(props: LibraryUpdatePanelProps) {
+/** The last check in full: what is new, what failed and what to do about it. */
+export function UpdateDigest(props: UpdateDigestProps) {
   return (
     <LocaleScope>
-      <LocalizedLibraryUpdatePanel {...props} />
+      <DigestBody {...props} />
     </LocaleScope>
-  );
-}
-
-function LocalizedLibraryUpdatePanel({
-  updates,
-  disabled = false,
-  providerLabels,
-  onOpenManga,
-  onOpenChapter,
-  digestChapters,
-  onChooseAnotherSource,
-  canChooseAnotherSource,
-  onManageProviders,
-}: LibraryUpdatePanelProps) {
-  const { t, i18n: active } = useLingui();
-  const [reviewOpen, setReviewOpen] = useStateReducer(
-    (_open: boolean, next: boolean) => next,
-    false,
-  );
-  const phone = usePhonePresentation();
-  const { report, status } = updates;
-  const running = status === 'running';
-  const checked = checkedLabel(report, running, active);
-  const updatesLabel = t({ id: 'library.updates.title', message: 'Updates' });
-  const body = (
-    <DigestBody
-      updates={updates}
-      disabled={disabled}
-      providerLabels={providerLabels}
-      onOpenManga={onOpenManga}
-      onOpenChapter={onOpenChapter}
-      digestChapters={digestChapters}
-      onChooseAnotherSource={onChooseAnotherSource}
-      canChooseAnotherSource={canChooseAnotherSource}
-      onManageProviders={onManageProviders}
-    />
-  );
-
-  if (!phone) {
-    return (
-      <Card>
-        <section
-          aria-label={t({ id: 'library.updates.region', message: 'Library updates' })}
-          className="flex flex-col gap-4 p-4"
-        >
-          <h2 className="type-heading">{updatesLabel}</h2>
-          {body}
-        </section>
-      </Card>
-    );
-  }
-
-  return (
-    <section aria-label={t({ id: 'library.updates.region', message: 'Library updates' })}>
-      <button
-        type="button"
-        className="flex w-full items-center gap-2 rounded-control px-1 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-        onClick={() => setReviewOpen(true)}
-      >
-        <span className="min-w-0 flex-1 truncate type-meta text-muted-foreground">
-          {summarize(report, running, active)}
-          {checked === undefined ? null : ` · ${checked}`}
-        </span>
-        <span className="flex shrink-0 items-center gap-1 type-label">
-          {t({ id: 'library.updates.review', message: 'Review' })}
-          <ChevronRight aria-hidden className="size-4 rtl:-scale-x-100" />
-        </span>
-      </button>
-      <Sheet open={reviewOpen} onOpenChange={setReviewOpen}>
-        <SheetContent side="bottom">
-          <SheetHeader>
-            <SheetTitle>{updatesLabel}</SheetTitle>
-            <SheetDescription>
-              {summarize(report, running, active)}
-              {checked === undefined ? null : ` · ${checked}`}
-            </SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col gap-4 overflow-y-auto pb-4">{body}</div>
-        </SheetContent>
-      </Sheet>
-    </section>
   );
 }

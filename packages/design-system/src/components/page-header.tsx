@@ -36,6 +36,11 @@ export interface PageHeaderProps {
   meta?: React.ReactNode;
   actions?: React.ReactNode;
   /**
+   * Icon buttons (`size="title"`) that end the title's own line. The line never wraps: the title is
+   * cut before a late accessory (the "Offline" chip) could push anything below it.
+   */
+  titleActions?: React.ReactNode;
+  /**
    * On a phone the header lies over full-bleed art: one 44px row with the title on a solid plate of
    * the page colour, so it reads over any picture, and no count or description. From the tablet
    * class it is the ordinary header.
@@ -52,19 +57,43 @@ export interface PageHeaderProps {
 /** The plate under the title, or the accessory, while the header lies over art. */
 const ART_PLATE = 'max-tablet:bg-background';
 
+interface TitleRowProps {
+  readonly title: PageHeaderProps['title'];
+  readonly count: PageHeaderProps['count'];
+  readonly countLabel: PageHeaderProps['countLabel'];
+  readonly countReserve: PageHeaderProps['countReserve'];
+  readonly overArt: boolean;
+  readonly titleActions: PageHeaderProps['titleActions'];
+}
+
+function titleClassName({
+  title,
+  count,
+  countReserve,
+  titleActions,
+}: Pick<TitleRowProps, 'title' | 'count' | 'countReserve' | 'titleActions'>): string {
+  if (titleActions === undefined) {
+    return cn(
+      'type-display-lg min-w-0 break-words',
+      count === undefined && (countReserve === undefined ? 'flex-1' : 'tablet:flex-1'),
+    );
+  }
+  return cn(
+    // The padding keeps descenders inside the box that `truncate` clips.
+    '-my-1 type-display-lg min-w-0 truncate py-1',
+    // A long word ("Perpustakaan") steps down instead of being cut beside the icons.
+    title.length > 11 && '@max-sm:type-title @max-xs:type-heading',
+  );
+}
+
 function TitleRow({
   title,
   count,
   countLabel,
   countReserve,
   overArt,
-}: {
-  readonly title: PageHeaderProps['title'];
-  readonly count: PageHeaderProps['count'];
-  readonly countLabel: PageHeaderProps['countLabel'];
-  readonly countReserve: PageHeaderProps['countReserve'];
-  readonly overArt: boolean;
-}) {
+  titleActions,
+}: TitleRowProps) {
   const accessory = React.use(PageHeaderAccessoryContext);
   const badge =
     count !== undefined ? (
@@ -83,14 +112,14 @@ function TitleRow({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-3',
+        'flex items-center',
+        titleActions === undefined ? 'flex-wrap gap-3' : 'gap-2',
         overArt && 'max-tablet:h-11 max-tablet:flex-nowrap',
       )}
     >
       <h1
         className={cn(
-          'type-display-lg min-w-0 break-words',
-          count === undefined && (countReserve === undefined ? 'flex-1' : 'tablet:flex-1'),
+          titleClassName({ title, count, countReserve, titleActions }),
           overArt &&
             'max-tablet:type-heading max-tablet:flex max-tablet:h-11 max-tablet:flex-none max-tablet:items-center max-tablet:rounded-btn max-tablet:px-4',
           overArt && ART_PLATE,
@@ -119,6 +148,9 @@ function TitleRow({
       ) : (
         accessory
       )}
+      {titleActions === undefined ? null : (
+        <div className="ms-auto flex shrink-0 items-center gap-2">{titleActions}</div>
+      )}
     </div>
   );
 }
@@ -132,6 +164,7 @@ export function PageHeader({
   back,
   meta,
   actions,
+  titleActions,
   overArt = false,
   inline = false,
   className,
@@ -163,7 +196,7 @@ export function PageHeader({
       )}
     >
       <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className={cn('flex min-w-0 flex-col gap-2', titleActions !== undefined && 'w-full')}>
           {back ? (
             <Button
               type="button"
@@ -182,6 +215,7 @@ export function PageHeader({
             countLabel={countLabel}
             countReserve={countReserve}
             overArt={overArt}
+            titleActions={titleActions}
           />
           {description ? (
             <p className={cn('type-body text-muted-foreground', overArt && 'max-tablet:hidden')}>

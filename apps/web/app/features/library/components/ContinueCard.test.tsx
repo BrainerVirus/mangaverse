@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {
   toChapterId,
   toLibraryEntryId,
@@ -10,9 +10,7 @@ import {
   type LibraryEntry,
   type MangaIdentity,
 } from '@app/shared';
-import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { ContinueCard } from './ContinueCard.js';
-import { ContinueReadingSection } from './LibrarySections.js';
 import type { LibraryOverviewItem } from '../fetch-library-overview.js';
 
 afterEach(() => {
@@ -45,41 +43,61 @@ const item: LibraryOverviewItem = {
   },
 };
 
-const summary = (
-  state: OfflineSummary['state'],
-  offlineChapters: number,
-  totalChapters: number,
-): OfflineSummary => ({ state, offlineChapters, totalChapters, failedChapters: 0 });
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = () => {};
+}
 
-describe('ContinueCard offline glyph', () => {
-  it('shows the offline badge when the up-next title is fully downloaded', () => {
-    render(<ContinueCard item={item} offline={summary('complete', 2, 2)} onResume={() => {}} />);
-    expect(screen.getByText('Offline')).toHaveAttribute('aria-label', '2 of 2 chapters offline');
-  });
-
-  it('shows the partial chapter count when some chapters are offline', () => {
-    render(<ContinueCard item={item} offline={summary('partial', 1, 2)} onResume={() => {}} />);
-    expect(screen.getByText('1/2 offline')).toHaveAttribute(
-      'aria-label',
-      '1 of 2 chapters offline',
-    );
-  });
-
-  it('hides the offline badge when nothing is downloaded', () => {
-    render(<ContinueCard item={item} offline={summary('none', 0, 2)} onResume={() => {}} />);
-    expect(screen.queryByText('Offline')).toBeNull();
-    expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
-  });
-
-  it('reads per-title offline state from the up-next section map', () => {
+describe('ContinueCard', () => {
+  it('names the chapter and page and resumes that chapter, while the title opens its page', () => {
     const onResume = vi.fn<(id: string) => void>();
+    const onOpenManga = vi.fn<(id: string) => void>();
     render(
-      <ContinueReadingSection
-        items={[item]}
-        offlineByManga={new Map([[manga.id, summary('complete', 2, 2)]])}
+      <ContinueCard
+        item={{ ...item, lastReadPosition: { page: 8, pageCount: 13, percent: 62 } }}
+        onOpenManga={onOpenManga}
         onResume={onResume}
       />,
     );
-    expect(screen.getByText('Offline')).toBeInTheDocument();
+    expect(screen.getByText('Chapter 1 · 8 / 13')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '62');
+    fireEvent.click(screen.getByRole('button', { name: 'Continue reading Title One' }));
+    expect(onResume).toHaveBeenCalledWith(toChapterId('c1'));
+    expect(onOpenManga).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Title One' }));
+    expect(onOpenManga).toHaveBeenCalledWith(manga.id);
+  });
+
+  it('leaves the page out when the page list was never stored', () => {
+    render(
+      <ContinueCard
+        item={{ ...item, lastReadPosition: { page: 8, percent: 62 } }}
+        onOpenManga={() => {}}
+        onResume={() => {}}
+      />,
+    );
+    expect(screen.getByText('Chapter 1')).toBeInTheDocument();
+  });
+
+  it('starts an unread title with its unread count and no progress', () => {
+    const onStart = vi.fn<(id: string) => void>();
+    render(<ContinueCard item={item} onOpenManga={() => {}} onStart={onStart} />);
+    expect(screen.getByText('1 unread')).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start reading Title One' }));
+    expect(onStart).toHaveBeenCalledWith(manga.id);
+  });
+
+  it('offers the title menu to keyboards and right-click when actions are wired', () => {
+    render(
+      <ContinueCard
+        item={item}
+        onOpenManga={() => {}}
+        onCardAction={() => {}}
+        onStart={() => {}}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'More actions for Title One' })).toBeInTheDocument();
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Title One' }));
+    expect(screen.getByText('Quick look')).toBeInTheDocument();
   });
 });

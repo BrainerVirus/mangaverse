@@ -41,6 +41,15 @@ export {
   type DrawerReleaseOutcome,
 } from './shell/drawer-drag.js';
 
+export {
+  createPullToRefresh,
+  HOLD_EVENT,
+  pullOffset,
+  PULL_HOLD_PX,
+  type PullToRefresh,
+  type PullToRefreshOptions,
+} from './shell/pull-to-refresh.js';
+
 export { DURATION } from './tokens/duration.js';
 export { EASING } from './tokens/easing.js';
 export { CSS_EASING } from './tokens/css-easing.js';

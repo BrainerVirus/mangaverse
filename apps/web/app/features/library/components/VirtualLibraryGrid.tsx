@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef } from 'react';
-import { BROWSE_GRID_CLASSES, Checkbox, cn, useRovingGrid } from '@app/design-system';
+import { WALL_GRID_CLASSES, Checkbox, cn, useRovingGrid } from '@app/design-system';
 import { useGridStaggerReveal } from '@app/design-system/motion';
 import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual';
 import { CachedMangaCard } from '@/components/manga/CachedMangaCard.js';
@@ -28,7 +28,7 @@ import { useScrollParent } from '../hooks/use-scroll-parent.js';
 import { useLayoutStore } from '@/stores/useLayoutStore.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { isQuickLookToggleKey } from '@/features/quick-look/grid-keyboard.js';
-import { buildCardMenuItems } from '@/features/card-actions/card-menu.js';
+import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
 
 /** Cap the pre-measurement fallback so a large library never mounts every card twice. */
 const FALLBACK_CARD_LIMIT = 48;
@@ -107,7 +107,8 @@ const LibraryCard = memo(function LibraryCard({
   const entryId = entry.id;
   const toggle = () => onToggleSelected?.(entryId);
   const checkboxId = useId();
-  const menuItems = buildCardMenuItems(i18n, { entry });
+  const selectable = onEnterSelectionMode !== undefined;
+  const menuItems = buildCardMenuItems(i18n, { entry, selectable });
   return (
     <div
       data-library-card
@@ -135,7 +136,8 @@ const LibraryCard = memo(function LibraryCard({
       ) : null}
       <CachedMangaCard
         manga={manga}
-        variant={variant}
+        // The wall is covers with their titles; the peek has the source and status.
+        variant={variant === 'grid' ? 'rail' : variant}
         pressButtonProps={{
           tabIndex,
           'data-roving-index': index,
@@ -158,7 +160,12 @@ const LibraryCard = memo(function LibraryCard({
           : { onShiftClick: () => onEnterSelectionMode(entryId) })}
         {...(selectionMode || onCardAction === undefined
           ? {}
-          : { onAction: (action: string) => onCardAction(manga, action, entry) })}
+          : {
+              onAction: (action: string) => {
+                if (action === CARD_ACTION.select) onEnterSelectionMode?.(entryId);
+                else onCardAction(manga, action, entry);
+              },
+            })}
       />
     </div>
   );
@@ -333,7 +340,7 @@ function LocalizedVirtualLibraryGrid({
           aria-label={titlesLabel}
           className={
             layout === 'grid'
-              ? BROWSE_GRID_CLASSES
+              ? WALL_GRID_CLASSES
               : layout === 'list'
                 ? 'flex flex-col gap-3'
                 : 'grid grid-cols-1 gap-2 @min-[640px]:grid-cols-2 @min-[1024px]:grid-cols-3'

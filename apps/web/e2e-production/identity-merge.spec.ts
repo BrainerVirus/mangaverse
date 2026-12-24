@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, ONE_TITLE_GRID, test, waitForPingQuiet } from './helpers.js';
 
 test.describe.configure({ timeout: 180_000 });
 
@@ -126,7 +126,7 @@ async function mergeThenUnmerge(page: Page): Promise<void> {
   await page.getByRole('tab', { name: 'Sources' }).click();
   await expect(page.getByRole('region', { name: 'Providers' }).locator('li')).toHaveCount(1);
 
-  await page.goto('/library');
+  await page.goto(ONE_TITLE_GRID);
   const titles = page.getByRole('region', { name: 'Library titles' });
   await expect(titles.getByText(TITLE)).toBeVisible({ timeout: 20_000 });
   await expect(titles.getByText(TITLE)).toHaveCount(1);

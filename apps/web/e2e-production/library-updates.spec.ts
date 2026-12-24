@@ -5,10 +5,12 @@ import { expect, type Page } from '@playwright/test';
 import {
   fixturesDir,
   keepUnsignedProvider,
+  openLibraryFilters,
   reloadDurable,
   test,
   waitForPingQuiet,
 } from './helpers.js';
+import { seedShelves } from './library-seed.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 const MANGA_PATH = '/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031';
@@ -125,8 +127,23 @@ async function readFirstChapter(page: Page, path: string): Promise<void> {
   await waitForPingQuiet(page);
 }
 
-function updatesRegion(page: Page) {
-  return page.getByRole('region', { name: 'Library updates' });
+/** The check beside Search and Filters; its name also says what the last check left. */
+function checkButton(page: Page) {
+  return page.locator('main').getByRole('button', { name: /^Check for updates/ });
+}
+
+/** How a check ended, in a toast. */
+function resultToast(page: Page, text: string) {
+  return page.locator('[data-sonner-toast]').filter({ hasText: text });
+}
+
+/** The last report over the page, from the Filters sheet. */
+async function openReport(page: Page) {
+  await openLibraryFilters(page);
+  await page
+    .getByRole('dialog', { name: 'Filters' })
+    .getByRole('button', { name: '1 failed. Review' })
+    .click();
 }
 
 async function expectNoHorizontalOverflow(page: Page): Promise<void> {
@@ -207,64 +224,58 @@ test('Given two titles and one failing provider, When updates are checked, Then 
   await addTitleToLibrary(page, MANGA_PATH, TITLE);
 
   // The first check for each title seeds its release baseline and records no events.
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('2 checked', {
-    timeout: 30_000,
-  });
-  await expect(updatesRegion(page).getByRole('status')).toContainText('0 new chapters');
+  await checkButton(page).click();
+  await expect(resultToast(page, 'Up to date')).toBeVisible({ timeout: 30_000 });
 
   await mockNewChapter(page);
 
-  // Reading one title makes "Up next" real; the other stays unread.
+  // Reading one title puts it in Continue reading; the other stays unread.
   await readFirstChapter(page, MANGA_PATH);
   secondFails = true;
 
   await page.goto('/library');
-  await expect(page.getByRole('region', { name: 'Up next' })).toContainText(TITLE);
+  await expect(page.getByRole('region', { name: 'Continue reading' })).toContainText(TITLE);
 
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
+  await checkButton(page).click();
 
   // The provider failure is reported per title; the other title still finishes.
-  const status = updatesRegion(page).getByRole('status');
-  await expect(status).toContainText('1 new chapter', { timeout: 30_000 });
-  await expect(status).toContainText('1 failed');
-  const failures = updatesRegion(page).getByRole('list', { name: 'Update failures' });
+  await expect(resultToast(page, '1 failed')).toBeVisible({ timeout: 30_000 });
+  const failed = page.getByRole('button', { name: 'Check for updates. 1 failed' });
+  await expect(failed).toBeVisible();
+  await openReport(page);
+  const report = page.getByRole('dialog', { name: 'Updates' });
+  await expect(report).toContainText('1 new chapter');
+  await expect(report).toContainText('1 failed');
+  const failures = report.getByRole('list', { name: 'Update failures' });
   await expect(failures).toContainText(SECOND_TITLE);
   await expect(failures).toContainText('Failed');
 
   // The last report survives a reload.
   await reloadDurable(page);
-  await expect(updatesRegion(page).getByRole('status')).toContainText('1 failed', {
-    timeout: 20_000,
-  });
-  await expect(updatesRegion(page).getByRole('list', { name: 'Update failures' })).toContainText(
-    SECOND_TITLE,
-  );
+  await expect(failed).toBeVisible({ timeout: 20_000 });
+  await openReport(page);
+  await expect(failures).toContainText(SECOND_TITLE);
 
   // Retry only the failed title; the merged report has no failures left.
   secondFails = false;
-  await updatesRegion(page)
+  await report
     .getByRole('listitem')
     .filter({ hasText: SECOND_TITLE })
     .getByRole('button', { name: 'Retry', exact: true })
     .click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('2 checked', {
-    timeout: 30_000,
-  });
-  await expect(updatesRegion(page).getByRole('status')).not.toContainText('failed');
-  await expect(updatesRegion(page).getByRole('list', { name: 'Update failures' })).toHaveCount(0);
+  await expect(report).toContainText('2 checked', { timeout: 30_000 });
+  await expect(report).not.toContainText('failed');
+  await expect(failures).toHaveCount(0);
 
-  // Clearing the report is persisted: a reload shows the empty prompt.
-  await updatesRegion(page).getByRole('button', { name: 'Clear report' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText(
-    'Check your providers for new chapters.',
-  );
+  // Clearing the report is persisted: a reload offers the first check again.
+  await report.getByRole('button', { name: 'Clear report' }).click();
+  await page.keyboard.press('Escape');
   await reloadDurable(page);
-  await expect(updatesRegion(page).getByRole('status')).toContainText(
-    'Check your providers for new chapters.',
-    { timeout: 20_000 },
-  );
-  await expect(updatesRegion(page).getByRole('list', { name: 'Update failures' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Check for updates', exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
+  await openLibraryFilters(page);
+  await expect(page.getByRole('dialog', { name: 'Filters' }).getByText(/^Checked/)).toHaveCount(0);
 });
 
 test('Given a failing provider and an alternate source, When the failure is viewed in Extensions and Updates, Then Choose another source opens migration preselected', async ({
@@ -278,10 +289,9 @@ test('Given a failing provider and an alternate source, When the failure is view
   await addTitleToLibrary(page, SECOND_PATH, SECOND_TITLE);
 
   // Seed the baseline: the clean report keeps a healthy provider detail calm.
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('1 checked', {
-    timeout: 30_000,
-  });
+  await page.goto('/library');
+  await checkButton(page).click();
+  await expect(resultToast(page, 'Up to date')).toBeVisible({ timeout: 30_000 });
   await page.goto('/extensions/mangadex');
   await expect(page.getByRole('region', { name: 'Provider details' })).toBeVisible({
     timeout: 20_000,
@@ -291,10 +301,8 @@ test('Given a failing provider and an alternate source, When the failure is view
   // Make the provider fail and persist the report.
   secondFails = true;
   await page.goto('/library');
-  await updatesRegion(page).getByRole('button', { name: 'Check for updates' }).click();
-  await expect(updatesRegion(page).getByRole('status')).toContainText('1 failed', {
-    timeout: 30_000,
-  });
+  await checkButton(page).click();
+  await expect(resultToast(page, '1 failed')).toBeVisible({ timeout: 30_000 });
   // The count shows while the run is still finishing; leave only once the report is durable.
   await waitForPingQuiet(page);
 
@@ -342,8 +350,8 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
   await readFirstChapter(page, MANGA_PATH);
 
   await page.goto('/library');
-  await expect(page.getByRole('region', { name: 'Up next' })).toContainText(TITLE);
-  await expect(page.getByRole('region', { name: 'Recently updated' })).toContainText(SECOND_TITLE);
+  await expect(page.getByRole('region', { name: 'Continue reading' })).toContainText(TITLE);
+  await expect(page.getByRole('region', { name: 'New chapters' })).toContainText(SECOND_TITLE);
   await expectNoHorizontalOverflow(page);
 
   // Status changes from the hero overflow menu since the W3.2 detail redesign (§3.5:
@@ -365,9 +373,66 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
 
   // The resume tile opens the reader on the chapter that was last read.
   await page.goto('/library');
-  const continueSection = page.getByRole('region', { name: 'Up next' });
+  const continueSection = page.getByRole('region', { name: 'Continue reading' });
   await expect(continueSection).toContainText(TITLE);
-  await continueSection.getByRole('button').first().click();
+  await continueSection.getByRole('button', { name: /^Continue reading/ }).click();
   await expect(page).toHaveURL(/\/reader\/dev-md-ch-/);
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 20_000 });
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('Given a phone and a long list of failures, When the report is scrolled by wheel or by touch, Then its last button comes into reach under a title that stays', async ({
+    page,
+    localQuickOnboarding,
+    mockMangaDex,
+  }) => {
+    await seedShelves(page, { titles: 14, reading: 1 });
+    await routeMangaDex(page, 'all', (route, url) =>
+      /\/manga\/seed-\d+/.test(url)
+        ? route.fulfill({
+            status: 404,
+            contentType: 'application/json',
+            body: '{"result":"error"}',
+          })
+        : route.fallback(),
+    );
+    await page.goto('/library');
+    await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
+    await openLibraryFilters(page);
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    await filters.getByRole('button', { name: 'Check for updates' }).click();
+    // Starting a check closes the sheet; the result comes as a toast.
+    await expect(resultToast(page, '14 failed')).toBeVisible({ timeout: 90_000 });
+    await openLibraryFilters(page);
+    await filters.getByRole('button', { name: '14 failed. Review' }).click();
+
+    const report = page.getByRole('dialog', { name: 'Updates' });
+    await expect(report.getByRole('list', { name: 'Update failures' })).toBeVisible();
+    const title = report.getByRole('heading', { name: 'Updates' });
+    const last = report.getByRole('button', { name: 'Check for updates' });
+    await expect(title).toBeInViewport();
+    await expect(last).not.toBeInViewport();
+
+    await page.mouse.move(195, 600);
+    await page.mouse.wheel(0, 6_000);
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await page.mouse.wheel(0, -6_000);
+    await expect(last).not.toBeInViewport();
+
+    const cdp = await page.context().newCDPSession(page);
+    // Sent move by move: on Linux, Chromium's `synthesizeScrollGesture` sends no moves at all.
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...ys: number[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ys.map((y) => ({ x: 195, y })) });
+    await expect(async () => {
+      await touch('touchStart', 700);
+      for (let y = 650; y >= 250; y -= 50) await touch('touchMove', y);
+      await touch('touchEnd');
+      await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass({ timeout: 30_000 });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(title).toBeInViewport({ ratio: 1 });
+  });
 });

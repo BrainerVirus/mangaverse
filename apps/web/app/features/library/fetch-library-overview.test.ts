@@ -23,7 +23,7 @@ import {
   type MangaId,
   type ProviderMappingId,
 } from '@app/shared';
-import { fetchLibraryOverview } from './fetch-library-overview.js';
+import { fetchLibraryOverview, hasNewChapter } from './fetch-library-overview.js';
 
 interface TestTitle {
   readonly mangaId: MangaId;
@@ -144,7 +144,7 @@ describe('fetchLibraryOverview', () => {
     await markRead(db, alpha, 1, '2026-01-01T00:00:00.000Z');
     await markRead(db, beta, 1, '2026-02-01T00:00:00.000Z');
 
-    const overview = await fetchLibraryOverview(db);
+    const overview = await fetchLibraryOverview(db, { continueLimit: 3 });
     expect(overview.continueReading.map((item) => item.item.manga.canonicalTitle)).toEqual([
       'Beta Chronicles',
       'Alpha Series',
@@ -180,20 +180,50 @@ describe('fetchLibraryOverview', () => {
     await addChapter(db, untouched, 1);
 
     const overview = await fetchLibraryOverview(db);
-    const titles = overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle);
-    expect(titles).not.toContain('Caught Up');
-    expect(titles).toEqual(expect.arrayContaining(['Behind', 'Untouched']));
-    expect(
-      overview.recentlyUpdated.find((item) => item.item.manga.canonicalTitle === 'Behind')
-        ?.unreadCount,
-    ).toBe(1);
-    expect(
-      overview.recentlyUpdated.find((item) => item.item.manga.canonicalTitle === 'Untouched')
-        ?.latestChapter?.title,
-    ).toBe('Chapter 1');
+    expect(overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle)).toEqual([
+      'Untouched',
+    ]);
+    expect(overview.recentlyUpdated[0]?.latestChapter?.title).toBe('Chapter 1');
+    expect(overview.startReading).toBeUndefined();
+    // "Behind" is in progress, so its unread count shows in Continue reading and only there.
+    const reading = overview.continueReading.find(
+      (item) => item.item.manga.canonicalTitle === 'Behind',
+    );
+    expect(reading?.unreadCount).toBe(1);
   });
 
-  it('Given unread chapters at or before the last read one, Then the title is not recently updated', async () => {
+  it('fills New chapters past the in-progress titles that would have taken its places', async () => {
+    const { db } = await createSqlJsHarness();
+    for (let index = 0; index < 3; index += 1) {
+      const title = await addTitle(db, `A Reading ${index}`);
+      await addChapter(db, title, 1, { completed: true });
+      await addChapter(db, title, 9);
+      await markRead(db, title, 1, `2026-01-0${index + 1}T00:00:00.000Z`);
+    }
+    for (let index = 0; index < 2; index += 1) {
+      const title = await addTitle(db, `B Fresh ${index}`);
+      await addChapter(db, title, 1);
+    }
+
+    const overview = await fetchLibraryOverview(db, { continueLimit: 3, recentlyUpdatedLimit: 2 });
+    expect(overview.continueReading).toHaveLength(3);
+    const fresh = overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle);
+    expect(fresh.sort((a, b) => a.localeCompare(b))).toEqual(['B Fresh 0', 'B Fresh 1']);
+  });
+
+  it('Given nothing in progress, Then unread titles are offered to start and none is new', async () => {
+    const { db } = await createSqlJsHarness();
+    await addChapter(db, await addTitle(db, 'Untouched'), 1);
+    await addTitle(db, 'No Chapters');
+
+    const overview = await fetchLibraryOverview(db);
+    expect(overview.startReading?.map((item) => item.item.manga.canonicalTitle)).toEqual([
+      'Untouched',
+    ]);
+    expect(overview.recentlyUpdated).toEqual([]);
+  });
+
+  it('Given unread chapters at or before the last read one, Then the title has no new chapter', async () => {
     const { db } = await createSqlJsHarness();
     const title = await addTitle(db, 'Read To Latest');
     await addChapter(db, title, 1);
@@ -203,7 +233,7 @@ describe('fetchLibraryOverview', () => {
     await markRead(db, title, 2, '2026-01-01T00:00:00.000Z');
 
     const overview = await fetchLibraryOverview(db);
-    expect(overview.recentlyUpdated).toEqual([]);
+    expect(overview.continueReading.map(hasNewChapter)).toEqual([false]);
   });
 
   it('Given a provider switch with lower chapter numbers, Then unread state still lists the title', async () => {
@@ -227,9 +257,8 @@ describe('fetchLibraryOverview', () => {
     expect(switched.ok).toBe(true);
 
     const overview = await fetchLibraryOverview(db);
-    const item = overview.recentlyUpdated.find(
-      (entry) => entry.item.manga.canonicalTitle === 'Switched Series',
-    );
+    const item = overview.continueReading[0];
+    expect(item !== undefined && hasNewChapter(item)).toBe(true);
     expect(item?.unreadCount).toBe(2);
     expect(item?.latestChapter?.providerMappingId).toBe(added.value);
     expect(item?.lastReadChapter?.providerMappingId).toBe(title.mappingId);
@@ -303,8 +332,8 @@ describe('fetchLibraryOverview', () => {
     raw.run('UPDATE chapters SET created_at = NULL WHERE id = ?', [`chapter-${title.mangaId}-1`]);
 
     const overview = await fetchLibraryOverview(db);
-    expect(overview.recentlyUpdated).toHaveLength(1);
-    expect(overview.recentlyUpdated[0]?.latestChapter?.addedAt).toBeUndefined();
+    expect(overview.startReading).toHaveLength(1);
+    expect(overview.startReading?.[0]?.latestChapter?.addedAt).toBeUndefined();
   });
 
   it('Given a library, Then chapter stats read only the selected rows', async () => {
@@ -398,8 +427,8 @@ describe('fetchLibraryOverview ordering and stat fallbacks', () => {
       gamma.mangaId,
     ]);
 
-    const overview = await fetchLibraryOverview(db);
-    expect(overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle)).toEqual([
+    const overview = await fetchLibraryOverview(db, { continueLimit: 3 });
+    expect(overview.startReading?.map((item) => item.item.manga.canonicalTitle)).toEqual([
       'Beta',
       'Gamma',
       'Alpha',
@@ -426,7 +455,7 @@ describe('fetchLibraryOverview ordering and stat fallbacks', () => {
       beta.mangaId,
     ]);
 
-    const overview = await fetchLibraryOverview(db);
+    const overview = await fetchLibraryOverview(db, { continueLimit: 3 });
     expect(overview.continueReading.map((item) => item.item.manga.canonicalTitle)).toEqual([
       'Gamma',
       'Alpha',
@@ -445,8 +474,8 @@ describe('fetchLibraryOverview ordering and stat fallbacks', () => {
     ]);
     raw.run('UPDATE chapters SET created_at = NULL WHERE manga_id = ?', [undated.mangaId]);
 
-    const overview = await fetchLibraryOverview(db);
-    expect(overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle)).toEqual([
+    const overview = await fetchLibraryOverview(db, { continueLimit: 3 });
+    expect(overview.startReading?.map((item) => item.item.manga.canonicalTitle)).toEqual([
       'Dated',
       'Undated',
     ]);

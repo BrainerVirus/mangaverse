@@ -266,7 +266,8 @@ describe('Quick Look grid integration (Library, Search, Discover expanded)', () 
     // Bulk mode: Space stays the selection toggle and Quick Look is closed on entry.
     await user.keyboard(' ');
     expect(useQuickLookStore.getState().target).not.toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Select titles' }));
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    await user.click(await screen.findByRole('button', { name: 'Select titles' }));
     expect(useQuickLookStore.getState().target).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Quick look' })).toBeNull();
     focusCard(/Library One/);

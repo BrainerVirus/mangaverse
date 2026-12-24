@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn<(...args: never[]) => Promise<void>>(),
   captured: null as Record<string, unknown> | null,
   libraryList: {
-    data: { items: [] },
+    data: { items: [] } as unknown,
     isLoading: false,
     isError: false,
     items: null as unknown,
@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   overviewData: { continueReading: [] } as unknown,
   savedReportFn: vi.fn<() => Promise<unknown>>(),
   savedReport: undefined as unknown,
+  similarExplicit: [] as (boolean | undefined)[],
   appSettingsFn: vi.fn<() => Promise<unknown>>(),
   appSettings: { settings: { explicitContent: false } } as unknown,
   providerInfoFn: vi.fn<() => Promise<unknown>>(),
@@ -104,6 +105,13 @@ vi.mock('../../queries/library-query-options.js', () => ({
     queryKey: ['update-report'],
     queryFn: () => mocks.savedReportFn(),
   }),
+}));
+
+vi.mock('../../queries/use-similar-titles.js', () => ({
+  useSimilarTitles: (input: { explicitContent: boolean | undefined }) => {
+    mocks.similarExplicit.push(input.explicitContent);
+    return { titles: [], section: undefined };
+  },
 }));
 
 vi.mock('../../queries/settings-query-options.js', () => ({
@@ -188,6 +196,7 @@ beforeEach(() => {
   mocks.routerState = { location: { state: { __TSR_index: 0 } } };
   mocks.navigate.mockResolvedValue(undefined);
   mocks.captured = null;
+  mocks.similarExplicit = [];
   mocks.libraryList = {
     data: { items: [] },
     isLoading: false,
@@ -241,6 +250,9 @@ describe('/library route branches', () => {
     mocks.appSettings = { settings: { explicitContent: true } };
     mocks.savedReport = { saved: true };
     mocks.libraryList.hasMore = true;
+    mocks.libraryList.data = {
+      items: ['m-overview', 'm-two'].map((id) => ({ entry: { id: `entry-${id}` }, manga: { id } })),
+    };
     renderRoute();
     await waitFor(() => expect(mocks.captured?.overview).toEqual(mocks.overviewData));
     await waitFor(() => expect(mocks.captured?.sourceLabels).toEqual({ 'prov-a': 'Provider A' }));
@@ -259,7 +271,10 @@ describe('/library route branches', () => {
     });
     expect(props.onLoadMore).toBe(mocks.libraryList.loadMore);
     await waitFor(() => expect(props.offlineByManga).toEqual(mocks.offlineSummaries));
-    expect(mocks.fetchLibraryOfflineSummaries).toHaveBeenCalledWith(mocks.db, ['m-overview']);
+    expect(mocks.fetchLibraryOfflineSummaries).toHaveBeenCalledWith(mocks.db, [
+      'm-overview',
+      'm-two',
+    ]);
 
     (props.onOpenManga as (id: string) => void)('m1');
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/manga/$id', params: { id: 'm1' } });
@@ -500,6 +515,19 @@ describe('/library route branches', () => {
     );
     expect(mocks.captured?.onRetry).toBe(mocks.retryDb);
     expect(mocks.captured?.isError).toBe(true);
+  });
+
+  it('gives the suggestions no content setting until the saved one is read', async () => {
+    let resolveSettings!: (value: unknown) => void;
+    mocks.appSettingsFn.mockImplementation(
+      () => new Promise((resolve) => (resolveSettings = resolve)),
+    );
+    renderRoute();
+    await waitFor(() => expect(mocks.captured?.isOverviewLoading).toBe(false));
+    expect(new Set(mocks.similarExplicit)).toEqual(new Set([undefined]));
+    await act(async () => resolveSettings({ settings: { explicitContent: true } }));
+    await waitFor(() => expect(mocks.similarExplicit.at(-1)).toBe(true));
+    expect(mocks.similarExplicit).not.toContain(false);
   });
 
   it('latches overview loading off after the first settled load and exposes no overview while pending', async () => {
