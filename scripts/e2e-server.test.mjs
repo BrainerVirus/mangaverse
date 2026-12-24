@@ -49,7 +49,7 @@ async function until(read, what) {
 }
 
 /** Starts the real wrapper over a fake build, ends one process, and expects none to be left. */
-async function leavesNothing({ extra = {}, end, tail = "" }) {
+async function leavesNothing({ extra = {}, end, head = "", tail = "" }) {
   const root = mkdtempSync(join(tmpdir(), "mangaverse e2e-server-"));
   const web = join(root, "apps/web");
   const pidFile = join(root, "pids");
@@ -63,7 +63,7 @@ async function leavesNothing({ extra = {}, end, tail = "" }) {
     writeFileSync(join(root, "runner.mjs"), RUNNER);
     const runner = spawn(
       process.execPath,
-      [join(root, "runner.mjs"), `node e2e-production/serve-production.mjs${tail}`],
+      [join(root, "runner.mjs"), `${head}node e2e-production/serve-production.mjs${tail}`],
       {
         cwd: web,
         stdio: ["ignore", "ignore", "inherit"],
@@ -102,8 +102,10 @@ test("a killed run leaves no server started by a custom command", posix, () =>
     end: killRunner,
   }));
 
-test("a killed run leaves no server when it did not name itself", posix, () =>
-  leavesNothing({ end: killRunner }));
+// Unnamed, the wrapper can only watch its direct parent. `exec` makes that the runner: some shells
+// (dash on Linux) otherwise stay in between and outlive it.
+test("a killed run that did not name itself leaves no server it started directly", posix, () =>
+  leavesNothing({ end: killRunner, head: "exec " }));
 
 test("a killed wrapper leaves no server", posix, () =>
   leavesNothing({ end: ({ wrapper }) => process.kill(wrapper, "SIGKILL") }));
