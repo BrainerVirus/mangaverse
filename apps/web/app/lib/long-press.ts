@@ -16,6 +16,9 @@ export interface LongPress {
   readonly swallowsClick: (event: MouseEvent<HTMLElement>) => boolean;
 }
 
+/** A cancelled touch end sends no click. */
+const preventClick = (event: TouchEvent) => event.preventDefault();
+
 /**
  * One shared long press for touch and pen: 420ms, cancelled by 10px of travel or by any scroll.
  * iOS Safari sends no `contextmenu` for a hold, so the timer is the only signal there; Android
@@ -34,19 +37,26 @@ export function createLongPress(): LongPress {
     window.removeEventListener('scroll', cancel, true);
   };
 
+  /** The hold may put a sheet under the finger, and the lift would click whatever lies there. */
+  const hold = (target: HTMLElement, onHold: () => void) => {
+    held = true;
+    target.addEventListener('touchend', preventClick, { once: true, passive: false });
+    onHold();
+  };
+
   return {
     onPointerDown(event, onHold) {
       cancel();
       held = false;
+      // Left behind when the browser cancelled the touch that held.
+      event.currentTarget.removeEventListener('touchend', preventClick);
       touching = event.pointerType === 'touch' || event.pointerType === 'pen';
       if (!touching || !event.isPrimary) return;
       const target = event.currentTarget;
       start = { x: event.clientX, y: event.clientY };
       timer = setTimeout(() => {
         cancel();
-        if (!target.isConnected) return;
-        held = true;
-        onHold();
+        if (target.isConnected) hold(target, onHold);
       }, LONG_PRESS_MS);
       // Momentum or a nested scroller can move the page without moving this pointer.
       window.addEventListener('scroll', cancel, { capture: true, passive: true });
@@ -65,8 +75,8 @@ export function createLongPress(): LongPress {
       event.preventDefault();
       cancel();
       if (held) return;
-      held = touching;
-      onHold();
+      if (touching) hold(event.currentTarget, onHold);
+      else onHold();
     },
     swallowsClick(event) {
       // A keyboard click has no detail and is never the end of a hold.

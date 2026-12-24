@@ -1,5 +1,11 @@
 import { expect } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, showReaderControls, stubCapableHardware, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  showReaderControls,
+  stubCapableHardware,
+  test,
+  throughViewSheet,
+} from './helpers.js';
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -19,6 +25,7 @@ for (const viewport of [
     await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
     await showReaderControls(page);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await throughViewSheet(page);
     const sheet = page.getByRole('dialog', { name: 'Reader settings' });
     await expect(sheet).toBeVisible();
     // The quick settings sheet is stage material at every viewport (§7.6, O4),
@@ -159,13 +166,13 @@ test('mobile More and library filters retain their sheet surface and close contr
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   const more = page.getByRole('dialog', { name: 'More' });
   await expect(more.getByRole('link').first()).toBeVisible();
-  await expect(more.locator('[data-glass-tier="thick"]')).toBeVisible();
+  await expect(more.locator('[data-sheet-surface="solid"]')).toBeVisible();
   const morePadding = await more.evaluate((el) => {
-    const surface = el.querySelector<HTMLElement>('[data-glass-tier="thick"]')!;
+    const surface = el.querySelector<HTMLElement>('[data-sheet-surface="solid"]')!;
     const last = [...surface.querySelectorAll('a')].at(-1)!;
     return surface.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
   });
-  expect(morePadding).toBeGreaterThanOrEqual(55);
+  expect(morePadding).toBeGreaterThanOrEqual(52);
   await page.screenshot({ path: testInfo.outputPath('mobile-more.png') });
   await more.getByRole('button', { name: 'Close' }).click();
   await expect(more).toBeHidden();
@@ -212,6 +219,7 @@ test('Given the reader settings sheet, Then the scope spans the body inset, sele
   });
   await showReaderControls(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveCSS('opacity', '1');

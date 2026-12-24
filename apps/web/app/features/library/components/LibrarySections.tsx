@@ -745,7 +745,7 @@ function LocalizedLibraryUpdatePanel({
               {checked === undefined ? null : ` · ${checked}`}
             </SheetDescription>
           </SheetHeader>
-          <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">{body}</div>
+          <div className="flex flex-col gap-4 overflow-y-auto pb-4">{body}</div>
         </SheetContent>
       </Sheet>
     </section>

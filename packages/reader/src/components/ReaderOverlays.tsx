@@ -68,8 +68,6 @@ export interface ReaderOverlaysLabels
   readonly markPreviousChaptersRead: string;
   /** Retained for host label maps; the chapter actions no longer show a Cancel. */
   readonly cancel: string;
-  /** Draws the tap zones over the page again. */
-  readonly showTapZones: string;
   readonly progressGroup: string;
   readonly caughtUp: string;
   readonly chapterComplete: string;
@@ -99,7 +97,6 @@ export const DEFAULT_READER_OVERLAYS_LABELS: ReaderOverlaysLabels = {
   markChapterUnread: 'Mark chapter unread',
   markPreviousChaptersRead: 'Mark previous chapters read',
   cancel: 'Cancel',
-  showTapZones: 'Show tap zones',
   progressGroup: 'Progress',
   caughtUp: 'You’re caught up',
   chapterComplete: 'Chapter complete',
@@ -290,14 +287,18 @@ export function ReaderOverlays({
         settingsButtonRef={settingsButtonRef}
         moreSettingsLink={moreSettingsLink}
         onOpenShortcuts={onOpenShortcuts}
+        onShowTapZones={onShowTapZones}
         extraSections={
           <>
             <SheetSection title={copy.view}>
               <div className="flex flex-col">
-                <button type="button" className={STAGE_ROW} onClick={onShowTapZones}>
-                  <Pointer aria-hidden="true" />
-                  {copy.showTapZones}
-                </button>
+                {/* On a phone the short View sheet, which opens first, holds it. */}
+                {phoneLayout ? null : (
+                  <button type="button" className={STAGE_ROW} onClick={onShowTapZones}>
+                    <Pointer aria-hidden="true" />
+                    {copy.showTapZones}
+                  </button>
+                )}
                 {/* From `md` up fullscreen has its own button in the top plate. */}
                 {phoneLayout ? (
                   <button

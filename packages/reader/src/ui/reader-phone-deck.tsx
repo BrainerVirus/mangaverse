@@ -400,19 +400,16 @@ const FilmFrame = memo(function FilmFrame({
       style={{ left: `calc(var(--spacing) * ${(page - 1) * FILM_STEP_UNITS})` }}
       className={cn(
         'absolute top-0 h-17 w-12 overflow-hidden rounded-control bg-stage-tile transition-transform hover:bg-stage-foreground/10 active:scale-96 motion-reduce:active:scale-100 focus-visible:ring-2 focus-visible:ring-stage-foreground',
-        // Set off from the picture: most pages are as white as the outline.
-        current ? 'outline-2 outline-offset-2 outline-stage-foreground' : 'outline-none',
+        // The theme's own primary; focus turns it white, as the ring would sit hidden under it.
+        current
+          ? 'outline-3 outline-app-primary focus-visible:outline-stage-foreground'
+          : 'outline-none',
       )}
     >
       {renderThumbnail?.(page)}
       <span
         aria-hidden="true"
-        className={cn(
-          'absolute right-0.5 bottom-0.5 rounded-badge px-1.5 type-micro tabular-nums',
-          current
-            ? 'bg-stage-selected text-stage-selected-foreground'
-            : 'bg-glass-stage text-stage-foreground',
-        )}
+        className="absolute right-0.5 bottom-0.5 rounded-badge bg-glass-stage px-1.5 type-micro text-stage-foreground tabular-nums"
       >
         {page}
       </span>

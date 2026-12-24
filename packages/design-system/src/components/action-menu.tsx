@@ -305,11 +305,11 @@ function ActionMenuSheetHeading({
   }
   return (
     <div data-slot="action-menu-peek" className="flex flex-col gap-2">
-      <div className="-mx-6 -mt-6 overflow-hidden rounded-t-glass">
+      <div className="-mx-4 -mt-2 overflow-hidden rounded-t-glass">
         <div aria-hidden="true" className="peek-art">
           {peek.art}
         </div>
-        <div className="relative flex flex-col gap-1 px-6">
+        <div className="relative flex flex-col gap-1 px-4">
           <SheetTitle>
             <span className="sr-only">{label}</span>
             <span aria-hidden="true" className="line-clamp-2 wrap-anywhere">
@@ -380,7 +380,7 @@ function ActionMenuSheet({ items, onAction, trigger, label, description, peek }:
 /**
  * The overflow-actions pattern (proposal N2): one list of actions, two presentations. On a fine
  * pointer it is a `Menu` beside its trigger; on a coarse pointer or below 600px it is a bottom
- * `Sheet` (the shared thick glass) of 56px rows. The trigger is always a visible button.
+ * `Sheet` (the shared solid sheet) of 56px rows. The trigger is always a visible button.
  */
 function ActionMenu({ presentation = 'auto', ...props }: ActionMenuProps) {
   const sheetByMedia = useMediaQuery(SHEET_QUERY);

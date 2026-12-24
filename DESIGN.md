@@ -408,7 +408,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
   reason if the save fails. Undo or a second tap after a removal restores the whole entry. Holding
-  it peeks and never toggles. *Favorite* is a star. A list or compact row stacks the same heart
+  it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens
@@ -478,7 +478,14 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   row that opened the second; a further Back closes the sheet. Close and an outside press leave
   both pages, and the sheet always reopens on its first page. More → Theme is the reference: the
   light/dark/system control on its own full-width 44px row, then the seven themes (plain names that
-  wrap rather than truncate, no Default badge), then "All themes…".
+  wrap rather than truncate, no Default badge) as two columns of 52px tiles, each a swatch and the
+  name in the body face, the current one with a 2px primary outline over `--primary-soft`; then the
+  Theme editor row.
+- **Bottom sheets are solid**, not glass: `--surface-raised` with no edge, texture or shadow, the
+  theme's glass radius at the top, a small decorative handle (left out over a peek's art), a 44px
+  title row in `type-heading` with a 44px Close, a 16px inset, and the page dimmed but not blurred
+  behind. Plain lists in them use `sheetRowClass`: 52px rows, a 20px icon and body text between
+  full-width hairlines. At most 86svh tall. Side sheets and dialogs keep the thick glass.
 - From 600px the same menu is a popover beside its trigger. A popover whose content can outgrow a
   short window takes `PopoverContent scrollable`: at most 32rem and never more than the room beside
   its trigger, scrolling inside.
@@ -774,8 +781,8 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   choices sit flat inside the Content settings card (no nested card edge or elevation). A
   `SettingRow` keeps its switch or other control inline at inline-end beside the label from phones
   up, wrapping under only when a wider control cannot fit, and its rows keep 44px targets. The
-  phone More sheet is a single divided list with aligned 8px icon boxes, straight hairlines (the
-  row's square wrapper draws them, not the rounded row) and a single-line right-hand theme value.
+  phone More sheet is one divided list of bottom-sheet rows with straight hairlines (the row's square
+  wrapper draws them, not the rounded row) and the theme's name as a single-line right-hand value.
 - **Cover glow:** each preset declares `coverGlow` (false for flat Hanko Pop, Sumi & Tone and
   Gekiga; true for frosted Sumi Glass, Shōjo Bloom, Neon Yatai and Mecha Draft), painted on the
   root as `data-theme-cover-glow="on|off"`; the stylesheet hides the `[data-cover-glow]` glow
@@ -881,11 +888,16 @@ looping animation or ScrollTrigger to the reading surface.
   fills; swatch tiles are positioned so keyboard focus scrolls them into view. On phones it is a
   bottom sheet; from `md` up it is an inset right-hand sheet. The full Reader Settings page stays
   app-themed.
+- **View sheet (phones):** the deck's gear opens a short app-themed bottom sheet (§7.4) titled View
+  with two rows, Show tap zones and Settings, and no description: the rows say it all. Settings turns the same sheet to the quick settings
+  above and moves focus to the scope; closing either returns focus to the gear, and the gear always
+  opens on View. It fades like every reader sheet.
 - Phones (below `md`) get the thumb deck: one 24px-radius stage plate at the bottom, safe inset
   kept, and nothing at the top. Row one is the series over `Ch. N · LANGUAGE`, then chapters,
   settings and exit; row two is the filmstrip; row three is previous chapter, the page count and
   next chapter. Buttons are 44px. The filmstrip replaces the page slider: numbered frames, the
-  current one marked with `aria-current`, thumbnails only for pages already saved on the device
+  current one marked with `aria-current` and a 3px outline in the theme's own primary
+  (`outline-app-primary`; white while focused), thumbnails only for pages already saved on the device
   (it never downloads). The strip is one tab stop, on the current page; arrow keys, Home and End
   move between frames, and only the frames near the visible stretch are mounted. The deck overlays
   the page: page fit and tap zones keep the 112px phone inset, so showing it moves nothing. With
@@ -893,8 +905,8 @@ looping animation or ScrollTrigger to the reading surface.
   above the deck's measured height and the tap zones end there. The loading stage measures the same
   height, so the page does not move when it loads. Mouse page-turn buttons and the view toggle stay
   at `md` up.
-- Every action has one place. Phones have no More menu: Show tap zones, Maximize and the chapter
-  actions are sections of the settings sheet, which hides its Keyboard section there. The floating
+- Every action has one place. Phones have no More menu: Show tap zones is on the View sheet; Maximize
+  and the chapter actions are sections of the full settings sheet, which hides its Keyboard section there. The floating
   round exit shows only while the chrome is hidden, at every width. It and the hidden page count add
   the device's safe-area insets to their offsets.
 - The tap hint draws the zones from the same `calculateTapZones` result that hit testing reads,

@@ -432,7 +432,10 @@ describe('ReaderChrome', () => {
 
     const film = within(screen.getByRole('group', { name: 'Pages' }));
     expect(film.getAllByRole('button').length).toBeLessThan(30);
-    expect(film.getByRole('button', { name: 'Page 100' })).toHaveAttribute('aria-current', 'page');
+    const current = film.getByRole('button', { name: 'Page 100' });
+    expect(current).toHaveAttribute('aria-current', 'page');
+    // The active theme's primary, not the stage scope's own.
+    expect(current).toHaveClass('outline-app-primary');
     expect(drawn.has(100)).toBe(true);
     expect(drawn.size).toBeLessThan(30);
     await user.click(film.getByRole('button', { name: 'Page 102' }));

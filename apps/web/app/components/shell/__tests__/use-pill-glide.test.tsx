@@ -42,6 +42,7 @@ vi.mock('@app/design-system', () => ({
   SheetHeader: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SheetTitle: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   SheetDescription: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  sheetRowClass: '',
   cn: (...args: unknown[]) => args.filter(Boolean).join(' '),
 }));
 

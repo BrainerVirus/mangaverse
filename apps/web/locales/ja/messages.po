@@ -9690,7 +9690,6 @@ msgid "migration.verifying.live"
 msgstr "プロバイダーマッピング、チャプター、読書の進捗、ダウンロードを確認しています。"
 
 #. js-lingui-explicit-id
-#: app/components/shell/MobileBottomNav.tsx
 #: app/components/shell/ThemeMenu.tsx
 msgid "nav.allThemes"
 msgstr "すべてのテーマ…"

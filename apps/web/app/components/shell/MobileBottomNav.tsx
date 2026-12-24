@@ -1,9 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useBlocker, useRouterState } from '@tanstack/react-router';
-import { ArrowLeft, ChevronRight, Menu } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu, Palette, SwatchBook } from 'lucide-react';
 import {
   Sheet,
   SheetBody,
@@ -12,16 +11,17 @@ import {
   SheetDescription,
   GlassSurface,
   cn,
+  sheetRowClass,
   type SheetOpenChangeDetails,
 } from '@app/design-system';
 import { SheetContent } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { useUnseenReleaseCount } from '@/queries/use-unseen-release-count.js';
-import { isNavActive, mobileMoreItems, mobileTabs } from './nav-items.js';
+import { isNavActive, mobileMoreItems, mobileTabs, themeEditorItem } from './nav-items.js';
 import { ReleaseCountBadge } from './ReleaseCountBadge.js';
 import { navItemLabel } from './release-badge.js';
 import { SheetNavLinks } from './SheetNavLinks.js';
-import { ALL_THEMES_CLASS, ThemeOptions, ThemeSwatch, useThemeSummary } from './ThemeMenu.js';
+import { ThemeOptions, useThemeSummary } from './ThemeMenu.js';
 // SheetNavLinks renders both the theme row (leading) and the destination rows.
 import { usePillGlide } from './use-pill-glide.js';
 import { useSheetNavigation } from './use-sheet-navigation.js';
@@ -45,11 +45,6 @@ interface MoreSheet {
   readonly page: 'more' | 'theme';
 }
 
-const THEME_PAGE = {
-  to: '/theme',
-  label: msg({ id: 'settings.nav.theme', message: 'Theme' }),
-} as const;
-
 /** The phone's bottom tab bar and its "More" sheet; below the tablet class only (DESIGN.md §6). */
 export function MobileBottomNav() {
   return (
@@ -69,7 +64,7 @@ function LocalizedMobileBottomNav() {
   const setSheetOpen = (open: boolean) =>
     setSheet((current) => (open ? { open, page: 'more' } : { ...current, open }));
   const releaseCount = useUnseenReleaseCount();
-  const { themeName, modeLabel, themeLabel } = useThemeSummary();
+  const { themeName, themeLabel } = useThemeSummary();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
   const { changeOpen, onOpenChangeComplete, closeThenNavigate, dropPickOnUnmount } =
     useSheetNavigation(setSheetOpen, 'mobile-nav.more-sheet');
@@ -126,18 +121,17 @@ function LocalizedMobileBottomNav() {
           {themePage ? (
             <>
               <SheetHeader>
-                {/* Lifted onto the Close button's centre line. */}
-                <div className="-mt-2 flex items-center gap-1">
+                <div className="flex items-center gap-2">
                   <button
                     ref={backRef}
                     type="button"
                     aria-label={t({ id: 'setup.back', message: 'Back' })}
                     onClick={showMorePage}
-                    className="-ms-3 grid size-11 shrink-0 place-items-center rounded-btn text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    className="grid size-11 shrink-0 place-items-center rounded-btn text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    <ArrowLeft aria-hidden="true" className="size-5" />
+                    <ChevronLeft aria-hidden="true" className="size-6 rtl:-scale-x-100" />
                   </button>
-                  <SheetTitle>{t(THEME_PAGE.label)}</SheetTitle>
+                  <SheetTitle>{t({ id: 'settings.nav.theme', message: 'Theme' })}</SheetTitle>
                 </div>
                 <SheetDescription className="sr-only">
                   {t({
@@ -150,15 +144,16 @@ function LocalizedMobileBottomNav() {
                 <div
                   // Not while the sheet slides out: a Back then must not reopen it.
                   ref={sheet.open ? takeAndroidBack : undefined}
-                  className="flex flex-col gap-1 p-1"
+                  className="flex flex-col gap-3.5"
                 >
                   <ThemeOptions layout="sheet" />
                   <button
                     type="button"
-                    onClick={() => closeThenNavigate(THEME_PAGE)}
-                    className={ALL_THEMES_CLASS}
+                    onClick={() => closeThenNavigate(themeEditorItem)}
+                    className={sheetRowClass}
                   >
-                    {t({ id: 'nav.allThemes', message: 'All themes…' })}
+                    <Palette aria-hidden="true" />
+                    {i18n._(themeEditorItem.label)}
                   </button>
                 </div>
               </SheetBody>
@@ -174,10 +169,10 @@ function LocalizedMobileBottomNav() {
                   })}
                 </SheetDescription>
               </SheetHeader>
-              {/* The sheet's rows share one inset and one hairline rhythm; the theme row is the
-                  first row, with its single-line right-hand value, and the destinations follow. */}
+              {/* The theme row is the first row, with its single-line value at the end, and the
+                  destinations follow in the same rhythm. */}
               <SheetNavLinks
-                divided
+                rows
                 items={mobileMoreItems}
                 currentPath={currentPath}
                 onNavigate={closeThenNavigate}
@@ -187,38 +182,19 @@ function LocalizedMobileBottomNav() {
                     type="button"
                     onClick={openThemePage}
                     aria-label={themeLabel}
-                    className="flex min-h-11 w-full items-center gap-3 rounded-control px-3 py-2 text-start type-label text-foreground transition-colors hover:bg-surface/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className={sheetRowClass}
                   >
-                    <span
-                      aria-hidden="true"
-                      className="grid size-8 shrink-0 place-items-center rounded-control text-muted-foreground"
-                    >
-                      <ThemeSwatch live />
-                    </span>
-                    <span className="shrink-0 font-semibold">
+                    <SwatchBook aria-hidden="true" />
+                    <span className="shrink-0">
                       {t({ id: 'settings.nav.theme', message: 'Theme' })}
                     </span>
-                    <span className="ms-auto flex min-w-0 flex-1 items-center justify-end gap-1 text-muted-foreground">
-                      <span
-                        title={themeName}
-                        className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap type-meta"
-                      >
-                        {themeName}
-                      </span>
-                      <span aria-hidden="true" className="shrink-0 type-meta">
-                        ·
-                      </span>
-                      <span
-                        title={modeLabel}
-                        className="shrink-0 overflow-hidden text-ellipsis whitespace-nowrap type-meta"
-                      >
-                        {modeLabel}
-                      </span>
+                    <span
+                      title={themeName}
+                      className="min-w-0 flex-1 overflow-hidden text-end text-ellipsis whitespace-nowrap text-muted-foreground"
+                    >
+                      {themeName}
                     </span>
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="size-4 shrink-0 text-muted-foreground"
-                    />
+                    <ChevronRight aria-hidden="true" className="rtl:-scale-x-100" />
                   </button>
                 }
               />

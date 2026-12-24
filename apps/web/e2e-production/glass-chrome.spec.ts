@@ -292,11 +292,10 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   await expect(more).toBeVisible();
   // Past the 300 ms slide-in, so the screenshot and the styles sample the resting sheet.
   await page.waitForTimeout(450);
-  const sheetSurface = more.locator('[data-glass-tier="thick"]');
-  const sheetLight = await glassStyles(sheetSurface);
-  expect(blurAmount(sheetLight.backdrop)).toBe(32);
-  expect(alpha(sheetLight.tint)).toBeGreaterThan(0);
-  expect(sheetLight.fill, 'light sheet fill').toBe('rgb(255, 255, 255)');
+  // The bottom sheet is solid, not glass.
+  const sheetSurface = more.locator('[data-sheet-surface="solid"]');
+  await expect(sheetSurface).toHaveCSS('backdrop-filter', 'none');
+  await expect(sheetSurface).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.screenshot({ path: testInfo.outputPath('glass-more-sheet-light.png') });
   await more.getByRole('button', { name: 'Close' }).click();
   await expect(more).toHaveCount(0);
@@ -317,10 +316,10 @@ test('Given the phone shell, When it renders in light and dark, Then the tab bar
   const moreDark = page.getByRole('dialog', { name: 'More' });
   await expect(moreDark).toBeVisible();
   await page.waitForTimeout(450);
-  const sheetDark = await glassStyles(moreDark.locator('[data-glass-tier="thick"]'));
-  expect(blurAmount(sheetDark.backdrop)).toBe(32);
-  expect(alpha(sheetDark.tint)).toBeGreaterThan(0);
-  expect(sheetDark.fill, 'dark sheet fill').toBe('rgb(33, 26, 22)');
+  await expect(moreDark.locator('[data-sheet-surface="solid"]')).toHaveCSS(
+    'background-color',
+    'rgb(42, 34, 29)',
+  );
   await page.screenshot({ path: testInfo.outputPath('glass-more-sheet-dark.png') });
 });
 

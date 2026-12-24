@@ -356,12 +356,20 @@ interface SheetContentProps extends Omit<
    * header/footer in view while `SheetBody` scrolls between them (reader settings).
    */
   layout?: 'scroll' | 'fixed';
-  /** The close button sits over artwork: it gets the solid poster disc instead of bare ink. */
+  /**
+   * The close button sits over artwork: it gets the solid poster disc instead of bare ink, and the
+   * art takes the place of a bottom sheet's handle.
+   */
   closeOnArt?: boolean;
+  /** `false` leaves opening and closing to the caller's own motion instead of the CSS slide. */
+  slide?: boolean;
 }
 
 /** Whether the sheet panel paints the reader stage tier (§7.6). */
 const SheetReaderContext = React.createContext(false);
+
+/** Whether the sheet is the app's bottom sheet with its handle and 44px title row (§7.4). */
+const SheetBottomContext = React.createContext(false);
 
 /**
  * The reader sheet's close button, 44px, placed by the caller inside the header's title row (a
@@ -396,14 +404,17 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
       closeLabel = 'Close',
       layout = 'scroll',
       closeOnArt = false,
+      slide = true,
       ...props
     },
     ref,
   ) => {
     const fixed = layout === 'fixed';
+    const bottomSheet = surface === 'default' && side === 'bottom';
     return (
       <>
-        <SheetOverlay />
+        {/* A solid sheet needs no blur behind it; the dim alone sets the page back. */}
+        <SheetOverlay {...(bottomSheet ? { className: 'glass-scrim-clear' } : {})} />
         <BehaviorSheetPopup
           ref={ref}
           data-sheet-layout={layout}
@@ -414,7 +425,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             'data-open:duration-300 data-closed:duration-200 data-closed:fill-mode-forwards',
             'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
             sideClasses[side],
-            surface !== 'default' &&
+            bottomSheet && 'bottom-sheet-height',
+            (surface !== 'default' || !slide) &&
               // GSAP drives this path: the duration utilities above leave a
               // 300ms transition-all that would chase every tween frame.
               'border-0 bg-transparent p-0 shadow-none transition-none data-open:animate-none data-closed:animate-none',
@@ -460,6 +472,25 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
               <SheetReaderContext value={false}>{children}</SheetReaderContext>
               <div aria-hidden="true" className="safe-area-bottom" />
             </GlassPanel>
+          ) : bottomSheet ? (
+            <div
+              data-sheet-surface="solid"
+              className={cn(
+                'flex w-full shrink-0 flex-col gap-4 bg-surface-raised px-4 pt-2 pb-5 text-popover-foreground',
+                fixed ? 'min-h-0 flex-1' : 'min-h-full',
+                sideGlassRadii.bottom,
+              )}
+            >
+              {closeOnArt ? null : (
+                <div
+                  aria-hidden="true"
+                  data-slot="sheet-handle"
+                  className="mx-auto -mb-2.5 h-1 w-9 shrink-0 rounded-badge bg-edge/60"
+                />
+              )}
+              <SheetBottomContext value={!closeOnArt}>{children}</SheetBottomContext>
+              <div aria-hidden="true" className="safe-area-bottom -mt-4" />
+            </div>
           ) : (
             <GlassPanel
               level="thick"
@@ -485,6 +516,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
                   buttonSizes.icon,
                   'absolute top-4 right-4 text-muted-foreground',
                   surface === 'glass' && 'text-foreground',
+                  // Centred on the title row under the handle.
+                  bottomSheet && !closeOnArt && 'top-4.5 size-11 text-foreground [&_svg]:size-6',
                   closeOnArt &&
                     'poster-disc text-stage-foreground hover:poster-disc hover:text-stage-foreground',
                 )}
@@ -509,6 +542,7 @@ interface SheetHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
 const SheetHeader = React.forwardRef<HTMLDivElement, SheetHeaderProps>(
   ({ className, sticky = false, ...props }, ref) => {
     const reader = React.use(SheetReaderContext);
+    const bottomSheet = React.use(SheetBottomContext);
     return (
       <div
         ref={ref}
@@ -518,6 +552,8 @@ const SheetHeader = React.forwardRef<HTMLDivElement, SheetHeaderProps>(
           // The reader's close button sits in the title row, so the header reserves no gutter; its
           // 20px inset and full-bleed hairline are the stage sheet's own (§7.6).
           reader ? 'gap-2 border-b border-stage-foreground/10 px-5 pt-2 pb-3' : 'pr-14',
+          // The title row runs straight into the rows; only a visible description adds air.
+          bottomSheet && '-mb-4 gap-0 pr-13 *:data-[slot=sheet-description]:pb-4',
           sticky && 'sticky top-0 z-10 bg-glass-thick',
           className,
         )}
@@ -535,13 +571,14 @@ SheetHeader.displayName = 'SheetHeader';
 const SheetBody = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => {
     const reader = React.use(SheetReaderContext);
+    const bottomSheet = React.use(SheetBottomContext);
     return (
       <div
         ref={ref}
         data-slot="sheet-body"
         className={cn(
           'min-h-0 flex-1 overflow-y-auto overscroll-contain focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          reader ? 'px-5' : 'px-0.5',
+          reader ? 'px-5' : bottomSheet ? '-mx-4 px-4' : 'px-0.5',
           className,
         )}
         {...props}
@@ -583,10 +620,18 @@ SheetFooter.displayName = 'SheetFooter';
 const SheetTitle = React.forwardRef<HTMLHeadingElement, Omit<BehaviorSheetTitleProps, 'ref'>>(
   ({ className, ...props }, ref) => {
     const reader = React.use(SheetReaderContext);
+    const bottomSheet = React.use(SheetBottomContext);
     return (
       <BehaviorSheetTitle
         ref={ref}
-        className={cn(reader ? 'type-stage-title' : 'type-title', className)}
+        className={cn(
+          reader
+            ? 'type-stage-title'
+            : bottomSheet
+              ? 'flex min-h-11 items-center type-heading'
+              : 'type-title',
+          className,
+        )}
         {...props}
       />
     );
@@ -602,6 +647,7 @@ const SheetDescription = React.forwardRef<
   return (
     <BehaviorSheetDescription
       ref={ref}
+      data-slot="sheet-description"
       className={cn(
         // Two lines are always reserved, so a scope switch never resizes the header.
         reader

@@ -76,6 +76,12 @@ export const sidebarNavGroups: readonly NavGroup[] = [
 /** Mobile bottom bar tabs. */
 export const mobileTabs: readonly NavItem[] = [discover, library, search, settings];
 
+export const themeEditorItem: NavItem = {
+  label: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
+  to: '/advanced/theme',
+  icon: Palette,
+};
+
 /** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
 export const mobileMoreItems: readonly NavItem[] = [
   extensions,
@@ -85,11 +91,7 @@ export const mobileMoreItems: readonly NavItem[] = [
     to: '/advanced',
     icon: SlidersHorizontal,
   },
-  {
-    label: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
-    to: '/advanced/theme',
-    icon: Palette,
-  },
+  themeEditorItem,
   {
     label: msg({ id: 'settings.nav.diagnostics', message: 'Diagnostics' }),
     to: '/advanced/diagnostics',
