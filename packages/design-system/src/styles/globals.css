@@ -1821,22 +1821,51 @@
   min-height: clamp(24rem, 100svh - 15rem, 37.5rem);
 }
 
-/* DESIGN.md §7.5 — the phone title page. The art row's height comes from the screen, never from the
-   cover or the text, so nothing below it moves as they arrive; a long title grows it instead. */
+/* DESIGN.md §7.5 — the phone title page. The art, down to the foot of the actions, is 556px at
+   390x844 and shorter on a shorter screen. Its height comes from the screen, never from the cover
+   or the text, so nothing below it moves as they arrive; a long title grows it instead. */
 @utility detail-art-rows {
-  grid-template-rows: minmax(min(26rem, 49svh), auto) auto;
+  grid-template-rows: minmax(min(30rem, 57svh), auto) auto;
 }
 
-/* The art ends in the page: an eased 8rem fade, then the solid canvas under the title block. */
+/* The art ends in the page: clear above 62% of its height, solid canvas from 24% down. */
 @utility detail-art-fade {
+  background-image: linear-gradient(
+    to top,
+    var(--background) 0 24%,
+    color-mix(in srgb, var(--background) 88%, transparent) 36%,
+    color-mix(in srgb, var(--background) 45%, transparent) 48%,
+    transparent 62%
+  );
+}
+
+/* Behind the title itself, for the lines that stand above the art's own solid part. */
+@utility detail-title-fade {
   background-image: linear-gradient(
     to bottom,
     transparent 0,
-    color-mix(in srgb, var(--background) 24%, transparent) 2.5rem,
-    color-mix(in srgb, var(--background) 70%, transparent) 5rem,
-    color-mix(in srgb, var(--background) 94%, transparent) 7rem,
-    var(--background) 8rem
+    color-mix(in srgb, var(--background) 90%, transparent) 3rem
   );
+}
+
+@utility type-detail-title {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: calc(26px * var(--font-display-scale, 1));
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.015em);
+  line-height: 1.15;
+}
+
+@utility type-detail-facts {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+/* An open floating action bar (72px with its gap) takes the toasts' place, so they stand above it:
+   a toast never covers the action the reader is about to press. */
+:root:has([data-slot="action-bar-positioner"]:not([inert])) {
+  --toast-lift: 4.5rem;
 }
 
 /* DESIGN.md §7.4.1 — a failed cover's stand-in: the title's initial in the theme's display face,

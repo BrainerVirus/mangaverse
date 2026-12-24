@@ -105,8 +105,8 @@ function createLanguageNames(display: string): Intl.DisplayNames | undefined {
     : undefined;
 }
 
-/** The language's name in the language itself, title-cased for the picker list. */
-function nativeNameOf(code: string): string {
+/** The language's name in the language itself, title-cased for a list row. */
+export function nativeNameOf(code: string): string {
   if (typeof Intl.DisplayNames !== 'function') return code;
   // The list above holds only well-formed BCP 47 tags, the one input DisplayNames refuses.
   const names = new Intl.DisplayNames([code], { type: 'language' });

@@ -4,7 +4,7 @@ import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 /** Chrome insets the reader reserves for its own controls (see ReaderScreen). */
 const CHROME_TOP = 96;
 const CHROME_BOTTOM = 48;

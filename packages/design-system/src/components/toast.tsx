@@ -1,8 +1,12 @@
 import type { CSSProperties } from 'react';
 import { toast as sonner, Toaster as SonnerToaster } from 'sonner';
 
-/** Clears the mobile bottom nav; kept at every width so toasts never change place. */
-const BOTTOM_OFFSET = 'calc(3.5rem + env(safe-area-inset-bottom) + 0.75rem)';
+/**
+ * Clears the mobile bottom nav, at every width, and an open `ActionBar` above it (`--toast-lift`,
+ * set by the stylesheet while one is open), so a toast never covers the main action.
+ */
+const BOTTOM_OFFSET =
+  'calc(3.5rem + env(safe-area-inset-bottom) + 0.75rem + var(--toast-lift, 0px))';
 const SAVING_TOAST_ID = 'saving';
 
 const SEMANTIC_TOKENS = {

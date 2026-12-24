@@ -144,7 +144,7 @@ test('Given reading progress, When the library renders, Then Continue reading sh
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveFixtureTitle(page);
   await page.goto(MANGA_PATH);
-  const chapter = page.getByRole('button', { name: /Ch\. 1/ }).first();
+  const chapter = page.getByRole('button', { name: /^Open Chapter 1\b/ }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 20_000 });

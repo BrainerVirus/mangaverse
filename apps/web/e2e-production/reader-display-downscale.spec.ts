@@ -4,7 +4,7 @@ import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 const LARGE_WIDTH = 2400;
 const LARGE_HEIGHT = 3600;
 

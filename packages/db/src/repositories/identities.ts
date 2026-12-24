@@ -3,6 +3,7 @@ import type { AppResult } from '@app/shared';
 import {
   createAppError,
   err,
+  normalizeDeclaredLanguages,
   ok,
   parseContentSelection,
   providerMappingKey,
@@ -92,6 +93,9 @@ function buildMangaIdentity(
       : {}),
     ...(m.lastSyncedAt !== null && m.lastSyncedAt !== undefined && m.lastSyncedAt !== ''
       ? { lastSyncedAt: m.lastSyncedAt }
+      : {}),
+    ...(Array.isArray(m.availableLanguagesJson)
+      ? { availableLanguages: normalizeDeclaredLanguages(m.availableLanguagesJson) }
       : {}),
   }));
 
@@ -691,6 +695,9 @@ export async function upsertMangaIdentity(
           providerMangaId: mapping.providerMangaId,
           ...(mapping.providerTitle !== undefined ? { providerTitle: mapping.providerTitle } : {}),
           ...(mapping.providerUrl !== undefined ? { providerUrl: mapping.providerUrl } : {}),
+          ...(mapping.availableLanguages !== undefined
+            ? { availableLanguagesJson: mapping.availableLanguages }
+            : {}),
           lastSyncedAt: now,
         });
       } else {
@@ -701,6 +708,9 @@ export async function upsertMangaIdentity(
               ? { providerTitle: mapping.providerTitle }
               : {}),
             ...(mapping.providerUrl !== undefined ? { providerUrl: mapping.providerUrl } : {}),
+            ...(mapping.availableLanguages !== undefined
+              ? { availableLanguagesJson: mapping.availableLanguages }
+              : {}),
             lastSyncedAt: now,
           })
           .where(eq(mangaProviderMappings.id, mapping.id));

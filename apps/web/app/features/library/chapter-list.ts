@@ -1,5 +1,4 @@
 import {
-  chapterGroupKey,
   chapterLanguageAllowed,
   normalizeChapterLanguage,
   type Chapter,
@@ -8,7 +7,8 @@ import {
   type ProviderMappingId,
 } from '@app/shared';
 
-export type ChapterSort = 'number' | 'latest' | 'unread';
+/** `newest` is the highest number first; `number` is reading order. */
+export type ChapterSort = 'newest' | 'number' | 'latest' | 'unread';
 export type ChapterFilter = 'all' | 'unread' | 'read';
 
 export function readChapterIds(
@@ -59,20 +59,6 @@ export function continueInOtherLanguage(
   );
 }
 
-export function countUnreadChapters(
-  chapters: readonly Chapter[],
-  readIds: ReadonlySet<ChapterId>,
-): number {
-  // Alternate releases in the same (mapping, volume, number, language) group
-  // are one story chapter; the storage rows all remain visible.
-  const groups = new Set<string>();
-  for (const chapter of chapters) {
-    if (readIds.has(chapter.id)) continue;
-    groups.add(chapterGroupKey(chapter));
-  }
-  return groups.size;
-}
-
 function chapterTimestamp(chapter: Chapter): string | undefined {
   return chapter.publishedAt ?? chapter.updatedAt ?? chapter.createdAt;
 }
@@ -92,6 +78,8 @@ export function sortChapters(
 ): Chapter[] {
   const sorted = [...chapters];
   switch (sort) {
+    case 'newest':
+      return sorted.sort((a, b) => compareNumber(b, a));
     case 'number':
       return sorted.sort(compareNumber);
     case 'latest':

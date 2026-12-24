@@ -8,6 +8,8 @@ function createFormatters(locale: string) {
     day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }),
     timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     number: new Intl.NumberFormat(locale),
+    hours: new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'short' }),
+    days: new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'short' }),
     score: new Intl.NumberFormat(locale, {
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,

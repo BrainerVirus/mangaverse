@@ -130,6 +130,8 @@ export interface ProviderDetails {
   readonly coverUrl?: string;
   readonly contentRating?: ContentRating;
   readonly tags?: readonly ProviderTag[];
+  /** The languages this title has chapters in (canonical tags); absent when the source does not say. */
+  readonly availableLanguages?: readonly string[];
 }
 
 export interface ProviderChapter {

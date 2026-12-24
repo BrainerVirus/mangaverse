@@ -5,7 +5,7 @@ import { MANGADEX_APP_MANGA_ID, openCommandPalette, test, waitForPingQuiet } fro
 test.describe.configure({ timeout: 90_000 });
 
 const TITLE = 'Kuro no Shoukanshi';
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });

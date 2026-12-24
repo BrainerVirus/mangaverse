@@ -785,6 +785,18 @@ msgstr "标为未读"
 msgid "chapters.action.readIn"
 msgstr "阅读{language}版"
 
+#. Opens another release of this one chapter in another language: its name, then a number.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.action.readInVersion"
+msgstr "阅读{language}版，版本 {version}"
+
+#. Opens another release of the same chapter in the same language; a number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.action.readVersion"
+msgstr "阅读版本 {version}"
+
 #. Accessible name of a chapter row actions menu; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
@@ -794,7 +806,7 @@ msgstr "第 {0} 章操作"
 
 #. Chapter row actions menu description; chapter title follows.
 #. js-lingui-explicit-id
-#. placeholder {0}: chapter.title
+#. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.actionsForTitle"
 msgstr "{0} 的操作。"
@@ -803,11 +815,6 @@ msgstr "{0} 的操作。"
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.allRead"
 msgstr "所有章节均已读。"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.contentLanguage"
-msgstr "内容语言"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -845,20 +852,17 @@ msgstr "{failedPages, plural, one {#页无法下载} other {#页无法下载}}"
 msgid "chapters.download.failedTitle"
 msgstr "下载失败"
 
+#. Button on a chapter row with a saved or stopped download, and the title of its menu: chapter number, then the state, such as "Offline" or "Download failed".
 #. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.download.notDownloaded"
-msgstr "未下载"
+msgid "chapters.download.manage"
+msgstr "第 {0} 章的下载：{status}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.download.offline"
 msgstr "离线"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.download.offlineHint"
-msgstr "下载此章节以便离线阅读"
 
 #. Completed pages over total pages for a partial chapter download.
 #. js-lingui-explicit-id
@@ -982,7 +986,6 @@ msgid "chapters.language.empty"
 msgstr "此来源没有该语言的章节。请在上方选择其他语言。"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ChapterLanguagePicker.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
 msgstr "从来源加载"
@@ -992,11 +995,6 @@ msgstr "从来源加载"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "您处于离线状态，仅显示已保存的语言。"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ChapterLanguagePicker.tsx
-msgid "chapters.language.saved"
-msgstr "在此设备上"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
@@ -1087,23 +1085,20 @@ msgstr "{unknownCount, plural, one {#章的语言未知（und）。} other {#章
 msgid "chapters.noMatch.unknownSummary"
 msgstr "{unknownCount, plural, one {#章的语言未知。} other {#章的语言未知。}}"
 
+#. A chapter by its number, in the chapter list and the last read fact.
+#. js-lingui-explicit-id
+#: app/features/library/chapter-label.ts
+msgid "chapters.numbered"
+msgstr "第 {number} 话"
+
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.title
+#. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.open"
 msgstr "打开 {0}"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.pagesCached"
-msgstr "页面已缓存"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.pagesCachedTitle"
-msgstr "页面 URL 已缓存在此设备上"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1113,19 +1108,28 @@ msgstr "已读"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.date"
+msgstr "发布日期"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.sort.description"
 msgstr "更改此列表的顺序。"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "chapters.sort.latest"
 msgstr "最新"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.sort.number"
-msgstr "编号"
+msgid "chapters.sort.newest"
+msgstr "最新在前"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.oldest"
+msgstr "最早在前"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1160,12 +1164,6 @@ msgstr "未读"
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.updateError"
 msgstr "无法更新阅读状态。"
-
-#. Volume shorthand before the volume number.
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.volume"
-msgstr "第 {trimmed} 卷"
 
 #. Suggestion to open the provider site in a browser; provider name first.
 #. js-lingui-explicit-id
@@ -1564,10 +1562,9 @@ msgstr "更改封面"
 
 #. Unread chapter count in the title progress facts.
 #. js-lingui-explicit-id
-#. placeholder {0}: entry.unreadCount
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.chapterCount"
-msgstr "{0, plural, one {#章} other {#章}}"
+msgstr "{unreadCount, plural, one {#章} other {#章}}"
 
 #. Continue reading button; chapter number follows Ch.
 #. js-lingui-explicit-id
@@ -1640,16 +1637,20 @@ msgstr "自定义封面"
 msgid "detail.dbNotReady"
 msgstr "本地数据库尚未就绪。"
 
+#. Accessible name of a button that cancels a chapter download; chapter number follows.
 #. Accessible name of the sticky download action that cancels a chapter download; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.download.cancel"
 msgstr "取消下载：第 {0} 章"
 
+#. Accessible name of a download button for a chapter; chapter number follows.
 #. Accessible name of the sticky download action for a chapter; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.download.download"
 msgstr "下载第 {0} 章"
@@ -1706,6 +1707,11 @@ msgstr "作者"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.contentRating"
+msgstr "内容分级"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.fact.lastRead"
 msgstr "上次阅读"
@@ -1714,6 +1720,11 @@ msgstr "上次阅读"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.fact.lastUpdated"
 msgstr "上次更新"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.otherTitles"
+msgstr "其他标题"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -1743,6 +1754,12 @@ msgstr "漫画信息"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.favorited"
 msgstr "已收藏"
+
+#. Button over a shortened description that shows all of it.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fullSynopsis"
+msgstr "完整简介"
 
 #. Button over a shortened title that shows all of it; the title follows.
 #. js-lingui-explicit-id
@@ -1796,6 +1813,11 @@ msgstr "提供方设置"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "阅读器设置"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.menu.share"
+msgstr "分享"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2120,6 +2142,22 @@ msgid "detail.removeFavorite"
 msgstr "取消收藏"
 
 #. js-lingui-explicit-id
+#: app/lib/share-title.ts
+msgid "detail.share.copied"
+msgstr "链接已复制"
+
+#. js-lingui-explicit-id
+#: app/lib/share-title.ts
+msgid "detail.share.error"
+msgstr "无法分享此作品。"
+
+#. Share button accessible name; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.shareTitle"
+msgstr "分享 {title}"
+
+#. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
 msgstr "无法从其来源加载此作品。请重试。"
@@ -2180,6 +2218,11 @@ msgstr "相关"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
 msgstr "来源"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.titleFactsLabel"
+msgstr "关于此作品"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -13770,7 +13813,6 @@ msgid "storage.downloadsNotReady"
 msgstr "下载尚未就绪。"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.cancelled"
 msgstr "已暂停"
@@ -13786,7 +13828,6 @@ msgid "storage.downloadStatus.downloading"
 msgstr "下载中"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.failed"
 msgstr "失败"

@@ -386,7 +386,7 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
 }
 
 /** The readers' score and how many chapters there are, each only when the source says. */
-function PosterNumbers({ communityScore, chapterCount }: SourceNumbers) {
+export function PosterNumbers({ communityScore, chapterCount }: SourceNumbers) {
   const { t } = useLingui();
   if (communityScore === undefined && chapterCount === undefined) return null;
   const format = formatters();

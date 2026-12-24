@@ -5,20 +5,23 @@ import {
   useCallback,
   useRef,
   type CSSProperties,
+  type FocusEvent,
   type Key,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useMemo,
 } from 'react';
 import { createPortal } from 'react-dom';
 import type { VirtualItem } from '@tanstack/react-virtual';
 import {
-  ArrowUpDown,
+  ArrowDownToLine,
+  ArrowDownUp,
   Check,
   CheckCheck,
   CircleAlert,
+  CircleCheck,
   Clock,
-  Download,
   Languages,
   LoaderCircle,
   MoreHorizontal,
@@ -35,7 +38,6 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Badge,
   Button,
   ActionMenu,
   type ActionMenuEntry,
@@ -56,7 +58,6 @@ import {
   useReducedMotion,
   FLIP_REFLOW_MAX_CHANGES,
 } from '@app/design-system/motion';
-import { formatters } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
   normalizeChapterLanguage,
@@ -72,13 +73,15 @@ import type {
 } from '@/features/downloads/types.js';
 import {
   chaptersForMapping,
-  countUnreadChapters,
   readChapterIds,
   selectChapters,
   type ChapterFilter,
   type ChapterSort,
 } from '../chapter-list.js';
+import { chapterAgeLabel, chapterLabel } from '../chapter-label.js';
+import { chapterRowCounter, chapterRows, type ChapterRow } from '../chapter-rows.js';
 import { useChapterVirtualizer } from '../hooks/use-chapter-virtualizer.js';
+import { createLongPress } from '@/lib/long-press.js';
 import { userFailureMessage } from '../failure-message.js';
 import type { ChapterLanguageChoice } from '../types.js';
 import {
@@ -103,8 +106,10 @@ export interface MangaChapterListProps {
   readonly unknownLanguageCount?: number | undefined;
   readonly localChapterCount?: number | undefined;
   readonly filteredByLanguage?: boolean | undefined;
-  /** Every saved chapter of the source, for reading one chapter in another language. */
+  /** Every saved chapter of the source: a row names each language its chapter is saved in. */
   readonly localChapters?: readonly Chapter[] | undefined;
+  /** The chapter languages in effect, in priority order: a row opens the first it has. */
+  readonly languageOrder?: readonly string[] | undefined;
   /** The title's language chip; absent when there is only one language or none is known yet. */
   readonly language?: ChapterLanguageChoice | undefined;
   onOpenChapter: (chapterId: ChapterId) => void;
@@ -178,12 +183,8 @@ function buildChapterRows(
 }
 
 interface ChapterRowContentProps {
-  readonly chapter: Chapter;
+  readonly row: ChapterRow;
   readonly isFirst: boolean;
-  readonly isRead: boolean;
-  readonly download: ChapterDownloadState | undefined;
-  /** The same chapter number in other saved languages. */
-  readonly translations: readonly Chapter[];
   readonly isPending: boolean;
   readonly isDownloadPending: boolean;
   onOpenChapter: (chapterId: ChapterId) => void;
@@ -191,6 +192,11 @@ interface ChapterRowContentProps {
   onMarkPreviousRead: ((chapterId: ChapterId) => Promise<void> | void) | undefined;
   onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined;
   run: (action: () => Promise<void> | void) => void;
+}
+
+interface DownloadTarget {
+  readonly chapterId: ChapterId;
+  readonly command: DownloadCommand;
 }
 
 interface DownloadPresentationCommand {
@@ -201,72 +207,37 @@ interface DownloadPresentationCommand {
 }
 
 interface DownloadPresentation {
-  readonly badge: {
-    readonly label: string;
-    /** Stands in for the full label on a phone, beside the icon. */
-    readonly shortLabel?: string;
-    readonly icon?: LucideIcon;
-    readonly variant: 'secondary' | 'outline' | 'destructive';
-  };
+  readonly label: string;
+  readonly icon: LucideIcon;
   readonly title: string;
   readonly commands: readonly DownloadPresentationCommand[];
 }
 
-/** One row's download badge and the actions that fit its status. */
-function downloadPresentation(
-  download: ChapterDownloadState | undefined,
-  i18n: I18n,
-): DownloadPresentation | undefined {
+/** A saved or running download in words, its icon, and the actions that fit its status. */
+function downloadPresentation(download: ChapterDownloadState, i18n: I18n): DownloadPresentation {
   const cancelLabel = i18n._(msg({ id: 'sync.cancel', message: 'Cancel' }));
   const removeLabel = i18n._(msg({ id: 'chapters.download.remove', message: 'Remove' }));
-  const completedPages = download?.completedPages ?? 0;
-  const pageCount = download?.pageCount ?? 0;
-  const failedPages = download?.failedPages ?? 0;
-  if (download === undefined) {
-    return {
-      badge: {
-        label: i18n._(msg({ id: 'chapters.download.notDownloaded', message: 'Not downloaded' })),
-        variant: 'outline',
-      },
-      title: i18n._(
-        msg({
-          id: 'chapters.download.offlineHint',
-          message: 'Download this chapter for offline reading',
-        }),
-      ),
-      commands: [
-        {
-          command: 'download',
-          label: i18n._(msg({ id: 'chapters.download.download', message: 'Download' })),
-        },
-      ],
-    };
-  }
+  const completedPages = download.completedPages;
+  const pageCount = download.pageCount;
+  const failedPages = download.failedPages;
   switch (download.status) {
     case 'queued':
       return {
-        badge: {
-          label: i18n._(msg({ id: 'chapters.download.queued', message: 'Queued' })),
-          icon: Clock,
-          variant: 'secondary',
-        },
+        label: i18n._(msg({ id: 'chapters.download.queued', message: 'Queued' })),
+        icon: Clock,
         title: i18n._(msg({ id: 'chapters.download.waiting', message: 'Waiting to download' })),
         commands: [{ command: 'cancel', label: cancelLabel }],
       };
     case 'downloading':
       return {
-        badge: {
-          label: i18n._(
-            msg({
-              id: 'chapters.download.downloading',
-              comment: 'Completed pages over total pages for a running chapter download.',
-              message: `Downloading ${completedPages}/${pageCount}`,
-            }),
-          ),
-          shortLabel: `${completedPages}/${pageCount}`,
-          icon: LoaderCircle,
-          variant: 'secondary',
-        },
+        label: i18n._(
+          msg({
+            id: 'chapters.download.downloading',
+            comment: 'Completed pages over total pages for a running chapter download.',
+            message: `Downloading ${completedPages}/${pageCount}`,
+          }),
+        ),
+        icon: LoaderCircle,
         title: i18n._(
           msg({
             id: 'chapters.download.downloadingTitle',
@@ -277,11 +248,8 @@ function downloadPresentation(
       };
     case 'complete':
       return {
-        badge: {
-          label: i18n._(msg({ id: 'chapters.download.offline', message: 'Offline' })),
-          icon: Download,
-          variant: 'secondary',
-        },
+        label: i18n._(msg({ id: 'chapters.download.offline', message: 'Offline' })),
+        icon: CircleCheck,
         title: i18n._(
           msg({
             id: 'chapters.download.downloadedTitle',
@@ -292,18 +260,14 @@ function downloadPresentation(
       };
     case 'partial':
       return {
-        badge: {
-          label: i18n._(
-            msg({
-              id: 'chapters.download.partial',
-              comment: 'Completed pages over total pages for a partial chapter download.',
-              message: `Partial ${completedPages}/${pageCount}`,
-            }),
-          ),
-          shortLabel: `${completedPages}/${pageCount}`,
-          icon: CircleAlert,
-          variant: 'outline',
-        },
+        label: i18n._(
+          msg({
+            id: 'chapters.download.partial',
+            comment: 'Completed pages over total pages for a partial chapter download.',
+            message: `Partial ${completedPages}/${pageCount}`,
+          }),
+        ),
+        icon: CircleAlert,
         title: i18n._(
           msg({
             id: 'chapters.download.failedPages',
@@ -320,12 +284,8 @@ function downloadPresentation(
       };
     case 'cancelled':
       return {
-        badge: {
-          label: i18n._(msg({ id: 'chapters.download.paused', message: 'Download paused' })),
-          shortLabel: i18n._(msg({ id: 'storage.downloadStatus.cancelled', message: 'Paused' })),
-          icon: Pause,
-          variant: 'outline',
-        },
+        label: i18n._(msg({ id: 'chapters.download.paused', message: 'Download paused' })),
+        icon: Pause,
         title: i18n._(
           msg({ id: 'chapters.download.stopped', message: 'The download was stopped' }),
         ),
@@ -340,12 +300,8 @@ function downloadPresentation(
       };
     case 'failed':
       return {
-        badge: {
-          label: i18n._(msg({ id: 'chapters.download.failed', message: 'Download failed' })),
-          shortLabel: i18n._(msg({ id: 'storage.downloadStatus.failed', message: 'Failed' })),
-          icon: TriangleAlert,
-          variant: 'destructive',
-        },
+        label: i18n._(msg({ id: 'chapters.download.failed', message: 'Download failed' })),
+        icon: TriangleAlert,
         title: i18n._(msg({ id: 'chapters.download.failedTitle', message: 'The download failed' })),
         commands: [
           { command: 'retry', label: i18n._(msg({ id: 'sync.retry', message: 'Retry' })) },
@@ -355,29 +311,11 @@ function downloadPresentation(
   }
 }
 
-function chapterDateLabel(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? iso : formatters().date.format(date);
-}
-
-/** A bare provider volume number (`3`) reads as a volume; a labelled one is kept as given. */
-function volumeLabel(volume: string, i18n: I18n): string {
-  const trimmed = volume.trim();
-  if (!/^\d+(\.\d+)?$/.test(trimmed)) return volume;
-  return i18n._(
-    msg({
-      id: 'chapters.volume',
-      comment: 'Volume shorthand before the volume number.',
-      message: `Vol. ${trimmed}`,
-    }),
-  );
-}
-
 /** The icon that says what a download command does; a paused download resumes with Play. */
 function downloadCommandIcon(command: DownloadCommand, resume: boolean): ReactNode {
   switch (command) {
     case 'download':
-      return <Download className="size-4" />;
+      return <ArrowDownToLine className="size-4" />;
     case 'cancel':
       return <X className="size-4" />;
     case 'remove':
@@ -387,34 +325,43 @@ function downloadCommandIcon(command: DownloadCommand, resume: boolean): ReactNo
   }
 }
 
-/** "Read in {language}" for each other language this chapter is saved in. */
-function useTranslationActions(translations: readonly Chapter[]): ActionMenuEntry[] {
+/** "Read in {language}" for each release in another language, then this language's other ones. */
+function useOtherReleaseActions({ chapter, others }: ChapterRow): ActionMenuEntry[] {
   const { t } = useLingui();
   const languageName = useChapterLanguageName('inline');
-  return translations.map((translation) => {
-    const language = languageName(normalizeChapterLanguage(translation.language));
+  const own = normalizeChapterLanguage(chapter.language);
+  // The release the row opens is the first version of its own language.
+  const seen = new Map([[own, 1]]);
+  return others.map((release) => {
+    const tag = normalizeChapterLanguage(release.language);
+    const language = languageName(tag);
+    const version = (seen.get(tag) ?? 0) + 1;
+    seen.set(tag, version);
     return {
-      value: `open:${translation.id}`,
-      label: t({
-        id: 'chapters.action.readIn',
-        comment: 'Opens this one chapter in another language; the language name follows.',
-        message: `Read in ${language}`,
-      }),
+      value: `open:${release.id}`,
+      label:
+        tag === own
+          ? t({
+              id: 'chapters.action.readVersion',
+              comment:
+                'Opens another release of the same chapter in the same language; a number follows.',
+              message: `Read version ${version}`,
+            })
+          : version > 1
+            ? t({
+                id: 'chapters.action.readInVersion',
+                comment:
+                  'Opens another release of this one chapter in another language: its name, then a number.',
+                message: `Read in ${language}, version ${version}`,
+              })
+            : t({
+                id: 'chapters.action.readIn',
+                comment: 'Opens this one chapter in another language; the language name follows.',
+                message: `Read in ${language}`,
+              }),
       icon: <Languages className="size-4" />,
     };
   });
-}
-
-function downloadActionsFor(
-  presentation: DownloadPresentation | undefined,
-  disabled: boolean,
-): ActionMenuEntry[] {
-  return (presentation?.commands ?? []).map((action) => ({
-    value: `download:${action.command}`,
-    label: action.label,
-    icon: downloadCommandIcon(action.command, action.resume === true),
-    disabled,
-  }));
 }
 
 /** Joins the groups that have entries, with a separator between them. */
@@ -424,40 +371,36 @@ function separateGroups(groups: readonly (readonly ActionMenuEntry[])[]): Action
     .flatMap((group, index) => (index === 0 ? group : [{ type: 'separator' as const }, ...group]));
 }
 
-/** One overflow stop for every action on a chapter row. */
-
-/** Mark this chapter read or unread, and mark everything before it read. */
+/**
+ * Everything a row does besides opening and downloading. Holding the row or right-clicking it opens
+ * this menu, as on a cover; its button shows on hover or focus with a fine pointer, and on touch it
+ * is there for screen readers and keyboard focus only.
+ */
 function ChapterActions({
-  chapter,
+  row,
   isFirst,
-  isRead,
   isPending,
-  isDownloadPending,
-  presentation,
-  translations,
+  alwaysShown,
   onOpenChapter,
   onSetChapterRead,
   onMarkPreviousRead,
-  onDownloadCommand,
   run,
   triggerRef,
 }: {
-  readonly chapter: Chapter;
+  readonly row: ChapterRow;
   readonly isFirst: boolean;
-  readonly isRead: boolean;
   readonly isPending: boolean;
-  readonly isDownloadPending: boolean;
-  readonly presentation: DownloadPresentation | undefined;
-  readonly translations: readonly Chapter[];
+  /** With no download button to show, this one stands in its place. */
+  readonly alwaysShown: boolean;
   onOpenChapter: (chapterId: ChapterId) => void;
   onSetChapterRead: ((chapterId: ChapterId, read: boolean) => Promise<void> | void) | undefined;
   onMarkPreviousRead: ((chapterId: ChapterId) => Promise<void> | void) | undefined;
-  onDownloadCommand: ((chapterId: ChapterId, command: DownloadCommand) => void) | undefined;
   run: (action: () => Promise<void> | void) => void;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
 }) {
-  const { t } = useLingui();
-  const translationActions = useTranslationActions(translations);
+  const { t, i18n } = useLingui();
+  const { chapter, isRead } = row;
+  const otherReleaseActions = useOtherReleaseActions(row);
   const readActions: ActionMenuEntry[] = [];
   if (onSetChapterRead !== undefined) {
     readActions.push({
@@ -480,98 +423,212 @@ function ChapterActions({
       disabled: isPending,
     });
   }
-  const downloadActions =
-    onDownloadCommand === undefined ? [] : downloadActionsFor(presentation, isDownloadPending);
-  const actions = separateGroups([translationActions, readActions, downloadActions]);
+  const actions = separateGroups([otherReleaseActions, readActions]);
   if (actions.length === 0) return null;
 
   return (
-    <ActionMenu
-      items={actions}
-      label={t({
-        id: 'chapters.actionsFor',
-        comment: 'Accessible name of a chapter row actions menu; chapter number follows.',
-        message: `Chapter ${chapter.index} actions`,
-      })}
-      description={t({
-        id: 'chapters.actionsForTitle',
-        comment: 'Chapter row actions menu description; chapter title follows.',
-        message: `Actions for ${chapter.title}.`,
-      })}
-      onAction={(value) => {
-        if (value === 'toggle-read') {
-          if (onSetChapterRead !== undefined) run(() => onSetChapterRead(chapter.id, !isRead));
-        } else if (value === 'mark-previous-read') {
-          if (onMarkPreviousRead !== undefined) run(() => onMarkPreviousRead(chapter.id));
-        } else if (value.startsWith('open:')) {
-          onOpenChapter(value.slice('open:'.length) as ChapterId);
-        } else if (value.startsWith('download:') && onDownloadCommand !== undefined) {
-          onDownloadCommand(chapter.id, value.slice('download:'.length) as DownloadCommand);
+    <div
+      data-chapter-menu=""
+      className={cn(
+        !alwaysShown &&
+          // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
+          'opacity-0 transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal',
+      )}
+    >
+      <ActionMenu
+        items={actions}
+        label={t({
+          id: 'chapters.actionsFor',
+          comment: 'Accessible name of a chapter row actions menu; chapter number follows.',
+          message: `Chapter ${chapter.index} actions`,
+        })}
+        description={t({
+          id: 'chapters.actionsForTitle',
+          comment: 'Chapter row actions menu description; chapter title follows.',
+          message: `Actions for ${chapterLabel(chapter.title, i18n)}.`,
+        })}
+        onAction={(value) => {
+          if (value === 'toggle-read') {
+            if (onSetChapterRead !== undefined) run(() => onSetChapterRead(chapter.id, !isRead));
+          } else if (value === 'mark-previous-read') {
+            if (onMarkPreviousRead !== undefined) run(() => onMarkPreviousRead(chapter.id));
+          } else if (value.startsWith('open:')) {
+            onOpenChapter(value.slice('open:'.length) as ChapterId);
+          }
+        }}
+        trigger={
+          <Button
+            ref={triggerRef}
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={t({
+              id: 'chapters.moreActions',
+              comment: 'Chapter row overflow button accessible name; chapter number follows.',
+              message: `More actions for chapter ${chapter.index}`,
+            })}
+            aria-describedby={`chapter-title-${chapter.id}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <MoreHorizontal aria-hidden className="size-4" />
+          </Button>
         }
-      }}
+      />
+    </div>
+  );
+}
+
+/**
+ * The row's download as one 20px icon that says its state. Nothing saved downloads at once and a
+ * running one stops at once; a saved or stopped one asks first, since removing cannot be undone.
+ */
+function ChapterDownloadButton({
+  row,
+  presentation,
+  disabled,
+  onDownloadCommand,
+}: {
+  readonly row: ChapterRow;
+  readonly presentation: DownloadPresentation | undefined;
+  readonly disabled: boolean;
+  onDownloadCommand: (chapterId: ChapterId, command: DownloadCommand) => void;
+}) {
+  const { t, i18n } = useLingui();
+  const { chapter, downloads } = row;
+  const [shown] = downloads;
+  // A finished download swaps this button for a menu's: keep the keyboard where it was.
+  const hasFocus = useRef(false);
+  const focusProps = {
+    ref: (node: HTMLButtonElement | null) => {
+      if (node !== null && hasFocus.current && document.activeElement === document.body) {
+        node.focus({ preventScroll: true });
+      }
+    },
+    onFocus: () => {
+      hasFocus.current = true;
+    },
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+      if (event.currentTarget.isConnected) hasFocus.current = false;
+    },
+  };
+
+  /** Remove and Cancel reach every release of the row; the others only the one it shows. */
+  const send = (command: DownloadCommand) => {
+    if (shown === undefined || command === 'download') {
+      onDownloadCommand(chapter.id, 'download');
+      return;
+    }
+    if (command === 'retry') {
+      onDownloadCommand(shown.chapterId, 'retry');
+      return;
+    }
+    for (const download of downloads) {
+      const { commands } = downloadPresentation(download, i18n);
+      if (commands.some((entry) => entry.command === command)) {
+        onDownloadCommand(download.chapterId, command);
+      }
+    }
+  };
+
+  if (shown === undefined || presentation === undefined) {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="tool"
+        {...focusProps}
+        disabled={disabled}
+        aria-label={t({
+          id: 'detail.download.download',
+          comment: 'Accessible name of a download button for a chapter; chapter number follows.',
+          message: `Download chapter ${chapter.index}`,
+        })}
+        onClick={() => send('download')}
+      >
+        <ArrowDownToLine aria-hidden />
+      </Button>
+    );
+  }
+  const Icon = presentation.icon;
+  const icon = (
+    <Icon
+      aria-hidden
+      className={
+        shown.status === 'downloading' ? 'animate-spin motion-reduce:animate-none' : undefined
+      }
+    />
+  );
+  if (shown.status === 'queued' || shown.status === 'downloading') {
+    return (
+      <Button
+        type="button"
+        variant="ghost"
+        size="tool"
+        {...focusProps}
+        disabled={disabled}
+        aria-label={t({
+          id: 'detail.download.cancel',
+          comment:
+            'Accessible name of a button that cancels a chapter download; chapter number follows.',
+          message: `Cancel download: chapter ${chapter.index}`,
+        })}
+        onClick={() => send('cancel')}
+      >
+        {icon}
+      </Button>
+    );
+  }
+  const status = presentation.label;
+  const commands: readonly DownloadPresentationCommand[] = [
+    ...presentation.commands,
+    // Another release is the saved one; the one this row opens can still be fetched.
+    ...(downloads.some((entry) => entry.chapterId === chapter.id)
+      ? []
+      : [
+          {
+            command: 'download' as const,
+            label: t({ id: 'chapters.download.download', message: 'Download' }),
+          },
+        ]),
+  ];
+  return (
+    <ActionMenu
+      items={commands.map(({ command, label, resume }) => ({
+        value: command,
+        label,
+        icon: downloadCommandIcon(command, resume === true),
+        disabled,
+      }))}
+      label={t({
+        id: 'chapters.download.manage',
+        comment:
+          'Button on a chapter row with a saved or stopped download, and the title of its menu: chapter number, then the state, such as "Offline" or "Download failed".',
+        message: `Download of chapter ${chapter.index}: ${status}`,
+      })}
+      description={presentation.title}
+      onAction={(command) => send(command as DownloadCommand)}
       trigger={
         <Button
-          ref={triggerRef}
           type="button"
-          size="icon"
           variant="ghost"
+          size="tool"
+          {...focusProps}
           aria-label={t({
-            id: 'chapters.moreActions',
-            comment: 'Chapter row overflow button accessible name; chapter number follows.',
-            message: `More actions for chapter ${chapter.index}`,
+            id: 'chapters.download.manage',
+            message: `Download of chapter ${chapter.index}: ${status}`,
           })}
-          aria-describedby={`chapter-title-${chapter.id}`}
-          onClick={(event) => event.stopPropagation()}
         >
-          <MoreHorizontal aria-hidden className="size-4" />
+          {icon}
         </Button>
       }
     />
   );
 }
 
-/** The saved state on one line: an icon with a short text on a phone, the full text from tablet. */
-function ChapterDownloadBadge({
-  id,
-  badge,
-  title,
-}: {
-  readonly id: string;
-  readonly badge: DownloadPresentation['badge'];
-  readonly title: string;
-}) {
-  const { icon: Icon, label, shortLabel, variant } = badge;
-  return (
-    <Badge
-      as="span"
-      id={id}
-      variant={variant}
-      title={title}
-      aria-label={label}
-      className="min-w-0"
-      icon={Icon === undefined ? undefined : <Icon aria-hidden className="tablet:hidden" />}
-    >
-      {shortLabel === undefined ? (
-        <span className="min-w-0 truncate">{label}</span>
-      ) : (
-        <>
-          <span aria-hidden className="min-w-0 truncate tablet:hidden">
-            {shortLabel}
-          </span>
-          <span className="min-w-0 truncate max-tablet:hidden">{label}</span>
-        </>
-      )}
-    </Badge>
-  );
-}
-
 /** One row's controls; the `<li>` and its positioning stay with the list. */
 function ChapterRowContent({
-  chapter,
+  row,
   isFirst,
-  isRead,
-  download,
-  translations,
   isPending,
   isDownloadPending,
   onOpenChapter,
@@ -581,12 +638,15 @@ function ChapterRowContent({
   run,
 }: ChapterRowContentProps) {
   const { t, i18n } = useLingui();
-  const presentation = downloadPresentation(download, i18n);
-  const downloadBadgeId = `chapter-download-${chapter.id}`;
+  const { chapter, isRead } = row;
+  const title = chapterLabel(chapter.title, i18n);
+  const [download] = row.downloads;
+  const presentation = download === undefined ? undefined : downloadPresentation(download, i18n);
+  const metaId = `chapter-meta-${chapter.id}`;
   const menuTrigger = useRef<HTMLButtonElement>(null);
-  // Open the sibling overflow menu (the same one the visible button opens) from the row press
-  // area's right-click, Shift+F10 or ContextMenu key. The browser menu is suppressed only when
-  // the row actually has a menu to open (proposal §5.2 and §5.3).
+  const longPress = useMemo(() => createLongPress(), []);
+  // The row's hold, right-click, Shift+F10 and ContextMenu key open the menu of the sibling
+  // button. The browser's own menu gives way only when the row has one to open.
   const openMenu = (): boolean => {
     const trigger = menuTrigger.current;
     if (trigger === null) return false;
@@ -601,13 +661,22 @@ function ChapterRowContent({
         aria-label={t({
           id: 'chapters.open',
           comment: 'Chapter row press button accessible name; chapter title follows.',
-          message: `Open ${chapter.title}`,
+          message: `Open ${chapterLabel(chapter.title, i18n)}`,
         })}
-        aria-describedby={download === undefined ? undefined : downloadBadgeId}
-        className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 ps-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ps-4"
-        onClick={() => onOpenChapter(chapter.id)}
+        aria-describedby={metaId}
+        className="touch-hold flex min-w-0 flex-1 items-center gap-3 self-stretch py-3 ps-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:ps-4"
+        onClick={(event) => {
+          if (!longPress.swallowsClick(event)) onOpenChapter(chapter.id);
+        }}
+        onPointerDown={(event) => {
+          if (menuTrigger.current !== null) longPress.onPointerDown(event, openMenu);
+        }}
+        onPointerMove={longPress.onPointerMove}
+        onPointerUp={longPress.onPointerEnd}
+        onPointerCancel={longPress.onPointerEnd}
+        onPointerLeave={longPress.onPointerEnd}
         onContextMenu={(event) => {
-          if (openMenu()) event.preventDefault();
+          if (menuTrigger.current !== null) longPress.onContextMenu(event, openMenu);
         }}
         onKeyDown={(event) => {
           if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
@@ -615,83 +684,108 @@ function ChapterRowContent({
           }
         }}
       >
-        {/* Leading status glyph (proposal §2.4): a read check or the unread dot. The
-            Read/Unread badge in the meta row carries the same state as text. */}
-        {isRead ? (
-          <Check aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        ) : (
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
-        )}
-        <span className="min-w-0">
-          {/* The saved state ends the title's line, which truncates: read apart from the chapters, it
-              can land late, and in the wrapping line below it would add a line to the row. */}
-          <span className="flex min-w-0 items-center gap-2">
-            <span id={`chapter-title-${chapter.id}`} className="min-w-0 truncate font-medium">
-              {chapter.title}
-            </span>
-            {presentation !== undefined && download !== undefined ? (
-              <span className="-my-1 flex max-w-2/3 shrink-0">
-                <ChapterDownloadBadge
-                  id={downloadBadgeId}
-                  badge={presentation.badge}
-                  title={presentation.title}
-                />
-              </span>
-            ) : null}
+        {/* The read state is a shape, never only a colour: a dot, or a check. The row's
+            description says it in words. Both take the same room, so marking moves nothing. */}
+        <span aria-hidden="true" className="grid w-3 shrink-0 place-items-center">
+          {isRead ? (
+            <Check className="size-3 text-muted-foreground" />
+          ) : (
+            <span className="size-2 rounded-full bg-primary" />
+          )}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span
+            id={`chapter-title-${chapter.id}`}
+            className={cn('truncate type-label', isRead && 'text-muted-foreground')}
+          >
+            {title}
           </span>
-          <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {chapter.language !== undefined && chapter.language !== 'und' ? (
-              <Badge
-                as="span"
-                variant="soft"
-                title={t({ id: 'chapters.contentLanguage', message: 'Content language' })}
-              >
-                {chapter.language}
-              </Badge>
-            ) : null}
-            {chapter.volume !== undefined ? <span>{volumeLabel(chapter.volume, i18n)}</span> : null}
-            {chapter.publishedAt !== undefined ? (
-              <time dateTime={chapter.publishedAt}>{chapterDateLabel(chapter.publishedAt)}</time>
-            ) : null}
-            {/* Read state is a word (and a check when read), never only a fill change. */}
-            <Badge as="span" variant={isRead ? 'secondary' : 'soft'}>
-              {isRead ? <Check aria-hidden className="me-1 size-3" /> : null}
-              {isRead
-                ? t({ id: 'chapters.read', message: 'Read' })
-                : t({ id: 'chapters.unread', message: 'Unread' })}
-            </Badge>
-            {chapter.pages.length > 0 ? (
-              <Badge
-                as="span"
-                variant="outline"
-                title={t({
-                  id: 'chapters.pagesCachedTitle',
-                  message: 'Page URLs are cached on this device',
-                })}
-              >
-                {t({ id: 'chapters.pagesCached', message: 'Pages cached' })}
-              </Badge>
-            ) : null}
-          </span>
+          <ChapterMeta
+            id={metaId}
+            row={row}
+            downloadLabel={presentation?.label}
+            downloadStatus={download?.status}
+          />
         </span>
       </button>
 
       <ChapterActions
-        chapter={chapter}
+        row={row}
         isFirst={isFirst}
-        isRead={isRead}
         isPending={isPending}
-        isDownloadPending={isDownloadPending}
-        presentation={presentation}
-        translations={translations}
+        alwaysShown={onDownloadCommand === undefined}
         onOpenChapter={onOpenChapter}
         onSetChapterRead={onSetChapterRead}
         onMarkPreviousRead={onMarkPreviousRead}
-        onDownloadCommand={onDownloadCommand}
         run={run}
         triggerRef={menuTrigger}
       />
+      {onDownloadCommand === undefined ? null : (
+        <ChapterDownloadButton
+          row={row}
+          presentation={presentation}
+          disabled={isDownloadPending}
+          onDownloadCommand={onDownloadCommand}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * The one quiet line under the title: "ES · EN · 3 d". A download that is running or stopped comes
+ * first, so it is the last thing cut; a finished one is said by its icon. The line never wraps, so
+ * downloads that land late move nothing. The read state follows for a screen reader.
+ */
+function ChapterMeta({
+  id,
+  row,
+  downloadLabel,
+  downloadStatus,
+}: {
+  readonly id: string;
+  readonly row: ChapterRow;
+  readonly downloadLabel: string | undefined;
+  readonly downloadStatus: ChapterDownloadState['status'] | undefined;
+}) {
+  const { t } = useLingui();
+  const { chapter, languages, isRead } = row;
+  const codes = languages.map((tag) => tag.toUpperCase()).join(' · ');
+  const hasMore = codes !== '' || chapter.publishedAt !== undefined;
+  return (
+    <span id={id} className="min-h-lh truncate type-meta text-muted-foreground">
+      {downloadLabel === undefined || downloadStatus === 'complete' ? null : (
+        <>
+          <span
+            data-chapter-download=""
+            className={downloadStatus === 'failed' ? 'text-destructive' : 'text-foreground'}
+          >
+            {downloadLabel}
+          </span>
+          {hasMore ? ' · ' : null}
+        </>
+      )}
+      {codes}
+      {chapter.publishedAt === undefined ? null : (
+        <>
+          {codes === '' ? null : ' · '}
+          <time dateTime={chapter.publishedAt}>{chapterAgeLabel(chapter.publishedAt)}</time>
+        </>
+      )}{' '}
+      <span className="sr-only">
+        {isRead
+          ? t({ id: 'chapters.read', message: 'Read' })
+          : t({ id: 'chapters.unread', message: 'Unread' })}
+      </span>
+      {downloadStatus === 'complete' ? (
+        <>
+          {' '}
+          <span data-chapter-download="" className="sr-only">
+            {downloadLabel}
+          </span>
+        </>
+      ) : null}
+    </span>
   );
 }
 
@@ -716,18 +810,6 @@ function ChapterListEmpty({
     );
   }
   return <EmptyState type="no-chapters" />;
-}
-
-/** The same chapter number in other languages, one release per language. */
-function translationsOf(chapter: Chapter, localChapters: readonly Chapter[]): readonly Chapter[] {
-  const byLanguage = new Map<string, Chapter>();
-  for (const candidate of localChapters) {
-    if (candidate.index !== chapter.index) continue;
-    const tag = normalizeChapterLanguage(candidate.language);
-    if (!byLanguage.has(tag)) byLanguage.set(tag, candidate);
-  }
-  byLanguage.delete(normalizeChapterLanguage(chapter.language));
-  return [...byLanguage.values()];
 }
 
 function isFirstVisibleChapter(chapters: readonly Chapter[], chapter: Chapter): boolean {
@@ -881,9 +963,8 @@ interface ChapterRowsProps {
   readonly rows: readonly ChapterListRow[];
   readonly totalCount: number;
   readonly mappingChapters: readonly Chapter[];
-  readonly localChapters: readonly Chapter[];
-  readonly readIds: ReadonlySet<ChapterId>;
-  readonly downloaded: ReadonlyMap<ChapterId, ChapterDownloadState>;
+  /** The chapter row behind each listed chapter. */
+  readonly rowOf: ReadonlyMap<ChapterId, ChapterRow>;
   readonly containerRef: RefObject<HTMLOListElement | null>;
   readonly isVirtualized: boolean;
   readonly totalSize: number;
@@ -943,9 +1024,7 @@ function ChapterRows({
   rows,
   totalCount,
   mappingChapters,
-  readIds,
-  downloaded,
-  localChapters,
+  rowOf,
   containerRef,
   isVirtualized,
   totalSize,
@@ -975,7 +1054,8 @@ function ChapterRows({
       {rows.map(({ key, chapter, position, dataIndex, measure, style }) => (
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- roving focus crosses windowed rows; the handler only forwards Tab and arrow keys to the row controls (ruling recorded)
         <li
-          key={key}
+          // The release a row opens can change under it, as when one is saved or removed.
+          key={rowOf.get(chapter.id)?.key ?? key}
           data-index={dataIndex}
           data-position={position}
           ref={measure}
@@ -984,16 +1064,13 @@ function ChapterRows({
           aria-posinset={position + 1}
           onKeyDown={(event) => chapterRowKeyDown(event, position, totalCount, onFocusRow)}
           className={cn(
-            'flex min-h-11 items-center gap-2 pe-2 transition-colors hover:bg-muted/50 sm:pe-4',
+            'group/row relative flex min-h-11 items-center gap-1 pe-2 transition-colors hover:bg-muted/50 sm:pe-4',
             isVirtualized && 'border-t border-border',
           )}
         >
           <ChapterRowContent
-            chapter={chapter}
+            row={rowOf.get(chapter.id)!}
             isFirst={isFirstVisibleChapter(mappingChapters, chapter)}
-            isRead={readIds.has(chapter.id)}
-            download={downloaded.get(chapter.id)}
-            translations={translationsOf(chapter, localChapters)}
             isPending={isPending}
             isDownloadPending={isDownloadPending}
             onOpenChapter={onOpenChapter}
@@ -1051,78 +1128,46 @@ export function MangaChapterList(props: MangaChapterListProps) {
   );
 }
 
-function LocalizedMangaChapterList({
-  chapters,
-  readStates,
-  downloads = [],
-  downloadProgress = null,
-  mappingId,
-  isPending = false,
-  isLoading = false,
-  isDownloadPending = false,
-  loadError,
-  contentNoMatch,
-  availableLanguages,
-  unknownLanguageCount = 0,
-  localChapterCount = 0,
-  filteredByLanguage = false,
-  localChapters = [],
-  language,
-  onOpenChapter,
-  onRetryLoad,
-  onSetChapterRead,
-  onMarkPreviousRead,
-  onDownloadCommand,
-  controlsSlot,
-}: MangaChapterListProps) {
-  const { t, i18n } = useLingui();
-  const [sort, setSort] = useStateReducer<ChapterSort, ChapterSort>((_, next) => next, 'number');
-  const [filter, setFilter] = useStateReducer<ChapterFilter, ChapterFilter>(
-    (_, next) => next,
-    'all',
+/** The saved downloads, with the running one at its live page count. */
+function downloadsWithProgress(
+  downloads: readonly ChapterDownloadState[],
+  progress: DownloadProgress | null,
+): readonly ChapterDownloadState[] {
+  if (progress === null) return downloads;
+  const { chapterId, completedPages, pageCount } = progress;
+  return downloads.map((state) =>
+    state.chapterId === chapterId && state.status === 'downloading'
+      ? { ...state, completedPages, pageCount }
+      : state,
   );
-  const [error, setError] = useStateReducer<string | undefined, string | undefined>(
-    (_, next) => next,
-    undefined,
-  );
+}
 
-  const mappingChapters = chaptersForMapping(chapters, mappingId);
-  const readIds = readChapterIds(readStates);
-  const unreadCount = countUnreadChapters(mappingChapters, readIds);
-  const visibleChapters = selectChapters(chapters, { mappingId, sort, filter, readIds });
-  const languageNotice = languageNoticeFor({
-    contentNoMatch,
-    availableLanguages,
-    unknownLanguageCount,
-    localChapterCount,
-    filteredByLanguage,
-    isLoading,
-    loadError,
-    mappingChapterCount: mappingChapters.length,
-    chosenForTitle: language?.title !== undefined,
-    i18n,
-  });
-  const downloaded = new Map(downloads.map((state) => [state.chapterId, state]));
-  if (downloadProgress !== null) {
-    const current = downloaded.get(downloadProgress.chapterId);
-    if (current !== undefined && current.status === 'downloading') {
-      downloaded.set(downloadProgress.chapterId, {
-        ...current,
-        completedPages: downloadProgress.completedPages,
-        pageCount: downloadProgress.pageCount,
-      });
-    }
-  }
-  const {
-    containerRef,
-    isVirtualized,
-    scrollMargin,
-    totalSize,
-    rows: virtualRows,
-    measureRow,
-    scrollToRow,
-  } = useChapterVirtualizer(visibleChapters.length);
+/**
+ * A row is read when any of its releases is, so unmarking it unmarks each of those. One at a time:
+ * each write recounts the title's unread chapters.
+ */
+async function markReleasesUnread(
+  [release, ...rest]: readonly Chapter[],
+  readIds: ReadonlySet<ChapterId>,
+  setRead: (chapterId: ChapterId, read: boolean) => Promise<void> | void,
+): Promise<void> {
+  if (release === undefined) return;
+  if (readIds.has(release.id)) await setRead(release.id, false);
+  return markReleasesUnread(rest, readIds, setRead);
+}
 
+/** Moves focus to a row by its place in the list, mounting it first when it is out of the window. */
+function useRowFocus({
+  containerRef,
+  rowCount,
+  isVirtualized,
+  scrollToRow,
+}: {
+  readonly containerRef: RefObject<HTMLElement | null>;
+  readonly rowCount: number;
+  readonly isVirtualized: boolean;
+  readonly scrollToRow: (index: number) => void;
+}): (index: number, edge: 'first' | 'last') => void {
   const pendingFocus = useRef<{ index: number; edge: 'first' | 'last' } | null>(null);
 
   const applyPendingFocus = useCallback((): void => {
@@ -1151,7 +1196,7 @@ function LocalizedMangaChapterList({
   }, [applyPendingFocus]);
 
   function focusRow(index: number, edge: 'first' | 'last'): void {
-    const last = Math.max(0, visibleChapters.length - 1);
+    const last = Math.max(0, rowCount - 1);
     const target = Math.max(0, Math.min(index, last));
     pendingFocus.current = { index: target, edge };
     const mounted = containerRef.current?.querySelector(`li[data-position="${target}"]`) ?? null;
@@ -1163,6 +1208,89 @@ function LocalizedMangaChapterList({
     }
     applyPendingFocus();
   }
+
+  return focusRow;
+}
+
+function LocalizedMangaChapterList({
+  chapters,
+  readStates,
+  downloads = [],
+  downloadProgress = null,
+  mappingId,
+  isPending = false,
+  isLoading = false,
+  isDownloadPending = false,
+  loadError,
+  contentNoMatch,
+  availableLanguages,
+  unknownLanguageCount = 0,
+  localChapterCount = 0,
+  filteredByLanguage = false,
+  localChapters = [],
+  languageOrder,
+  language,
+  onOpenChapter,
+  onRetryLoad,
+  onSetChapterRead,
+  onMarkPreviousRead,
+  onDownloadCommand,
+  controlsSlot,
+}: MangaChapterListProps) {
+  const { t, i18n } = useLingui();
+  const [sort, setSort] = useStateReducer<ChapterSort, ChapterSort>((_, next) => next, 'newest');
+  const [filter, setFilter] = useStateReducer<ChapterFilter, ChapterFilter>(
+    (_, next) => next,
+    'all',
+  );
+  const [error, setError] = useStateReducer<string | undefined, string | undefined>(
+    (_, next) => next,
+    undefined,
+  );
+
+  // One row per chapter number: below, "chapter" is the release its row opens.
+  const releases = chaptersForMapping(chapters, mappingId);
+  const allRows = chapterRows(releases, {
+    savedChapters: localChapters,
+    languages: languageOrder,
+    readStates,
+    downloads: downloadsWithProgress(downloads, downloadProgress),
+  });
+  const rowOf = new Map(allRows.map((row) => [row.chapter.id, row]));
+  const mappingChapters = allRows.map((row) => row.chapter);
+  const readIds = new Set(allRows.filter((row) => row.isRead).map((row) => row.chapter.id));
+  const unreadCount = allRows.length - readIds.size;
+  const select = (options: { readonly sort: ChapterSort; readonly filter: ChapterFilter }) =>
+    selectChapters(mappingChapters, { ...options, mappingId: undefined, readIds });
+  const visibleChapters = select({ sort, filter });
+  const languageNotice = languageNoticeFor({
+    contentNoMatch,
+    availableLanguages,
+    unknownLanguageCount,
+    localChapterCount,
+    filteredByLanguage,
+    isLoading,
+    loadError,
+    mappingChapterCount: mappingChapters.length,
+    chosenForTitle: language?.title !== undefined,
+    i18n,
+  });
+  const {
+    containerRef,
+    isVirtualized,
+    scrollMargin,
+    totalSize,
+    rows: virtualRows,
+    measureRow,
+    scrollToRow,
+  } = useChapterVirtualizer(visibleChapters.length);
+
+  const focusRow = useRowFocus({
+    containerRef,
+    rowCount: visibleChapters.length,
+    isVirtualized,
+    scrollToRow,
+  });
 
   const listRows = buildChapterRows(visibleChapters, {
     rows: virtualRows,
@@ -1210,12 +1338,12 @@ function LocalizedMangaChapterList({
   }
 
   function applyFilter(next: ChapterFilter): void {
-    captureReflow(selectChapters(chapters, { mappingId, sort, filter: next, readIds }));
+    captureReflow(select({ sort, filter: next }));
     setFilter(next);
   }
 
   function applySort(next: ChapterSort): void {
-    captureReflow(selectChapters(chapters, { mappingId, sort: next, filter, readIds }));
+    captureReflow(select({ sort: next, filter }));
     setSort(next);
   }
 
@@ -1233,20 +1361,18 @@ function LocalizedMangaChapterList({
   );
 
   // The toolbar's Download menu (proposal §2.4): the unread chapters that still need a
-  // download command, in the list's current order.
-  const downloadableUnread = selectChapters(chapters, {
-    mappingId,
-    sort,
-    filter: 'all',
-    readIds,
-  }).flatMap((chapter) => {
-    if (readIds.has(chapter.id)) return [];
-    const presentation = downloadPresentation(downloaded.get(chapter.id), i18n);
-    const command = presentation?.commands.find(
-      (entry) => entry.command === 'download' || entry.command === 'retry',
-    );
-    return command === undefined ? [] : [{ chapter, command: command.command }];
-  });
+  // download command. "Next" is reading order, whatever order the list shows.
+  const downloadableUnread = select({ sort: 'number', filter: 'unread' }).flatMap(
+    (chapter): readonly DownloadTarget[] => {
+      // One saved or running release is enough: another language of it is not fetched again.
+      const [download] = rowOf.get(chapter.id)?.downloads ?? [];
+      if (download === undefined) return [{ chapterId: chapter.id, command: 'download' }];
+      const canRetry = downloadPresentation(download, i18n).commands.some(
+        (entry) => entry.command === 'retry',
+      );
+      return canRetry ? [{ chapterId: download.chapterId, command: 'retry' }] : [];
+    },
+  );
   const downloadMenuItems: ActionMenuEntry[] =
     onDownloadCommand === undefined
       ? []
@@ -1267,9 +1393,27 @@ function LocalizedMangaChapterList({
     if (onDownloadCommand === undefined) return;
     const targets =
       action === 'next-5-unread' ? downloadableUnread.slice(0, 5) : downloadableUnread;
-    for (const { chapter, command } of targets) onDownloadCommand(chapter.id, command);
+    for (const { chapterId, command } of targets) onDownloadCommand(chapterId, command);
   }
 
+  const setRowRead =
+    onSetChapterRead === undefined
+      ? undefined
+      : (chapterId: ChapterId, read: boolean) =>
+          read
+            ? onSetChapterRead(chapterId, true)
+            : markReleasesUnread(
+                rowOf.get(chapterId)?.releases ?? [],
+                readChapterIds(readStates),
+                onSetChapterRead,
+              );
+
+  const totalCount =
+    language?.selection.kind === 'all'
+      ? allRows.length
+      : language?.options.every((option) => option.count !== undefined) === true
+        ? chapterRowCounter(localChapters)()
+        : undefined;
   const toolbar = (
     <ChapterListControls
       filter={filter}
@@ -1283,14 +1427,16 @@ function LocalizedMangaChapterList({
         language === undefined ? (
           <ChapterLanguageText
             tags={[
-              ...new Set(
-                mappingChapters.map((chapter) => normalizeChapterLanguage(chapter.language)),
-              ),
+              ...new Set(releases.map((chapter) => normalizeChapterLanguage(chapter.language))),
             ]}
-            chapterCount={mappingChapters.length}
+            chapterCount={allRows.length}
           />
         ) : (
-          <ChapterLanguagePicker choice={language} chapterCount={mappingChapters.length} />
+          <ChapterLanguagePicker
+            choice={language}
+            chapterCount={allRows.length}
+            totalCount={totalCount}
+          />
         )
       }
     />
@@ -1332,9 +1478,7 @@ function LocalizedMangaChapterList({
           onRetryLoad={onRetryLoad}
           rows={listRows}
           mappingChapters={mappingChapters}
-          localChapters={localChapters}
-          readIds={readIds}
-          downloaded={downloaded}
+          rowOf={rowOf}
           containerRef={containerRef}
           isVirtualized={isVirtualized}
           totalSize={totalSize}
@@ -1342,7 +1486,7 @@ function LocalizedMangaChapterList({
           isDownloadPending={isDownloadPending}
           onFocusRow={focusRow}
           onOpenChapter={onOpenChapter}
-          onSetChapterRead={onSetChapterRead}
+          onSetChapterRead={setRowRead}
           onMarkPreviousRead={onMarkPreviousRead}
           onDownloadCommand={onDownloadCommand}
           run={run}
@@ -1455,17 +1599,18 @@ function ChapterTools({
 }) {
   const { t } = useLingui();
   const sortNames: Record<ChapterSort, string> = {
-    number: t({ id: 'chapters.sort.number', message: 'Number' }),
-    latest: t({ id: 'chapters.sort.latest', message: 'Latest' }),
+    newest: t({ id: 'chapters.sort.newest', message: 'Newest first' }),
+    number: t({ id: 'chapters.sort.oldest', message: 'Oldest first' }),
+    latest: t({ id: 'chapters.sort.date', message: 'Release date' }),
     unread: t({ id: 'chapters.sort.unreadFirst', message: 'Unread first' }),
   };
-  const sortItems: readonly ActionMenuEntry[] = (['number', 'latest', 'unread'] as const).map(
-    (value) => ({
-      value: `${SORT_PREFIX}${value}`,
-      label: sortNames[value],
-      checked: value === sort,
-    }),
-  );
+  const sortItems: readonly ActionMenuEntry[] = (
+    ['newest', 'number', 'latest', 'unread'] as const
+  ).map((value) => ({
+    value: `${SORT_PREFIX}${value}`,
+    label: sortNames[value],
+    checked: value === sort,
+  }));
   const onAction = (value: string) => {
     if (value.startsWith(SORT_PREFIX)) onSortChange(value.slice(SORT_PREFIX.length) as ChapterSort);
     else onDownloadMenuAction(value);
@@ -1495,15 +1640,11 @@ function ChapterTools({
           })}
           onAction={onAction}
           trigger={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-9 px-0 @min-[42em]:w-auto @min-[42em]:min-w-36 @min-[42em]:justify-start @min-[42em]:px-3"
-            >
-              <ArrowUpDown aria-hidden className="size-4" />
-              <span className="sr-only">{sortLabel}: </span>
-              <span className="sr-only @min-[42em]:not-sr-only">{sortNames[sort]}</span>
+            <Button type="button" variant="ghost" size="tool">
+              <ArrowDownUp aria-hidden />
+              <span className="sr-only">
+                {sortLabel}: {sortNames[sort]}
+              </span>
             </Button>
           }
         />
@@ -1515,14 +1656,8 @@ function ChapterTools({
               description={downloadDescription}
               onAction={onAction}
               trigger={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-9"
-                  aria-label={downloadLabel}
-                >
-                  <Download aria-hidden className="size-4" />
+                <Button type="button" variant="ghost" size="tool" aria-label={downloadLabel}>
+                  <ArrowDownToLine aria-hidden />
                 </Button>
               }
             />

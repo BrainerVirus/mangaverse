@@ -15,7 +15,7 @@ test.describe.configure({ timeout: 120_000 });
 
 const MANGA_PATH = `/manga/${MANGADEX_APP_MANGA_ID}`;
 const TITLE = 'Kuro no Shoukanshi';
-const CHAPTER = /Ch\. 1 - The Summoner/;
+const CHAPTER = /Chapter 1 · The Summoner/;
 const EMPTY_FEED = JSON.stringify({
   result: 'ok',
   response: 'collection',

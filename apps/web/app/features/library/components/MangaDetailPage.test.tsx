@@ -166,7 +166,7 @@ describe('MangaDetailPage', () => {
       <MangaDetailPage {...props} providerLabels={{}} onOpenChapter={() => {}} />,
     );
 
-    const reserved = container.querySelector<HTMLElement>('[data-detail-summary] > p');
+    const reserved = container.querySelector<HTMLElement>('[data-detail-source]');
     expect(reserved).not.toBeNull();
     expect(reserved?.textContent).toBe('');
     expect(reserved?.className).toContain('min-h-lh');
@@ -179,7 +179,7 @@ describe('MangaDetailPage', () => {
       />,
     );
     // The same line, now filled in: nothing was inserted above the title.
-    expect(container.querySelector('[data-detail-summary] > p')).toBe(reserved);
+    expect(container.querySelector('[data-detail-source]')).toBe(reserved);
     expect(reserved?.textContent).toBe('MangaDex');
   });
 
@@ -410,6 +410,13 @@ describe('MangaDetailPage', () => {
         mangaId={MANGA_ID}
         data={makeDetail({
           chapters,
+          readStates: [
+            {
+              chapterId: toChapterId('ch-1'),
+              mangaId: MANGA_ID,
+              progress: { readPercent: 100, lastPageIndex: 0, completed: true },
+            },
+          ],
           libraryEntry: {
             ...inLibrary,
             status: 'reading',
@@ -933,10 +940,10 @@ describe('MangaDetailPage', () => {
     const back = screen.getByRole('button', { name: 'Back' });
     expect(summary).not.toContainElement(back);
     expect(summary).not.toHaveAttribute('data-detail-summary-plate');
-    // Alternative titles are clamped to two lines with the full text on hover.
-    const alt = screen.getByText('Alt One · Alt Two');
-    expect(alt.className).toContain('line-clamp-2');
-    expect(alt).toHaveAttribute('title', 'Alt One · Alt Two');
+    // A phone's art has no room for the alternative titles: they are in the About tab.
+    expect(summary).not.toHaveTextContent('Alt One');
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.getByText('Alt One · Alt Two')).toBeInTheDocument();
     fireEvent.click(back);
     expect(onBack).toHaveBeenCalled();
   });
@@ -975,6 +982,75 @@ describe('MangaDetailPage', () => {
     expect(screen.getByRole('button', { name: 'Add to library' })).toBeInTheDocument();
     // A title that fits is plain text, with nothing to unfold.
     expect(container.querySelector('[data-detail-title-toggle]')).toBeNull();
+  });
+
+  it('Given a phone, Then the score and chapter count lead the source line, only when known', () => {
+    const page = (
+      numbers: { communityScore?: number; chapterCount?: number },
+      chapters: Chapter[] = [],
+    ) => (
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ manga: { ...makeDetail().manga, ...numbers }, chapters })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />
+    );
+    const { container, rerender } = render(page({}));
+    const line = () => container.querySelector('[data-detail-summary] > p')!;
+    expect(line().querySelector('[data-poster-numbers]')).toBeNull();
+    // A source that gives no count: the chapters the page lists.
+    rerender(page({}, [chapter('c-1', 1, 'map-1'), chapter('c-2', 2, 'map-1')]));
+    expect(line()).toHaveTextContent('Chapters: 2');
+    rerender(page({ communityScore: 8.71, chapterCount: 142 }));
+    expect(line()).toHaveTextContent('Rated 8.7 out of 10');
+    expect(line()).toHaveTextContent('Chapters: 142');
+    expect(line().lastElementChild).toHaveAttribute('data-detail-source');
+  });
+
+  it('Given a phone, Then Share and the menu are on the bar and the filled heart takes a saved title out', () => {
+    const onUnheart = vi.fn<() => void>();
+    const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { share }));
+    const { container } = render(
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({
+          manga: {
+            ...makeDetail().manga,
+            providerMappings: [
+              {
+                ...mapping('map-1', 'mangadex', 'r-1'),
+                providerUrl: 'https://mangadex.org/title/r-1',
+              },
+            ],
+          },
+          chapters: [chapter('c-1', 1, 'map-1')],
+          libraryEntry: inLibrary,
+        })}
+        isLoading={false}
+        isError={false}
+        onToggleFavorite={() => {}}
+        onUnheart={onUnheart}
+        onOpenReaderSettings={() => {}}
+        onOpenChapter={() => {}}
+      />,
+    );
+    const bar = within(container.querySelector<HTMLElement>('[data-detail-top-bar]')!);
+    expect(bar.getByRole('button', { name: 'More actions for Kuro no Shoukanshi' })).toBeVisible();
+    fireEvent.click(bar.getByRole('button', { name: 'Share Kuro no Shoukanshi' }));
+    expect(share).toHaveBeenCalledExactlyOnceWith({
+      title: 'Kuro no Shoukanshi',
+      url: 'https://mangadex.org/title/r-1',
+    });
+    const actions = container.querySelector<HTMLElement>('[data-detail-actions]')!;
+    expect(within(actions).getAllByRole('button')).toHaveLength(2);
+    const heart = within(actions).getByRole('button', { name: 'In library' });
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(heart);
+    expect(onUnheart).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
   });
 
   it('Given a cut title, When it is pressed, Then it unfolds and folds again', () => {
@@ -1756,9 +1832,11 @@ describe('MangaDetailPage identity merge failure copy', () => {
         onOpenChapter={() => {}}
       />,
     );
-    expect(screen.getByText('Capítulo 2')).toBeInTheDocument();
+    expect(screen.getByText('Chapter 2')).toBeInTheDocument();
     expect(screen.queryByText('Chapter 1')).not.toBeInTheDocument();
-    expect(screen.getByText('es')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Chapter 2' })).toHaveAccessibleDescription(
+      /^ES\b/,
+    );
   });
 
   it('Given a typed no-match, Then it shows available choices while the last-read chapter stays addressable', () => {
@@ -1813,7 +1891,7 @@ describe('MangaDetailPage identity merge failure copy', () => {
         onOpenChapter={onOpenChapter}
       />,
     );
-    expect(screen.getByText('Capítulo 2')).toBeInTheDocument();
+    expect(screen.getByText('Chapter 2')).toBeInTheDocument();
     const continueButton = screen.getByRole('button', { name: 'Continue Ch. 1' });
     fireEvent.click(continueButton);
     expect(onOpenChapter).toHaveBeenCalledWith(toChapterId('c-en-1'));
@@ -1918,8 +1996,9 @@ describe('MangaDetailPage status branches', () => {
         providerLabels={{ 'prov-a': 'Provider A' }}
       />,
     );
-    expect(screen.getByText(/Alt One · Alt Two/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    expect(screen.getByText('Alt One · Alt Two')).toBeInTheDocument();
+    expect(screen.getByText('Explicit')).toBeInTheDocument();
     expect(screen.getByText('Author One')).toBeInTheDocument();
     expect(screen.getByText('Artist One')).toBeInTheDocument();
     expect(screen.getByText('Action')).toBeInTheDocument();
@@ -1971,6 +2050,8 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.getByLabelText('2 of 4 chapters offline')).toHaveTextContent('2/4 offline');
+    // On a phone the reading facts are in the About tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     expect(within(facts).getByText('Offline')).toBeInTheDocument();
     expect(within(facts).getByText('2 of 4 chapters offline')).toBeInTheDocument();
@@ -1989,6 +2070,8 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.getByLabelText('4 of 4 chapters offline')).toHaveTextContent('Offline');
+    // On a phone the reading facts are in the About tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     expect(within(facts).getByText('Offline')).toBeInTheDocument();
     expect(within(facts).getByText('4 of 4 chapters offline')).toBeInTheDocument();
@@ -2007,6 +2090,8 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
+    // On a phone the reading facts are in the About tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     const reserved = within(facts).getByText('Offline').closest('[data-slot="fact"]');
     expect(reserved).toHaveAttribute('aria-hidden', 'true');

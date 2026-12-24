@@ -388,7 +388,7 @@ test('Given an account with a long address on a phone, When the upload preview o
  * ------------------------------------------------------------------ */
 
 const USER_B = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
-const CHAPTER = /Ch\. 1 - The Summoner/;
+const CHAPTER = /Chapter 1 · The Summoner/;
 const READER_PATH = /^\/reader\/dev-md-ch-/;
 
 /** The landing a closed gate leaves: the entry with its sign-in card, no app content. */

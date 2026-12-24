@@ -567,6 +567,7 @@ it('renders the detail surface from the Spanish catalog', async () => {
   expect(screen.getByRole('tab', { name: 'Fuentes' })).toBeVisible();
   expect(screen.getByRole('tab', { name: 'Relacionados' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Añadir a la biblioteca' })).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Acerca de' }));
   expect(screen.getByText('Explícito')).toBeVisible();
 });
 
@@ -636,7 +637,9 @@ it('keeps the resume play glyph on a paused download under Spanish copy', async 
       onDownloadCommand={() => {}}
     />,
   );
-  await user.click(screen.getByRole('button', { name: 'Más acciones para el capítulo 1' }));
+  await user.click(
+    screen.getByRole('button', { name: 'Descarga del capítulo 1: Descarga pausada' }),
+  );
   const resume = await screen.findByRole('menuitem', { name: 'Reanudar' });
   expect(resume.querySelector('.lucide-play')).not.toBeNull();
 });

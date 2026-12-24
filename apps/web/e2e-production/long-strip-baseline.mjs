@@ -131,7 +131,7 @@ await page.waitForTimeout(1200);
 await sample("library before reader");
 
 await page.goto(`${BASE}/manga/${MANGA}`);
-await page.getByRole("button", { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+await page.getByRole("button", { name: /Chapter 1 · The Summoner/ }).click({ force: true });
 const strip = page.getByTestId("reader-scroll-view");
 await strip.waitFor({ timeout: 30_000 });
 await page.getByText("1 / 37").waitFor({ state: "attached" });

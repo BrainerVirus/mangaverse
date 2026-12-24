@@ -21,7 +21,7 @@ function chapter(id: string, index: number, language: string): Chapter {
     id: toChapterId(id),
     mangaId: toMangaId('manga-1'),
     providerMappingId: MAPPING,
-    title: id,
+    title: `Chapter ${index}`,
     index,
     language,
     pages: [],
@@ -111,21 +111,37 @@ describe('ChapterLanguagePicker', () => {
     expect(chip().parentElement).toBe(row);
   });
 
-  it('names the language and its count, and lists saved languages apart from the rest', async () => {
+  it('lists code, own name and count, the settings languages first, then all, then the way back', async () => {
     const { user } = setup();
-    expect(chip()).toHaveAccessibleName('Chapter language: Spanish (ES), 2 chapters');
-
     await user.click(chip());
     const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });
-    const saved = within(dialog).getByRole('list', { name: 'On this device' });
-    expect(within(saved).getByRole('button', { name: /Spanish/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(within(saved).getByRole('button', { name: /English/ })).toHaveTextContent('1 chapter');
-    const source = within(dialog).getByRole('list', { name: 'Load from the source' });
-    // Never fetched: its count is unknown, so none is shown.
-    expect(within(source).getByRole('button')).toHaveAccessibleName('French');
+    const rows = within(dialog).getAllByRole('listitem');
+    expect(
+      rows
+        .map((row) => within(row).getByRole('button'))
+        .map((row) => row.getAttribute('aria-pressed')),
+    ).toEqual(['false', 'true', 'false', 'false', 'false']);
+    expect(rows[0]).toHaveTextContent('ENEnglish11 chapter');
+    expect(rows[1]).toHaveTextContent('ESEspañol22 chapters');
+    // Never fetched: its count is unknown, so neither it nor the total is shown.
+    expect(rows[2]).toHaveTextContent(/^FRFrançais$/);
+    expect(rows[3]).toHaveTextContent(/^All languages$/);
+    expect(rows[4]).toHaveTextContent('Same as my settings');
+    expect(within(rows[1]!).getByText('Español')).toHaveAttribute('lang', 'es');
+  });
+
+  it('Given no choice of its own, Then the title has no way back to offer, and all counts rows as its chip would', async () => {
+    const { user } = setup({
+      title: undefined,
+      options: [
+        { tag: 'es', count: 2 },
+        { tag: 'en', count: 1 },
+      ],
+    });
+    await user.click(chip());
+    const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });
+    expect(within(dialog).queryByRole('button', { name: /^Same as my settings/ })).toBeNull();
+    expect(within(dialog).getByRole('button', { name: /^All languages/ })).toHaveTextContent('2');
   });
 
   it.each([
@@ -162,12 +178,11 @@ describe('ChapterLanguagePicker', () => {
     await user.click(chip());
     const dialog = await screen.findByRole('dialog', { name: 'Chapter language' });
     expect(dialog).toHaveTextContent("You're offline, so only saved languages are listed.");
-    expect(within(dialog).queryByRole('list', { name: 'Load from the source' })).toBeNull();
   });
 
   it('keeps saved chapters listed with a retry when loading more languages fails', async () => {
     const { user, onRetryLoad } = setup({}, 'The source did not answer.');
-    expect(screen.getByRole('button', { name: 'Open es-1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Chapter 1' })).toBeInTheDocument();
     expect(screen.getByText('The source did not answer.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetryLoad).toHaveBeenCalledOnce();

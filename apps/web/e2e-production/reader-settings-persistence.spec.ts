@@ -30,7 +30,7 @@ test('Auto explains decoded page shape; changing or resetting each scope preserv
     }),
   );
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-scroll-view')).toBeVisible({ timeout: 30_000 });
   const chapterUrl = page.url();
 
@@ -98,7 +98,7 @@ test('Given title and global choices, When the quick panel resets the title, The
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });
@@ -136,7 +136,7 @@ test('Given a queued global choice, When the quick panel resets the title, Then 
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });

@@ -50,11 +50,13 @@ export interface ChapterWindowProps {
   readonly availableLanguages?: readonly string[];
   /** True when an explicit `only` selection is filtering this window. */
   readonly filteredByLanguage?: boolean;
-  /** Set once the choice is resolved; absent when the source has a single language. */
+  /** The languages in effect, in priority order; empty when every language shows. */
+  readonly languageOrder?: readonly string[];
+  /** Set once the choice is resolved; absent when the title has a single language. */
   readonly language?: ChapterLanguageChoice;
 }
 
-/** One language in the title's chapter language picker. */
+/** One language the title has chapters in. */
 export interface ChapterLanguageOption {
   readonly tag: string;
   /** Chapters saved in it; absent when it was never fetched, so its count is unknown. */

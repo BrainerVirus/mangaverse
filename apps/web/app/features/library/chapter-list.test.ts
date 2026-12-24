@@ -11,7 +11,6 @@ import {
 import {
   chaptersForMapping,
   continueInOtherLanguage,
-  countUnreadChapters,
   nextUnreadChapter,
   readChapterIds,
   selectChapters,
@@ -140,23 +139,9 @@ describe('chapter list selection', () => {
     ).toEqual([]);
   });
 
-  it('counts unread chapters inside the given list', () => {
-    const readIds = readChapterIds([readState('c-2', true), readState('c-3', false)]);
-    expect(countUnreadChapters(chaptersForMapping(chapters, MAPPING_A), readIds)).toBe(3);
-    expect(countUnreadChapters(chaptersForMapping(chapters, MAPPING_B), readIds)).toBe(0);
-  });
-
-  it('counts alternate releases in one language and number group as one unread story chapter', () => {
-    const sameLanguage = [
-      { ...chapter('alt-a', 7, MAPPING_A), language: 'en', releaseId: 'rel-a' },
-      { ...chapter('alt-b', 7, MAPPING_A), language: 'en', releaseId: 'rel-b' },
-    ];
-    expect(countUnreadChapters(sameLanguage, new Set())).toBe(1);
-    const translated = [
-      ...sameLanguage,
-      { ...chapter('alt-es', 7, MAPPING_A), language: 'es', releaseId: 'rel-es' },
-    ];
-    expect(countUnreadChapters(translated, new Set())).toBe(2);
+  it('lists the newest chapter first', () => {
+    const list = sortChapters(chapters, 'newest', new Set()).map((item) => item.index);
+    expect(list).toEqual([...list].sort((a, b) => b - a));
   });
 
   it('picks the next unread chapter after the last read in reading order', () => {

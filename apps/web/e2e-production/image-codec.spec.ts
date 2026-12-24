@@ -40,7 +40,7 @@ test('Given AVIF and mislabeled JXL pages, When the reader opens, Then AVIF rend
   });
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  const chapter = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });

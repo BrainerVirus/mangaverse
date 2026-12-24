@@ -10,7 +10,7 @@ import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 /** The served page is 800x1200, so every expected box below derives from 2:3. */
 const PAGE_RATIO = 2 / 3;
 

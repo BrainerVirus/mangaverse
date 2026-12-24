@@ -51,7 +51,12 @@ export function providerDetailsToMangaIdentity(
   details: ProviderDetails,
 ): MangaIdentity {
   const canonicalTitle = details.titles[0]?.value ?? 'Untitled';
-  const mapping = buildMapping(mangadexMangaId, canonicalTitle);
+  const mapping = {
+    ...buildMapping(mangadexMangaId, canonicalTitle),
+    ...(details.availableLanguages !== undefined
+      ? { availableLanguages: details.availableLanguages }
+      : {}),
+  };
   return {
     id: toMangadexAppMangaId(mangadexMangaId),
     canonicalTitle,

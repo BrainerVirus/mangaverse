@@ -17,7 +17,7 @@ test('Given a phone width, the reader deck has 44px targets and one settings she
 }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });
@@ -93,7 +93,7 @@ test('Given a tablet width, the title control shows the series over chapter, pag
 }, testInfo) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });
@@ -122,7 +122,7 @@ test('Given Spanish at 393x852, When the quick settings open, Then the reading m
   await page.setViewportSize({ width: 393, height: 852 });
   await switchToSpanish(page);
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Capítulo 1 · The Summoner/ }).click();
   // The chapter title is provider data and stays as stored.
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,

@@ -108,7 +108,7 @@ test('Given a phone viewport, When the hero action scrolls off, Then the sticky 
   await expect(page).toHaveURL(/\/reader\//, { timeout: 20_000 });
 });
 
-test('Given a chapter row, When tabbing through it, Then exactly two tab stops: open, then overflow', async ({
+test('Given a chapter row, When tabbing through it, Then its stops are open, more actions and download', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -118,13 +118,16 @@ test('Given a chapter row, When tabbing through it, Then exactly two tab stops: 
   await gotoDetail(page);
 
   const firstRow = page.locator('ol[aria-label="Chapters"] > li').first();
-  await expect(firstRow.getByRole('button')).toHaveCount(2);
+  await expect(firstRow.getByRole('button')).toHaveCount(3);
   const open = firstRow.getByRole('button', { name: /^Open / });
   const overflow = firstRow.getByRole('button', { name: /^More actions for chapter/ });
   await open.focus();
   await expect(open).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(overflow).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(firstRow.getByRole('button', { name: /^Download chapter/ })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(open).toBeFocused();
 });
@@ -166,6 +169,52 @@ test('Given a chapter row, When it is right-clicked or Shift+F10 is pressed, The
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible();
+});
+
+test.describe('touch', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  // iOS sends no `contextmenu` for a hold, so the timer alone must open the actions.
+  test(
+    'Given a chapter row on a phone, When it is held, Then its actions open, and only the download icon shows',
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }) => {
+      await gotoDetail(page);
+      const row = page.locator('ol[aria-label="Chapters"] > li').first();
+      const open = row.getByRole('button', { name: /^Open / });
+      const more = row.getByRole('button', { name: /^More actions for chapter/ });
+      await open.scrollIntoViewIfNeeded();
+      // Its scroll event lands a frame later, and any scroll cancels a hold.
+      await page.waitForTimeout(300);
+      expect((await row.locator('[data-chapter-menu]').boundingBox())!.width).toBeLessThanOrEqual(
+        1,
+      );
+      const icon = (await row.getByRole('button', { name: /^Download chapter/ }).boundingBox())!;
+      expect(Math.min(icon.width, icon.height)).toBeGreaterThanOrEqual(44);
+
+      const press = (type: 'pointerdown' | 'pointerup' | 'click') =>
+        open.dispatchEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerType: 'touch',
+          isPrimary: true,
+          detail: type === 'click' ? 1 : 0,
+        });
+      await press('pointerdown');
+      await page.waitForTimeout(700);
+      await press('pointerup');
+      await press('click');
+      const sheet = page.getByRole('dialog', { name: /^Chapter \S+ actions$/ });
+      await expect(sheet.getByRole('button', { name: 'Mark read' })).toBeVisible();
+      await expect(page).toHaveURL(/\/manga\//);
+      await page.keyboard.press('Escape');
+      await expect(sheet).toHaveCount(0);
+      // The way in for a screen reader and for a keyboard on a touch device.
+      await more.focus();
+      await page.keyboard.press('Enter');
+      await expect(sheet).toBeVisible();
+    },
+  );
 });
 
 test('Given a card on Discover, When it is tapped, Then its cover morphs into the detail hero cover (frame-sampled)', async ({

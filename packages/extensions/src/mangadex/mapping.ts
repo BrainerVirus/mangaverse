@@ -3,6 +3,7 @@ import {
   deriveLocatorExpiresAt,
   LOCATOR_EXPIRY_MAX_TTL_MS,
   LOCATOR_EXPIRY_MIN_TTL_MS,
+  normalizeDeclaredLanguages,
   toProviderMangaId,
 } from '@app/shared';
 import type {
@@ -157,6 +158,7 @@ export function toDetails(
   const description = pickLocalizedOptional(manga.attributes.description, languages);
   const coverUrl = resolveCoverUrl(manga);
   const tags = toProviderTags(manga);
+  const available = manga.attributes.availableTranslatedLanguages;
   return {
     providerMangaId: toProviderMangaId(manga.id),
     titles: toTitles(manga, languages),
@@ -164,6 +166,9 @@ export function toDetails(
     ...(coverUrl !== undefined ? { coverUrl } : {}),
     contentRating: mapContentRating(manga.attributes.contentRating),
     ...(tags.length > 0 ? { tags } : {}),
+    ...(available !== undefined && available.length > 0
+      ? { availableLanguages: normalizeDeclaredLanguages(available.map(mangadexCanonicalLanguage)) }
+      : {}),
   };
 }
 
