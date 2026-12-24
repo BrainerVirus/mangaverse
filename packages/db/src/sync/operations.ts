@@ -4,6 +4,7 @@
  * renderer's sql.js database and inside the Electron data host, where the repositories
  * already enqueue outbox rows. Tokens never travel to a renderer on Electron.
  */
+import { compareHlc } from '@app/shared';
 import type { AppDrizzleDb } from '../adapter.js';
 import {
   clearAccountSyncData,
@@ -69,8 +70,8 @@ export interface SyncOverview {
   readonly email: string | null;
   readonly lastSyncedAt: string | null;
   readonly pending: number;
-  /** The clock of the newest change still to be sent; it moves with every edit. */
-  readonly newestUnsentEdit: string | null;
+  /** An edit is waiting that no push has covered yet; `pending` also counts refused ones. */
+  readonly hasUnsentEdits: boolean;
   /** True when another device deleted the account's sync data (spec lifecycle). */
   readonly generationStopped: boolean;
   readonly uploadLocalData: boolean;
@@ -85,7 +86,7 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   email: null,
   lastSyncedAt: null,
   pending: 0,
-  newestUnsentEdit: null,
+  hasUnsentEdits: false,
   generationStopped: false,
   uploadLocalData: true,
 };
@@ -322,6 +323,7 @@ export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOve
     };
   }
   const state = readSyncState(db, session.accountId);
+  const newestEdit = newestPendingEdit(db, session.accountId);
   return {
     configured,
     available: true,
@@ -331,7 +333,7 @@ export function readSyncOverview(db: AppDrizzleDb, configured: boolean): SyncOve
     email: auth.email,
     lastSyncedAt: state.lastSyncedAt,
     pending: countPendingOutbox(db, session.accountId),
-    newestUnsentEdit: newestPendingEdit(db, session.accountId),
+    hasUnsentEdits: newestEdit !== null && compareHlc(newestEdit, state.triedHlc ?? '') > 0,
     generationStopped: state.generation > session.expectedGeneration,
     uploadLocalData: auth.uploadLocalData,
   };

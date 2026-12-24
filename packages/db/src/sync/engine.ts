@@ -25,6 +25,7 @@ import {
   syncSettingState,
   themePreferences,
 } from '../schema.js';
+import { newestPendingEdit } from './account.js';
 import { applyPull, drainPending } from './apply.js';
 import { enqueueRecordUpsert, readSyncState, writeSyncState } from './local-state.js';
 import {
@@ -275,6 +276,8 @@ export class SyncEngine {
   }> {
     let pushed = 0;
     const rejected: { collection?: string; reason: string }[] = [];
+    // Edits made while this pushes are newer, so they still count as unsent.
+    const triedHlc = newestPendingEdit(this.db, this.session.accountId);
     // A bounded loop: each pass either drains rows or makes no progress and stops.
     for (let pass = 0; pass < 100; pass += 1) {
       const entries = readOutbox(this.db, this.session.accountId, this.pushChunkSize);
@@ -291,6 +294,7 @@ export class SyncEngine {
       rejected.push(...progressed.rejected);
       if (!progressed.progressed) break;
     }
+    if (triedHlc !== null) writeSyncState(this.db, this.session.accountId, { triedHlc }, now);
     return { pushed, rejected };
   }
 

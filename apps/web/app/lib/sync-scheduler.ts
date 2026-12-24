@@ -67,21 +67,9 @@ function mayHaveQueuedEdit(event: DataHostChangeEvent): boolean {
   );
 }
 
-/**
- * Answers whether an edit is waiting that this tab has not tried to send yet. An edit the
- * server refuses stays in the outbox, and a pass writes to the database itself, so without
- * remembering the newest one tried, each pass would start the next.
- */
-function unsentEditsOf(db: LocalDataHandle): () => Promise<boolean> {
-  let tried: string | null = null;
-  return async () => {
-    const overview = await loadSyncOverview(db, true).catch(() => undefined);
-    if (overview?.signedIn !== true || overview.generationStopped) return false;
-    const newest = overview.newestUnsentEdit;
-    if (newest === null || newest === tried) return false;
-    tried = newest;
-    return true;
-  };
+async function hasUnsentEdits(db: LocalDataHandle): Promise<boolean> {
+  const overview = await loadSyncOverview(db, true).catch(() => undefined);
+  return overview !== undefined && !overview.generationStopped && overview.hasUnsentEdits;
 }
 
 export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient): () => void {
@@ -94,7 +82,7 @@ export function startSyncScheduler(db: LocalDataHandle, queryClient: QueryClient
   const locks = webLocks();
   const scheduler = createSyncScheduler({
     ...(locks === undefined ? {} : { locks }),
-    hasUnsentEdits: unsentEditsOf(db),
+    hasUnsentEdits: () => hasUnsentEdits(db),
     run: async () => {
       try {
         const outcome = await runSyncNow(db, config);

@@ -56,6 +56,11 @@ export interface SyncStateRow {
    */
   readonly serverOffsetMs: number | null;
   readonly lastSyncedAt: string | null;
+  /**
+   * The newest edit a finished push covered. One the server refused stays in the outbox, and
+   * without this it would look unsent for ever.
+   */
+  readonly triedHlc?: SyncHlc | null;
 }
 
 /** One pending local change read from `sync_outbox`. */

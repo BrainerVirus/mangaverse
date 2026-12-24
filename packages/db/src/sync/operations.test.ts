@@ -1,4 +1,3 @@
-import { compareHlc } from '@app/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createSqlJsHarness } from '../testing/sqljs-harness.js';
 import {
@@ -32,7 +31,8 @@ import {
   setSyncSession,
   writeSyncState,
 } from './local-state.js';
-import { syncOutbox } from '../schema.js';
+import { createSyncEngine } from './engine.js';
+import type { SyncTransport } from './types.js';
 
 const ACCOUNT = '11111111-1111-4111-8111-111111111111';
 const OTHER_ACCOUNT = '22222222-2222-4222-8222-222222222222';
@@ -322,21 +322,61 @@ describe('readSyncOverview', () => {
     });
   });
 
-  it('names the newest change still waiting, and none once they are sent', async () => {
+  it('tells an edit no push has covered from one the server keeps refusing', async () => {
     const db = await signedIn();
-    expect(readSyncOverview(db, true).newestUnsentEdit).toBeNull();
-    enqueueRecordUpsert(db, 'categories', 'c1', { id: 'c1' }, NOW);
-    const first = readSyncOverview(db, true).newestUnsentEdit;
-    enqueueRecordUpsert(db, 'categories', 'c2', { id: 'c2' }, NOW + 5);
-    const second = readSyncOverview(db, true).newestUnsentEdit;
-    // The same record again: the count stays at two, the mark still moves.
-    enqueueRecordUpsert(db, 'categories', 'c1', { id: 'c1' }, NOW + 9);
-    const third = readSyncOverview(db, true).newestUnsentEdit;
-    expect(compareHlc(first ?? '', second ?? '')).toBe(-1);
-    expect(compareHlc(second ?? '', third ?? '')).toBe(-1);
+    const unsent = () => readSyncOverview(db, true).hasUnsentEdits;
+    const category = (id: string, at: number) =>
+      enqueueRecordUpsert(db, 'categories', id, { id }, at);
+    const push = vi.fn<SyncTransport['push']>(async ({ records }) => ({
+      kind: 'merged',
+      result: {
+        accepted: [],
+        rejected: records.map(({ collection, record_key }) => ({
+          collection,
+          record_key,
+          reason: 'invalid-payload',
+        })),
+        server_time: new Date(NOW).toISOString(),
+      },
+    }));
+    const engine = createSyncEngine({
+      db,
+      session: getSyncSession(db)!,
+      now: () => NOW,
+      transport: {
+        push,
+        readGeneration: async () => 0,
+        deleteMyData: () => Promise.reject(new Error('not used')),
+        pull: async ({ cursor }) => ({
+          records: [],
+          setting_fields: [],
+          cursor,
+          has_more: false,
+          server_time: new Date(NOW).toISOString(),
+        }),
+      },
+    });
+    expect(unsent()).toBe(false);
+    category('c1', NOW);
+    expect(unsent()).toBe(true);
 
-    db.delete(syncOutbox).run();
-    expect(readSyncOverview(db, true)).toMatchObject({ pending: 0, newestUnsentEdit: null });
+    await engine.syncNow();
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(readSyncOverview(db, true)).toMatchObject({ pending: 1, hasUnsentEdits: false });
+
+    // The same record again: the count stays at one, and it has to be sent.
+    category('c1', NOW + 5);
+    expect(readSyncOverview(db, true)).toMatchObject({ pending: 1, hasUnsentEdits: true });
+
+    // One made while a push is on its way is not covered by it.
+    push.mockImplementationOnce(async () => {
+      category('c2', NOW + 9);
+      return Promise.reject(new Error('offline'));
+    });
+    await expect(engine.syncNow()).rejects.toThrow('offline');
+    expect(unsent()).toBe(true);
+    await engine.syncNow();
+    expect(unsent()).toBe(false);
   });
 
   it('does not report a generation stop when the observed generation matches', async () => {

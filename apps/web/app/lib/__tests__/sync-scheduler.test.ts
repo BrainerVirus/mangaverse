@@ -63,8 +63,8 @@ import { SYNC_INTERVAL_MS } from '../sync-scheduler-core.js';
 
 const db = { handle: 'fake-db' } as never;
 
-function overview(newestUnsentEdit: string | null, generationStopped = false) {
-  return { signedIn: true, generationStopped, newestUnsentEdit };
+function overview(hasUnsentEdits: boolean, generationStopped = false) {
+  return { generationStopped, hasUnsentEdits };
 }
 
 function stubVisibility(state: string) {
@@ -86,7 +86,7 @@ beforeEach(() => {
   mocks.unsubscribeSession.mockReset();
   mocks.unsubscribeChanges.mockReset();
   mocks.changeListener = undefined;
-  mocks.loadSyncOverview.mockReset().mockResolvedValue(overview(null));
+  mocks.loadSyncOverview.mockReset().mockResolvedValue(overview(false));
   mocks.sessionListener = undefined;
   mocks.subscribe.mockReset().mockImplementation((listener: SessionListener) => {
     mocks.sessionListener = listener;
@@ -255,7 +255,7 @@ describe('edits', () => {
 
   it('Given an edit waiting to be sent, Then a pass runs about two seconds later', async () => {
     const dispose = await started();
-    mocks.loadSyncOverview.mockResolvedValue(overview('0000000000000001-000000'));
+    mocks.loadSyncOverview.mockResolvedValue(overview(true));
     mocks.changeListener?.(WRITE);
     await vi.advanceTimersByTimeAsync(2_000);
     expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
@@ -263,29 +263,23 @@ describe('edits', () => {
     expect(mocks.unsubscribeChanges).toHaveBeenCalledTimes(1);
   });
 
-  it('Given an edit the server refuses, Then it is not sent over and over', async () => {
+  it('Given a pass writes its own bookkeeping, Then that write starts no other pass', async () => {
     const dispose = await started();
-    mocks.loadSyncOverview.mockResolvedValue(overview('0000000000000001-000000'));
-    // The pass writes its own bookkeeping, which is heard as one more change.
+    mocks.loadSyncOverview.mockResolvedValue(overview(true));
     mocks.runSyncNow.mockImplementation(async () => {
+      mocks.loadSyncOverview.mockResolvedValue(overview(false));
       mocks.changeListener?.(WRITE);
       return { kind: 'synced' };
     });
     mocks.changeListener?.(WRITE);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(mocks.runSyncNow).toHaveBeenCalledTimes(2);
-
-    mocks.loadSyncOverview.mockResolvedValue(overview('0000000000000002-000000'));
-    mocks.changeListener?.(WRITE);
-    await vi.advanceTimersByTimeAsync(5_000);
-    expect(mocks.runSyncNow).toHaveBeenCalledTimes(3);
     dispose();
   });
 
   it.each([
-    ['nothing is waiting', overview(null)],
-    ['sync waits for the person to choose', overview('0000000000000001-000000', true)],
-    ['nobody is signed in', { ...overview('0000000000000001-000000'), signedIn: false }],
+    ['nothing is waiting', overview(false)],
+    ['sync waits for the person to choose', overview(true, true)],
   ])('Given %s, Then a local write runs no pass', async (_case, answer) => {
     const dispose = await started();
     mocks.loadSyncOverview.mockResolvedValue(answer);

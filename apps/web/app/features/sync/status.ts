@@ -19,7 +19,7 @@ export const EMPTY_SYNC_OVERVIEW: SyncOverview = {
   email: null,
   lastSyncedAt: null,
   pending: 0,
-  newestUnsentEdit: null,
+  hasUnsentEdits: false,
   generationStopped: false,
   uploadLocalData: true,
 };

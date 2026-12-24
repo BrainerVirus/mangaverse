@@ -329,7 +329,7 @@ describe('change broadcast', () => {
 describe('changes waiting to sync', () => {
   it('names a queued change, so a window can send a setting that no list shows', () => {
     const native = openNativeDatabase(join(scratch(), 'outbox.sqlite'));
-    cleanups.push(() => native.close());
+    cleanups.unshift(() => native.close());
     const capture = installChangeCapture(native.client);
     setSyncSession(native.db, { accountId: 'a', deviceId: 'd', expectedGeneration: 0 });
     enqueueRecordUpsert(native.db, 'reader_preferences', 'global', { id: 'global' });
