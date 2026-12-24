@@ -13892,6 +13892,13 @@ msgid "store.action.check"
 msgstr "確認"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.action.details"
+msgstr "詳細"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.action.explore"
 msgstr "見つける"
@@ -13947,8 +13954,14 @@ msgstr "このソースはストアにありません"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
+#: app/features/store/components/street/StreetDock.tsx
 msgid "store.details.new"
 msgstr "新着"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.onStreet"
+msgstr "通りで見る"
 
 #. Heading over the notes of a source version, for example "1.2.0".
 #. js-lingui-explicit-id
@@ -13956,6 +13969,11 @@ msgstr "新着"
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.releaseNotes"
 msgstr "{0} の新機能"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.dock.label"
+msgstr "今いるお店"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14033,6 +14051,22 @@ msgid "store.failed.title"
 msgstr "ストアを開けませんでした"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.search"
+msgstr "検索"
+
+#. The space bar key.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.space"
+msgstr "スペース"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.walk"
+msgstr "歩く"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "コミック"
@@ -14048,7 +14082,7 @@ msgid "store.kind.manhwa"
 msgstr "マンファ"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/use-place-names.ts
 msgid "store.kind.other"
 msgstr "その他"
 
@@ -14059,51 +14093,52 @@ msgstr "ウェブトゥーン"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "ストアを読み込み中"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
 msgstr "このソースはデスクトップアプリでのみ使えます。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
 msgstr "このソースはオフになっています。ソースの設定でオンに戻せます。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
 msgstr "ソースの設定で許可するまで、アプリはこのソースを使いません。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.kept"
 msgstr "ダウンロードした章と読書の進み具合はそのまま残っています。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
 msgstr "このソースには MangaVerse {version} 以降が必要です。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
 msgstr "保存済みのリストが古いため、ここではこのソースを使えません。続けるには更新してください。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
 msgstr "MangaVerse がこのソースを一時停止しました。ダウンロードした章は引き続き開けます。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.review"
 msgstr "新しいバージョンは追加の許可を求めるため、先に内容を確認してください。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.revoked"
 msgstr "このバージョンは安全のため取り下げられたので、アプリでは使いません。"
 
@@ -14116,6 +14151,11 @@ msgstr "接続が戻ると、ここにストアが開きます。"
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "オフラインです"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.quickLook.title"
+msgstr "クイックルック"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14212,6 +14252,7 @@ msgstr "種類"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
 msgid "store.search.label"
 msgstr "ソースを探す"
 
@@ -14337,9 +14378,55 @@ msgid "store.signedOut.title"
 msgstr "アカウントでサインイン"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.street.foot"
+msgstr "MangaVerseカタログ · {date}のリスト"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.jumps"
+msgstr "通りの一覧"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.label"
+msgstr "ソースの通り"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
 msgstr "その他の言語"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.next"
+msgstr "次のお店"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.offline"
+msgstr "オフライン、{day} のリスト"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.previous"
+msgstr "前のお店"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.title"
+msgstr "通り"
+
+#. Button: sources with an update or a problem.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.waiting"
+msgstr "{count, plural, one {# 件のお知らせ} other {# 件のお知らせ}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.installed"
+msgstr "{amount} · {installed}件インストール済み"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14425,6 +14512,17 @@ msgstr "この端末に保存されたデータを開けませんでした。ア
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "ストアを読み込めませんでした"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.view.list"
+msgstr "リスト"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.view.street"
+msgstr "通り"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

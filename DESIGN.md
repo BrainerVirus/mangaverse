@@ -408,7 +408,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
   reason if the save fails. Undo or a second tap after a removal restores the whole entry. Holding
-  it peeks and never toggles. *Favorite* is a star. A list or compact row stacks the same heart
+  it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens
@@ -448,6 +448,38 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   the details. A message about the whole page follows the sources that already work, so its arrival moves
   none of them. Details are a right `Sheet`, full width under 600px. The review is a `Dialog` that becomes
   a bottom drawer on a phone, and its status line reserves its height. The two are never up together.
+
+### 7.3.2. Store street
+
+The store opens on a street (`StreetView`, `apps/web/app/features/store/components/street`): sky, two rows
+of far roofs, a pavement and the shops, all in theme tokens, from edge to edge of the page
+(`PageContainer variant="bleed"`) under a one-line header (`PageHeader inline`).
+
+- **The street gives way, the dock never does.** From 600px the scene has a fixed height. On a phone it
+  is the page's `data-page-fill` part: it takes the height the header, the notices, the dock and the
+  bottom bar leave, and shops, arches, lamps and roofs scale with it (`cqh`) at one ratio. So every
+  button of the dock and the street chips are over the bottom bar without scrolling.
+
+- **The reader moves it.** The street is a native horizontal scroller, never pinned or tied to the page
+  scroll. On a phone it stops at one shop in the middle, with its neighbours peeking in; from 600px it
+  scrolls freely.
+- **One tab stop.** Every shop is a button with its full name, in a list named after its street. Arrows,
+  Home and End walk with the focus, Enter opens the details, Space takes a quick look.
+- **The dock says and does everything.** Under the street, the shop the reader is at has its name, facts,
+  notice or pitch, main action, Details and previous/next buttons. Chips under it go to each street
+  and to the list. A gesture is only ever a shortcut: a
+  hold or a right-click opens the quick look, and the roof sign on hover repeats the dock. Each line of
+  the dock has a fixed place, so walking moves nothing.
+- **Only what is near is drawn.** The visible shops and three on each side have their drawing. The others
+  keep their button, name and exact box with `ShopPlaceholder still`.
+- **Motion.** Only the far roofs (`createParallaxLayer`), the selected shop (`street-shop`) and the roof
+  sign (`street-sign`) move, on transform, scale and opacity. Reduced motion has no parallax and arrives
+  at once.
+- **Details stand beside it.** From 1100px the details are a panel without a scrim, the page makes room
+  for it, and the street stays usable: walking changes the details, and one Back or Escape closes them.
+  Smaller windows have the ordinary sheet. A review always takes the screen alone.
+- **The list stays one tap away.** A phone shows the street or the list, with a chip and the search
+  button to switch; from 600px the list also follows the street. Without a catalogue there is only the list.
 
 ### 7.4. Controls, overlays and feedback
 

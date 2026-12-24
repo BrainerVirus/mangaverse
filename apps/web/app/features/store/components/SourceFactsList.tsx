@@ -29,6 +29,16 @@ function Lines({ values }: { readonly values: readonly string[] }) {
   );
 }
 
+export function SourceContentFlags({ facts }: { readonly facts: SourceFacts }) {
+  const { t } = useLingui();
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="type-label">{t({ id: 'store.facts.content', message: 'Content' })}</h3>
+      <LocalizedContentFlagsGrid flags={facts.contentFlags} />
+    </section>
+  );
+}
+
 /** What a reader checks before trusting a source (AGENTS.md "Extension Security Rules"). */
 export function SourceFactsList({
   source,
@@ -46,51 +56,43 @@ export function SourceFactsList({
     .filter((tag) => tag !== UNKNOWN_LANGUAGE_TAG)
     .map((tag) => languageDisplayName(tag, i18n.locale));
   return (
-    <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-2">
-        <h3 className="type-label">{t({ id: 'store.facts.content', message: 'Content' })}</h3>
-        <LocalizedContentFlagsGrid flags={facts.contentFlags} />
-      </section>
-      <section className="flex flex-col gap-3">
-        <h3 className="type-label">
-          {t({ id: 'store.facts.title', message: 'About the source' })}
-        </h3>
-        <DividedList as="dl" data-testid="source-facts">
-          <Row term={t({ id: 'store.facts.address', message: 'Source address' })}>
-            <span className="break-all font-mono">{facts.address}</span>
-          </Row>
-          <Row term={t({ id: 'store.facts.publisher', message: 'Publisher' })}>
-            {facts.publisher ?? t({ id: 'store.facts.unsigned', message: 'None · unsigned' })}
-          </Row>
-          <Row term={t({ id: 'store.facts.version', message: 'Version' })}>
-            {version ?? source.version}
-          </Row>
-          <Row term={t({ id: 'store.facts.languages', message: 'Languages' })}>
-            {languages.join(', ') || none}
-          </Row>
-          <Row term={t({ id: 'store.facts.permissions', message: 'Permissions' })}>
-            {facts.permissions.length === 0 ? (
-              none
-            ) : (
-              <Lines values={facts.permissions.map(extensionPermissionLabel)} />
-            )}
-          </Row>
-          <Row term={t({ id: 'store.facts.sites', message: 'Sites it connects to' })}>
-            {facts.domains.length === 0 ? (
-              none
-            ) : (
-              <span className="break-all font-mono">
-                <Lines values={facts.domains} />
-              </span>
-            )}
-          </Row>
-          {facts.checksum === null ? null : (
-            <Row term={t({ id: 'store.facts.checksum', message: 'SHA-256 checksum' })}>
-              <span className="break-all font-mono">{facts.checksum}</span>
-            </Row>
+    <section className="flex flex-col gap-3">
+      <h3 className="type-label">{t({ id: 'store.facts.title', message: 'About the source' })}</h3>
+      <DividedList as="dl" data-testid="source-facts">
+        <Row term={t({ id: 'store.facts.address', message: 'Source address' })}>
+          <span className="break-all font-mono">{facts.address}</span>
+        </Row>
+        <Row term={t({ id: 'store.facts.publisher', message: 'Publisher' })}>
+          {facts.publisher ?? t({ id: 'store.facts.unsigned', message: 'None · unsigned' })}
+        </Row>
+        <Row term={t({ id: 'store.facts.version', message: 'Version' })}>
+          {version ?? source.version}
+        </Row>
+        <Row term={t({ id: 'store.facts.languages', message: 'Languages' })}>
+          {languages.join(', ') || none}
+        </Row>
+        <Row term={t({ id: 'store.facts.permissions', message: 'Permissions' })}>
+          {facts.permissions.length === 0 ? (
+            none
+          ) : (
+            <Lines values={facts.permissions.map(extensionPermissionLabel)} />
           )}
-        </DividedList>
-      </section>
-    </div>
+        </Row>
+        <Row term={t({ id: 'store.facts.sites', message: 'Sites it connects to' })}>
+          {facts.domains.length === 0 ? (
+            none
+          ) : (
+            <span className="break-all font-mono">
+              <Lines values={facts.domains} />
+            </span>
+          )}
+        </Row>
+        {facts.checksum === null ? null : (
+          <Row term={t({ id: 'store.facts.checksum', message: 'SHA-256 checksum' })}>
+            <span className="break-all font-mono">{facts.checksum}</span>
+          </Row>
+        )}
+      </DividedList>
+    </section>
   );
 }

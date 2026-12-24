@@ -13892,6 +13892,13 @@ msgid "store.action.check"
 msgstr "检查"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.action.details"
+msgstr "详情"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.action.explore"
 msgstr "探索"
@@ -13947,8 +13954,14 @@ msgstr "商店中没有此来源"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
+#: app/features/store/components/street/StreetDock.tsx
 msgid "store.details.new"
 msgstr "新"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.onStreet"
+msgstr "在街上查看"
 
 #. Heading over the notes of a source version, for example "1.2.0".
 #. js-lingui-explicit-id
@@ -13956,6 +13969,11 @@ msgstr "新"
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.releaseNotes"
 msgstr "{0} 的新内容"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.dock.label"
+msgstr "你所在的店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14033,6 +14051,22 @@ msgid "store.failed.title"
 msgstr "商店未能打开"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.search"
+msgstr "搜索"
+
+#. The space bar key.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.space"
+msgstr "空格"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.walk"
+msgstr "行走"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "漫画"
@@ -14048,7 +14082,7 @@ msgid "store.kind.manhwa"
 msgstr "韩漫"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/use-place-names.ts
 msgid "store.kind.other"
 msgstr "其他"
 
@@ -14059,51 +14093,52 @@ msgstr "条漫"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "正在加载商店"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
 msgstr "此来源仅可在桌面应用中使用。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
 msgstr "你已关闭此来源。可在其设置中重新开启。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
 msgstr "在你于其设置中允许之前，应用不会使用此来源。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.kept"
 msgstr "你下载的章节和阅读进度仍在这里。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
 msgstr "此来源需要 MangaVerse {version} 或更高版本。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
 msgstr "保存的列表太旧，无法在此使用该来源。请刷新后继续。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
 msgstr "MangaVerse 已暂停此来源。你下载的章节仍可打开。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.review"
 msgstr "新版本需要更多内容，因此请先查看。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.revoked"
 msgstr "此版本因安全原因被撤回，应用不会使用它。"
 
@@ -14116,6 +14151,11 @@ msgstr "重新联网后，商店会在这里打开。"
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "你已离线"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.quickLook.title"
+msgstr "快速查看"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14212,6 +14252,7 @@ msgstr "类型"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
 msgid "store.search.label"
 msgstr "查找来源"
 
@@ -14337,9 +14378,55 @@ msgid "store.signedOut.title"
 msgstr "登录你的账户"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.street.foot"
+msgstr "MangaVerse 目录 · {date} 的列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.jumps"
+msgstr "街道列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.label"
+msgstr "来源街"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
 msgstr "更多语言"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.next"
+msgstr "下一家店"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.offline"
+msgstr "离线，{day} 的列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.previous"
+msgstr "上一家店"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.title"
+msgstr "街道"
+
+#. Button: sources with an update or a problem.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.waiting"
+msgstr "{count, plural, one {# 条提醒} other {# 条提醒}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.installed"
+msgstr "{amount} · 已安装 {installed} 个"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14425,6 +14512,17 @@ msgstr "无法打开此设备上保存的数据。请重新加载应用后再试
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "无法读取商店"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.view.list"
+msgstr "列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.view.street"
+msgstr "街道"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

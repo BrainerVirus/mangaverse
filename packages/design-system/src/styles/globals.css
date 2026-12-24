@@ -175,6 +175,8 @@
    `.dark` re-resolves the same class. `--shadow-lg` is elevation 3; a sheet needs `shadow-xl`. */
 @theme {
   --container-settings-split: 52.5rem;
+  /* The content of a phone from 384px: a one-line header has room for whole labels. */
+  --container-phone: 22rem;
   /* DESIGN.md §4 / §2.6 — the radius scale. `@theme`, not `@theme inline`, so `rounded-box` and
      the rest keep `var(--radius-*)` and each theme repaints the scale on the root. These are the
      default theme's (Hanko Pop) values for the first paint. */
@@ -1604,6 +1606,59 @@
   }
 }
 
+/* The shop the reader is at steps forward on the store's street, and its sign comes up on hover
+   or focus (§7.3.2). Their durations are 0 under reduced motion. */
+@utility street-shop {
+  transition-property: scale;
+  transition-duration: var(--transition-duration-standard);
+  transition-timing-function: var(--ease-ink-out);
+}
+
+@utility street-sign {
+  transition-property: opacity, translate;
+  transition-duration: var(--transition-duration-quick);
+  transition-timing-function: var(--ease-ink-out);
+}
+
+/* A shop, an arch, a lamp and the far roofs fit the height of the street (a size container), so on
+   a short phone they get smaller at the same ratio and the dock under them always shows. */
+@utility street-shop-width {
+  width: min(16.875rem, (100cqh - 2.75rem) * 350 / 440);
+
+  @media (width >= 68.75rem) {
+    width: 20rem;
+  }
+}
+
+@utility street-arch-height {
+  height: min(13.125rem, 100cqh - 2.75rem);
+}
+
+@utility street-lamp-height {
+  height: min(9.375rem, 48cqh);
+}
+
+@utility street-far-roofs {
+  height: min(14.375rem, 65cqh);
+}
+
+@utility street-near-roofs {
+  height: min(9.375rem, 45cqh);
+}
+
+/* The same shop at the top of its details, on a piece of the street. */
+@utility street-stage-height {
+  height: min(26.875rem, 54svh);
+
+  @media (width >= 37.5rem) {
+    height: min(20.625rem, 40svh);
+  }
+}
+
+@utility street-stage-shop {
+  width: calc((100cqh - 1.625rem) * 0.94 * 350 / 440);
+}
+
 /* Clips the finished picture once. `overflow: hidden` rounds the cover and the fade separately,
    which leaves a light hairline of cover along the dark bottom corners. */
 @utility poster-clip {
@@ -2234,6 +2289,21 @@
 [data-mobile-bottom-nav] {
   border-radius: 0;
   border-top: 1px solid var(--glass-edge);
+}
+
+/* DESIGN.md §7.3.2 — on a phone a page with a `data-page-fill` part is as tall as the room left by
+   the notices and the bottom bar, and that part takes what the rest leaves. Unlayered, so it
+   beats the outlet's own `min-h-full`, which would add the notices' height as a scroll. */
+@media (width < 37.5rem) {
+  [data-app-nav-offset]:has([data-page-fill]),
+  [data-app-nav-offset]:has([data-page-fill]) > [data-route-outlet] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-app-nav-offset]:has([data-page-fill]) > [data-route-outlet] {
+    flex: 1 0 auto;
+    min-height: 0;
+  }
 }
 
 /* #490 — on a phone every notice banner is a full-bleed strip: square corners,

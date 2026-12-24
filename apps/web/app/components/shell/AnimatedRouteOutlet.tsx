@@ -50,7 +50,7 @@ export function AnimatedRouteOutlet({
   );
 
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} data-route-outlet="" className={className}>
       {children}
     </div>
   );
