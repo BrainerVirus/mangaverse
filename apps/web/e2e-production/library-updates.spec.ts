@@ -380,50 +380,59 @@ test('Given a phone viewport, When the library and a title are opened, Then sect
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 20_000 });
 });
 
-test('Given a phone and a long list of failures, When the report is scrolled by wheel or by touch, Then its last button comes into reach under a title that stays', async ({
-  page,
-  localQuickOnboarding,
-  mockMangaDex,
-}) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await seedShelves(page, { titles: 14, reading: 1 });
-  await routeMangaDex(page, 'all', (route, url) =>
-    /\/manga\/seed-\d+/.test(url)
-      ? route.fulfill({ status: 404, contentType: 'application/json', body: '{"result":"error"}' })
-      : route.fallback(),
-  );
-  await page.goto('/library');
-  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
-  await openLibraryFilters(page);
-  const filters = page.getByRole('dialog', { name: 'Filters' });
-  await filters.getByRole('button', { name: 'Check for updates' }).click();
-  // Starting a check closes the sheet; the result comes as a toast.
-  await expect(resultToast(page, '14 failed')).toBeVisible({ timeout: 90_000 });
-  await openLibraryFilters(page);
-  await filters.getByRole('button', { name: '14 failed. Review' }).click();
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
-  const report = page.getByRole('dialog', { name: 'Updates' });
-  await expect(report.getByRole('list', { name: 'Update failures' })).toBeVisible();
-  const title = report.getByRole('heading', { name: 'Updates' });
-  const last = report.getByRole('button', { name: 'Check for updates' });
-  await expect(title).toBeInViewport();
-  await expect(last).not.toBeInViewport();
+  test('Given a phone and a long list of failures, When the report is scrolled by wheel or by touch, Then its last button comes into reach under a title that stays', async ({
+    page,
+    localQuickOnboarding,
+    mockMangaDex,
+  }) => {
+    await seedShelves(page, { titles: 14, reading: 1 });
+    await routeMangaDex(page, 'all', (route, url) =>
+      /\/manga\/seed-\d+/.test(url)
+        ? route.fulfill({
+            status: 404,
+            contentType: 'application/json',
+            body: '{"result":"error"}',
+          })
+        : route.fallback(),
+    );
+    await page.goto('/library');
+    await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
+    await openLibraryFilters(page);
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    await filters.getByRole('button', { name: 'Check for updates' }).click();
+    // Starting a check closes the sheet; the result comes as a toast.
+    await expect(resultToast(page, '14 failed')).toBeVisible({ timeout: 90_000 });
+    await openLibraryFilters(page);
+    await filters.getByRole('button', { name: '14 failed. Review' }).click();
 
-  await page.mouse.move(195, 600);
-  await page.mouse.wheel(0, 6_000);
-  await expect(last).toBeInViewport({ ratio: 1 });
-  await expect(title).toBeInViewport({ ratio: 1 });
-  await page.mouse.wheel(0, -6_000);
-  await expect(last).not.toBeInViewport();
+    const report = page.getByRole('dialog', { name: 'Updates' });
+    await expect(report.getByRole('list', { name: 'Update failures' })).toBeVisible();
+    const title = report.getByRole('heading', { name: 'Updates' });
+    const last = report.getByRole('button', { name: 'Check for updates' });
+    await expect(title).toBeInViewport();
+    await expect(last).not.toBeInViewport();
 
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizeScrollGesture', {
-    x: 195,
-    y: 700,
-    yDistance: -6_000,
-    speed: 8_000,
-    gestureSourceType: 'touch',
+    await page.mouse.move(195, 600);
+    await page.mouse.wheel(0, 6_000);
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await page.mouse.wheel(0, -6_000);
+    await expect(last).not.toBeInViewport();
+
+    const cdp = await page.context().newCDPSession(page);
+    // Sent move by move: on Linux, Chromium's `synthesizeScrollGesture` sends no moves at all.
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...ys: number[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ys.map((y) => ({ x: 195, y })) });
+    await expect(async () => {
+      await touch('touchStart', 700);
+      for (let y = 650; y >= 250; y -= 50) await touch('touchMove', y);
+      await touch('touchEnd');
+      await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+    }).toPass({ timeout: 30_000 });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(title).toBeInViewport({ ratio: 1 });
   });
-  await expect(last).toBeInViewport({ ratio: 1 });
-  await expect(title).toBeInViewport({ ratio: 1 });
 });
