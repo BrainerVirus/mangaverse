@@ -32,6 +32,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- unread and offline counts on library cards, Continue and quick look now count a chapter once, whatever languages it comes in, and a chapter read in one language stays read in the others (#857). A chapter with a saved copy also shows when another copy is downloading, paused or failed, and its menu can cancel, resume or retry it (#860).
 - the "added to library" message no longer covers the reading button (#840).
 - Screen readers now say a title once on its card, instead of again when the cover loads.
 - on phones, the search field now takes the full width, with Filters and Save search on a row below it, and the pinned bar no longer lets covers show through (#839).
