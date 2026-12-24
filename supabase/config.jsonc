@@ -455,6 +455,15 @@
     }
   },
 
+  "functions": {
+    // The function checks every caller itself against the owner's user id and gives everyone
+    // else one identical 404 (docs/invite-admin.md). The platform check would add nothing: it
+    // also accepts any signed-in user and the public key.
+    "accounts": {
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

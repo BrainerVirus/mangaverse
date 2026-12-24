@@ -22,3 +22,21 @@ test("nightly has its own Worker, KV namespace and Durable Object", () => {
   assert.deepEqual(nightly.durable_objects, config.durable_objects);
   assert.deepEqual(nightly.migrations, config.migrations);
 });
+
+test("no Worker stores request URLs or traces; its own log lines stay on", () => {
+  // Named environments inherit `observability`, but an override would replace it whole.
+  for (const observability of [
+    config.observability,
+    nightly.observability ?? config.observability,
+  ]) {
+    assert.deepEqual(observability, {
+      redact_query_string: true,
+      logs: { enabled: true, invocation_logs: false },
+      traces: { enabled: false },
+    });
+  }
+  for (const worker of [config, nightly]) {
+    assert.equal(worker.logpush, undefined);
+    assert.equal(worker.tail_consumers, undefined);
+  }
+});

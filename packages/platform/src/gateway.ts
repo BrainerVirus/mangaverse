@@ -18,78 +18,83 @@ export interface GatewayTargetRequest {
   readonly operation?: string;
 }
 
-/** The gateway endpoint for one target URL, or undefined when the base is unusable. */
-export function gatewayFetchUrl(
-  baseUrl: string,
-  target: string | GatewayTargetRequest,
-): URL | undefined {
+/** The gateway's fetch endpoint, or undefined when the base is unusable. */
+export function gatewayFetchEndpoint(baseUrl: string): URL | undefined {
   if (!URL.canParse(baseUrl)) return undefined;
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' && base.protocol !== 'http:') return undefined;
-  const endpoint = new URL('/fetch', base);
-  if (typeof target === 'string') {
-    // Kept for callers that only build the shape; the served adapter always
-    // names a reviewed provider, and the gateway refuses a provider-less form.
-    endpoint.searchParams.set('url', target);
-    return endpoint;
+  return new URL('/fetch', base);
+}
+
+function gatewayFields(target: GatewayTargetRequest): URLSearchParams {
+  const fields = new URLSearchParams({ provider: target.providerId });
+  for (const name of ['version', 'digest', 'operation'] as const) {
+    const value = target[name];
+    if (value !== undefined && value.length > 0) fields.set(name, value);
   }
-  endpoint.searchParams.set('provider', target.providerId);
-  if (target.version !== undefined && target.version.length > 0) {
-    endpoint.searchParams.set('version', target.version);
-  }
-  if (target.digest !== undefined && target.digest.length > 0) {
-    endpoint.searchParams.set('digest', target.digest);
-  }
-  if (target.operation !== undefined && target.operation.length > 0) {
-    endpoint.searchParams.set('operation', target.operation);
-  }
-  endpoint.searchParams.set('url', target.targetUrl);
-  return endpoint;
+  fields.set('url', target.targetUrl);
+  return fields;
 }
 
 export interface GatewayRequestOptions extends GatewayTargetRequest {
   readonly accessToken: string;
-  readonly init?: RequestInit;
+  readonly signal?: AbortSignal | null;
   readonly fetchImpl?: typeof fetch;
 }
 
-/** Operations whose responses are never stored in browser HTTP cache. */
-const UNCACHEABLE_GATEWAY_OPERATIONS: ReadonlySet<string> = new Set(['pages', 'page']);
+/**
+ * Gateways that answered a POST with `method_not_allowed`: deployed before they accepted it.
+ * The website and the gateway deploy separately, so the new site can meet the old gateway.
+ * Remove this and the GET form once every gateway accepts POST.
+ */
+const getOnlyGateways = new Set<string>();
+
+async function refusesPost(response: Response): Promise<boolean> {
+  if (response.status !== 405) return false;
+  const body: unknown = await response
+    .clone()
+    .json()
+    .catch(() => undefined);
+  return (
+    typeof body === 'object' &&
+    body !== null &&
+    'error' in body &&
+    body.error === 'method_not_allowed'
+  );
+}
 
 /**
- * One gateway `GET /fetch`. The caller's abort signal, if any, cancels it. It is
- * a plain request to the gateway host; the gateway follows redirects itself,
- * applies owner policy and refuses a target outside the reviewed plan.
+ * One gateway fetch. The target goes in the body, never in the URL: it names the title or
+ * search, and hosts log URLs. The caller's abort signal, if any, cancels it. The gateway
+ * follows redirects itself, applies owner policy and refuses a target outside the reviewed
+ * plan.
  */
 export async function fetchThroughGateway(
   config: WebGatewayConfig,
   options: GatewayRequestOptions,
 ): Promise<Response> {
-  const endpoint = gatewayFetchUrl(config.url, {
-    targetUrl: options.targetUrl,
-    providerId: options.providerId,
-    ...(options.version !== undefined ? { version: options.version } : {}),
-    ...(options.digest !== undefined ? { digest: options.digest } : {}),
-    ...(options.operation !== undefined ? { operation: options.operation } : {}),
-  });
+  const endpoint = gatewayFetchEndpoint(config.url);
   if (endpoint === undefined) {
     throw new TypeError('Gateway URL is not an http(s) URL.');
   }
   const fetchImpl =
     options.fetchImpl ??
     ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
-  const headers = new Headers({ authorization: `Bearer ${options.accessToken}` });
-  const cache: RequestCache =
-    options.init?.cache ??
-    (options.operation !== undefined && UNCACHEABLE_GATEWAY_OPERATIONS.has(options.operation)
-      ? 'no-store'
-      : 'default');
-  return fetchImpl(endpoint, {
-    method: 'GET',
-    headers,
+  const fields = gatewayFields(options);
+  const init: RequestInit = {
+    headers: new Headers({ authorization: `Bearer ${options.accessToken}` }),
     credentials: 'omit',
     referrerPolicy: 'no-referrer',
-    cache,
-    ...(options.init?.signal !== undefined ? { signal: options.init.signal } : {}),
-  });
+    cache: 'no-store',
+    ...(options.signal !== undefined ? { signal: options.signal } : {}),
+  };
+  if (!getOnlyGateways.has(endpoint.origin)) {
+    // A form body needs no extra CORS permission, so an older gateway can still refuse it.
+    const response = await fetchImpl(endpoint, { ...init, method: 'POST', body: fields });
+    if (!(await refusesPost(response))) return response;
+    getOnlyGateways.add(endpoint.origin);
+  }
+  const legacy = new URL(endpoint);
+  legacy.search = fields.toString();
+  return fetchImpl(legacy, { ...init, method: 'GET' });
 }

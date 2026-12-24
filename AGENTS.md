@@ -110,7 +110,7 @@ Critical flows: add/search provider, add manga, open details, start/continue rea
 - Order: merge to `main` with green CI (check `main`'s own run after the merge, not only the PR's) → nightly (`nightly.yml`: 04:17 UTC, or manual dispatch with `force`) → live check → prod (`web-release.yml`: a release tag or manual promotion; a merge does not deploy prod).
 - Nightly may be used freely for testing. Infra changes there (deploys, database migrations, config) are pre-approved by the owner; apply a change to nightly first, and take care with prod data.
 - Spaces: the web app has separate Vercel projects (`mangaverse-web-nightly`, `mangaverse-web`). The Supabase project and the Cloudflare gateway are still **shared** with prod (2026-12-22). Planned before the next nightly check: a second free Supabase project and a second gateway Worker for nightly (a gateway verifies sign-ins against one Supabase project, so they go together), with a lower nightly `DAILY_BUDGET` because the free daily request allowance is per Cloudflare account. Until then, treat both as prod.
-- Gateway deploys are manual (`wrangler`); no workflow does it. Tools: Vercel and Supabase MCP servers, and a logged-in `wrangler` for Cloudflare.
+- Gateway deploys (`wrangler`) and Supabase function deploys (`supabase functions deploy`, [`docs/invite-admin.md`](docs/invite-admin.md)) are manual; no workflow does either. Tools: Vercel and Supabase MCP servers, and a logged-in `wrangler` for Cloudflare.
 - Everything stays on free plans; check cost before creating anything.
 - Details: [`docs/nightly.md`](docs/nightly.md), [`docs/release.md`](docs/release.md), [`docs/vercel-deploy.md`](docs/vercel-deploy.md).
 

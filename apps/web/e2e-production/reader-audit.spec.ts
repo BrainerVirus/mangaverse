@@ -57,7 +57,7 @@ test('saved low-memory/preload, background, and always-visible chrome apply to t
 
   let requests = 0;
   page.on('request', (request) => {
-    if (isMangaDexImage(new URL(request.url()), 'pages')) requests += 1;
+    if (isMangaDexImage(request, 'pages')) requests += 1;
   });
 
   await openReader(page, false);

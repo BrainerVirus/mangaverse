@@ -256,9 +256,9 @@ test("encoded separators, semicolons, fragments, whitespace, credentials and por
   assert.equal(trailingSlash.body.constraint, "path");
 });
 
-test("only GET reaches any route and undeclared query/headers/method claims are refused", async () => {
+test("no other method reaches a route, and undeclared query/headers/method claims are refused", async () => {
   const harness = await createHarness({});
-  for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD"]) {
+  for (const method of ["PUT", "PATCH", "DELETE", "HEAD"]) {
     const response = await harness.gateway.handle(
       new Request(
         `https://gateway.test/fetch?provider=mangadex&version=0.1.3&operation=search&url=${encodeURIComponent(MANGADEX_SEARCH)}`,
