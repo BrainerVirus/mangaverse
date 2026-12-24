@@ -446,6 +446,43 @@ describe('MangaCard', () => {
   });
 });
 
+describe('MangaCard spoken name', () => {
+  it.each(['grid', 'rail', 'cover', 'tile', 'list', 'compact', 'line'] as const)(
+    'Given a %s card with unread chapters, an offline badge and a rating, Then its name starts with the title',
+    (variant) => {
+      render(
+        <MangaCard
+          manga={createMockManga({ contentRating: 'suggestive' })}
+          variant={variant}
+          unreadCount={2}
+          offline={offlineSummary('partial')}
+          sourceLabel="MangaDex"
+          progressPercent={40}
+        />,
+      );
+      const face = document.querySelector('[data-manga-card-title]')!.closest('button')!;
+      expect(face).toHaveAccessibleName(/^Test Manga/);
+    },
+  );
+
+  it.each(['grid', 'rail'] as const)(
+    'Given a %s poster with badges, Then its name says them after the title and offline still draws above it',
+    (variant) => {
+      render(
+        <MangaCard
+          manga={createMockManga()}
+          variant={variant}
+          unreadCount={2}
+          offline={offlineSummary('partial')}
+        />,
+      );
+      const face = document.querySelector('[data-manga-card-title]')!.closest('button')!;
+      expect(face).toHaveAccessibleName(/^Test Manga.*3 of 4 chapters offline.*2 unread$/);
+      expect(face.querySelector('[data-poster-text]')!.lastElementChild).toHaveClass('order-first');
+    },
+  );
+});
+
 describe('the source’s own numbers', () => {
   const manga = createMockManga();
   const poster = (numbers: object) => {
