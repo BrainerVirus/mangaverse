@@ -143,6 +143,8 @@ test('Given a title without a score, Then its card shows none, and a screen read
   await openGrid(page);
   await expect(scores(page)).toHaveCount(15);
   await expect(cards(page).nth(1).locator('[data-poster-numbers]')).toHaveCount(0);
+  // The name is the same with the cover: the art must not say the title a second time.
+  await expect(cards(page).nth(2).locator('img[data-cover-url]')).toBeVisible({ timeout: 30_000 });
   await expect(
     page.getByRole('button', { name: 'Number 2 Rated 8.7 out of 10', exact: true }),
   ).toBeVisible();
