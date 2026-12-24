@@ -359,7 +359,8 @@ identical. Once they ship, exits use `decisive` instead of `standardOut`.
   expanded desktop sidebar carries the logo and wordmark (§7.7), a `Jump to…` command field (Ctrl/⌘K), small
   caps section labels with a hairline rule, a theme row with name-over-mode taking the 7-theme
   menu plus appearance control, a Collapse control with the Ctrl/⌘\\ hint, and the local-library
-  line. Collapsed and tablet rails keep the logo, seal and icon treatment with tooltips; the phone More
+  line. The sidebar and the rail are always as tall as the window: a page never stretches them, and
+  in a short window only their destinations scroll. Collapsed and tablet rails keep the logo, seal and icon treatment with tooltips; the phone More
   sheet repeats the theme row, which turns the sheet to its Theme page (§7.4). Library counts show
   only the existing local unseen count above 0;
   source-attention dots appear only from a cheap existing local signal. Today none exists in the
