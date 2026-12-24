@@ -331,7 +331,8 @@ describe('Ink Spine navigation', () => {
     expect(name.className).toContain('min-w-0');
     expect(name.className).toContain('overflow-hidden');
     expect(name.className).toContain('text-ellipsis');
-    expect(within(themeRow).getByText('Light')).toHaveAttribute('title', 'Light');
+    // The row shows the name alone; its accessible name keeps the mode.
+    expect(within(themeRow).queryByText('Light')).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Extensions' })).toBeVisible();
     expect(within(dialog).queryByRole('link', { name: 'Onboarding' })).toBeNull();
     expect(within(dialog).getByRole('link', { name: 'Diagnostics' })).toBeVisible();
@@ -412,6 +413,22 @@ describe('Ink Spine navigation', () => {
       act(() => expect(mocks.blocker?.shouldBlockFn({ action: 'BACK' })).toBe(true));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       expect(mocks.blocker?.disabled).toBe(true);
+    });
+
+    it('Then the themes are two columns of tiles, the current one outlined, over the Theme editor', async () => {
+      mocks.settings = { themeId: 'gekiga', dark: false };
+      const page = await openThemePage();
+      const list = within(page).getByRole('list', { name: 'Theme' });
+      expect(list).toHaveClass('grid', 'grid-cols-2');
+      const outlined = within(list)
+        .getAllByRole('button')
+        .filter((tile) => tile.classList.contains('outline-primary'));
+      expect(outlined.map((tile) => tile.textContent)).toEqual(['Gekiga']);
+      expect(outlined[0]).toHaveAttribute('aria-pressed', 'true');
+
+      expect(within(page).queryByRole('button', { name: 'All themes…' })).toBeNull();
+      fireEvent.click(within(page).getByRole('button', { name: 'Theme editor' }));
+      await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: '/advanced/theme' }));
     });
 
     it('When Close is pressed, Then the sheet closes and reopens on More', async () => {

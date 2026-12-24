@@ -5,6 +5,7 @@ import {
   showReaderControls,
   stubCapableHardware,
   test,
+  throughViewSheet,
 } from './helpers.js';
 
 /**
@@ -79,6 +80,7 @@ for (const theme of THEMES) {
       await page.screenshot({ path: testInfo.outputPath(`chrome-${slug}-${width}.png`) });
 
       await toolbar.getByRole('button', { name: 'Settings', exact: true }).click();
+      await throughViewSheet(page);
       const sheet = page.getByRole('dialog', { name: 'Reader settings' });
       await expect(sheet).toBeVisible();
       const panel = sheet.locator('[data-glass-tier="stage"]').first();

@@ -39,7 +39,7 @@ describe('glass overlay recipes', () => {
     expect(document.body.querySelector('.glass-scrim')).toBeInTheDocument();
   });
 
-  it('Given a bottom sheet, Then the glass panel owns the glass radius with no pre-restyle corner', () => {
+  it('Given a bottom sheet, Then its panel is solid with a handle and owns the radius', () => {
     render(
       <Sheet open>
         <SheetContent side="bottom">
@@ -49,11 +49,17 @@ describe('glass overlay recipes', () => {
     );
 
     const popup = screen.getByRole('dialog');
-    const panel = popup.querySelector('[data-glass-tier="thick"]');
+    const panel = popup.querySelector('[data-sheet-surface="solid"]');
+    expect(popup.querySelector('[data-glass-tier]')).toBeNull();
+    expect(popup.querySelector('[data-slot="sheet-handle"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    expect(document.querySelector('.glass-scrim')).toHaveClass('glass-scrim-clear');
 
-    // The side radius lives on the glass panel; the popup must not keep the old 16px step.
+    // The side radius lives on the panel; the popup must not keep the old 16px step.
     expect(popup).not.toHaveClass('rounded-t-2xl');
-    expect(panel).toHaveClass('glass-thick', 'rounded-t-glass', 'rounded-b-none');
+    expect(panel).toHaveClass('bg-surface-raised', 'rounded-t-glass', 'rounded-b-none');
   });
 
   it('Given a reader sheet, Then its heading uses the stage sans face and the panel is rounded stage glass', () => {

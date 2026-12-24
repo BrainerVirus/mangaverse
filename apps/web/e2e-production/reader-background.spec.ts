@@ -5,6 +5,7 @@ import {
   showReaderControls,
   test,
   waitForPingQuiet,
+  throughViewSheet,
 } from './helpers.js';
 import { routeMangaDexImages } from './mangadex-route.js';
 
@@ -25,6 +26,7 @@ async function openSheet(page: Page, press: (target: Locator) => Promise<void>):
       .getByRole('toolbar', { name: 'Reader controls' })
       .getByRole('button', { name: 'Settings', exact: true }),
   );
+  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(sheet).toBeVisible();
   return sheet;

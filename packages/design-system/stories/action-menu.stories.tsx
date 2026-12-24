@@ -66,7 +66,7 @@ export const FinePointer: Story = {
 
 /**
  * Below 600px (the phone viewport), `auto` presents the same list as a bottom Sheet: the shared
- * thick glass, a title and description, and 56px rows grouped at the separator.
+ * solid sheet, a title and description, and 52px rows grouped at the separator.
  */
 export const PhoneSheet: Story = {
   globals: { viewport: { value: 'mobile390' } },
@@ -78,9 +78,9 @@ export const PhoneSheet: Story = {
     await expect(sheet).toBeVisible();
     await expect(screen.queryByRole('menu')).toBeNull();
     const row = within(sheet).getByRole('button', { name: 'Download unread' });
-    // Rows are min-h-14 (56px) by construction; wait until the sheet's entry
+    // Rows are min-h-13 (52px) by construction; wait until the sheet's entry
     // animation settles, with sub-pixel tolerance for the measured rect.
-    await waitFor(() => expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(55.5));
+    await waitFor(() => expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(51.5));
     await expect(within(sheet).getByRole('button', { name: 'Share' })).toHaveAttribute(
       'aria-disabled',
       'true',

@@ -123,6 +123,7 @@
   --color-input: var(--input);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-app-primary: var(--app-primary);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-accent: var(--accent);
@@ -643,6 +644,9 @@
 /* §2.1 — the stage tier is theme-independent: the reading stage is always black. Its type
    follows §2.6: white, white at 0.7 for meta labels, and black on the white selected segment. */
 :root {
+  /* The active theme's primary, resolved on the root: the stage's own `.dark` scope re-resolves
+     `--primary` to the default theme, and the filmstrip marks the current page with the theme's. */
+  --app-primary: var(--primary);
   --glass-stage: rgb(0 0 0 / 0.78);
   /* §2.2 — the stage carries the richest edges but the quietest interior: chrome over art
      must read as a dark plate, never as a lit pane. */
@@ -1991,6 +1995,20 @@
   backdrop-filter: blur(8px);
 }
 
+/* The same dim without the blur, behind the solid bottom sheet. */
+@utility glass-scrim-clear {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* DESIGN.md §7.4 — a bottom sheet always leaves some of the page in sight above it. Zero
+   specificity, so a caller's own `max-h-*` wins whatever the stylesheet order. */
+@utility bottom-sheet-height {
+  :where(&) {
+    max-height: 86svh;
+  }
+}
+
 /* DESIGN.md §2.2 — the layered-light recipe. Each tier's ladder step (`--glass-tier-*`)
    is composed into stacked depth: a soft inner tint, a top-left bevel highlight, a
    bottom-right caustic counter-light, the sheen, a 1px inner rim, the specular top line
@@ -3085,6 +3103,19 @@
   --swatch-primary: #ffb21a;
   --swatch-fg: #0f1a24;
   --swatch-edge: #5b6b7e;
+}
+
+/* The sheet's tiles: larger dots, all ringed with the active theme's edge. */
+[data-theme-swatch][data-swatch-size="lg"] {
+  --swatch-edge: var(--edge);
+}
+[data-swatch-size="lg"] > [data-swatch-dot] {
+  width: 18px;
+  height: 18px;
+  border-width: 1px;
+}
+[data-swatch-size="lg"] > [data-swatch-dot]:not(:first-child) {
+  margin-left: -6px;
 }
 
 /* Theme names in the theme menu carry each theme's display face (fallback stacks before the

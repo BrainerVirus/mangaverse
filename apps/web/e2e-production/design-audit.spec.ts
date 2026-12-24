@@ -169,7 +169,7 @@ test('Given the command palette and a dialog, Then both sit on 24px thick glass'
   await dialog.getByRole('button', { name: 'Close dialog' }).click();
 });
 
-test('Given a phone, Then the More sheet keeps the 24px glass plate and no pre-restyle corner', async ({
+test('Given a phone, Then the More sheet is a solid plate with the 24px corner and no pre-restyle corner', async ({
   page,
   quickOnboarding,
 }) => {
@@ -182,7 +182,7 @@ test('Given a phone, Then the More sheet keeps the 24px glass plate and no pre-r
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   const more = page.getByRole('dialog', { name: 'More' });
   await expect(more).toBeVisible();
-  const surface = more.locator('[data-glass-tier="thick"]');
+  const surface = more.locator('[data-sheet-surface="solid"]');
   await expect(surface).toBeVisible();
   const radii = await surface.evaluate((element) => {
     const style = getComputedStyle(element);

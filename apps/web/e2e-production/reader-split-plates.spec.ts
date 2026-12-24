@@ -5,6 +5,7 @@ import {
   showReaderControls,
   stubCapableHardware,
   test,
+  throughViewSheet,
 } from './helpers.js';
 
 test.describe.configure({ timeout: 120_000 });
@@ -187,6 +188,7 @@ test('Given a phone, When the settings sheet opens, Then it is a bottom sheet wi
     .getByRole('toolbar', { name: 'Reader controls' })
     .getByRole('button', { name: 'Settings', exact: true })
     .click();
+  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByTestId('reader-settings-grab')).toBeVisible();

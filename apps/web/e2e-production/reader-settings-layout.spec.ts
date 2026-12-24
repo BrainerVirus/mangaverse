@@ -5,6 +5,7 @@ import {
   showReaderControls,
   switchToSpanish,
   test,
+  throughViewSheet,
 } from './helpers.js';
 
 test.describe.configure({ timeout: 90_000 });
@@ -54,14 +55,34 @@ test('Given a phone width, the reader deck has 44px targets and one settings she
   const trigger = toolbar.getByRole('button', { name: 'Settings', exact: true });
   await trigger.focus();
   await page.keyboard.press('Enter');
+  // The gear opens the short View sheet: two rows, the second on to the full settings.
+  const view = page.getByRole('dialog', { name: 'View' });
+  await expect(view.locator('[data-slot="sheet-handle"]')).toBeVisible();
+  await expect(view.getByRole('button').and(page.locator(':not([aria-label])'))).toHaveText([
+    'Show tap zones',
+    'Settings',
+  ]);
+  await expect(view).toHaveCSS('opacity', '1');
+  expect((await settledBox(view)).height).toBeLessThan(200);
+  await page.screenshot({ path: testInfo.outputPath('compact-reader-view.png') });
+  await view.getByRole('button', { name: 'Settings', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(view).toHaveCount(0);
   const dialog = page.getByRole('dialog', { name: 'Reader settings' });
-  await expect(dialog.getByRole('button', { name: 'Show tap zones' })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: 'This title' })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: 'Show tap zones' })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Maximize' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Mark chapter read' }).scrollIntoViewIfNeeded();
   await expect(dialog.getByRole('button', { name: 'Mark chapter read' })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('compact-reader-overflow.png') });
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  // It starts on the View sheet again, and closing that hands focus back too.
+  await page.keyboard.press('Enter');
+  await expect(view).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(view).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
 
@@ -110,6 +131,7 @@ test('Given Spanish at 393x852, When the quick settings open, Then the reading m
   const toolbar = page.getByRole('toolbar', { name: 'Controles del lector' });
   await expect(toolbar).toBeVisible();
   await toolbar.getByRole('button', { name: 'Ajustes', exact: true }).click();
+  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
   await expect(sheet).toBeVisible();
   const modeGroup = sheet.getByRole('radiogroup', { name: 'Modo de lectura' });

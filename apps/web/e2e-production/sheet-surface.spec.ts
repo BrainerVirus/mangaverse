@@ -1,5 +1,12 @@
 import { expect } from '@playwright/test';
-import { MANGADEX_APP_MANGA_ID, showReaderControls, stubCapableHardware, test } from './helpers.js';
+import {
+  MANGADEX_APP_MANGA_ID,
+  settledBox,
+  showReaderControls,
+  stubCapableHardware,
+  test,
+  throughViewSheet,
+} from './helpers.js';
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -19,6 +26,7 @@ for (const viewport of [
     await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
     await showReaderControls(page);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await throughViewSheet(page);
     const sheet = page.getByRole('dialog', { name: 'Reader settings' });
     await expect(sheet).toBeVisible();
     // The quick settings sheet is stage material at every viewport (§7.6, O4),
@@ -159,13 +167,13 @@ test('mobile More and library filters retain their sheet surface and close contr
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   const more = page.getByRole('dialog', { name: 'More' });
   await expect(more.getByRole('link').first()).toBeVisible();
-  await expect(more.locator('[data-glass-tier="thick"]')).toBeVisible();
+  await expect(more.locator('[data-sheet-surface="solid"]')).toBeVisible();
   const morePadding = await more.evaluate((el) => {
-    const surface = el.querySelector<HTMLElement>('[data-glass-tier="thick"]')!;
+    const surface = el.querySelector<HTMLElement>('[data-sheet-surface="solid"]')!;
     const last = [...surface.querySelectorAll('a')].at(-1)!;
     return surface.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
   });
-  expect(morePadding).toBeGreaterThanOrEqual(55);
+  expect(morePadding).toBeGreaterThanOrEqual(52);
   await page.screenshot({ path: testInfo.outputPath('mobile-more.png') });
   await more.getByRole('button', { name: 'Close' }).click();
   await expect(more).toBeHidden();
@@ -183,6 +191,55 @@ test('mobile More and library filters retain their sheet surface and close contr
   await page.screenshot({ path: testInfo.outputPath('library-filters.png') });
   await page.keyboard.press('Escape');
   await expect(filters).toBeHidden();
+});
+
+test('Given a bottom sheet taller than the screen, Then it stops 14% down and a lower cap wins', async ({
+  page,
+  quickOnboarding,
+}) => {
+  const height = 420;
+  await page.setViewportSize({ width: 390, height });
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  const more = page.getByRole('dialog', { name: 'More' });
+  const box = await settledBox(more);
+  // The content really is taller than the cap.
+  expect(await more.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(0);
+  expect(box.y).toBeGreaterThanOrEqual(height * 0.14 - 0.5);
+  expect(box.y).toBeLessThanOrEqual(height * 0.14 + 0.5);
+
+  // `max-h-5/6` is what the chapter language sheet asks for.
+  await more.evaluate((el) => el.classList.add('max-h-5/6'));
+  expect((await settledBox(more)).height).toBeCloseTo((height * 5) / 6, 0);
+});
+
+test('Given a bottom sheet with a description, Then 16px follow it when it shows and none when it does not', async ({
+  page,
+  quickOnboarding,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Open navigation menu' }).click();
+  const more = page.getByRole('dialog', { name: 'More' });
+  await settledBox(more);
+  // Only screen readers get this one: the rows follow the title.
+  const [title, row] = await Promise.all([
+    more.getByRole('heading', { name: 'More' }).boundingBox(),
+    more.getByRole('button', { name: /^Theme: / }).boundingBox(),
+  ]);
+  expect(row!.y - (title!.y + title!.height)).toBeCloseTo(0, 0);
+  await page.keyboard.press('Escape');
+  await expect(more).toHaveCount(0);
+
+  await page.goto('/search');
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  const filters = page.getByRole('dialog', { name: 'Filters' });
+  await settledBox(filters);
+  const gap = await filters.locator('[data-slot="sheet-header"]').evaluate((header) => {
+    const description = header.querySelector('p')!;
+    const padding = Number.parseFloat(getComputedStyle(description).paddingBottom);
+    const textBottom = description.getBoundingClientRect().bottom - padding;
+    return header.nextElementSibling!.getBoundingClientRect().top - textBottom;
+  });
+  expect(gap).toBeCloseTo(16, 0);
 });
 
 test('design system dialog opens and closes without changing its surface', async ({
@@ -212,6 +269,7 @@ test('Given the reader settings sheet, Then the scope spans the body inset, sele
   });
   await showReaderControls(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await throughViewSheet(page);
   const sheet = page.getByRole('dialog', { name: 'Reader settings' });
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveCSS('opacity', '1');
