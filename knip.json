@@ -17,6 +17,8 @@
         "lint/team-conventions.cjs",
         "lint/*.test.mjs",
         "scripts/sync/*.mjs",
+        // Deployed by path with the Supabase CLI, never imported.
+        "supabase/functions/*/index.ts",
         "scripts/perf/*.mjs",
         "scripts/email/build-otp-template.mjs",
         // Copied into recipe repositories by build.mjs and run there, never imported.
