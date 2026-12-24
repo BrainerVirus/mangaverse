@@ -208,7 +208,7 @@ describe('fetchLibraryOverview', () => {
     const overview = await fetchLibraryOverview(db, { continueLimit: 3, recentlyUpdatedLimit: 2 });
     expect(overview.continueReading).toHaveLength(3);
     const fresh = overview.recentlyUpdated.map((item) => item.item.manga.canonicalTitle);
-    expect(fresh.sort()).toEqual(['B Fresh 0', 'B Fresh 1']);
+    expect(fresh.toSorted((a, b) => a.localeCompare(b))).toEqual(['B Fresh 0', 'B Fresh 1']);
   });
 
   it('Given nothing in progress, Then unread titles are offered to start and none is new', async () => {
