@@ -166,7 +166,7 @@ describe('MangaDetailPage', () => {
       <MangaDetailPage {...props} providerLabels={{}} onOpenChapter={() => {}} />,
     );
 
-    const reserved = container.querySelector<HTMLElement>('[data-detail-summary] > p');
+    const reserved = container.querySelector<HTMLElement>('[data-detail-source]');
     expect(reserved).not.toBeNull();
     expect(reserved?.textContent).toBe('');
     expect(reserved?.className).toContain('min-h-lh');
@@ -179,7 +179,7 @@ describe('MangaDetailPage', () => {
       />,
     );
     // The same line, now filled in: nothing was inserted above the title.
-    expect(container.querySelector('[data-detail-summary] > p')).toBe(reserved);
+    expect(container.querySelector('[data-detail-source]')).toBe(reserved);
     expect(reserved?.textContent).toBe('MangaDex');
   });
 
@@ -985,10 +985,13 @@ describe('MangaDetailPage', () => {
   });
 
   it('Given a phone, Then the score and chapter count lead the source line, only when known', () => {
-    const page = (numbers: { communityScore?: number; chapterCount?: number }) => (
+    const page = (
+      numbers: { communityScore?: number; chapterCount?: number },
+      chapters: Chapter[] = [],
+    ) => (
       <MangaDetailPage
         mangaId={MANGA_ID}
-        data={makeDetail({ manga: { ...makeDetail().manga, ...numbers } })}
+        data={makeDetail({ manga: { ...makeDetail().manga, ...numbers }, chapters })}
         isLoading={false}
         isError={false}
         onOpenChapter={() => {}}
@@ -997,6 +1000,9 @@ describe('MangaDetailPage', () => {
     const { container, rerender } = render(page({}));
     const line = () => container.querySelector('[data-detail-summary] > p')!;
     expect(line().querySelector('[data-poster-numbers]')).toBeNull();
+    // A source that gives no count: the chapters the page lists.
+    rerender(page({}, [chapter('c-1', 1, 'map-1'), chapter('c-2', 2, 'map-1')]));
+    expect(line()).toHaveTextContent('Chapters: 2');
     rerender(page({ communityScore: 8.71, chapterCount: 142 }));
     expect(line()).toHaveTextContent('Rated 8.7 out of 10');
     expect(line()).toHaveTextContent('Chapters: 142');
@@ -2044,6 +2050,8 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.getByLabelText('2 of 4 chapters offline')).toHaveTextContent('2/4 offline');
+    // On a phone the reading facts are in the About tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     expect(within(facts).getByText('Offline')).toBeInTheDocument();
     expect(within(facts).getByText('2 of 4 chapters offline')).toBeInTheDocument();
@@ -2062,6 +2070,8 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.getByLabelText('4 of 4 chapters offline')).toHaveTextContent('Offline');
+    // On a phone the reading facts are in the About tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     expect(within(facts).getByText('Offline')).toBeInTheDocument();
     expect(within(facts).getByText('4 of 4 chapters offline')).toBeInTheDocument();
@@ -2080,6 +2090,8 @@ describe('MangaDetailPage offline confidence', () => {
     );
 
     expect(screen.queryByLabelText(/chapters offline/)).toBeNull();
+    // On a phone the reading facts are in the About tab.
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
     const facts = screen.getByLabelText('Reading progress');
     const reserved = within(facts).getByText('Offline').closest('[data-slot="fact"]');
     expect(reserved).toHaveAttribute('aria-hidden', 'true');

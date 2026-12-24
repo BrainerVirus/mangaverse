@@ -857,7 +857,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   facts (`type-detail-facts`: the readers' score and chapter count when the source gives them, then
   the source, truncated, so its late name moves nothing), one action row
   at 48px: the reading action and the library heart, filled when the title is saved, and two lines
-  of synopsis that unfold on a tap. The content rating and other titles are in the About tab. While
+  of synopsis that unfold on a tap. The content rating, other titles and
+  reading facts are in the About tab. While
   chapters load a placeholder holds the reading action's place. Title, reading action and tabs fit
   the first screen at 390x844. Back, Share and the overflow menu float over the art on
   `poster-disc`s 20px from the top; once the title has scrolled under them they rise into a solid
@@ -866,7 +867,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
 - **Saved downloads never hold up a title, at any width:** they are a read of their own, so the title
   shows without them and their late answer moves nothing. The offline badge sits out of flow on the
   cover's top end corner, on a solid canvas backing (level with Back on a phone); the "Offline" fact
-  keeps the room of its longest value while hidden, and a phone leaves it to the badge; a chapter's
+  keeps the room of its longest value while hidden; a chapter's
   download badge ends its title line and always stays on one line: on a phone it is an icon with a
   short word or the page count, cut with an ellipsis if it must be, and its full text is the row's
   description.
@@ -878,7 +879,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   from the tablet container class), two-line-clamped alternative titles and badges lead the title block. Actions sit beside the title from the tablet container class and become
   full-width primary then secondary/overflow rows on a narrower page; at the desktop container class the
   page is two columns with a sticky left cover/actions/facts column and synopsis/tabs/chapters on
-  the right, and the phone sticky CTA is suppressed. Section tabs use `Tabs variant="line"`
+  the right, and the phone sticky CTA is suppressed. Section tabs use `Tabs variant="line"`, underlined in the primary colour
   (`data-stuck` sentinel); the bar is transparent at rest and fades in one `GlassSurface` only while
   stuck. The chapters toolbar is matched 36px (44px coarse)
   controls with no repeated "Chapters" heading: one non-wrapping tool row (language, then Sort and
@@ -888,8 +889,7 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   `SegmentedControl size="sm" scroll` with the unread count in its Unread option; there is no
   summary line (the state is announced in a visually hidden live region) and no last-read text,
   which the Continue button already says. The language is a short code and the number of rows
-  (`ES 72`, `EN, ES +2`, `All 138`), with the full name for screen readers. It is a chip (outline
-  `Button size="sm"`) only when the title has a language choice, else plain text of the same height
+  (`ES 72`, `EN, ES +2`, `All 138`), with the full name for screen readers. It is a chip (`tonal` `Button size="sm"`) only when the title has a language choice, else plain text of the same height
   in the same place, so a choice that arrives late turns the text into the button and nothing
   moves: never reserve a blank line for it. It opens a bottom `Sheet` on a coarse pointer or below
   600px and a `Popover` elsewhere; one list of the languages this title has (never all the source publishes in), each

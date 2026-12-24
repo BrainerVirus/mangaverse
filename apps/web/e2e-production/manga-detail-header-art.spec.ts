@@ -143,9 +143,10 @@ test('@webkit Given a long title at 390x844, Then the art bleeds to the edges an
   await inView();
   await shot(page, 'long-title');
 
-  // A library title adds its reading facts above the tabs: they still fit.
+  // Saving a title fills its heart and moves nothing: its reading facts are in the About tab.
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.locator('[data-detail-facts]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In library' })).toBeVisible();
+  await expect(page.locator('[data-detail-facts]')).toHaveCount(0);
   const before = await inView();
   await shot(page, 'long-title-library');
 
@@ -225,9 +226,8 @@ test('@webkit Given tabs below the fold, When one jump takes them past the top e
   await serveCover(page, artCover());
   await page.setViewportSize({ width: 320, height: 568 });
   await openTitle(page);
-  // The reading facts of a library title push the tabs below the fold at 320x568.
+  // In the library, so the wide sizes below have their reading facts too.
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.locator('[data-detail-facts]')).toBeVisible();
   await waitForPingQuiet(page);
 
   const tabsBar = page.locator('[data-detail-tabs-bar]');
@@ -241,6 +241,8 @@ test('@webkit Given tabs below the fold, When one jump takes them past the top e
     await page.setViewportSize(viewport);
     await openTitle(page);
     await growChapters(page);
+    // The point is the jump, so the tabs start under the fold at every size.
+    await page.addStyleTag({ content: '[data-detail-synopsis] { min-height: 260px }' });
     const fold = await box(page.locator('main'));
     expect((await box(tabsBar)).y, label).toBeGreaterThan(fold.y + fold.height);
     await expect(tabsBar).not.toHaveAttribute('data-stuck', '');
@@ -482,7 +484,9 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
 
       await downloads.release();
       await expect(badge, label).toBeVisible();
-      await expect(page.locator('[data-detail-facts]')).toContainText('1 of 1 chapter offline');
+      if (width >= 600) {
+        await expect(page.locator('[data-detail-facts]')).toContainText('1 of 1 chapter offline');
+      }
       await page.waitForTimeout(300);
       expect.soft(await places(), label).toEqual(before);
       expect.soft((await readShifts(page)).slice(shifts), label).toEqual([]);

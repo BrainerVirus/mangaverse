@@ -141,7 +141,7 @@ export function ChapterLanguageText({
   return (
     <span
       data-chapter-language-text=""
-      className="inline-flex min-h-9 min-w-0 items-center gap-1 border-(length:--edge-width) border-transparent type-label pointer-coarse:min-h-11 @min-[12em]:gap-2"
+      className="inline-flex min-h-9 min-w-0 items-center gap-1 type-label pointer-coarse:min-h-11 @min-[12em]:gap-2"
     >
       <Globe aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <LanguageSummary
@@ -177,7 +177,7 @@ export function ChapterLanguagePicker({
     <Button
       ref={chipRef}
       type="button"
-      variant="outline"
+      variant="tonal"
       size="sm"
       // Under 12em of the tool row (large text on a phone) only the code and the chevron stay.
       className="h-auto min-h-9 min-w-0 gap-1 px-1.5 @min-[12em]:gap-2 @min-[12em]:px-3"

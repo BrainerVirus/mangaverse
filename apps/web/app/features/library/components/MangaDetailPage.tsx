@@ -36,11 +36,11 @@ import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import { useCoverMorph, useSkeletonReveal } from '@app/design-system/motion';
 import {
-  ArrowLeft,
+  ArrowDownToLine,
   ArrowRightLeft,
   ArrowUpToLine,
+  ChevronLeft,
   Check,
-  Download,
   ExternalLink,
   EyeOff,
   Heart,
@@ -360,8 +360,7 @@ function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
 /**
  * The saved chapters fact. The downloads are a read of their own that can land late, so the fact
  * holds the room of its longest value from the first paint and shows only when there is something
- * saved: its arrival never wraps the row or pushes what follows. A phone has no room to hold
- * without a blank line, and the badge on the art gives the same count there.
+ * saved: its arrival never wraps the row or pushes what follows.
  */
 function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
   const { t } = useLingui();
@@ -378,7 +377,7 @@ function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
   return (
     <DesignFact
       term={t({ id: 'mangaCard.offline', message: 'Offline' })}
-      className={cn('max-tablet:hidden', !shown && 'invisible')}
+      className={cn(!shown && 'invisible')}
       {...(shown ? {} : { 'aria-hidden': true })}
     >
       <span className="grid">
@@ -450,6 +449,30 @@ function ReadingFacts({ entry, unreadCount, chapters, readStates, offline }: Rea
         <OfflineFact offline={offline} />
       ) : null}
     </FactList>
+  );
+}
+
+function ReadingFactsHost({
+  view,
+  offline,
+}: {
+  readonly view: MangaDetailView;
+  readonly offline: OfflineSummary | undefined;
+}) {
+  const entry = view.data.libraryEntry;
+  if (entry === undefined) return null;
+  return (
+    <ReadingFacts
+      entry={entry}
+      unreadCount={
+        view.rows.length === 0 || view.data.readStates === undefined
+          ? entry.unreadCount
+          : view.rows.filter((row) => !row.isRead).length
+      }
+      chapters={view.allChapters}
+      readStates={view.data.readStates}
+      offline={offline}
+    />
   );
 }
 
@@ -705,9 +728,12 @@ function MangaTitleBlock({
   sourceName,
   sourceExpected,
   phone,
+  loadedChapters,
   setTitleNode,
 }: {
   manga: MangaIdentity;
+  /** The chapters the page lists, for a source that gives no count of its own. */
+  loadedChapters: number;
   setTitleNode: (node: HTMLHeadingElement | null) => void;
   inLibrary: boolean;
   sourceName: string | undefined;
@@ -732,6 +758,12 @@ function MangaTitleBlock({
     ) : null;
   const heading = <DetailTitle title={manga.canonicalTitle} setNode={setTitleNode} />;
   const lateScore = useCommunityScore(manga.id);
+  const numbers = (
+    <PosterNumbers
+      communityScore={manga.communityScore ?? lateScore}
+      chapterCount={manga.chapterCount ?? (loadedChapters > 0 ? loadedChapters : undefined)}
+    />
+  );
 
   if (phone) {
     return (
@@ -745,10 +777,7 @@ function MangaTitleBlock({
         {heading}
         {/* The numbers only when the source gave them; the line keeps its height either way. */}
         <p className="flex min-h-lh items-center gap-2.5 type-detail-facts">
-          <PosterNumbers
-            communityScore={manga.communityScore ?? lateScore}
-            chapterCount={manga.chapterCount}
-          />
+          {numbers}
           <span data-detail-source="" className="min-h-lh min-w-0 flex-1 truncate">
             {sourceLine}
           </span>
@@ -765,7 +794,8 @@ function MangaTitleBlock({
           {alternativeTitles}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-h-6 flex-wrap items-center gap-2 type-meta">
+        {numbers}
         {inLibrary ? (
           <Badge variant="default" icon={<Heart aria-hidden="true" className="fill-current" />}>
             {t({ id: 'discover.inLibrary', message: 'In library' })}
@@ -862,7 +892,7 @@ function DetailTopBar({
               className={cn('self-start max-tablet:size-11 max-tablet:px-0', BAR_DISC_INK)}
               onClick={onBack}
             >
-              <ArrowLeft aria-hidden className="size-4" />
+              <ChevronLeft aria-hidden className="size-4" />
               <span className="max-tablet:sr-only">{t({ id: 'setup.back', message: 'Back' })}</span>
             </Button>
           </BarDisc>
@@ -1526,7 +1556,6 @@ function DetailTabs({
           <TabsTrigger value="about">{t({ id: 'detail.tab.about', message: 'About' })}</TabsTrigger>
           <TabsTrigger value="sources">
             {t({ id: 'detail.tab.sources', message: 'Sources' })}
-            <TabCount value={view.data.manga.providerMappings.length} />
           </TabsTrigger>
           <TabsTrigger value="related">
             {t({ id: 'detail.tab.related', message: 'Related' })}
@@ -1571,6 +1600,12 @@ function AboutPanel({ props, view, phone }: DetailHostProps & { readonly phone: 
   const entry = view.data.libraryEntry;
   return (
     <div className="flex flex-col gap-6">
+      {phone ? (
+        <ReadingFactsHost
+          view={view}
+          offline={summarizeOffline(view.allChapters, props.downloads)}
+        />
+      ) : null}
       <MangaFacts
         manga={view.data.manga}
         activeMapping={view.activeMapping}
@@ -1784,7 +1819,7 @@ function stickyDownloadAction(
               message: `Download chapter ${chapter.index}`,
             }),
           );
-  const Icon = command === 'remove' ? Trash2 : command === 'cancel' ? X : Download;
+  const Icon = command === 'remove' ? Trash2 : command === 'cancel' ? X : ArrowDownToLine;
   return (
     <ActionBarButton
       variant="outline"
@@ -2369,6 +2404,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
               : providerDisplayName(view.activeMapping.providerId, props.providerLabels)
           }
           sourceExpected={view.activeMapping !== undefined}
+          loadedChapters={view.rows.length}
           phone={hasTopBar}
         />
 
@@ -2384,19 +2420,8 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
             setHeroCtaNode={setHeroCtaNode}
           />
 
-          {libraryEntry !== undefined ? (
-            <ReadingFacts
-              entry={libraryEntry}
-              unreadCount={
-                view.rows.length === 0 || view.data.readStates === undefined
-                  ? libraryEntry.unreadCount
-                  : view.rows.filter((row) => !row.isRead).length
-              }
-              chapters={view.allChapters}
-              readStates={view.data.readStates}
-              offline={offlineSummary}
-            />
-          ) : null}
+          {/* A phone's are in the About tab: under the synopsis they would push the chapters away. */}
+          {hasTopBar ? null : <ReadingFactsHost view={view} offline={offlineSummary} />}
         </div>
 
         <div data-detail-main className={HERO_MAIN}>

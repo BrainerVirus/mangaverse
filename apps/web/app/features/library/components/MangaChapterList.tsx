@@ -13,12 +13,12 @@ import {
 import { createPortal } from 'react-dom';
 import type { VirtualItem } from '@tanstack/react-virtual';
 import {
-  ArrowUpDown,
+  ArrowDownToLine,
+  ArrowDownUp,
   Check,
   CheckCheck,
   CircleAlert,
   Clock,
-  Download,
   Languages,
   LoaderCircle,
   MoreHorizontal,
@@ -278,7 +278,7 @@ function downloadPresentation(
       return {
         badge: {
           label: i18n._(msg({ id: 'chapters.download.offline', message: 'Offline' })),
-          icon: Download,
+          icon: ArrowDownToLine,
           variant: 'secondary',
         },
         title: i18n._(
@@ -358,7 +358,7 @@ function downloadPresentation(
 function downloadCommandIcon(command: DownloadCommand, resume: boolean): ReactNode {
   switch (command) {
     case 'download':
-      return <Download className="size-4" />;
+      return <ArrowDownToLine className="size-4" />;
     case 'cancel':
       return <X className="size-4" />;
     case 'remove':
@@ -1520,15 +1520,11 @@ function ChapterTools({
           })}
           onAction={onAction}
           trigger={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-9 px-0 @min-[42em]:w-auto @min-[42em]:min-w-36 @min-[42em]:justify-start @min-[42em]:px-3"
-            >
-              <ArrowUpDown aria-hidden className="size-4" />
-              <span className="sr-only">{sortLabel}: </span>
-              <span className="sr-only @min-[42em]:not-sr-only">{sortNames[sort]}</span>
+            <Button type="button" variant="ghost" size="tool">
+              <ArrowDownUp aria-hidden />
+              <span className="sr-only">
+                {sortLabel}: {sortNames[sort]}
+              </span>
             </Button>
           }
         />
@@ -1540,14 +1536,8 @@ function ChapterTools({
               description={downloadDescription}
               onAction={onAction}
               trigger={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-9"
-                  aria-label={downloadLabel}
-                >
-                  <Download aria-hidden className="size-4" />
+                <Button type="button" variant="ghost" size="tool" aria-label={downloadLabel}>
+                  <ArrowDownToLine aria-hidden />
                 </Button>
               }
             />
