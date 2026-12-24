@@ -2636,6 +2636,36 @@ msgid "discover.empty"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.action"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.fantasy"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.horror"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.romance"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sliceOfLife"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sports"
+msgstr ""
+
+#. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2708,6 +2738,21 @@ msgstr ""
 msgid "discover.open"
 msgstr ""
 
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.genres"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.mostRead"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.newChapters"
+msgstr ""
+
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2722,6 +2767,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.retryMore"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/queries/provider-discover.ts
+msgid "discover.section.finished"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8294,10 +8345,28 @@ msgstr ""
 msgid "mangaCard.categoriesDescription"
 msgstr ""
 
+#. Spoken for the short chapter count on a title card.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCount"
+msgstr ""
+
+#. Very short chapter count on a title card, e.g. 142 ch.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCountShort"
+msgstr ""
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
+msgstr ""
+
+#. Spoken for the star and number on a title card: the readers’ score.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.communityScore"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8332,6 +8401,12 @@ msgstr ""
 msgid "mangaCard.favoriteRemoved"
 msgstr ""
 
+#. Under a title in the new chapters list: its newest chapter.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.latestChapter"
+msgstr ""
+
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
@@ -8344,6 +8419,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.moreActions"
+msgstr ""
+
+#. Spoken for the +2 badge in the new chapters list.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.newChapters"
 msgstr ""
 
 #. js-lingui-explicit-id

@@ -7,11 +7,12 @@ import {
   CoverCacheProvider,
   resetByteFetchScheduler,
 } from '@app/cache';
-import { ok } from '@app/shared';
+import { ok, type MangaIdentity } from '@app/shared';
 import { createImageCacheFixture, imageBytes } from '@/__tests__/fixtures/image-cache.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { activateLocale } from '@/i18n/runtime';
 import { CachedCoverImage } from '../CachedCoverImage.js';
+import { CachedMangaCard } from '../CachedMangaCard.js';
 
 class MockIntersectionObserver {
   static instances: MockIntersectionObserver[] = [];
@@ -356,4 +357,48 @@ describe('CachedCoverImage', () => {
     act(() => root.unmount());
     vi.useRealTimers();
   });
+
+  it.each([
+    ['grid', true],
+    ['rail', true],
+    ['cover', false],
+    ['tile', false],
+    ['line', false],
+  ] as const)(
+    'Given a failed cover on a %s card, Then the initial fills the cover box, lifted only over a fade: %s',
+    async (variant, lifted) => {
+      vi.stubGlobal('IntersectionObserver', undefined);
+      const container = document.createElement('div');
+      const root = createRoot(container);
+      const { db, adapter, fetchBytes } = await createImageCacheFixture();
+      fetchBytes.mockResolvedValue(ok(undefined));
+      const manga = {
+        id: 'm',
+        canonicalTitle: 'Kuro',
+        contentRating: 'safe',
+        status: 'ongoing',
+        providerMappings: [{ id: 'map', providerId: 'p', providerMangaId: 'x' }],
+        defaultProviderMappingId: 'map',
+        coverImageUrl: 'https://uploads.mangadex.org/covers/down.jpg',
+      } as unknown as MangaIdentity;
+      await act(async () => {
+        root.render(
+          <LocaleScope>
+            <CoverCacheProvider db={db} adapter={adapter}>
+              <CachedMangaCard manga={manga} variant={variant} />
+            </CoverCacheProvider>
+          </LocaleScope>,
+        );
+      });
+      await flush();
+
+      const card = container.querySelector('[data-manga-cover] [data-cover-initial]');
+      expect(card?.textContent).toBe('K');
+      expect(card).toHaveClass('h-full', 'w-full');
+      const box = card!.closest('[data-cached-cover]')!;
+      expect(box).toHaveClass('h-full', 'w-full');
+      expect(box.classList.contains('cover-initial-rise-60')).toBe(lifted);
+      act(() => root.unmount());
+    },
+  );
 });

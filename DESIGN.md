@@ -404,6 +404,10 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
   never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
   Covers sit 8px apart on phones and 16px from the tablet class. List and compact stay framed rows.
+- **A source's own numbers sit in that meta line** (`PosterNumbers`): the readers' score as a star
+  with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
+  source sends scores after its lists, the line is held open from the start and the numbers come last
+  in it, so a late one moves nothing. Discover leaves the source's name off; its tab says it.
 - **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
@@ -625,6 +629,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   does. From the tablet class it is a card whose title takes at most three lines; on a phone it is
   the poster below. Before
   provider metadata arrives reserve the five default rails, then use the provider's section list.
+  A section with no titles is left out, heading included; when a source has none at all the page
+  says "Nothing here yet." once.
 
 - **On a phone the Spotlight is a poster** (below 600px, `DiscoverPosterHero`): up to five covers,
   edge to edge from the top of the page, one per screen in a native snap scroller.
@@ -644,6 +650,30 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   - **Large art is an extra.** The card's cover shows first; the source's larger size
     (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
     only. It has its own place in the cover cache, so it never evicts the card's cover.
+
+- **On a phone each kind of section has its own shape** (below 600px, `DiscoverPhoneSections`), so
+  the page has a rhythm and a reader knows where they are without reading headings. Wider screens
+  keep one rail per section.
+
+  | Section      | Shape                                                    | Side margin | Between items | Space after |
+  | ------------ | -------------------------------------------------------- | ----------- | ------------- | ----------- |
+  | Spotlight    | the poster                                               | 0           | none          | 16px        |
+  | New chapters | news: three rows, 44px cover, title, chapter, +n badge   | 16px        | hairline      | 36px        |
+  | Most read    | chart: `chart-rank` numbers 1 to 5 beside 112px covers   | 16px        | 6px           | 40px        |
+  | Genres       | six flat `genre-tile` plates, two columns, one tone each | 16px        | 8px           | 44px        |
+  | Finished     | wall: four columns, two rows of bare covers              | 0           | 4px           | 28px        |
+  | Any other    | the usual rail of covers, after the shaped ones          | 16px        | 12px          | 32px        |
+  - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news,
+    and the heading itself (`type-shelf`, 44px target) on the chart and the wall. The rail alone loads
+    more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
+    heading moves. Both page orders are in the DOM while the first read runs and CSS picks one.
+  - A bare cover wears `cover-frame` (the theme's edge, shadow and a tighter corner) in the news and
+    the chart, and none on the wall. It has no caption and no heart: its name is there for screen
+    readers, and holding it, Shift+F10 or its actions button opens the peek sheet with Save.
+  - Chart numbers are ink outlines in the theme's display face, decorative; the list says "1." to
+    screen readers. The rail arrows step aside on a phone, where they would cut the heading.
+  - A genre tile needs no image and no request; its tone fades out before it reaches the name.
+  - Show only what the source supplies: no genres, wall, chapter line or badge without the data.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 

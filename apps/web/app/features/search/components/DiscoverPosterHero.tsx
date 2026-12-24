@@ -9,9 +9,6 @@ import { CoverInitial } from '@/components/manga/CoverInitial.js';
 import { CARD_ACTION } from '@/features/card-actions/card-menu.js';
 import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
 
-/** The phone class (DESIGN.md §6), the exact complement of the `tablet:` variant. */
-export const POSTER_HERO_QUERY = '(width < 37.5rem)';
-
 const MAX_SLIDES = 5;
 
 /**

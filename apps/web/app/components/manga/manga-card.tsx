@@ -18,10 +18,11 @@ import {
   getReducedMotionPreference,
   posterLift,
 } from '@app/design-system/motion';
-import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
+import { Check, EyeOff, MoreHorizontal, ShieldAlert, Star } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
+import { formatters } from '@/i18n/formatters.js';
 import { createLongPress } from '@/lib/long-press.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { LibraryHeart } from './LibraryHeart.js';
@@ -44,7 +45,12 @@ export interface MangaCardProps {
    * runs first.
    */
   pressButtonProps?: MangaCardPressButtonProps;
-  variant?: 'grid' | 'rail' | 'list' | 'compact';
+  /**
+   * `grid` and `rail` are posters with their text inside; `cover` is the art alone in the theme's
+   * frame and `tile` the art alone without one; `list` and
+   * `compact` are framed rows; `line` is an unframed row for a list with its own dividers.
+   */
+  variant?: 'grid' | 'rail' | 'cover' | 'tile' | 'list' | 'compact' | 'line';
   coverSlot?: React.ReactNode;
   /** The cover for the peek sheet, filling its box; omitted falls back to the plain image. */
   peekArt?: React.ReactNode;
@@ -65,6 +71,20 @@ export interface MangaCardProps {
   libraryItem?: boolean;
   /** Shift+Click shortcut on the press button; plain click still runs `onClick`. */
   onShiftClick?: (() => void) | undefined;
+  /** The source's own numbers: a poster shows them on its fade, a `line` row beside its cover. */
+  numbers?: SourceNumbers | undefined;
+}
+
+interface SourceNumbers {
+  /** The source readers' score, 0 to 10. */
+  readonly communityScore?: number | undefined;
+  /** How many chapters the source holds. */
+  readonly chapterCount?: number | undefined;
+  /** The newest chapter's number and how many just came out; only a `line` row shows them. */
+  readonly latestChapter?: string | undefined;
+  readonly newChapters?: number | undefined;
+  /** Holds the line open for a number that may still land. */
+  readonly keepLine?: boolean | undefined;
 }
 
 type Density = NonNullable<MangaCardProps['variant']>;
@@ -97,10 +117,27 @@ function ratingFor(manga: MangaIdentity, i18n: I18n): CardRating | undefined {
   }
 }
 
-/** Grid and rail cards are posters: the 2:3 cover is the whole card. List and compact are rows. */
-function isPoster(density: Density): boolean {
-  return density === 'grid' || density === 'rail';
+type RowDensity = 'list' | 'compact' | 'line';
+
+function isRow(density: Density): density is RowDensity {
+  return density === 'list' || density === 'compact' || density === 'line';
 }
+
+/** Every card but the rows is a poster: the 2:3 cover is the whole card. */
+function isPoster(density: Density): boolean {
+  return !isRow(density);
+}
+
+/** A cover with nothing written on it. */
+function isArtOnly(density: Density): boolean {
+  return density === 'cover' || density === 'tile';
+}
+
+const ROW_COVER: Record<RowDensity, string> = {
+  list: 'h-20 w-14 rounded-control',
+  compact: 'h-16 w-12 rounded-control',
+  line: 'cover-frame aspect-2/3 w-11',
+};
 
 function PlainCover({ manga }: { manga: MangaIdentity }) {
   const url = getMangaCoverUrl(manga);
@@ -131,9 +168,7 @@ function CoverArt({
     <div
       className={cn(
         'overflow-hidden bg-muted',
-        isPoster(density)
-          ? 'absolute inset-0'
-          : cn('relative shrink-0 rounded-control', density === 'list' ? 'h-20 w-14' : 'h-16 w-12'),
+        isRow(density) ? cn('relative shrink-0', ROW_COVER[density]) : 'absolute inset-0',
       )}
       data-flip-id={manga.id}
       data-manga-cover
@@ -230,6 +265,7 @@ function MetaRow({
 }
 
 interface CardTextProps {
+  numbers?: SourceNumbers | undefined;
   manga: MangaIdentity;
   density: Density;
   sourceLabel?: string;
@@ -304,13 +340,118 @@ function RowText({
   );
 }
 
-/** One quiet line under a poster's title: rating (glyph + word), source, status. Never wraps. */
+/** Art alone: it says its title to screen readers and in the peek sheet. */
+function ArtOnlyText({ manga }: CardTextProps) {
+  return (
+    <span data-manga-card-title className="sr-only">
+      {manga.canonicalTitle}
+    </span>
+  );
+}
+
+/** A news row: the title, its newest chapter, and how many just came out at the end of the row. */
+function LineText({ manga, numbers = {} }: CardTextProps) {
+  const { t } = useLingui();
+  const { latestChapter: chapter, newChapters = 0, keepLine } = numbers;
+  return (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span data-manga-card-title className="line-clamp-1 type-news font-bold wrap-anywhere">
+          {manga.canonicalTitle}
+        </span>
+        {chapter !== undefined || keepLine === true ? (
+          <span data-latest-chapter className="min-h-lh truncate type-meta text-muted-foreground">
+            {chapter === undefined
+              ? null
+              : t({
+                  id: 'mangaCard.latestChapter',
+                  comment: 'Under a title in the new chapters list: its newest chapter.',
+                  message: `Chapter ${chapter}`,
+                })}
+          </span>
+        ) : null}
+      </span>
+      {newChapters > 0 ? (
+        <span
+          data-new-chapters
+          className="type-count shrink-0 rounded-full bg-primary px-1.75 py-0.5 text-primary-foreground"
+        >
+          <span aria-hidden="true">{`+${formatters().number.format(newChapters)}`}</span>
+          <span className="sr-only">
+            {t({
+              id: 'mangaCard.newChapters',
+              comment: 'Spoken for the +2 badge in the new chapters list.',
+              message: `New chapters: ${newChapters}`,
+            })}
+          </span>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** The readers' score and how many chapters there are, each only when the source says. */
+function PosterNumbers({ communityScore, chapterCount }: SourceNumbers) {
+  const { t } = useLingui();
+  if (communityScore === undefined && chapterCount === undefined) return null;
+  const format = formatters();
+  const score = communityScore === undefined ? undefined : format.score.format(communityScore);
+  const count = chapterCount === undefined ? undefined : format.number.format(chapterCount);
+  return (
+    <span data-poster-numbers className="flex shrink-0 items-center gap-2 tabular-nums">
+      {score !== undefined ? (
+        <span data-community-score className="flex items-center gap-0.75 font-bold">
+          <Star aria-hidden="true" className="size-3 fill-current" />
+          <span aria-hidden="true">{score}</span>
+          <span className="sr-only">
+            {t({
+              id: 'mangaCard.communityScore',
+              comment: 'Spoken for the star and number on a title card: the readers’ score.',
+              message: `Rated ${score} out of 10`,
+            })}
+          </span>
+        </span>
+      ) : null}
+      {count !== undefined ? (
+        <span data-chapter-count>
+          <span aria-hidden="true">
+            {t({
+              id: 'mangaCard.chapterCountShort',
+              comment: 'Very short chapter count on a title card, e.g. 142 ch.',
+              message: `${count} ch.`,
+            })}
+          </span>
+          <span className="sr-only">
+            {t({
+              id: 'mangaCard.chapterCount',
+              comment: 'Spoken for the short chapter count on a title card.',
+              message: `Chapters: ${count}`,
+            })}
+          </span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * One quiet line under a poster's title: rating (glyph + word), source, status, then the numbers.
+ * Never wraps. The numbers come last because a score can land late and must not push the rest.
+ */
 function PosterMeta({
   rating,
   sourceLabel,
   statusLabel,
-}: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel'>) {
-  if (rating === undefined && sourceLabel === undefined && statusLabel === undefined) return null;
+  numbers: info = {},
+}: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel' | 'numbers'>) {
+  const label = rating !== undefined || sourceLabel !== undefined || statusLabel !== undefined;
+  const numbers = <PosterNumbers {...info} />;
+  if (!label) {
+    const empty = info.communityScore === undefined && info.chapterCount === undefined;
+    if (empty && info.keepLine !== true) return null;
+    // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
+    return <span className="flex min-h-lh items-center type-meta">{numbers}</span>;
+  }
   const RatingIcon = rating?.explicit === true ? ShieldAlert : EyeOff;
   return (
     <span className="flex min-w-0 items-center gap-1.5 type-meta">
@@ -331,6 +472,7 @@ function PosterMeta({
         ) : null}
         {statusLabel !== undefined ? <span data-manga-card-status>{statusLabel}</span> : null}
       </span>
+      {numbers}
     </span>
   );
 }
@@ -349,6 +491,7 @@ function PosterText({
   rating,
   progressPercent,
   offline,
+  numbers,
 }: CardTextProps) {
   const { t } = useLingui();
   const count = unreadCount ?? 0;
@@ -377,6 +520,7 @@ function PosterText({
           rating={rating}
           {...(rail || sourceLabel === undefined ? {} : { sourceLabel })}
           {...(rail || statusLabel === undefined ? {} : { statusLabel })}
+          numbers={numbers}
         />
         {!rail && progressPercent !== undefined ? (
           <CardProgress manga={manga} value={progressPercent} />
@@ -391,7 +535,7 @@ interface OverflowMenuProps {
   items: readonly ActionMenuEntry[];
   onAction: (action: string) => void;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
-  poster: boolean;
+  density: Density;
   tabIndex: number | undefined;
   peek: ActionMenuPeek;
 }
@@ -399,28 +543,32 @@ interface OverflowMenuProps {
 /**
  * The one overflow button (DESIGN.md §6), revealed on hover/focus-within on a fine pointer and
  * reachable from the card by holding it, Shift+F10, the menu key or right-click. On a coarse
- * pointer a row shows it; a poster keeps its art clear, so there the button is for screen
- * readers and keyboards and appears only with keyboard focus.
+ * pointer a framed row shows it; elsewhere the button is for screen readers and keyboards there,
+ * and appears only with keyboard focus.
  */
 function OverflowMenu({
   title,
   items,
   onAction,
   triggerRef,
-  poster,
+  density,
   tabIndex,
   peek,
 }: OverflowMenuProps) {
   const { t } = useLingui();
+  const poster = isPoster(density);
+  const framed = density === 'list' || density === 'compact';
   return (
     <div
       data-manga-card-menu
       className={cn(
         'absolute z-30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100',
-        poster
-          ? // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
-            'top-11 right-1.75 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal'
-          : 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100',
+        framed
+          ? 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100'
+          : // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
+            'pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal',
+        poster && (isArtOnly(density) ? 'top-1.75 right-1.75' : 'top-11 right-1.75'),
+        density === 'line' && 'top-5 right-0',
       )}
     >
       <ActionMenu
@@ -459,6 +607,16 @@ function OverflowMenu({
   );
 }
 
+const CARD_TEXT: Record<Density, (props: CardTextProps) => React.ReactNode> = {
+  grid: PosterText,
+  rail: PosterText,
+  cover: ArtOnlyText,
+  tile: ArtOnlyText,
+  list: RowText,
+  compact: RowText,
+  line: LineText,
+};
+
 interface CardPressAreaProps {
   manga: MangaIdentity;
   density: Density;
@@ -477,6 +635,7 @@ interface CardPressAreaProps {
   /** Opens the card's actions; omitted when the card has none. */
   onOpenMenu: (() => void) | undefined;
   onShiftClick?: (() => void) | undefined;
+  numbers: SourceNumbers | undefined;
 }
 
 /** The roving attributes for the press button, omitting whatever the caller did not supply. */
@@ -488,6 +647,33 @@ function buttonRovingProps(props: MangaCardProps['pressButtonProps']) {
       : { 'data-roving-index': props['data-roving-index'] }),
     ...(props?.onFocus === undefined ? {} : { onFocus: props.onFocus }),
   };
+}
+
+/** A frame rounds its own art; a tile's corners are square, so its art needs no clip. */
+const FACE_CLASS: Partial<Record<Density, string>> = {
+  grid: 'poster-clip absolute inset-0',
+  rail: 'poster-clip absolute inset-0',
+  cover: 'cover-frame-clip absolute inset-0',
+  tile: 'absolute inset-0',
+};
+
+function pressAreaClass(density: Density, hasControls: boolean): string {
+  const poster = isPoster(density);
+  return cn(
+    'touch-hold cursor-pointer text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+    poster
+      ? 'press-poster poster-disc relative block size-full focus-visible:ring-offset-background'
+      : 'flex min-w-0 flex-1 flex-row items-center gap-3 rounded-control',
+    poster &&
+      (density === 'tile'
+        ? 'focus-visible:z-10'
+        : density === 'cover'
+          ? 'cover-frame-clip'
+          : 'rounded-box'),
+    !poster && density !== 'line' && 'focus-visible:ring-offset-card',
+    density === 'line' && 'px-1 py-2 focus-visible:ring-offset-background',
+    !poster && hasControls && (density === 'line' ? 'pointer-fine:pe-12' : 'pe-11'),
+  );
 }
 
 /**
@@ -510,11 +696,11 @@ function CardPressArea({
   hasControls,
   onOpenMenu,
   onShiftClick,
+  numbers,
 }: CardPressAreaProps) {
-  const poster = isPoster(density);
   const longPress = useMemo(() => createLongPress(), []);
   const openMenu = () => onOpenMenu?.();
-  const Text = poster ? PosterText : RowText;
+  const Text = CARD_TEXT[density];
   const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
     if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
       event.preventDefault();
@@ -552,6 +738,7 @@ function CardPressArea({
         {...(rating === undefined ? {} : { rating })}
         {...(progressPercent === undefined ? {} : { progressPercent })}
         offline={offline}
+        numbers={numbers}
       />
     </>
   );
@@ -574,15 +761,9 @@ function CardPressArea({
       onContextMenu={(event) => longPress.onContextMenu(event, openMenu)}
       {...buttonRovingProps(pressButtonProps)}
       onKeyDown={handleKeyDown}
-      className={cn(
-        'touch-hold cursor-pointer text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        poster
-          ? 'press-poster poster-disc relative block size-full rounded-box focus-visible:ring-offset-background'
-          : 'flex min-w-0 flex-1 flex-row items-center gap-3 rounded-control focus-visible:ring-offset-card',
-        !poster && hasControls && 'pe-11',
-      )}
+      className={pressAreaClass(density, hasControls)}
     >
-      {poster ? <span className="poster-clip absolute inset-0">{content}</span> : content}
+      {isPoster(density) ? <span className={FACE_CLASS[density]}>{content}</span> : content}
     </button>
   );
 }
@@ -614,14 +795,14 @@ function optionalPressAreaProps(input: {
 function CardHeart({
   manga,
   saved,
-  poster,
+  placement,
   tabIndex,
   onAction,
   onHold,
 }: {
   readonly manga: MangaIdentity;
   readonly saved: boolean;
-  readonly poster: boolean;
+  readonly placement: 'poster' | 'row';
   readonly tabIndex: number | undefined;
   readonly onAction: ((action: string) => void) | undefined;
   readonly onHold: (() => void) | undefined;
@@ -635,8 +816,60 @@ function CardHeart({
       tabIndex={tabIndex}
       onToggle={(next) => onAction(next ? CARD_ACTION.addToLibrary : CARD_ACTION.unheart)}
       onHold={onHold}
-      placement={poster ? 'poster' : 'row'}
+      placement={placement}
     />
+  );
+}
+
+const HEART_PLACEMENT: Partial<Record<Density, 'poster' | 'row'>> = {
+  grid: 'poster',
+  rail: 'poster',
+  list: 'row',
+  compact: 'row',
+};
+
+/** The card's outer box: a poster is its cover, a line row has no frame, the other rows are cards. */
+function CardFrame({
+  density,
+  children,
+}: {
+  readonly density: Density;
+  readonly children: React.ReactNode;
+}) {
+  if (density === 'line' || isPoster(density)) {
+    return (
+      <div
+        data-manga-card
+        data-density={density}
+        className={cn(
+          'group relative w-full',
+          density === 'line' && 'flex',
+          // The slot sets a framed cover's height: WebKit adds the frame to an aspect ratio.
+          density === 'cover' ? 'cover-frame h-full' : density !== 'line' && 'aspect-2/3',
+          density === 'tile' && 'shadow-sm',
+          (density === 'grid' || density === 'rail') &&
+            'rounded-box shadow-sm transition-shadow hover:shadow-md focus-within:shadow-md',
+        )}
+      >
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div
+      data-manga-card
+      data-density={density}
+      className="press-card rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm hover:shadow-md focus-within:shadow-md"
+    >
+      <div
+        className={cn(
+          'group relative flex w-full flex-row items-center gap-3 overflow-hidden rounded-box p-1.5',
+          density === 'list' ? 'min-h-32' : 'min-h-24',
+        )}
+      >
+        {children}
+      </div>
+    </div>
   );
 }
 
@@ -666,11 +899,11 @@ function LocalizedMangaCard({
   showOverflow = true,
   libraryItem = false,
   onShiftClick,
+  numbers,
 }: MangaCardProps) {
   const { i18n } = useLingui();
   const menuTrigger = useRef<HTMLButtonElement>(null);
   const rating = ratingFor(manga, i18n);
-  const poster = isPoster(variant);
   const saved = inLibrary || libraryItem;
   const synopsis = manga.description?.trim();
   const peekMeta = [sourceLabel, statusLabel].filter((part) => part !== undefined).join(' · ');
@@ -704,6 +937,7 @@ function LocalizedMangaCard({
       hasControls={showOverflow || onAction !== undefined}
       onOpenMenu={openMenu}
       onShiftClick={onShiftClick}
+      numbers={numbers}
     />
   );
   const overflow = showOverflow ? (
@@ -712,7 +946,7 @@ function LocalizedMangaCard({
       items={menuItems ?? buildCardMenuItems(i18n, { inLibrary: saved })}
       onAction={openAction}
       triggerRef={menuTrigger}
-      poster={poster}
+      density={variant}
       tabIndex={pressButtonProps?.tabIndex}
       peek={{
         art: peekArt ?? <PlainCover manga={manga} />,
@@ -723,47 +957,26 @@ function LocalizedMangaCard({
     />
   ) : null;
 
-  const heart = (
-    <CardHeart
-      manga={manga}
-      saved={saved}
-      poster={poster}
-      tabIndex={pressButtonProps?.tabIndex}
-      onAction={onAction}
-      onHold={openMenu}
-    />
-  );
-
-  if (poster) {
-    return (
-      <div
-        data-manga-card
-        data-density={variant}
-        className="group relative aspect-2/3 w-full rounded-box shadow-sm transition-shadow hover:shadow-md focus-within:shadow-md"
-      >
-        {pressArea}
-        {heart}
-        {overflow}
-      </div>
+  // Art alone stays uncovered and a news row ends in its count: holding any of them saves it.
+  const placement = HEART_PLACEMENT[variant];
+  const heart =
+    placement === undefined ? null : (
+      <CardHeart
+        manga={manga}
+        saved={saved}
+        placement={placement}
+        tabIndex={pressButtonProps?.tabIndex}
+        onAction={onAction}
+        onHold={openMenu}
+      />
     );
-  }
+
   return (
-    <div
-      data-manga-card
-      data-density={variant}
-      className="press-card rounded-box border-(length:--edge-width) border-edge bg-card shadow-sm hover:shadow-md focus-within:shadow-md"
-    >
-      <div
-        className={cn(
-          'group relative flex w-full flex-row items-center gap-3 overflow-hidden rounded-box p-1.5',
-          variant === 'list' ? 'min-h-32' : 'min-h-24',
-        )}
-      >
-        {pressArea}
-        {heart}
-        {overflow}
-      </div>
-    </div>
+    <CardFrame density={variant}>
+      {pressArea}
+      {heart}
+      {overflow}
+    </CardFrame>
   );
 }
 

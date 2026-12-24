@@ -445,3 +445,38 @@ describe('MangaCard', () => {
     expect(unread.closest('.pointer-events-none')).toBeInTheDocument();
   });
 });
+
+describe('the source’s own numbers', () => {
+  const manga = createMockManga();
+  const poster = (numbers: object) => {
+    const { container } = render(<MangaCard manga={manga} variant="rail" numbers={numbers} />);
+    return container.querySelector('[data-poster-text]')!;
+  };
+
+  it('shows the score with one decimal and the count, and speaks both in words', () => {
+    const text = poster({ communityScore: 8.71, chapterCount: 142 });
+    expect(text.querySelector('[data-community-score]')).toHaveTextContent(
+      '8.7Rated 8.7 out of 10',
+    );
+    expect(text.querySelector('[data-chapter-count]')).toHaveTextContent('142 ch.Chapters: 142');
+  });
+
+  it('leaves a missing number out, with no line at all when both are missing', () => {
+    const one = poster({ chapterCount: 12 });
+    expect(one.querySelector('[data-community-score]')).toBeNull();
+    expect(one.querySelector('[data-chapter-count]')).not.toBeNull();
+    expect(poster({}).children).toHaveLength(1);
+  });
+
+  it('keeps an empty line for a score that may still land', () => {
+    expect(poster({ keepLine: true }).children).toHaveLength(2);
+  });
+
+  it('a news row names the newest chapter and counts what just came out', () => {
+    const numbers = { latestChapter: '77', newChapters: 2, communityScore: 9 };
+    render(<MangaCard manga={manga} variant="line" numbers={numbers} />);
+    const row = screen.getByRole('button', { name: /^Test Manga/ });
+    expect(row).toHaveAccessibleName(/Chapter 77.*New chapters: 2/);
+    expect(row).not.toHaveTextContent('9');
+  });
+});
