@@ -12,6 +12,8 @@ export interface NavListProps extends React.HTMLAttributes<HTMLUListElement> {
    * nest (DESIGN.md §7.3).
    */
   surface?: 'card' | 'none';
+  /** `auto` puts the rows two abreast from 896px of room, for a page that is only this list. */
+  columns?: 'one' | 'auto';
 }
 
 /**
@@ -19,8 +21,19 @@ export interface NavListProps extends React.HTMLAttributes<HTMLUListElement> {
  * per row. It stays a plain list of links (Tab moves between them; no roving), so name the region
  * around it (a `nav` with `aria-label`) when it is a page's navigation.
  */
-export function NavList({ surface = 'card', className, ...props }: NavListProps) {
-  const list = <DividedList className={cn('p-1', className)} {...props} />;
+export function NavList({ surface = 'card', columns = 'one', className, ...props }: NavListProps) {
+  const auto = columns === 'auto';
+  const rows = (
+    <DividedList
+      className={cn(
+        'p-1',
+        auto && '@4xl:grid @4xl:grid-cols-2 @4xl:gap-1 @4xl:divide-y-0',
+        className,
+      )}
+      {...props}
+    />
+  );
+  const list = auto ? <div className="@container">{rows}</div> : rows;
   return surface === 'card' ? <Card>{list}</Card> : list;
 }
 

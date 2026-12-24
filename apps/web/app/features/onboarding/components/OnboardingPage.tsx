@@ -272,7 +272,7 @@ function AppearanceStep({
             </ThemeOption>
           </div>
         )}
-        <div className="grid grid-cols-2 gap-3 p-1 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 p-1 sm:grid-cols-4 desktop:gap-4">
           {MANGA_THEME_IDS.map((presetId) => {
             const preset = getThemePreset(presetId);
             const name = preset.name;
@@ -469,7 +469,7 @@ function ReadingStep({
         aria-label={t({ id: 'setup.readingMode', message: `Reading mode` })}
         value={selected}
         disabled={disabled === true}
-        className="grid grid-cols-1 sm:grid-cols-3"
+        className="grid grid-cols-1 sm:grid-cols-3 desktop:grid-cols-2"
         onValueChange={(value) => {
           if (value !== null) onChange({ readingMode: value });
         }}
@@ -1171,7 +1171,7 @@ function LocalizedOnboardingPage({
         ref={sectionRef}
         aria-label={t({ id: 'setup.title', message: `Onboarding` })}
         onKeyDown={handleKeyDown}
-        className="relative mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 pb-8 sm:px-6 sm:pb-10"
+        className="@container relative flex w-full flex-1 flex-col gap-6 px-4 pb-8 sm:px-6 sm:pb-10 desktop:px-12"
       >
         <OnboardingMasthead />
         <nav aria-label={t({ id: 'setup.steps', message: `Onboarding steps` })} className="sr-only">
@@ -1199,7 +1199,7 @@ function LocalizedOnboardingPage({
             key={isLoadingView ? 'loading' : currentStep}
             data-onboarding-step-content
             className={cn(
-              'flex flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+              'setup-step focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
               currentStep === 'ready' ? 'gap-4' : 'gap-6',
               stepEnterClass,
             )}
@@ -1301,7 +1301,7 @@ function LocalizedOnboardingPage({
             />
           ))}
         </div>
-        <div className="mx-auto flex min-h-16.5 w-full max-w-2xl items-center justify-between gap-2.5 px-4 py-2.5 sm:min-h-17 sm:px-6 sm:py-3">
+        <div className="flex min-h-16.5 w-full items-center justify-between gap-2.5 px-4 py-2.5 sm:min-h-17 sm:px-6 sm:py-3 desktop:px-12">
           <div className="flex min-w-0 flex-1 justify-start">{back}</div>
           <div
             className={cn(

@@ -2683,6 +2683,21 @@ msgstr "Action"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "Adventure"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "Comedy"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "Drama"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "Fantasy"
 
@@ -2693,8 +2708,23 @@ msgstr "Horror"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "Mystery"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "Psychological"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "Romance"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "Sci-fi"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -15668,7 +15698,7 @@ msgstr "Dark appearance"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "Pick the seeds and tune the accent, surface and contrast feel. The light and dark previews above update immediately, and you can save at any time."
+msgstr "Pick the seeds and tune the accent, surface and contrast feel. The light and dark previews update immediately, and you can save at any time."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -15739,7 +15769,7 @@ msgstr "Pinned by this preset"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "Every other token is derived from these ten colors. The preview above updates as you drag."
+msgstr "Every other token is derived from these ten colors. The preview updates as you drag."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

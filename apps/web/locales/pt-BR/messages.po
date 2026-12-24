@@ -2683,6 +2683,21 @@ msgstr "Ação"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "Aventura"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "Comédia"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "Drama"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "Fantasia"
 
@@ -2693,8 +2708,23 @@ msgstr "Terror"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "Mistério"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "Psicológico"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "Romance"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "Ficção científica"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -15668,7 +15698,7 @@ msgstr "Aparência escura"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "Escolha as sementes e ajuste o sotaque, a superfície e a sensação de contraste. As visualizações claras e escuras acima são atualizadas imediatamente e você pode salvar a qualquer momento."
+msgstr "Escolha as sementes e ajuste o sotaque, a superfície e a sensação de contraste. As visualizações claras e escuras são atualizadas imediatamente e você pode salvar a qualquer momento."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -15739,7 +15769,7 @@ msgstr "Fixado por esta predefinição"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "Todas as outras fichas são derivadas dessas dez cores. A visualização acima é atualizada conforme você arrasta."
+msgstr "Todas as outras fichas são derivadas dessas dez cores. A visualização é atualizada conforme você arrasta."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

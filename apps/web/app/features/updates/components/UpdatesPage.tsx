@@ -3,6 +3,8 @@ import type { PlatformUpdateState } from '@app/platform';
 import {
   Button,
   LoadingState,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
   SettingsSection,
@@ -54,13 +56,15 @@ function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesP
       <PageContainer variant="read">
         <section aria-label={title} className="flex flex-col gap-6">
           <PageHeader title={title} description={descriptionText} />
-          <p className="text-sm text-muted-foreground">
-            {t({
-              id: 'updates.webNote',
-              message:
-                'Updates are handled by the desktop app. In a browser you always run the current version.',
-            })}
-          </p>
+          <SettingsSection title={t({ id: 'library.statusLabel', message: 'Status' })}>
+            <p className="text-sm text-muted-foreground">
+              {t({
+                id: 'updates.webNote',
+                message:
+                  'Updates are handled by the desktop app. In a browser you always run the current version.',
+              })}
+            </p>
+          </SettingsSection>
         </section>
       </PageContainer>
     );
@@ -103,27 +107,34 @@ function LocalizedUpdatesPage({ state, isDesktop, onCheck, onInstall }: UpdatesP
           }
         />
 
-        <SettingsSection title={t({ id: 'library.statusLabel', message: 'Status' })}>
-          <output className="block text-sm font-medium text-foreground">{description.title}</output>
-          <p className="mt-1 text-sm text-muted-foreground">{description.detail}</p>
-        </SettingsSection>
-
-        <SettingsSection title={t({ id: 'updates.thisVersion', message: 'This version' })}>
-          <dl className="divide-y divide-border">
-            <InfoRow
-              label={t({ id: 'diagnostics.about.version', message: 'Version' })}
-              value={state.currentVersion}
-            />
-            <InfoRow
-              label={t({ id: 'updates.channel', message: 'Channel' })}
-              value={updateChannel(state.currentVersion, i18n)}
-            />
-            <InfoRow
-              label={t({ id: 'updates.lastChecked', message: 'Last checked' })}
-              value={formatLastChecked(state.lastCheckedAt, i18n)}
-            />
-          </dl>
-        </SettingsSection>
+        <PageColumns gap="loose">
+          <PageColumn>
+            <SettingsSection title={t({ id: 'library.statusLabel', message: 'Status' })}>
+              <output className="block text-sm font-medium text-foreground">
+                {description.title}
+              </output>
+              <p className="mt-1 text-sm text-muted-foreground">{description.detail}</p>
+            </SettingsSection>
+          </PageColumn>
+          <PageColumn>
+            <SettingsSection title={t({ id: 'updates.thisVersion', message: 'This version' })}>
+              <dl className="divide-y divide-border">
+                <InfoRow
+                  label={t({ id: 'diagnostics.about.version', message: 'Version' })}
+                  value={state.currentVersion}
+                />
+                <InfoRow
+                  label={t({ id: 'updates.channel', message: 'Channel' })}
+                  value={updateChannel(state.currentVersion, i18n)}
+                />
+                <InfoRow
+                  label={t({ id: 'updates.lastChecked', message: 'Last checked' })}
+                  value={formatLastChecked(state.lastCheckedAt, i18n)}
+                />
+              </dl>
+            </SettingsSection>
+          </PageColumn>
+        </PageColumns>
       </section>
     </PageContainer>
   );

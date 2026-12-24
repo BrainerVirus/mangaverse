@@ -257,6 +257,20 @@
         minmax(max(7.5rem, calc((100% - 5.25rem) / 8)), 1fr)
       );
     }
+
+    @container (width >= 1400px) {
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(7.5rem, calc((100% - 6.75rem) / 10)), 1fr)
+      );
+    }
+
+    @container (width >= 2000px) {
+      grid-template-columns: repeat(
+        auto-fill,
+        minmax(max(7.5rem, calc((100% - 9.75rem) / 14)), 1fr)
+      );
+    }
   }
   .cover-grid-browse-clamp > :nth-child(n + 3),
   .cover-grid-browse-skeleton > :nth-child(n + 3),
@@ -494,45 +508,111 @@
       }
     }
     @container (min-width: 1272px) {
-      .cover-grid-browse {
+      .cover-grid-browse,
+      .cover-grid-related {
         grid-template-columns: repeat(7, minmax(0, 1fr));
       }
       .cover-grid-browse-clamp > :nth-child(n + 13):nth-child(-n + 14),
       .cover-grid-browse-skeleton > :nth-child(n + 13):nth-child(-n + 14),
-      .cover-grid-browse-row > :nth-child(n + 7):nth-child(-n + 7) {
+      .cover-grid-related-skeleton > :nth-child(n + 13):nth-child(-n + 14),
+      .cover-grid-browse-row > :nth-child(7) {
         display: block;
       }
       .cover-grid-browse-clamp > :nth-child(n + 15),
       .cover-grid-browse-skeleton > :nth-child(n + 15),
+      .cover-grid-related-skeleton > :nth-child(n + 15),
       .cover-grid-browse-row > :nth-child(n + 8) {
         display: none;
       }
     }
     @container (min-width: 1456px) {
-      .cover-grid-browse {
+      .cover-grid-browse,
+      .cover-grid-related {
         grid-template-columns: repeat(8, minmax(0, 1fr));
       }
       .cover-grid-browse-clamp > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-skeleton > :nth-child(n + 15):nth-child(-n + 16),
+      .cover-grid-related-skeleton > :nth-child(n + 15):nth-child(-n + 16),
       .cover-grid-browse-row > :nth-child(8) {
         display: block;
       }
+      .cover-grid-browse-clamp > :nth-child(n + 17),
+      .cover-grid-browse-skeleton > :nth-child(n + 17),
+      .cover-grid-related-skeleton > :nth-child(n + 17),
       .cover-grid-browse-row > :nth-child(n + 9) {
         display: none;
       }
     }
-  }
-
-  /* Related role never grows past the six-cover ceiling at larger desktop widths. */
-  @container (min-width: 1132px) {
-    .cover-grid-related {
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-    }
-  }
-  @media (width >= 37.5rem) {
-    @container (min-width: 1088px) {
+    @container (min-width: 1640px) {
+      .cover-grid-browse,
       .cover-grid-related {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 17):nth-child(-n + 18),
+      .cover-grid-browse-skeleton > :nth-child(n + 17):nth-child(-n + 18),
+      .cover-grid-related-skeleton > :nth-child(n + 17):nth-child(-n + 18),
+      .cover-grid-browse-row > :nth-child(9) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 19),
+      .cover-grid-browse-skeleton > :nth-child(n + 19),
+      .cover-grid-related-skeleton > :nth-child(n + 19),
+      .cover-grid-browse-row > :nth-child(n + 10) {
+        display: none;
+      }
+    }
+    @container (min-width: 1824px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 19):nth-child(-n + 20),
+      .cover-grid-browse-skeleton > :nth-child(n + 19):nth-child(-n + 20),
+      .cover-grid-related-skeleton > :nth-child(n + 19):nth-child(-n + 20),
+      .cover-grid-browse-row > :nth-child(10) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 21),
+      .cover-grid-browse-skeleton > :nth-child(n + 21),
+      .cover-grid-related-skeleton > :nth-child(n + 21),
+      .cover-grid-browse-row > :nth-child(n + 11) {
+        display: none;
+      }
+    }
+    @container (min-width: 2008px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(11, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 21):nth-child(-n + 22),
+      .cover-grid-browse-skeleton > :nth-child(n + 21):nth-child(-n + 22),
+      .cover-grid-related-skeleton > :nth-child(n + 21):nth-child(-n + 22),
+      .cover-grid-browse-row > :nth-child(11) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 23),
+      .cover-grid-browse-skeleton > :nth-child(n + 23),
+      .cover-grid-related-skeleton > :nth-child(n + 23),
+      .cover-grid-browse-row > :nth-child(n + 12) {
+        display: none;
+      }
+    }
+    @container (min-width: 2192px) {
+      .cover-grid-browse,
+      .cover-grid-related {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 23):nth-child(-n + 24),
+      .cover-grid-browse-skeleton > :nth-child(n + 23):nth-child(-n + 24),
+      .cover-grid-related-skeleton > :nth-child(n + 23):nth-child(-n + 24),
+      .cover-grid-browse-row > :nth-child(12) {
+        display: block;
+      }
+      .cover-grid-browse-clamp > :nth-child(n + 25),
+      .cover-grid-browse-skeleton > :nth-child(n + 25),
+      .cover-grid-related-skeleton > :nth-child(n + 25),
+      .cover-grid-browse-row > :nth-child(n + 13) {
+        display: none;
       }
     }
   }
@@ -1708,17 +1788,143 @@
   color: var(--stage-foreground);
 }
 
+/* DESIGN.md §6 — sizes that grow with the page's room and never drop under the phone's: a row's
+   small cover, a rail's items and the step between them. */
+@utility row-cover {
+  width: clamp(2.75rem, 1.4cqw + 27px, 3.75rem);
+}
+
+@utility continue-cover {
+  width: 5.75rem;
+
+  @container (width >= 960px) {
+    width: clamp(6.875rem, 5cqw + 51px, 9.375rem);
+  }
+}
+
+@utility rail-gap {
+  gap: clamp(0.75rem, 0.6cqw + 5px, 1.125rem);
+}
+
+@utility rail-cover-sm {
+  width: clamp(8.25rem, 4cqw + 86px, 11rem);
+}
+
+@utility rail-cover-md {
+  width: clamp(9.25rem, 4.4cqw + 98px, 12.5rem);
+}
+
+@utility rail-card {
+  width: clamp(17.5rem, 5cqw + 218px, 21.25rem);
+}
+
+/* A setup step on a wide window: its heading (or its art) on the left, its controls on the right. */
+@utility setup-step {
+  display: flex;
+  flex-direction: column;
+
+  @container (width >= 56rem) {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    column-gap: clamp(3rem, 5cqw, 7rem);
+
+    & > * {
+      grid-column: 2;
+    }
+
+    & > :first-child {
+      grid-row: 1 / span 3;
+      grid-column: 1;
+    }
+  }
+}
+
+/* DESIGN.md §7.9 — the landing page on a wide window: the pitch and the sign-in card share the whole
+   width, and the headline, the covers and the card grow with it. */
+@utility landing-frame {
+  @media (width >= 68.75rem) {
+    column-gap: clamp(4.5rem, 8vw, 12rem);
+    padding-inline: clamp(2rem, 6vw, 11rem);
+  }
+}
+
+@utility landing-panel {
+  width: 100%;
+
+  @media (width >= 68.75rem) {
+    width: clamp(27.5rem, 32vw, 46rem);
+  }
+}
+
+@utility landing-headline {
+  @media (width >= 68.75rem) {
+    font-size: calc(clamp(48px, 3.6vw, 88px) * var(--font-display-scale, 1));
+  }
+}
+
+@utility landing-cover {
+  @media (width >= 68.75rem) {
+    width: clamp(5.25rem, 7.4vw, 11.5rem);
+  }
+}
+
+/* DESIGN.md §6 — `PageColumns`: one column, two from 896px of room, three from 1536px. With three
+   groups in two columns the third goes under the first, so neither column is left half empty. */
+@utility page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+
+  @container (width >= 56rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    &:has(> :nth-child(3)) {
+      grid-template-rows: auto 1fr;
+    }
+
+    & > :nth-child(2):not(:last-child) {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+    }
+  }
+
+  @container (width >= 96rem) {
+    &:has(> :nth-child(3)) {
+      grid-template-rows: auto;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    & > :nth-child(2):not(:last-child) {
+      grid-row: auto;
+    }
+  }
+}
+
+/* DESIGN.md §6 — a short column beside a long one stays in view: a preview next to its controls, a
+   list next to its detail. Only where the window is tall enough to hold it whole. */
+@utility column-sticky {
+  @container (width >= 56rem) {
+    @media (height >= 50rem) {
+      position: sticky;
+      top: 1.5rem;
+      align-self: start;
+    }
+  }
+}
+
 /* DESIGN.md §7.4.1 — a shaped section's heading on the phone's Discover. */
 @utility type-shelf {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: 20px;
+  font-size: clamp(20px, 0.55cqw + 13.5px, 26px);
   font-weight: var(--font-display-weight, 600);
   letter-spacing: var(--font-display-tracking, -0.01em);
   line-height: 1.2;
 }
 
 @utility type-news {
-  font-size: 14px;
+  font-size: clamp(14px, 0.2cqw + 11.7px, 16px);
   line-height: 1.45;
 }
 
@@ -1746,14 +1952,14 @@
 @utility genre-tile {
   position: relative;
   display: flex;
-  min-height: 76px;
+  min-height: clamp(76px, 2cqw + 53px, 100px);
   align-items: flex-end;
   overflow: hidden;
   border-radius: 0.875rem;
   background-color: var(--muted);
   padding: 12px;
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: 17px;
+  font-size: clamp(17px, 0.2cqw + 14px, 19px);
   font-weight: var(--font-display-weight, 600);
   line-height: 1.15;
   text-align: start;
@@ -1836,6 +2042,11 @@
   @media (width >= 37.5rem) {
     min-height: clamp(20rem, 100svh - 8rem, 30rem);
   }
+
+  /* A wide window gets a taller poster: 480px at 1440, 564px at 1920, 640px at 2560. */
+  @media (width >= 68.75rem) {
+    min-height: clamp(20rem, 100svh - 8rem, clamp(30rem, 18vw + 218px, 40rem));
+  }
 }
 
 @utility poster-hero-art {
@@ -1878,7 +2089,7 @@
   }
 
   @media (width >= 68.75rem) {
-    width: min(56% + 3rem, 41.75rem);
+    width: min(56% + 3rem, clamp(41.75rem, 34vw - 40px, 50.5rem));
     padding-inline-start: 3rem;
   }
 }
@@ -1937,7 +2148,7 @@
 
 @utility type-poster-title {
   font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
-  font-size: calc(28px * var(--font-display-scale, 1));
+  font-size: calc(clamp(28px, 0.9vw + 15px, 38px) * var(--font-display-scale, 1));
   font-weight: var(--font-display-weight, 600);
   letter-spacing: var(--font-display-tracking, -0.02em);
   line-height: 1.15;
@@ -3213,6 +3424,7 @@
 }
 @media (width >= 52.5rem) {
   [data-slot="status-page"][data-art-style="broken-koma"] {
+    max-width: none;
     display: grid;
     grid-template-columns: 1fr 1fr;
     column-gap: 3rem;
@@ -3261,6 +3473,81 @@
   font-size: clamp(2.125rem, calc(3vw + 1rem), 3rem);
   line-height: 1.05;
   letter-spacing: -0.022em;
+}
+/* DESIGN.md §6 — on a wide window the art takes the left half and the text and actions the right, so
+   the page is used from side to side. A whole page measures the window; a state inside a page
+   measures the room it has. Broken Koma already stands this way. */
+@media (width >= 80rem) {
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: clamp(3rem, 5vw, 7rem);
+    align-items: start;
+    justify-items: start;
+    max-width: none;
+    min-height: min(44rem, 80svh);
+    align-content: center;
+    text-align: start;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > :not([data-slot="status-page-art"], [data-slot="status-page-texture"]) {
+    grid-column: 2;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-copy"] {
+    align-items: flex-start;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-actions"] {
+    justify-content: flex-start;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-art"] {
+    grid-row: 1 / span 5;
+    grid-column: 1;
+    justify-content: flex-end;
+  }
+  [data-slot="status-page"][data-size="page"]:not([data-art-style="broken-koma"])
+    [data-slot="theme-pet"] {
+    width: min(100%, clamp(23.75rem, 26vw, 40rem));
+    margin-inline: 0;
+  }
+}
+@container (width >= 56rem) {
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    column-gap: clamp(3rem, 5vw, 7rem);
+    align-items: start;
+    justify-items: start;
+    max-width: none;
+    text-align: start;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > :not([data-slot="status-page-art"], [data-slot="status-page-texture"]) {
+    grid-column: 2;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-copy"] {
+    align-items: flex-start;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-actions"] {
+    justify-content: flex-start;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    > [data-slot="status-page-art"] {
+    grid-row: 1 / span 5;
+    grid-column: 1;
+    justify-content: flex-end;
+  }
+  [data-slot="status-page"][data-size="compact"]:not([data-art-style="broken-koma"])
+    [data-slot="theme-pet"] {
+    width: min(100%, clamp(23.75rem, 26vw, 40rem));
+    margin-inline: 0;
+  }
 }
 [data-slot="status-page-texture"] {
   position: absolute;

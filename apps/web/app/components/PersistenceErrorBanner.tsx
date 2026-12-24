@@ -21,7 +21,7 @@ interface ErrorBannerProps {
 function ErrorBanner({ title, description, actionLabel, onRetry }: ErrorBannerProps) {
   return (
     <div className="px-3 pt-3">
-      <Alert variant="destructive" role="alert" className="mx-auto max-w-3xl">
+      <Alert variant="destructive" role="alert">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <AlertTitle>{title}</AlertTitle>

@@ -19,11 +19,11 @@ import { SCROLL_EDGE_CUE, SCROLL_EDGE_PADDING } from './scroll-edge-cue.js';
 
 export type RailSize = 'cover-sm' | 'cover-md' | 'card';
 
-/** 132px / 148px / 280px; a phone shows about 2.4 medium covers. */
+/** 132px / 148px / 280px, larger on a wide page; a phone shows about 2.4 medium covers. */
 const ITEM_WIDTH: Record<RailSize, string> = {
-  'cover-sm': 'w-33',
-  'cover-md': 'w-37',
-  card: 'w-70',
+  'cover-sm': 'rail-cover-sm',
+  'cover-md': 'rail-cover-md',
+  card: 'rail-card',
 };
 
 const RailSizeContext = React.createContext<RailSize>('cover-md');
@@ -83,7 +83,7 @@ export function Rail({
               : label !== undefined
                 ? { 'aria-label': label }
                 : {})}
-            className="flex w-max gap-3 p-1"
+            className="flex w-max rail-gap p-1"
           >
             {children}
           </UiSdkScrollAreaContent>

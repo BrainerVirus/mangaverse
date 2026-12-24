@@ -158,6 +158,7 @@ export { resolveGlassProfile } from './lib/glass-profile.js';
 export type { GlassProfileInput } from './lib/glass-profile.js';
 
 export { PageContainer } from './components/page-container.js';
+export { PageColumn, PageColumns } from './components/page-columns.js';
 export { PageHeader, PageHeaderAccessoryProvider } from './components/page-header.js';
 
 export { EmptyState } from './components/empty-state.js';
@@ -194,6 +195,7 @@ export { SegmentedControl } from './components/segmented-control.js';
 export { ThemePreview } from './components/theme-preview.js';
 
 export type { PageContainerProps } from './components/page-container.js';
+export type { PageColumnsProps } from './components/page-columns.js';
 export type { PageHeaderProps } from './components/page-header.js';
 export type { EmptyStateProps, EmptyStateType } from './components/empty-state.js';
 export type { DividedListProps, DividedRowProps } from './components/divided-list.js';

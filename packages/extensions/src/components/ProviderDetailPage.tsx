@@ -25,6 +25,8 @@ import {
   SettingsSection,
   Switch,
   PageContainer,
+  PageColumn,
+  PageColumns,
   PageHeader,
   buttonSizes,
   buttonVariants,
@@ -1489,111 +1491,124 @@ export function ProviderDetailPage({
 
       <ProviderWarningsAlert provider={provider} labels={copy} />
 
-      {affectedTitles === undefined ? null : (
-        <ProviderAffectedTitlesSection
-          providerHealth={provider.health}
-          healthReport={health?.report ?? null}
-          unreachableCause={unreachableCause}
-          affectedTitles={affectedTitles}
-          labels={copy}
-        />
-      )}
+      <PageColumns gap="loose">
+        <PageColumn>
+          {affectedTitles === undefined ? null : (
+            <ProviderAffectedTitlesSection
+              providerHealth={provider.health}
+              healthReport={health?.report ?? null}
+              unreachableCause={unreachableCause}
+              affectedTitles={affectedTitles}
+              labels={copy}
+            />
+          )}
 
-      <ProviderOverviewSection provider={provider} labels={copy} />
+          <ProviderOverviewSection provider={provider} labels={copy} />
 
-      <ProviderOperationsSections
-        providerId={providerId}
-        data={data}
-        activity={activity}
-        health={health}
-        update={update}
-        updateConfirmOpen={updateConfirmOpen}
-        onUpdateConfirmOpenChange={setUpdateConfirmOpen}
-        labels={copy}
-      />
+          <ProviderOperationsSections
+            providerId={providerId}
+            data={data}
+            activity={activity}
+            health={health}
+            update={update}
+            updateConfirmOpen={updateConfirmOpen}
+            onUpdateConfirmOpenChange={setUpdateConfirmOpen}
+            labels={copy}
+          />
+        </PageColumn>
+        <PageColumn>
+          <ProviderSettingsForm
+            key={`${provider.id}:${JSON.stringify(data.settings)}`}
+            manifest={provider.manifest}
+            settings={data.settings}
+            isSaving={isSavingSettings}
+            isSaved={settingsSaved}
+            errorMessage={settingsError}
+            onSave={onSaveSettings}
+            {...(appContentSelection === undefined ? {} : { appContentSelection })}
+            {...(renderContentNoMatch === undefined ? {} : { renderContentNoMatch })}
+            labels={copy.settingsForm}
+          />
 
-      <ProviderSettingsForm
-        key={`${provider.id}:${JSON.stringify(data.settings)}`}
-        manifest={provider.manifest}
-        settings={data.settings}
-        isSaving={isSavingSettings}
-        isSaved={settingsSaved}
-        errorMessage={settingsError}
-        onSave={onSaveSettings}
-        {...(appContentSelection === undefined ? {} : { appContentSelection })}
-        {...(renderContentNoMatch === undefined ? {} : { renderContentNoMatch })}
-        labels={copy.settingsForm}
-      />
-
-      <SettingsSection title={copy.capabilitiesTitle} description={copy.capabilitiesDescription}>
-        <div className="flex flex-col gap-4">
-          {enabledCapabilities.length > 0 ? (
-            <ul className="flex flex-wrap gap-2">
-              {enabledCapabilities.map((row) => (
-                <li key={row.key}>
-                  <Badge>{copy.capabilityLabel(row.key)}</Badge>
-                </li>
+          <SettingsSection
+            title={copy.capabilitiesTitle}
+            description={copy.capabilitiesDescription}
+          >
+            <div className="flex flex-col gap-4">
+              {enabledCapabilities.length > 0 ? (
+                <ul className="flex flex-wrap gap-2">
+                  {enabledCapabilities.map((row) => (
+                    <li key={row.key}>
+                      <Badge>{copy.capabilityLabel(row.key)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">{copy.noEnabledCapabilities}</p>
+              )}
+              {disabledCapabilities.length > 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {copy.disabledCapabilities(
+                    disabledCapabilities.map((row) => copy.capabilityLabel(row.key)),
+                  )}
+                </p>
+              ) : null}
+            </div>
+          </SettingsSection>
+        </PageColumn>
+        <PageColumn>
+          <SettingsSection title={copy.permissionsTitle} description={copy.permissionsDescription}>
+            <ul className="flex flex-col gap-3">
+              {permissions.map((row) => (
+                <ListRow as="li" key={row.key} tone="plain" padding="md">
+                  <p className="font-medium">{copy.permissionLabel(row.key)}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {copy.permissionDescription(row.key)}
+                  </p>
+                </ListRow>
               ))}
             </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{copy.noEnabledCapabilities}</p>
-          )}
-          {disabledCapabilities.length > 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {copy.disabledCapabilities(
-                disabledCapabilities.map((row) => copy.capabilityLabel(row.key)),
-              )}
-            </p>
-          ) : null}
-        </div>
-      </SettingsSection>
+          </SettingsSection>
 
-      <SettingsSection title={copy.permissionsTitle} description={copy.permissionsDescription}>
-        <ul className="flex flex-col gap-3">
-          {permissions.map((row) => (
-            <ListRow as="li" key={row.key} tone="plain" padding="md">
-              <p className="font-medium">{copy.permissionLabel(row.key)}</p>
-              <p className="text-sm text-muted-foreground">{copy.permissionDescription(row.key)}</p>
-            </ListRow>
-          ))}
-        </ul>
-      </SettingsSection>
-
-      <SettingsSection title={copy.contentFlagsTitle} description={copy.contentFlagsDescription}>
-        <DividedList as="dl">
-          <DividedRow as="div" data-testid="content-flag-tile">
-            <dt>{copy.contentFlagNames.nsfw}</dt>
-            <dd>
-              <Switch
-                checked={provider.manifest.contentFlags.nsfw}
-                disabled
-                aria-label={copy.contentFlagAria('nsfw')}
-              />
-            </dd>
-          </DividedRow>
-          <DividedRow as="div" data-testid="content-flag-tile">
-            <dt>{copy.contentFlagNames.suggestive}</dt>
-            <dd>
-              <Switch
-                checked={provider.manifest.contentFlags.suggestive}
-                disabled
-                aria-label={copy.contentFlagAria('suggestive')}
-              />
-            </dd>
-          </DividedRow>
-          <DividedRow as="div" data-testid="content-flag-tile">
-            <dt>{copy.contentFlagNames.violence}</dt>
-            <dd>
-              <Switch
-                checked={provider.manifest.contentFlags.violence}
-                disabled
-                aria-label={copy.contentFlagAria('violence')}
-              />
-            </dd>
-          </DividedRow>
-        </DividedList>
-      </SettingsSection>
-
+          <SettingsSection
+            title={copy.contentFlagsTitle}
+            description={copy.contentFlagsDescription}
+          >
+            <DividedList as="dl">
+              <DividedRow as="div" data-testid="content-flag-tile">
+                <dt>{copy.contentFlagNames.nsfw}</dt>
+                <dd>
+                  <Switch
+                    checked={provider.manifest.contentFlags.nsfw}
+                    disabled
+                    aria-label={copy.contentFlagAria('nsfw')}
+                  />
+                </dd>
+              </DividedRow>
+              <DividedRow as="div" data-testid="content-flag-tile">
+                <dt>{copy.contentFlagNames.suggestive}</dt>
+                <dd>
+                  <Switch
+                    checked={provider.manifest.contentFlags.suggestive}
+                    disabled
+                    aria-label={copy.contentFlagAria('suggestive')}
+                  />
+                </dd>
+              </DividedRow>
+              <DividedRow as="div" data-testid="content-flag-tile">
+                <dt>{copy.contentFlagNames.violence}</dt>
+                <dd>
+                  <Switch
+                    checked={provider.manifest.contentFlags.violence}
+                    disabled
+                    aria-label={copy.contentFlagAria('violence')}
+                  />
+                </dd>
+              </DividedRow>
+            </DividedList>
+          </SettingsSection>
+        </PageColumn>
+      </PageColumns>
       <UninstallProviderDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}

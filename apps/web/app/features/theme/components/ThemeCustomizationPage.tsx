@@ -11,6 +11,8 @@ import {
   AppearanceSelector,
   ThemeOption,
   ThemePreview,
+  PageColumn,
+  PageColumns,
   PageContainer,
   PageHeader,
   type ThemeDefinition as PreviewThemeDefinition,
@@ -90,7 +92,8 @@ function ThemeTileText({
 }
 
 /** Two columns from the phone up: seventeen presets in one column ran past 8,000px. */
-const THEME_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3';
+const THEME_GRID =
+  'grid grid-cols-2 gap-3 @xl:gap-4 @4xl:grid-cols-3 @6xl:grid-cols-4 @min-[1536px]:grid-cols-5 @min-[2000px]:grid-cols-7';
 
 function ThemePresetCard({
   presetId,
@@ -410,7 +413,7 @@ function ThemeSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3">
+    <section className="@container flex flex-col gap-3">
       <div className="flex flex-col gap-1">
         <h2 className="type-heading text-foreground">{title}</h2>
         {description === undefined ? null : (
@@ -468,7 +471,7 @@ function LocalizedThemeCustomizationPage({
 
   if (isLoading) {
     return (
-      <PageContainer variant="read" className="max-w-5xl">
+      <PageContainer variant="read">
         <section aria-label={title} className="flex flex-col gap-6">
           <ThemeHeading />
           <LoadingState type="sections" count={2} />
@@ -479,7 +482,7 @@ function LocalizedThemeCustomizationPage({
 
   if (isError || settings === undefined) {
     return (
-      <PageContainer variant="read" className="max-w-5xl">
+      <PageContainer variant="read">
         <section aria-label={title}>
           <ErrorState
             title={t({
@@ -516,7 +519,7 @@ function LocalizedThemeCustomizationPage({
   );
 
   return (
-    <PageContainer variant="read" className="max-w-5xl">
+    <PageContainer variant="read">
       <section aria-label={title} className="flex flex-col gap-6">
         <ThemeHeading />
 
@@ -538,20 +541,24 @@ function LocalizedThemeCustomizationPage({
           </Alert>
         )}
 
-        <AppearanceSection
-          settings={settings}
-          usesSystemAppearance={usesSystemAppearance}
-          appearanceLocked={appearanceLocked}
-          isSaving={isSaving}
-          lightTheme={appearanceLightTheme}
-          darkTheme={appearanceDarkTheme}
-          onChange={onChange}
-        />
+        <PageColumns gap="loose">
+          <PageColumn>
+            <AppearanceSection
+              settings={settings}
+              usesSystemAppearance={usesSystemAppearance}
+              appearanceLocked={appearanceLocked}
+              isSaving={isSaving}
+              lightTheme={appearanceLightTheme}
+              darkTheme={appearanceDarkTheme}
+              onChange={onChange}
+            />
 
-        <ThemePetPicker settings={settings} disabled={isSaving} onChange={onChange} />
-
-        <ThemeStatusStylePicker settings={settings} disabled={isSaving} onChange={onChange} />
-
+            <ThemePetPicker settings={settings} disabled={isSaving} onChange={onChange} />
+          </PageColumn>
+          <PageColumn>
+            <ThemeStatusStylePicker settings={settings} disabled={isSaving} onChange={onChange} />
+          </PageColumn>
+        </PageColumns>
         <ThemeSection
           title={t({ id: 'theme.gallery.builtInThemes', message: 'Built-in themes' })}
           description={t({

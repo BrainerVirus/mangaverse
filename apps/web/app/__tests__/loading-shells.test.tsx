@@ -227,9 +227,9 @@ describe('browse pages while their rows load', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
     expect(container.querySelectorAll('[data-poster-hero-skeleton]')).toHaveLength(1);
-    // Three rails, news (3), chart (5), wall (8).
+    // Three rails, then the widest window's news (9), chart (9) and wall (14); CSS hides the rest.
     expect(container.querySelectorAll('[data-discover-loading] .aspect-2\\/3')).toHaveLength(
-      3 * DISCOVER_PREVIEW_SIZE + 3 + 5 + 8,
+      3 * DISCOVER_PREVIEW_SIZE + 9 + 9 + 14,
     );
     expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(3);
     expect(

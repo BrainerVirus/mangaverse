@@ -132,7 +132,7 @@ function isPoster(density: Density): boolean {
 const ROW_COVER: Record<RowDensity, string> = {
   list: 'h-20 w-14 rounded-control',
   compact: 'h-16 w-12 rounded-control',
-  line: 'cover-frame aspect-2/3 w-11',
+  line: 'cover-frame aspect-2/3 row-cover',
 };
 
 function PlainCover({ manga }: { manga: MangaIdentity }) {

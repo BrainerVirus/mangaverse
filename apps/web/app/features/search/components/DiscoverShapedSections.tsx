@@ -7,17 +7,44 @@ import type { MangaId, MangaIdentity } from '@app/shared';
 import { discoverShape, GENRES_ID, sectionSpace } from './discover-shapes.js';
 import { ResultCard } from './ResultCard.js';
 
-const NEWS_COUNT = 3;
-const CHART_COUNT = 5;
-const WALL_COUNT = 8;
-const GENRE_COUNT = 6;
+/**
+ * How many titles a shape shows: on a phone or tablet, from 960px of page, from 1400px and from
+ * 2000px. All are in the page and the narrower ones are hidden by CSS, so a resize never waits.
+ */
+type Counts = readonly [base: number, wide: number, wider: number, widest: number];
+const NEWS_COUNTS: Counts = [3, 6, 9, 9];
+const CHART_COUNTS: Counts = [5, 5, 7, 9];
+const WALL_COUNTS: Counts = [8, 8, 10, 14];
+const GENRE_COUNTS: Counts = [6, 6, 8, 12];
 
-const NEWS_LIST = 'flex flex-col divide-y divide-border desktop:max-w-225';
-/** The chart scrolls edge to edge: it takes back the page's gutter and gives one to its content. */
+/** Hides a place until the page is wide enough for it. */
+function placeClass(index: number, [base, wide, wider]: Counts): string {
+  if (index < base) return '';
+  if (index < wide) return 'hidden @min-[960px]:block';
+  if (index < wider) return 'hidden @min-[1400px]:block';
+  return 'hidden @min-[2000px]:block';
+}
+
+const NEWS_LIST = 'grid grid-cols-1 gap-x-10 @min-[960px]:grid-cols-2 @min-[1400px]:grid-cols-3';
+/** A row's line is under it; the last row of a single column has none. */
+function newsRow(index: number): string {
+  const last = index === NEWS_COUNTS[0] - 1;
+  return cn(
+    'border-border',
+    last ? 'border-b-0 @min-[960px]:border-b' : 'border-b',
+    placeClass(index, NEWS_COUNTS),
+  );
+}
+/**
+ * On a phone or tablet the chart scrolls edge to edge: it takes back the page's gutter and gives
+ * one to its content. A wide page shows its places in one row that fills it.
+ */
 const CHART_ROW =
-  '-mx-4 -my-0.5 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-6 desktop:-mx-12 desktop:scroll-px-12 desktop:px-12';
-const WALL_GRID = 'grid grid-cols-4 gap-1 tablet:grid-cols-8';
-const GENRE_GRID = 'grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-6';
+  '-mx-4 -my-0.5 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-6 desktop:-mx-12 desktop:scroll-px-12 desktop:px-12 @min-[960px]:mx-0 @min-[960px]:grid @min-[960px]:grid-cols-5 @min-[960px]:gap-3 @min-[960px]:overflow-x-visible @min-[960px]:px-0 @min-[1400px]:grid-cols-7 @min-[2000px]:grid-cols-9';
+const WALL_GRID =
+  'grid grid-cols-4 gap-1 tablet:grid-cols-8 @min-[1400px]:grid-cols-10 @min-[2000px]:grid-cols-14';
+const GENRE_GRID =
+  'grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-6 @min-[1400px]:grid-cols-8 @min-[2000px]:grid-cols-12';
 
 /** What the page calls its shaped sections: by what they are for, not by how a source sorts. */
 const SHAPED_TITLES: Readonly<Record<string, MessageDescriptor>> = {
@@ -28,9 +55,13 @@ const SHAPED_TITLES: Readonly<Record<string, MessageDescriptor>> = {
 };
 
 /** The empty slots after a short answer, so the next section stays where its placeholder was. */
-function emptySlots(shown: number, count: number, className: string, box: string): ReactNode {
-  return Array.from({ length: Math.max(0, count - shown) }, (_, index) => (
-    <li key={`empty-${index}`} aria-hidden="true" className={className}>
+function emptySlots(shown: number, counts: Counts, className: string, box: string): ReactNode {
+  return Array.from({ length: Math.max(0, counts[3] - shown) }, (_, index) => (
+    <li
+      key={`empty-${index}`}
+      aria-hidden="true"
+      className={cn(className, placeClass(shown + index, counts))}
+    >
       <div className={box} />
     </li>
   ));
@@ -97,11 +128,13 @@ function Ranked({ rank, children }: { readonly rank: number; readonly children: 
       <span
         aria-hidden="true"
         data-chart-rank=""
-        className="chart-rank pointer-events-none -mr-4 min-w-15.5 text-end"
+        className="chart-rank pointer-events-none -mr-4 min-w-15.5 text-end @min-[960px]:-mr-6 @min-[960px]:flex @min-[960px]:w-24 @min-[960px]:shrink-0 @min-[960px]:justify-end"
       >
         {rank}
       </span>
-      <div className="relative h-42 w-28">{children}</div>
+      <div className="relative h-42 w-28 @min-[960px]:aspect-2/3 @min-[960px]:h-auto @min-[960px]:w-auto @min-[960px]:min-w-0 @min-[960px]:flex-1">
+        {children}
+      </div>
     </div>
   );
 }
@@ -143,39 +176,54 @@ export function DiscoverShapedSection({
     />
   );
   if (shape === 'news') {
-    const shown = results.slice(0, NEWS_COUNT);
+    const shown = results.slice(0, NEWS_COUNTS[3]);
     return (
-      <ul aria-labelledby={labelledBy} className={NEWS_LIST}>
-        {shown.map((manga) => (
-          <li key={manga.id}>{card(manga, 'line')}</li>
-        ))}
-        {emptySlots(shown.length, NEWS_COUNT, 'border-transparent px-1 py-2', 'aspect-2/3 w-11')}
-      </ul>
+      <div className="@container">
+        <ul aria-labelledby={labelledBy} className={NEWS_LIST}>
+          {shown.map((manga, index) => (
+            <li key={manga.id} className={newsRow(index)}>
+              {card(manga, 'line')}
+            </li>
+          ))}
+          {emptySlots(
+            shown.length,
+            NEWS_COUNTS,
+            'border-b border-transparent px-1 py-2',
+            'aspect-2/3 row-cover',
+          )}
+        </ul>
+      </div>
     );
   }
   if (shape === 'wall') {
-    const shown = results.slice(0, WALL_COUNT);
+    const shown = results.slice(0, WALL_COUNTS[3]);
     return (
-      <ul aria-labelledby={labelledBy} className={WALL_GRID}>
-        {shown.map((manga) => (
-          <li key={manga.id}>{card(manga, 'tile')}</li>
-        ))}
-        {emptySlots(shown.length, WALL_COUNT, '', 'aspect-2/3')}
-      </ul>
+      <div className="@container">
+        <ul aria-labelledby={labelledBy} className={WALL_GRID}>
+          {shown.map((manga, index) => (
+            <li key={manga.id} className={placeClass(index, WALL_COUNTS)}>
+              {card(manga, 'tile')}
+            </li>
+          ))}
+          {emptySlots(shown.length, WALL_COUNTS, '', 'aspect-2/3')}
+        </ul>
+      </div>
     );
   }
   return (
-    <ol aria-labelledby={labelledBy} data-chart="" className={CHART_ROW}>
-      {results.slice(0, CHART_COUNT).map((manga, index) => (
-        <li key={manga.id} className="shrink-0 snap-start">
-          <Ranked rank={index + 1}>
-            {/* Inside the positioned box: loose in the row it would widen the page. */}
-            <span className="sr-only">{`${index + 1}.`}</span>
-            {card(manga, 'cover')}
-          </Ranked>
-        </li>
-      ))}
-    </ol>
+    <div className="@container">
+      <ol aria-labelledby={labelledBy} data-chart="" className={CHART_ROW}>
+        {results.slice(0, CHART_COUNTS[3]).map((manga, index) => (
+          <li key={manga.id} className={cn('shrink-0 snap-start', placeClass(index, CHART_COUNTS))}>
+            <Ranked rank={index + 1}>
+              {/* Inside the positioned box: loose in the row it would widen the page. */}
+              <span className="sr-only">{`${index + 1}.`}</span>
+              {card(manga, 'cover')}
+            </Ranked>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -208,22 +256,24 @@ export function DiscoverGenres({
       className={cn('flex flex-col', sectionSpace(GENRES_ID))}
     >
       <DiscoverShapedHeading sectionId={GENRES_ID} />
-      <ul data-testid="discover-genres" className={GENRE_GRID}>
-        {genres.slice(0, GENRE_COUNT).map((genre, index) => (
-          <li key={genre.id} className="flex">
-            <button
-              type="button"
-              className={cn(
-                'genre-tile press-card w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-                GENRE_TONES[index % GENRE_TONES.length],
-              )}
-              onClick={() => onOpenGenre(genre.id)}
-            >
-              <span className="relative wrap-anywhere">{genre.title}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="@container">
+        <ul data-testid="discover-genres" className={GENRE_GRID}>
+          {genres.slice(0, GENRE_COUNTS[3]).map((genre, index) => (
+            <li key={genre.id} className={placeClass(index, GENRE_COUNTS)}>
+              <button
+                type="button"
+                className={cn(
+                  'genre-tile press-card w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+                  GENRE_TONES[index % GENRE_TONES.length],
+                )}
+                onClick={() => onOpenGenre(genre.id)}
+              >
+                <span className="relative wrap-anywhere">{genre.title}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
@@ -237,46 +287,58 @@ export function DiscoverShapedSkeleton({ sectionId }: { readonly sectionId: stri
   switch (discoverShape(sectionId)) {
     case 'news':
       return (
-        <div className={NEWS_LIST}>
-          {Array.from({ length: NEWS_COUNT }, (_, index) => (
-            <div key={index}>
-              <div className="flex items-center gap-3 px-1 py-2">
-                <Skeleton className="aspect-2/3 w-11 shrink-0" />
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <Skeleton className={cn('h-3.5', index % 2 === 0 ? 'w-3/5' : 'w-2/5')} />
-                  <Skeleton className="h-3 w-1/4" />
+        <div className="@container">
+          <div className={NEWS_LIST}>
+            {Array.from({ length: NEWS_COUNTS[3] }, (_, index) => (
+              <div key={index} className={newsRow(index)}>
+                <div className="flex items-center gap-3 px-1 py-2">
+                  <div className="row-cover shrink-0">
+                    <Skeleton className="aspect-2/3 w-full" />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <Skeleton className={cn('h-3.5', index % 2 === 0 ? 'w-3/5' : 'w-2/5')} />
+                    <Skeleton className="h-3 w-1/4" />
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       );
     case 'chart':
       return (
-        <div className={cn(CHART_ROW, 'overflow-x-hidden')}>
-          {Array.from({ length: CHART_COUNT }, (_, index) => (
-            <div key={index} className="shrink-0">
-              <Ranked rank={index + 1}>
-                <Skeleton className="aspect-2/3 w-full" />
-              </Ranked>
-            </div>
-          ))}
+        <div className="@container">
+          <div className={cn(CHART_ROW, 'overflow-x-hidden')}>
+            {Array.from({ length: CHART_COUNTS[3] }, (_, index) => (
+              <div key={index} className={cn('shrink-0', placeClass(index, CHART_COUNTS))}>
+                <Ranked rank={index + 1}>
+                  <Skeleton className="aspect-2/3 w-full" />
+                </Ranked>
+              </div>
+            ))}
+          </div>
         </div>
       );
     case 'genres':
       return (
-        <div className={GENRE_GRID}>
-          {Array.from({ length: GENRE_COUNT }, (_, index) => (
-            <div key={index} className="genre-tile" />
-          ))}
+        <div className="@container">
+          <div className={GENRE_GRID}>
+            {Array.from({ length: GENRE_COUNTS[3] }, (_, index) => (
+              <div key={index} className={placeClass(index, GENRE_COUNTS)}>
+                <div className="genre-tile" />
+              </div>
+            ))}
+          </div>
         </div>
       );
     case 'wall':
       return (
-        <div className={WALL_GRID}>
-          {Array.from({ length: WALL_COUNT }, (_, index) => (
-            <div key={index} className={SQUARE_SKELETON} />
-          ))}
+        <div className="@container">
+          <div className={WALL_GRID}>
+            {Array.from({ length: WALL_COUNTS[3] }, (_, index) => (
+              <div key={index} className={cn(SQUARE_SKELETON, placeClass(index, WALL_COUNTS))} />
+            ))}
+          </div>
         </div>
       );
     default:

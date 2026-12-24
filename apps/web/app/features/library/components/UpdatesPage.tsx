@@ -290,7 +290,7 @@ function FailuresSection({
                 comment: 'Failure list accessible name; provider name follows.',
                 message: `Failures from ${provider}`,
               })}
-              className="flex flex-col gap-2"
+              className="grid grid-cols-1 gap-2 @4xl:grid-cols-2 @min-[1536px]:grid-cols-3"
             >
               {group.items.map((item) => (
                 <ListRow
@@ -432,7 +432,10 @@ function InboxSection({
               <h3 id={`updates-day-${group.key}`} className="type-label text-muted-foreground">
                 {dayLabel(group)}
               </h3>
-              <ul aria-label={dayLabel(group)} className="flex flex-col gap-2">
+              <ul
+                aria-label={dayLabel(group)}
+                className="grid grid-cols-1 gap-2 @4xl:grid-cols-2 @min-[1536px]:grid-cols-3"
+              >
                 {group.events.map((event) => (
                   <EventRow
                     key={event.id}
@@ -522,7 +525,7 @@ function LocalizedUpdatesPage({
     <PageContainer variant="read">
       <section
         aria-label={t({ id: 'releaseRadar.title', message: 'Updates' })}
-        className="flex flex-col gap-6"
+        className="@container flex flex-col gap-6"
       >
         <UpdatesHeader
           status={status}

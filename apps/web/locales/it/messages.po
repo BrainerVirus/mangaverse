@@ -2683,6 +2683,21 @@ msgstr "Azione"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.adventure"
+msgstr "Avventura"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.comedy"
+msgstr "Commedia"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.drama"
+msgstr "Drammatico"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.fantasy"
 msgstr "Fantasy"
 
@@ -2693,8 +2708,23 @@ msgstr "Horror"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
+msgid "discover.genre.mystery"
+msgstr "Mistero"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.psychological"
+msgstr "Psicologico"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
 msgid "discover.genre.romance"
 msgstr "Romantico"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sciFi"
+msgstr "Fantascienza"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -15668,7 +15698,7 @@ msgstr "Aspetto scuro"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.description"
-msgstr "Scegli i semi e sintonizza l’accento, la superficie e la sensazione di contrasto. Le anteprime chiare e scure sopra si aggiornano immediatamente e puoi salvare in qualsiasi momento."
+msgstr "Scegli i semi e sintonizza l’accento, la superficie e la sensazione di contrasto. Le anteprime chiare e scure si aggiornano immediatamente e puoi salvare in qualsiasi momento."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
@@ -15739,7 +15769,7 @@ msgstr "Appuntato da questa preimpostazione"
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx
 msgid "theme.guided.seeds.description"
-msgstr "Ogni altro token deriva da questi dieci colori. L’anteprima sopra si aggiorna mentre trascini."
+msgstr "Ogni altro token deriva da questi dieci colori. L’anteprima si aggiorna mentre trascini."
 
 #. js-lingui-explicit-id
 #: app/features/theme/components/ThemeGuidedEditor.tsx

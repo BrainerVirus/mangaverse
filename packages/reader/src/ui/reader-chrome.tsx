@@ -477,7 +477,7 @@ function SplitPlateChrome(props: SplitPlateChromeProps) {
         </div>
       </div>
       <div className="pointer-events-auto absolute inset-x-0 bottom-0 safe-area-x safe-area-bottom">
-        <div className="mx-auto max-w-3xl pb-3">
+        <div className="mx-auto max-w-3xl pb-3 desktop:max-w-none">
           <div data-testid="reader-chrome-plate-bottom" className="relative isolate">
             <StagePlate bleed />
             <SplitPlateRail {...props} />

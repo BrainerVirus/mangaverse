@@ -1,0 +1,84 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+
+const SHOTS = process.env.WIDE_LAYOUT_SHOTS_DIR;
+
+/** The window as it is, one picture per screenful up to three. Only when a folder is given. */
+export async function wideShot(page: Page, name: string): Promise<void> {
+  if (SHOTS === undefined) return;
+  const size = page.viewportSize()!;
+  const folder = join(SHOTS, String(size.width));
+  mkdirSync(folder, { recursive: true });
+  await page.waitForTimeout(500);
+  for (let screen = 1; screen <= 3; screen += 1) {
+    const more = await page.evaluate((at) => {
+      const scroller = document.querySelector('main') ?? document.documentElement;
+      const top = (at - 1) * (scroller.clientHeight - 80);
+      scroller.scrollTop = top;
+      return at === 1 || top - scroller.scrollTop < scroller.clientHeight / 2;
+    }, screen);
+    if (!more) break;
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: join(folder, `${name}-${screen}.png`) });
+  }
+  await page.evaluate(() => {
+    (document.querySelector('main') ?? document.documentElement).scrollTop = 0;
+  });
+}
+
+export interface WidthUse {
+  /** Room between the content and the window's right edge that no content reaches. */
+  readonly blankRight: number;
+  /** The widest line of running text, in characters of its own size. */
+  readonly longestLine: number;
+  /** What the page scrolls sideways. */
+  readonly spill: number;
+}
+
+/**
+ * How a page uses its width. Text, pictures, controls and boxes with a fill or an edge count as
+ * content; the header does not, because its actions always sit at the far right.
+ */
+export function widthUse(page: Page): Promise<WidthUse> {
+  return page.evaluate(() => {
+    const main = document.querySelector('main') ?? document.body;
+    const frame = main.getBoundingClientRect();
+    const right = frame.left + main.clientWidth;
+    let reach = frame.left;
+    let longestLine = 0;
+    for (const element of main.querySelectorAll<HTMLElement>('*')) {
+      if (element.closest('[data-page-header], [aria-hidden="true"], svg svg')) continue;
+      const box = element.getBoundingClientRect();
+      if (box.width < 2 || box.height < 2) continue;
+      const style = getComputedStyle(element);
+      if (style.visibility === 'hidden') continue;
+      const text = Array.from(element.childNodes).some(
+        (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() !== '',
+      );
+      const painted =
+        element.matches('img, svg, button, input, a, textarea') ||
+        style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+        parseFloat(style.borderTopWidth) > 0 ||
+        style.boxShadow !== 'none';
+      if (painted) reach = Math.max(reach, Math.min(box.right, right));
+      if (!text) continue;
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      for (const line of range.getClientRects()) {
+        reach = Math.max(reach, Math.min(line.right, right));
+        if (element.matches('p, li, dd') && box.height > parseFloat(style.fontSize) * 2.4) {
+          longestLine = Math.max(longestLine, line.width / (parseFloat(style.fontSize) * 0.5));
+        }
+      }
+    }
+    return {
+      blankRight: Math.round(right - reach),
+      longestLine: Math.round(longestLine),
+      spill: Math.max(
+        main.scrollWidth - main.clientWidth,
+        document.documentElement.scrollWidth - innerWidth,
+      ),
+    };
+  });
+}

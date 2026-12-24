@@ -1,10 +1,15 @@
-import { Card, CardContent, Skeleton, WALL_GRID_CLASSES } from '@app/design-system';
+import { Card, CardContent, cn, Skeleton, WALL_GRID_CLASSES } from '@app/design-system';
+import { LIST_GRID_CLASSES } from '../library-layout-metrics.js';
 import { MangaCardSkeleton } from '@/components/manga/manga-card.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { LibraryLayoutMode } from '@app/shared';
 
-/** Two full rows at the widest column count. */
-const WALL_CELLS = Array.from({ length: 16 }, (_, index) => index);
+/** Two full rows at the widest column count; a narrower page hides the rest. */
+const WALL_CELLS = Array.from({ length: 28 }, (_, index) => index);
+
+/** Continue reading beside New chapters from 960px of page; alone, either takes the whole line. */
+export const LIBRARY_TOP =
+  'flex flex-col gap-6 @min-[960px]:grid @min-[960px]:grid-cols-12 @min-[960px]:gap-x-10 @min-[960px]:*:col-span-7 @min-[960px]:*:first:col-span-5 @min-[960px]:*:only:col-span-full';
 
 /**
  * The first shelf's heading line and its card, in their own boxes and without a name: which shelf comes first
@@ -12,14 +17,16 @@ const WALL_CELLS = Array.from({ length: 16 }, (_, index) => index);
  */
 function FirstShelfSkeleton() {
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-3">
+    <div className="flex w-full min-w-0 flex-col gap-3">
       <div aria-hidden className="flex items-center type-heading">
         {'\u00a0'}
         <Skeleton className="h-4 w-40" />
       </div>
       <Card>
-        <div className="flex items-center gap-3.5 p-3.5">
-          <Skeleton className="aspect-2/3 w-23 shrink-0" />
+        <div className="flex items-center gap-3.5 p-3.5 @min-[960px]:gap-5">
+          <div className="continue-cover shrink-0">
+            <Skeleton className="aspect-2/3 w-full" />
+          </div>
           <div className="flex min-w-0 flex-1 flex-col gap-3">
             <Skeleton className="h-5 w-40 max-w-full" />
             <Skeleton className="h-3 w-24" />
@@ -27,6 +34,37 @@ function FirstShelfSkeleton() {
           </div>
         </div>
       </Card>
+    </div>
+  );
+}
+
+/** The rows beside the first shelf. A narrow page has them under it, where it claims no second shelf. */
+function NextShelfSkeleton() {
+  return (
+    <div className="hidden min-w-0 flex-col gap-3 @min-[960px]:flex">
+      <div aria-hidden className="flex items-center type-heading">
+        {'\u00a0'}
+        <Skeleton className="h-4 w-32" />
+      </div>
+      <div className="grid grid-cols-1 gap-x-10 @min-[1400px]:grid-cols-2">
+        {[0, 1, 2, 3, 4, 5].map((row) => (
+          <div
+            key={row}
+            className={cn(
+              'items-center gap-3 border-b border-border px-1 py-2',
+              row < 3 ? 'flex' : 'hidden @min-[1400px]:flex',
+            )}
+          >
+            <div className="row-cover shrink-0">
+              <Skeleton className="aspect-2/3 w-full" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Skeleton className="h-3.5 w-2/5" />
+              <Skeleton className="h-3 w-1/4" />
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -59,19 +97,31 @@ function RowSkeleton({ layout }: { readonly layout: 'list' | 'compact' }) {
 function TitlesSkeleton({ layout }: { readonly layout: LibraryLayoutMode }) {
   if (layout === 'grid') {
     return (
-      <div aria-hidden="true" className={WALL_GRID_CLASSES}>
-        {WALL_CELLS.map((cell) => (
-          <MangaCardSkeleton key={cell} />
-        ))}
+      <div aria-hidden="true" className="@container">
+        <div className={WALL_GRID_CLASSES}>
+          {WALL_CELLS.map((cell) => (
+            <div
+              key={cell}
+              className={cn(
+                cell >= 16 && 'hidden',
+                cell >= 16 && (cell < 20 ? '@min-[1400px]:block' : '@min-[2000px]:block'),
+              )}
+            >
+              <MangaCardSkeleton />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
   if (layout === 'list') {
     return (
-      <div className="flex flex-col gap-3">
-        {[0, 1, 2, 3].map((row) => (
-          <RowSkeleton key={row} layout="list" />
-        ))}
+      <div className="@container">
+        <div className={LIST_GRID_CLASSES}>
+          {[0, 1, 2, 3, 4, 5].map((row) => (
+            <RowSkeleton key={row} layout="list" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -105,7 +155,12 @@ export function LibraryLoadingRegion(props: LibraryLoadingRegionProps) {
 function LibraryLoadingRegionContent({ layout }: LibraryLoadingRegionProps) {
   return (
     <div aria-busy="true" data-library-loading className="flex flex-col gap-6">
-      <FirstShelfSkeleton />
+      <div className="@container">
+        <div className={LIBRARY_TOP}>
+          <FirstShelfSkeleton />
+          <NextShelfSkeleton />
+        </div>
+      </div>
       <TitlesSkeleton layout={layout} />
     </div>
   );
