@@ -406,7 +406,8 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
     getCommunityScores: async (ctx, mangaIds) => {
       const params = new URLSearchParams();
       // Sorted, so the same page asks the same URL and a cache on the way can answer it.
-      for (const id of [...new Set(mangaIds.map(String))].sort()) params.append('manga[]', id);
+      for (const id of [...new Set<string>(mangaIds.map(String))].sort())
+        params.append('manga[]', id);
       const url = `${apiBase}/statistics/manga?${params.toString()}`;
       return parseStatisticsResponse(await requestJson(ctx, url, 'search'), '/statistics/manga');
     },
