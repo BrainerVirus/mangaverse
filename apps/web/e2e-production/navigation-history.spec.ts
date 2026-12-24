@@ -21,7 +21,7 @@ async function index(page: Page) {
 }
 
 async function openChapter(page: Page) {
-  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).first();
+  const chapter = page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).first();
   await expect(chapter).toBeEnabled({ timeout: 30_000 });
   await chapter.click();
   await expect(page).toHaveURL(/\/reader\//);

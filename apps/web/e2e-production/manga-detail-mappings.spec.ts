@@ -133,7 +133,7 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
   await page.getByRole('tab', { name: 'Chapters' }).click();
   await expect(page.getByTestId('chapter-summary')).toHaveText('138 unread');
 
-  // The long list mounts a window, not 138 rows; the last chapter still comes
+  // The long list mounts a window, not 138 rows; the last row, chapter 1, still comes
   // into reach by scrolling and opens from the keyboard.
   const chapterList = page.getByRole('list', { name: 'Chapters' });
   const mountedRows = chapterList.locator('li');
@@ -142,7 +142,7 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
   expect(await mountedRows.count()).toBeLessThan(40);
 
   // Keyboard-only reach: Tab continues from the last mounted row into the next
-  // unmounted one, and End jumps to the final chapter without pointer scrolling.
+  // unmounted one, and End jumps to the final row without pointer scrolling.
   const tabFrom = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('ol[data-virtualized] li')];
     const last = rows[rows.length - 1] as HTMLElement | undefined;
@@ -164,7 +164,7 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
     .toBe(tabFrom + 1);
 
   await page.keyboard.press('End');
-  const lastChapter = page.getByRole('button', { name: /^Open Ch\. 138 / });
+  const lastChapter = page.getByRole('button', { name: /^Open Chapter 1\b/ });
   await expect(lastChapter).toBeVisible({ timeout: 10_000 });
   await expect(lastChapter).toBeFocused();
   await page.keyboard.press('Enter');

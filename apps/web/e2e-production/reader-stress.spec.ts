@@ -6,7 +6,7 @@ import { routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 
 /** A 7.5-screen tall page at 390px: real decode work, tiled and virtualised. */
 const TALL_PAGE = pagePng(800, 6000);

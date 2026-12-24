@@ -12,7 +12,7 @@ import {
 test.describe.configure({ timeout: 180_000 });
 test.use({ ...devices['Pixel 7'], reducedMotion: 'reduce' });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 
 /** Overflow actions render as a menu on a fine pointer and as sheet rows on a coarse one. */
 function overflowAction(page: Page, name: string) {

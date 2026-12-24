@@ -12,7 +12,7 @@ const HINT = 'Color behind the page, independent of the app theme.';
 
 async function openChapter(page: Page, press: (target: Locator) => Promise<void>) {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await press(page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }));
+  await press(page.getByRole('button', { name: /Chapter 1 · The Summoner/ }));
   const stage = page.getByTestId('reader-surface');
   await expect(stage.locator('img').first()).toBeVisible({ timeout: 30_000 });
   return stage;

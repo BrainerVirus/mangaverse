@@ -10,7 +10,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - On phones, Discover opens with full-width covers you can swipe, each with its title, Open and a heart to save it, and the next section showing below (#771).
-- on phones, the title page opens with the cover art behind the header, fading into the page.
+- on phones, the title page opens with taller cover art behind the header, fading into the page, with Share and the menu on the art, a larger title, and a heart that shows whether the title is saved (#840).
+- a chapter is now one row, whatever languages it comes in: "Chapter 12" in your app's language, the languages it exists in and its age, newest first (#840).
+- the chapter language list shows only the languages the title has, with their short codes, and a title in one language shows it as plain text (#786, #840).
 - a title's offline badge now sits on its cover, and a chapter's download badge beside its name, so neither moves the page when it appears.
 - Covers are now posters: the art fills the card with the title inside it, so more titles fit on screen. The heart means "in my library" everywhere and saves in one tap with Undo, Favorite is now a star, and holding a cover opens a large preview with its main actions. List and compact rows have the heart too (#770).
 - installed sources now follow the signed source catalogue: it can add source families without an app update, approve releases for the web, pause or revoke a source, and offer updates without asking each source's site. Nothing changes until a catalogue is published. The web app now refuses to install a recipe it could never run (#788).
@@ -25,6 +27,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- the "added to library" message no longer covers the reading button (#840).
 - on phones, the search field now takes the full width, with Filters and Save search on a row below it, and the pinned bar no longer lets covers show through (#839).
 - A cover that cannot load now shows a lettered card and returns by itself.
 - on phones, moving focus to a control near the bottom of the screen now scrolls it clear of the navigation bar.

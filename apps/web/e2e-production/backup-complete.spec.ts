@@ -94,7 +94,7 @@ async function openReaderAt(page: Page, currentPage: number): Promise<void> {
   if ((await continueReading.count()) > 0) {
     await continueReading.click();
   } else {
-    const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+    const chapter = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
     await expect(chapter).toBeVisible({ timeout: 30_000 });
     await chapter.click({ force: true });
   }

@@ -15,7 +15,7 @@ for (const viewport of [
   }, testInfo) => {
     await page.setViewportSize(viewport);
     await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-    await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+    await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
     await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
     await showReaderControls(page);
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -107,7 +107,7 @@ test('Given the reader settings sheet, When it is closed, Then its exit transiti
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -206,7 +206,7 @@ test('Given the reader settings sheet, Then the scope spans the body inset, sele
   await stubCapableHardware(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });

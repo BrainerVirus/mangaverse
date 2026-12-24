@@ -408,7 +408,7 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
   reason if the save fails. Undo or a second tap after a removal restores the whole entry. Holding
-  it peeks and never toggles. *Favorite* is a star. A list or compact row stacks the same heart
+  it peeks and never toggles. _Favorite_ is a star. A list or compact row stacks the same heart
   above its menu button in a column the title never enters; with no art behind it, it has no disc and
   wears `progress-fill`, which clears 3:1 on `card` in every theme.
 - **Hold a cover to peek.** `createLongPress` (420ms; 10px of travel or any scroll cancels it) opens
@@ -493,6 +493,8 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
 - Use `Alert` for warnings, `Badge` for statuses, `Separator` for dividers and the shared toast host
   for brief feedback. Empty, loading and errors use `StateFrame`: explain the next action, use
   shape-matched `Skeleton`s or progress, and make failures specific and recoverable.
+- A toast never covers the main action: while an `ActionBar` is open, toasts rise above it
+  (`--toast-lift`).
 - Attribute provider results and partial failures and offer provider-level retry without replacing
   the whole page. When every Discover section of the active provider fails, show one page-level
   `ErrorState` (provider, shared cause when the errors match, Retry all) instead of repeated section
@@ -783,18 +785,20 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   `<html>`).
 - **Manga detail on a phone — art fades into the page** (below 600px by the screen, so a small
   landscape phone keeps the compact row): the cover is full-bleed art behind the title and the
-  actions, with no edge, radius, shadow or halo. The art row is `min(26rem, 49svh)` tall
-  (`detail-art-rows`), set by the screen and never by the cover or the text, and the title block
+  actions, with no edge, radius, shadow or halo. The art row is `min(30rem, 57svh)` tall (`detail-art-rows`), set by the screen and never by the cover or the text, and the title block
   stands on its bottom, so nothing under it moves as the art, source name or badges arrive.
-  `detail-art-fade` eases over 8rem and is the solid canvas from the title block's first line down:
-  text and controls never sit on art, so they keep the theme's own contrast over any cover. The
-  title (`type-display-lg`) takes at most three lines; a cut title is its own disclosure and unfolds
-  upward over the art. Then one line of alternative titles, one line of source and badges (the
-  source takes the room the badges leave and truncates, so its late name moves nothing), and one
-  action row: the reading action, the library toggle as its 44px icon, and the overflow menu. While
+  `detail-art-fade` is clear above 62% of the art's height and the solid canvas
+  from 24% down, and `detail-title-fade` keeps the canvas behind every line of the title however
+  tall it is, so text and controls keep the theme's own contrast over any cover. The title
+  (`type-detail-title`, 26px) takes at most three lines; a cut title is its own disclosure and unfolds
+  upward over the art. Then one line of
+  facts (`type-detail-facts`: the source, truncated, so its late name moves nothing), one action row
+  at 48px: the reading action and the library heart, filled when the title is saved, and two lines
+  of synopsis that unfold on a tap. The content rating and other titles are in the About tab. While
   chapters load a placeholder holds the reading action's place. Title, reading action and tabs fit
-  the first screen at 390x844. Back floats over the art on a `poster-disc`; once the title has
-  scrolled under it, a solid 56px canvas bar fades in with the title on one line (`aria-hidden`, the
+  the first screen at 390x844. Back, Share and the overflow menu float over the art on
+  `poster-disc`s 20px from the top; once the title has scrolled under them they rise into a solid
+  56px canvas bar that fades in with the title on one line (`aria-hidden`, the
   h1 keeps the name) and the tabs stick below it on the same solid canvas. A page with that bar marks it `data-no-top-fade`.
 - **Saved downloads never hold up a title, at any width:** they are a read of their own, so the title
   shows without them and their late answer moves nothing. The offline badge sits out of flow on the
@@ -820,14 +824,20 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   fold into one overflow `ActionMenu` with a heading per group. The filter is a
   `SegmentedControl size="sm" scroll` with the unread count in its Unread option; there is no
   summary line (the state is announced in a visually hidden live region) and no last-read text,
-  which the Continue button already says. The language is a short code and the chapter count
+  which the Continue button already says. The language is a short code and the number of rows
   (`ES 72`, `EN, ES +2`, `All 138`), with the full name for screen readers. It is a chip (outline
   `Button size="sm"`) only when the title has a language choice, else plain text of the same height
   in the same place, so a choice that arrives late turns the text into the button and nothing
   moves: never reserve a blank line for it. It opens a bottom `Sheet` on a coarse pointer or below
-  600px and a `Popover` elsewhere; saved languages show counts, the rest sit under "Load from the
-  source" and are hidden offline with a note. While a language loads the chip is `aria-busy` with a
+  600px and a `Popover` elsewhere; one list of the languages this title has (never all the source publishes in), each
+  with its short code, its own name and its count once saved, then All languages, then, once the title
+  has its own choice, the way back to the settings. Offline it lists the saved ones, with a note. While a language loads the chip is `aria-busy` with a
   spinner and never shows another language's rows. The loading skeleton reuses the loaded hero grid.
+- **Chapter rows:** one row per chapter number, whatever its languages and releases, newest first.
+  The title is "Chapter 12" in the app's language, then the chapter's own name; under it one quiet
+  line, `ES · EN · 3 d` (relative under 30 days, then the date). Unread is a dot and read a check,
+  said in words in the row's description. A row opens the release already started, else the reader's
+  first language; its menu opens the others.
 
 ### 7.6. Reader
 

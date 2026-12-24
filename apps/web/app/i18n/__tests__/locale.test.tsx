@@ -572,6 +572,7 @@ it('renders the detail surface from the Spanish catalog', async () => {
   expect(screen.getByRole('tab', { name: 'Fuentes' })).toBeVisible();
   expect(screen.getByRole('tab', { name: 'Relacionados' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Añadir a la biblioteca' })).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Acerca de' }));
   expect(screen.getByText('Explícito')).toBeVisible();
 });
 

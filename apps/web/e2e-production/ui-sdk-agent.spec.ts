@@ -236,7 +236,7 @@ test('Given the reader quick panel, When an agent picks a reading mode, Then the
   });
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 
@@ -460,7 +460,7 @@ test('Given the reader settings sheet, When an agent closes it, Then it leaves l
   });
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 

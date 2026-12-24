@@ -67,7 +67,7 @@ export function useReaderChapters({
     options: chapterLanguageOptions({
       chapters: list.data?.saved ?? [],
       mappingId: undefined,
-      declared: list.data?.declared ?? [],
+      available: list.data?.mapping?.availableLanguages,
       canFetch,
     }),
     language: {

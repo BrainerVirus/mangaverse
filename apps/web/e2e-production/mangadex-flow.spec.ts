@@ -82,7 +82,7 @@ test('Given a provider-backed manga id, When the detail opens, Then chapters com
   await expect(page.getByRole('heading', { name: 'Kuro no Shoukanshi' })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(page.getByRole('button', { name: /Ch\. 1 - The Summoner/ })).toBeVisible({
+  await expect(page.getByRole('button', { name: /Chapter 1 · The Summoner/ })).toBeVisible({
     timeout: 30_000,
   });
 });
@@ -93,7 +93,7 @@ test('Given a provider-backed chapter id, When the reader opens, Then decoded pa
   mockMangaDex,
 }) => {
   await page.goto('/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031');
-  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  const chapter = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page).toHaveURL(/\/reader\/dev-md-ch-/);

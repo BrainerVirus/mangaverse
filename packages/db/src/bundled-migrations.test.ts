@@ -64,6 +64,10 @@ const mangaChapterSelectionSql = readFileSync(
   `${migrationsRoot}/0020_manga_chapter_selection.sql`,
   'utf8',
 );
+const mappingAvailableLanguagesSql = readFileSync(
+  `${migrationsRoot}/0021_mapping_available_languages.sql`,
+  'utf8',
+);
 const journal = JSON.parse(readFileSync(`${migrationsRoot}/meta/_journal.json`, 'utf8'));
 
 const migrationFiles = [
@@ -171,6 +175,11 @@ const migrationFiles = [
     tag: '0020_manga_chapter_selection',
     sql: mangaChapterSelectionSql,
     hash: 'dc35a5181237e13f452091bc8d1df6f5f1a597733af5f46876c5b28ba783e2f7',
+  },
+  {
+    tag: '0021_mapping_available_languages',
+    sql: mappingAvailableLanguagesSql,
+    hash: 'a661af028f04b9ea67c94ba1c58f42d43bd9fd2b1716107cb12b47ff0e398218',
   },
 ];
 
@@ -512,7 +521,7 @@ describe('S20 rollback: a pre-S8 web bundle on a database this build migrated', 
         migrationFiles.slice(0, 13),
       ),
     ).not.toThrow();
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(21);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(22);
     expect(raw.exec('SELECT name, sql FROM sqlite_master ORDER BY type, name')[0]?.values).toEqual(
       schema,
     );
@@ -748,7 +757,7 @@ describe('0016 release events', () => {
 
     // Running the migration again applies nothing.
     migrateDatabaseFromBundled(raw, journal, migrationFiles);
-    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(21);
+    expect(singleValue(raw, 'SELECT COUNT(*) FROM __drizzle_migrations')).toBe(22);
     expect(singleValue(raw, 'PRAGMA integrity_check')).toBe('ok');
     expect(raw.exec('PRAGMA foreign_key_check')[0]?.values ?? []).toEqual([]);
     raw.close();
@@ -771,5 +780,24 @@ describe('0020 title chapter languages', () => {
     expect(raw.exec('SELECT id, chapter_selection_json FROM manga_identities')[0]?.values).toEqual([
       ['manga-old', null],
     ]);
+  });
+});
+
+describe('0021 languages a title has at its source', () => {
+  it('Given a 0020 profile, When migrated, Then every mapping says nothing until its next refresh', async () => {
+    const SQL = await initSqlJs();
+    const raw = new SQL.Database();
+    migrateDatabaseFromBundled(
+      raw,
+      { ...journal, entries: journal.entries.slice(0, 21) },
+      migrationFiles.slice(0, 21),
+    );
+    insertTitle(raw, 'manga-old', 'prov-old', 'old-1');
+
+    migrateDatabaseFromBundled(raw, journal, migrationFiles);
+
+    expect(
+      raw.exec('SELECT manga_id, available_languages_json FROM manga_provider_mappings')[0]?.values,
+    ).toEqual([['manga-old', null]]);
   });
 });

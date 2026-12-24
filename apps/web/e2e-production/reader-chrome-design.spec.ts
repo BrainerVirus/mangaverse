@@ -5,7 +5,7 @@ test.describe.configure({ timeout: 90_000 });
 
 async function openReader(page: Page) {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });
@@ -347,7 +347,7 @@ test('Given Spanish, When the reader opens, Then the chrome, shortcuts help and 
   await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Capítulo 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });

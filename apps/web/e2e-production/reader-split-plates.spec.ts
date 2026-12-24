@@ -18,7 +18,7 @@ const WIDTHS = [
 
 async function openReader(page: Page) {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({
     timeout: 30_000,
   });

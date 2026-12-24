@@ -17,7 +17,7 @@ test.describe.configure({ timeout: 120_000 });
 
 async function openReader(page: Page, showControls = true) {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   if (showControls) await showReaderControls(page);
 }
@@ -175,7 +175,7 @@ test('failed mounted pages have Retry/Skip/Back and recover without a remount', 
   await error.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/manga/${MANGADEX_APP_MANGA_ID}`));
 
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click();
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   // Wait for the alert before revealing chrome so the helper uses the keyboard:
   // a center tap can hit Skip page if the alert mounts after its count check.
@@ -219,7 +219,7 @@ test('mobile chrome fits and chapter end offers a next chapter and a return path
 
   // Hydrate the next chapter once so the end-of-chapter card derives its real page count (37).
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 2 - The next chapter/ }).click();
+  await page.getByRole('button', { name: /Chapter 2 · The next chapter/ }).click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await waitForPingQuiet(page);
 

@@ -109,7 +109,7 @@ test('Given an installed app, When the reader moves between routes and goes offl
   expect(context.pages()).toHaveLength(1);
 
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page).toHaveURL(/\/reader\//);
   expect(context.pages()).toHaveLength(1);
   // The boot script and hydration leave one live tag in front of the static default.

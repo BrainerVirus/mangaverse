@@ -184,6 +184,8 @@ test('@webkit Given a phone, When the title scrolls away, Then a solid bar shows
   const barTitle = page.locator('[data-detail-bar-title]');
   const back = page.getByRole('button', { name: 'Back' });
   const backAtRest = await box(back);
+  // At rest it hangs 20px under the screen's edge; in the bar it is centred.
+  expect(backAtRest.y).toBe(20);
   await expect(bar).not.toHaveAttribute('data-collapsed', '');
   await expect(surface).toHaveCSS('opacity', '0');
   await expect(barTitle).toHaveCSS('opacity', '0');
@@ -198,7 +200,7 @@ test('@webkit Given a phone, When the title scrolls away, Then a solid bar shows
   await expect(surface).toHaveCSS('background-color', canvas);
   expect(await box(surface)).toMatchObject({ x: 0, y: 0, width: PHONE.width, height: TOP_BAR });
   expect((await box(barTitle)).height).toBeLessThan(32);
-  expect(await box(back)).toEqual(backAtRest);
+  await expect.poll(() => box(back)).toEqual({ ...backAtRest, y: 6 });
   await shot(page, 'collapsed');
 
   await scrollMain(page, 900);
@@ -355,7 +357,9 @@ test('Given the source name arrives after the title, Then it moves nothing on it
   await serveCover(page, artCover());
   await openTitle(page);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.locator('[data-detail-summary]').getByText('In library')).toBeVisible();
+  await expect(
+    page.locator('[data-detail-actions]').getByRole('button', { name: 'In library' }),
+  ).toBeVisible();
   await waitForPingQuiet(page);
 
   const source = page.locator('[data-detail-source]');
@@ -376,7 +380,8 @@ test('Given the source name arrives after the title, Then it moves nothing on it
       };
       return [measure(''), measure('A source name '.repeat(12)), measure(text)];
     });
-    expect(layouts[0]!.length).toBeGreaterThan(3);
+    // The title and the source line.
+    expect(layouts[0]).toHaveLength(2);
     expect(layouts[1], `${width}px, long name`).toEqual(layouts[0]);
     expect(layouts[2], `${width}px, name`).toEqual(layouts[0]);
   }
@@ -563,7 +568,7 @@ test('Given a failed download in German, When the saved downloads land late, The
     await page.waitForTimeout(300);
     expect.soft(await places(), label).toEqual(before);
     await expect.soft(row.getByText('Fehlgeschlagen', { exact: true }), label).toBeVisible();
-    await expect.soft(press, label).toHaveAccessibleDescription('Der Download ist fehlgeschlagen');
+    await expect.soft(press, label).toHaveAccessibleDescription(/Der Download ist fehlgeschlagen$/);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), label).toBe(width);
     expect.soft(await page.locator('main').evaluate((main) => main.scrollWidth), label).toBe(width);
     await shot(page, `late-failed-${width}`);
@@ -750,12 +755,14 @@ test('Given the first chapter behind the bottom bar at rest, When it is focused,
   mockMangaDex,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize(PHONE);
+  // Tall enough for the first row to start above the bottom bar.
+  const screen = { width: PHONE.width, height: 890 };
+  await page.setViewportSize(screen);
   await serveCover(page, artCover());
   await openTitle(page);
 
-  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
-  const fold = PHONE.height - NAV_HEIGHT;
+  const chapter = page.getByRole('button', { name: 'Open Chapter 1 · The Summoner' });
+  const fold = screen.height - NAV_HEIGHT;
   const rest = await box(chapter);
   // The case under test: the row starts above the bar and ends behind it.
   expect(rest.y).toBeLessThan(fold);
@@ -783,4 +790,36 @@ test('Given the first chapter behind the bottom bar at rest, When it is focused,
   await expect.poll(async () => (await box(chapter)).y).toBe(rest.y);
   await chapter.click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+});
+
+test('@webkit Given a phone, When a title is added, Then the toast leaves the reading action uncovered', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveCover(page, artCover());
+  await switchToSpanish(page);
+  for (const viewport of [PHONE, { width: 320, height: 568 }]) {
+    await page.setViewportSize(viewport);
+    await openTitle(page);
+    await growChapters(page);
+    // Scrolled, so the reading action is the floating one just above the navigation.
+    const heading = await box(page.locator('h1'));
+    const heart = page.locator('[data-detail-actions]').getByRole('button').last();
+    await heart.click();
+    const toast = page.locator('[data-sonner-toast]').first();
+    await expect(toast).toBeVisible();
+    await scrollMain(page, heading.y + 400);
+    const action = page.locator('[data-detail-sticky-cta]').getByRole('button').first();
+    await expect(action).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [over, under] = [await toast.boundingBox(), await action.boundingBox()];
+        return over === null || under === null ? 0 : under.y - (over.y + over.height);
+      })
+      .toBeGreaterThanOrEqual(0);
+    await shot(page, `toast-${viewport.width}`);
+  }
 });

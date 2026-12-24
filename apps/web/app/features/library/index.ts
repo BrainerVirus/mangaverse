@@ -29,7 +29,7 @@ export { MangaRelatedTitles } from './components/MangaRelatedTitles.js';
 export {
   chaptersForMapping,
   chaptersInLanguages,
-  countUnreadChapters,
+  countChapters,
   filterChapters,
   nextUnreadChapter,
   readChapterIds,

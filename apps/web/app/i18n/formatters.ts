@@ -6,6 +6,8 @@ function createFormatters(locale: string) {
     date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
     timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     number: new Intl.NumberFormat(locale),
+    hours: new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'short' }),
+    days: new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'short' }),
     relative: new Intl.RelativeTimeFormat(locale),
     list: new Intl.ListFormat(locale),
     collator: new Intl.Collator(locale, { numeric: true }),

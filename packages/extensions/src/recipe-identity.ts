@@ -164,7 +164,12 @@ export function createRecipeIdentityMapping(
       }),
     toMangaDetailData: (providerMangaId, details, chapters) => {
       const canonicalTitle = details.titles[0]?.value ?? 'Untitled';
-      const mapping = mappingFor(providerId, providerMangaId, canonicalTitle, sourceUrl);
+      const mapping = {
+        ...mappingFor(providerId, providerMangaId, canonicalTitle, sourceUrl),
+        ...(details.availableLanguages !== undefined
+          ? { availableLanguages: details.availableLanguages }
+          : {}),
+      };
       const manga: MangaIdentity = {
         ...baseManga(providerMangaId, canonicalTitle),
         alternativeTitles: titlesOf(details).slice(1),

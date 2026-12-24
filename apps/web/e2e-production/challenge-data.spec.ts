@@ -28,7 +28,7 @@ import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 240_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 
 /** Overflow actions render as a menu on a fine pointer and as sheet rows on a coarse one. */
 function overflowAction(page: Page, name: string) {

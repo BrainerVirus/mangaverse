@@ -61,6 +61,8 @@ export interface MangaProviderMapping {
   readonly providerTitle?: string;
   readonly providerUrl?: string;
   readonly lastSyncedAt?: string;
+  /** The chapter languages this source says the title has; absent when it has not said. */
+  readonly availableLanguages?: readonly string[];
 }
 
 export interface UserTitleOverride {

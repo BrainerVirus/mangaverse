@@ -41,6 +41,13 @@ describe('MangaDex mapping branch behavior', () => {
     expect(toSearchItem(entity, ['fr']).title).toBe('English');
   });
 
+  it('lists the languages the title has chapters in, in canonical form, only when the source says', () => {
+    expect(
+      toDetails(manga({ availableTranslatedLanguages: ['en', 'es-la', 'en'] })).availableLanguages,
+    ).toEqual(['en', 'es-419']);
+    expect(toDetails(manga({}))).not.toHaveProperty('availableLanguages');
+  });
+
   it('picks localized titles and descriptions with deterministic fallbacks', () => {
     const jaRo = toSearchItem(manga({ title: { 'ja-ro': 'Romaji' } }));
     expect(jaRo.title).toBe('Romaji');

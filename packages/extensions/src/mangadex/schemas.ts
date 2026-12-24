@@ -33,6 +33,7 @@ export interface MdMangaEntity {
     readonly tags?: readonly {
       readonly attributes?: { readonly name?: Readonly<Record<string, string>> };
     }[];
+    readonly availableTranslatedLanguages?: readonly string[];
   };
   readonly relationships?: readonly MdRelationship[];
 }
@@ -160,11 +161,21 @@ const mangaEntitySchema = z
       status: optionalString,
       contentRating: optionalString,
       tags: z.array(tagSchema).optional(),
+      // Only narrows the language picker, so anything odd in it is dropped, never payload drift.
+      availableTranslatedLanguages: z
+        .unknown()
+        .optional()
+        .transform((value) =>
+          Array.isArray(value)
+            ? value.filter((entry): entry is string => typeof entry === 'string')
+            : undefined,
+        ),
     }),
     relationships: z.array(relationshipSchema).optional(),
   })
   .transform((raw): MdMangaEntity => {
     const { title, altTitles, description, status, contentRating, tags } = raw.attributes;
+    const languages = raw.attributes.availableTranslatedLanguages;
     return {
       id: raw.id,
       attributes: {
@@ -174,6 +185,7 @@ const mangaEntitySchema = z
         ...(status !== undefined ? { status } : {}),
         ...(contentRating !== undefined ? { contentRating } : {}),
         ...(tags !== undefined ? { tags } : {}),
+        ...(languages !== undefined ? { availableTranslatedLanguages: languages } : {}),
       },
       ...(raw.relationships !== undefined ? { relationships: raw.relationships } : {}),
     };

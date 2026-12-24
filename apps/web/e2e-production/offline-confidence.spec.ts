@@ -103,7 +103,7 @@ async function warmReaderChunk(page: Page): Promise<void> {
       })
       .toBe(true);
   }
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByText('1 / 2')).toBeVisible({ timeout: 30_000 });
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Kuro no Shoukanshi' })).toBeVisible({
@@ -193,7 +193,7 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   // Offline reading of a downloaded chapter stays local and names its state in the reader chrome.
   await warmReaderChunk(page);
   await page.context().setOffline(true);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByText('1 / 2')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
   await expect(page.getByTestId('reader-offline-metadata')).toHaveText('Downloaded · Offline');

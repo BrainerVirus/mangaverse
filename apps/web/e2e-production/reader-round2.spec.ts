@@ -231,7 +231,7 @@ async function chromeAtRest(page: Page, state: 'shown' | 'hidden'): Promise<void
 
 async function openReader(page: Page): Promise<void> {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  const chapter = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page.getByTestId('reader-surface').locator('img').first()).toBeVisible({

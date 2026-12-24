@@ -43,6 +43,8 @@ import {
   unmergeProviderMapping,
 } from '@/data/manga-detail-repository';
 import {
+  chapterLanguageAllowed,
+  contentSelectionLanguages,
   toLibraryEntryId,
   toMangaId,
   type Chapter,
@@ -55,6 +57,7 @@ import {
 } from '@app/shared';
 import { notify, useStateReducer } from '@app/design-system';
 import { LibraryEntriesProvider } from '@/features/card-actions/library-entries-context.js';
+import { CARD_ACTION } from '@/features/card-actions/card-menu.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
 import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
 import {
@@ -162,7 +165,10 @@ function chapterWindowPropsFor(
 ): ChapterWindowProps | undefined {
   if (selection === undefined) return undefined;
   const filteredByLanguage = selection.selection.kind === 'only';
-  const languageProps = language === undefined ? {} : { language };
+  const languageProps = {
+    languageOrder: selection.languages ?? [],
+    ...(language === undefined ? {} : { language }),
+  };
   if (selection.noMatch) {
     return {
       chapters: [],
@@ -305,18 +311,41 @@ function useTitleLanguage(
   return { titleSelection, isSaving: languageMutation.isPending, save: languageMutation.mutate };
 }
 
-/** No choice before the settings load, or when there is one language and nothing to undo. */
+/**
+ * No choice before the settings load, or when the title's one language is already the one shown:
+ * its name stands there as plain text.
+ */
 function languageChoiceFor({
   selection,
   settings,
+  mayHaveMore,
   ...choice
 }: Omit<ChapterLanguageChoice, 'selection' | 'settings'> & {
+  /** The source has not said which languages this title has, and it publishes in several. */
+  readonly mayHaveMore: boolean;
   readonly selection: ContentSelection | undefined;
   readonly settings: ContentSelection | undefined;
 }): ChapterLanguageChoice | undefined {
   if (selection === undefined || settings === undefined) return undefined;
-  if (choice.options.length < 2 && choice.title === undefined) return undefined;
+  const [only, ...rest] = choice.options;
+  const shown =
+    only === undefined || chapterLanguageAllowed(contentSelectionLanguages(selection), only.tag);
+  if (rest.length === 0 && shown && !mayHaveMore && choice.title === undefined) return undefined;
   return { ...choice, selection, settings };
+}
+
+/** The languages this title can be read in, and whether the source may have more. */
+function titleLanguagesFor(
+  chapters: MangaDetailData['chapters'],
+  mapping: MangaProviderMapping | undefined,
+  provider: ProviderUiInfo | undefined,
+  canFetch: boolean,
+) {
+  const available = mapping?.availableLanguages;
+  return {
+    options: chapterLanguageOptions({ chapters, mappingId: mapping?.id, available, canFetch }),
+    mayHaveMore: canFetch && available === undefined && (provider?.languages.length ?? 0) > 1,
+  };
 }
 
 /** The title's chapters in its own language: the saved choice, the visible rows and their fetch. */
@@ -396,17 +425,11 @@ function useTitleChapters({
     !hasSelectedChapters &&
     (isSaving || isDetailRefreshing);
   const isLanguageLoading = chapterHydrationQuery.isFetching || loadsLanguage;
-  const languageOptions = chapterLanguageOptions({
-    chapters,
-    mappingId: activeMapping?.id,
-    declared: activeProvider?.languages ?? [],
-    canFetch: canFetchLanguages,
-  });
   const languageChoice = languageChoiceFor({
     selection: selection?.selection,
     settings: settingsSelection?.selection,
     title: titleSelection,
-    options: languageOptions,
+    ...titleLanguagesFor(chapters, activeMapping, activeProvider, canFetchLanguages),
     offline: !online,
     loading: isLanguageLoading,
     onChoose: (next) => {
@@ -684,6 +707,11 @@ function useMangaDetailRouteElement() {
         onAddToLibrary={() => addMutation.mutate(toLibraryEntryId(globalThis.crypto.randomUUID()))}
         onRemoveFromLibrary={() => removeMutation.mutate()}
         onToggleFavorite={() => favoriteMutation.mutate(!(data?.libraryEntry?.favorite ?? false))}
+        onUnheart={() => {
+          if (data !== null && data !== undefined) {
+            cardActions.runAction(data.manga, CARD_ACTION.unheart, data.libraryEntry);
+          }
+        }}
         onCategoriesChange={categoriesChangeHandler(data, organizeMutation.mutateAsync)}
         onStatusChange={(status) => {
           const entryId = data?.libraryEntry?.id;
