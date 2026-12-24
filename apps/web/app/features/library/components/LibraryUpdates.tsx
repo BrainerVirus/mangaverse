@@ -180,7 +180,7 @@ export function UpdateReviewSheet({
           : null}
       </output>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="bottom">
+        <SheetContent side="bottom" layout="fixed">
           <SheetHeader>
             <SheetTitle>{t({ id: 'library.updates.title', message: 'Updates' })}</SheetTitle>
             <SheetDescription>
