@@ -275,23 +275,26 @@ template, sign-in copy) is checked by `node scripts/check-deploy-config.mjs --ot
 ### Hosted email delivery (Resend custom SMTP)
 
 Supabase's built-in mailer allows about 2 emails per hour, which made hosted sign-in fail
-with `429 over_email_send_rate_limit`. The hosted project therefore sends auth email through
+with `429 over_email_send_rate_limit`. Both hosted projects therefore send auth email through
 Resend custom SMTP (#496):
 
 | Setting                 | Value                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
 | SMTP host / port / user | `smtp.resend.com` / `587` / `resend`                                                                         |
 | SMTP password           | the Resend API key (`RESEND_API_KEY`)                                                                        |
-| From                    | `MangaVerse <noreply@cristhoferpincetti.dev>` (Resend-verified)                                              |
-| `rate_limit_email_sent` | `4` per hour                                                                                                 |
+| From                    | nightly `MangaVerse <noreply@mangaverse.moe>`; production `noreply@cristhoferpincetti.dev` until it is moved |
+| `rate_limit_email_sent` | `30` per hour on both projects (the script's default is 4)                                                   |
 | OTP length / expiry     | `6` digits / `600` s (`mailer_otp_length` / `mailer_otp_exp`, from `config.jsonc`)                           |
 | Magic-link template     | `supabase/templates/magic_link.html`; subject from `config.jsonc` (`auth.email.template.magic_link.subject`) |
 
 Apply or re-apply it (idempotent) with:
 
 ```sh
-node scripts/sync/configure-hosted-smtp.mjs --from noreply@cristhoferpincetti.dev
+node scripts/sync/configure-hosted-smtp.mjs --from <sender> --rate-limit 30
 ```
+
+The exact command for each project is in [`docs/vercel-deploy.md`](../docs/vercel-deploy.md#email-sender). A Resend key only
+sends from its own domain.
 
 The script reads `RESEND_API_KEY` and `SUPABASE_URL` (the project ref is its first label;
 `SUPABASE_PROJECT_REF` overrides it) from the environment or the gitignored repo-root
