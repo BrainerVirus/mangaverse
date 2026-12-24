@@ -140,10 +140,17 @@ test('Given a signed-in session and provider failure, When Discover loads, Then 
   await pageError.getByRole('button', { name: 'Retry' }).click();
   await expect(pageError).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible();
-  // The page Retry re-runs each failed section exactly once (the five bundled
-  // MangaDex sections: latest, trending, popular, recent, top rated) — one
-  // browse request per section, no cascade beyond the failed set.
-  expect(providerCalls - beforeRetry, 'Retry must issue one request per failed section').toBe(5);
+  // The page Retry re-runs each failed section exactly once (the six bundled
+  // MangaDex sections: latest, trending, popular, recent, top rated, finished): one
+  // browse request per section, no cascade beyond the failed set. The source takes five
+  // requests a second, so the last one follows the others.
+  await expect
+    .poll(() => providerCalls - beforeRetry, {
+      message: 'Retry must issue one request per failed section',
+    })
+    .toBe(6);
+  await page.waitForTimeout(1_500);
+  expect(providerCalls - beforeRetry, 'nothing beyond the failed sections').toBe(6);
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 

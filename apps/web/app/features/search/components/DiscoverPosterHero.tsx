@@ -199,7 +199,8 @@ function PosterSlide({
             )}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* Positioned, so the soft ground of the text above never paints over the buttons. */}
+        <div className="relative flex items-center gap-2">
           {onRead === undefined ? null : (
             <Button
               type="button"
