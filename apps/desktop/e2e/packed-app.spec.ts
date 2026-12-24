@@ -270,6 +270,19 @@ interface PackedBridge {
   }>;
 }
 
+/** Every migration in the source tree, with the hash drizzle's migrator records: sha256(file). */
+function sourceMigrations() {
+  const folder = join(dbPackageRoot, 'migrations');
+  const journal = JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf8')) as {
+    entries: { idx: number; tag: string; when: number }[];
+  };
+  const files = journal.entries.map(({ idx, tag, when }) => {
+    const sql = readFileSync(join(folder, `${tag}.sql`), 'utf8');
+    return { idx, tag, when, sql, hash: createHash('sha256').update(sql).digest('hex') };
+  });
+  return { journal, files };
+}
+
 /** The sql.js snapshot a pre-data-host profile left in IndexedDB. */
 async function oldSnapshot(): Promise<{ bytes: Uint8Array; mangaId: string }> {
   const require = createRequire(join(dbPackageRoot, 'package.json'));
@@ -277,12 +290,7 @@ async function oldSnapshot(): Promise<{ bytes: Uint8Array; mangaId: string }> {
     Database: new () => { export(): Uint8Array; close(): void };
   }>;
   const db = await import(pathToFileURL(join(dbPackageRoot, 'dist/index.js')).href);
-  const folder = join(dbPackageRoot, 'migrations');
-  const journal = JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf8'));
-  const files = journal.entries.map((entry: { tag: string }) => {
-    const sql = readFileSync(join(folder, `${entry.tag}.sql`), 'utf8');
-    return { tag: entry.tag, sql, hash: createHash('sha256').update(sql).digest('hex') };
-  });
+  const { journal, files } = sourceMigrations();
   const SQL = await initSqlJs();
   const raw = new SQL.Database();
   db.migrateDatabaseFromBundled(raw, journal, files);
@@ -480,29 +488,29 @@ test('the packaged app loads app://, imports legacy data and serves page://', as
   );
   expect(importState?.completed, 'import completed').toBe(true);
 
-  // page:// serves a stored page to the app frame.
-  const stored = await page.evaluate(
-    (bytes) =>
-      (window as unknown as { mangaversePlatform: PackedBridge }).mangaversePlatform.pageStorePut(
-        'page:packed:e2e:0',
-        Uint8Array.from(bytes).buffer,
-        'image/jpeg',
-      ),
-    [...TINY_JPEG],
+  // page:// serves a stored page to the app frame. The page has no cache row, so the orphan
+  // sweep that follows every load would reclaim it. Hold the blob's write lock from the put
+  // to the render, as the app's own writers do (blobLockName in @app/cache).
+  const served = await page.evaluate(
+    ({ key, bytes }) =>
+      navigator.locks.request(`mangaverse:blob:${key}`, { mode: 'shared' }, async () => {
+        const stored = await (
+          window as unknown as { mangaversePlatform: PackedBridge }
+        ).mangaversePlatform.pageStorePut(key, Uint8Array.from(bytes).buffer, 'image/jpeg');
+        if (!stored.ok || stored.value === undefined) throw new Error('page store put failed');
+        const image = new Image();
+        const loaded = new Promise<number>((resolve, reject) => {
+          image.onload = () => resolve(image.naturalWidth);
+          image.onerror = () => reject(new Error('page image failed'));
+        });
+        image.src = stored.value;
+        document.body.append(image);
+        return { url: stored.value, width: await loaded };
+      }),
+    { key: 'page:packed:e2e:0', bytes: [...TINY_JPEG] },
   );
-  expect(stored.ok, 'page store put').toBe(true);
-  expect(stored.value).toMatch(/^page:\/\/store\/[0-9a-f]{64}$/);
-  const rendered = await page.evaluate(async (src) => {
-    const image = new Image();
-    const loaded = new Promise<number>((resolve, reject) => {
-      image.onload = () => resolve(image.naturalWidth);
-      image.onerror = () => reject(new Error('page image failed'));
-    });
-    image.src = src!;
-    document.body.append(image);
-    return loaded;
-  }, stored.value);
-  expect(rendered).toBeGreaterThan(0);
+  expect(served.url).toMatch(/^page:\/\/store\/[0-9a-f]{64}$/);
+  expect(served.width).toBeGreaterThan(0);
 });
 
 /**
@@ -632,25 +640,21 @@ const PRE_S8_LAST_IDX = 12;
 
 /** Writes `mangaverse.sqlite` exactly as a pre-S8 build's migrator leaves it, with rows. */
 function seedPreS8Database(userDataDir: string): void {
-  const folder = join(dbPackageRoot, 'migrations');
-  const journal = JSON.parse(readFileSync(join(folder, 'meta/_journal.json'), 'utf8')) as {
-    entries: { idx: number; tag: string; when: number }[];
-  };
+  const { files } = sourceMigrations();
   const db = new DatabaseSync(join(userDataDir, DATABASE));
   try {
     db.exec('PRAGMA foreign_keys = ON');
     db.exec(
       'CREATE TABLE "__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at numeric)',
     );
-    for (const entry of journal.entries.filter((candidate) => candidate.idx <= PRE_S8_LAST_IDX)) {
-      const sql = readFileSync(join(folder, `${entry.tag}.sql`), 'utf8');
+    for (const { sql, hash, when } of files.filter(({ idx }) => idx <= PRE_S8_LAST_IDX)) {
       for (const statement of sql.split('--> statement-breakpoint')) {
         if (statement.trim() !== '') db.exec(statement);
       }
-      // drizzle's migrator records sha256(file) and the journal's `when`.
+      // drizzle's migrator records the file's hash and the journal's `when`.
       db.prepare('INSERT INTO "__drizzle_migrations" (hash, created_at) VALUES (?, ?)').run(
-        createHash('sha256').update(sql).digest('hex'),
-        entry.when,
+        hash,
+        when,
       );
     }
     const now = '2026-11-01T00:00:00.000Z';
@@ -768,9 +772,10 @@ test('S20: a pre-S8 profile upgrades offline, restores a v4 backup through the U
   await first.close();
 
   const upgraded = inspectDatabase(userDataDir, (db) => ({
-    migrations: (
-      db.prepare('SELECT count(*) AS n FROM __drizzle_migrations').get() as { n: number }
-    ).n,
+    migrations: db
+      .prepare('SELECT hash FROM __drizzle_migrations ORDER BY created_at')
+      .all()
+      .map((row) => row.hash),
     chapters: db
       .prepare('SELECT id, release_id, language FROM chapters ORDER BY id')
       .all()
@@ -785,7 +790,9 @@ test('S20: a pre-S8 profile upgrades offline, restores a v4 backup through the U
     foreignKeys: db.prepare('PRAGMA foreign_key_check').all(),
   }));
   expect(upgraded).toEqual({
-    migrations: 20,
+    // Derived, not counted by hand: pull-request CI does not run this spec, so one that adds a
+    // migration would not see a stale number here (#846).
+    migrations: sourceMigrations().files.map(({ hash }) => hash),
     chapters: [
       ['s20-ch-1', 'rel-s20-1', 'und'],
       ['s20-ch-2', 'rel-s20-2', 'und'],
