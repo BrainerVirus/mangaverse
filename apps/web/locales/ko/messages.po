@@ -2872,6 +2872,7 @@ msgid "discover.sectionLoadFallback"
 msgstr "이 섹션을 불러오지 못했습니다. 잠시 후 다시 시도하세요."
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.seeAll"
 msgstr "모두 보기"
@@ -7009,7 +7010,7 @@ msgstr "{selectedCount, plural, one {선택한 #개 작품 작업} other {선택
 
 #. Accessible name of the active filter count badge.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryToolbar.tsx
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.activeFilters"
 msgstr "{activeFilterCount}개 활성"
@@ -7034,6 +7035,12 @@ msgstr "이 작품을 라이브러리에 추가할 수 없습니다."
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.addToSelected"
 msgstr "선택 항목에 추가"
+
+#. Library shelf heading: every title the reader saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.allSaved"
+msgstr "저장한 모든 작품"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
@@ -7213,7 +7220,6 @@ msgid "library.clearSelection"
 msgstr "선택 지우기"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.continue.action"
 msgstr "계속"
@@ -7223,17 +7229,19 @@ msgstr "계속"
 msgid "library.continue.chapterUnavailable"
 msgstr "챕터를 더 이상 사용할 수 없음"
 
-#. Resume button accessible name; title follows.
+#. Continue button accessible name; title follows.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
-msgid "library.continue.resume"
-msgstr "{title} 계속"
+msgid "library.continue.readTitle"
+msgstr "{title} 이어서 읽기"
 
-#. Unit beside the library title total.
+#. Library shelf heading and button: the title in progress.
+#. Library shelf heading and button: the title in progress.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.countLabel"
-msgstr "{itemCount, plural, one {작품} other {작품}}"
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.continueReading"
+msgstr "이어서 읽기"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/EntryCategoriesDialog.tsx
@@ -7246,11 +7254,6 @@ msgstr "먼저 카테고리를 만드세요."
 #: app/queries/library-mutation-options.ts
 msgid "library.dbNotReady"
 msgstr "로컬 데이터베이스가 준비되지 않았습니다."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryPage.tsx
-msgid "library.description"
-msgstr "저장한 만화, 코믹스, 웹툰"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
@@ -7291,6 +7294,7 @@ msgid "library.filterByStatus"
 msgstr "상태별 필터"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "library.filters"
@@ -7374,6 +7378,11 @@ msgid "library.more"
 msgstr "더보기"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
+msgid "library.moreActions"
+msgstr "라이브러리 추가 작업"
+
+#. js-lingui-explicit-id
 #: app/features/library/components/BulkEditBar.tsx
 msgid "library.moreBulkActions"
 msgstr "선택한 작품의 추가 일괄 작업."
@@ -7415,9 +7424,7 @@ msgstr "작품 더 불러오기"
 msgid "library.paginator.showing"
 msgstr "{1}개 작품 중 {0}개 표시"
 
-#. Reading progress percent on a continue-reading card.
 #. js-lingui-explicit-id
-#: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.percentRead"
 msgstr "{progressValue}% 읽음"
@@ -7428,29 +7435,21 @@ msgstr "{progressValue}% 읽음"
 msgid "library.provider"
 msgstr "제공자"
 
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.armed"
+msgstr "놓아서 새로고침"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/LibraryUpdates.tsx
+msgid "library.pull.idle"
+msgstr "당겨서 새로고침"
+
 #. Accessible name of the reading progress bar on a continue card.
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
 msgid "library.readingProgress"
 msgstr "{title} 읽기 진행률"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated"
-msgstr "최근 업데이트됨"
-
-#. Rail control label; moves to the next Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.next"
-msgstr "다음 최근 업데이트된 작품"
-
-#. Rail control label; moves to the previous Recently updated card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.recentlyUpdated.previous"
-msgstr "이전 최근 업데이트된 작품"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/library-membership.ts
@@ -7610,6 +7609,7 @@ msgid "library.savedViews.saveTitle"
 msgstr "이 보기 저장"
 
 #. js-lingui-explicit-id
+#: app/features/library/components/LibraryPage.tsx
 #: app/features/library/components/LibraryToolbar.tsx
 msgid "library.searchLabel"
 msgstr "라이브러리 검색"
@@ -7649,7 +7649,8 @@ msgid "library.selectTitle"
 msgstr "{0} 선택"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/BulkEditBar.tsx
+#: app/features/card-actions/card-menu.tsx
+#: app/features/library/components/LibraryPage.tsx
 msgid "library.selectTitles"
 msgstr "작품 선택"
 
@@ -7990,6 +7991,12 @@ msgstr "화"
 msgid "library.shelves.unitPercent"
 msgstr "%"
 
+#. Library shelf heading: titles to try while only one is saved.
+#. js-lingui-explicit-id
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.similar"
+msgstr "추천 작품"
+
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
 #: app/features/search/components/SearchPage.tsx
@@ -8051,6 +8058,20 @@ msgstr "마지막 업데이트 · 오래된 순"
 msgid "library.sortLabel"
 msgstr "라이브러리 정렬"
 
+#. Start button accessible name; title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+msgid "library.start.action"
+msgstr "{title} 읽기 시작"
+
+#. Button that opens the first unread chapter.
+#. Button that opens the first unread chapter.
+#. js-lingui-explicit-id
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
+msgid "library.startReading"
+msgstr "읽기 시작"
+
 #. js-lingui-explicit-id
 #: app/features/library/status-labels.ts
 msgid "library.status.completed"
@@ -8104,6 +8125,7 @@ msgstr "선택 항목 즐겨찾기 해제"
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "library.unreadCount"
@@ -8123,29 +8145,30 @@ msgid "library.updates.cancel"
 msgstr "업데이트 취소"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.cancelledLabel"
 msgstr "취소됨"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 #: app/features/library/components/UpdatesPage.tsx
 #: app/features/updates/describe-update.ts
 msgid "library.updates.check"
 msgstr "업데이트 확인"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checked"
 msgstr "{checked, plural, one {#개 확인됨} other {#개 확인됨}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checkedLabel"
 msgstr "확인됨 {formatted}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.checking"
 msgstr "업데이트 확인 중… {summary}."
 
@@ -8155,32 +8178,32 @@ msgid "library.updates.clearReport"
 msgstr "보고서 지우기"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.cancelled"
 msgstr "{count, plural, one {#개 취소됨} other {#개 취소됨}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.done"
 msgstr "{count, plural, one {#개 완료} other {#개 완료}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.failed"
 msgstr "{count, plural, one {#개 실패} other {#개 실패}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.queued"
 msgstr "{count}개 대기 중"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.running"
 msgstr "{count}개 실행 중"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.count.skipped"
 msgstr "{count, plural, one {#개 건너뜀} other {#개 건너뜀}}"
 
@@ -8192,7 +8215,7 @@ msgid "library.updates.failed"
 msgstr "실패"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.failedCount"
 msgstr "{failed, plural, one {#개 실패} other {#개 실패}}"
 
@@ -8202,7 +8225,8 @@ msgid "library.updates.failuresList"
 msgstr "업데이트 실패"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.hint"
 msgstr "제공자에서 새 챕터를 확인하세요."
 
@@ -8214,7 +8238,7 @@ msgid "library.updates.newBadge"
 msgstr "새 {0}개"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.newChapters"
 msgstr "{newChapters, plural, one {#개 새 챕터} other {#개 새 챕터}}"
 
@@ -8235,6 +8259,12 @@ msgstr "새 챕터"
 msgid "library.updates.noProviderSource"
 msgstr "제공자 소스 없음"
 
+#. Update check progress; titles checked, then all titles.
+#. js-lingui-explicit-id
+#: app/features/library/update-labels.ts
+msgid "library.updates.progress"
+msgstr "{total}개 중 {done}개 확인 중"
+
 #. Read button label; chapter title follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.chapterTitle
@@ -8252,17 +8282,13 @@ msgstr "{1}의 {0} 읽기"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibrarySections.tsx
-msgid "library.updates.region"
-msgstr "라이브러리 업데이트"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "library.updates.retryFailed"
 msgstr "실패 항목 다시 시도"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.review"
 msgstr "검토"
 
@@ -8274,48 +8300,31 @@ msgid "library.updates.skipped"
 msgstr "건너뜀"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.skippedCount"
 msgstr "{skipped, plural, one {#개 건너뜀} other {#개 건너뜀}}"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.starting"
 msgstr "시작 중"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryPage.tsx
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "library.updates.title"
 msgstr "업데이트"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
+#: app/features/library/update-labels.ts
 msgid "library.updates.updatedChapters"
 msgstr "{updatedChapters, plural, one {#개 업데이트된 챕터} other {#개 업데이트된 챕터}}"
 
+#. Toast after a library check that found no new chapters.
 #. js-lingui-explicit-id
-#: app/features/library/components/LibraryLoadingRegion.tsx
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext"
-msgstr "다음 읽기"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.empty"
-msgstr "진행 중인 항목이 아직 없습니다. 라이브러리에서 챕터를 열어 시작하세요."
-
-#. Rail control label; moves to the next Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.next"
-msgstr "다음 다음 읽기 작품"
-
-#. Rail control label; moves to the previous Up next card.
-#. js-lingui-explicit-id
-#: app/features/library/components/LibrarySections.tsx
-msgid "library.upNext.previous"
-msgstr "이전 다음 읽기 작품"
+#: app/features/library/update-labels.ts
+msgid "library.updates.upToDate"
+msgstr "최신 상태입니다"
 
 #. js-lingui-explicit-id
 #: app/i18n/options.ts
@@ -10163,6 +10172,7 @@ msgstr "업데이트 확인 완료."
 
 #. js-lingui-explicit-id
 #: app/components/shell/CommandPalette.tsx
+#: app/features/library/components/LibraryUpdates.tsx
 msgid "palette.updatesRunning"
 msgstr "업데이트 확인 중…"
 
@@ -11729,7 +11739,11 @@ msgid "releaseRadar.back"
 msgstr "라이브러리"
 
 #. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
 #. placeholder {0}: event.chapterIndex
+#. placeholder {0}: latestChapter.index
+#: app/features/library/components/ContinueCard.tsx
+#: app/features/library/components/LibrarySections.tsx
 #: app/features/library/components/UpdatesPage.tsx
 msgid "releaseRadar.chapterFallback"
 msgstr "제 {0} 화"

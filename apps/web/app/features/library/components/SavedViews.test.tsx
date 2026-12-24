@@ -16,7 +16,7 @@ import {
   type LibraryViewState,
 } from '@app/shared';
 import { LibraryPage } from './LibraryPage.js';
-import { LibraryToolbar } from './LibraryToolbar.js';
+import { ToolbarHarness } from './toolbar-harness.test-support.js';
 import { DEFAULT_LIBRARY_VIEW_STATE, libraryFiltersEqual } from '../view-state.js';
 import type { LibraryOrganizationAction } from '../types.js';
 
@@ -49,7 +49,7 @@ type CreateHandler = (input: { name: string; filter: LibraryFilter }) => Promise
 type RenameHandler = (id: LibraryViewId, name: string) => Promise<void>;
 type DeleteHandler = (id: LibraryViewId) => Promise<void>;
 
-function renderToolbar(overrides: Partial<Parameters<typeof LibraryToolbar>[0]> = {}) {
+function renderToolbar(overrides: Partial<Parameters<typeof ToolbarHarness>[0]> = {}) {
   const props = {
     viewState: DEFAULT_LIBRARY_VIEW_STATE,
     categories: [],
@@ -63,14 +63,24 @@ function renderToolbar(overrides: Partial<Parameters<typeof LibraryToolbar>[0]> 
     onDeleteSavedView: vi.fn<DeleteHandler>(async () => {}),
     ...overrides,
   };
-  render(<LibraryToolbar {...props} />);
+  render(<ToolbarHarness {...props} />);
   return props;
 }
 
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = () => {};
+}
+
+async function openFilters(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
+  return screen.findByRole('dialog', { name: 'Filters' });
+}
+
 describe('library saved views', () => {
-  it('shows Save view disabled without active filters and enabled with them', () => {
+  it('shows Save view disabled without active filters and enabled with them', async () => {
+    const user = userEvent.setup();
     const { unmount } = render(
-      <LibraryToolbar
+      <ToolbarHarness
         {...{
           viewState: DEFAULT_LIBRARY_VIEW_STATE,
           categories: [],
@@ -81,18 +91,20 @@ describe('library saved views', () => {
         }}
       />,
     );
+    await openFilters(user);
     expect(screen.getByRole('button', { name: 'Save view' })).toBeDisabled();
     unmount();
 
     renderToolbar({
       viewState: { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { query: 'kur' } },
     });
+    await openFilters(user);
     expect(screen.getByRole('button', { name: 'Save view' })).toBeEnabled();
   });
 
-  it('hides the save affordance when no create handler is wired', () => {
+  it('hides the save affordance when no create handler is wired', async () => {
     render(
-      <LibraryToolbar
+      <ToolbarHarness
         viewState={DEFAULT_LIBRARY_VIEW_STATE}
         categories={[]}
         providers={[]}
@@ -100,6 +112,7 @@ describe('library saved views', () => {
         onFilterChange={vi.fn<(filter: LibraryFilter) => void>()}
       />,
     );
+    await openFilters(userEvent.setup());
     expect(screen.queryByRole('button', { name: 'Save view' })).toBeNull();
     expect(screen.queryByRole('radiogroup', { name: 'Saved views' })).toBeNull();
   });
@@ -119,8 +132,9 @@ describe('library saved views', () => {
       },
     });
 
+    await openFilters(user);
     await user.click(screen.getByRole('button', { name: 'Save view' }));
-    const dialog = screen.getByRole('dialog', { name: 'Save this view' });
+    const dialog = await screen.findByRole('dialog', { name: 'Save this view' });
     expect(within(dialog).getByLabelText('View name')).toHaveFocus();
 
     await user.click(within(dialog).getByRole('button', { name: 'Save view' }));
@@ -158,8 +172,9 @@ describe('library saved views', () => {
       onCreateSavedView,
     });
 
+    await openFilters(user);
     await user.click(screen.getByRole('button', { name: 'Save view' }));
-    const dialog = screen.getByRole('dialog', { name: 'Save this view' });
+    const dialog = await screen.findByRole('dialog', { name: 'Save this view' });
     await user.type(within(dialog).getByLabelText('View name'), 'Taken{Enter}');
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('That name exists.');
@@ -169,8 +184,9 @@ describe('library saved views', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     // Reopening starts with a clean field and no stale error.
+    await openFilters(user);
     await user.click(screen.getByRole('button', { name: 'Save view' }));
-    const reopened = screen.getByRole('dialog', { name: 'Save this view' });
+    const reopened = await screen.findByRole('dialog', { name: 'Save this view' });
     expect(within(reopened).getByLabelText('View name')).toHaveValue('');
     expect(within(reopened).queryByRole('alert')).toBeNull();
   });

@@ -116,7 +116,6 @@ test('Given 250 titles, When the library opens, Then one bounded page loads and 
 
   const paginator = page.locator('[data-library-paginator]');
   // The count is the filter's total; the page is bounded to the first 200 rows.
-  await expect(page.getByText(`${TITLES} titles`).first()).toBeVisible();
   await expect(paginator).toContainText(`Showing ${FIRST_PAGE} of ${TITLES} titles`);
 
   await page.getByRole('button', { name: 'Load more titles' }).click();
@@ -131,8 +130,8 @@ test('Given the full library, When filtering, Then the total and page come from 
   const { page } = await launch(directory);
 
   // "Paging 004" matches the ten titles 0040-0049: one page, so no load-more control.
-  await page.getByLabel('Search library').fill('Paging 004');
-  await expect(page.getByText('10 titles').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Search library' }).click();
+  await page.getByRole('searchbox', { name: 'Search library' }).fill('Paging 004');
   await expect(page.locator('[data-library-paginator]')).toHaveCount(0);
   await expect(page.getByText(title(40)).first()).toBeVisible();
 });
@@ -141,10 +140,11 @@ test('Given the full library, When sorting by title, Then the first page starts 
   const directory = await seededProfile();
   const { page } = await launch(directory);
 
-  // The sort lives in the toolbar row as a menu (W3.3), not in the Filters sheet.
-  await page.getByRole('button', { name: 'Sort library' }).click();
-  await page.getByRole('menuitemradio', { name: 'Title · A–Z' }).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Filters/ }).click();
+  await page.getByRole('combobox', { name: 'Sort library' }).click();
+  await page.getByRole('option', { name: 'Title · A–Z' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Filters' })).toHaveCount(0);
   await expect(page.getByText(title(0)).first()).toBeVisible();
   // A new sort is a new view: it starts again at the first page, not the loaded page.
   await expect(page.locator('[data-library-paginator]')).toContainText(

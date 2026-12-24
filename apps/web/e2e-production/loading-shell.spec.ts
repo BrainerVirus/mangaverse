@@ -93,32 +93,26 @@ test('Given the local database is slow, When /library loads, Then only the neutr
   const title = page.getByRole('heading', { level: 1, name: 'Library' });
   await expect(title).toBeVisible({ timeout: 30_000 });
   const filters = page.getByRole('button', { name: /^Filters/ });
-  const updates = page.getByRole('region', { name: 'Library updates' });
-  const continueHeading = page.getByRole('heading', { level: 2, name: 'Up next' });
-  const selectTitles = page.getByRole('button', { name: 'Select titles' });
+  // The fixture's only title was never opened: one card that offers to start it.
+  const firstShelf = page.getByRole('region', { name: 'Start reading' });
   await expect(filters).toBeVisible();
-  await expect(updates).toBeVisible();
-  await expect(continueHeading).toBeVisible();
+  await expect(firstShelf).toBeVisible();
 
   const card = page.locator('[data-library-card]').first();
   await expect(card).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('1 title')).toBeVisible();
   await expect(page.locator('[data-library-loading]')).toHaveCount(0);
   await page.waitForTimeout(1_000);
   await shot(page, 'library.loaded');
-  await expect(selectTitles).toBeEnabled();
 
-  // The covers sit in the 2:3 ratio the page always renders them in; the frame
-  // button also carries title/meta below the cover, so it is taller than 2:3.
-  const loadedCard = await boxOf(card.locator('[data-manga-cover]').first());
+  // The cover sits in the 2:3 ratio the page always renders it in.
+  const loadedCard = await boxOf(card.locator('.aspect-2\\/3').first());
   expect(Math.abs(loadedCard.height - (loadedCard.width * 3) / 2)).toBeLessThanOrEqual(
     SHELL_TOLERANCE_PX + 1,
   );
 
   // Once the library is painted, resolving its rows must not move anything that is already
   // drawn. The gate's own hand-over is a surface swap; "good" CLS bounds the data settle.
-  // The shelves under the toolbar are data-dependent (this fixture has an empty "Continue
-  // reading", a one-row "Recently updated"), so the rows below them can move.
+  // The shelves, the saved views and the last report all land in one swap with the rows.
   const afterLanding = sumShifts(await readShifts(page));
   await page.waitForTimeout(1_000);
   const shifts = await readShifts(page);

@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, reloadDurable, test, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  reloadDurable,
+  test,
+  waitForPingQuiet,
+  pressLibraryAction,
+} from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 const MANGA_PATH = '/manga/dev-md-dc332d04-d3b0-413c-a767-70f5e451b031';
@@ -145,19 +151,17 @@ test('Given two titles and a failing provider, When updates are checked, Then ev
   await addTitleToLibrary(page, MANGA_PATH, TITLE);
 
   // The first check for each title seeds its release baseline and records no events.
-  const libraryUpdates = page.getByRole('region', { name: 'Library updates' });
-  await libraryUpdates.getByRole('button', { name: 'Check for updates' }).click();
-  await expect(libraryUpdates.getByRole('status')).toContainText('2 checked', {
+  await page.locator('main').getByRole('button', { name: 'Check for updates' }).click();
+  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Up to date' })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(libraryUpdates.getByRole('status')).toContainText('0 new chapters');
 
   await mockNewChapters(page);
   secondFails = true;
 
-  // The Library header action reaches the durable inbox.
+  // The Filters sheet leads to the durable inbox.
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Updates', exact: true }).click();
+  await pressLibraryAction(page, 'Updates');
   await expect(page).toHaveURL(/\/library\/updates/);
   await expect(page.getByRole('heading', { level: 1, name: 'Updates' })).toBeVisible({
     timeout: 20_000,

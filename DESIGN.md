@@ -398,12 +398,30 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
 - Library uses the cover grid for browsing and list/compact modes for management; keep search
   discoverable and bulk mode distinct. Give covers priority; keep titles, source, unread count and
   progress legible. Identify multi-source and content warnings without relying on colour or hover.
+- **Library opens on what to read, with one layout at every width.** The title's line ends in Search
+  and Filters (`titleActions`, 44px, never wrapping); the filter sheet also holds order, layout, Save
+  view, Select titles, Updates and Activity. Checking for updates takes no row of its own. A phone
+  pulls the page down (`createPullToRefresh`: touch only, transforms only), and the page rests below
+  the progress while the check runs. From the tablet class up it is an icon before Search, which turns
+  and opens the progress while a check runs, and carries a dot when the last one had problems. A toast
+  says how a check ended. The filter sheet says when titles were last checked, leads to any problems
+  and, on a phone, has a button for the check, so the gesture is never the only way. Then, in order:
+  one card to continue, up to three New chapters rows, and All saved. An empty shelf does not render
+  and the title in progress is never repeated in New chapters. With nothing in progress the card
+  starts an unread title and has no heading. A library of one title is that card alone, with titles to
+  try below. Shelves, saved views and the last report are read before the first rows paint, so
+  nothing lands late above a cover. Holding or right-clicking a title
+  opens its actions, with Select titles on a saved cover. The first card and the New chapters rows
+  show a menu button only with keyboard focus, never on hover.
 - **A cover card is a poster.** The 2:3 cover is the whole card (`rounded-box`, no frame, nothing
   under it), and everything it says sits inside: unread at top start, and offline, a two-line
   title, one meta line (rating glyph + word, source, status) and progress on `poster-fade`. That
   ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
   never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
-  Covers sit 8px apart on phones and 16px from the tablet class. List and compact stay framed rows.
+  Covers sit 8px apart on phones and 16px from the tablet class. All saved is a denser wall
+  (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8). A wall poster
+  keeps the unread count, offline mark, heart, title and content rating; its source, reading status
+  and progress are left out. List and compact stay framed rows.
 - **A source's own numbers sit in that meta line** (`PosterNumbers`): the readers' score as a star
   with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
   source sends scores after its lists, the line is held open from the start and the numbers come last

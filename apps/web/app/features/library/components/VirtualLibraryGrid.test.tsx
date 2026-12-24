@@ -85,11 +85,10 @@ vi.mock('@app/design-system', async (importOriginal) => {
         onChange={(event) => onCheckedChange?.(event.currentTarget.checked)}
       />
     ),
-    BROWSE_GRID_CLASSES: 'grid gap-4 cover-grid-browse',
-    getBrowseGridColumnCount: (width: number, tabletOrDesktop: boolean) => {
-      const minCoverWidth = tabletOrDesktop ? 168 : 148;
-      return Math.max(1, Math.min(8, Math.floor((width + 16) / (minCoverWidth + 16))));
-    },
+    WALL_GRID_CLASSES: 'grid cover-grid-wall',
+    getWallGridGap: () => 12,
+    getWallGridColumnCount: (width: number) =>
+      Math.max(1, Math.min(8, Math.floor((width + 12) / 132))),
   };
 });
 vi.mock('@/components/manga/manga-card.js', () => ({
@@ -200,7 +199,7 @@ describe('VirtualLibraryGrid', () => {
     useLayoutStore.setState({ deviceLayout: 'desktop' });
   });
 
-  it('uses phone role widths below 600px and tablet role widths from 600px', () => {
+  it('lays the grid out in the design system’s wall columns', () => {
     useLayoutStore.setState({ deviceLayout: 'mobile' });
     render(
       <VirtualLibraryGrid
@@ -209,7 +208,7 @@ describe('VirtualLibraryGrid', () => {
         onOpenManga={vi.fn<(mangaId: string) => void>()}
       />,
     );
-    expect(screen.getByRole('region', { name: 'Library titles' })).toHaveClass('cover-grid-browse');
+    expect(screen.getByRole('region', { name: 'Library titles' })).toHaveClass('cover-grid-wall');
   });
 
   it('renders a non-virtual fallback grid before layout metrics are ready', () => {

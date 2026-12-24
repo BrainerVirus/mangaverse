@@ -3,18 +3,15 @@ import { expect, type Page } from '@playwright/test';
 import { seedLibrary, test } from './helpers.js';
 
 /**
- * Regression proof for the popup bounding contract: a popper list must be bounded by
+ * Regression proof for the select popup fix: a popper list must be bounded by
  * the space left in the viewport and scroll inside that bound, instead of being
  * clipped to the trigger height by `select-anchor-size` + `overflow-hidden`.
  *
- * W3.3 moved the library sort from a Select inside the Filters sheet to a radio Menu
- * in the toolbar, so the long list this spec drives is the Menu (ten options, enough
- * for a 180px viewport to overflow). The contract it proves is the same: the last
- * option ("Provider · A–Z") must still be reachable, selectable, and stay inside the
- * popup's inline edges. A menu is content-sized (`min-w-40`) rather than anchor-sized,
- * so the width check asserts the popup and its options fit the viewport, not that the
- * popup copies the trigger's width. (The Locale select this spec used to borrow has
- * three supported catalogs since the Lingui foundation, too few to overflow.)
+ * The Sort select on `/library` has ten options, enough for a 180px
+ * viewport to overflow; the last option ("Provider · A–Z") must still be
+ * reachable, selectable, and keep the trigger width. (The Locale select this
+ * spec used to borrow has three supported catalogs since the Lingui
+ * foundation, too few to overflow.)
  */
 const auditDir = process.env.SCROLLBAR_AUDIT_DIR;
 
@@ -30,7 +27,7 @@ test.describe('select popup', () => {
     quickOnboarding,
     mockMangaDex,
   }, testInfo) => {
-    // The sort menu only renders with a non-empty library.
+    // The sort select only renders with a non-empty library.
     await seedLibrary(page, 1);
     await page.setViewportSize({ width: 900, height: 180 });
     await page.goto('/library');
@@ -38,7 +35,8 @@ test.describe('select popup', () => {
       timeout: 20_000,
     });
 
-    const trigger = page.getByRole('button', { name: 'Sort library' });
+    await page.getByRole('button', { name: 'Filters' }).click();
+    const trigger = page.getByRole('combobox', { name: 'Sort library' });
     // Centre the trigger so the popup has far less than its content height
     // left below it even if the page is scrolled to its end; Playwright's
     // default minimal scroll can leave enough room for all options and
@@ -48,41 +46,27 @@ test.describe('select popup', () => {
     expect(triggerBox).not.toBeNull();
 
     await trigger.click();
-    const list = page.getByRole('menu');
+    const list = page.getByRole('listbox');
     await expect(list).toBeVisible();
     // The open zoom-in scales the popup to 95%; measurements taken mid-animation
-    // would report a shrunken list.
+    // would report a 553px-wide list for a 582px trigger.
     await list.evaluate(async (element) => {
-      // Only finite time-based animations finish: the list's scroll-linked edge fades never
-      // do, and the menu's presence animation can report an unbounded effect, so the wait is
-      // bounded (a finished animation resolves well inside 500ms; anything longer is not the
-      // entry this measurement waits for).
+      // Only time-based animations finish: the list's scroll-linked edge fades never do.
       const animations = (element.parentElement?.getAnimations({ subtree: true }) ?? []).filter(
-        (animation) =>
-          animation.timeline instanceof DocumentTimeline &&
-          animation.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY,
+        (animation) => animation.timeline instanceof DocumentTimeline,
       );
-      await Promise.race([
-        Promise.all(animations.map((animation) => animation.finished.catch(() => undefined))),
-        new Promise((resolve) => setTimeout(resolve, 500)),
-      ]);
+      await Promise.all(animations.map((animation) => animation.finished));
     });
 
     const metrics = await list.evaluate((element) => {
-      // The UI SDK menu renders one popup node that carries the class list (role and
-      // `select-popup-max` live on it), unlike the Select whose listbox sits inside the
-      // styled content; the bounding variables sit on a positioned ancestor.
-      const anchored = (node: Element | null) => {
-        for (let current = node; current !== null; current = current.parentElement) {
-          const style = getComputedStyle(current);
-          if (style.getPropertyValue('--available-height') !== '') return style;
-        }
-        return getComputedStyle(element);
-      };
-      const popupStyle = getComputedStyle(element);
-      const positionerStyle = anchored(element.parentElement);
+      const popup = element.parentElement as HTMLElement;
+      const positioner = popup.parentElement as HTMLElement;
+      const listStyle = getComputedStyle(element);
+      const popupStyle = getComputedStyle(popup);
+      const positionerStyle = getComputedStyle(positioner);
       const listRect = element.getBoundingClientRect();
-      const options = element.querySelectorAll<HTMLElement>('[role="menuitemradio"]');
+      const popupRect = popup.getBoundingClientRect();
+      const options = element.querySelectorAll<HTMLElement>('[role="option"]');
       const last = options[options.length - 1];
       const lastRect = last.getBoundingClientRect();
 
@@ -91,30 +75,20 @@ test.describe('select popup', () => {
         lastText: last.textContent,
         popupMaxHeight: popupStyle.maxHeight,
         popupOverflow: popupStyle.overflow,
-        popupRect: { top: listRect.top, bottom: listRect.bottom, height: listRect.height },
+        popupRect: { top: popupRect.top, bottom: popupRect.bottom, height: popupRect.height },
         positionerTop: positionerStyle.top,
         positionerTransform: positionerStyle.transform,
         availableHeight: positionerStyle.getPropertyValue('--available-height'),
         availableWidth: positionerStyle.getPropertyValue('--available-width'),
+        anchorWidth: positionerStyle.getPropertyValue('--anchor-width'),
         listClassName: element.className,
-        listOverflowY: popupStyle.overflowY,
-        listMinWidth: popupStyle.minWidth,
-        listWidth: popupStyle.width,
-        listRect: {
-          top: listRect.top,
-          bottom: listRect.bottom,
-          left: listRect.left,
-          right: listRect.right,
-          width: listRect.width,
-        },
+        listOverflowY: listStyle.overflowY,
+        listMinWidth: listStyle.minWidth,
+        listWidth: listStyle.width,
+        listRect: { top: listRect.top, bottom: listRect.bottom, width: listRect.width },
         listClientHeight: element.clientHeight,
         listScrollHeight: element.scrollHeight,
-        lastRect: {
-          top: lastRect.top,
-          bottom: lastRect.bottom,
-          left: lastRect.left,
-          right: lastRect.right,
-        },
+        lastRect: { top: lastRect.top, bottom: lastRect.bottom },
         viewport: { width: innerWidth, height: innerHeight },
       };
     });
@@ -133,15 +107,13 @@ test.describe('select popup', () => {
     expect(metrics.listOverflowY).toBe('auto');
     expect(metrics.listScrollHeight).toBeGreaterThan(metrics.listClientHeight);
 
-    // The popup is content-sized (`min-w-40`) and not clipped sideways: it stays inside
-    // the viewport, and the selected item must not be clipped by the popup either.
-    expect(Number.parseFloat(metrics.listMinWidth)).toBeCloseTo(160, 0);
-    expect(metrics.listRect.width).toBeGreaterThanOrEqual(160 - 1);
-    expect(metrics.listRect.width).toBeLessThanOrEqual(metrics.viewport.width + 1);
-    // Only the inline axis: the last option is below the fold until the list scrolls
-    // (the scroll step below proves it is reachable).
-    expect(metrics.lastRect.left).toBeGreaterThanOrEqual(metrics.listRect.left);
-    expect(metrics.lastRect.right).toBeLessThanOrEqual(metrics.listRect.right);
+    // The popup keeps the trigger width; the selected item must not be clipped
+    // sideways either.
+    expect(metrics.listRect.width, JSON.stringify(metrics)).toBeCloseTo(triggerBox!.width, 0);
+    // Computed min-width can differ from the JS-measured trigger width by a
+    // sub-pixel fraction; compare numerically (flaked in CI three times on the
+    // exact-string form).
+    expect(Number.parseFloat(metrics.listMinWidth)).toBeCloseTo(triggerBox!.width, 0);
 
     await capture(page, 'select-180-open');
 
@@ -150,7 +122,7 @@ test.describe('select popup', () => {
       element.scrollTop = element.scrollHeight;
     });
     const scrollState = await list.evaluate((element) => {
-      const options = element.querySelectorAll<HTMLElement>('[role="menuitemradio"]');
+      const options = element.querySelectorAll<HTMLElement>('[role="option"]');
       const last = options[options.length - 1];
       const listRect = element.getBoundingClientRect();
       const lastRect = last.getBoundingClientRect();
@@ -167,20 +139,13 @@ test.describe('select popup', () => {
 
     await capture(page, 'select-180-scrolled');
 
-    // Keyboard navigation still reaches and selects the last option; a radio menu keeps
-    // the choice marked instead of printing it on the trigger (the toolbar button keeps
-    // its "Sort library" name).
+    // Keyboard navigation still reaches and selects the last option.
     await page.keyboard.press('End');
     await page.keyboard.press('Enter');
-    await expect(list).toHaveCount(0);
-    await trigger.click();
-    await expect(page.getByRole('menuitemradio', { name: 'Provider · A–Z' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    await expect(trigger).toHaveText(/Provider · A–Z/);
 
     await testInfo.attach('select-popup-scroll.json', {
-      body: JSON.stringify({ metrics, scrollState }),
+      body: JSON.stringify({ metrics, scrollState }, null, 2),
       contentType: 'application/json',
     });
   });

@@ -1,4 +1,5 @@
 import type { MouseEvent, PointerEvent } from 'react';
+import { HOLD_EVENT } from '@app/design-system/motion';
 
 /** How long a finger rests before the hold counts. */
 export const LONG_PRESS_MS = 420;
@@ -41,6 +42,7 @@ export function createLongPress(): LongPress {
   const hold = (target: HTMLElement, onHold: () => void) => {
     held = true;
     target.addEventListener('touchend', preventClick, { once: true, passive: false });
+    target.dispatchEvent(new CustomEvent(HOLD_EVENT, { bubbles: true }));
     onHold();
   };
 

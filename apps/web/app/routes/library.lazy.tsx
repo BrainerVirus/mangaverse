@@ -6,11 +6,14 @@ import { useStateReducer } from '@app/design-system';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { extensionsQueryKeys, fetchProviderUiInfo } from '@app/extensions';
 import {
+  announceUpdateResult,
   chooseAnotherSourceSearch,
   createSavedLibraryView,
   deleteSavedLibraryView,
   editEntriesOptimistically,
   fetchLibrarySavedViews,
+  fetchNextUnreadChapter,
+  hasLibraryFilters,
   LibraryPage,
   libraryQueryKeys,
   providerHasAlternateSource,
@@ -43,6 +46,7 @@ import {
   libraryOverviewQueryOptions,
   libraryUpdateReportQueryOptions,
 } from '../queries/library-query-options.js';
+import { useSimilarTitles } from '../queries/use-similar-titles.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { createLibraryOrganizationMutationOptions } from '../queries/library-mutation-options.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
@@ -81,16 +85,16 @@ async function runSavedViewCommand(
   await queryClient.invalidateQueries({ queryKey: libraryQueryKeys.savedViews() });
 }
 
-/** Every title the visible grid and shelves need an offline summary for, in one bulk read. */
-function libraryOfflineMangaIds(
-  items: readonly LibraryItem[] | undefined,
-  overview: LibraryOverviewData | undefined,
-): MangaId[] {
+/** Every title the visible grid needs an offline summary for, in one bulk read. */
+function libraryOfflineMangaIds(items: readonly LibraryItem[] | undefined): MangaId[] {
   const ids = new Set<MangaId>();
   for (const item of items ?? []) ids.add(item.manga.id);
-  for (const item of overview?.continueReading ?? []) ids.add(item.item.manga.id);
-  for (const item of overview?.recentlyUpdated ?? []) ids.add(item.item.manga.id);
   return [...ids].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+}
+
+/** The library's one title, when it has just one and nothing narrows the list. */
+function onlyTitle(data: LibraryPageData | undefined, narrowed: boolean): LibraryItem | undefined {
+  return !narrowed && data?.items.length === 1 ? data.items[0] : undefined;
 }
 
 function canLoadOfflineSummaries(dbReady: boolean, mangaIds: readonly MangaId[]): boolean {
@@ -98,7 +102,8 @@ function canLoadOfflineSummaries(dbReady: boolean, mangaIds: readonly MangaId[])
 }
 
 /**
- * True only while the shelves' first load runs. A later filter change refetches them without
+ * True only while the first load of what sits above the grid runs: the shelves, the saved-view
+ * chips and the last update report, each its own read that would push the rows down. A later filter change refetches them without
  * swapping the rows for placeholders, so the flag latches off once they have settled.
  */
 function useOverviewFirstLoad(isPending: boolean): boolean {
@@ -138,13 +143,6 @@ function libraryExplicitContent(
   settings: { readonly settings: { readonly explicitContent: boolean } } | undefined,
 ): boolean {
   return settings?.settings.explicitContent ?? false;
-}
-
-function libraryOfflineIds(
-  data: LibraryPageData | undefined,
-  overview: LibraryOverviewData | undefined,
-) {
-  return libraryOfflineMangaIds(data?.items, overview);
 }
 
 function librarySavedViewList(
@@ -263,7 +261,7 @@ function LibraryRouteContent({
   readonly initialViewState: LibraryViewState;
   readonly shelfId: LibraryViewId | undefined;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
   const navigate = useNavigate({ from: '/library' });
   const queryClient = useQueryClient();
   const db = useLocalDb();
@@ -304,6 +302,17 @@ function LibraryRouteContent({
     },
     [navigate],
   );
+  /** The first unread chapter by the title's own order; a title with none opens its page. */
+  const startReading = useCallback(
+    (mangaId: MangaId) => {
+      if (db === null) return;
+      void fetchNextUnreadChapter(db, mangaId).then(
+        (chapter) => (chapter === undefined ? openManga(mangaId) : openChapter(chapter.id)),
+        () => openManga(mangaId),
+      );
+    },
+    [db, openChapter, openManga],
+  );
   const migrateSelection = useCallback(
     (selection: LibraryMigrationSelection) => {
       void navigate({ to: '/migration', search: migrateSelectionSearch(selection) });
@@ -333,11 +342,7 @@ function LibraryRouteContent({
     ...libraryOverviewQueryOptions(db!, viewState.filter, shelfPredicate),
     enabled: dbReady,
   });
-  const isOverviewLoading = useOverviewFirstLoad(overview.isPending);
-  const offlineMangaIds = useMemo(
-    () => libraryOfflineIds(data, overview.data),
-    [data, overview.data],
-  );
+  const offlineMangaIds = useMemo(() => libraryOfflineMangaIds(data?.items), [data]);
   const offlineQuery = useQuery({
     queryKey: libraryQueryKeys.offlineSummaries(offlineMangaIds),
     queryFn: () => fetchLibraryOfflineSummaries(db!, offlineMangaIds),
@@ -347,6 +352,9 @@ function LibraryRouteContent({
     ...libraryUpdateReportQueryOptions(db!),
     enabled: dbReady,
   });
+  const isOverviewLoading = useOverviewFirstLoad(
+    overview.isPending || savedReport.isPending || savedViews.isPending,
+  );
   const appSettings = useQuery({
     ...appSettingsQueryOptions(db!),
     enabled: dbReady,
@@ -358,6 +366,12 @@ function LibraryRouteContent({
     enabled: dbReady,
   });
   const sourceLabels = useMemo(() => buildSourceLabels(providerInfo.data), [providerInfo.data]);
+
+  const similar = useSimilarTitles({
+    db: dbReady ? db : null,
+    only: onlyTitle(data, activeShelfId !== undefined || hasLibraryFilters(viewState.filter)),
+    explicitContent: appSettings.data?.settings.explicitContent,
+  });
 
   const runSavedView = (command: SavedViewCommand): Promise<void> =>
     runSavedViewCommand(db, queryClient, command);
@@ -402,13 +416,21 @@ function LibraryRouteContent({
         onOpenActivity={() => void navigate({ to: '/library/activity' })}
         onCardAction={(manga, action, entry) => cardActions.runAction(manga, action, entry)}
         onOpenChapter={openChapter}
+        onStartReading={startReading}
+        similar={similar.titles}
+        onSeeAllSimilar={() => void navigate({ to: '/discover', search: similar.section ?? {} })}
         {...overviewProp(overview.data)}
         offlineByManga={offlineQuery.data}
         isOverviewLoading={isOverviewLoading}
         updates={{
           status: updateCheck.running ? 'running' : 'idle',
           report: updateCheck.report ?? savedReport.data ?? undefined,
-          onCheck: () => void updateCheck.check(),
+          onCheck: () =>
+            void updateCheck
+              .check()
+              .then((report) =>
+                announceUpdateResult(report, i18n, () => void navigate({ to: '/library/updates' })),
+              ),
           onCancel: updateCheck.cancel,
           onRetry: (entryIds) => void updateCheck.retry(entryIds),
           onClearReport: () => void updateCheck.clearReport(),

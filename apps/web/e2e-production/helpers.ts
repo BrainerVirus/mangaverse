@@ -314,7 +314,7 @@ export async function closeLibraryFilters(page: Page): Promise<void> {
 }
 
 /**
- * Opens the category manager. With categories the toolbar row carries "Manage
+ * Opens the category manager. With categories their row carries "Manage
  * categories"; with none it lives in the Filters sheet, which the manager replaces.
  */
 export async function openCategoryManager(page: Page): Promise<void> {
@@ -326,6 +326,58 @@ export async function openCategoryManager(page: Page): Promise<void> {
   await manage.click();
   await expect(page.getByRole('dialog', { name: /categories/i })).toBeVisible();
 }
+
+/** A page action (Select titles, Updates, Activity) from the end of the Filters sheet. */
+export async function pressLibraryAction(page: Page, name: string): Promise<void> {
+  await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
+  await openLibraryFilters(page);
+  await page
+    .getByRole('dialog', { name: 'Filters' })
+    .getByRole('button', { name, exact: true })
+    .click();
+}
+
+export async function startLibrarySelection(page: Page): Promise<void> {
+  await pressLibraryAction(page, 'Select titles');
+  await expect(page.getByRole('region', { name: 'Bulk edit' })).toBeVisible();
+}
+
+/** Picks a layout in the Filters sheet and closes it. */
+export async function setLibraryLayout(
+  page: Page,
+  layout: 'Grid' | 'List' | 'Compact',
+): Promise<void> {
+  await openLibraryFilters(page);
+  const option = page.getByRole('radio', { name: layout, exact: true });
+  await option.click();
+  await expect(option).toHaveAttribute('aria-checked', 'true');
+  await closeLibraryFilters(page);
+}
+
+/** Picks an order in the Filters sheet and closes it. */
+export async function setLibrarySort(page: Page, label: string): Promise<void> {
+  await openLibraryFilters(page);
+  await page.getByRole('combobox', { name: 'Sort library' }).click();
+  await page.getByRole('option', { name: label, exact: true }).click();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await closeLibraryFilters(page);
+}
+
+/** Opens the search field under the title when it is closed, and returns it. */
+export async function openLibrarySearch(page: Page): Promise<Locator> {
+  const field = page.getByRole('searchbox', { name: 'Search library' });
+  if (!(await field.isVisible())) {
+    await page.getByRole('button', { name: 'Search library' }).click();
+  }
+  await expect(field).toBeVisible();
+  return field;
+}
+
+/**
+ * The library showing its grid with only the fixture title saved: a lone title is one card without
+ * a grid, so this narrows by its name, which always shows the grid.
+ */
+export const ONE_TITLE_GRID = '/library?q=Kuro';
 
 const PING_KEY = 'mangaverse.local-db.version';
 

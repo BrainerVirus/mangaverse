@@ -1,6 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 
-import { openCommandPalette, seedLibrary, test } from './helpers.js';
+import {
+  openCommandPalette,
+  seedLibrary,
+  test,
+  setLibraryLayout,
+  startLibrarySelection,
+} from './helpers.js';
 
 test.describe.configure({ timeout: 240_000 });
 
@@ -93,7 +99,7 @@ for (const viewport of [
     await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
 
     for (const layout of ['List', 'Compact'] as const) {
-      await page.getByRole('radio', { name: layout, exact: true }).click();
+      await setLibraryLayout(page, layout);
       await expect(
         page.locator('[aria-label="Library titles"] [data-index]').first(),
       ).toBeVisible();
@@ -131,7 +137,7 @@ for (const viewport of [
 
       // Entering selection mode inserts the bulk bar above the grid: the offset
       // changes without either box resizing, so the next scroll must re-measure.
-      await page.getByRole('button', { name: 'Select titles' }).click();
+      await startLibrarySelection(page);
       const bulkEdit = page.getByRole('region', { name: 'Bulk edit' });
       await expect(bulkEdit).toBeVisible();
       await page.mouse.wheel(0, 60);

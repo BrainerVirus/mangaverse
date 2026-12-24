@@ -170,6 +170,9 @@ export { StatusPage } from './components/status-page.js';
 export type { StatusPageProps } from './components/status-page.js';
 export { LoadingState } from './components/loading-state.js';
 export {
+  WALL_GRID_CLASSES,
+  getWallGridColumnCount,
+  getWallGridGap,
   BROWSE_GRID_CLASSES,
   BROWSE_PREVIEW_GRID_CLASSES,
   BROWSE_ROW_GRID_CLASSES,

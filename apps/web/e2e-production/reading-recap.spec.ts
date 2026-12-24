@@ -9,6 +9,7 @@ import {
   showReaderControls,
   test,
   waitForPingQuiet,
+  pressLibraryAction,
 } from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
@@ -111,7 +112,7 @@ test('Given read and added titles, When the recap is enabled, Then period switch
 
   await page.goto('/library');
   await expect(page.locator('[data-library-card]')).toHaveCount(2, { timeout: 20_000 });
-  await page.getByRole('button', { name: 'Activity', exact: true }).click();
+  await pressLibraryAction(page, 'Activity');
   await expect(page).toHaveURL(/\/library\/activity/);
   await expect(page.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible({
     timeout: 20_000,

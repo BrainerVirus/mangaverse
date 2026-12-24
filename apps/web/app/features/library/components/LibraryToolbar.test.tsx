@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toCategoryId, toProviderId, type LibraryCategory } from '@app/shared';
-import { LibraryToolbar } from './LibraryToolbar.js';
+import { ToolbarHarness } from './toolbar-harness.test-support.js';
 import { DEFAULT_LIBRARY_VIEW_STATE } from '../view-state.js';
 import type { LibraryOrganizationAction } from '../types.js';
 
@@ -14,12 +14,22 @@ const categories: LibraryCategory[] = [
   { id: toCategoryId('pinned'), name: 'Pinned', pinned: true, sortIndex: 2 },
 ];
 
-async function openFilters(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: /^Filters/ }));
-  return screen.getByRole('dialog', { name: 'Filters' });
+if (typeof Element.prototype.scrollIntoView !== 'function') {
+  Element.prototype.scrollIntoView = () => {};
 }
 
-function renderToolbar(overrides: Partial<Parameters<typeof LibraryToolbar>[0]> = {}) {
+async function openFilters(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'Filters' }));
+  return screen.findByRole('dialog', { name: 'Filters' });
+}
+
+/** Opens the sheet's sort list. */
+async function openSort(user: ReturnType<typeof userEvent.setup>) {
+  await openFilters(user);
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Sort library' }), { key: 'ArrowDown' });
+}
+
+function renderToolbar(overrides: Partial<Parameters<typeof ToolbarHarness>[0]> = {}) {
   const props = {
     viewState: DEFAULT_LIBRARY_VIEW_STATE,
     categories,
@@ -29,7 +39,7 @@ function renderToolbar(overrides: Partial<Parameters<typeof LibraryToolbar>[0]> 
     onOrganize: vi.fn<(action: LibraryOrganizationAction) => Promise<void>>(async () => {}),
     ...overrides,
   };
-  render(<LibraryToolbar {...props} />);
+  render(<ToolbarHarness {...props} />);
   return props;
 }
 
@@ -73,37 +83,17 @@ describe('LibraryToolbar', () => {
     });
   });
 
-  it('keeps search, Filters and the layout control in the row, outside the sheet', async () => {
+  it('shows search with its query only when open, and layout in the sheet', async () => {
     const user = userEvent.setup();
-    const props = renderToolbar({
-      viewState: { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { query: 'kur' } },
+    const viewState = { ...DEFAULT_LIBRARY_VIEW_STATE, filter: { query: 'kur' } };
+    const props = renderToolbar({ viewState });
+    expect(screen.getByLabelText('Search library')).toHaveValue('kur');
+
+    const layout = within(await openFilters(user)).getByRole('radiogroup', {
+      name: 'Library layout',
     });
-
-    expect(screen.queryByRole('dialog')).toBeNull();
-    const search = screen.getByLabelText('Search library');
-    expect(search).toHaveValue('kur');
-    expect(search).toHaveClass('rounded-badge');
-    expect(search).not.toHaveClass('rounded-control');
-    expect(screen.getByRole('button', { name: 'Sort library' })).toBeInTheDocument();
-
-    const toolbar = screen.getByTestId('library-toolbar');
-    expect(toolbar).toHaveAttribute('data-glass-tier', 'regular');
-    expect(toolbar).toHaveClass('sticky', 'top-0', 'z-10');
-    // Never `static`: without blur the glass layer would lose its box and frame the screen.
-    expect(toolbar).toHaveClass('max-sm:relative');
-    expect(toolbar).not.toHaveClass('max-sm:static');
-
-    const layout = screen.getByRole('radiogroup', { name: 'Library layout' });
-    expect(within(layout).getByRole('radio', { name: 'Grid' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
     await user.click(within(layout).getByRole('radio', { name: 'Compact' }));
-    expect(props.onViewStateChange).toHaveBeenCalledWith({
-      ...DEFAULT_LIBRARY_VIEW_STATE,
-      filter: { query: 'kur' },
-      layout: 'compact',
-    });
+    expect(props.onViewStateChange).toHaveBeenCalledWith({ ...viewState, layout: 'compact' });
     for (const name of ['Grid', 'List', 'Compact']) {
       expect(within(layout).getByRole('radio', { name })).toHaveClass('pointer-coarse:min-h-11');
     }
@@ -113,6 +103,7 @@ describe('LibraryToolbar', () => {
     const user = userEvent.setup();
     const props = renderToolbar();
 
+    await openFilters(user);
     const layout = screen.getByRole('radiogroup', { name: 'Library layout' });
     const grid = within(layout).getByRole('radio', { name: 'Grid' });
     grid.focus();
@@ -122,34 +113,6 @@ describe('LibraryToolbar', () => {
       ...DEFAULT_LIBRARY_VIEW_STATE,
       layout: 'list',
     });
-  });
-
-  it('counts the filters the sheet owns on the Filters button', () => {
-    renderToolbar({
-      providers: [toProviderId('prov-a')],
-      viewState: {
-        ...DEFAULT_LIBRARY_VIEW_STATE,
-        sort: { key: 'title', direction: 'asc' },
-        filter: {
-          query: 'kur',
-          statuses: ['reading'],
-          favoritesOnly: true,
-          providerIds: [toProviderId('prov-a')],
-        },
-      },
-    });
-
-    // status, provider and favorites; the query and sort are visible in the row, not counted.
-    const filters = screen.getByRole('button', { name: /^Filters/ });
-    expect(filters).toHaveTextContent('3');
-    const count = screen.getByLabelText('3 active');
-    expect(count).toHaveClass('bg-primary', 'text-primary-foreground');
-    expect(count).not.toHaveClass('bg-secondary');
-  });
-
-  it('shows no count when only the defaults are in effect', () => {
-    renderToolbar();
-    expect(screen.getByRole('button', { name: 'Filters' })).toBeInTheDocument();
   });
 
   it('offers category management from the sheet when there are no categories', async () => {
@@ -162,12 +125,12 @@ describe('LibraryToolbar', () => {
     expect(screen.getByLabelText('New category')).toBeInTheDocument();
   });
 
-  it('changes the sort through the toolbar sort menu', async () => {
+  it('changes the sort from the sheet', async () => {
     const user = userEvent.setup();
     const props = renderToolbar();
 
-    await user.click(screen.getByRole('button', { name: 'Sort library' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Date added · oldest' }));
+    await openSort(user);
+    await user.click(await screen.findByRole('option', { name: 'Date added · oldest' }));
 
     expect(props.onViewStateChange).toHaveBeenCalledWith({
       ...DEFAULT_LIBRARY_VIEW_STATE,
@@ -268,18 +231,16 @@ describe('LibraryToolbar', () => {
     const user = userEvent.setup();
     const props = renderToolbar();
 
-    await user.click(screen.getByRole('button', { name: 'Sort library' }));
-    await user.click(await screen.findByRole('menuitemradio', { name: 'Unread · most' }));
+    await openSort(user);
+    await user.click(await screen.findByRole('option', { name: 'Unread · most' }));
     expect(props.onViewStateChange).toHaveBeenCalledWith({
       ...DEFAULT_LIBRARY_VIEW_STATE,
       sort: { key: 'unread', direction: 'desc' },
     });
 
-    await user.click(screen.getByRole('button', { name: 'Sort library' }));
-    expect(
-      await screen.findByRole('menuitemradio', { name: 'Last read · recent' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('menuitemradio', { name: 'Provider · A–Z' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Sort library' }), { key: 'ArrowDown' });
+    expect(await screen.findByRole('option', { name: 'Last read · recent' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Provider · A–Z' })).toBeInTheDocument();
   });
 
   it('pins and confirms deletion from the manager dialog', async () => {

@@ -50,3 +50,13 @@ export function cloneLibraryFilter(filter: LibraryFilter): LibraryFilter {
     ...(filter.providerIds !== undefined ? { providerIds: [...filter.providerIds] } : {}),
   };
 }
+
+/** Filters the sheet owns; the query, category and sort are already visible in the row. */
+export function countActiveFilters(viewState: LibraryViewState): number {
+  const { filter } = viewState;
+  return [
+    (filter.statuses?.length ?? 0) > 0,
+    (filter.providerIds?.length ?? 0) > 0,
+    filter.favoritesOnly === true,
+  ].filter(Boolean).length;
+}

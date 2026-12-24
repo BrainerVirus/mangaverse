@@ -8,6 +8,7 @@ import {
   settledBox,
   test,
   waitForPingQuiet,
+  setLibraryLayout,
 } from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
@@ -124,6 +125,8 @@ test('Given a cover, When its heart is tapped, Then it fills in the same frame, 
   await page.getByRole('link', { name: 'Library' }).first().tap();
   const saved = page.locator('[data-library-card]');
   await expect(saved).toHaveCount(1, { timeout: 20_000 });
+  // A lone title is a card without a heart; its list row has one.
+  await setLibraryLayout(page, 'List');
   await saved.locator('[data-library-heart]').tap();
   await expect(saved).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).tap();
@@ -319,7 +322,8 @@ test('Given 200 saved titles, When the grid is scrolled, Then its height never c
     expect(to - from).toBeCloseTo(700, 0);
     expect(Math.abs((await scrollHeight(page)) - full)).toBeLessThanOrEqual(1);
   }
-  expect(row).toBeGreaterThan(200);
+  // Three 2:3 covers across a phone.
+  expect(row).toBeGreaterThan(150);
 
   const at = await scrollTop(page);
   const opened = page.locator('[data-library-card] [data-roving-index]');
@@ -331,10 +335,15 @@ test('Given 200 saved titles, When the grid is scrolled, Then its height never c
   );
   // A slow phone and a quick Back: the URL moves on while the library is still on screen. The
   // library must not remount while it is left; that wrote 0 over the place to come back to.
+  const title = /Seed Title \d+/.exec((await opened.nth(visible).textContent()) ?? '')?.[0];
+  expect(title).toBeDefined();
+  const face = opened.filter({ hasText: title! });
+  const topOf = async () => (await face.boundingBox())?.y ?? Number.NaN;
+  const place = await topOf();
   const cdp = await page.context().newCDPSession(page);
   for (const rate of [1, 8, 8, 4]) {
     await cdp.send('Emulation.setCPUThrottlingRate', { rate });
-    await opened.nth(visible).tap();
+    await face.tap();
     await expect(page).toHaveURL(/\/manga\//);
     await page.goBack();
     await expect(page).toHaveURL(/\/library/);
@@ -342,7 +351,9 @@ test('Given 200 saved titles, When the grid is scrolled, Then its height never c
     await expect(cards.first()).toBeVisible({ timeout: 30_000 });
     // Past the return's own frames, so a late jump to the top is caught too.
     await page.waitForTimeout(500);
-    expect(Math.abs((await scrollTop(page)) - at)).toBeLessThanOrEqual(2);
+    // Opening the title can give the first shelf one more card, so the rows, not the offset, hold.
+    const back = `scroll ${at} -> ${await scrollTop(page)}`;
+    expect(Math.abs((await topOf()) - place), back).toBeLessThanOrEqual(2);
   }
 });
 
