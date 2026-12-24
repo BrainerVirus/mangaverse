@@ -84,6 +84,7 @@ export const SHOP_STATES = {
     state: { kind: 'desktop-only' },
     palette: { sky: '#181c22', glow: '#7d95a8', light: '#e9f3fa', mid: '#38444f', ink: '#0a0d11' },
   }),
+  needsRefresh: shopSource({ ...kumo, state: { kind: 'needs-refresh' } }),
   needsAppUpdate: shopSource({
     id: 'nubetoons',
     name: 'Nube Toons',

@@ -162,7 +162,9 @@ const AREA_SPECS = {
     "extensions-manual-key",
     "extensions-operations",
     "extensions-recipes",
+    "store",
   ],
+  store: ["store"],
   invites: ["advanced-routes", "gateway-routing"],
   // Auth/gate surfaces every route traverses. mobile-shell is already in the floor.
   gate: ["challenge-smoke", "mobile-hydration", "startup"],

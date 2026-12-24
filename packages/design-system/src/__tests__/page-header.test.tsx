@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PageHeader, type PageHeaderProps } from '../components/page-header.js';
+import {
+  PageHeader,
+  PageHeaderAccessoryProvider,
+  type PageHeaderProps,
+} from '../components/page-header.js';
 
 function renderHeader(props: Partial<PageHeaderProps> = {}) {
   return render(
@@ -100,5 +104,21 @@ describe('PageHeader', () => {
     expect(screen.getByRole('button', { name: 'مدمج' })).toBeVisible();
     // Physical-direction utilities would pin the row to LTR geometry.
     expect(header.className).not.toMatch(/(^|\s)(ml|mr|pl|pr|left|right)-/);
+  });
+
+  it('Given a phone page that opens with art, Then the title sits on a solid plate and the rest steps aside there only', () => {
+    render(
+      <PageHeaderAccessoryProvider value={<span>Offline</span>}>
+        <PageHeader title="Discover" description="Browse" count={3} countLabel="titles" overArt />
+      </PageHeaderAccessoryProvider>,
+    );
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass(
+      'type-display-lg',
+      'max-tablet:bg-background',
+      'max-tablet:h-11',
+    );
+    expect(screen.getByText('Offline').parentElement).toHaveClass('max-tablet:bg-background');
+    expect(screen.getByText('Browse')).toHaveClass('max-tablet:hidden');
+    expect(screen.getByText('3 titles')).toHaveClass('max-tablet:hidden');
   });
 });

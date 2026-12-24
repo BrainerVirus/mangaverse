@@ -664,4 +664,9 @@ describe('one key id with two records of the same key', () => {
     expect(await verify({ ...GOLDEN_ROOT, keys: [official, dated] }, {})).toBe(conflict);
     expect(await verify(noRoot, { customKeys: [official, dated] })).toBe(conflict);
   });
+
+  it('refuses when this device ties the same key to another publisher', async () => {
+    const elsewhere = { ...official, publisherId: 'someone-else' };
+    expect(await verify(GOLDEN_ROOT, { customKeys: [elsewhere] })).toBe(conflict);
+  });
 });

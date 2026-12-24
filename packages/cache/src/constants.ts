@@ -23,6 +23,15 @@ export function buildCoverCacheEntryId(providerId: string, mangaId: string): str
   return buildCoverBlobKey(providerId, mangaId);
 }
 
+/**
+ * The cache identity of a title's large cover. A cover row holds one URL per title, so a large
+ * cover under the title's own id would evict the card cover, and the next card would evict it
+ * back. Under its own id it is one more cover row, and eviction treats it like any other.
+ */
+export function largeCoverCacheId(mangaId: string): string {
+  return `${mangaId}:large`;
+}
+
 /** On desktop a cover is a page-store file too: main writes it and returns `page://`. */
 export function buildCoverPageKey(providerId: string, mangaId: string): string {
   return `page:cover:${providerId}:${mangaId}`;

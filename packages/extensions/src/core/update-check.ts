@@ -77,6 +77,8 @@ export interface ProviderUpdateCheck {
   readonly remoteManifest?: ProviderManifest;
   /** Set when `status` is `available`: true when one tap must not apply it. */
   readonly requiresConfirmation?: boolean;
+  /** The download is another release than the catalogue lists, so the saved list may be old. */
+  readonly notPublished?: true;
   readonly reviewReasons?: readonly ProviderUpdateReviewReason[];
   readonly additions?: ProviderUpdateAdditions;
 }
@@ -366,6 +368,7 @@ export async function checkProviderUpdate(
       readonly message?: string;
       readonly remoteManifest?: ProviderManifest;
       readonly review?: UpdateReview;
+      readonly notPublished?: boolean;
     } = {},
   ): Promise<ProviderUpdateCheck> => {
     if (status !== 'cancelled') {
@@ -390,6 +393,7 @@ export async function checkProviderUpdate(
       ...(extra.remoteVersion !== undefined ? { remoteVersion: extra.remoteVersion } : {}),
       ...(extra.message !== undefined ? { message: extra.message } : {}),
       ...(extra.remoteManifest !== undefined ? { remoteManifest: extra.remoteManifest } : {}),
+      ...(extra.notPublished === true ? { notPublished: true } : {}),
       ...reviewFields(extra.review),
     };
   };
@@ -448,7 +452,10 @@ export async function checkProviderUpdate(
         message: sanitizeLogMessage(fetched.error.message),
       });
     }
-    return finish('invalid', { message: sanitizeLogMessage(fetched.error.message) });
+    return finish('invalid', {
+      message: sanitizeLogMessage(fetched.error.message),
+      notPublished: fetched.error.code === 'extensions.source.not_published',
+    });
   }
 
   const remote = fetched.value;
@@ -477,6 +484,7 @@ export async function checkProviderUpdate(
   if (published !== undefined && remote.checksum !== published.descriptor.digest) {
     return finish('invalid', {
       message: 'The downloaded version is not the one the catalogue publishes.',
+      notPublished: true,
     });
   }
 

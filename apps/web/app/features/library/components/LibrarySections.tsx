@@ -122,7 +122,7 @@ function LocalizedNewChaptersShelf({ items, onOpenManga, onCardAction }: NewChap
               entry={item.entry}
               onOpen={() => onOpenManga(item.manga.id)}
               onAction={onCardAction}
-              className="flex w-full items-center gap-3 rounded-control px-1 py-2"
+              className="flex w-full items-center gap-3 rounded-control px-1 py-2 transition-colors hover:bg-muted"
             >
               <span className="aspect-2/3 w-11 shrink-0 overflow-hidden rounded-control edge bg-muted shadow-sm">
                 <CachedMangaCardCover manga={item.manga} className="size-full object-cover" />

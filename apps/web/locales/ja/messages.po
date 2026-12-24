@@ -2704,6 +2704,7 @@ msgstr "「見つける」には接続が必要です"
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.open"
 msgstr "開く"
 
@@ -2802,6 +2803,12 @@ msgstr "設定を読み込めませんでした"
 msgid "discover.settingsFailedMessage"
 msgstr "見つけるは安全なコンテンツのみを表示しています。コンテンツの設定を読み込むためにもう一度お試しください。"
 
+#. Position dot under the Discover poster: shows that title.
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPosterHero.tsx
+msgid "discover.showPoster"
+msgstr "{total}作品中{number}番目を表示"
+
 #. js-lingui-explicit-id
 #: app/features/search/components/SignInPrompt.tsx
 msgid "discover.signIn.body"
@@ -2818,8 +2825,10 @@ msgid "discover.signIn.title"
 msgstr "サインインしてプロバイダーを閲覧"
 
 #. Spotlight label followed by the section it draws from.
+#. Spotlight label followed by the section it draws from.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.spotlight"
 msgstr "注目 · {sectionTitle}"
 
@@ -8319,8 +8328,10 @@ msgid "mangaCard.favoriteRemoved"
 msgstr "お気に入りから削除しました"
 
 #. Toggle button on a cover: pressed means the title is in the library.
+#. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
 #: app/components/manga/LibraryHeart.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "mangaCard.libraryHeart"
 msgstr "ライブラリに保存: {title}"
 
@@ -13875,24 +13886,343 @@ msgid "storage.yes"
 msgstr "はい"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
+msgid "store.action.check"
+msgstr "確認"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.explore"
+msgstr "見つける"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.install"
+msgstr "インストール"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.manage"
+msgstr "設定"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/StorePage.tsx
+msgid "store.action.refresh"
+msgstr "更新を確認"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+msgid "store.action.review"
+msgstr "内容を確認"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/store-labels.ts
+msgid "store.action.update"
+msgstr "アップデート"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.action.updateApp"
+msgstr "アプリを更新"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.alternatives"
+msgstr "同じ言語のほかのソース"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missing"
+msgstr "リンクが古いか、このソースの提供が終了した可能性があります。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.missingTitle"
+msgstr "このソースはストアにありません"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.new"
+msgstr "新着"
+
+#. Heading over the notes of a source version, for example "1.2.0".
+#. js-lingui-explicit-id
+#. placeholder {0}: source.version
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.releaseNotes"
+msgstr "{0} の新機能"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.body"
+msgstr "新しいソースはここに表示されます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.empty.title"
+msgstr "ほかのソースはまだありません"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.address"
+msgstr "ソースのアドレス"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.checksum"
+msgstr "SHA-256 チェックサム"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.content"
+msgstr "コンテンツ"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.languages"
+msgstr "言語"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.none"
+msgstr "なし"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.permissions"
+msgstr "権限"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.publisher"
+msgstr "発行元"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.sites"
+msgstr "接続先サイト"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.title"
+msgstr "ソースについて"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.unsigned"
+msgstr "なし・未署名"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceFactsList.tsx
+msgid "store.facts.version"
+msgstr "バージョン"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.body"
+msgstr "インストール済みのソースは引き続き使えます。しばらくしてからもう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.failed.title"
+msgstr "ストアを開けませんでした"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "コミック"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manga"
 msgstr "マンガ"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.manhwa"
 msgstr "マンファ"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/shop/use-shop-copy.ts
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.kind.other"
+msgstr "その他"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/store-labels.ts
 msgid "store.kind.webtoon"
 msgstr "ウェブトゥーン"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.loading"
+msgstr "ストアを読み込み中"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.desktopOnly"
+msgstr "このソースはデスクトップアプリでのみ使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.disabled"
+msgstr "このソースはオフになっています。ソースの設定でオンに戻せます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.held"
+msgstr "ソースの設定で許可するまで、アプリはこのソースを使いません。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.kept"
+msgstr "ダウンロードした章と読書の進み具合はそのまま残っています。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsAppUpdate"
+msgstr "このソースには MangaVerse {version} 以降が必要です。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.needsRefresh"
+msgstr "保存済みのリストが古いため、ここではこのソースを使えません。続けるには更新してください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.paused"
+msgstr "MangaVerse がこのソースを一時停止しました。ダウンロードした章は引き続き開けます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.review"
+msgstr "新しいバージョンは追加の許可を求めるため、先に内容を確認してください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceNotice.tsx
+msgid "store.notice.revoked"
+msgstr "このバージョンは安全のため取り下げられたので、アプリでは使いません。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.body"
+msgstr "接続が戻ると、ここにストアが開きます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.offline.title"
+msgstr "オフラインです"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.again"
+msgstr "もう一度確認"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.applying"
+msgstr "保存中…"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.cancel"
+msgstr "キャンセル"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.changed"
+msgstr "リストが変わりました。続ける前に、このソースをもう一度確認してください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.failed"
+msgstr "今はソースを確認できませんでした。何も変更されていません。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.gone"
+msgstr "このソースは現在提供されていません。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installBody"
+msgstr "ソースはプログラムではなく、手順の一覧です。下記のサイトにのみ接続できます。"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.installTitle"
+msgstr "{0} をインストール"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.notNow"
+msgstr "今はしない"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.preparing"
+msgstr "ソースを確認中…"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.ready"
+msgstr "確認しました。確定するまで何も変わりません。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.review.retry"
+msgstr "もう一度試す"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateBody"
+msgstr "アップデートの前に変更点を確認してください。"
+
+#. js-lingui-explicit-id
+#. placeholder {0}: source.name
+#: app/features/store/components/SourceReviewDialog.tsx
+msgid "store.review.updateTitle"
+msgstr "{0} をアップデート"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allKinds"
+msgstr "すべての種類"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.allLanguages"
+msgstr "すべての言語"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.empty"
+msgstr "一致するソースがありません。別の名前、言語、種類をお試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.kind"
+msgstr "種類"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.label"
+msgstr "ソースを探す"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.language"
+msgstr "言語"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.search.placeholder"
+msgstr "ソースを探す"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
@@ -13956,6 +14286,11 @@ msgstr "新しいアプリが必要"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/shop/use-shop-copy.ts
+msgid "store.shop.sign.needsRefresh"
+msgstr "リストの更新が必要"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.sign.notResponding"
 msgstr "応答なし"
 
@@ -13984,6 +14319,111 @@ msgstr "更新 {version} の準備完了"
 #: app/features/store/components/shop/use-shop-copy.ts
 msgid "store.shop.updateToReview"
 msgstr "更新 {version} の確認が必要"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.action"
+msgstr "サインイン"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.body"
+msgstr "アカウントがあると、ほかのソースも使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.signedOut.title"
+msgstr "アカウントでサインイン"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreDirectory.tsx
+msgid "store.street.more"
+msgstr "その他の言語"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.offline"
+msgstr "{amount}・オフライン、{date} のリスト"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.sources"
+msgstr "{count, plural, one {# 件のソース} other {# 件のソース}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.updated"
+msgstr "{amount}・{date} のリスト"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.title"
+msgstr "ストア"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.answers"
+msgstr "{name} が再び応答しました"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.installed"
+msgstr "{name} をインストールしました"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshed"
+msgstr "リストは最新です"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.refreshFailed"
+msgstr "リストを更新できませんでした。このまま使い続けられます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.sessionEnded"
+msgstr "セッションが終了しました。リストを更新するには、もう一度サインインしてください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-store-actions.ts
+msgid "store.toast.stillDown"
+msgstr "{name} はまだ応答しません"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updated"
+msgstr "{name} は最新です"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateFailed"
+msgstr "アップデートを完了できませんでした。今のバージョンは引き続き使えます。"
+
+#. js-lingui-explicit-id
+#: app/features/store/use-source-review.ts
+msgid "store.toast.updateWaits"
+msgstr "{name} は更新されていません。新しいバージョンは追加の許可を求めるため、先に内容を確認してください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.body"
+msgstr "最新のソースを見るにはアプリを更新してください。お使いのソースは引き続き動作します。"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/StoreStatus.tsx
+msgid "store.tooNew.title"
+msgstr "ストアには新しい MangaVerse が必要です"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.body"
+msgstr "この端末に保存されたデータを開けませんでした。アプリを再読み込みしてもう一度お試しください。"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.unreadable.title"
+msgstr "ストアを読み込めませんでした"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

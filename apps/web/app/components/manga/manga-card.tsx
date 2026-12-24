@@ -412,7 +412,6 @@ const MENU_PLACEMENT = {
   poster:
     'top-11 right-1.75 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal',
   row: 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100',
-  card: 'top-2 right-2 pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal',
   quiet: 'top-2 right-2 not-has-focus-visible:sr-only not-has-focus-visible:whitespace-normal',
 } as const;
 

@@ -559,7 +559,10 @@ test.describe('mobile navigation paint', () => {
       await tab('Discover')(page);
       heading = await settle(page, '/discover');
       await takeFrames(page);
-      const card = page.getByRole('button', { name: new RegExp(DETAIL_HEADING) }).first();
+      const card = page
+        .locator('[data-discover-section-rail]')
+        .getByRole('button', { name: new RegExp(DETAIL_HEADING) })
+        .first();
       await card.scrollIntoViewIfNeeded();
       const main = page.locator('#main-content');
       const listTop = await main.evaluate((el) => el.scrollTop);

@@ -443,6 +443,8 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await addToLibrary(page);
+  // A mouse finds the menu button on a list row; a lone title's own card opens it on right-click.
+  await page.goto('/library?layout=list');
 
   // Set the title to Reading so the default shelf rule matches it.
   await page
@@ -475,7 +477,7 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
   await expect(page.getByText('Reading shelf')).toBeVisible({ timeout: 20_000 });
 
   // Its chip filters the library live; editing the title moves it out of the shelf.
-  await page.goto('/library');
+  await page.goto('/library?layout=list');
   await expect(page.locator('[data-library-card]').first()).toBeVisible({ timeout: 20_000 });
   const chip = page
     .getByRole('radiogroup', { name: 'Saved views' })
@@ -510,7 +512,7 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
   await expect(editDialog).toBeHidden();
   await waitForPingQuiet(page);
 
-  await page.goto('/library');
+  await page.goto('/library?layout=list');
   const editedChip = page
     .getByRole('radiogroup', { name: 'Saved views' })
     .getByRole('radio', { name: 'Reading shelf', exact: true });
@@ -550,6 +552,6 @@ test('Given the Settings shelf editor, When a shelf is created, applied, edited,
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByText('No smart shelves yet')).toBeVisible({ timeout: 20_000 });
 
-  await page.goto('/library');
+  await page.goto('/library?layout=list');
   await expect(page.getByRole('radiogroup', { name: 'Saved views' })).toHaveCount(0);
 });

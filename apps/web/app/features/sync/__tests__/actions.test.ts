@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   runSyncPass: vi.fn<(db: unknown, config: unknown, now?: number) => Promise<unknown>>(),
   restoreSyncAfterGenerationStop: vi.fn<(db: unknown, config: unknown) => Promise<unknown>>(),
   isLocalSyncHandle: vi.fn<(db: unknown) => boolean>(() => false),
+  listSyncSessions: vi.fn<(db: unknown, config: unknown) => Promise<unknown>>(),
   resetGatewayAccessToken: vi.fn<() => void>(),
   notifySyncSessionChanged: vi.fn<(signedIn: boolean, passCompleted?: boolean) => void>(),
 }));
@@ -17,7 +18,7 @@ vi.mock('@/data/sync-repository', () => ({
   deleteSyncData: vi.fn<() => void>(),
   fetchSourceCatalog: vi.fn<() => void>(),
   isLocalSyncHandle: mocks.isLocalSyncHandle,
-  listSyncSessions: vi.fn<() => void>(),
+  listSyncSessions: mocks.listSyncSessions,
   readSyncGatewayAccess: vi.fn<() => void>(),
   removeLocalSyncDataProcedure: vi.fn<() => void>(),
   renameSyncSession: vi.fn<() => void>(),
@@ -36,7 +37,7 @@ vi.mock('@/lib/sync-session-signal', () => ({
   notifySyncSessionChanged: mocks.notifySyncSessionChanged,
 }));
 
-import { runSyncNow, uploadAfterGenerationStop } from '../actions.js';
+import { runSyncNow, settleRefusedSession, uploadAfterGenerationStop } from '../actions.js';
 
 const DB = { handle: 'db' } as never;
 const CONFIG = { url: 'https://sync.test', anonKey: 'anon' } as never;
@@ -76,6 +77,17 @@ describe('sync actions and a session that ends', () => {
 
     await runSyncNow(DB, CONFIG);
     expect(mocks.notifySyncSessionChanged).not.toHaveBeenCalled();
+  });
+
+  it('Given a refused session, Then it is checked first and the pass after it announces the end', async () => {
+    mocks.listSyncSessions.mockResolvedValue({ kind: 'error', message: 'Revoked.' });
+    mocks.runSyncPass.mockImplementation(async () => {
+      expect(mocks.listSyncSessions).toHaveBeenCalledOnce();
+      return { kind: 'signed-out', message: 'Sign in first.' };
+    });
+
+    await settleRefusedSession(DB, CONFIG);
+    expect(mocks.notifySyncSessionChanged).toHaveBeenCalledWith(false);
   });
 
   it('Given the recovery upload finds the session expired, Then it closes the same way', async () => {

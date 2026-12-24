@@ -189,6 +189,20 @@ describe('officialWebGateway', () => {
       expect(officialWebGateway(makeEntry(item), provenance, kept)).toEqual(pinned);
       expect(officialWebGateway(makeEntry(item), provenance, await trustFrom([]))).toEqual(pinned);
     });
+
+    it('needs every copy of a repeated entry to list the release', async () => {
+      const copy = (digests: readonly string[]) => ({
+        id: item.id,
+        status: 'available',
+        descriptor: { publisherId: item.publisherId, digest: 'a'.repeat(64) },
+        webReleases: digests.map((recipeDigest) => ({ recipeDigest })),
+      });
+      const approve = async (...copies: unknown[]) =>
+        officialWebGateway(makeEntry(item), provenance, await trustFrom(copies));
+      expect(await approve(copy([item.digest]), copy([item.digest]))).toEqual(pinned);
+      expect(await approve(copy([item.digest]), copy([]))).toBeUndefined();
+      expect(await approve(copy([]), copy([item.digest]))).toBeUndefined();
+    });
   });
 
   it('ships all official family keys in OFFICIAL_CATALOG_TRUST_ROOT with matching fingerprints', async () => {

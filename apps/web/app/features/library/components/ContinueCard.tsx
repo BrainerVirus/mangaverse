@@ -89,8 +89,7 @@ function LocalizedContinueCard({
             entry={entry}
             onOpen={() => onOpenManga(manga.id)}
             onAction={onCardAction}
-            menu="card"
-            className="rounded-control after:absolute after:inset-0 tablet:pointer-fine:pe-9"
+            className="rounded-control after:absolute after:inset-0"
           >
             <span className="line-clamp-2 type-heading wrap-anywhere">{title}</span>
           </TitlePress>

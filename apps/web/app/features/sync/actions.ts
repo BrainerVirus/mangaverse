@@ -182,6 +182,16 @@ export async function readSyncSessions(db: unknown, config: SyncConfig): Promise
   );
 }
 
+/**
+ * For a request that was refused because the session ended. A pass checks the session only now
+ * and then, so this asks for the session list, which forgets a refused session; the pass after
+ * it then announces the end to every tab. A session that is fine stays.
+ */
+export async function settleRefusedSession(db: unknown, config: SyncConfig): Promise<void> {
+  await readSyncSessions(db, config);
+  await runSyncNow(db, config);
+}
+
 /** Revokes one session by opaque reference; revoking this one also signs out here. */
 export async function revokeSyncSession(
   db: unknown,

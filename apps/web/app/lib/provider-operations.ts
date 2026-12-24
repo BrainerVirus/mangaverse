@@ -153,6 +153,23 @@ async function probeHealth(
   return report;
 }
 
+/** "Check": one real call to the source, saved like any other. Whether it answered. */
+export async function probeProviderNow(
+  db: AppDrizzleDb,
+  provider: { readonly id: string; readonly manifest: ProviderManifest },
+  explicitContent: boolean,
+): Promise<boolean> {
+  const report = await probeHealth(
+    db,
+    provider.id,
+    provider.manifest,
+    new AbortController(),
+    true,
+    explicitContent,
+  );
+  return report.checks.every(({ status }) => status !== 'fail');
+}
+
 export interface ProviderHealthOperations {
   readonly state: ProviderHealthState;
 }
@@ -262,7 +279,7 @@ function summarizeChecks(checks: readonly ProviderUpdateCheck[]): ExtensionsUpda
 }
 
 /** Installs an already reviewed manifest and hands the new host set to main. */
-async function installReviewedUpdate(
+export async function installReviewedUpdate(
   db: AppDrizzleDb,
   providerId: string,
   manifest: ProviderManifest,

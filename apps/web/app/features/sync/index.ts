@@ -12,6 +12,7 @@ export {
   removeLocalSyncData,
   requestSignInCode,
   runSyncNow,
+  settleRefusedSession,
   signOut,
   startSignIn,
   uploadAfterGenerationStop,

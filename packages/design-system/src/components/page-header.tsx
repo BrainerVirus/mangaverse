@@ -31,12 +31,21 @@ export interface PageHeaderProps {
   meta?: React.ReactNode;
   actions?: React.ReactNode;
   /**
-   * Icon buttons (`size="title"`) that end the title's own line. The line never wraps: the title is cut
-   * before a late accessory (the "Offline" chip) could push anything below it.
+   * Icon buttons (`size="title"`) that end the title's own line. The line never wraps: the title is
+   * cut before a late accessory (the "Offline" chip) could push anything below it.
    */
   titleActions?: React.ReactNode;
+  /**
+   * On a phone the header lies over full-bleed art: one 44px row with the title on a solid plate of
+   * the page colour, so it reads over any picture, and no count or description. From the tablet
+   * class it is the ordinary header.
+   */
+  overArt?: boolean;
   className?: string;
 }
+
+/** The plate under the title, or the accessory, while the header lies over art. */
+const ART_PLATE = 'max-tablet:bg-background';
 
 function titleClassName(title: string, sharesLine: boolean, hasCount: boolean): string {
   if (!sharesLine) return cn('type-display-lg min-w-0 break-words', !hasCount && 'flex-1');
@@ -45,6 +54,55 @@ function titleClassName(title: string, sharesLine: boolean, hasCount: boolean): 
     '-my-1 type-display-lg min-w-0 truncate py-1',
     // A long word ("Perpustakaan") steps down instead of being cut beside the icons.
     title.length > 11 && '@max-sm:type-title @max-xs:type-heading',
+  );
+}
+
+function TitleRow({
+  title,
+  count,
+  countLabel,
+  overArt,
+  titleActions,
+}: {
+  readonly title: PageHeaderProps['title'];
+  readonly count: PageHeaderProps['count'];
+  readonly countLabel: PageHeaderProps['countLabel'];
+  readonly overArt: boolean;
+  readonly titleActions: PageHeaderProps['titleActions'];
+}) {
+  const accessory = React.use(PageHeaderAccessoryContext);
+  return (
+    <div
+      className={cn(
+        'flex items-center',
+        titleActions === undefined ? 'flex-wrap gap-3' : 'gap-2',
+        overArt && 'max-tablet:h-11 max-tablet:flex-nowrap',
+      )}
+    >
+      <h1
+        className={cn(
+          titleClassName(title, titleActions !== undefined, count !== undefined),
+          overArt &&
+            'max-tablet:type-heading max-tablet:flex max-tablet:h-11 max-tablet:flex-none max-tablet:items-center max-tablet:rounded-btn max-tablet:px-4',
+          overArt && ART_PLATE,
+        )}
+      >
+        {title}
+      </h1>
+      {count !== undefined ? (
+        <Badge size="meta" variant="soft" className={cn(overArt && 'max-tablet:hidden')}>
+          {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
+        </Badge>
+      ) : null}
+      {overArt && accessory != null ? (
+        <span className={cn('empty:hidden max-tablet:rounded-badge', ART_PLATE)}>{accessory}</span>
+      ) : (
+        accessory
+      )}
+      {titleActions === undefined ? null : (
+        <div className="ms-auto flex shrink-0 items-center gap-2">{titleActions}</div>
+      )}
+    </div>
   );
 }
 
@@ -57,13 +115,20 @@ export function PageHeader({
   meta,
   actions,
   titleActions,
+  overArt = false,
   className,
 }: PageHeaderProps) {
-  const accessory = React.use(PageHeaderAccessoryContext);
   return (
     // The header is its own container: the actions row reacts to the width of the content
     // column, not the viewport, so a narrow main column in a wide window still wraps.
-    <div data-page-header className={cn('@container', className)}>
+    <div
+      data-page-header
+      className={cn(
+        '@container',
+        overArt && 'max-tablet:pointer-events-none max-tablet:relative max-tablet:z-10',
+        className,
+      )}
+    >
       <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
         <div className={cn('flex min-w-0 flex-col gap-2', titleActions !== undefined && 'w-full')}>
           {back ? (
@@ -78,26 +143,18 @@ export function PageHeader({
               {back.label}
             </Button>
           ) : null}
-          <div
-            className={cn(
-              'flex items-center',
-              titleActions === undefined ? 'flex-wrap gap-3' : 'gap-2',
-            )}
-          >
-            <h1 className={titleClassName(title, titleActions !== undefined, count !== undefined)}>
-              {title}
-            </h1>
-            {count !== undefined ? (
-              <Badge size="meta" variant="soft">
-                {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
-              </Badge>
-            ) : null}
-            {accessory}
-            {titleActions === undefined ? null : (
-              <div className="ms-auto flex shrink-0 items-center gap-2">{titleActions}</div>
-            )}
-          </div>
-          {description ? <p className="type-body text-muted-foreground">{description}</p> : null}
+          <TitleRow
+            title={title}
+            count={count}
+            countLabel={countLabel}
+            overArt={overArt}
+            titleActions={titleActions}
+          />
+          {description ? (
+            <p className={cn('type-body text-muted-foreground', overArt && 'max-tablet:hidden')}>
+              {description}
+            </p>
+          ) : null}
           {meta ? <div className="flex flex-wrap gap-2">{meta}</div> : null}
         </div>
         {actions ? (

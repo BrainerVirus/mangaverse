@@ -38,8 +38,11 @@ export type StoreSourceState =
   | { readonly kind: 'installed' }
   | { readonly kind: 'update'; readonly version: string; readonly needsReview: boolean }
   | { readonly kind: 'not-responding' }
-  | { readonly kind: 'paused'; readonly reason: string }
+  /** `reason` is `null` when the owner's text cannot be read. */
+  | { readonly kind: 'paused'; readonly reason: string | null }
   | { readonly kind: 'desktop-only' }
+  /** The saved catalogue has expired, so it no longer approves the source on web. */
+  | { readonly kind: 'needs-refresh' }
   | { readonly kind: 'needs-app-update'; readonly minVersion: string }
   /** Installed, but the app makes no calls to it until the reader decides. */
   | { readonly kind: 'stopped'; readonly reason: 'revoked' | 'held' | 'disabled' };
@@ -71,6 +74,8 @@ export interface StoreSource {
 export interface StoreInput {
   /** `null` until a catalogue was verified on this device. */
   readonly catalog: Pick<VerifiedSourceCatalog, 'sources' | 'trustRoot'> | null;
+  /** The saved catalogue once it expired: it still names the families, and offers nothing. */
+  readonly expired: Pick<VerifiedSourceCatalog, 'trustRoot'> | null;
   readonly installed: readonly ExtensionInstallMetadata[];
   readonly lifecycles: ReadonlyMap<string, InstallLifecycle>;
   readonly statuses: SourceStatuses;
@@ -107,6 +112,16 @@ function pausedState(
   return listing?.status === 'paused'
     ? { kind: 'paused', reason: localized(listing.pausedReason, locale) }
     : undefined;
+}
+
+/** Covers a listing this app cannot read and a catalogue that has expired. */
+function pausedByLifecycle(
+  lifecycle: InstallLifecycle | undefined,
+  locale: string,
+): StoreSourceState | undefined {
+  if (lifecycle === undefined || lifecycle.pause === null) return undefined;
+  const { reason } = lifecycle.pause;
+  return { kind: 'paused', reason: reason === null ? null : localized(reason, locale) };
 }
 
 function listedState(listing: VerifiedCatalogSource, input: StoreInput): StoreSourceState {
@@ -150,7 +165,7 @@ function installedState(
   const lifecycle = input.lifecycles.get(id);
   const stopped = stoppedReason(lifecycle);
   if (stopped !== undefined) return { kind: 'stopped', reason: stopped };
-  const paused = pausedState(listing, input.locale);
+  const paused = pausedState(listing, input.locale) ?? pausedByLifecycle(lifecycle, input.locale);
   if (paused !== undefined) return paused;
   if (!entry.enabled) return { kind: 'stopped', reason: 'disabled' };
 
@@ -162,7 +177,9 @@ function installedState(
     lifecycle.webGateway === undefined;
   if (refusedOnWeb) {
     const updateRuns = listing !== undefined && isCurrentReleaseOnWeb(listing);
-    return update !== undefined && updateRuns ? update : { kind: 'desktop-only' };
+    if (update !== undefined && updateRuns) return update;
+    const expired = lifecycle.webRefusal?.code === 'extensions.source.catalog_expired';
+    return { kind: expired ? 'needs-refresh' : 'desktop-only' };
   }
   if (update !== undefined) return update;
   return { kind: isSourceBroken(input.statuses[id]) ? 'not-responding' : 'installed' };
@@ -270,9 +287,9 @@ export function buildStoreSources(input: StoreInput): StoreSource[] {
       .map((listing) => [listing.id, listing]),
   );
   const publishers = new Set(
-    [...OFFICIAL_CATALOG_TRUST_ROOT.keys, ...(input.catalog?.trustRoot.keys ?? [])].map(
-      (key) => key.publisherId,
-    ),
+    [OFFICIAL_CATALOG_TRUST_ROOT, input.catalog?.trustRoot, input.expired?.trustRoot]
+      .flatMap((root) => root?.keys ?? [])
+      .map((key) => key.publisherId),
   );
   const installed = new Map(input.installed.map((entry) => [String(entry.id), entry]));
 

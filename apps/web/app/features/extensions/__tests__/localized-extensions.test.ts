@@ -23,6 +23,7 @@ const EXTENSIONS_COPY_EXPORTS = new Set([
   'RecipeInstallDialog',
   'ManualPublisherKeyDialog',
   'ContentFlagsGrid',
+  'UpdateReviewList',
   'KeyTrustPrompt',
   'ProviderTrustBadge',
   'ProviderTrustNotice',

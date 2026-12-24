@@ -16,22 +16,20 @@ export interface TitlePressProps {
   readonly onOpen: () => void;
   /** Omitted leaves a plain button with nothing to hold for. */
   readonly onAction?: TitleAction | undefined;
-  readonly menu?: 'card' | 'quiet' | undefined;
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }
 
 /**
  * A title in a shelf: a tap opens it, and holding it, right-click, Shift+F10 or the menu key opens
- * the same peek and actions as a cover's. Its parent is a positioned `group`, for the menu's own
- * button: a `card` shows it on hover, a `quiet` row, whose end is taken, only on keyboard focus.
+ * the same peek and actions as a cover's. Its parent is positioned, for the menu's own button,
+ * which only keyboard focus shows.
  */
 export function TitlePress({
   manga,
   entry,
   onOpen,
   onAction,
-  menu = 'quiet',
   className,
   children,
 }: TitlePressProps) {
@@ -81,7 +79,7 @@ export function TitlePress({
             action === CARD_ACTION.open ? onOpen() : onAction(manga, action, entry)
           }
           triggerRef={menuTrigger}
-          placement={menu}
+          placement="quiet"
           peek={{
             art: <CachedMangaCardCover manga={manga} className="size-full object-cover" />,
             title: manga.canonicalTitle,

@@ -397,7 +397,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   and the title in progress is never repeated in New chapters. With nothing in progress the card
   starts an unread title and has no heading. A library of one title is that card alone, with titles to
   try below. Shelves, saved views and the last report are read before the first rows paint, so
-  nothing lands late above a cover. Holding a title offers Select titles.
+  nothing lands late above a cover. Holding or right-clicking a title
+  opens its actions, with Select titles on a saved cover. The first card and the New chapters rows
+  show a menu button only with keyboard focus, never on hover.
 - **A cover card is a poster.** The 2:3 cover is the whole card (`rounded-box`, no frame, nothing
   under it), and everything it says sits inside: unread at top start, and offline, a two-line
   title, one meta line (rating glyph + word, source, status) and progress on `poster-fade`. That
@@ -427,7 +429,8 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   scaffolding, workbench) takes the source's five catalogue colours (sky, glow, light, mid, ink), or a
   set derived from its id. They go only in SVG `fill` and `stroke` attributes, never in a class or
   inline style. Everything the app says uses theme tokens: signs, shutter, parcel, +18 badge, pet and
-  the space around the shop. No other surface may paint source colours this way.
+  the space around the shop. The one other place is `SourceMark`, the 48px
+  awning with an initial that stands for the shop in a list row; it follows the same rules.
 - **Contrast.** `inkOn` picks the source's ink, its light, black or white, whichever first reads at
   4.5:1 on the name board and language sign. Signs are `card` with `card-foreground`. An `edge` outline
   keeps a dark shop visible on a dark page.
@@ -443,6 +446,11 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   details repeat it at normal sizes. Signs shrink, wrap and then cut; they never grow the box.
 - **Still.** The pet at the door does not loop, because many shops share the screen. The only motion
   is the `press-poster` scale, which reduced motion removes.
+- **List and panels.** The directory (`StoreDirectory`) is the complete equivalent of the street: a row
+  is a `ListRow tone="card"` with three lines that never wrap, one main action, and a stretched link to
+  the details. A message about the whole page follows the sources that already work, so its arrival moves
+  none of them. Details are a right `Sheet`, full width under 600px. The review is a `Dialog` that becomes
+  a bottom drawer on a phone, and its status line reserves its height. The two are never up together.
 
 ### 7.4. Controls, overlays and feedback
 
@@ -576,8 +584,28 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   for two rows at the widest column count (16 titles). Reserve both equal-height rows even
   for a single result, and the same minimum Spotlight height while loading and loaded. The Spotlight
   draws from Trending, else from the first section that loads with titles; it is absent when none
-  does, and its title takes at most three lines. Before
+  does. From the tablet class it is a card whose title takes at most three lines; on a phone it is
+  the poster below. Before
   provider metadata arrives reserve the five default rails, then use the provider's section list.
+
+- **On a phone the Spotlight is a poster** (below 600px, `DiscoverPosterHero`): up to five covers,
+  edge to edge from the top of the page, one per screen in a native snap scroller.
+  - **Height comes from the screen** (`poster-hero-height`: 600px at 390x844, never under 24rem), not
+    from the cover or the text, and the loading frame is the same box, so nothing moves. The title
+    paints without waiting for its art.
+  - **Text never sits on art.** The cover fades into the solid page colour, and the section label, a
+    title of at most two lines, Open and the library heart stand on that colour, so they keep the
+    theme's own contrast over any cover.
+  - **The header lies over the art** (`PageHeader overArt`): the title, the Offline chip and the
+    source tabs each sit on a solid plate of the page colour; the count and the description step
+    aside. Offline, settings and DNS notes go under the poster and never push it down;
+    the calm outage note lies over the empty frame, so Retry is on the first screen.
+  - **The swipe belongs to the browser.** There are no touch handlers, a 16px strip at the start edge
+    stays outside the scroller for the system Back swipe, and 44px dots and Tab reach every slide.
+    Reduced motion makes the dots jump.
+  - **Large art is an extra.** The card's cover shows first; the source's larger size
+    (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
+    only. It has its own place in the cover cache, so it never evicts the card's cover.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 

@@ -17,7 +17,8 @@ import { describeProviderFailure } from '../lib/provider-failure.js';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { libraryCardIndexQueryOptions } from '../queries/library-query-options.js';
 import { useMangaCardActions } from '@/features/card-actions/use-manga-card-actions.js';
-import type { DnsResolver, MangaIdentity } from '@app/shared';
+import { getMangaCoverUrl, type DnsResolver, type MangaIdentity } from '@app/shared';
+import { getDefaultProviderId } from '@app/cache';
 import { CloudflareDnsSuggestion, desktopDns } from '@/features/settings';
 import { CheckConnection } from '@/features/search/components/CheckConnection.js';
 import {
@@ -71,6 +72,13 @@ type ExpandedSectionMeta = {
   title: string;
   sectionId: string;
 };
+
+/** The source's own larger size of a title's cover, when its package knows one. */
+function largeCoverUrl(manga: MangaIdentity): string | undefined {
+  const url = getMangaCoverUrl(manga);
+  if (url === undefined) return undefined;
+  return getProviderBinding(getDefaultProviderId(manga))?.largeCoverUrl?.(url);
+}
 
 export const Route = createLazyFileRoute('/discover')({
   component: DiscoverRoute,
@@ -851,6 +859,7 @@ function LocalizedDiscoverRoute() {
         }
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
         {...(libraryEntries === undefined ? {} : { libraryEntries })}
+        largeCoverUrl={largeCoverUrl}
         onResultAction={(manga, action) =>
           cardActions.runAction(manga, action, libraryEntries?.get(manga.id))
         }
