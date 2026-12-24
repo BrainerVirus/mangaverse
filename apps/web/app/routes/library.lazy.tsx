@@ -370,7 +370,7 @@ function LibraryRouteContent({
   const similar = useSimilarTitles({
     db: dbReady ? db : null,
     only: onlyTitle(data, activeShelfId !== undefined || hasLibraryFilters(viewState.filter)),
-    explicitContent,
+    explicitContent: appSettings.data?.settings.explicitContent,
   });
 
   const runSavedView = (command: SavedViewCommand): Promise<void> =>

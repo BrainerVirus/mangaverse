@@ -24,10 +24,11 @@ export interface SimilarTitles {
 export function useSimilarTitles(input: {
   readonly db: LocalDataHandle | null;
   readonly only: LibraryItem | undefined;
-  readonly explicitContent: boolean;
+  /** `undefined` until the setting is read: the source is not asked before that. */
+  readonly explicitContent: boolean | undefined;
 }): SimilarTitles {
   const { db, only, explicitContent } = input;
-  const enabled = db !== null && only !== undefined;
+  const enabled = db !== null && only !== undefined && explicitContent !== undefined;
   const providers = useQuery({ ...discoverProvidersQueryOptions(db!), enabled });
   const sources = new Set(
     only?.manga.providerMappings.map((mapping) => String(mapping.providerId)),
@@ -40,7 +41,7 @@ export function useSimilarTitles(input: {
       db!,
       provider?.providerId ?? '',
       section?.id ?? '',
-      explicitContent,
+      explicitContent ?? false,
       provider?.selectionScopeKey,
     ),
     enabled: enabled && section !== undefined,

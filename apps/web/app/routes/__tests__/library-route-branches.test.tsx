@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   overviewData: { continueReading: [] } as unknown,
   savedReportFn: vi.fn<() => Promise<unknown>>(),
   savedReport: undefined as unknown,
+  similarExplicit: [] as (boolean | undefined)[],
   appSettingsFn: vi.fn<() => Promise<unknown>>(),
   appSettings: { settings: { explicitContent: false } } as unknown,
   providerInfoFn: vi.fn<() => Promise<unknown>>(),
@@ -104,6 +105,13 @@ vi.mock('../../queries/library-query-options.js', () => ({
     queryKey: ['update-report'],
     queryFn: () => mocks.savedReportFn(),
   }),
+}));
+
+vi.mock('../../queries/use-similar-titles.js', () => ({
+  useSimilarTitles: (input: { explicitContent: boolean | undefined }) => {
+    mocks.similarExplicit.push(input.explicitContent);
+    return { titles: [], section: undefined };
+  },
 }));
 
 vi.mock('../../queries/settings-query-options.js', () => ({
@@ -188,6 +196,7 @@ beforeEach(() => {
   mocks.routerState = { location: { state: { __TSR_index: 0 } } };
   mocks.navigate.mockResolvedValue(undefined);
   mocks.captured = null;
+  mocks.similarExplicit = [];
   mocks.libraryList = {
     data: { items: [] },
     isLoading: false,
@@ -506,6 +515,19 @@ describe('/library route branches', () => {
     );
     expect(mocks.captured?.onRetry).toBe(mocks.retryDb);
     expect(mocks.captured?.isError).toBe(true);
+  });
+
+  it('gives the suggestions no content setting until the saved one is read', async () => {
+    let resolveSettings!: (value: unknown) => void;
+    mocks.appSettingsFn.mockImplementation(
+      () => new Promise((resolve) => (resolveSettings = resolve)),
+    );
+    renderRoute();
+    await waitFor(() => expect(mocks.captured?.isOverviewLoading).toBe(false));
+    expect(new Set(mocks.similarExplicit)).toEqual(new Set([undefined]));
+    await act(async () => resolveSettings({ settings: { explicitContent: true } }));
+    await waitFor(() => expect(mocks.similarExplicit.at(-1)).toBe(true));
+    expect(mocks.similarExplicit).not.toContain(false);
   });
 
   it('latches overview loading off after the first settled load and exposes no overview while pending', async () => {
