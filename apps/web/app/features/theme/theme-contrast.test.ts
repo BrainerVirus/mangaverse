@@ -105,6 +105,9 @@ function themePairs(themeId: string, appearance: ThemeAppearance): readonly Pair
     graphic('edge / sidebar', m['--edge'], v['--sidebar']),
     // Progress: the determinate fill against its `--muted` track (every size and the ink tone).
     graphic('progress-fill / muted (track)', m['--progress-fill'], v['--muted']),
+    // The floating picker's store row, at rest and under the pointer.
+    text('accent-text / popover', m['--accent-text'], v['--popover']),
+    text('accent-text / muted (hover)', m['--accent-text'], v['--muted']),
     // The library heart on a list or compact row, saved and (while a removal settles) not.
     graphic('progress-fill (row heart) / card', m['--progress-fill'], v['--card']),
     graphic('muted-foreground (row heart) / card', v['--muted-foreground'], v['--card']),

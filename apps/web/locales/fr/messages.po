@@ -2623,13 +2623,11 @@ msgstr "oui"
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.addToLibrary"
 msgstr "Ajouter à la bibliothèque"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
-#: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
 msgstr "Tous les fournisseurs"
@@ -2712,7 +2710,6 @@ msgstr "Sport"
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.inLibrary"
 msgstr "En bibliothèque"
 
@@ -2748,11 +2745,25 @@ msgstr "Chargement de Découvrez"
 msgid "discover.loadMoreFailed"
 msgstr "Impossible de charger davantage"
 
+#. Last row of the source list: opens the store of sources.
+#. Last row of the source list: opens the store of sources.
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreSources"
+msgstr "Plus dans la boutique"
+
 #. Failure summary followed by the typed network cause.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.networkCause"
 msgstr "{summary} · Réseau : {networkCause}"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.noSource"
+msgstr "Aucune source ne correspond"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -2776,23 +2787,21 @@ msgstr "Découvrez a besoin d’une connexion"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.open"
 msgstr "Ouvert"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "Par genre"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.mostRead"
 msgstr "Les plus lus"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.newChapters"
 msgstr "Nouveaux chapitres"
 
@@ -2802,10 +2811,11 @@ msgstr "Nouveaux chapitres"
 msgid "discover.providerLoadFailed"
 msgstr "{providerName} n’a pas pu charger Discover"
 
+#. Button on the Discover poster: opens the first chapter. Keep it short.
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.providers"
-msgstr "Découvrez les prestataires"
+#: app/features/search/components/DiscoverPosterHero.tsx
+msgid "discover.readFirst"
+msgstr "Lire le chap. 1"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2813,7 +2823,13 @@ msgid "discover.retryMore"
 msgstr "Réessayer de charger plus de titres"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.searchSource"
+msgstr "Rechercher une source…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
 msgstr "Terminées : à lire d’une traite"
@@ -2897,7 +2913,7 @@ msgstr "Les paramètres n’ont pas pu être lus"
 msgid "discover.settingsFailedMessage"
 msgstr "Discover affiche uniquement du contenu sécurisé. Essayez à nouveau de charger vos préférences de contenu."
 
-#. Position dot under the Discover poster: shows that title.
+#. Position bar over the Discover poster: shows that title.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.showPoster"
@@ -2918,13 +2934,13 @@ msgstr "Connexion du fournisseur"
 msgid "discover.signIn.title"
 msgstr "Connectez-vous pour parcourir les fournisseurs"
 
-#. Spotlight label followed by the section it draws from.
-#. Spotlight label followed by the section it draws from.
+#. Names the floating button that switches the source Discover shows.
+#. Names the floating button that switches the source Discover shows.
 #. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
-msgid "discover.spotlight"
-msgstr "Pleins feux · {sectionTitle}"
+msgid "discover.source"
+msgstr "Source"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3205,6 +3221,16 @@ msgstr "Boîte de dialogue et feuille"
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.dialog.titleText"
 msgstr "Une décision ciblée"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.description"
+msgstr "S’ouvre vers le haut. Au-delà de cinq choix, il a un champ de recherche."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.title"
+msgstr "Sélecteur flottant"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -7221,6 +7247,7 @@ msgstr "Effacer la sélection"
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "library.continue.action"
 msgstr "Continuer"
 
@@ -8399,13 +8426,13 @@ msgstr "Choisissez des catégories pour ce titre."
 
 #. Spoken for the short chapter count on a title card.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCount"
 msgstr "Chapitres : {count}"
 
 #. Very short chapter count on a title card, e.g. 142 ch.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCountShort"
 msgstr "{count} chap."
 
@@ -8417,7 +8444,7 @@ msgstr "Choisissez une action pour {title}."
 
 #. Spoken for the star and number on a title card: the readers’ score.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.communityScore"
 msgstr "Note : {score} sur 10"
 
@@ -9923,6 +9950,7 @@ msgstr "Primaire"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
+#: app/features/search/components/DiscoverPage.tsx
 msgid "nav.search"
 msgstr "Rechercher"
 

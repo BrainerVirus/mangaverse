@@ -1,5 +1,37 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
+/** The strongest contrast between two thin lines, compared across their middle, edges included. */
+export async function lineContrast(page: Page, first: Locator, second: Locator): Promise<number> {
+  const across = async (target: Locator): Promise<number[]> => {
+    const box = (await target.boundingBox())!;
+    const clip = {
+      x: Math.floor(box.x + box.width / 2),
+      y: Math.floor(box.y) - 2,
+      width: 1,
+      height: Math.ceil(box.height) + 4,
+    };
+    const source = (await page.screenshot({ clip, animations: 'disabled' })).toString('base64');
+    return page.evaluate(async (data) => {
+      const picture = new Image();
+      picture.src = `data:image/png;base64,${data}`;
+      await picture.decode();
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.drawImage(picture, 0, 0);
+      return Array.from({ length: picture.naturalHeight }, (_, y) => {
+        const [r, g, b] = [...context.getImageData(0, y, 1, 1).data].map((value) => {
+          const c = value / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      });
+    }, source);
+  };
+  const [one, two] = [await across(first), await across(second)];
+  return Math.max(
+    ...one.map((value, y) => (Math.max(value, two[y]!) + 0.05) / (Math.min(value, two[y]!) + 0.05)),
+  );
+}
+
 /** The lowest contrast between `target`'s ink and any pixel actually painted behind it. */
 export async function worstContrast(page: Page, target: Locator): Promise<number> {
   const { ink, clip } = await target.evaluate((element) => {

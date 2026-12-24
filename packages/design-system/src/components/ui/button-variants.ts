@@ -29,7 +29,7 @@ export const buttonVariants = {
   /** A quiet filled chip: the track's fill with no edge or shadow. */
   tonal: `${buttonBase} bg-muted text-foreground hover:bg-accent hover:text-accent-foreground`,
   /** A small control over artwork: a solid disc, never blurred or translucent. */
-  poster: `${buttonBase} poster-disc hover:bg-primary hover:text-primary-foreground`,
+  poster: `${buttonBase} art-disc rounded-full hover:bg-primary hover:text-primary-foreground`,
   link: `${buttonBase} text-foreground underline underline-offset-4`,
 } as const;
 

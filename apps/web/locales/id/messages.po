@@ -2623,13 +2623,11 @@ msgstr "ya"
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.addToLibrary"
 msgstr "Tambah ke perpustakaan"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
-#: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
 msgstr "Semua penyedia"
@@ -2712,7 +2710,6 @@ msgstr "Olahraga"
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.inLibrary"
 msgstr "Di perpustakaan"
 
@@ -2748,11 +2745,25 @@ msgstr "Memuat Jelajahi"
 msgid "discover.loadMoreFailed"
 msgstr "Tidak dapat memuat lebih banyak"
 
+#. Last row of the source list: opens the store of sources.
+#. Last row of the source list: opens the store of sources.
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreSources"
+msgstr "Lainnya di toko"
+
 #. Failure summary followed by the typed network cause.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.networkCause"
 msgstr "{summary} · Jaringan: {networkCause}"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.noSource"
+msgstr "Tidak ada sumber yang cocok"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -2776,23 +2787,21 @@ msgstr "Jelajahi memerlukan koneksi"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.open"
 msgstr "Buka"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "Jelajahi genre"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.mostRead"
 msgstr "Paling banyak dibaca"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.newChapters"
 msgstr "Bab baru"
 
@@ -2802,10 +2811,11 @@ msgstr "Bab baru"
 msgid "discover.providerLoadFailed"
 msgstr "{providerName} tidak dapat memuat Jelajahi"
 
+#. Button on the Discover poster: opens the first chapter. Keep it short.
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.providers"
-msgstr "Penyedia Jelajahi"
+#: app/features/search/components/DiscoverPosterHero.tsx
+msgid "discover.readFirst"
+msgstr "Baca bab 1"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2813,7 +2823,13 @@ msgid "discover.retryMore"
 msgstr "Coba muat judul lainnya lagi"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.searchSource"
+msgstr "Cari sumber…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
 msgstr "Tamat: baca sampai habis"
@@ -2897,7 +2913,7 @@ msgstr "Pengaturan tidak dapat dibaca"
 msgid "discover.settingsFailedMessage"
 msgstr "Jelajahi hanya menampilkan konten aman. Coba lagi untuk memuat preferensi konten."
 
-#. Position dot under the Discover poster: shows that title.
+#. Position bar over the Discover poster: shows that title.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.showPoster"
@@ -2918,13 +2934,13 @@ msgstr "Masuk ke penyedia"
 msgid "discover.signIn.title"
 msgstr "Masuk untuk menjelajahi penyedia"
 
-#. Spotlight label followed by the section it draws from.
-#. Spotlight label followed by the section it draws from.
+#. Names the floating button that switches the source Discover shows.
+#. Names the floating button that switches the source Discover shows.
 #. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
-msgid "discover.spotlight"
-msgstr "Sorotan · {sectionTitle}"
+msgid "discover.source"
+msgstr "Sumber"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3205,6 +3221,16 @@ msgstr "Dialog dan laci"
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.dialog.titleText"
 msgstr "Keputusan terfokus"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.description"
+msgstr "Terbuka ke atas. Jika lebih dari lima pilihan, ada kolom pencarian."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.title"
+msgstr "Pemilih mengambang"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -7221,6 +7247,7 @@ msgstr "Hapus pilihan"
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "library.continue.action"
 msgstr "Lanjutkan"
 
@@ -8399,13 +8426,13 @@ msgstr "Pilih kategori untuk judul ini."
 
 #. Spoken for the short chapter count on a title card.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCount"
 msgstr "Bab: {count}"
 
 #. Very short chapter count on a title card, e.g. 142 ch.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCountShort"
 msgstr "{count} bab"
 
@@ -8417,7 +8444,7 @@ msgstr "Pilih tindakan untuk {title}."
 
 #. Spoken for the star and number on a title card: the readers’ score.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.communityScore"
 msgstr "Nilai {score} dari 10"
 
@@ -9923,6 +9950,7 @@ msgstr "Utama"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
+#: app/features/search/components/DiscoverPage.tsx
 msgid "nav.search"
 msgstr "Cari"
 

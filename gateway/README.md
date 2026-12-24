@@ -576,19 +576,17 @@ npx wrangler@4.172.1 kv key put disabled-routes '["mangadex:pages"]' --binding G
 
 Add `--env nightly` for nightly. Without `--remote`, wrangler 4 only uses a copy on this computer and the source stays up.
 
-### Nightly Worker (not created yet)
+### Nightly Worker (live 2026-12-24)
 
-`env.nightly` in `wrangler.jsonc` is a second Worker, `mangaverse-gateway-nightly`, with its own KV namespace, Durable
-Object and 10,000 of the account's 100,000 daily requests. It verifies sign-ins against one Supabase project, so create
-the nightly project first. From `gateway/`:
+`env.nightly` in `wrangler.jsonc` is a second Worker, `mangaverse-gateway-nightly`, at
+`https://gateway-nightly.mangaverse.moe` only (`workers_dev` is off). It has its own KV namespace, Durable Object and 10,000
+of the account's 100,000 daily requests, and it accepts sign-ins from the nightly Supabase project only.
 
-1. `npx wrangler@4.172.1 kv namespace create GATEWAY_KV --env nightly`, then replace
-   `NIGHTLY_KV_NAMESPACE_NOT_CREATED` in `wrangler.jsonc` with the id it prints.
-2. `npx wrangler@4.172.1 deploy --env nightly`.
-3. `npx wrangler@4.172.1 secret put <name> --env nightly` for `SUPABASE_URL`, `SUPABASE_ANON_KEY` (nightly project),
-   `HEALTH_TOKEN` (a new one) and `GATEWAY_ORIGIN` (the nightly site only).
-4. Set `GATEWAY_URL` in the nightly Vercel project to the new Worker.
-5. Check `/health`: `policy.channel` must be `nightly`.
+- Deploy from `gateway/` with `npx wrangler@4.172.1 deploy --env nightly`. **Without `--env nightly` you deploy production.**
+- Secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `HEALTH_TOKEN` and `GATEWAY_ORIGIN`
+  (`https://nightly.mangaverse.moe,https://mangaverse-web-nightly.vercel.app`). Change one with
+  `npx wrangler@4.172.1 secret put <name> --env nightly`.
+- Check `/health` with the token: `policy.channel` must be `nightly`. A new policy bundle can take two minutes to show.
 
 ## Legal note (from the spec)
 

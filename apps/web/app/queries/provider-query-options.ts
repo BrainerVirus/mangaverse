@@ -212,6 +212,8 @@ export async function fetchProviderMangaDetail(
   mangaId: MangaId,
   local: MangaDetailData | null,
   signal?: AbortSignal,
+  /** Short waits for a request nobody is waiting for; its failure is not the source's record. */
+  background?: Pick<ProviderContext, 'timeoutMs' | 'maxGateWaitMs'>,
 ): Promise<MangaDetailData | null> {
   const providerMangaId = binding.parseAppMangaId(mangaId);
   if (providerMangaId === null) return null;
@@ -226,11 +228,15 @@ export async function fetchProviderMangaDetail(
   const getChapters = context.provider.getChapters;
   // The title's own language is for its chapters only: its name and synopsis follow the settings.
   const title = local?.manga.chapterSelection;
+  const detailsCtx = { ...context.ctx, ...background };
   const chaptersCtx =
     title === undefined
-      ? context.ctx
-      : ((await providerContext(db, binding.providerId, signal, false, undefined, title))?.ctx ??
-        context.ctx);
+      ? detailsCtx
+      : {
+          ...((await providerContext(db, binding.providerId, signal, false, undefined, title))
+            ?.ctx ?? context.ctx),
+          ...background,
+        };
   const canFetchChapters =
     getChapters !== undefined && chaptersCtx.contentSelectionResolution?.noMatch !== true;
 
@@ -242,7 +248,7 @@ export async function fetchProviderMangaDetail(
         // failed (for example a rate limit), so do not redo the detail request.
         Promise.resolve(cachedDetails)
       : context.provider.getDetails(
-          { ...context.ctx, onAnswerAge: detailsAnswer.onAnswerAge },
+          { ...detailsCtx, onAnswerAge: detailsAnswer.onAnswerAge },
           providerId,
         );
   const chaptersPromise: Promise<readonly ProviderChapter[]> = canFetchChapters
@@ -265,8 +271,10 @@ export async function fetchProviderMangaDetail(
       error: detailsOutcome.reason,
       ...(signal !== undefined ? { signal } : {}),
     } as const;
-    noteProviderFailure(db, failure);
-    await recordProviderFailure(db, failure);
+    if (background === undefined) {
+      noteProviderFailure(db, failure);
+      await recordProviderFailure(db, failure);
+    }
     throw providerCallError(detailsOutcome.reason, binding.providerId);
   }
 
@@ -286,8 +294,10 @@ export async function fetchProviderMangaDetail(
       error: chaptersOutcome.reason,
       ...(signal !== undefined ? { signal } : {}),
     } as const;
-    noteProviderFailure(db, failure);
-    await recordProviderFailure(db, failure);
+    if (background === undefined) {
+      noteProviderFailure(db, failure);
+      await recordProviderFailure(db, failure);
+    }
     throw providerCallError(chaptersOutcome.reason, binding.providerId);
   }
 

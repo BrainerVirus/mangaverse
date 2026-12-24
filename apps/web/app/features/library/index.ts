@@ -68,7 +68,12 @@ export {
   type LibraryOverviewData,
   type LibraryOverviewItem,
 } from './fetch-library-overview.js';
-export { fetchMangaDetail, fetchNextUnreadChapter } from './fetch-manga-detail.js';
+export {
+  fetchMangaDetail,
+  fetchNextUnreadChapter,
+  countLoadedChapters,
+  fetchStartChapter,
+} from './fetch-manga-detail.js';
 export {
   DUPLICATE_CANDIDATE_LIMIT,
   DUPLICATE_CANDIDATE_THRESHOLD,

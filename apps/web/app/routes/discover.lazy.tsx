@@ -34,9 +34,12 @@ import {
   type DiscoverSectionFailure,
   type ProviderSessionFailure,
 } from '@/features/search';
-import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
-import { drawsPosters } from '@/features/search/components/discover-shapes';
-import { DISCOVER_PREVIEW_SIZE, POSTER_HERO_QUERY } from '@/features/search/discover-sizes';
+import {
+  drawsPosters,
+  MAX_POSTERS,
+  spotlightSection,
+} from '@/features/search/components/discover-shapes';
+import { DISCOVER_PREVIEW_SIZE } from '@/features/search/discover-sizes';
 import {
   useLocalDb,
   useLocalDbError,
@@ -63,6 +66,8 @@ import {
 import { useChapterNewsOf, useCommunityScores } from '../queries/source-numbers.js';
 import { savedExpandedSection } from '../queries/saved-expanded-section.js';
 import { useHeldFailures } from '../queries/use-held-failures.js';
+import { loadedChaptersQueryOptions } from '../queries/loaded-chapters.js';
+import { useStartReading } from '../queries/use-start-reading.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
 import { goBackIfMarked, readerSessionState } from '../lib/navigation-history.js';
@@ -362,7 +367,6 @@ function buildDiscoverData(
   i18n: I18n,
   railSections: readonly RailSectionLoadState[],
   heldFailures: readonly unknown[],
-  phone: boolean,
 ): DiscoverPageData | undefined {
   if (providers === undefined) return undefined;
   return {
@@ -378,23 +382,16 @@ function buildDiscoverData(
         providerId: provider.providerId,
         providerName: provider.providerName,
         genres: provider.genres,
-        // A phone-only section keeps its place among the queries, and is dropped after the join.
-        sections: provider.sections.flatMap((section, index) =>
-          section.phoneOnly && !phone
-            ? []
-            : [
-                {
-                  ...toDiscoverSection(
-                    section,
-                    sectionQueries[index],
-                    i18n,
-                    railSections[index],
-                    heldFailures[index],
-                  ),
-                  lateNumbers: getProviderBinding(provider.providerId)?.lateNumbers === true,
-                },
-              ],
-        ),
+        sections: provider.sections.map((section, index) => ({
+          ...toDiscoverSection(
+            section,
+            sectionQueries[index],
+            i18n,
+            railSections[index],
+            heldFailures[index],
+          ),
+          lateNumbers: getProviderBinding(provider.providerId)?.lateNumbers === true,
+        })),
       };
     }),
   };
@@ -607,7 +604,6 @@ function useDiscoverActiveProvider(
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
   const { i18n } = useLingui();
-  const phone = useMinWidth(POSTER_HERO_QUERY);
   const activeProvider =
     providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
@@ -624,12 +620,7 @@ function useDiscoverActiveProvider(
     ),
     // An expanded-section deep link renders only the paged grid; hidden preview
     // queries for every rail must not fire while the expanded view is active.
-    enabled:
-      dbReady &&
-      activeProviderId !== null &&
-      providerEnabled &&
-      !isExpandedView &&
-      (phone || section.phoneOnly !== true),
+    enabled: dbReady && activeProviderId !== null && providerEnabled && !isExpandedView,
   }));
   const sectionQueries = useQueries({ queries: previews });
   const heldFailures = useHeldFailures(
@@ -692,12 +683,10 @@ function useDiscoverActiveProvider(
         i18n,
         continuations,
         heldFailures,
-        phone,
       )
     : undefined;
 
   return {
-    phone,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey: selectionScopeKey,
@@ -719,7 +708,6 @@ function useDiscoverFeed(
   const providerEnabled = account.providerEnabled;
   const sources = useDiscoverSources(db, dbStatus, providerEnabled);
   const {
-    phone,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey,
@@ -761,16 +749,17 @@ function useDiscoverFeed(
   const listing = expandedSection !== null;
   const posterTitles = listing
     ? (expanded.state?.results ?? [])
-    : (data?.providers.flatMap((provider) =>
-        provider.sections.flatMap((section) =>
-          drawsPosters(section.id, phone) ? section.results : [],
+    : (data?.providers.flatMap((provider) => [
+        ...(spotlightSection(provider.sections)?.results.slice(0, MAX_POSTERS) ?? []),
+        ...provider.sections.flatMap((section) =>
+          drawsPosters(section.id) ? section.results : [],
         ),
-      ) ?? []);
+      ]) ?? []);
   // After the lists, so a score never competes with the titles it belongs to.
   const listsSettled = listing
     ? !expanded.fetching
     : sectionQueries.length > 0 && sectionQueries.every((query) => !query.isFetching);
-  useCommunityScores(db, posterTitles, providerEnabled && listsSettled);
+  const scoresSettled = useCommunityScores(db, posterTitles, providerEnabled && listsSettled);
   const latest = data?.providers
     .find((provider) => provider.providerId === activeProviderId)
     ?.sections.find((section) => section.id === 'latest');
@@ -778,11 +767,12 @@ function useDiscoverFeed(
     db,
     activeProviderId,
     latest?.results ?? [],
-    phone && !listing && providerEnabled && listsSettled,
+    !listing && providerEnabled && listsSettled,
   );
 
   return {
     ...sources,
+    scoresSettled,
     account,
     providerEnabled,
     activeProviderId,
@@ -836,6 +826,7 @@ function LocalizedDiscoverRoute() {
     categories: libraryIndexQuery.data?.categories ?? [],
   });
   const feed = useDiscoverFeed(db, dbStatus, search.provider, search.section);
+  const { startingMangaId, startReading } = useStartReading(db);
 
   const failure = resolveDiscoverFailure(dbStatus, dbError, feed.providersError, i18n);
   const settingsFailure = resolveSettingsFailure(feed.appSettingsQuery.isError, i18n);
@@ -913,6 +904,18 @@ function LocalizedDiscoverRoute() {
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
         {...(libraryEntries === undefined ? {} : { libraryEntries })}
         largeCoverUrl={largeCoverUrl}
+        onStartReading={startReading}
+        startingMangaId={startingMangaId}
+        // The count follows the score on its line, so it waits for it: a later score would push it.
+        loadedChapters={
+          db === null
+            ? undefined
+            : (mangaId) => ({
+                ...loadedChaptersQueryOptions(db, queryClient, mangaId),
+                enabled: feed.scoresSettled,
+              })
+        }
+        onOpenSearch={() => void navigate({ to: '/search' })}
         onResultAction={(manga, action) =>
           cardActions.runAction(manga, action, libraryEntries?.get(manga.id))
         }

@@ -20,6 +20,12 @@ describe('PageContainer', () => {
     expect(frame).not.toHaveClass('mx-auto');
   });
 
+  it('gives a page under a full-width poster a 48px desktop gutter', () => {
+    const { container } = render(<PageContainer variant="poster">content</PageContainer>);
+    expect(container.firstElementChild).toHaveClass('max-w-400', 'tablet:px-6', 'desktop:px-12');
+    expect(container.firstElementChild).not.toHaveClass('desktop:px-8');
+  });
+
   it('narrows the read variant to 768px, left-aligned, so titles share one left edge', () => {
     const { container } = render(<PageContainer variant="read">content</PageContainer>);
     const frame = container.firstElementChild as HTMLElement;

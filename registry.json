@@ -629,6 +629,27 @@
       }
     },
     {
+      "name": "dock-picker",
+      "title": "Dock Picker",
+      "description": "A floating pill that names one choice of the page and opens its list upward.",
+      "type": "registry:component",
+      "files": [
+        {
+          "path": "packages/design-system/src/components/dock-picker.tsx",
+          "type": "registry:component"
+        }
+      ],
+      "dependencies": ["@ui-sdk/react", "lucide-react"],
+      "registryDependencies": [],
+      "meta": {
+        "version": "b098467d",
+        "source": "https://github.com/BrainerVirus/mangaverse/blob/b098467d/packages/design-system/src/components/dock-picker.tsx",
+        "license": "MIT",
+        "licensePath": "License.md",
+        "provenance": "local"
+      }
+    },
+    {
       "name": "page-header",
       "title": "Page Header",
       "description": "Page title, description, back action and trailing actions.",

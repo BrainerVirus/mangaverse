@@ -185,7 +185,7 @@ describe('manga detail local-first split', () => {
     expect(job?.nextAttemptAt).toBeDefined();
   });
 
-  it('Given a failed source still in backoff, When the page opens again, Then it still rejects with retryable copy', async () => {
+  it('Given a failed source still in backoff, When the page opens again, Then the source is asked again and its own failure is shown', async () => {
     const { db } = await createSqlJsHarness();
     const queryClient = new QueryClient();
     mocks.fetchProviderMangaDetail.mockRejectedValue(sourceUnavailable());
@@ -195,8 +195,7 @@ describe('manga detail local-first split', () => {
       (error: unknown) => error,
     );
 
-    // The backoff skipped the provider, yet the page is not told the title is missing.
-    expect(mocks.fetchProviderMangaDetail).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchProviderMangaDetail).toHaveBeenCalledTimes(2);
     const classified = classifyAppError(failure);
     expect(classified.code).toBe('provider-unavailable');
     expect(classified.retryable).toBe(true);

@@ -41,8 +41,8 @@ Deploying is manual, nightly's project first. Keep the values in a gitignored
 `supabase/functions/.env`:
 
 ```sh
-supabase secrets set --project-ref <ref> --env-file supabase/functions/.env
-supabase functions deploy accounts --project-ref <ref>
+supabase secrets set --remote=<ref> --env-file supabase/functions/.env
+supabase functions deploy accounts --remote=<ref> --use-api
 ```
 
 The function runs on the Free plan, which includes 500,000 calls a month.

@@ -12,11 +12,11 @@ import {
   test,
   waitForPingQuiet,
 } from './helpers.js';
-import { worstContrast } from './contrast.js';
+import { lineContrast, worstContrast } from './contrast.js';
 import { observeLayoutShift, readShifts } from './loading-shift.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
-// #771, Hero D: on a phone Discover opens with full-bleed covers that fade into the page.
+// #771 and #840, Hero D: Discover opens with full-bleed covers that fade into the page.
 test.describe.configure({ timeout: 180_000 });
 
 const PHONE = { width: 390, height: 844 };
@@ -29,6 +29,7 @@ const TITLES = [
   'The Summoner',
   'A sixth title',
 ];
+const TITLE_BUTTON = 'title';
 const SHOTS = process.env.POSTER_HERO_SHOTS_DIR;
 /** A folder of real covers (`NN.256.jpg`, `NN.512.jpg`) for the screenshots. */
 const COVERS = process.env.POSTER_HERO_COVERS_DIR;
@@ -132,7 +133,7 @@ async function serveCovers(
 const hero = (page: Page) => page.getByTestId('discover-spotlight');
 const slides = (page: Page) => page.locator('[data-poster-slide]');
 const scroller = (page: Page) => hero(page).getByRole('list');
-const dots = (page: Page) => hero(page).getByRole('button', { name: /^Show title/ });
+const bars = (page: Page) => hero(page).getByRole('button', { name: /^Show title/ });
 
 async function openDiscover(page: Page): Promise<void> {
   await page.goto('/discover');
@@ -172,22 +173,28 @@ test('@webkit Given 390x844, Then the art is edge to edge and the title, its act
 
   const title = slide.getByRole('heading', { level: 2, name: TITLES[0]! });
   expect(await titleLines(title)).toBe(2);
-  const open = await settledBox(slide.getByRole('button', { name: 'Open' }));
+  const read = await settledBox(slide.getByRole('button', { name: 'Read ch. 1' }));
   const save = await settledBox(slide.getByRole('button', { name: /^Save to library/ }));
-  for (const control of [open, save]) {
-    expect(Math.round(control.height)).toBeGreaterThanOrEqual(44);
+  for (const control of [read, save]) {
+    expect(Math.round(control.height)).toBe(48);
     expect(control.y + control.height).toBeLessThanOrEqual(fold);
   }
   // The next shelf peeks in: its heading and a good part of its covers.
   const cover = page.locator('[data-discover-section-rail] [data-manga-card]').first();
   expect(fold - (await settledBox(cover)).y).toBeGreaterThan(60);
-  // The page's own title and the source tabs stay above the art, and clear of the text.
+  // The page's own title and the search button lie over the art, under the bars, clear of the text.
   const heading = await settledBox(page.getByRole('heading', { level: 1, name: 'Discover' }));
-  const tabs = await settledBox(page.getByRole('tablist', { name: 'Discover providers' }));
-  expect(tabs.y).toBeGreaterThanOrEqual(heading.y + heading.height);
-  expect((await settledBox(title)).y).toBeGreaterThan(tabs.y + tabs.height);
+  const search = await settledBox(page.locator('[data-page-header] button'));
+  expect(heading).toMatchObject({ x: 12, y: 20, height: 44 });
+  expect(await settledBox(bars(page).first().locator('span'))).toMatchObject({ y: 8, height: 3 });
+  expect(search).toMatchObject({ y: 20, width: 44, height: 44 });
+  expect(search.x + search.width).toBe(PHONE.width - 12);
+  expect((await settledBox(title)).y).toBeGreaterThan(heading.y + heading.height);
 
-  await title.locator('xpath=ancestor::li').getByRole('button', { name: 'Open' }).click();
+  await title
+    .locator('xpath=ancestor::li')
+    .getByRole('button', { name: TITLES[0]!, exact: true })
+    .click();
   await expect(page).toHaveURL(/\/manga\//);
 });
 
@@ -213,12 +220,11 @@ test('@webkit Given Spanish at 320, 360 and 390px, Then every slide is the same 
     const slide = slides(page).first();
     const frame = await settledBox(slide);
     expect(frame.height).toBeCloseTo(Math.max(384, height - 240), 0);
-    const open = slide.getByRole('button', { name: 'Abrir' });
-    const box = await settledBox(open);
+    const box = await settledBox(slide.getByRole('button', { name: 'Leer cap. 1' }));
     expect(box.y + box.height).toBeLessThanOrEqual(height - NAV_HEIGHT);
     const headingBox = await settledBox(slide.getByRole('heading', { level: 2 }));
-    const tabs = await settledBox(page.getByRole('tablist').first());
-    expect(headingBox.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
+    const plate = await settledBox(page.getByRole('heading', { level: 1 }));
+    expect(headingBox.y).toBeGreaterThanOrEqual(plate.y + plate.height);
     await shot(page, `es-${width}`);
   }
 });
@@ -238,7 +244,9 @@ test('Given a slow source and slower covers, When the titles and their art arriv
   await page.goto('/discover');
   const skeleton = page.locator('[data-poster-hero-skeleton]').first();
   await expect(skeleton).toBeVisible({ timeout: 40_000 });
-  await expect(page.getByRole('tab', { name: 'MangaDex' })).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole('button', { name: 'Source: MangaDex' })).toBeVisible({
+    timeout: 40_000,
+  });
   const frame = await settledBox(skeleton);
   const heading = page.getByRole('heading', { level: 1, name: 'Discover' });
   const headingBox = await settledBox(heading);
@@ -279,8 +287,8 @@ test('Given five slides, Then only the visible one and the next load large art, 
   await expect(art(2, 'small')).toHaveCount(0);
   expect([...requests.large].toSorted()).toEqual(['0', '1']);
 
-  await dots(page).nth(1).click();
-  await expect(dots(page).nth(1)).toHaveAttribute('aria-current', 'true');
+  await bars(page).nth(1).click();
+  await expect(bars(page).nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(art(2, 'large')).toBeAttached();
   expect([...requests.large].toSorted()).toEqual(['0', '1', '2']);
 
@@ -310,7 +318,7 @@ test('Given a source that refuses the large size, Then the small cover stays wit
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('@webkit Given a touch at the screen edge, Then the poster never takes it, and swipe, dots and Tab all move through the slides', async ({
+test('@webkit Given a touch at the screen edge, Then the poster never takes it, and swipe, bars and Tab all move through the slides', async ({
   page,
   quickOnboarding,
   mockMangaDex,
@@ -333,13 +341,13 @@ test('@webkit Given a touch at the screen edge, Then the poster never takes it, 
   expect(await inScroller(60)).toEqual([true, true, true]);
   await expect(scroller(page)).toHaveCSS('overscroll-behavior-x', 'contain');
 
-  // Dots: each a 44px target; with reduced motion the jump is instant.
-  await expect(dots(page)).toHaveCount(5);
-  const dot = await settledBox(dots(page).nth(2));
-  expect(Math.round(Math.min(dot.width, dot.height))).toBeGreaterThanOrEqual(44);
-  await dots(page).nth(2).click();
+  // Bars: each a 44px target; with reduced motion the jump is instant.
+  await expect(bars(page)).toHaveCount(5);
+  const bar = await settledBox(bars(page).nth(2));
+  expect(Math.round(Math.min(bar.width, bar.height))).toBeGreaterThanOrEqual(44);
+  await bars(page).nth(2).click();
   expect(await scroller(page).evaluate((list) => list.scrollLeft)).toBe(PHONE.width * 2);
-  await expect(dots(page).nth(2)).toHaveAttribute('aria-current', 'true');
+  await expect(bars(page).nth(2)).toHaveAttribute('aria-current', 'true');
   await expect(hero(page).locator('[aria-current]')).toHaveCount(1);
 
   // A swipe that lets go between two slides settles on one.
@@ -347,10 +355,10 @@ test('@webkit Given a touch at the screen edge, Then the poster never takes it, 
   await expect
     .poll(() => scroller(page).evaluate((list) => list.scrollLeft / list.clientWidth))
     .toBe(3);
-  await expect(dots(page).nth(3)).toHaveAttribute('aria-current', 'true');
+  await expect(bars(page).nth(3)).toHaveAttribute('aria-current', 'true');
 
-  await slides(page).nth(4).getByRole('button', { name: 'Open' }).focus();
-  await expect(dots(page).nth(4)).toHaveAttribute('aria-current', 'true');
+  await slides(page).nth(4).getByRole('button', { name: 'Read ch. 1' }).focus();
+  await expect(bars(page).nth(4)).toHaveAttribute('aria-current', 'true');
   expect((await settledBox(slides(page).nth(4))).x).toBe(0);
 });
 
@@ -435,7 +443,7 @@ for (const [name, shade] of [
           ['label', slide.locator('p').first()],
           ['title', slide.getByRole('heading', { level: 2 })],
           ['page title', page.getByRole('heading', { level: 1 })],
-          ['tab', page.getByRole('tab', { selected: true })],
+          ['source', page.locator('[data-dock-pill] .truncate')],
         ] as const) {
           expect(await worstContrast(page, text), `${label}: ${part}`).toBeGreaterThanOrEqual(4.5);
         }
@@ -448,27 +456,219 @@ for (const [name, shade] of [
   });
 }
 
-test('Given 600px and wider, Then the Spotlight card stays as it was', async ({
+test('Given 600px and wider, Then the art stands on the right, the text on the left, and nothing moves as they load', async ({
   page,
   quickOnboarding,
   mockMangaDex,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await serveTitles(page);
-  const requests = await serveCovers(page);
+  await serveCovers(page);
+  await observeLayoutShift(page);
   for (const viewport of [
     { width: 600, height: 900 },
     { width: 834, height: 1112 },
     { width: 1440, height: 900 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto('/discover');
-    await expect(hero(page)).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('[data-poster-hero]')).toHaveCount(0);
-    const heading = await settledBox(page.getByRole('heading', { level: 1 }));
-    expect((await settledBox(hero(page))).y).toBeGreaterThan(heading.y + heading.height);
-    await expect(page.getByText('Browse trending, popular, latest')).toBeVisible();
-    await expect(hero(page).getByRole('button', { name: 'Add to library' })).toBeVisible();
+    await openDiscover(page);
+    const main = await settledBox(page.locator('main'));
+    const slide = slides(page).first();
+    const frame = await settledBox(slide);
+    expect(frame).toMatchObject({ x: main.x, y: 0, height: 480 });
+    // To the page's own edge: a system scrollbar may stand after it.
+    const right = main.x + (await page.locator('main').evaluate((element) => element.clientWidth));
+    expect(frame.x + frame.width).toBe(right);
+    const art = await settledBox(slide.locator('[data-poster-art="large"]'));
+    expect(art.width).toBeCloseTo(frame.width * 0.8, 0);
+    expect(art.x + art.width).toBeCloseTo(right, 0);
+    const title = await settledBox(slide.getByRole('heading', { level: 2 }));
+    // The mockup's text edge: 24px, and 48px from the desktop class, with the headings under it.
+    const edge = main.x + (viewport.width >= 1100 ? 48 : 24);
+    expect(title.width).toBeLessThanOrEqual(Math.min(620, frame.width * 0.56) + 1);
+    expect(title.x).toBe(edge);
+    const heading = page.locator('main').getByRole('heading', { level: 2, name: 'New chapters' });
+    expect((await settledBox(heading)).x).toBe(edge);
+    expect((await settledBox(page.getByRole('heading', { level: 1 }))).x).toBe(main.x + 12);
+    await expect(slide.locator('[data-chapter-count]')).toBeVisible();
+    const read = await settledBox(slide.getByRole('button', { name: 'Read ch. 1' }));
+    expect(read.width).toBeLessThan(200);
+    expect(Math.round(read.y + read.height)).toBe(480 - 36);
+    expect(await pageWidths(page)).toEqual({ page: viewport.width, main: right - main.x });
     await shot(page, `wide-${viewport.width}`);
   }
-  expect(requests.large.size).toBe(0);
+  expect(await readShifts(page)).toEqual([]);
+});
+
+// The cover furthest from the page's own colour is the hard one, and a long title runs over the art.
+for (const [width, mode, shade] of [
+  [834, 'Light', 0x00],
+  [834, 'Dark', 0xff],
+  [1440, 'Light', 0x00],
+  [1440, 'Dark', 0xff],
+] as const) {
+  test(`Given a long title at ${width}px in every ${mode} theme, Then the text over the art clears 4.5:1`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    test.setTimeout(420_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height: 1112 });
+    await serveTitles(page);
+    await serveCovers(page, { shade });
+    const worst: Record<string, number> = {};
+    const firstBar: Record<string, number> = {};
+    const lastBar: Record<string, number> = {};
+    for (const theme of THEMES) {
+      await page.goto('/theme');
+      await page.getByRole('button', { name: `Select ${theme} theme` }).click();
+      await page
+        .getByRole('radiogroup', { name: 'Color mode' })
+        .getByRole('radio', { name: mode, exact: true })
+        .click();
+      await waitForPingQuiet(page);
+      await openDiscover(page);
+      const slide = slides(page).first();
+      await expect(slide.locator('[data-poster-art="large"]')).toBeVisible();
+      const title = slide.getByRole('heading', { level: 2 });
+      expect(await titleLines(title)).toBe(2);
+      const facts = slide.locator('[data-chapter-count]');
+      await expect(facts).toBeVisible();
+      const ratios: number[] = [];
+      for (const text of [slide.locator('p').first(), title.locator('span'), facts]) {
+        ratios.push(await worstContrast(page, text));
+      }
+      worst[theme] = Math.min(...ratios);
+      const line = (index: number) => bars(page).nth(index).locator('span');
+      firstBar[theme] = await lineContrast(page, line(0), line(1));
+      // The last bar stands on the art itself.
+      await bars(page).last().click();
+      await expect(bars(page).last()).toHaveAttribute('aria-current', 'true');
+      await shot(page, `bars-${width}-${theme.replaceAll(/[^a-z]+/gi, '-')}-${mode}`);
+      lastBar[theme] = await lineContrast(page, line(4), line(3));
+    }
+    test.info().annotations.push({ type: 'contrast', description: JSON.stringify(worst) });
+    expect(Math.min(...Object.values(worst)), JSON.stringify(worst)).toBeGreaterThanOrEqual(4.5);
+    // The current position bar stands out from the others, on the page colour and on the art.
+    for (const bar of [firstBar, lastBar]) {
+      expect(Math.min(...Object.values(bar)), JSON.stringify(bar)).toBeGreaterThanOrEqual(3);
+    }
+  });
+}
+
+test('@webkit Given a long title at 834px, Then the blurred ground under it paints, light and dark, and reads over any cover', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await serveTitles(page);
+  const art = { shade: 0x00 };
+  await serveCovers(page, art);
+  for (const [mode, shade] of [
+    ['Light', 0x00],
+    ['Dark', 0xff],
+  ] as const) {
+    art.shade = shade;
+    await page.goto('/theme');
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: mode, exact: true })
+      .click();
+    await waitForPingQuiet(page);
+    await openDiscover(page);
+    // The second pass needs a cover the first did not keep: each has its own slide.
+    const index = mode === 'Light' ? 0 : 3;
+    await bars(page).nth(index).click();
+    const slide = slides(page).nth(index);
+    await expect(slide.locator('[data-poster-art="large"]')).toBeVisible();
+    const title = slide.getByRole('heading', { level: 2 }).locator('span');
+    const ratio = await worstContrast(page, title);
+    expect(ratio, mode).toBeGreaterThanOrEqual(4.5);
+    // Without the ground the same text fails, so it is the ground that carries it.
+    const bare = await page.addStyleTag({
+      content: '.poster-hero-text::before { display: none !important }',
+    });
+    expect(await worstContrast(page, title), `${mode}, no ground`).toBeLessThan(ratio);
+    await bare.evaluate((style) => (style as HTMLStyleElement).remove());
+    await shot(page, `ground-834-${mode}`);
+  }
+});
+
+for (const [name, open, arrived] of [
+  ['its title page', TITLE_BUTTON, /\/manga\//],
+  ['"Read ch. 1"', 'Read ch. 1', /\/reader\//],
+] as const) {
+  test(`Given the poster's own chapter request got a 429, When ${name} is opened, Then the source is asked again and it loads`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.setViewportSize(PHONE);
+    let refused = 0;
+    await routeMangaDex(page, 'feed', async (route) => {
+      if (refused > 0) return route.fallback();
+      refused += 1;
+      await route.fulfill({
+        status: 429,
+        headers: { 'content-type': 'application/json', 'retry-after': '5' },
+        body: JSON.stringify({
+          error: 'rate_limited',
+          source: 'gateway_quota',
+          scope: 'host_rate',
+          retryAfterMs: 5_000,
+          retryAfterSeconds: 5,
+        }),
+      });
+    });
+    await page.goto('/discover');
+    await expect.poll(() => refused, { timeout: 40_000 }).toBe(1);
+    await waitForPingQuiet(page);
+    const slide = slides(page).first();
+    await (
+      open === TITLE_BUTTON
+        ? slide.getByRole('heading', { level: 2 }).getByRole('button')
+        : slide.getByRole('button', { name: open })
+    ).click();
+    await expect(page).toHaveURL(arrived, { timeout: 40_000 });
+    if (open === TITLE_BUTTON) {
+      await expect(page.getByRole('button', { name: /^Open Chapter 1\b/ })).toBeVisible({
+        timeout: 40_000,
+      });
+    }
+    await expect(page.getByText(/didn.t respond/)).toHaveCount(0);
+  });
+}
+
+test('Given a title never opened, When "Read ch. 1" is pressed, Then the reader opens its first chapter and Back returns', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize(PHONE);
+  await page.goto('/discover');
+  const slide = slides(page).filter({ hasText: 'Kuro no Shoukanshi' }).first();
+  await slide.getByRole('button', { name: 'Read ch. 1' }).click();
+  await expect(page).toHaveURL(/\/reader\//, { timeout: 40_000 });
+  await page.goBack();
+  await expect(page).toHaveURL(/\/discover/);
+});
+
+test('Given a source that gives no chapters, When "Read ch. 1" is pressed, Then the title page opens instead', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize(PHONE);
+  await routeMangaDex(page, 'manga', (route, target) =>
+    /\/manga\/[^/?]+(\/feed)?(\?|$)/.test(target)
+      ? route.fulfill({ status: 500, body: '' })
+      : route.fallback(),
+  );
+  await page.goto('/discover');
+  await slides(page).first().getByRole('button', { name: 'Read ch. 1' }).click();
+  await expect(page).toHaveURL(/\/manga\//, { timeout: 60_000 });
 });

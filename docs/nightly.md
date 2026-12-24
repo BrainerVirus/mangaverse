@@ -26,7 +26,7 @@ Nightly releases are immutable and never overwrite stable. Every nightly has the
 
 `.github/workflows/nightly.yml` also carries the `web-nightly` job, which deploys the served web app from
 `main` HEAD to a **separate Vercel project**, `mangaverse-web-nightly`, at
-<https://mangaverse-web-nightly.vercel.app>. It runs on the same 04:17 UTC schedule and manual
+<https://nightly.mangaverse.moe> (the older <https://mangaverse-web-nightly.vercel.app> keeps working). It runs on the same 04:17 UTC schedule and manual
 `workflow_dispatch` as the desktop nightly, only from `main`, and honors the same `prepare` skip decision:
 when the desktop nightly has nothing new to publish, the web nightly is skipped too; dispatch with `force`
 to publish anyway. `web-nightly` requires a green `CI` push run on `main` for the exact commit before it
@@ -47,14 +47,46 @@ previews and local builds are stable too. Both step values win over the Vercel p
 desktop app reads its channel from its own version (`-nightly.`). For source compatibility checks, a
 nightly counts as the release it leads to: `0.2.2-nightly.*` satisfies a minimum of `0.2.2`.
 
-Setup status: the `mangaverse-web-nightly` Vercel project (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`) is created with its Production environment (`MANGAVERSE_PROFILE=web-served`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GATEWAY_URL`), preview-only Vercel Authentication, Node 24.x and framework Other; the GitHub Actions variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID_WEB`,
-`VERCEL_PROJECT_ID_WEB_NIGHTLY`, `WEB_PROD_URL`, `WEB_NIGHTLY_URL` and `GATEWAY_URL` are set; and
-the Cloudflare gateway `GATEWAY_ORIGIN` allowlist now names both
-`https://mangaverse-web.vercel.app` and `https://mangaverse-web-nightly.vercel.app` (Worker deployed
-2026-12-20; CORS preflight verified for both origins and refused for an unlisted origin). Still
-owner-gated: add the scoped `VERCEL_TOKEN` Actions secret and run the first `Nightly` dispatch with
-`force` to prove the deploy and probes. The full checklist, environment table and rollback are in
-[`vercel-deploy.md`](vercel-deploy.md).
+### Nightly and production services
+
+Since 2026-12-24 nightly shares no backend with production, so a migration, function, gateway or auth change can be
+proven there first. Everything is on free plans.
+
+| Part              | Nightly                                                        | Production                                          |
+| ----------------- | -------------------------------------------------------------- | --------------------------------------------------- |
+| Site              | `nightly.mangaverse.moe`, `mangaverse-web-nightly.vercel.app`  | `mangaverse-web.vercel.app`                         |
+| Vercel project    | `mangaverse-web-nightly`                                       | `mangaverse-web`                                    |
+| Supabase project  | `mangaverse-nightly` (`fcnppyxxulfgrgoehkmh`)                  | `mangaverse` (`njczymadjemeswqrakvw`)               |
+| Gateway Worker    | `mangaverse-gateway-nightly`, `gateway-nightly.mangaverse.moe` | `mangaverse-gateway`, `*.workers.dev`               |
+| Gateway requests  | 10,000 a day                                                   | 90,000 a day                                        |
+| Catalogue channel | `nightly`                                                      | `stable`                                            |
+| Email sender      | `noreply@mangaverse.moe`                                       | `noreply@cristhoferpincetti.dev`, until it is moved |
+
+- **Accounts are separate.** Someone with a production account needs an invite on nightly too, and nothing syncs between
+  the two. The browser also keeps a separate library for each address.
+- `gateway.mangaverse.moe` is kept for production. The nightly name is one level deep because the zone's free certificate
+  covers `*.mangaverse.moe` but not `*.nightly.mangaverse.moe`.
+- Supabase pauses a free project after about a week without use. If nightly sign-in stops answering, restore the project
+  in its dashboard.
+- The desktop nightly has no sync configuration, so it uses neither Supabase project.
+
+**Changing the nightly backend** (from the repository root; `wrangler` from `gateway/`):
+
+```sh
+supabase db push --remote=fcnppyxxulfgrgoehkmh --dry-run   # then again without --dry-run
+supabase functions deploy accounts --remote=fcnppyxxulfgrgoehkmh --use-api
+npx wrangler@4.172.1 deploy --env nightly
+```
+
+The owner's computer keeps the nightly keys in `~/.config/mangaverse/nightly.env`, outside the repository: the Supabase
+address and keys, the gateway `HEALTH_TOKEN` and the Resend key for `mangaverse.moe`. To run an owner script against nightly, load that file; its values win
+over `.env.local`, which is production's:
+
+```sh
+node --env-file=$HOME/.config/mangaverse/nightly.env scripts/sync/manage-invites.mjs list --hosted
+```
+
+The Vercel setup, environment table and rollback are in [`vercel-deploy.md`](vercel-deploy.md).
 
 ## Install without admin
 

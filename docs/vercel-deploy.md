@@ -10,17 +10,16 @@ There are two Vercel channels:
   branch pushes still build protected Preview deployments through the Git integration. `vercel.json` sets
   `git.deploymentEnabled.main = false` for this.
 - **Nightly** — separate project `mangaverse-web-nightly` (`prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`),
-  <https://mangaverse-web-nightly.vercel.app>. `.github/workflows/nightly.yml` (`web-nightly` job) deploys
+  <https://nightly.mangaverse.moe> (and <https://mangaverse-web-nightly.vercel.app>). `.github/workflows/nightly.yml` (`web-nightly` job) deploys
   `main` HEAD on the existing nightly schedule (04:17 UTC daily) or a manual dispatch with `force`, using the
-  same prebuilt Vercel CLI flow. The nightly project with its Production environment values and the
-  repository Actions variables are configured; the scoped `VERCEL_TOKEN` secret and first workflow runs
-  remain owner-gated setup steps below.
+  same prebuilt Vercel CLI flow. It has its own Supabase project and gateway: see
+  [Nightly and production services](nightly.md#nightly-and-production-services).
 
-The Cloudflare gateway Worker is deployed at <https://mangaverse-gateway.cpincetti.workers.dev> and
+The production gateway Worker is deployed at <https://mangaverse-gateway.cpincetti.workers.dev> and
 `GATEWAY_URL` is set on the project; its `GATEWAY_ORIGIN` allowlist was redeployed on 2026-12-20 with
 `https://mangaverse-web.vercel.app,https://mangaverse-web-nightly.vercel.app` (exact-origin CORS preflight
 verified for both; unlisted origins receive no `access-control-allow-origin`). Preview deployments stay off
-the allowlist by design. Custom domain and a Resend sender change remain later owner-gated steps. Cloudflare Pages
+the allowlist by design. Production's custom domain and email sender are still to be moved (#862). Cloudflare Pages
 (`apps/web/wrangler.jsonc`, `pnpm --filter @app/web run build:web-static`) remains a working alternative.
 
 ## What is hosted
@@ -38,10 +37,10 @@ on-device libraries working.
 
 ## Two channels: production and nightly
 
-| Channel    | Vercel project           | Stable URL                                  | Deployed by                                                                                                                                       |
-| ---------- | ------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Production | `mangaverse-web`         | `https://mangaverse-web.vercel.app`         | `.github/workflows/web-release.yml` on a `v*` release tag (not `v*-nightly.*`) or `workflow_dispatch` with `ref` (default `main`)                 |
-| Nightly    | `mangaverse-web-nightly` | `https://mangaverse-web-nightly.vercel.app` | `.github/workflows/nightly.yml` `web-nightly` job on the 04:17 UTC schedule or `workflow_dispatch` with `force` (main only, same skip as desktop) |
+| Channel    | Vercel project           | Stable URL                          | Deployed by                                                                                                                                       |
+| ---------- | ------------------------ | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production | `mangaverse-web`         | `https://mangaverse-web.vercel.app` | `.github/workflows/web-release.yml` on a `v*` release tag (not `v*-nightly.*`) or `workflow_dispatch` with `ref` (default `main`)                 |
+| Nightly    | `mangaverse-web-nightly` | `https://nightly.mangaverse.moe`    | `.github/workflows/nightly.yml` `web-nightly` job on the 04:17 UTC schedule or `workflow_dispatch` with `force` (main only, same skip as desktop) |
 
 **Nightly is ahead of production.** Nightly deploys `main` HEAD automatically when it moves; production
 deploys only when the owner cuts a release tag or dispatches the production workflow. Neither channel uses
@@ -98,13 +97,16 @@ owner from the Vercel dashboard/CLI, never committed or printed).
 | `VERCEL_PROJECT_ID_WEB`         | Variable (set)           | Production project id `prj_nMuCx5J9fhZ15hD4uKCNI5Xbk1Tz`.                                                                                           |
 | `VERCEL_PROJECT_ID_WEB_NIGHTLY` | Variable (set)           | Nightly project id `prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69` (`mangaverse-web-nightly`).                                                                   |
 | `WEB_PROD_URL`                  | Variable (set)           | `https://mangaverse-web.vercel.app`.                                                                                                                |
-| `WEB_NIGHTLY_URL`               | Variable (set)           | `https://mangaverse-web-nightly.vercel.app`.                                                                                                        |
+| `WEB_NIGHTLY_URL`               | Variable (set)           | `https://nightly.mangaverse.moe`.                                                                                                                   |
 | `GATEWAY_URL`                   | Variable (optional, set) | The gateway Worker origin for staging; not read by these two deploy jobs — each Vercel project's Production environment owns its own `GATEWAY_URL`. |
 
 Never commit a token value or put `env` in `vercel.json`; the build reads the public config from the
 Vercel project environment after `vercel pull`.
 
 ### Nightly project and gateway setup (status 2026-12-20)
+
+On 2026-12-24 nightly got its own domain, Supabase project and gateway Worker, which replaces the shared values in steps 1
+and 3. The current values are in [`nightly.md`](nightly.md#nightly-and-production-services).
 
 1. **Done — create `mangaverse-web-nightly`** under the same Vercel team: project
    `prj_YQ5KJDkgG7zYYvNDDAu9ciKiWi69`, Root Directory repository root, Framework Preset Other
@@ -167,7 +169,7 @@ below). They are public, build-time values: Vite inlines them into the shell and
 the first two at runtime. They are **not** `VITE_`-prefixed. `GATEWAY_URL` is set to `https://mangaverse-gateway.cpincetti.workers.dev` for all three
 targets; the Worker's `GATEWAY_ORIGIN` allowlist now names both `https://mangaverse-web.vercel.app` and
 `https://mangaverse-web-nightly.vercel.app` (deployed 2026-12-20; preview origins stay off by design). The
-nightly project `mangaverse-web-nightly` has the same four Production environment values set.
+nightly project `mangaverse-web-nightly` has the same four names with the nightly Supabase project and gateway.
 
 | Name                 | Required | Meaning                                                                     |
 | -------------------- | -------- | --------------------------------------------------------------------------- |
@@ -266,17 +268,42 @@ not to any older build, and it has no Skew Protection. For anything older, redep
 A rollback does not touch Supabase or local data. As a last resort, the Cloudflare Pages artifact from the
 same commit (`build:web-static`) deploys to another host.
 
-## Custom domain and email sender (later)
+## Custom domain and email sender
 
-The default URL is `mangaverse-web.vercel.app`. The app and the broker are not tied to any domain: cookies are
-`__Host-` scoped to whatever host serves them and the Origin check uses the request's own origin. The hosted sign-in
-email currently sends from `noreply@cristhoferpincetti.dev` through Resend. For a new domain:
+The app and the broker are not tied to any domain: cookies are `__Host-` scoped to whatever host serves them and the Origin
+check uses the request's own origin. `mangaverse.moe` is a Cloudflare zone. Nightly uses it since 2026-12-24; production
+still answers at `mangaverse-web.vercel.app` (#862).
 
-1. Add the domain in Vercel (owner approval; DNS change at the registrar) and let Vercel issue TLS.
-2. Verify the same domain in Resend, then run, with the owner credentials locally:
-   `node scripts/sync/configure-hosted-smtp.mjs --from noreply@<new-domain> --rate-limit 30` and then
-   `node scripts/sync/configure-hosted-smtp.mjs --from noreply@<new-domain> --rate-limit 30 --check`.
-3. Add the new origin to Supabase's allowed URLs if the project restricts them.
+- **Site:** add the domain to the Vercel project, then a **DNS only** CNAME in Cloudflare with the target Vercel shows.
+  Proxying it through Cloudflare would break Vercel's certificate renewal.
+- **Gateway:** `routes` with `custom_domain: true` in `gateway/wrangler.jsonc`; the deploy creates the record and
+  certificate. Add the new site origin to `GATEWAY_ORIGIN`.
+- **Supabase:** set the site URL and redirect URLs to the new origin.
+
+### Email sender
+
+Resend has `mangaverse.moe` (region `sa-east-1`) beside the older `cristhoferpincetti.dev`. Its DNS records are in the
+Cloudflare zone, all DNS only: TXT `resend._domainkey`, CNAME `send` and `rsend`, TXT `_dmarc`. Nightly sends as
+`MangaVerse <noreply@mangaverse.moe>`; production still sends as `noreply@cristhoferpincetti.dev`.
+
+Each domain has its own Resend key, which can only send from that domain. The key in `.env.local` is for the old domain;
+the one for `mangaverse.moe` is in `~/.config/mangaverse/nightly.env`. With the wrong key every sign-in code fails with a 500.
+
+To move production after nightly is proven, run this from the main checkout, whose `.env.local` names the production project:
+
+```sh
+RESEND_API_KEY="$(sed -n 's/^RESEND_API_KEY=//p' ~/.config/mangaverse/nightly.env)" \
+  node scripts/sync/configure-hosted-smtp.mjs --from noreply@mangaverse.moe --rate-limit 30
+```
+
+Supabase can take up to a minute to use the new key. Then ask for a sign-in code and check in Resend that it was delivered.
+To undo it, run the script with `--from noreply@cristhoferpincetti.dev --rate-limit 30` and without the `RESEND_API_KEY` part.
+For nightly:
+
+```sh
+node --env-file=$HOME/.config/mangaverse/nightly.env \
+  scripts/sync/configure-hosted-smtp.mjs --from noreply@mangaverse.moe --rate-limit 30
+```
 
 ## Deployment record and remaining approvals
 
@@ -304,4 +331,5 @@ email currently sends from `noreply@cristhoferpincetti.dev` through Resend. For 
    `VERCEL_TOKEN` Actions secret, confirmation that `main` pushes no longer create a Production deployment,
    and the first `Nightly`/`Web release` dispatches. Complete the owner-gated setup above before relying on
    either channel.
-8. **Later, still owner-gated:** custom domain and a Resend sender for a new domain.
+8. **Done 2026-12-24 for nightly (#862):** `nightly.mangaverse.moe`, its own Supabase project and gateway, and the
+   `mangaverse.moe` sender. Production's domain and sender are still to be moved.

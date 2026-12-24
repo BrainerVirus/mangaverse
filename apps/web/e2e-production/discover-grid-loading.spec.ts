@@ -56,14 +56,13 @@ async function measureFirstRail(page: Page, selector: string): Promise<RailMeasu
     });
 }
 
-// A phone gives each section its own shape (discover-rhythm.spec.ts); trending is a rail everywhere.
+// Other sections have their own shapes (discover-rhythm.spec.ts); trending is a rail.
 const RAIL_SKELETON =
   'section:has(> [data-slot="section-header"] #discover-section-trending) [data-testid="discover-grid-skeleton"]';
 const RAIL_LOADED = '[data-testid="discover-section-trending"]';
 const SKELETON = '[data-testid="discover-grid-skeleton"]';
 const LOADED = '[data-testid^="discover-section-"][data-discover-section-rail]';
-/** The finished titles are a phone's own section. */
-const sectionCount = (width: number) => (width < 600 ? 6 : 5);
+const SECTIONS = 6;
 
 for (const viewport of VIEWPORTS) {
   test(`Given ${viewport.width}px, When Discover loads, Then the skeleton is a horizontal rail and the previews land without a jump`, async ({
@@ -98,7 +97,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByRole('heading', { name: 'Discover', level: 1 })).toBeVisible();
     await page.waitForTimeout(250);
     const loading = await measureFirstRail(page, `${RAIL_SKELETON} [data-rail]`);
-    await expect(page.locator(SKELETON)).toHaveCount(sectionCount(viewport.width));
+    await expect(page.locator(SKELETON)).toHaveCount(SECTIONS);
     await expect(page.locator(RAIL_SKELETON).locator('[data-rail-viewport]')).toHaveClass(
       /overflow-x-auto/,
     );
@@ -162,15 +161,14 @@ for (const viewport of VIEWPORTS) {
     });
     await page.goto('/discover');
     const headings = page.locator('h2[id^="discover-section-"]');
-    // A phone's genre tiles have a heading and nothing to load.
-    const sections = sectionCount(viewport.width);
-    await expect(headings).toHaveCount(viewport.width < 600 ? sections + 1 : sections);
+    // The genre tiles have a heading and nothing to load.
+    await expect(headings).toHaveCount(SECTIONS + 1);
     await page.evaluate(() => document.fonts.ready);
     const tops = () =>
       headings.evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top));
     const before = await tops();
     release();
-    await expect(page.locator(LOADED)).toHaveCount(sections);
+    await expect(page.locator(LOADED)).toHaveCount(SECTIONS);
     await expect(page.locator(RAIL_LOADED).locator('[data-slot="rail-item"]')).toHaveCount(1);
     await expect(page.locator(RAIL_LOADED).locator('[data-manga-card]')).toHaveCount(1);
     const after = await tops();
@@ -247,7 +245,7 @@ test('Given every provider call fails, When Discover settles, Then the placehold
   await page.goto('/discover');
   await expect(page.getByTestId('discover-quiet-note')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
-  await expect(page.locator(SKELETON)).toHaveCount(5);
+  await expect(page.locator(SKELETON)).toHaveCount(SECTIONS);
 });
 
 test('Given one section still loads while another arrives, Then the real titles stay and only the settling section keeps its skeleton and one polite status', async ({
@@ -290,7 +288,7 @@ test('Given one section still loads while another arrives, Then the real titles 
   releaseSlow();
   await expect(page.locator(SKELETON)).toHaveCount(0, { timeout: 30_000 });
   await expect(page.getByTestId('discover-loading-status')).toHaveCount(0);
-  await expect(page.locator(LOADED)).toHaveCount(5);
+  await expect(page.locator(LOADED)).toHaveCount(SECTIONS);
 });
 
 test('Given reduced motion off, Then the skeleton pulses on opacity only at 1.6s and stops under reduced motion', async ({
@@ -358,7 +356,7 @@ function titlesPage(offset: number, count: number, total: number): string {
     return {
       ...first,
       id: `e2e0${String(number).padStart(4, '0')}-0000-4000-8000-000000000000`,
-      // Finished, so a phone's wall keeps its place.
+      // Finished, so the wall keeps its place.
       attributes: { ...attributes, title, status: 'completed' },
     };
   });
