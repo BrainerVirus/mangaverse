@@ -123,10 +123,16 @@ Owner replies carry `Cache-Control: no-store`. Errors:
 ## Operations and their contract
 
 **list**: every auth user (public sign-up is off, so all are invitees) with `userId`,
-`email`, `status`, `emailConfirmed`, `hasSyncMarker`, `gatewayDisabled` (`null` when KV is
+`email`, `status`, `hasSyncMarker`, `gatewayDisabled` (`null` when KV is
 not configured), `createdAt`, `lastSignInAt` and `disabledAt`. Status: `disabled` (banned
 or disabled by this tool), `no_marker` (auth user without a `sync.accounts` row),
-`invited` (never signed in), `active`. No password, code, token or metadata is returned.
+`invited` (never signed in), `active`. `createdAt` and
+`lastSignInAt` are days (`2026-12-10`), not times. No password, code, token, name, phone or
+metadata is returned.
+
+No operation reads synced content (library, progress, settings, devices). Of the `sync` tables, the
+code touches only `sync.accounts`: the user id and generation. Removing an account deletes its data
+without reading it.
 
 **invite**: normalizes the address (trim, lowercase, shape check), then creates a
 confirmed auth user with a random password nobody sees and its `sync.accounts` marker,

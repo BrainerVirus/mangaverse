@@ -171,12 +171,11 @@ test("list shows status, marker and timestamps, with no credential fields", asyn
   const invitees = await admin.list();
   const byEmail = Object.fromEntries(invitees.map((row) => [row.email, row]));
   assert.equal(byEmail["owner@example.test"].status, "active");
-  assert.equal(byEmail["owner@example.test"].lastSignInAt, "2026-12-02T00:00:00Z");
+  assert.equal(byEmail["owner@example.test"].lastSignInAt, "2026-12-02");
   assert.equal(byEmail["pending@example.test"].status, "invited");
   assert.equal(byEmail["pending@example.test"].userId, pending.userId);
   assert.equal(byEmail["pending@example.test"].hasSyncMarker, true);
-  assert.equal(byEmail["pending@example.test"].emailConfirmed, true);
-  assert.equal(byEmail["pending@example.test"].createdAt, "2026-12-10T00:00:00Z");
+  assert.equal(byEmail["pending@example.test"].createdAt, "2026-12-10");
   assert.equal(byEmail["pending@example.test"].gatewayDisabled, false);
   assert.equal(byEmail["nomarker@example.test"].status, "no_marker");
   for (const row of invitees) {
@@ -184,7 +183,6 @@ test("list shows status, marker and timestamps, with no credential fields", asyn
       "createdAt",
       "disabledAt",
       "email",
-      "emailConfirmed",
       "gatewayDisabled",
       "hasSyncMarker",
       "lastSignInAt",

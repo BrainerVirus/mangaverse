@@ -190,6 +190,53 @@ test("the owner invites, lists, disables, enables and removes an account", async
   assert.ok(replies.every((r) => !r.logs[0].includes("@example.test")));
 });
 
+test("the owner gets account state only: no synced content, private profile data or exact times", async () => {
+  const backend = fakeBackend();
+  const owner = (body) => call(backend, request(body, { token: OWNER_TOKEN }));
+  const { userId } = (await owner({ action: "invite", email: "friend@example.test" })).body;
+  Object.assign(backend.users.get(userId), {
+    created_at: "2026-12-10T08:09:10Z",
+    last_sign_in_at: "2026-12-11T22:05:33.123Z",
+    phone: "PRIVATE-phone",
+    user_metadata: { username: "PRIVATE-name", avatar: "PRIVATE-avatar" },
+    app_metadata: { note: "PRIVATE-note" },
+    identities: [{ identity_data: { full_name: "PRIVATE-identity" } }],
+  });
+  Object.assign(backend.markers.get(userId), { sealed: "PRIVATE-marker" });
+  backend.records.set(userId, ["PRIVATE-title"]);
+
+  const listed = await owner({ action: "list" });
+  assert.deepEqual(
+    listed.body.invitees.find((row) => row.userId === userId),
+    {
+      userId,
+      email: "friend@example.test",
+      status: "active",
+      hasSyncMarker: true,
+      gatewayDisabled: false,
+      createdAt: "2026-12-10",
+      lastSignInAt: "2026-12-11",
+      disabledAt: null,
+    },
+  );
+  const confirm = "friend@example.test";
+  const replies = [
+    listed,
+    await owner({ action: "resend", userId }),
+    await owner({ action: "disable", userId, confirm }),
+    await owner({ action: "enable", userId }),
+    await owner({ action: "remove", userId, confirm }),
+  ];
+  assert.ok(replies.every((reply) => reply.status === 200));
+  const output = replies.map((reply) => reply.text + reply.logs.join("")).join("");
+  assert.doesNotMatch(output, /PRIVATE|22:05/);
+
+  // Of the synced tables, only the account marker is ever touched.
+  const database = backend.requests.filter((line) => line.includes("/rest/"));
+  assert.ok(database.length > 0);
+  assert.ok(database.every((line) => line.endsWith(" /rest/v1/accounts")));
+});
+
 test("a project that still has only the legacy keys works too", async () => {
   const backend = fakeBackend();
   const reply = await call(

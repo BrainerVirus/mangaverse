@@ -20,14 +20,18 @@ export type InviteOperation = 'list' | 'invite' | 'resend' | 'disable' | 'enable
 
 export type InviteeStatus = 'active' | 'invited' | 'disabled' | 'no_marker';
 
+/**
+ * All the owner learns about an account: its address and state. Synced content is never read,
+ * and activity is a day, not a time.
+ */
 export interface InviteeSummary {
   readonly userId: string;
   readonly email: string;
   readonly status: InviteeStatus;
-  readonly emailConfirmed: boolean;
   readonly hasSyncMarker: boolean;
   /** Listed in the gateway's KV `disabled-users`; `null` when the list is not configured. */
   readonly gatewayDisabled: boolean | null;
+  /** UTC days, `YYYY-MM-DD`. */
   readonly createdAt: string | null;
   readonly lastSignInAt: string | null;
   readonly disabledAt: string | null;
@@ -126,7 +130,6 @@ function normalizeUserId(raw: unknown): string {
 interface AdminUser {
   readonly id: string;
   readonly email?: string | null;
-  readonly email_confirmed_at?: string | null;
   readonly created_at?: string | null;
   readonly last_sign_in_at?: string | null;
   readonly banned_until?: string | null;
@@ -179,6 +182,11 @@ function readDisabledMetadata(user: AdminUser): DisabledMetadata | null {
       ? record.generation
       : 0;
   return at === null ? null : { at, generation: Math.max(0, generation) };
+}
+
+/** The UTC day of a GoTrue timestamp. */
+function dayOf(timestamp: string | null | undefined): string | null {
+  return timestamp ? timestamp.slice(0, 10) : null;
 }
 
 function isBanned(user: AdminUser, now: Date): boolean {
@@ -470,11 +478,10 @@ export function createInviteAdmin(deps: InviteAdminDeps) {
                 userId: user.id,
                 email: typeof user.email === 'string' ? user.email : '',
                 status: statusOf(user, hasSyncMarker, at),
-                emailConfirmed: typeof user.email_confirmed_at === 'string',
                 hasSyncMarker,
                 gatewayDisabled: disabledIds === null ? null : disabledIds.has(id),
-                createdAt: user.created_at ?? null,
-                lastSignInAt: user.last_sign_in_at ?? null,
+                createdAt: dayOf(user.created_at),
+                lastSignInAt: dayOf(user.last_sign_in_at),
                 disabledAt: disabledMeta?.at ?? null,
               };
             })

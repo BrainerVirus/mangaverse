@@ -20,10 +20,9 @@ const ROW = {
   userId: '22222222-2222-4222-8222-222222222222',
   email: 'reader@example.test',
   status: 'invited',
-  emailConfirmed: true,
   hasSyncMarker: true,
   gatewayDisabled: null,
-  createdAt: '2026-12-01T00:00:00Z',
+  createdAt: '2026-12-01',
   lastSignInAt: null,
   disabledAt: null,
 };
