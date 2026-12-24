@@ -453,15 +453,32 @@ test('Given a new shell version, When dismissed or accepted from the shell, Then
   expect(await workerState()).toEqual(original);
   expect(navigations).toBe(0);
 
+  // The old worker is still loading a file for this page as it goes, and later one for the page
+  // that accepts. A worker that is busy is never replaced, so neither may hold the update (#870).
+  const held = Promise.withResolvers<void>();
+  let holding = 0;
+  await context.route('**/held-*.js', async (route) => {
+    holding += 1;
+    await held.promise;
+    await route.abort().catch(() => {});
+  });
+  const load = (path: string) =>
+    shell.evaluate((url) => void fetch(url).catch(() => undefined), path);
+  await load('/held-gone.js');
+  await expect.poll(() => holding).toBe(1);
+
   // Relaunch to offer the still-waiting worker again.
   await shell.reload();
   await expect(banner).toBeVisible({ timeout: 30_000 });
   expect(await workerState()).toEqual(original);
   navigations = 0;
   await watchStartup(shell);
+  await load('/held-own.js');
+  await expect.poll(() => holding).toBe(2);
 
   await shell.getByRole('button', { name: 'Update now' }).click();
   await expect.poll(() => navigations).toBe(1);
+  held.resolve();
   await expect(shell.getByRole('navigation', { name: 'Primary' })).toBeVisible();
   expect((await workerState()).current).toBe(expectedWorker);
   // The reload under the new worker starts from the gate's loading surface while

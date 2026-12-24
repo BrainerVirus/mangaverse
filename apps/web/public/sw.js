@@ -59,7 +59,45 @@ function isReading(client) {
   }).catch(() => true);
 }
 
+/* A browser replaces a worker only once it has answered every request it took, and one file
+ * that never arrives holds an accepted update for as long as it hangs, even after its page is
+ * gone (#870). So the worker in charge keeps a way to end each request that is still open. */
+const openRequests = new Set();
+
+function respond(event, response) {
+  // A navigation is left alone: a tab on its way in is not a client yet, so it would look gone.
+  if (event.request.mode === "navigate") {
+    event.respondWith(response);
+    return;
+  }
+  const open = { clientId: event.clientId };
+  const released = new Promise((resolve) => {
+    open.release = () => resolve(Response.error());
+  });
+  openRequests.add(open);
+  event.respondWith(
+    Promise.race([response, released]).finally(() => {
+      openRequests.delete(open);
+    }),
+  );
+}
+
+/** Ends the requests of the page that accepted, which reloads, and of pages that are gone. */
+function releaseRequests(clientId) {
+  return Promise.all(
+    [...openRequests].map(async (open) => {
+      if (open.clientId === clientId || (await self.clients.get(open.clientId)) === undefined) {
+        open.release();
+      }
+    }),
+  );
+}
+
 self.addEventListener("message", (event) => {
+  if (event.data?.type === "RELEASE_REQUESTS") {
+    event.waitUntil(releaseRequests(event.data.clientId));
+    return;
+  }
   if (event.data?.type !== "SKIP_WAITING" || event.source?.type !== "window") return;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (windows) => {
@@ -73,6 +111,10 @@ self.addEventListener("message", (event) => {
         event.ports[0]?.postMessage({ type: "UPDATE_DEFERRED" });
         return;
       }
+      self.registration.active?.postMessage({
+        type: "RELEASE_REQUESTS",
+        clientId: event.source.id,
+      });
       await self.skipWaiting();
     }),
   );
@@ -144,14 +186,14 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/") || request.headers.has("authorization")) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirst(request));
+    respond(event, networkFirst(request));
     return;
   }
   if (UNHASHED_FILES.includes(url.pathname)) {
-    event.respondWith(networkFirstUnhashed(request));
+    respond(event, networkFirstUnhashed(request));
     return;
   }
   if (isCacheableAsset(request)) {
-    event.respondWith(cacheFirst(request));
+    respond(event, cacheFirst(request));
   }
 });
