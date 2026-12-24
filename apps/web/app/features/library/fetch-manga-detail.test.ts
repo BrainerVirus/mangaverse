@@ -9,7 +9,12 @@ import {
   createSqlJsHarness,
 } from '@/data/testing';
 import { toChapterId, toMangaId, toProviderId } from '@app/shared';
-import { fetchMangaDetail, fetchNextUnreadChapter } from './fetch-manga-detail.js';
+import {
+  fetchMangaDetail,
+  fetchNextUnreadChapter,
+  countLoadedChapters,
+  fetchStartChapter,
+} from './fetch-manga-detail.js';
 
 describe('fetchMangaDetail', () => {
   it('returns null when manga identity is missing', async () => {
@@ -87,6 +92,9 @@ describe('fetchMangaDetail', () => {
     }
     await addLibraryEntry(db, { mangaId, status: 'reading' });
     expect((await fetchNextUnreadChapter(db, mangaId))?.id).toBe(toChapterId('unread-ch-1'));
+    expect((await fetchStartChapter(db, mangaId))?.id).toBe(toChapterId('unread-ch-1'));
+    expect(await countLoadedChapters(db, mangaId)).toBe(3);
+    expect(await countLoadedChapters(db, toMangaId('missing-title'))).toBe(0);
 
     await upsertChapterReadState(db, {
       chapterId: toChapterId('unread-ch-1'),
@@ -110,6 +118,14 @@ describe('fetchMangaDetail', () => {
       });
     }
     expect(await fetchNextUnreadChapter(db, mangaId)).toBeUndefined();
+    // Starting goes back to the chapter last open, even with every chapter read.
+    await updateLibraryEntryReadingProgress(db, {
+      mangaId,
+      chapterId: toChapterId('unread-ch-2'),
+      progressPercent: 100,
+    });
+    expect((await fetchStartChapter(db, mangaId))?.id).toBe(toChapterId('unread-ch-2'));
+    expect(await fetchStartChapter(db, toMangaId('missing-title'))).toBeUndefined();
     expect(await fetchNextUnreadChapter(db, toMangaId('missing-title'))).toBeUndefined();
   });
 });

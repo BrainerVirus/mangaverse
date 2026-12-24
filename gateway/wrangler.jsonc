@@ -58,6 +58,10 @@
     // repeated here; gateway/test/wrangler-config.test.mjs checks that none is missing.
     "nightly": {
       "name": "mangaverse-gateway-nightly",
+      // One level below the zone, so the free *.mangaverse.moe certificate covers it.
+      // `gateway.mangaverse.moe` is kept for production.
+      "routes": [{ "pattern": "gateway-nightly.mangaverse.moe", "custom_domain": true }],
+      "workers_dev": false,
       "vars": {
         "GATEWAY_CHANNEL": "nightly",
         "USER_RPM": "240",
@@ -75,9 +79,8 @@
         "COVER_CACHE_TTL_MS": "86400000",
         "DAILY_BUDGET": "10000",
       },
-      // Not created yet. Replace it with the id that
-      // `wrangler kv namespace create GATEWAY_KV --env nightly` prints; a deploy fails until then.
-      "kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "NIGHTLY_KV_NAMESPACE_NOT_CREATED" }],
+      // Nightly namespace (created 2026-12-24).
+      "kv_namespaces": [{ "binding": "GATEWAY_KV", "id": "0f6143a299834c55862a47aff3b16883" }],
       "durable_objects": {
         "bindings": [{ "name": "GATEWAY_QUOTA", "class_name": "QuotaDurableObject" }],
       },

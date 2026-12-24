@@ -161,6 +161,7 @@ function walkLightness(
   color: string,
   track: string,
   direction: 'darker' | 'lighter',
+  floor = PROGRESS_FILL_CONTRAST,
 ): string | undefined {
   const source = toOklchTriple(color);
   if (source === undefined) return undefined;
@@ -168,7 +169,7 @@ function walkLightness(
     const lightness = source.l + (direction === 'darker' ? -1 : 1) * step * PROGRESS_FILL_STEP;
     if (lightness < 0 || lightness > 1) break;
     const hex = oklchToSrgbHexAtHue(lightness, source.c, source.h);
-    if ((contrastRatio(hex, track) ?? 0) >= PROGRESS_FILL_CONTRAST) {
+    if ((contrastRatio(hex, track) ?? 0) >= floor) {
       return hex;
     }
   }
@@ -191,6 +192,25 @@ export function progressFillColor(primary: string, track: string): string {
     walkLightness(primary, track, toward) ??
     readableOn(track, { background: WHITE, foreground: BLACK, surface: track }, UI_CONTRAST)
   );
+}
+
+/**
+ * The theme's colour as text (`--accent-text`): `--progress-fill` itself while it reads at 4.5:1 on
+ * the popover and on the `--muted` hover fill, else the same hue at the nearest lightness that does.
+ */
+export function accentTextColor(
+  fill: string,
+  { popover, muted, foreground }: Readonly<Record<'popover' | 'muted' | 'foreground', string>>,
+): string {
+  const reads = (color: string | undefined): color is string =>
+    color !== undefined &&
+    [popover, muted].every((under) => (contrastRatio(color, under) ?? 0) >= BODY_TEXT_CONTRAST);
+  if (reads(fill)) return fill;
+  const away = relativeLuminanceOrder(foreground, popover);
+  const walked = [muted, popover].map((under) =>
+    walkLightness(fill, under, away, BODY_TEXT_CONTRAST),
+  );
+  return walked.find(reads) ?? foreground;
 }
 
 /** Deterministic derivation for every non-seed token, before advanced overrides. */
