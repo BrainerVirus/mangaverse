@@ -142,7 +142,7 @@ Compiled checks:
   template with per-segment placeholder matching (encoded separators, dot
   segments and double-encoded traversal refused).
 - **Query names and literal values** from the template, bounded repeated
-  values; **header subset** from the reviewed operation (validated, never
+  values (16 for a parameter that carries languages, 100 for any other); **header subset** from the reviewed operation (validated, never
   forwarded); **language mode/count** for v2 `one`/`repeated` and wire-code
   bounds.
 - **Redirects**: every hop re-checks HTTPS, private/IP-literal hosts, declared

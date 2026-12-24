@@ -19,7 +19,9 @@ import {
 } from "../src/plan.ts";
 import { createPolicyRegistry } from "../src/policy-artifact.ts";
 import policyArtifact from "../policy.json" with { type: "json" };
-import { createPolicyArtifact } from "./harness.mjs";
+import { createMangaDexProvider } from "../../packages/extensions/dist/mangadex/provider.js";
+import { MANGADEX_MANIFEST } from "../../packages/extensions/dist/mangadex/manifest.js";
+import { createHarness, createPolicyArtifact, targetRequest, upstreamCalls } from "./harness.mjs";
 
 function example(name) {
   return JSON.parse(
@@ -703,4 +705,95 @@ test("compile rejects unsafe templates, ports, fragments and unknown operations"
     operations: { login: base.operations.search },
   });
   assert.equal(unknownOperation.ok, false);
+});
+
+/** The reviewed MangaDex document, with the scores request as another step of `search`. */
+function mangaDexWithScores() {
+  const document = structuredClone(
+    policyArtifact.entries.find((entry) => entry.providerId === "mangadex").document,
+  );
+  const { request, steps, ...search } = document.operations.search;
+  const scores = {
+    method: "GET",
+    url: "https://api.mangadex.org/statistics/manga?manga[]={mangaId}",
+    params: { mangaId: { type: "string" } },
+  };
+  const others = (steps ?? [request]).filter((step) => !step.url.includes("/statistics/manga"));
+  document.operations.search = { ...search, steps: [...others, scores] };
+  return document;
+}
+
+test("the client's own request for the scores of 80 titles reaches MangaDex", async () => {
+  let url;
+  const provider = createMangaDexProvider({
+    gateway: true,
+    fetchImpl: async (input) => {
+      url = new URL(input instanceof Request ? input.url : input).href;
+      return Response.json({ statistics: {} });
+    },
+  });
+  const ids = Array.from(
+    { length: 80 },
+    (_, index) => `e2e0${String(index).padStart(4, "0")}-0000-4000-8000-000000000000`,
+  );
+  await provider.getCommunityScores({ manifest: MANGADEX_MANIFEST, providerId: "mangadex" }, ids);
+  assert.equal(new URL(url).searchParams.getAll("manga[]").length, 80);
+
+  const policy = await createPolicyArtifact([
+    {
+      providerId: "mangadex",
+      version: MANGADEX_MANIFEST.version,
+      revision: 2,
+      enabled: true,
+      document: mangaDexWithScores(),
+    },
+  ]);
+  const harness = await createHarness({
+    policy,
+    handler: () => Response.json({ statistics: {} }),
+  });
+  const response = await harness.gateway.handle(targetRequest(url, harness.token));
+  assert.equal(response.status, 200);
+  const calls = upstreamCalls(harness.calls, "api.mangadex.org");
+  assert.deepEqual(
+    calls.map((call) => call.url),
+    [url],
+  );
+});
+
+test("a repeated parameter holds 100 values, and one that carries languages holds 16", () => {
+  const document = compiled(mangaDexWithScores());
+  const allowed = (operation, path, name, count) => {
+    const url = new URL(path, "https://api.mangadex.org");
+    for (let index = 0; index < count; index += 1) url.searchParams.append(name, "en");
+    return validatePlanIntent(document, document.operations.get(operation), intent(url.href)).ok;
+  };
+  assert.equal(allowed("search", "/statistics/manga", "manga[]", 100), true);
+  assert.equal(allowed("search", "/statistics/manga", "manga[]", 101), false);
+  assert.equal(allowed("search", "/manga", "availableTranslatedLanguage[]", 16), true);
+  assert.equal(allowed("search", "/manga", "availableTranslatedLanguage[]", 17), false);
+  assert.equal(allowed("chapters", "/manga/a/feed", "translatedLanguage[]", 16), true);
+  assert.equal(allowed("chapters", "/manga/a/feed", "translatedLanguage[]", 17), false);
+
+  const declared = compiled({
+    schemaVersion: 2,
+    id: "languages",
+    version: "1.0.0",
+    domains: ["api.example.com"],
+    operations: {
+      search: {
+        response: "json",
+        request: { method: "GET", url: "https://api.example.com/search" },
+        language: { mode: "repeated", queryParam: "lang" },
+      },
+    },
+  });
+  const languages = (count) =>
+    validatePlanIntent(
+      declared,
+      declared.operations.get("search"),
+      intent(`https://api.example.com/search?${Array(count).fill("lang=en").join("&")}`),
+    ).ok;
+  assert.equal(languages(16), true);
+  assert.equal(languages(17), false);
 });
