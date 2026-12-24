@@ -12,14 +12,7 @@ import {
 test.describe.configure({ timeout: 180_000 });
 test.use({ ...devices['Pixel 7'], reducedMotion: 'reduce' });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
-
-/** Overflow actions render as a menu on a fine pointer and as sheet rows on a coarse one. */
-function overflowAction(page: Page, name: string) {
-  return page
-    .getByRole('menuitem', { name, exact: true })
-    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: new RegExp(`^${name}$`) }));
-}
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 
 /** Chapter 1's row in the detail chapter list. */
 function chapterRow(page: Page) {
@@ -296,10 +289,8 @@ test('Given a downloaded chapter, When it is reopened offline after a reload, Th
   const chapter = page.getByRole('button', { name: CHAPTER_BUTTON });
   await expect(chapter).toBeVisible({ timeout: 30_000 });
 
-  // Download chapter 1 from its row overflow (its single-chapter Download item).
-  await chapterRow(page).getByRole('button', { name: 'More actions for chapter 1' }).click();
-  await overflowAction(page, 'Download').click();
-  // A complete download flips the row's download badge to Offline (overflow offers Remove).
+  // Download chapter 1 from its row; once complete, the row says Offline.
+  await chapterRow(page).getByRole('button', { name: 'Download chapter 1', exact: true }).click();
   await expect(chapterRow(page).getByText('Offline', { exact: true })).toBeVisible({
     timeout: 120_000,
   });

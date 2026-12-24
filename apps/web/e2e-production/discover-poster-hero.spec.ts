@@ -635,7 +635,7 @@ for (const [name, open, arrived] of [
     ).click();
     await expect(page).toHaveURL(arrived, { timeout: 40_000 });
     if (open === TITLE_BUTTON) {
-      await expect(page.getByRole('button', { name: /^Open Ch\. 1/ })).toBeVisible({
+      await expect(page.getByRole('button', { name: /^Open Chapter 1\b/ })).toBeVisible({
         timeout: 40_000,
       });
     }

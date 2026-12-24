@@ -785,6 +785,18 @@ msgstr "Segna come non letto"
 msgid "chapters.action.readIn"
 msgstr "Leggi in {language}"
 
+#. Opens another release of this one chapter in another language: its name, then a number.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.action.readInVersion"
+msgstr "Leggi in {language}, versione {version}"
+
+#. Opens another release of the same chapter in the same language; a number follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.action.readVersion"
+msgstr "Leggi la versione {version}"
+
 #. Accessible name of a chapter row actions menu; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
@@ -794,7 +806,7 @@ msgstr "Azioni del capitolo {0}."
 
 #. Chapter row actions menu description; chapter title follows.
 #. js-lingui-explicit-id
-#. placeholder {0}: chapter.title
+#. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.actionsForTitle"
 msgstr "Azioni per {0}."
@@ -803,11 +815,6 @@ msgstr "Azioni per {0}."
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.allRead"
 msgstr "Tutti i capitoli vengono letti."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.contentLanguage"
-msgstr "Linguaggio dei contenuti"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -845,20 +852,17 @@ msgstr "{failedPages, plural, one {# pagina non è stata scaricata} other {# pag
 msgid "chapters.download.failedTitle"
 msgstr "Il download non è riuscito"
 
+#. Button on a chapter row with a saved or stopped download, and the title of its menu: chapter number, then the state, such as "Offline" or "Download failed".
 #. js-lingui-explicit-id
+#. placeholder {0}: chapter.index
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.download.notDownloaded"
-msgstr "Non scaricato"
+msgid "chapters.download.manage"
+msgstr "Download del capitolo {0}: {status}"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.download.offline"
 msgstr "Non in linea"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.download.offlineHint"
-msgstr "Scarica questo capitolo per la lettura offline"
 
 #. Completed pages over total pages for a partial chapter download.
 #. js-lingui-explicit-id
@@ -982,7 +986,6 @@ msgid "chapters.language.empty"
 msgstr "Questa fonte non ha capitoli in questa lingua. Scegline un’altra qui sopra."
 
 #. js-lingui-explicit-id
-#: app/features/library/components/ChapterLanguagePicker.tsx
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.fromSource"
 msgstr "Carica dalla fonte"
@@ -992,11 +995,6 @@ msgstr "Carica dalla fonte"
 #: app/features/reader/components/ReaderChapterPicker.tsx
 msgid "chapters.language.offline"
 msgstr "Sei offline: sono elencate solo le lingue salvate."
-
-#. js-lingui-explicit-id
-#: app/features/library/components/ChapterLanguagePicker.tsx
-msgid "chapters.language.saved"
-msgstr "Su questo dispositivo"
 
 #. js-lingui-explicit-id
 #: app/features/reader/components/ReaderChapterPicker.tsx
@@ -1087,23 +1085,20 @@ msgstr "{unknownCount, plural, one {# capitolo ha una lingua sconosciuta (und).}
 msgid "chapters.noMatch.unknownSummary"
 msgstr "{unknownCount, plural, one {# capitolo ha una lingua sconosciuta.} other {# capitoli hanno una lingua sconosciuta.}}"
 
+#. A chapter by its number, in the chapter list and the last read fact.
+#. js-lingui-explicit-id
+#: app/features/library/chapter-label.ts
+msgid "chapters.numbered"
+msgstr "Capitolo {number}"
+
 #. Chapter row press button accessible name; chapter title follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.title
+#. placeholder {0}: chapterLabel(chapter.title, i18n)
 #: app/features/library/components/MangaChapterList.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
 msgid "chapters.open"
 msgstr "Apri {0}"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.pagesCached"
-msgstr "Pagine memorizzate nella cache"
-
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.pagesCachedTitle"
-msgstr "Gli URL delle pagine vengono memorizzati nella cache su questo dispositivo"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1113,19 +1108,28 @@ msgstr "Leggi"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.date"
+msgstr "Data di uscita"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.sort.description"
 msgstr "Cambia l’ordine di questo elenco."
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "chapters.sort.latest"
 msgstr "Ultimi"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.sort.number"
-msgstr "Numero"
+msgid "chapters.sort.newest"
+msgstr "Prima i più recenti"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaChapterList.tsx
+msgid "chapters.sort.oldest"
+msgstr "Prima i più vecchi"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaChapterList.tsx
@@ -1160,12 +1164,6 @@ msgstr "Non letto"
 #: app/features/library/components/MangaChapterList.tsx
 msgid "chapters.updateError"
 msgstr "Impossibile aggiornare lo stato di lettura."
-
-#. Volume shorthand before the volume number.
-#. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
-msgid "chapters.volume"
-msgstr "vol. {trimmed}"
 
 #. Suggestion to open the provider site in a browser; provider name first.
 #. js-lingui-explicit-id
@@ -1564,10 +1562,9 @@ msgstr "Cambia copertina"
 
 #. Unread chapter count in the title progress facts.
 #. js-lingui-explicit-id
-#. placeholder {0}: entry.unreadCount
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.chapterCount"
-msgstr "{0, plural, one {# capitolo} other {# capitoli}}"
+msgstr "{unreadCount, plural, one {# capitolo} other {# capitoli}}"
 
 #. Continue reading button; chapter number follows Ch.
 #. js-lingui-explicit-id
@@ -1640,16 +1637,20 @@ msgstr "Copertina personalizzata"
 msgid "detail.dbNotReady"
 msgstr "Il database locale non è pronto."
 
+#. Accessible name of a button that cancels a chapter download; chapter number follows.
 #. Accessible name of the sticky download action that cancels a chapter download; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.download.cancel"
 msgstr "Annulla download: capitolo {0}"
 
+#. Accessible name of a download button for a chapter; chapter number follows.
 #. Accessible name of the sticky download action for a chapter; chapter number follows.
 #. js-lingui-explicit-id
 #. placeholder {0}: chapter.index
+#: app/features/library/components/MangaChapterList.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.download.download"
 msgstr "Scarica il capitolo {0}"
@@ -1706,6 +1707,11 @@ msgstr "Autore"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.contentRating"
+msgstr "Classificazione dei contenuti"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
 #: app/features/library/components/MangaIdentityMerge.tsx
 msgid "detail.fact.lastRead"
 msgstr "Ultima lettura"
@@ -1714,6 +1720,11 @@ msgstr "Ultima lettura"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.fact.lastUpdated"
 msgstr "Ultimo aggiornamento"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fact.otherTitles"
+msgstr "Altri titoli"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -1743,6 +1754,12 @@ msgstr "Fatti manga"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.favorited"
 msgstr "Preferito"
+
+#. Button over a shortened description that shows all of it.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.fullSynopsis"
+msgstr "Descrizione completa"
 
 #. Button over a shortened title that shows all of it; the title follows.
 #. js-lingui-explicit-id
@@ -1796,6 +1813,11 @@ msgstr "Impostazioni del fornitore"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.menu.readerSettings"
 msgstr "Impostazioni del lettore"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.menu.share"
+msgstr "Condividi"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaIdentityMerge.tsx
@@ -2120,6 +2142,22 @@ msgid "detail.removeFavorite"
 msgstr "Rimuovi preferito"
 
 #. js-lingui-explicit-id
+#: app/lib/share-title.ts
+msgid "detail.share.copied"
+msgstr "Link copiato"
+
+#. js-lingui-explicit-id
+#: app/lib/share-title.ts
+msgid "detail.share.error"
+msgstr "Impossibile condividere questo titolo."
+
+#. Share button accessible name; the title follows.
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.shareTitle"
+msgstr "Condividi {title}"
+
+#. js-lingui-explicit-id
 #: app/routes/manga.$id.lazy.tsx
 msgid "detail.sourceLoadError"
 msgstr "Impossibile caricare questo titolo dalla fonte. Riprova."
@@ -2180,6 +2218,11 @@ msgstr "Relativo"
 #: app/features/library/components/MangaDetailPage.tsx
 msgid "detail.tab.sources"
 msgstr "Fonti"
+
+#. js-lingui-explicit-id
+#: app/features/library/components/MangaDetailPage.tsx
+msgid "detail.titleFactsLabel"
+msgstr "Informazioni su questo titolo"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/MangaDetailPage.tsx
@@ -13798,7 +13841,6 @@ msgid "storage.downloadsNotReady"
 msgstr "I download non sono pronti."
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.cancelled"
 msgstr "In pausa"
@@ -13814,7 +13856,6 @@ msgid "storage.downloadStatus.downloading"
 msgstr "Download in corso"
 
 #. js-lingui-explicit-id
-#: app/features/library/components/MangaChapterList.tsx
 #: app/features/storage/components/StoragePage.tsx
 msgid "storage.downloadStatus.failed"
 msgstr "Fallito"

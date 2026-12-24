@@ -752,23 +752,25 @@ test('Given a title with reading progress and an offline download, When migrated
 
   // Read chapter 1 so it is the title's last-read progress.
   await page.goto(`/manga/dev-md-${TITLES[0].id}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
   await waitForPingQuiet(page);
 
   // Download chapter 2 and remember its reader target, then go back to chapter 1
   // so the last-read chapter returns to chapter 1.
   await page.goto(`/manga/dev-md-${TITLES[0].id}`);
-  await page.getByRole('button', { name: 'More actions for chapter 2' }).click();
-  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: 'Download chapter 2', exact: true })
+    .click();
   await expect(page.getByText('1 of 2 chapters offline')).toBeVisible({ timeout: 60_000 });
   await waitForPingQuiet(page);
-  await page.getByRole('button', { name: /Ch\. 2 - The Second/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 2 · The Second/ }).click({ force: true });
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
   const downloadedReaderUrl = page.url();
   await waitForPingQuiet(page);
   await page.goto(`/manga/dev-md-${TITLES[0].id}`);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });
   await waitForPingQuiet(page);
 
@@ -856,7 +858,7 @@ test('Given a title with reading progress and an offline download, When migrated
     },
   );
   await page.goto(`/manga/dev-md-${TITLES[0].id}`);
-  await expect(page.getByRole('button', { name: /Ch\. 1 - The Summoner/ })).toBeVisible({
+  await expect(page.getByRole('button', { name: /Chapter 1 · The Summoner/ })).toBeVisible({
     timeout: 30_000,
   });
 });

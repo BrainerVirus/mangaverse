@@ -58,6 +58,9 @@ async function serveLanguages(page: Page) {
 
 async function openSpanishTitle(page: Page) {
   await serveLanguages(page);
+  // Spanish first: a chapter in both languages is one row, which opens the first one chosen.
+  // The seeded English has to go before it can come second.
+  await setAppContentLanguages(page, ['Spanish']);
   await setAppContentLanguages(page, ['Spanish', 'English']);
   await switchToSpanish(page);
   await waitForPingQuiet(page);

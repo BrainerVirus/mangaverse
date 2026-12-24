@@ -99,7 +99,7 @@ test('Given read and added titles, When the recap is enabled, Then period switch
   // Reading two pages of one chapter writes multiple progress checkpoints; the
   // recap must still count that chapter once.
   await page.goto(MANGA_PATH);
-  const chapter = page.getByRole('button', { name: /Ch\. 1/ }).first();
+  const chapter = page.getByRole('button', { name: /^Open Chapter 1\b/ }).first();
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page).toHaveURL(/\/reader\/dev-md-ch-/);

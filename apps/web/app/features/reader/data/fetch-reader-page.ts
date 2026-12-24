@@ -86,7 +86,6 @@ export interface ReaderChapterList {
   readonly title: ContentSelection | undefined;
   /** The languages in effect, wherever they come from. */
   readonly selection: ContentSelection;
-  readonly declared: readonly string[];
   /** The source is on and can list chapters, so an unsaved language can be asked for. */
   readonly canFetch: boolean;
 }
@@ -122,7 +121,6 @@ export async function fetchReaderChapters(
     ),
     title,
     selection: resolution.selection,
-    declared: sourceExtension?.manifest.languages ?? [],
     canFetch:
       sourceExtension?.enabled === true &&
       sourceExtension.manifest.capabilities['metadata.chapters'] === true,

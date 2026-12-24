@@ -538,13 +538,20 @@ describe('/manga/$id route', () => {
   describe('chapter language', () => {
     const language = () =>
       (mocks.captured?.chapterWindow as { language?: ChapterLanguageChoice } | undefined)?.language;
-    /** The active source declares three languages; English is saved. */
-    function mixedSource(chapterSelection?: ContentSelection) {
+    /** The active source publishes in three languages; the title has two, and English is saved. */
+    function mixedSource(chapterSelection?: ContentSelection, available?: readonly string[]) {
       mocks.providerInfo = [{ ...PROVIDER_INFO[0], languages: ['en', 'es', 'fr'] }];
       const data = makeData();
       mocks.detail = {
         ...data,
-        manga: { ...data.manga, ...(chapterSelection === undefined ? {} : { chapterSelection }) },
+        manga: {
+          ...data.manga,
+          providerMappings: data.manga.providerMappings.map((mapping: object) => ({
+            ...mapping,
+            ...(available === undefined ? {} : { availableLanguages: available }),
+          })),
+          ...(chapterSelection === undefined ? {} : { chapterSelection }),
+        },
       };
     }
 
@@ -554,13 +561,27 @@ describe('/manga/$id route', () => {
       expect(language()).toBeUndefined();
     });
 
-    it('Given saved and never-fetched languages, Then only the saved one has a count', async () => {
+    it('Given a title in one language of a source with three, Then there is no language choice', async () => {
+      mixedSource(undefined, ['en']);
+      renderRoute();
+      await waitFor(() => expect(mocks.captured?.chapterWindow).toBeDefined());
+      expect(language()).toBeUndefined();
+    });
+
+    it('Given a source that does not say what the title has, Then only saved languages are listed', async () => {
       mixedSource();
+      renderRoute();
+      await waitFor(() => expect(language()).toBeDefined());
+      expect(language()?.options).toEqual([{ tag: 'en', count: 1 }]);
+    });
+
+    it('Given saved and never-fetched languages, Then only the saved one has a count', async () => {
+      mixedSource(undefined, ['en', 'es']);
       renderRoute();
       await waitFor(() => expect(language()).toBeDefined());
       expect(language()).toMatchObject({ settings: { kind: 'all' }, offline: false });
       expect(language()?.title).toBeUndefined();
-      expect(language()?.options).toEqual([{ tag: 'en', count: 1 }, { tag: 'es' }, { tag: 'fr' }]);
+      expect(language()?.options).toEqual([{ tag: 'en', count: 1 }, { tag: 'es' }]);
       expect(mocks.hydrateProviderChaptersForMapping).not.toHaveBeenCalled();
     });
 

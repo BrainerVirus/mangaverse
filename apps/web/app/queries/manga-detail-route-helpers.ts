@@ -3,7 +3,7 @@ import type { AppDrizzleDb } from '@app/db';
 import type { QueryClient } from '@tanstack/react-query';
 import {
   chaptersForMapping,
-  chaptersInLanguages,
+  chapterRowCounter,
   libraryQueryKeys,
   markPreviousChaptersRead,
   setChapterRead,
@@ -222,21 +222,24 @@ export function canHydrateChapters(
 
 /**
  * The languages a title can be read in: the saved ones with their chapter counts, then, when the
- * source can be asked, the ones it declares. A base tag counts its variants, as the list does.
+ * source can be asked, the others it says this title has. Never the languages the source publishes
+ * in general. A base tag counts its variants, as the list does.
  */
 export function chapterLanguageOptions(input: {
   readonly chapters: MangaDetailData['chapters'];
   readonly mappingId: ProviderMappingId | undefined;
-  readonly declared: readonly string[];
+  /** What the source says about this title; undefined when it says nothing. */
+  readonly available: readonly string[] | undefined;
   readonly canFetch: boolean;
 }): readonly ChapterLanguageOption[] {
   const chapters = chaptersForMapping(input.chapters, input.mappingId);
   const tags = normalizeDeclaredLanguages([
     ...localChapterLanguagesFor(input.chapters, input.mappingId),
-    ...(input.canFetch ? input.declared : []),
+    ...(input.canFetch ? (input.available ?? []) : []),
   ]);
+  const countRows = chapterRowCounter(chapters);
   return tags.map((tag) => {
-    const count = chaptersInLanguages(chapters, [tag]).length;
+    const count = countRows([tag]);
     return count === 0 ? { tag } : { tag, count };
   });
 }

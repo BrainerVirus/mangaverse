@@ -282,11 +282,11 @@ const LIST = 'relative h-10 items-center rounded-control bg-muted p-1 text-muted
 
 // Redesign foundation: trackless line tabs (manga detail sections).
 const LINE_LIST =
-  'relative h-11 items-center gap-6 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground';
+  'relative h-11 items-center gap-1 rounded-none border-b border-border bg-transparent p-0 text-muted-foreground';
 
 const LINE_INDICATOR =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- The indicator slides by transform only; there is no token for that property list.
-  'pointer-events-none absolute bottom-0 left-0 h-0.75 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-badge bg-foreground transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
+  'pointer-events-none absolute bottom-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) rounded-badge bg-primary transition-[translate] duration-standard ease-ink-out motion-reduce:transition-none not-data-[visible]:invisible data-[activation-direction=none]:transition-none';
 
 const OVERFLOW_BUTTON = cn(buttonVariants.ghost, buttonSizes.sm, 'shrink-0');
 
@@ -512,7 +512,7 @@ const TabsTrigger = React.forwardRef<HTMLButtonElement, Omit<BehaviorTabsTabProp
         className={cn(
           'relative z-10 inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-control px-3 py-1.5 type-label pointer-coarse:min-w-11 ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[selected]:text-foreground',
           variant === 'line' &&
-            'rounded-none px-0 py-3 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 data-[selected]:text-foreground',
+            'rounded-none px-3 py-3 text-muted-foreground hover:text-foreground pointer-coarse:min-h-11 data-[selected]:text-foreground',
           className,
         )}
         {...props}

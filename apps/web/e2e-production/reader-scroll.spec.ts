@@ -9,7 +9,7 @@ import {
 
 test.describe.configure({ timeout: 90_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 
 test('Given an open chapter, When switching to Scroll, Then the strip renders and scrolling drives the page', async ({
   page,

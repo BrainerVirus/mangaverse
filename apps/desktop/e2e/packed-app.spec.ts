@@ -595,7 +595,7 @@ test('the packaged app opens a cached chapter, turns a page, and resumes it offl
   await online.page.goto('app://app/library');
   await expect(online.page.getByText(TITLE).first()).toBeVisible({ timeout: 40_000 });
   await online.page.goto(mangaUrl);
-  const chapter = online.page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  const chapter = online.page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click();
   await expect(online.page).toHaveURL(/\/reader\//, { timeout: 30_000 });
@@ -618,7 +618,7 @@ test('the packaged app opens a cached chapter, turns a page, and resumes it offl
   // Offline relaunch: the same chapter opens at the page that was left.
   const offline = await launchPackaged(userDataDir);
   await offline.page.goto(mangaUrl);
-  const offlineChapter = offline.page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  const offlineChapter = offline.page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
   await expect(offlineChapter).toBeVisible({ timeout: 30_000 });
   await offlineChapter.click();
   await expect(offline.page).toHaveURL(/\/reader\//, { timeout: 30_000 });

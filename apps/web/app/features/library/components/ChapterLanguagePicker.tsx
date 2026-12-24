@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
-import { Check, ChevronDown, Languages, LoaderCircle } from 'lucide-react';
+import { ChevronDown, Globe, LoaderCircle, Undo2 } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 import {
   Button,
@@ -18,9 +18,15 @@ import {
   cn,
   useStateReducer,
 } from '@app/design-system';
-import { ALL_CONTENT_LANGUAGES, UNKNOWN_LANGUAGE_TAG, type ContentSelection } from '@app/shared';
+import {
+  ALL_CONTENT_LANGUAGES,
+  chapterLanguageAllowed,
+  contentSelectionLanguages,
+  UNKNOWN_LANGUAGE_TAG,
+  type ContentSelection,
+} from '@app/shared';
 import { SheetContent } from '@/components/LocalizedChrome';
-import { languageDisplayName } from '@/lib/language-options.js';
+import { languageDisplayName, nativeNameOf } from '@/lib/language-options.js';
 import { useMinWidth } from '../hooks/use-min-width.js';
 import type { ChapterLanguageChoice, ChapterLanguageOption } from '../types.js';
 
@@ -135,9 +141,9 @@ export function ChapterLanguageText({
   return (
     <span
       data-chapter-language-text=""
-      className="inline-flex min-h-9 min-w-0 items-center gap-1 border-(length:--edge-width) border-transparent type-label pointer-coarse:min-h-11 @min-[12em]:gap-2"
+      className="inline-flex min-h-9 min-w-0 items-center gap-1 type-label pointer-coarse:min-h-11 @min-[12em]:gap-2"
     >
-      <Languages aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <Globe aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <LanguageSummary
         selection={tags.length === 1 ? { kind: 'only', tags: [...tags] } : ALL_CONTENT_LANGUAGES}
         chapterCount={chapterCount}
@@ -153,9 +159,12 @@ export function ChapterLanguageText({
 export function ChapterLanguagePicker({
   choice,
   chapterCount,
+  totalCount,
 }: {
   readonly choice: ChapterLanguageChoice;
   readonly chapterCount: number;
+  /** The rows of every language together; unknown while one of them was never loaded. */
+  readonly totalCount: number | undefined;
 }) {
   const { t } = useLingui();
   const asSheet = useMinWidth(SHEET_QUERY);
@@ -171,7 +180,7 @@ export function ChapterLanguagePicker({
     <Button
       ref={chipRef}
       type="button"
-      variant="outline"
+      variant="tonal"
       size="sm"
       // Under 12em of the tool row (large text on a phone) only the code and the chevron stay.
       className="h-auto min-h-9 min-w-0 gap-1 px-1.5 @min-[12em]:gap-2 @min-[12em]:px-3"
@@ -184,7 +193,7 @@ export function ChapterLanguagePicker({
       {choice.loading ? (
         <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
       ) : (
-        <Languages aria-hidden className="hidden size-4 @min-[12em]:block" />
+        <Globe aria-hidden className="hidden size-4 @min-[12em]:block" />
       )}
       <LanguageSummary
         selection={choice.selection}
@@ -197,6 +206,7 @@ export function ChapterLanguagePicker({
   const list = (
     <LanguageRows
       choice={choice}
+      totalCount={totalCount}
       onChoose={(selection) => {
         setOpen(false);
         choice.onChoose(selection);
@@ -212,7 +222,6 @@ export function ChapterLanguagePicker({
           <SheetContent
             side="bottom"
             layout="fixed"
-            className="max-h-5/6"
             // Safari does not focus a tapped button, so there is no earlier focus to go back to.
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -221,9 +230,9 @@ export function ChapterLanguagePicker({
           >
             <SheetHeader>
               <SheetTitle>{title}</SheetTitle>
-              <SheetDescription>{description}</SheetDescription>
             </SheetHeader>
             <SheetBody>{list}</SheetBody>
+            <SheetDescription>{description}</SheetDescription>
           </SheetContent>
         </Sheet>
       </>
@@ -235,43 +244,46 @@ export function ChapterLanguagePicker({
       <PopoverContent align="end" scrollable>
         <div className="flex flex-col gap-3">
           <PopoverTitle>{title}</PopoverTitle>
-          <PopoverDescription>{description}</PopoverDescription>
           {list}
+          <PopoverDescription>{description}</PopoverDescription>
         </div>
       </PopoverContent>
     </Popover>
   );
 }
 
+/** The reader's own languages first, then the ones with most chapters, then by name. */
+function sortOptions(choice: ChapterLanguageChoice): readonly ChapterLanguageOption[] {
+  const own = contentSelectionLanguages(choice.settings) ?? [];
+  const rank = ({ tag }: ChapterLanguageOption) => {
+    const index = own.findIndex((language) => chapterLanguageAllowed([language], tag));
+    return index === -1 ? own.length : index;
+  };
+  return [...choice.options].sort(
+    (left, right) =>
+      rank(left) - rank(right) ||
+      (right.count ?? 0) - (left.count ?? 0) ||
+      left.tag.localeCompare(right.tag),
+  );
+}
+
+/** The title's own languages, each by its short code and its own name, then all of them. */
 function LanguageRows({
   choice,
+  totalCount,
   onChoose,
 }: {
   readonly choice: ChapterLanguageChoice;
+  readonly totalCount: number | undefined;
   readonly onChoose: (selection: ContentSelection | undefined) => void;
 }) {
   const { t } = useLingui();
   const nameOf = useChapterLanguageName();
   const selectionName = useSelectionName();
-  const byName = (left: ChapterLanguageOption, right: ChapterLanguageOption) =>
-    nameOf(left.tag).localeCompare(nameOf(right.tag));
-  const saved = choice.options.filter((option) => option.count !== undefined).sort(byName);
-  const unsaved = choice.options.filter((option) => option.count === undefined).sort(byName);
-  const chosenTags = choice.title?.kind === 'only' ? choice.title.tags : [];
-  const row = (option: ChapterLanguageOption) => (
-    <LanguageRow
-      key={option.tag}
-      label={nameOf(option.tag)}
-      count={option.count}
-      selected={chosenTags.includes(option.tag)}
-      onSelect={() => onChoose({ kind: 'only', tags: [option.tag] })}
-    />
-  );
-  const savedLabel = t({ id: 'chapters.language.saved', message: 'On this device' });
-  const sourceLabel = t({ id: 'chapters.language.fromSource', message: 'Load from the source' });
+  const shownTags = new Set(choice.selection.kind === 'only' ? choice.selection.tags : []);
 
   return (
-    <div className="flex flex-col gap-4 p-1">
+    <div className="flex flex-col gap-3">
       {choice.offline ? (
         <p className="type-meta text-muted-foreground">
           {t({
@@ -280,54 +292,57 @@ function LanguageRows({
           })}
         </p>
       ) : null}
-      <ul className="flex flex-col gap-1">
+      <ul className="flex flex-col divide-y divide-border">
+        {sortOptions(choice).map(({ tag, count }) => {
+          const unknown = tag === UNKNOWN_LANGUAGE_TAG;
+          return (
+            <LanguageRow
+              key={tag}
+              mark={unknown ? <Globe aria-hidden className="size-4" /> : tag.toUpperCase()}
+              label={unknown ? nameOf(tag) : nativeNameOf(tag)}
+              {...(unknown ? {} : { lang: tag })}
+              count={count}
+              selected={shownTags.has(tag)}
+              onSelect={() => onChoose({ kind: 'only', tags: [tag] })}
+            />
+          );
+        })}
         <LanguageRow
-          label={t({ id: 'chapters.language.settings', message: 'Same as my settings' })}
-          detail={selectionName(choice.settings)}
-          selected={choice.title === undefined}
-          onSelect={() => onChoose(undefined)}
-        />
-        <LanguageRow
+          mark={<Globe aria-hidden className="size-4" />}
           label={selectionName(ALL_CONTENT_LANGUAGES)}
-          selected={choice.title?.kind === 'all'}
+          count={totalCount}
+          selected={choice.selection.kind === 'all'}
           onSelect={() => onChoose(ALL_CONTENT_LANGUAGES)}
         />
-      </ul>
-      {saved.length > 0 ? <LanguageGroup label={savedLabel}>{saved.map(row)}</LanguageGroup> : null}
-      {unsaved.length > 0 ? (
-        <LanguageGroup label={sourceLabel}>{unsaved.map(row)}</LanguageGroup>
-      ) : null}
-    </div>
-  );
-}
-
-function LanguageGroup({
-  label,
-  children,
-}: {
-  readonly label: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-1">
-      <p aria-hidden="true" className="px-3 type-meta text-muted-foreground">
-        {label}
-      </p>
-      <ul aria-label={label} className="flex flex-col gap-1">
-        {children}
+        {/* The way back, only once this title left the general setting. */}
+        {choice.title === undefined ? null : (
+          <LanguageRow
+            mark={<Undo2 aria-hidden className="size-4" />}
+            label={t({ id: 'chapters.language.settings', message: 'Same as my settings' })}
+            detail={selectionName(choice.settings)}
+            selected={false}
+            onSelect={() => onChoose(undefined)}
+          />
+        )}
       </ul>
     </div>
   );
 }
 
 function LanguageRow({
+  mark,
   label,
+  lang,
   detail,
   count,
   selected,
   onSelect,
 }: {
+  /** The short code, or an icon where there is none. */
+  readonly mark: ReactNode;
   readonly label: string;
+  /** The language the label is written in, when it is not the app's. */
+  readonly lang?: string;
   readonly detail?: string;
   readonly count?: number | undefined;
   readonly selected: boolean;
@@ -343,21 +358,29 @@ function LanguageRow({
           data-current={selected ? '' : undefined}
           onClick={onSelect}
         >
+          {/* The name beside it says the same in words. */}
+          <span aria-hidden className="flex min-w-10 shrink-0 items-center font-semibold">
+            {mark}
+          </span>
           <span className="flex min-w-0 flex-1 flex-col text-start">
-            <span className="wrap-break-word">{label}</span>
+            <span lang={lang} className="wrap-break-word">
+              {label}
+            </span>
             {detail === undefined ? null : (
               <span className="type-meta wrap-break-word text-muted-foreground">{detail}</span>
             )}
           </span>
           {count === undefined ? null : (
-            <span className="shrink-0 type-meta text-muted-foreground tabular-nums">
-              {t({
-                id: 'chapters.language.count',
-                message: plural(count, { one: '# chapter', other: '# chapters' }),
-              })}
+            <span className="shrink-0 text-muted-foreground tabular-nums">
+              <span aria-hidden>{count}</span>
+              <span className="sr-only">
+                {t({
+                  id: 'chapters.language.count',
+                  message: plural(count, { one: '# chapter', other: '# chapters' }),
+                })}
+              </span>
             </span>
           )}
-          {selected ? <Check aria-hidden className="size-4 shrink-0" /> : null}
         </button>
       </ListRow>
     </li>

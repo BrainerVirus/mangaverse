@@ -143,16 +143,17 @@ test('Given mixed-language chapters, When the app content language changes, Then
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
   const list = page.getByRole('list', { name: 'Chapters' });
   // Fresh profile: no stored content choice resolves all languages.
-  await expect(list.getByText('Ch. 1 - English One')).toBeVisible({ timeout: 20_000 });
-  await expect(list.getByText('Ch. 2 - English Two')).toBeVisible();
-  await expect(list.getByText('Ch. 1 - Spanish One')).toBeVisible();
+  // Chapter 1 exists in both: one row that names both languages.
+  await expect(list.getByRole('listitem')).toHaveCount(2, { timeout: 20_000 });
+  await expect(list.getByRole('listitem').first()).toContainText('Chapter 2 · English Two');
+  await expect(list.getByRole('listitem').last()).toContainText('EN · ES');
 
   await setAppContentLanguages(page, ['Spanish']);
   await page.goto(MANGA_PATH);
   await expect(page.getByRole('heading', { name: TITLE })).toBeVisible({ timeout: 30_000 });
-  await expect(list.getByText('Ch. 1 - Spanish One')).toBeVisible({ timeout: 20_000 });
-  await expect(list.getByText('Ch. 1 - English One')).toHaveCount(0);
-  await expect(list.getByText('es').first()).toBeVisible();
+  await expect(list.getByText('Chapter 1 · Spanish One')).toBeVisible({ timeout: 20_000 });
+  await expect(list.getByText('English One')).toHaveCount(0);
+  await expect(list.getByText('ES', { exact: false }).first()).toBeVisible();
 
   await setAppContentLanguages(page, ['Irish']);
   await page.goto(MANGA_PATH);

@@ -20,7 +20,7 @@ const fixturesDir = join(desktopRoot, '../../packages/extensions/src/mangadex/fi
 const electronPath = createRequire(import.meta.url)('electron') as unknown as string;
 const DATABASE = 'mangaverse.sqlite';
 const MANGADEX_MANGA_ID = 'dc332d04-d3b0-413c-a767-70f5e451b031';
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 const PAGE_COUNT = 37;
 const PAGES_READ = 6;
 // Reader pages ask main for the Auto display copy (display downscale, spec 07).

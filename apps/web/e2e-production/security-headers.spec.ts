@@ -116,7 +116,7 @@ test.describe('SEC-WEB-1 web security headers', () => {
     await expect(page.getByRole('heading', { name: 'Discover' })).toBeVisible({ timeout: 30_000 });
 
     await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-    const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+    const chapter = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
     await expect(chapter).toBeVisible({ timeout: 30_000 });
     await chapter.click({ force: true });
     await expect(page.getByTestId('reader-surface')).toBeVisible({ timeout: 30_000 });

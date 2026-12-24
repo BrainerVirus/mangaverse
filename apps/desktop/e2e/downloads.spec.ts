@@ -31,7 +31,7 @@ const electronPath = createRequire(import.meta.url)('electron') as unknown as st
 const DATABASE = 'mangaverse.sqlite';
 const MANGADEX_MANGA_ID = 'dc332d04-d3b0-413c-a767-70f5e451b031';
 const CHAPTER_TITLE = 'Ch. 1 - The Summoner';
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 const PAGE_COUNT = 37;
 // Reader pages ask main for the Auto display copy (display downscale, spec 07).
 const PAGE_URL = /^page:\/\/store\/[0-9a-f]{64}\?display=2048$/;
@@ -190,18 +190,12 @@ function hasPageFiles(userDataDir: string, ids: readonly string[]): boolean {
 
 const readerImage = (page: Page) => page.getByTestId('reader-surface').locator('img').first();
 
-/** Overflow actions render as a menu on a fine pointer and as sheet rows on a coarse one. */
-function overflowAction(page: Page, name: string) {
-  return page
-    .getByRole('menuitem', { name, exact: true })
-    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: new RegExp(`^${name}$`) }));
-}
-
-/** Download chapter 1 from its row overflow (the row's single-chapter Download item). */
+/** Download chapter 1 with its row's download button. */
 async function downloadChapter(page: Page): Promise<void> {
-  const row = page.locator('ol[aria-label="Chapters"] > li').filter({ hasText: CHAPTER_TITLE });
-  await row.getByRole('button', { name: 'More actions for chapter 1' }).click();
-  await overflowAction(page, 'Download').click();
+  const row = page
+    .locator('ol[aria-label="Chapters"] > li')
+    .filter({ hasText: 'Chapter 1 · The Summoner' });
+  await row.getByRole('button', { name: 'Download chapter 1', exact: true }).click();
 }
 
 async function expectPageRendered(page: Page): Promise<string> {

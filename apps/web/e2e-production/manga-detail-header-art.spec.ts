@@ -143,9 +143,10 @@ test('@webkit Given a long title at 390x844, Then the art bleeds to the edges an
   await inView();
   await shot(page, 'long-title');
 
-  // A library title adds its reading facts above the tabs: they still fit.
+  // Saving a title fills its heart and moves nothing: its reading facts are in the About tab.
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.locator('[data-detail-facts]')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'In library' })).toBeVisible();
+  await expect(page.locator('[data-detail-facts]')).toHaveCount(0);
   const before = await inView();
   await shot(page, 'long-title-library');
 
@@ -184,6 +185,8 @@ test('@webkit Given a phone, When the title scrolls away, Then a solid bar shows
   const barTitle = page.locator('[data-detail-bar-title]');
   const back = page.getByRole('button', { name: 'Back' });
   const backAtRest = await box(back);
+  // At rest it hangs 20px under the screen's edge; in the bar it is centred.
+  expect(backAtRest.y).toBe(20);
   await expect(bar).not.toHaveAttribute('data-collapsed', '');
   await expect(surface).toHaveCSS('opacity', '0');
   await expect(barTitle).toHaveCSS('opacity', '0');
@@ -198,7 +201,7 @@ test('@webkit Given a phone, When the title scrolls away, Then a solid bar shows
   await expect(surface).toHaveCSS('background-color', canvas);
   expect(await box(surface)).toMatchObject({ x: 0, y: 0, width: PHONE.width, height: TOP_BAR });
   expect((await box(barTitle)).height).toBeLessThan(32);
-  expect(await box(back)).toEqual(backAtRest);
+  await expect.poll(() => box(back)).toEqual({ ...backAtRest, y: 6 });
   await shot(page, 'collapsed');
 
   await scrollMain(page, 900);
@@ -223,9 +226,8 @@ test('@webkit Given tabs below the fold, When one jump takes them past the top e
   await serveCover(page, artCover());
   await page.setViewportSize({ width: 320, height: 568 });
   await openTitle(page);
-  // The reading facts of a library title push the tabs below the fold at 320x568.
+  // In the library, so the wide sizes below have their reading facts too.
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.locator('[data-detail-facts]')).toBeVisible();
   await waitForPingQuiet(page);
 
   const tabsBar = page.locator('[data-detail-tabs-bar]');
@@ -239,6 +241,8 @@ test('@webkit Given tabs below the fold, When one jump takes them past the top e
     await page.setViewportSize(viewport);
     await openTitle(page);
     await growChapters(page);
+    // The point is the jump, so the tabs start under the fold at every size.
+    await page.addStyleTag({ content: '[data-detail-synopsis] { min-height: 260px }' });
     const fold = await box(page.locator('main'));
     expect((await box(tabsBar)).y, label).toBeGreaterThan(fold.y + fold.height);
     await expect(tabsBar).not.toHaveAttribute('data-stuck', '');
@@ -355,7 +359,9 @@ test('Given the source name arrives after the title, Then it moves nothing on it
   await serveCover(page, artCover());
   await openTitle(page);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await expect(page.locator('[data-detail-summary]').getByText('In library')).toBeVisible();
+  await expect(
+    page.locator('[data-detail-actions]').getByRole('button', { name: 'In library' }),
+  ).toBeVisible();
   await waitForPingQuiet(page);
 
   const source = page.locator('[data-detail-source]');
@@ -376,7 +382,8 @@ test('Given the source name arrives after the title, Then it moves nothing on it
       };
       return [measure(''), measure('A source name '.repeat(12)), measure(text)];
     });
-    expect(layouts[0]!.length).toBeGreaterThan(3);
+    // The title and the source line.
+    expect(layouts[0]).toHaveLength(2);
     expect(layouts[1], `${width}px, long name`).toEqual(layouts[0]);
     expect(layouts[2], `${width}px, name`).toEqual(layouts[0]);
   }
@@ -436,8 +443,10 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
   const downloads = await stopDownloadsRead(page);
   await openTitle(page);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await page.getByRole('button', { name: 'More actions for chapter 1' }).click();
-  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: 'Download chapter 1', exact: true })
+    .click();
   const badge = page.locator('[data-detail-header]').getByLabel('1 of 1 chapter offline');
   await expect(badge).toBeVisible({ timeout: 60_000 });
   await waitForPingQuiet(page);
@@ -477,7 +486,9 @@ test('Given the saved-downloads read is slow or fails, Then the saved title does
 
       await downloads.release();
       await expect(badge, label).toBeVisible();
-      await expect(page.locator('[data-detail-facts]')).toContainText('1 of 1 chapter offline');
+      if (width >= 600) {
+        await expect(page.locator('[data-detail-facts]')).toContainText('1 of 1 chapter offline');
+      }
       await page.waitForTimeout(300);
       expect.soft(await places(), label).toEqual(before);
       expect.soft((await readShifts(page)).slice(shifts), label).toEqual([]);
@@ -518,8 +529,10 @@ test('Given a failed download in German, When the saved downloads land late, The
   const downloads = await stopDownloadsRead(page);
   await openTitle(page);
   await page.getByRole('button', { name: 'Add to library' }).click();
-  await page.getByRole('button', { name: 'More actions for chapter 1' }).click();
-  await page.getByRole('menuitem', { name: 'Download', exact: true }).click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: 'Download chapter 1', exact: true })
+    .click();
   const rows = page.locator('li[data-position]');
   const row = rows.filter({ hasText: 'The Summoner' });
   await expect(row.getByText('Download failed', { exact: true })).toBeVisible({ timeout: 60_000 });
@@ -529,7 +542,6 @@ test('Given a failed download in German, When the saved downloads land late, The
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await waitForPingQuiet(page);
 
-  // The title's width is left out: it gives way to the badge on its own line.
   const places = () =>
     rows.evaluateAll((items) =>
       items.map((item) =>
@@ -550,7 +562,7 @@ test('Given a failed download in German, When the saved downloads land late, The
     await waitForPingQuiet(page);
     await expect(row.getByText(/fehlgeschlagen/i)).toHaveCount(0);
   };
-  const badge = row.locator('[id^="chapter-download-"]');
+  const badge = row.locator('[data-chapter-download]');
   const press = row.locator('button').first();
 
   await downloads.arm('held');
@@ -562,19 +574,19 @@ test('Given a failed download in German, When the saved downloads land late, The
     await expect(row.getByText(/fehlgeschlagen/i).filter({ visible: true }), label).toBeVisible();
     await page.waitForTimeout(300);
     expect.soft(await places(), label).toEqual(before);
-    await expect.soft(row.getByText('Fehlgeschlagen', { exact: true }), label).toBeVisible();
-    await expect.soft(press, label).toHaveAccessibleDescription('Der Download ist fehlgeschlagen');
+    await expect.soft(badge, label).toHaveText('Der Download ist fehlgeschlagen');
+    await expect.soft(press, label).toHaveAccessibleDescription(/^Der Download ist fehlgeschlagen/);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), label).toBe(width);
     expect.soft(await page.locator('main').evaluate((main) => main.scrollWidth), label).toBe(width);
     await shot(page, `late-failed-${width}`);
 
     if (width !== 320) continue;
     // A label longer than any translation is cut, never wrapped or pushed out of the row.
-    await row.getByText('Fehlgeschlagen', { exact: true }).evaluate((text) => {
+    await badge.evaluate((text) => {
       text.textContent = 'Ein langes Wort '.repeat(4).slice(0, 60);
     });
     expect(await places(), 'long label').toEqual(before);
-    const [inner, outer] = [await box(badge), await box(press)];
+    const [inner, outer] = [await box(row.locator('[id^="chapter-meta-"]')), await box(press)];
     expect(inner.x).toBeGreaterThanOrEqual(outer.x);
     expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width);
   }
@@ -750,12 +762,14 @@ test('Given the first chapter behind the bottom bar at rest, When it is focused,
   mockMangaDex,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize(PHONE);
+  // Tall enough for the first row to start above the bottom bar.
+  const screen = { width: PHONE.width, height: 890 };
+  await page.setViewportSize(screen);
   await serveCover(page, artCover());
   await openTitle(page);
 
-  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
-  const fold = PHONE.height - NAV_HEIGHT;
+  const chapter = page.getByRole('button', { name: 'Open Chapter 1 · The Summoner' });
+  const fold = screen.height - NAV_HEIGHT;
   const rest = await box(chapter);
   // The case under test: the row starts above the bar and ends behind it.
   expect(rest.y).toBeLessThan(fold);
@@ -783,4 +797,68 @@ test('Given the first chapter behind the bottom bar at rest, When it is focused,
   await expect.poll(async () => (await box(chapter)).y).toBe(rest.y);
   await chapter.click();
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
+});
+
+test('@webkit Given a phone, When a title is added, Then the toast leaves the reading action uncovered', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await serveCover(page, artCover());
+  await switchToSpanish(page);
+  for (const viewport of [PHONE, { width: 320, height: 568 }]) {
+    await page.setViewportSize(viewport);
+    await openTitle(page);
+    await growChapters(page);
+    // Scrolled, so the reading action is the floating one just above the navigation.
+    const heading = await box(page.locator('h1'));
+    const heart = page.locator('[data-detail-actions]').getByRole('button').last();
+    await heart.click();
+    const toast = page.locator('[data-sonner-toast]').first();
+    await expect(toast).toBeVisible();
+    await scrollMain(page, heading.y + 400);
+    const action = page.locator('[data-detail-sticky-cta]').getByRole('button').first();
+    await expect(action).toBeVisible();
+    await expect
+      .poll(async () => {
+        const [over, under] = [await toast.boundingBox(), await action.boundingBox()];
+        return over === null || under === null ? 0 : under.y - (over.y + over.height);
+      })
+      .toBeGreaterThanOrEqual(0);
+    await shot(page, `toast-${viewport.width}`);
+  }
+});
+
+test('@webkit Given a source that scores its titles, When one is opened directly, Then its score leads the source line', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await page.setViewportSize(PHONE);
+  await serveCover(page, artCover());
+  await routeMangaDex(page, 'statistics', async (route, target) => {
+    const ids = new URL(target).searchParams.getAll('manga[]');
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        result: 'ok',
+        statistics: Object.fromEntries(
+          ids.map((id) => [id, { rating: { average: 9, bayesian: 8.71 } }]),
+        ),
+      }),
+    });
+  });
+  await openTitle(page);
+  const line = page.locator('[data-detail-summary] > p');
+  await expect(line.locator('[data-community-score]')).toContainText('8.7');
+  const [score, source] = [
+    await box(line.locator('[data-community-score]')),
+    await box(page.locator('[data-detail-source]')),
+  ];
+  expect(source.x).toBeGreaterThan(score.x + score.width);
+  expect(source.height).toBeGreaterThan(0);
 });

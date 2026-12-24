@@ -12,7 +12,7 @@ import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 
 async function openReader(page: Page, chapter = CHAPTER_BUTTON) {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
@@ -89,7 +89,7 @@ test('marking previous chapters read persists the earlier chapter completion', a
   await waitForPingQuiet(page);
   await closeReader(page);
 
-  await page.getByRole('button', { name: /Ch\. 2 - The next chapter/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 2 · The next chapter/ }).click({ force: true });
   await expect(page.getByText('1 / 37')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
 

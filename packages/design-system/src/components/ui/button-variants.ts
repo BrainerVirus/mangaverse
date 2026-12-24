@@ -26,6 +26,8 @@ export const buttonVariants = {
   outline: `${buttonBase} ${solidMaterial} bg-surface text-foreground hover:bg-accent hover:text-accent-foreground`,
   secondary: `${buttonBase} ${solidMaterial} bg-secondary text-secondary-foreground hover:bg-secondary/80`,
   ghost: `${buttonBase} hover:bg-accent hover:text-accent-foreground`,
+  /** A quiet filled chip: the track's fill with no edge or shadow. */
+  tonal: `${buttonBase} bg-muted text-foreground hover:bg-accent hover:text-accent-foreground`,
   /** A small control over artwork: a solid disc, never blurred or translucent. */
   poster: `${buttonBase} art-disc rounded-full hover:bg-primary hover:text-primary-foreground`,
   link: `${buttonBase} text-foreground underline underline-offset-4`,
@@ -38,6 +40,8 @@ export const buttonSizes = {
   /** 44px that grows by a line: a long label wraps instead of leaving a narrow card. */
   wrap: 'min-h-11 min-w-0 px-4 py-2 whitespace-normal',
   icon: 'size-10',
+  /** A bare tool beside a list, with a 20px icon. */
+  tool: 'size-9 [&_svg]:size-5',
   /** A page title's own action: 44px on every pointer, with a 20px glyph. */
   title: 'size-11 [&_svg]:size-5',
   /** 30px, the disc on a poster card; the coarse-pointer floor still makes it 44px. */

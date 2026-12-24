@@ -166,15 +166,14 @@ for (const variant of VARIANTS) {
       const primaryBox = await box(primary);
       const titleBlock = await box(page.locator('[data-detail-summary]'));
       if (viewport.name === 'phone') {
-        // One row under the title: the reading action, then two 44px icon buttons.
+        // One row under the title: the reading action, then the heart. The menu is on the art.
         expect(primaryBox.y).toBeGreaterThan(Math.max(titleBlock.y + titleBlock.height - 1, 0));
         const toggle = await box(page.getByRole('button', { name: 'Add to library' }));
         const more = await box(page.getByRole('button', { name: /^More actions for/ }).first());
-        expect(toggle.width).toBe(44);
-        for (const icon of [toggle, more]) {
-          expect(Math.abs(icon.y - primaryBox.y)).toBeLessThanOrEqual(1);
-          expect(icon.x).toBeGreaterThanOrEqual(primaryBox.x + primaryBox.width);
-        }
+        expect(toggle.width).toBe(48);
+        expect(Math.abs(toggle.y - primaryBox.y)).toBeLessThanOrEqual(1);
+        expect(toggle.x).toBeGreaterThanOrEqual(primaryBox.x + primaryBox.width);
+        expect(more.y + more.height).toBeLessThan(titleBlock.y);
         expect(primaryBox.width).toBeGreaterThan(viewport.width / 2);
       } else if (viewport.name === 'tablet') {
         // Beside the title, in the column to the right of the cover (a long title may wrap

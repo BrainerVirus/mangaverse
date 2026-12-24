@@ -98,6 +98,10 @@ export const mangaProviderMappings = sqliteTable(
     providerTitle: text('provider_title'),
     providerUrl: text('provider_url'),
     lastSyncedAt: text('last_synced_at'),
+    /** The chapter languages the source says the title has; null when it has not said. */
+    availableLanguagesJson: text('available_languages_json', { mode: 'json' }).$type<
+      readonly string[]
+    >(),
   },
   (t) => [
     uniqueIndex('manga_provider_mappings_provider_remote_uidx').on(t.providerId, t.providerMangaId),

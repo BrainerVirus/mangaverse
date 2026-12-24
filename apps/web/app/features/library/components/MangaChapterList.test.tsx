@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   toChapterId,
@@ -12,6 +12,7 @@ import {
   type Chapter,
   type ChapterReadState,
 } from '@app/shared';
+import { LONG_PRESS_MS } from '@/lib/long-press.js';
 import { MangaChapterList } from './MangaChapterList.js';
 
 if (typeof HTMLElement.prototype.scrollIntoView !== 'function') {
@@ -81,7 +82,7 @@ const readStates: ChapterReadState[] = [
 ];
 
 describe('MangaChapterList', () => {
-  it('shows the unread count in the filter and cache/download badges', () => {
+  it('shows the unread count in the filter, the download badge and the read state in words', () => {
     render(
       <MangaChapterList
         chapters={chapters}
@@ -102,11 +103,13 @@ describe('MangaChapterList', () => {
 
     expect(screen.getByTestId('chapter-summary')).toHaveTextContent(/^2 unread$/);
     expect(screen.getByRole('radio', { name: 'Unread 2' })).toHaveTextContent(/^Unread2$/);
-    expect(screen.getAllByText('Pages cached')).toHaveLength(1);
     expect(screen.getByText('Offline')).toBeInTheDocument();
-    // The filter chips share the labels with the row badges.
-    expect(screen.getAllByText('Read')).toHaveLength(2);
-    expect(screen.getAllByText('Unread')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Open Chapter 1' })).toHaveAccessibleDescription(
+      /\bRead$/,
+    );
+    expect(screen.getByRole('button', { name: 'Open Chapter 3' })).toHaveAccessibleDescription(
+      /\bUnread$/,
+    );
   });
 
   it('Given a typed no-match, Then it lists the available languages instead of an empty list', () => {
@@ -147,19 +150,65 @@ describe('MangaChapterList', () => {
     );
   });
 
-  it('shows the chapter language on a release row', () => {
-    render(
-      <MangaChapterList
-        chapters={[
-          { ...chapter('c-en', 1), language: 'en' },
-          { ...chapter('c-es', 2), language: 'es' },
-        ]}
-        mappingId={MAPPING_ID}
-        onOpenChapter={() => {}}
-      />,
-    );
-    expect(screen.getByText('en')).toBeInTheDocument();
-    expect(screen.getByText('es')).toBeInTheDocument();
+  describe('Given one chapter in several languages', () => {
+    const release = (language: string, index: number, id = `${language}-${index}`): Chapter => ({
+      ...chapter(id, index),
+      language,
+      publishedAt: new Date(Date.now() - 3 * 86_400_000 - 60_000).toISOString(),
+    });
+    const releases = [release('en', 1), release('es', 1), release('en', 2), release('es', 2)];
+    const completed = (id: string): ChapterReadState => ({
+      chapterId: toChapterId(id),
+      mangaId: MANGA_ID,
+      progress: { readPercent: 100, lastPageIndex: 2, completed: true },
+    });
+
+    it('Then it is one row, newest first, with its languages and age, and opens the first language', async () => {
+      const onOpenChapter = vi.fn<(id: string) => void>();
+      render(
+        <MangaChapterList
+          chapters={releases}
+          localChapters={[...releases, release('fr', 1)]}
+          languageOrder={['es', 'en']}
+          mappingId={MAPPING_ID}
+          onOpenChapter={onOpenChapter}
+        />,
+      );
+      const rows = screen.getAllByRole('listitem');
+      expect(rows.map((row) => row.textContent)).toEqual([
+        'Chapter 2ES · EN · 3 days Unread',
+        'Chapter 1ES · EN · FR · 3 days Unread',
+      ]);
+      expect(screen.getByRole('radio', { name: 'Unread 2' })).toBeInTheDocument();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'Open Chapter 1' }));
+      expect(onOpenChapter).toHaveBeenLastCalledWith('es-1');
+      await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Read in French' }));
+      expect(onOpenChapter).toHaveBeenLastCalledWith('fr-1');
+    });
+
+    it('When a read row is marked unread, Then every read release of it is', async () => {
+      const onSetChapterRead = vi.fn<(id: string, read: boolean) => Promise<void>>(async () => {});
+      render(
+        <MangaChapterList
+          chapters={releases}
+          readStates={[completed('en-1'), completed('es-1')]}
+          mappingId={MAPPING_ID}
+          onOpenChapter={() => {}}
+          onSetChapterRead={onSetChapterRead}
+        />,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Mark unread' }));
+      await waitFor(() =>
+        expect(onSetChapterRead.mock.calls).toEqual([
+          ['en-1', false],
+          ['es-1', false],
+        ]),
+      );
+    });
   });
 
   it('shows download status and sends the matching per-row command', async () => {
@@ -199,22 +248,89 @@ describe('MangaChapterList', () => {
     expect(screen.getByText('Downloading 7/10')).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
-    await screen.findByRole('menuitem', { name: 'Retry' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Retry' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'retry');
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
-    await screen.findByRole('menuitem', { name: 'Remove' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'remove');
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 2' }));
-    await screen.findByRole('menuitem', { name: 'Cancel' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-2'), 'cancel');
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 3' }));
-    await screen.findByRole('menuitem', { name: 'Download' });
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Download' }));
-    expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-3'), 'download');
+    const partial = { name: 'Download of chapter 1: Partial 2/3' };
+    await user.click(screen.getByRole('button', partial));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Retry' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-1'), 'retry');
+    await user.click(screen.getByRole('button', partial));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-1'), 'remove');
+    await user.click(screen.getByRole('button', { name: 'Cancel download: chapter 2' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-2'), 'cancel');
+    await user.click(screen.getByRole('button', { name: 'Download chapter 3' }));
+    expect(onDownloadCommand).toHaveBeenLastCalledWith(toChapterId('c-3'), 'download');
+  });
+
+  describe.each([
+    ['another language', 'en'],
+    ['another release of the same language', 'es'],
+  ])('Given a row whose saved copy is in %s', (_, language) => {
+    const releases = [
+      { ...chapter('unsaved', 1), language: 'es' },
+      { ...chapter('saved', 1), language },
+      { ...chapter('next', 2), language: 'es' },
+    ];
+    const saved = {
+      chapterId: toChapterId('saved'),
+      status: 'complete',
+      pageCount: 3,
+      completedPages: 3,
+      failedPages: 0,
+    } as const;
+    const setup = (extra: Partial<Parameters<typeof MangaChapterList>[0]> = {}) => {
+      const onOpenChapter = vi.fn<(id: string) => void>();
+      const onDownloadCommand = vi.fn<(id: string, command: string) => void>();
+      render(
+        <MangaChapterList
+          chapters={releases}
+          languageOrder={['es', 'en']}
+          mappingId={MAPPING_ID}
+          downloads={[saved]}
+          onOpenChapter={onOpenChapter}
+          onDownloadCommand={onDownloadCommand}
+          {...extra}
+        />,
+      );
+      return { user: userEvent.setup(), onOpenChapter, onDownloadCommand };
+    };
+
+    it('Then it opens that copy, says it is offline, and is not downloaded again', async () => {
+      const { user, onOpenChapter, onDownloadCommand } = setup();
+      const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+      expect(open).toHaveAccessibleDescription(/Offline$/);
+      await user.click(open);
+      expect(onOpenChapter).toHaveBeenCalledWith('saved');
+      await user.click(screen.getByRole('button', { name: 'Download chapters' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'All unread' }));
+      expect(onDownloadCommand.mock.calls).toEqual([['next', 'download']]);
+    });
+
+    it('When the other release was started, Then the copy still shows and can be removed', async () => {
+      const { user, onOpenChapter, onDownloadCommand } = setup({
+        readStates: [
+          {
+            chapterId: toChapterId('unsaved'),
+            mangaId: MANGA_ID,
+            progress: { readPercent: 10, lastPageIndex: 1, completed: false },
+          },
+        ],
+      });
+      await user.click(screen.getByRole('button', { name: 'Open Chapter 1' }));
+      expect(onOpenChapter).toHaveBeenCalledWith('unsaved');
+      await user.click(screen.getByRole('button', { name: 'Download of chapter 1: Offline' }));
+      expect(screen.getByRole('menuitem', { name: 'Download' })).toBeInTheDocument();
+      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+      expect(onDownloadCommand.mock.calls).toEqual([['saved', 'remove']]);
+    });
+
+    it('When both are saved, Then Remove removes both', async () => {
+      const { user, onDownloadCommand } = setup({
+        downloads: [saved, { ...saved, chapterId: toChapterId('unsaved') }],
+      });
+      await user.click(screen.getByRole('button', { name: 'Download of chapter 1: Offline' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Remove' }));
+      expect(onDownloadCommand.mock.calls.map(([id]) => id).sort()).toEqual(['saved', 'unsaved']);
+    });
   });
 
   it('filters to unread and read chapters', () => {
@@ -266,10 +382,12 @@ describe('MangaChapterList', () => {
       <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
     );
 
-    await user.click(screen.getByRole('button', { name: /^Sort chapters: ?Number$/ }));
-    expect(await screen.findByRole('menuitemradio', { name: 'Number' })).toBeChecked();
-    await user.click(screen.getByRole('menuitemradio', { name: 'Latest' }));
-    expect(screen.getByRole('button', { name: /^Sort chapters: ?Latest$/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Sort chapters: ?Newest first$/ }));
+    expect(await screen.findByRole('menuitemradio', { name: 'Newest first' })).toBeChecked();
+    await user.click(screen.getByRole('menuitemradio', { name: 'Release date' }));
+    expect(
+      screen.getByRole('button', { name: /^Sort chapters: ?Release date$/ }),
+    ).toBeInTheDocument();
 
     const order = screen
       .getAllByRole('button', { name: /^Open / })
@@ -293,7 +411,7 @@ describe('MangaChapterList', () => {
 
     await open();
     const sorting = await screen.findByRole('group', { name: 'Sort chapters' });
-    expect(within(sorting).getAllByRole('menuitemradio')).toHaveLength(3);
+    expect(within(sorting).getAllByRole('menuitemradio')).toHaveLength(4);
     await user.click(within(sorting).getByRole('menuitemradio', { name: 'Unread first' }));
     expect(screen.getAllByRole('button', { name: /^Open / })[0]).toHaveAccessibleName(
       'Open Chapter 2',
@@ -311,7 +429,9 @@ describe('MangaChapterList', () => {
     render(
       <MangaChapterList chapters={chapters} mappingId={MAPPING_ID} onOpenChapter={() => {}} />,
     );
-    expect(screen.getByRole('button', { name: /^Sort chapters: ?Number$/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /^Sort chapters: ?Newest first$/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Sort and download' })).toBeNull();
   });
 
@@ -445,8 +565,11 @@ describe('MangaChapterList', () => {
         onDownloadCommand={() => {}}
       />,
     );
-    const firstRow = screen.getAllByRole('listitem')[0]!;
-    expect(within(firstRow).getAllByRole('button')).toHaveLength(2);
+    const firstRow = screen.getAllByRole('listitem').at(-1)!;
+    expect(within(firstRow).getAllByRole('button')).toHaveLength(3);
+    expect(
+      within(firstRow).getByRole('button', { name: 'Download chapter 1' }),
+    ).toBeInTheDocument();
     expect(within(firstRow).getByRole('button', { name: 'Open Chapter 1' })).toBeInTheDocument();
     expect(
       within(firstRow).getByRole('button', { name: 'More actions for chapter 1' }),
@@ -528,55 +651,45 @@ describe('MangaChapterList branch coverage', () => {
     expect(screen.getByText('Download paused')).toBeInTheDocument();
     expect(screen.getByText('Download failed')).toBeInTheDocument();
     expect(screen.getByText('Partial 2/4')).toBeInTheDocument();
-    // The phone's short texts; CSS shows one of the two.
-    expect(screen.getByText('Paused')).toBeInTheDocument();
-    expect(screen.getByText('Failed')).toBeInTheDocument();
-    expect(screen.getByText('2/4')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Open Chapter 3' })).toHaveAccessibleDescription(
-      'Download failed',
+      'Download failed Unread',
     );
-    expect(
-      screen.getByRole('button', { name: 'Open Chapter 5' }),
-    ).not.toHaveAccessibleDescription();
+    expect(screen.getByRole('button', { name: 'Open Chapter 5' })).toHaveAccessibleDescription(
+      'Unread',
+    );
 
     const user = userEvent.setup({ delay: null });
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 1' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel download: chapter 1' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-1'), 'cancel');
 
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 2' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Download of chapter 2: Download paused' }),
+    );
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Resume' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-2'), 'retry');
 
-    await user.click(screen.getByRole('button', { name: 'More actions for chapter 3' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Download of chapter 3: Download failed' }),
+    );
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Retry' }));
     expect(onDownloadCommand).toHaveBeenCalledWith(toChapterId('c-3'), 'retry');
   });
 
-  it('renders volume labels, invalid dates and hides unknown language', () => {
+  it('shows an unreadable date as it is and hides an unknown language', () => {
     render(
       <MangaChapterList
         chapters={[
-          {
-            ...chapter('c-1', 1, 0, 'not-a-date'),
-            language: 'und',
-            volume: '3',
-          },
-          {
-            ...chapter('c-2', 2),
-            volume: 'Volume A',
-            language: 'ja',
-          },
+          { ...chapter('c-1', 1, 0, 'not-a-date'), language: 'und' },
+          { ...chapter('c-2', 2), language: 'ja' },
         ]}
         mappingId={MAPPING_ID}
         onOpenChapter={() => {}}
       />,
     );
-    expect(screen.getByText('Vol. 3')).toBeInTheDocument();
-    expect(screen.getByText('Volume A')).toBeInTheDocument();
-    expect(screen.getByText('not-a-date')).toBeInTheDocument();
-    expect(screen.queryByText('und')).toBeNull();
-    expect(screen.getByText('ja')).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Chapter 2JA Unread',
+      'Chapter 1not-a-date Unread',
+    ]);
   });
 
   it('shows both filtered-empty notes when no chapters match read or unread filters', () => {
@@ -694,7 +807,7 @@ describe('MangaChapterList branch coverage', () => {
     const overflowItems = within(overflowMenu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent);
-    expect(overflowItems).toEqual(['Mark unread', 'Download']);
+    expect(overflowItems).toEqual(['Mark unread']);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
@@ -729,9 +842,63 @@ describe('MangaChapterList branch coverage', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 
-    // The visible overflow button remains the primary path.
+    // Its own button is there for a pointer, the Tab key and a screen reader.
     await user.click(overflow);
     expect(await screen.findByRole('menu')).toBeVisible();
+  });
+
+  it('opens the row menu on a touch hold, and never the chapter under the finger', () => {
+    vi.useFakeTimers();
+    try {
+      const onOpenChapter = vi.fn<(chapterId: unknown) => void>();
+      render(
+        <MangaChapterList
+          chapters={chapters}
+          mappingId={MAPPING_ID}
+          onOpenChapter={onOpenChapter}
+          onSetChapterRead={() => {}}
+          onDownloadCommand={() => {}}
+        />,
+      );
+      const open = screen.getByRole('button', { name: 'Open Chapter 1' });
+      const touch = { pointerType: 'touch', isPrimary: true };
+      // A tap only opens the chapter.
+      fireEvent.pointerDown(open, touch);
+      fireEvent.pointerUp(open, touch);
+      fireEvent.click(open, { detail: 1 });
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+      });
+      expect(onOpenChapter).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('menu')).toBeNull();
+
+      fireEvent.pointerDown(open, touch);
+      act(() => {
+        vi.advanceTimersByTime(LONG_PRESS_MS + 10);
+      });
+      fireEvent.pointerUp(open, touch);
+      fireEvent.click(open, { detail: 1 });
+      expect(screen.getByRole('menuitem', { name: 'Mark read' })).toBeInTheDocument();
+      expect(onOpenChapter).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows the menu button in the open where nothing can be downloaded', () => {
+    render(
+      <MangaChapterList
+        chapters={chapters}
+        mappingId={MAPPING_ID}
+        onOpenChapter={() => {}}
+        onSetChapterRead={() => {}}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: /^Download chapter / })).toBeNull();
+    const menu = screen
+      .getByRole('button', { name: 'More actions for chapter 1' })
+      .closest('[data-chapter-menu]');
+    expect(menu).not.toHaveClass('opacity-0');
   });
 
   it('leaves the browser context menu alone and opens nothing when a row has no actions', () => {

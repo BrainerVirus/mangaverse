@@ -23,7 +23,7 @@ const PAGE = pagePng(800, 1200);
  */
 test.describe.configure({ timeout: 180_000 });
 
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 const CACHED_OPENS = 5;
 const TURNS = 24;
 

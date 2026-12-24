@@ -23,11 +23,30 @@ test.describe.configure({ timeout: 120_000 });
 const MANGA_PATH = `/manga/${MANGADEX_APP_MANGA_ID}`;
 const CHAPTERS: Record<string, number> = { es: 4, en: 6, fr: 3 };
 
-/** Serves one feed per language and can hold one language back until it is released. */
-async function serveLanguages(page: Page, held?: string, counts = CHAPTERS) {
+/**
+ * Serves one feed per language and can hold one language back until it is released. The source says
+ * the title has exactly these languages, unless `declared` is false.
+ */
+async function serveLanguages(page: Page, held?: string, counts = CHAPTERS, declared = true) {
   const requested: string[] = [];
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve));
+  await routeMangaDex(page, 'detail', async (route, target) => {
+    if (!/\/manga\/[^/?]+(\?|$)/.test(target)) return route.fallback();
+    const detail = JSON.parse(readFileSync(`${fixturesDir}/detail.json`, 'utf8')) as {
+      data: { attributes: Record<string, unknown> };
+    };
+    if (declared) {
+      detail.data.attributes['availableTranslatedLanguages'] = Object.keys(counts);
+    } else {
+      delete detail.data.attributes['availableTranslatedLanguages'];
+    }
+    await route.fulfill({
+      status: 200,
+      headers: { 'access-control-allow-origin': '*', 'content-type': 'application/json' },
+      body: JSON.stringify(detail),
+    });
+  });
   await routeMangaDex(page, 'all', async (route, target) => {
     if (!/\/manga\/[^/?]+\/feed/.test(target)) return route.fallback();
     const asked = new URL(target).searchParams.getAll('translatedLanguage[]');
@@ -72,7 +91,8 @@ async function openMixedTitle(page: Page) {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(rows(page)).toHaveCount(10);
+  // Six numbers, four of them in both languages: one row each.
+  await expect(rows(page)).toHaveCount(6);
 }
 
 const rows = (page: Page) => page.getByRole('list', { name: 'Capítulos' }).locator(':scope > li');
@@ -104,7 +124,7 @@ for (const viewport of [
         await page.screenshot({ path: testInfo.outputPath('chip.png') });
         await chip(page).click();
         await expect(picker(page)).toHaveAttribute('data-sheet-layout', 'fixed');
-        const english = picker(page).getByRole('button', { name: /^Inglés/ });
+        const english = picker(page).getByRole('button', { name: /^English/ });
         await expect(english).toContainText('6 capítulos');
         for (const option of await picker(page).getByRole('listitem').getByRole('button').all()) {
           expect((await option.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -146,7 +166,7 @@ for (const viewport of [
         const feed = await serveLanguages(page, 'fr');
         await openMixedTitle(page);
 
-        await choose(page, /^Francés/);
+        await choose(page, /^Français/);
         await expect(chip(page)).toHaveAttribute('aria-busy', 'true');
         await expect(chip(page)).toContainText('Francés');
         await expect(page.getByTestId('chapter-summary')).toHaveText(/Cargando/);
@@ -164,13 +184,12 @@ for (const viewport of [
         await expect(picker(page)).toContainText(
           'Estás sin conexión: solo aparecen los idiomas guardados.',
         );
-        const saved = picker(page).getByRole('list', { name: 'En este dispositivo' });
-        await expect(saved.getByRole('button')).toHaveCount(3);
-        await expect(
-          picker(page).getByRole('list', { name: 'Cargar desde la fuente' }),
-        ).toHaveCount(0);
+        // Three saved languages, all of them, and the way back to the settings.
+        await expect(picker(page).getByRole('listitem')).toHaveCount(5);
         await page.screenshot({ path: testInfo.outputPath('offline.png') });
-        await saved.getByRole('button', { name: /^Español/ }).click();
+        await picker(page)
+          .getByRole('button', { name: /^Español/ })
+          .click();
         await expect(rows(page)).toHaveCount(4);
         await page.context().setOffline(false);
       },
@@ -238,7 +257,7 @@ for (const width of [320, 360, 390]) {
           await serveLanguages(page);
           await openMixedTitle(page);
           await expect(chip(page)).toHaveAccessibleName(
-            /: Inglés, Español \(EN, ES\), 10 capítulos$/,
+            /: Inglés, Español \(EN, ES\), 6 capítulos$/,
           );
           await applyTextSize(page, size);
           await chip(page).scrollIntoViewIfNeeded();
@@ -320,7 +339,7 @@ for (const width of [320, 360, 390]) {
         { tag: '@webkit' },
         async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
           // One saved language: offline there is nothing to choose, online the source has more.
-          await serveLanguages(page, undefined, { es: 4 });
+          await serveLanguages(page, undefined, { es: 4 }, false);
           await setAppContentLanguages(page, ['Spanish']);
           await switchToSpanish(page);
           await waitForPingQuiet(page);
@@ -362,7 +381,7 @@ test.describe('320px notice', () => {
       await waitForPingQuiet(page);
       await page.goto(MANGA_PATH);
       await expect(chip(page)).toBeVisible({ timeout: 30_000 });
-      await choose(page, /^Francés/);
+      await choose(page, /^Français/);
       await expect(rows(page)).toHaveCount(3);
       await choose(page, /^Igual que en mis ajustes/);
       await expect(page.getByTestId('chapter-no-match')).toBeVisible();
@@ -396,7 +415,7 @@ test.describe('large text tools', () => {
       const sheet = page.getByRole('dialog', { name: 'Ordenar y descargar' });
       const sorting = sheet.getByRole('list', { name: 'Ordenar capítulos' });
       await expect(sheet.getByRole('list', { name: 'Descargar capítulos' })).toBeVisible();
-      await expect(sorting.getByRole('button', { name: 'Número' })).toHaveAttribute(
+      await expect(sorting.getByRole('button', { name: 'Más nuevos primero' })).toHaveAttribute(
         'aria-pressed',
         'true',
       );
@@ -430,12 +449,49 @@ test('Given a desktop, When the chip is used from the keyboard, Then a popover p
   await page.keyboard.press('Enter');
   await expect(chip(page)).toBeFocused();
   // All asks the source for every language, French included.
-  await expect(rows(page)).toHaveCount(13);
+  await expect(rows(page)).toHaveCount(6);
+  await expect(rows(page).last()).toContainText('EN · ES · FR');
   expect(feed.requested.at(-1)).toBe('');
 
-  await choose(page, /^Español \d/);
+  await choose(page, /^Español/);
   await expect(rows(page)).toHaveCount(4);
   await page.getByRole('button', { name: 'Más acciones para el capítulo 2' }).click();
   await page.getByRole('menuitem', { name: 'Leer en inglés' }).click();
   await expect(page).toHaveURL(/\/reader\/.*en-chapter-2/);
+});
+
+test.describe('one row per chapter', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test(
+    'Given chapters in two languages, Then each number is one row, newest first, with its languages',
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }) => {
+      await serveLanguages(page);
+      await openMixedTitle(page);
+      const titles = await rows(page).locator('[id^="chapter-title-"]').allTextContents();
+      expect(titles.map((title) => title.split(' · ')[0])).toEqual(
+        [6, 5, 4, 3, 2, 1].map((number) => `Capítulo ${number}`),
+      );
+      const lines = await rows(page).locator('[id^="chapter-meta-"]').allTextContents();
+      expect(
+        lines.map((line) => line.split(' · ').filter((part) => /^[A-Z]{2}$/.test(part))),
+      ).toEqual([['EN'], ['EN'], ['EN', 'ES'], ['EN', 'ES'], ['EN', 'ES'], ['EN', 'ES']]);
+    },
+  );
+
+  test(
+    'Given a title the source has in one language only, Then its language is plain text, not a choice',
+    { tag: '@webkit' },
+    async ({ page, quickOnboarding, mockMangaDex }) => {
+      await serveLanguages(page, undefined, { es: 4 });
+      await setAppContentLanguages(page, ['Spanish']);
+      await switchToSpanish(page);
+      await waitForPingQuiet(page);
+      await page.goto(MANGA_PATH);
+      await expect(rows(page)).toHaveCount(4, { timeout: 30_000 });
+      await expect(page.locator('[data-chapter-language-text]')).toHaveText(/ES4$/);
+      await expect(chip(page)).toHaveCount(0);
+    },
+  );
 });

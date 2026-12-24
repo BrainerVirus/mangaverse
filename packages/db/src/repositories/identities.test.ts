@@ -368,6 +368,7 @@ describe('identity write validation and upsert', () => {
           providerMangaId: toProviderMangaId('a-1'),
           providerTitle: 'Alpha',
           providerUrl: 'https://alpha/1',
+          availableLanguages: ['en', 'es-419'],
         },
         {
           id: secondMappingId,
@@ -430,6 +431,8 @@ describe('identity write validation and upsert', () => {
         { id: secondMappingId, providerUrl: 'https://beta/1' },
       ],
     });
+    expect(updated?.providerMappings[0]?.availableLanguages).toEqual(['en', 'es-419']);
+    expect(updated?.providerMappings[1]).not.toHaveProperty('availableLanguages');
     expect(updated?.providerMappings[1]?.providerTitle).toBeUndefined();
     // An omitted optional field on update does not clear the stored value.
     expect(updated?.coverImageUrl).toBe('https://covers/1.jpg');

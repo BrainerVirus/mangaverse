@@ -20,13 +20,6 @@ function readFixture<T>(name: string): T {
   return JSON.parse(readFileSync(`${fixturesDir}/${name}`, 'utf8')) as T;
 }
 
-/** Overflow actions render as a menu on a fine pointer and as sheet rows on a coarse one. */
-function overflowAction(page: Page, name: string) {
-  return page
-    .getByRole('menuitem', { name, exact: true })
-    .or(page.locator('[data-slot="action-menu-row"]').filter({ hasText: new RegExp(`^${name}$`) }));
-}
-
 /**
  * Two chapters with two-page chapters, and an image switch the test flips to fail the
  * second chapter's pages so the download ends failed, then reloads through Retry missing pages.
@@ -83,8 +76,10 @@ async function mockTwoChapterTitle(page: Page): Promise<{ failImages: (failed: b
 }
 
 async function startChapterDownload(page: Page, chapterIndex: number): Promise<void> {
-  await page.getByRole('button', { name: `More actions for chapter ${chapterIndex}` }).click();
-  await overflowAction(page, 'Download').click();
+  await page
+    .getByRole('listitem')
+    .getByRole('button', { name: `Download chapter ${chapterIndex}`, exact: true })
+    .click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -104,7 +99,7 @@ async function warmReaderChunk(page: Page): Promise<void> {
       })
       .toBe(true);
   }
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByText('1 / 2')).toBeVisible({ timeout: 30_000 });
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Kuro no Shoukanshi' })).toBeVisible({
@@ -194,7 +189,7 @@ test('Given a title with offline chapters, Then cards, detail facts, storage sum
   // Offline reading of a downloaded chapter stays local and names its state in the reader chrome.
   await warmReaderChunk(page);
   await page.context().setOffline(true);
-  await page.getByRole('button', { name: /Ch\. 1 - The Summoner/ }).click({ force: true });
+  await page.getByRole('button', { name: /Chapter 1 · The Summoner/ }).click({ force: true });
   await expect(page.getByText('1 / 2')).toBeVisible({ timeout: 30_000 });
   await showReaderControls(page);
   await expect(page.getByTestId('reader-offline-metadata')).toHaveText('Downloaded · Offline');

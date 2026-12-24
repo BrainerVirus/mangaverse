@@ -408,7 +408,7 @@ test('Given a fixture chapter, When read and turned on this engine, Then the rea
   mockMangaDex,
 }, testInfo) => {
   await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-  const chapter = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+  const chapter = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
   await expect(chapter).toBeVisible({ timeout: 30_000 });
   await chapter.click({ force: true });
   await expect(page).toHaveURL(/\/reader\/dev-md-ch-/, { timeout: 30_000 });
@@ -754,7 +754,7 @@ test.describe('mobile paint continuity', () => {
     // Opening a card lands on the detail page without an empty main frame.
     await page.getByTestId('discover-section-latest').getByRole('button').first().click();
     await expect(page).toHaveURL(/\/manga\//, { timeout: 30_000 });
-    await expect(page.getByRole('button', { name: /Ch\. 1 - The Summoner/ })).toBeVisible({
+    await expect(page.getByRole('button', { name: /Chapter 1 · The Summoner/ })).toBeVisible({
       timeout: 30_000,
     });
     // Keep sampling while the detail page settles (cover, glow, chapter list).
@@ -807,7 +807,7 @@ test.describe('mobile paint continuity', () => {
     mockMangaDex,
   }, testInfo) => {
     await page.goto(`/manga/${MANGADEX_APP_MANGA_ID}`);
-    const first = page.getByRole('button', { name: /Ch\. 1 - The Summoner/ });
+    const first = page.getByRole('button', { name: /Chapter 1 · The Summoner/ });
     await expect(first).toBeVisible({ timeout: 30_000 });
     await takeFrames(page);
     await first.click({ force: true });

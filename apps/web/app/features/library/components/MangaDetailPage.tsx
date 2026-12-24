@@ -36,10 +36,11 @@ import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useGSAP } from '@gsap/react';
 import { useCoverMorph, useSkeletonReveal } from '@app/design-system/motion';
 import {
-  ArrowLeft,
+  ArrowDownToLine,
   ArrowRightLeft,
+  ArrowUpToLine,
+  ChevronLeft,
   Check,
-  Download,
   ExternalLink,
   EyeOff,
   Heart,
@@ -79,6 +80,16 @@ import {
   type TrackingLink,
 } from '@app/shared';
 import { chaptersForMapping, continueInOtherLanguage, readChapterIds } from '../chapter-list.js';
+import { chapterLabel } from '../chapter-label.js';
+import { PosterNumbers } from '@/components/manga/PosterNumbers';
+import { useCommunityScore } from '@/stores/useSourceNumbersStore.js';
+import {
+  chapterRows,
+  firstChapterRow,
+  summarizeOfflineRows,
+  type ChapterRow,
+} from '../chapter-rows.js';
+import { shareTitle } from '@/lib/share-title.js';
 import { userFailureMessage } from '../failure-message.js';
 import { LIBRARY_STATUS_ENTRIES, localizeLibraryStatus } from '../status-labels.js';
 import type { ChapterLanguageChoice, ChapterWindowProps, MangaDetailData } from '../types.js';
@@ -87,7 +98,7 @@ import type {
   DownloadCommand,
   DownloadProgress,
 } from '@/features/downloads/types.js';
-import { summarizeOffline, type OfflineSummary } from '@/features/downloads/offline-summary.js';
+import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import type { MergePreview, UnmergeMappingPreview } from '@/data/manga-detail-repository';
 import { ConfirmRemoveFromLibraryDialog } from './ConfirmRemoveFromLibraryDialog.js';
 import { MangaChapterList } from './MangaChapterList.js';
@@ -126,6 +137,8 @@ export interface MangaDetailPageProps {
   onAddToLibrary?: () => void;
   onRemoveFromLibrary?: () => void;
   onToggleFavorite?: () => void;
+  /** The phone's filled heart: removes the title at once, with a way back, as on a card. */
+  onUnheart?: () => void;
   onCategoriesChange?: (categoryIds: readonly CategoryId[]) => Promise<void> | void;
   onStatusChange?: (status: LibraryStatus) => void;
   isLibraryActionPending?: boolean;
@@ -336,9 +349,11 @@ function LibraryStatusPicker({ status, disabled, onChange }: LibraryStatusPicker
 
 interface ReadingFactsProps {
   readonly entry: LibraryEntry;
+  readonly unreadCount: number;
   readonly chapters: readonly Chapter[];
   readonly readStates?: readonly ChapterReadState[] | undefined;
   readonly offline?: OfflineSummary | undefined;
+  readonly showStatus: boolean;
 }
 
 function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
@@ -351,8 +366,7 @@ function latestChapter(chapters: readonly Chapter[]): Chapter | undefined {
 /**
  * The saved chapters fact. The downloads are a read of their own that can land late, so the fact
  * holds the room of its longest value from the first paint and shows only when there is something
- * saved: its arrival never wraps the row or pushes what follows. A phone has no room to hold
- * without a blank line, and the badge on the art gives the same count there.
+ * saved: its arrival never wraps the row or pushes what follows.
  */
 function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
   const { t } = useLingui();
@@ -369,7 +383,7 @@ function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
   return (
     <DesignFact
       term={t({ id: 'mangaCard.offline', message: 'Offline' })}
-      className={cn('max-tablet:hidden', !shown && 'invisible')}
+      className={cn(!shown && 'invisible')}
       {...(shown ? {} : { 'aria-hidden': true })}
     >
       <span className="grid">
@@ -391,7 +405,14 @@ function OfflineFact({ offline }: { readonly offline: OfflineSummary }) {
  * stamp prefers the provider's release date and falls back to the row's `createdAt`: a
  * provider re-check bumps `updatedAt` on unchanged chapters too.
  */
-function ReadingFacts({ entry, chapters, readStates, offline }: ReadingFactsProps) {
+function ReadingFacts({
+  entry,
+  unreadCount,
+  chapters,
+  readStates,
+  offline,
+  showStatus,
+}: ReadingFactsProps) {
   const { t, i18n } = useLingui();
   const lastRead = chapters.find((chapter) => chapter.id === entry.lastReadChapterId);
   const lastReadState = readStates?.find((state) => state.chapterId === entry.lastReadChapterId);
@@ -414,11 +435,13 @@ function ReadingFacts({ entry, chapters, readStates, offline }: ReadingFactsProp
         {t({
           id: 'detail.chapterCount',
           comment: 'Unread chapter count in the title progress facts.',
-          message: plural(entry.unreadCount, { one: '# chapter', other: '# chapters' }),
+          message: plural(unreadCount, { one: '# chapter', other: '# chapters' }),
         })}
       </DesignFact>
       <DesignFact term={t({ id: 'detail.fact.lastRead', message: 'Last read' })}>
-        {lastRead?.title ?? t({ id: 'detail.notStarted', message: 'Not started' })}
+        {lastRead === undefined
+          ? t({ id: 'detail.notStarted', message: 'Not started' })
+          : chapterLabel(lastRead.title, i18n)}
         {lastReadPage === undefined
           ? null
           : ` · ${t({
@@ -432,13 +455,41 @@ function ReadingFacts({ entry, chapters, readStates, offline }: ReadingFactsProp
           <time dateTime={updatedAt}>{formatDate(updatedAt)}</time>
         </DesignFact>
       ) : null}
-      <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>
-        {localizeLibraryStatus(i18n, entry.status)}
-      </DesignFact>
+      {showStatus ? (
+        <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>
+          {localizeLibraryStatus(i18n, entry.status)}
+        </DesignFact>
+      ) : null}
       {offline !== undefined && offline.totalChapters > 0 ? (
         <OfflineFact offline={offline} />
       ) : null}
     </FactList>
+  );
+}
+
+function ReadingFactsHost({
+  view,
+  phone = false,
+}: {
+  readonly view: MangaDetailView;
+  readonly phone?: boolean;
+}) {
+  const entry = view.data.libraryEntry;
+  if (entry === undefined) return null;
+  return (
+    <ReadingFacts
+      entry={entry}
+      unreadCount={
+        view.rows.length === 0 || view.data.readStates === undefined
+          ? entry.unreadCount
+          : view.rows.filter((row) => !row.isRead).length
+      }
+      chapters={view.allChapters}
+      readStates={view.data.readStates}
+      offline={view.offline}
+      // The About tab has the reading status picker, and the title's own status beside these.
+      showStatus={!phone}
+    />
   );
 }
 
@@ -504,29 +555,34 @@ function ratingIcon(explicit: boolean): ReactNode {
 
 /**
  * The title block: first in the DOM (so the heading leads the reading order), placed by the grid.
- * On a phone it stands on the bottom of the art row and reads title, alternative titles, then one
- * line of source and badges; `mt-12` keeps an expanded title clear of Back.
+ * On a phone it stands on the bottom of the art row and reads title, then one line of facts;
+ * `mt-12` keeps an unfolded title clear of the buttons on the art.
  */
 const HERO_TITLE =
-  'col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-start-2 @4xl:row-start-1 max-tablet:relative max-tablet:isolate max-tablet:z-10 max-tablet:col-start-1 max-tablet:mt-12 max-tablet:flex-row max-tablet:flex-wrap max-tablet:items-center max-tablet:gap-x-3 max-tablet:self-end';
-/**
- * A phone's clamp needs no room below it (which would show the tops of the cut line in a tall face):
- * the taller line box holds the descenders.
- */
-const HERO_TITLE_TYPE =
-  'type-title max-tablet:type-display-lg max-tablet:leading-tight @2xl:type-display-lg';
+  'col-start-2 row-start-1 flex min-w-0 flex-col gap-2 @4xl:col-start-2 @4xl:row-start-1 max-tablet:relative max-tablet:isolate max-tablet:z-10 max-tablet:col-start-1 max-tablet:mt-12 max-tablet:gap-2.5 max-tablet:self-end';
+const HERO_TITLE_TYPE = 'type-title max-tablet:type-detail-title @2xl:type-display-lg';
 
 /**
- * Where the phone's art becomes the page: it fades out above the title block and is the solid
- * canvas from the block's first line down past the actions, so text and controls never sit on art
- * and keep the theme's own contrast whatever the cover is.
+ * Where the phone's art becomes the page: over the whole art, solid from under the title to the
+ * actions. Its stops are the art's own, so how far the picture shows never depends on the text.
  */
 function DetailArtFade() {
   return (
     <span
       aria-hidden="true"
       data-detail-art-fade=""
-      className="detail-art-fade pointer-events-none absolute -inset-x-4 -top-32 -bottom-16 -z-10 tablet:hidden"
+      className="detail-art-fade pointer-events-none absolute inset-0 tablet:hidden"
+    />
+  );
+}
+
+/** Follows the title up over the art when it is long or the screen short, so it always reads. */
+function DetailTitleFade() {
+  return (
+    <span
+      aria-hidden="true"
+      data-detail-title-fade=""
+      className="detail-title-fade pointer-events-none absolute -inset-x-4 -top-12 bottom-0 -z-10 tablet:hidden"
     />
   );
 }
@@ -553,9 +609,35 @@ function useIsClamped(element: HTMLElement | null): boolean {
 }
 
 /**
+ * A clamped text that is its own disclosure. The button exists only while the text is cut, and
+ * from the first press on it stays, so folding the text (which is measured only after it folds)
+ * never drops the keyboard focus on it.
+ */
+function useClampDisclosure() {
+  const [node, setNode] = useStateReducer<HTMLElement | null, HTMLElement | null>(
+    (_, next) => next,
+    null,
+  );
+  const [pressed, toggle] = useStateReducer<boolean | undefined, void>(
+    (current) => current !== true,
+    undefined,
+  );
+  const clamped = useIsClamped(node);
+  return {
+    setNode,
+    expanded: pressed === true,
+    hasToggle: clamped || pressed !== undefined,
+    toggle,
+  };
+}
+
+/** Lies over its text, so the text keeps its own role and name. */
+const CLAMP_TOGGLE =
+  'absolute inset-0 cursor-pointer rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+
+/**
  * The title in the theme's display face: three lines at most on a phone, four beside a small
- * cover, unclamped from the tablet container class. A cut title is its own disclosure: tapping it
- * shows the rest. The button lies over the heading, so the heading keeps its plain name.
+ * cover, unclamped from the tablet container class. Tapping a cut title shows the rest.
  */
 function DetailTitle({
   title,
@@ -566,40 +648,29 @@ function DetailTitle({
 }) {
   const { t } = useLingui();
   const id = useId();
-  const [heading, setHeading] = useStateReducer<
-    HTMLHeadingElement | null,
-    HTMLHeadingElement | null
-  >((_, next) => next, null);
-  // Undefined until the first press. From then on the button stays, so folding the title (which
-  // is measured only after it folds) never drops the keyboard focus on it.
-  const [pressed, toggle] = useStateReducer<boolean | undefined, void>(
-    (current) => current !== true,
-    undefined,
-  );
-  const expanded = pressed === true;
-  const clamped = useIsClamped(heading);
+  const { setNode: setClampNode, expanded, hasToggle, toggle } = useClampDisclosure();
   const setBoth = useCallback(
     (node: HTMLHeadingElement | null) => {
-      setHeading(node);
+      setClampNode(node);
       setNode(node);
     },
-    [setHeading, setNode],
+    [setClampNode, setNode],
   );
   return (
-    <div className="relative min-w-0 max-tablet:order-1 max-tablet:basis-full">
+    <div className="relative min-w-0">
       <h1
         ref={setBoth}
         id={id}
         className={cn(
           HERO_TITLE_TYPE,
-          '-mb-1 pb-1 break-words text-balance max-tablet:mb-0 max-tablet:pb-0 @2xl:mb-0 @2xl:pb-0',
+          '-mb-1 pb-1 break-words text-balance max-tablet:mb-0 max-tablet:pb-0 max-tablet:text-wrap @2xl:mb-0 @2xl:pb-0',
           !expanded && 'line-clamp-4 max-tablet:line-clamp-3 @2xl:line-clamp-none',
         )}
         title={title}
       >
         {title}
       </h1>
-      {clamped || pressed !== undefined ? (
+      {hasToggle ? (
         <button
           type="button"
           data-detail-title-toggle=""
@@ -610,7 +681,7 @@ function DetailTitle({
             comment: 'Button over a shortened title that shows all of it; the title follows.',
             message: `Full title: ${title}`,
           })}
-          className="absolute inset-0 cursor-pointer rounded-control @2xl:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+          className={cn(CLAMP_TOGGLE, '@2xl:hidden')}
           onClick={() => toggle()}
         />
       ) : null}
@@ -618,56 +689,130 @@ function DetailTitle({
   );
 }
 
+/** The synopsis: two lines on a phone, unfolded by a tap; a fold with its own button elsewhere. */
+function DetailSynopsis({ text, phone }: { readonly text: string; readonly phone: boolean }) {
+  const { t } = useLingui();
+  const id = useId();
+  const { setNode, expanded, hasToggle, toggle } = useClampDisclosure();
+  return (
+    <div data-detail-synopsis="" className="col-span-full min-w-0 max-tablet:pt-3 max-tablet:pb-2">
+      {phone ? (
+        <div className="relative">
+          <p
+            ref={setNode}
+            id={id}
+            className={cn(
+              'text-sm whitespace-pre-line text-muted-foreground',
+              !expanded && 'line-clamp-2',
+            )}
+          >
+            {text}
+          </p>
+          {hasToggle ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={id}
+              aria-label={t({
+                id: 'detail.fullSynopsis',
+                comment: 'Button over a shortened description that shows all of it.',
+                message: 'Full description',
+              })}
+              className={CLAMP_TOGGLE}
+              onClick={() => toggle()}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <ExpandableText collapsedRem={4.5}>
+          <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+            {text}
+          </p>
+        </ExpandableText>
+      )}
+    </div>
+  );
+}
+
 /**
  * The title block: eyebrow (source · status), the title, the alternative titles clamped to two
- * lines (one on a phone) with the full text on hover, then the badges. The hero sits on the
- * canvas: no plate behind it.
+ * lines with the full text on hover, then the badges. The hero sits on the canvas: no plate behind
+ * it. A phone shows only the title and, under it, the source; the rest is in the About tab.
  */
 function MangaTitleBlock({
   manga,
   inLibrary,
   sourceName,
   sourceExpected,
+  phone,
+  loadedChapters,
   setTitleNode,
 }: {
   manga: MangaIdentity;
+  /** The chapters the page lists, for a source that gives no count of its own. */
+  loadedChapters: number;
   setTitleNode: (node: HTMLHeadingElement | null) => void;
   inLibrary: boolean;
   sourceName: string | undefined;
   /** A source is attached, so its name is coming even if the provider list has not answered. */
   sourceExpected: boolean;
+  phone: boolean;
 }) {
   const { t, i18n } = useLingui();
   // `unknown` is the absence of a provider status, so it gets no text.
   const statusLabel = mangaStatusDisplay(manga.status, i18n);
-  const sourceLine = [sourceName, statusLabel].filter(Boolean).join(' · ');
+  const sourceLine = [sourceName, phone ? undefined : statusLabel].filter(Boolean).join(' · ');
   const rating = detailRating(manga.contentRating, i18n);
   const alternativeTitles = manga.alternativeTitles.map((title) => title.value).join(' · ');
 
+  // The source name resolves from the provider list a moment after the title: its line keeps its
+  // height meanwhile, so the title and everything under it never drop.
+  const source =
+    !phone && (sourceLine !== '' || sourceExpected) ? (
+      <p data-detail-source="" className="type-eyebrow min-h-lh text-muted-foreground">
+        {sourceLine}
+      </p>
+    ) : null;
+  const heading = <DetailTitle title={manga.canonicalTitle} setNode={setTitleNode} />;
+  const lateScore = useCommunityScore(manga.id);
+  const numbers = (
+    <PosterNumbers
+      communityScore={manga.communityScore ?? lateScore}
+      chapterCount={manga.chapterCount ?? (loadedChapters > 0 ? loadedChapters : undefined)}
+    />
+  );
+
+  if (phone) {
+    return (
+      <div
+        data-page-header
+        data-detail-summary=""
+        data-cover-morph-follow=""
+        className={HERO_TITLE}
+      >
+        <DetailTitleFade />
+        {heading}
+        {/* The numbers only when the source gave them; the line keeps its height either way. */}
+        <p className="flex min-h-lh items-center gap-2.5 type-detail-facts">
+          {numbers}
+          <span data-detail-source="" className="min-h-lh min-w-0 flex-1 truncate">
+            {sourceLine}
+          </span>
+        </p>
+      </div>
+    );
+  }
   return (
     <div data-page-header data-detail-summary="" data-cover-morph-follow="" className={HERO_TITLE}>
-      <DetailArtFade />
-      {sourceLine !== '' || sourceExpected ? (
-        // The source name resolves from the provider list a moment after the title: its line
-        // keeps its height meanwhile, so the title and everything under it never drop. On a phone
-        // the badges share the line, so its width is a share of the row, never the text's own.
-        <p
-          data-detail-source=""
-          className="type-eyebrow min-h-lh text-muted-foreground max-tablet:order-3 max-tablet:min-w-40 max-tablet:flex-1 max-tablet:truncate max-tablet:leading-6"
-        >
-          {sourceLine}
-        </p>
-      ) : null}
-      <DetailTitle title={manga.canonicalTitle} setNode={setTitleNode} />
+      {source}
+      {heading}
       {alternativeTitles !== '' ? (
-        <p
-          className="line-clamp-2 text-sm text-muted-foreground max-tablet:order-2 max-tablet:line-clamp-1 max-tablet:basis-full"
-          title={alternativeTitles}
-        >
+        <p className="line-clamp-2 text-sm text-muted-foreground" title={alternativeTitles}>
           {alternativeTitles}
         </p>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2 max-tablet:order-4">
+      <div className="flex min-h-6 flex-wrap items-center gap-2 type-meta">
+        {numbers}
         {inLibrary ? (
           <Badge variant="default" icon={<Heart aria-hidden="true" className="fill-current" />}>
             {t({ id: 'discover.inLibrary', message: 'In library' })}
@@ -714,7 +859,10 @@ function DetailTopBar({
   onBack,
   title,
   titleNode,
+  children,
 }: {
+  /** The phone's page actions, at the end of the bar. */
+  readonly children?: ReactNode;
   readonly onBack: (() => void) | undefined;
   readonly title?: string;
   readonly titleNode?: HTMLElement | null;
@@ -746,30 +894,25 @@ function DetailTopBar({
       data-collapsed={collapsed ? '' : undefined}
       className="group/bar tablet:contents max-tablet:sticky max-tablet:top-0 max-tablet:z-30 max-tablet:-mx-4 max-tablet:-mt-4 max-tablet:h-0"
     >
-      <div className="tablet:contents max-tablet:relative max-tablet:isolate max-tablet:flex max-tablet:h-14 max-tablet:items-center max-tablet:gap-3 max-tablet:px-2">
+      <div className="tablet:contents max-tablet:relative max-tablet:isolate max-tablet:flex max-tablet:h-14 max-tablet:items-center max-tablet:gap-2 max-tablet:px-3">
         <span
           aria-hidden="true"
           data-detail-top-surface=""
           className="pointer-events-none absolute inset-0 -z-10 border-b border-border bg-background opacity-0 transition-opacity group-data-collapsed/bar:opacity-100 motion-reduce:transition-none tablet:hidden"
         />
         {onBack !== undefined ? (
-          <span className="tablet:contents max-tablet:relative max-tablet:isolate">
-            {/* The poster disc under the arrow while there is art behind it. */}
-            <span
-              aria-hidden="true"
-              className="poster-disc absolute inset-0 -z-10 rounded-btn transition-opacity group-data-collapsed/bar:opacity-0 motion-reduce:transition-none tablet:hidden"
-            />
+          <BarDisc>
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="self-start max-tablet:size-11 max-tablet:px-0 max-tablet:text-stage-foreground max-tablet:group-data-collapsed/bar:text-foreground"
+              className={cn('self-start max-tablet:size-11 max-tablet:px-0', BAR_DISC_INK)}
               onClick={onBack}
             >
-              <ArrowLeft aria-hidden className="size-4" />
+              <ChevronLeft aria-hidden className="size-4" />
               <span className="max-tablet:sr-only">{t({ id: 'setup.back', message: 'Back' })}</span>
             </Button>
-          </span>
+          </BarDisc>
         ) : null}
         {title === undefined ? null : (
           <p
@@ -780,8 +923,82 @@ function DetailTopBar({
             {title}
           </p>
         )}
+        {children === undefined ? null : (
+          <div className="ms-auto flex shrink-0 items-center gap-2 tablet:hidden">{children}</div>
+        )}
       </div>
     </div>
+  );
+}
+
+/** Ink for a button on a `BarDisc`: light on the disc, the page's own once the bar is solid. */
+const BAR_DISC_INK =
+  'max-tablet:text-stage-foreground max-tablet:group-data-collapsed/bar:text-foreground';
+
+/**
+ * The poster disc under one of the bar's buttons while there is art behind it. At rest the button
+ * hangs lower than the bar, clear of the screen's edge; it rises into the bar as that turns solid.
+ */
+function BarDisc({ children }: { readonly children: ReactNode }) {
+  return (
+    <span className="tablet:contents transition-transform motion-reduce:transition-none max-tablet:relative max-tablet:isolate max-tablet:translate-y-3.5 max-tablet:group-data-collapsed/bar:translate-y-0">
+      <span
+        aria-hidden="true"
+        className="poster-disc absolute inset-0 -z-10 rounded-btn transition-opacity group-data-collapsed/bar:opacity-0 motion-reduce:transition-none tablet:hidden"
+      />
+      {children}
+    </span>
+  );
+}
+
+/** Share and the overflow menu, on the phone's art beside Back. */
+function DetailBarActions({
+  view,
+  menuItems,
+  onMenuAction,
+}: {
+  readonly view: MangaDetailView;
+  readonly menuItems: readonly ActionMenuEntry[];
+  readonly onMenuAction: (action: string) => void;
+}) {
+  const { t } = useLingui();
+  const title = view.data.manga.canonicalTitle;
+  const url = shareUrl(view);
+  return (
+    <>
+      {url === undefined ? null : (
+        <BarDisc>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cn('size-11', BAR_DISC_INK)}
+            aria-label={t({
+              id: 'detail.shareTitle',
+              comment: 'Share button accessible name; the title follows.',
+              message: `Share ${title}`,
+            })}
+            onClick={() => shareTitle({ title, url })}
+          >
+            <ArrowUpToLine aria-hidden />
+          </Button>
+        </BarDisc>
+      )}
+      {menuItems.length === 0 ? null : (
+        <BarDisc>
+          <DetailOverflowMenu items={menuItems} title={title} onAction={onMenuAction} />
+        </BarDisc>
+      )}
+    </>
+  );
+}
+
+/** What sharing sends: the title's page at its source, which opens for anyone; else this page. */
+function shareUrl(view: MangaDetailView): string | undefined {
+  return (
+    (view.activeMapping?.providerUrl === undefined
+      ? undefined
+      : httpUrl(view.activeMapping.providerUrl)) ?? httpUrl(globalThis.location.href)
   );
 }
 
@@ -833,12 +1050,40 @@ function MangaFactRows({
   );
 }
 
+/** What the wide hero says beside the title and the phone's art has no room for. */
+function PhoneTitleFacts({ manga }: { readonly manga: MangaIdentity }) {
+  const { t, i18n } = useLingui();
+  const status = mangaStatusDisplay(manga.status, i18n);
+  const rating = detailRating(manga.contentRating, i18n);
+  const alternativeTitles = manga.alternativeTitles.map((title) => title.value).join(' · ');
+  if (status === undefined && rating === undefined && alternativeTitles === '') return null;
+  return (
+    <FactList aria-label={t({ id: 'detail.titleFactsLabel', message: 'About this title' })}>
+      {status === undefined ? null : (
+        <DesignFact term={t({ id: 'library.statusLabel', message: 'Status' })}>{status}</DesignFact>
+      )}
+      {rating === undefined ? null : (
+        <DesignFact term={t({ id: 'detail.fact.contentRating', message: 'Content rating' })}>
+          {rating.label}
+        </DesignFact>
+      )}
+      {alternativeTitles === '' ? null : (
+        <DesignFact term={t({ id: 'detail.fact.otherTitles', message: 'Other titles' })}>
+          {alternativeTitles}
+        </DesignFact>
+      )}
+    </FactList>
+  );
+}
+
 /** The About tab's facts: people, source, tracking, then the full synopsis and tags. */
 function MangaFacts({
   manga,
   activeMapping,
   providerLabels,
+  phone,
 }: {
+  phone: boolean;
   manga: MangaIdentity;
   activeMapping: MangaProviderMapping | undefined;
   providerLabels: Readonly<Record<string, string>> | undefined;
@@ -855,6 +1100,8 @@ function MangaFacts({
   return (
     <>
       <MangaFactRows manga={manga} authors={authors} artists={artists} sourceName={sourceName} />
+
+      {phone ? <PhoneTitleFacts manga={manga} /> : null}
 
       {description.length > 0 ? (
         <ExpandableText>
@@ -884,6 +1131,10 @@ interface MangaDetailView {
   readonly chapters: readonly Chapter[];
   readonly allChapters: readonly Chapter[];
   readonly activeChapters: readonly Chapter[];
+  /** The active chapters as the list shows them: one per number. */
+  readonly rows: readonly ChapterRow[];
+  /** Counted in rows, like the unread count; from every saved chapter while the list is empty. */
+  readonly offline: OfflineSummary;
   readonly continueChapter?: Chapter;
   readonly lastReadChapter?: Chapter;
   readonly customCoverUrl?: string;
@@ -895,6 +1146,7 @@ function buildMangaDetailView(
   data: MangaDetailData,
   viewedMappingId: ProviderMappingId | null,
   chapterWindow?: ChapterWindowProps,
+  downloads?: readonly ChapterDownloadState[],
 ): MangaDetailView {
   const { manga, libraryEntry } = data;
   const allChapters = data.chapters;
@@ -910,6 +1162,11 @@ function buildMangaDetailView(
     mappings[0];
   const activeMappingId = activeMapping?.id;
   const activeChapters = chaptersForMapping(chapters, activeMappingId);
+  const rows = chapterRows(activeChapters, {
+    languages: chapterWindow?.languageOrder,
+    readStates: data.readStates,
+    downloads,
+  });
   // Continue pins the stored last-read chapter by exact id, independent of the
   // active mapping or the language-filtered window. Only a profile with no
   // stored last read falls back to the first eligible chapter in the window.
@@ -927,15 +1184,18 @@ function buildMangaDetailView(
     lastReadChapter !== undefined &&
     !chapterLanguageAllowed(titleLanguages, normalizeChapterLanguage(lastReadChapter.language))
       ? continueInOtherLanguage(activeChapters, lastReadChapter, readChapterIds(data.readStates))
-      : (lastReadChapter ?? (lastReadId === undefined ? activeChapters[0] : undefined));
+      : (lastReadChapter ??
+        (lastReadId === undefined ? firstChapterRow(rows)?.chapter : undefined));
   const customCoverUrl = manga.userOverrides?.coverImageUrl;
   const coverUrl = getMangaCoverUrl(manga);
 
   return {
     data,
+    offline: summarizeOfflineRows(rows.length > 0 ? rows : chapterRows(allChapters, { downloads })),
     chapters,
     allChapters,
     activeChapters,
+    rows,
     ...(activeMapping === undefined ? {} : { activeMapping }),
     ...(activeMappingId === undefined ? {} : { activeMappingId }),
     ...(continueChapter === undefined ? {} : { continueChapter }),
@@ -996,7 +1256,7 @@ function TabCount({ value }: { readonly value: number }) {
 const HERO_COVER =
   'col-start-1 row-start-1 w-full @2xl:row-span-2 @4xl:row-auto max-tablet:absolute max-tablet:-inset-x-4 max-tablet:-top-4 max-tablet:bottom-0 max-tablet:row-end-3 max-tablet:w-auto';
 const HERO_COVER_IMAGE =
-  'aspect-2/3 w-full max-tablet:aspect-auto max-tablet:h-full max-tablet:object-top';
+  'aspect-2/3 w-full max-tablet:aspect-auto max-tablet:h-11/12 max-tablet:object-top';
 
 /**
  * The cover column's cover: the theme's edge and elevation on the canvas (no glass ring), and
@@ -1047,9 +1307,10 @@ function MangaDetailCover({
           </>
         )}
       </div>
+      <DetailArtFade />
       {/* Out of flow, as on a poster: the downloads can land after the title and move nothing.
-          On a phone it is level with Back and above the art's fade. */}
-      <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-end max-tablet:inset-x-4 max-tablet:top-4 max-tablet:z-20">
+          On a phone it hangs under the buttons on the art. */}
+      <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-end max-tablet:inset-x-4 max-tablet:top-16">
         <span data-detail-offline="" className="flex rounded-badge bg-background">
           <OfflineBadge summary={offline} />
         </span>
@@ -1106,6 +1367,7 @@ function MangaChaptersSection({
   contentNoMatch,
   availableLanguages,
   filteredByLanguage,
+  languageOrder,
   language,
   onOpenChapter,
   onRetryLoad,
@@ -1125,6 +1387,7 @@ function MangaChaptersSection({
   readonly contentNoMatch: { readonly available: readonly string[] } | undefined;
   readonly availableLanguages: readonly string[] | undefined;
   readonly filteredByLanguage: boolean;
+  readonly languageOrder: readonly string[] | undefined;
   readonly language: ChapterLanguageChoice | undefined;
   onOpenChapter: (chapterId: ChapterId) => void;
   onRetryLoad: (() => void) | undefined;
@@ -1168,6 +1431,7 @@ function MangaChaptersSection({
       localChapterCount={localChapterCount}
       filteredByLanguage={filteredByLanguage}
       localChapters={localChapters}
+      languageOrder={languageOrder}
       language={language}
       onOpenChapter={onOpenChapter}
       {...(onRetryLoad === undefined ? {} : { onRetryLoad })}
@@ -1309,12 +1573,11 @@ function DetailTabs({
         <TabsList aria-label={t({ id: 'detail.label', message: 'Manga details' })}>
           <TabsTrigger value="chapters">
             {t({ id: 'chapters.title', message: 'Chapters' })}
-            <TabCount value={view.activeChapters.length} />
+            <TabCount value={view.rows.length} />
           </TabsTrigger>
           <TabsTrigger value="about">{t({ id: 'detail.tab.about', message: 'About' })}</TabsTrigger>
           <TabsTrigger value="sources">
             {t({ id: 'detail.tab.sources', message: 'Sources' })}
-            <TabCount value={view.data.manga.providerMappings.length} />
           </TabsTrigger>
           <TabsTrigger value="related">
             {t({ id: 'detail.tab.related', message: 'Related' })}
@@ -1330,7 +1593,7 @@ function DetailTabs({
         />
       </TabsContent>
       <TabsContent value="about" className="min-w-0">
-        <AboutPanel props={props} view={view} />
+        <AboutPanel props={props} view={view} phone={!stickyControls} />
       </TabsContent>
       <TabsContent value="sources" className="min-w-0">
         <SourcesPanel
@@ -1355,14 +1618,16 @@ function DetailTabs({
   );
 }
 
-function AboutPanel({ props, view }: DetailHostProps) {
+function AboutPanel({ props, view, phone }: DetailHostProps & { readonly phone: boolean }) {
   const entry = view.data.libraryEntry;
   return (
     <div className="flex flex-col gap-6">
+      {phone ? <ReadingFactsHost view={view} phone /> : null}
       <MangaFacts
         manga={view.data.manga}
         activeMapping={view.activeMapping}
         providerLabels={props.providerLabels}
+        phone={phone}
       />
       {entry !== undefined && props.onStatusChange !== undefined ? (
         <LibraryStatusPicker
@@ -1464,6 +1729,7 @@ function MangaChaptersHost({
       contentNoMatch={windowState?.noMatch}
       availableLanguages={windowState?.availableLanguages}
       filteredByLanguage={windowState?.filteredByLanguage === true}
+      languageOrder={windowState?.languageOrder}
       language={windowState?.language}
       onOpenChapter={props.onOpenChapter}
       onRetryLoad={props.onRetryChapters}
@@ -1570,7 +1836,7 @@ function stickyDownloadAction(
               message: `Download chapter ${chapter.index}`,
             }),
           );
-  const Icon = command === 'remove' ? Trash2 : command === 'cancel' ? X : Download;
+  const Icon = command === 'remove' ? Trash2 : command === 'cancel' ? X : ArrowDownToLine;
   return (
     <ActionBarButton
       variant="outline"
@@ -1585,7 +1851,7 @@ function stickyDownloadAction(
 }
 
 /**
- * One overflow menu (proposal §3.5 exact set): Favorite, Reading status, Migrate, Provider
+ * One overflow menu (proposal §3.5 set): Favorite, Reading status, Share (wide pages), Migrate, Provider
  * settings, Reader settings, Custom cover, Remove from library. Add to library (and
  * Favorite once in the library) stay visible beside Continue instead of hiding in here.
  */
@@ -1593,6 +1859,7 @@ function buildDetailMenuItems(
   props: MangaDetailPageProps,
   view: MangaDetailView,
   i18n: I18n,
+  phone: boolean,
 ): readonly ActionMenuEntry[] {
   const entry = view.data.libraryEntry;
   const isLibraryPending = props.isLibraryActionPending ?? false;
@@ -1617,6 +1884,14 @@ function buildDetailMenuItems(
         disabled: isLibraryPending,
       });
     }
+  }
+  // On a phone it is a button of its own, on the art.
+  if (!phone && shareUrl(view) !== undefined) {
+    items.push({
+      value: 'share',
+      label: i18n._(msg({ id: 'detail.menu.share', message: 'Share' })),
+      icon: <ArrowUpToLine className="size-4" />,
+    });
   }
   if (props.onOpenMigration !== undefined) {
     items.push({
@@ -1675,7 +1950,10 @@ function runDetailMenuAction(
 ): void {
   const { props, view } = deps;
   if (action === 'favorite') props.onToggleFavorite?.();
-  else if (action.startsWith('status:')) {
+  else if (action === 'share') {
+    const url = shareUrl(view);
+    if (url !== undefined) shareTitle({ title: view.data.manga.canonicalTitle, url });
+  } else if (action.startsWith('status:')) {
     props.onStatusChange?.(action.slice('status:'.length) as LibraryStatus);
   } else if (action === 'migrate') {
     if (view.activeMapping !== undefined) props.onOpenMigration?.(view.activeMapping.providerId);
@@ -1710,7 +1988,7 @@ function ContinueAction({
       <Button
         type="button"
         size="lg"
-        className="w-full @2xl:w-auto @4xl:w-full"
+        className="w-full max-tablet:h-12 @2xl:w-auto @4xl:w-full"
         onClick={() => onOpenChapter(chapter.id)}
       >
         <Play aria-hidden className="size-4" />
@@ -1726,18 +2004,24 @@ function ContinueAction({
   );
 }
 
-/** Beside the phone's reading action the toggle is its 44px icon; its label stays for AT. */
-const TOGGLE_FRAME = 'min-w-0 flex-1 @2xl:flex-none @4xl:flex-1';
-const TOGGLE_ICON_ONLY = 'max-tablet:size-11 max-tablet:flex-none max-tablet:px-0';
+/** Beside the phone's reading action the toggle is its 48px icon; its label stays for AT. */
+const TOGGLE_FRAME = 'min-w-0 flex-1 max-tablet:h-12 @2xl:flex-none @4xl:flex-1';
+const TOGGLE_ICON_ONLY = 'max-tablet:size-12 max-tablet:flex-none max-tablet:px-0';
 
-/** Add to library before entry, the Favorite toggle after — always visible beside Continue. */
+/**
+ * Add to library before entry, the Favorite toggle after — always visible beside Continue. A phone
+ * keeps the heart instead, filled, as on every cover: a tap takes the title out again.
+ */
 function LibraryToggleAction({
   entry,
   onAddToLibrary,
   onToggleFavorite,
+  onUnheart,
   disabled,
   iconOnPhone,
 }: {
+  /** Set on a phone only. */
+  readonly onUnheart: (() => void) | undefined;
   /** The reading action shares the phone's row, so the toggle is its icon there. */
   readonly iconOnPhone: boolean;
   readonly entry: LibraryEntry | undefined;
@@ -1763,6 +2047,22 @@ function LibraryToggleAction({
         <span className={labelClass}>
           {t({ id: 'discover.addToLibrary', message: 'Add to library' })}
         </span>
+      </Button>
+    );
+  }
+  if (onUnheart !== undefined) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className={frame}
+        disabled={disabled}
+        aria-pressed
+        onClick={onUnheart}
+      >
+        <Heart aria-hidden className="size-4 fill-current" />
+        <span className={labelClass}>{t({ id: 'discover.inLibrary', message: 'In library' })}</span>
       </Button>
     );
   }
@@ -1817,7 +2117,7 @@ function DetailOverflowMenu({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-11 shrink-0"
+          className={cn('size-11 shrink-0', BAR_DISC_INK)}
           aria-label={t({
             id: 'detail.moreActions',
             comment: 'More actions button accessible name; title follows.',
@@ -1836,17 +2136,20 @@ const HERO_ACTIONS =
   'col-span-2 col-start-1 row-start-2 flex min-w-0 flex-col gap-2 @2xl:col-span-1 @2xl:col-start-2 @2xl:self-start @4xl:self-auto @2xl:flex-row @2xl:flex-wrap @2xl:items-center @4xl:col-auto @4xl:row-auto @4xl:flex-col @4xl:items-stretch max-tablet:relative max-tablet:z-10 max-tablet:col-span-1 max-tablet:col-start-1 max-tablet:flex-row max-tablet:items-center';
 
 /**
- * Continue, the library toggle and the overflow menu: one row at the foot of the art on a phone
- * (the toggle as its icon; Continue's place is held while the chapters load), beside the title from the tablet class, and under the cover in
+ * Continue, the library toggle and the overflow menu. A phone has the first two, in one row at the
+ * foot of the art (the toggle as its icon; Continue's place is held while the chapters load), and
+ * the menu on the art. Beside the title from the tablet class, and under the cover in
  * the sticky left column on desktop. Also the cover morph's following row.
  */
 function DetailPrimaryActions({
   props,
   view,
+  phone,
   menuItems,
   onMenuAction,
   setHeroCtaNode,
 }: {
+  readonly phone: boolean;
   readonly props: MangaDetailPageProps;
   readonly view: MangaDetailView;
   readonly menuItems: readonly ActionMenuEntry[];
@@ -1865,7 +2168,7 @@ function DetailPrimaryActions({
         onOpenChapter={props.onOpenChapter}
         setNode={setHeroCtaNode}
       />
-      {chapterPending ? <Skeleton className="h-11 flex-1 tablet:hidden" /> : null}
+      {chapterPending ? <Skeleton className="h-12 flex-1 tablet:hidden" /> : null}
       <div
         className={cn(
           'flex min-w-0 items-center gap-2 @2xl:contents @4xl:flex',
@@ -1876,6 +2179,7 @@ function DetailPrimaryActions({
           entry={view.data.libraryEntry}
           onAddToLibrary={props.onAddToLibrary}
           onToggleFavorite={props.onToggleFavorite}
+          onUnheart={phone ? props.onUnheart : undefined}
           disabled={props.isLibraryActionPending ?? false}
           iconOnPhone={view.continueChapter !== undefined || chapterPending}
         />
@@ -1887,11 +2191,13 @@ function DetailPrimaryActions({
             })}
           </p>
         ) : null}
-        <DetailOverflowMenu
-          items={menuItems}
-          title={view.data.manga.canonicalTitle}
-          onAction={onMenuAction}
-        />
+        {phone ? null : (
+          <DetailOverflowMenu
+            items={menuItems}
+            title={view.data.manga.canonicalTitle}
+            onAction={onMenuAction}
+          />
+        )}
       </div>
     </div>
   );
@@ -1971,7 +2277,7 @@ function StickyContinueCta({
  */
 const HERO_GRID =
   // oxlint-disable-next-line shadcn/no-arbitrary-values -- Fixed hero columns (112px, 168px, 300px) have no spacing token; no utility expresses a two-column template.
-  'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:grid-rows-[auto_1fr] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10 max-tablet:detail-art-rows max-tablet:relative max-tablet:grid-cols-1';
+  'grid grid-cols-[7rem_minmax(0,1fr)] gap-x-4 gap-y-4 @2xl:grid-cols-[10.5rem_minmax(0,1fr)] @2xl:grid-rows-[auto_1fr] @2xl:gap-x-6 @4xl:grid-cols-[18.75rem_minmax(0,1fr)] @4xl:items-start @4xl:gap-x-10 max-tablet:detail-art-rows max-tablet:relative max-tablet:grid-cols-1 max-tablet:gap-y-2.5';
 const HERO_SIDE =
   'contents @4xl:sticky @4xl:top-0 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1 @4xl:flex @4xl:min-w-0 @4xl:flex-col @4xl:gap-5';
 const HERO_MAIN =
@@ -2018,7 +2324,12 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     ...(props.loadUnmergePreview === undefined ? {} : { loadPreview: props.loadUnmergePreview }),
     ...(props.onUnmerge === undefined ? {} : { onUnmerge: props.onUnmerge }),
   });
-  const view = buildMangaDetailView(props.data, viewedMappingId, props.chapterWindow);
+  const view = buildMangaDetailView(
+    props.data,
+    viewedMappingId,
+    props.chapterWindow,
+    props.downloads,
+  );
   const { manga, libraryEntry } = view.data;
   const isLibraryPending = props.isLibraryActionPending ?? false;
 
@@ -2074,7 +2385,7 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
     { dependencies: [heroCtaNode, continueChapterId, hasTopBar], revertOnUpdate: true },
   );
 
-  const menuItems = buildDetailMenuItems(props, view, i18n);
+  const menuItems = buildDetailMenuItems(props, view, i18n, hasTopBar);
   const runMenuAction = (action: string): void =>
     runDetailMenuAction(action, {
       props,
@@ -2086,7 +2397,6 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
   const description =
     manga.description === undefined ? '' : toReadableDescription(manga.description);
   const continueChapter = view.continueChapter;
-  const offlineSummary = summarizeOffline(view.allChapters, props.downloads);
 
   return (
     <section
@@ -2097,7 +2407,11 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
         continueChapter !== undefined && 'pb-24 @4xl:pb-0',
       )}
     >
-      <DetailTopBar onBack={props.onBack} title={manga.canonicalTitle} titleNode={titleNode} />
+      <DetailTopBar onBack={props.onBack} title={manga.canonicalTitle} titleNode={titleNode}>
+        {hasTopBar ? (
+          <DetailBarActions view={view} menuItems={menuItems} onMenuAction={runMenuAction} />
+        ) : undefined}
+      </DetailTopBar>
 
       <div data-detail-header className={HERO_GRID}>
         {/* First in the DOM so the heading leads the reading order; the grid places it. */}
@@ -2111,39 +2425,28 @@ function MangaDetailContent(props: MangaDetailPageProps & { readonly data: Manga
               : providerDisplayName(view.activeMapping.providerId, props.providerLabels)
           }
           sourceExpected={view.activeMapping !== undefined}
+          loadedChapters={view.rows.length}
+          phone={hasTopBar}
         />
 
         <div data-detail-side className={HERO_SIDE}>
-          <MangaDetailCover view={view} offline={offlineSummary} />
+          <MangaDetailCover view={view} offline={view.offline} />
 
           <DetailPrimaryActions
             props={props}
             view={view}
+            phone={hasTopBar}
             menuItems={menuItems}
             onMenuAction={runMenuAction}
             setHeroCtaNode={setHeroCtaNode}
           />
 
-          {libraryEntry !== undefined ? (
-            <ReadingFacts
-              entry={libraryEntry}
-              chapters={view.allChapters}
-              readStates={view.data.readStates}
-              offline={offlineSummary}
-            />
-          ) : null}
+          {/* A phone's are in the About tab: under the synopsis they would push the chapters away. */}
+          {hasTopBar ? null : <ReadingFactsHost view={view} />}
         </div>
 
         <div data-detail-main className={HERO_MAIN}>
-          {description.length > 0 ? (
-            <div data-detail-synopsis="" className="col-span-full min-w-0">
-              <ExpandableText collapsedRem={4.5}>
-                <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                  {description}
-                </p>
-              </ExpandableText>
-            </div>
-          ) : null}
+          {description.length > 0 ? <DetailSynopsis text={description} phone={hasTopBar} /> : null}
 
           <DetailTabs
             props={props}
@@ -2196,14 +2499,14 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
       <DetailTopBar onBack={onBack} />
       <div data-detail-header className={HERO_GRID}>
         <div data-page-header className={HERO_TITLE}>
-          <DetailArtFade />
-          <div className="type-eyebrow max-tablet:order-3 max-tablet:flex max-tablet:min-h-6 max-tablet:min-w-40 max-tablet:flex-1 max-tablet:items-center">
+          <DetailTitleFade />
+          <div className="type-eyebrow max-tablet:order-1 max-tablet:type-detail-facts">
             <Skeleton className="h-lh w-32" />
           </div>
-          <div className={cn(HERO_TITLE_TYPE, 'max-tablet:order-1 max-tablet:basis-full')}>
+          <div className={HERO_TITLE_TYPE}>
             <Skeleton className="h-lh w-56 max-w-full" />
           </div>
-          <div className="flex flex-wrap gap-2 max-tablet:order-4">
+          <div className="flex flex-wrap gap-2 max-tablet:hidden">
             <Skeleton className="h-6 w-24" />
             <Skeleton className="h-6 w-20" />
           </div>
@@ -2216,12 +2519,13 @@ function MangaDetailLoading({ onBack }: { readonly onBack: (() => void) | undefi
             >
               <Skeleton className={HERO_COVER_IMAGE} />
             </div>
+            <DetailArtFade />
           </div>
           <div data-detail-actions="" className={HERO_ACTIONS}>
-            <Skeleton className="h-11 w-full max-tablet:w-auto max-tablet:flex-1 @2xl:w-44 @4xl:w-full" />
+            <Skeleton className="h-11 w-full max-tablet:h-12 max-tablet:w-auto max-tablet:flex-1 @2xl:w-44 @4xl:w-full" />
             <div className="flex items-center gap-2">
-              <Skeleton className="h-11 flex-1 max-tablet:w-11 max-tablet:flex-none @2xl:w-36 @2xl:flex-none @4xl:flex-1" />
-              <Skeleton className="size-11 shrink-0" />
+              <Skeleton className="h-11 flex-1 max-tablet:size-12 max-tablet:flex-none @2xl:w-36 @2xl:flex-none @4xl:flex-1" />
+              <Skeleton className="size-11 shrink-0 max-tablet:hidden" />
             </div>
           </div>
         </div>

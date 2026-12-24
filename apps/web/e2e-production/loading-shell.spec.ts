@@ -617,7 +617,7 @@ test.describe('mobile navigation paint', () => {
 
       // Into the reader (its own layout) and back out to the detail.
       await page
-        .getByRole('button', { name: /Ch\. 1 - The Summoner/ })
+        .getByRole('button', { name: /Chapter 1 · The Summoner/ })
         .first()
         .tap();
       await expect(page).toHaveURL(/\/reader\//);
