@@ -5,6 +5,7 @@ import { Button, cn, Skeleton } from '@app/design-system';
 import { getReducedMotionPreference, togglePop } from '@app/design-system/motion';
 import { getMangaCoverUrl, type MangaId, type MangaIdentity } from '@app/shared';
 import { Heart } from 'lucide-react';
+import { CoverInitial } from '@/components/manga/CoverInitial.js';
 import { CARD_ACTION } from '@/features/card-actions/card-menu.js';
 import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
 
@@ -92,10 +93,18 @@ function PosterArt({
     remoteUrl: largeUrl ?? '',
     enabled: near && !custom && largeUrl !== undefined && (small.src !== undefined || small.failed),
   });
-  const noArt = coverUrl === undefined || (small.failed && large.src === undefined);
   return (
     <>
-      <span className={cn('absolute inset-0 bg-muted', noArt && 'texture-cover')} />
+      {small.failed || small.recovered ? (
+        <CoverInitial
+          title={manga.canonicalTitle}
+          className="absolute inset-0 cover-initial-rise-50"
+        />
+      ) : (
+        <span
+          className={cn('absolute inset-0 bg-muted', coverUrl === undefined && 'texture-cover')}
+        />
+      )}
       <PosterImage cover={small} size="small" />
       <PosterImage cover={large} size="large" />
     </>
