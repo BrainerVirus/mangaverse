@@ -574,8 +574,8 @@ test('Given a failed download in German, When the saved downloads land late, The
     await expect(row.getByText(/fehlgeschlagen/i).filter({ visible: true }), label).toBeVisible();
     await page.waitForTimeout(300);
     expect.soft(await places(), label).toEqual(before);
-    await expect.soft(badge, label).toHaveText('Download fehlgeschlagen');
-    await expect.soft(press, label).toHaveAccessibleDescription(/^Download fehlgeschlagen/);
+    await expect.soft(badge, label).toHaveText('Der Download ist fehlgeschlagen');
+    await expect.soft(press, label).toHaveAccessibleDescription(/^Der Download ist fehlgeschlagen/);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), label).toBe(width);
     expect.soft(await page.locator('main').evaluate((main) => main.scrollWidth), label).toBe(width);
     await shot(page, `late-failed-${width}`);

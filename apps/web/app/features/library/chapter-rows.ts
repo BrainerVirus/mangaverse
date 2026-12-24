@@ -138,14 +138,12 @@ export function chapterRowCounter(
 
 /** How many rows can be read offline, in the unit the list and its unread count use. */
 export function summarizeOfflineRows(rows: readonly ChapterRow[]): OfflineSummary {
-  const saved = rows.filter((row) => row.downloads.some((entry) => offlineRank(entry) > 0));
-  const failed = rows.filter(
-    (row) => !saved.includes(row) && row.downloads.some((entry) => entry.status === 'failed'),
-  );
+  const isSaved = (row: ChapterRow) => row.downloads.some((entry) => offlineRank(entry) > 0);
+  const failed = (row: ChapterRow) => row.downloads.some((entry) => entry.status === 'failed');
   return offlineSummaryFromCounts({
     totalChapters: rows.length,
-    offlineChapters: saved.length,
-    failedChapters: failed.length,
+    offlineChapters: rows.filter(isSaved).length,
+    failedChapters: rows.filter((row) => !isSaved(row) && failed(row)).length,
   });
 }
 

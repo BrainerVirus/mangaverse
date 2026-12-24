@@ -184,6 +184,8 @@ test.describe('touch', () => {
       const open = row.getByRole('button', { name: /^Open / });
       const more = row.getByRole('button', { name: /^More actions for chapter/ });
       await open.scrollIntoViewIfNeeded();
+      // Its scroll event lands a frame later, and any scroll cancels a hold.
+      await page.waitForTimeout(300);
       expect((await row.locator('[data-chapter-menu]').boundingBox())!.width).toBeLessThanOrEqual(
         1,
       );
