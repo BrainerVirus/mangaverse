@@ -1802,10 +1802,257 @@
   }
 }
 
-/* DESIGN.md §7.4.1 — the phone's Discover poster. Its height comes from the screen alone: the next
-   section shows under it, and the floor holds the longest two-line text. */
+/* DESIGN.md §7.4.1 — Discover's poster. Its height comes from the screen alone: the next section
+   shows under it, and the floor holds the longest two-line text. From the tablet class the art
+   stands on the right and the text on the left. */
 @utility poster-hero-height {
   min-height: clamp(24rem, 100svh - 15rem, 37.5rem);
+
+  @media (width >= 37.5rem) {
+    min-height: clamp(20rem, 100svh - 8rem, 30rem);
+  }
+}
+
+@utility poster-hero-art {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 92%;
+  object-fit: cover;
+  object-position: 50% 0;
+
+  @media (width >= 37.5rem) {
+    left: auto;
+    width: 58%;
+    height: 100%;
+    object-position: 50% 25%;
+  }
+}
+
+/* The wide poster's ground: the page colour under all of the text, clear over the art. Text ends at
+   58%, where at least 80% of the page colour is left, so it reads over any cover. */
+@utility poster-hero-fade {
+  background-image:
+    linear-gradient(to top, var(--background), transparent 26%),
+    linear-gradient(
+      90deg,
+      var(--background) 0 43%,
+      color-mix(in srgb, var(--background) 80%, transparent) 58%,
+      transparent 82%
+    );
+}
+
+/* A position bar over any cover: the dark edge keeps the white line readable on a pale one. */
+@utility poster-bar {
+  background-color: rgb(255 255 255 / 0.45);
+  box-shadow: 0 0 3px 1px rgb(0 0 0 / 0.45);
+
+  &[data-active="true"] {
+    background-color: #fff;
+  }
+}
+
+/* The page title and the poster's own text over art: smaller than a heading, on purpose. */
+@utility type-art-title {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: var(--font-display-weight, 600);
+  line-height: 1.2;
+}
+
+@utility type-poster-title {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: calc(28px * var(--font-display-scale, 1));
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.02em);
+  line-height: 1.15;
+}
+
+@utility type-poster-label {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+@utility type-poster-meta {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* DESIGN.md §7.4.2 — the floating picker. The resting pill, its list and the wisp of light all take
+   the theme's colour; `--progress-fill` is the primary at 3:1, so it can be a boundary. */
+@utility type-dock {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@utility type-dock-row {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+/* The theme's colour as text: `--progress-fill` alone is only 3:1 (theme-contrast.test.ts). */
+@utility dock-accent-text {
+  color: color-mix(in srgb, var(--progress-fill) 70%, var(--popover-foreground));
+}
+
+@utility dock-glow {
+  box-shadow:
+    0 0 0 1px var(--progress-fill),
+    0 0 18px 4px color-mix(in srgb, var(--primary) 33%, transparent);
+}
+
+@utility dock-glow-open {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--progress-fill) 60%, transparent),
+    0 0 28px 6px color-mix(in srgb, var(--primary) 27%, transparent);
+}
+
+/* The page is at least a screen tall, so the pill rests at the bottom of a short page too. */
+@utility dock-page {
+  --dock-nav: calc(3.5rem + env(safe-area-inset-bottom));
+  min-height: calc(
+    100svh - env(safe-area-inset-top) - var(--title-bar-height, 0px) - var(--dock-nav)
+  );
+
+  @media (width >= 37.5rem) {
+    --dock-nav: env(safe-area-inset-bottom);
+  }
+}
+
+@utility dock-scrim {
+  pointer-events: auto;
+  background: rgb(0 0 0 / 0.47);
+
+  &[data-open] {
+    animation: dock-fade-in 220ms var(--ease-settle) both;
+  }
+  &[data-closed] {
+    animation: dock-fade-out 140ms var(--ease-decisive) both;
+  }
+}
+
+/* Every inset is set: the layer is a top-layer element, which the browser centres by default. It
+   takes its own touches, though the pill's holder on the page lets them through. */
+@utility dock-layer {
+  pointer-events: auto;
+  position: fixed;
+  inset: auto auto var(--dock-bottom, 1.5rem) var(--dock-x, 50%);
+  display: flex;
+  width: min(17.5rem, 100vw - 2rem);
+  max-height: var(--dock-room, 100svh);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  translate: -50% 0;
+  outline: none;
+
+  &[data-open] .dock-panel {
+    animation: dock-rise 220ms var(--ease-settle) both;
+  }
+  &[data-closed] .dock-panel,
+  &[data-closed] svg[data-wisp] {
+    animation: dock-fade-out 140ms var(--ease-decisive) both;
+  }
+
+  /* The wisp is drawn once, from the pill around the list, and then rests. */
+  &[data-open] .wisp-halo,
+  &[data-open] .wisp-core {
+    stroke-dasharray: 1;
+    animation: wisp-draw 520ms var(--ease-ink-out) both;
+  }
+  &[data-open] .wisp-spark,
+  &[data-open] .wisp-spark-glow {
+    animation: dock-fade-in 220ms 380ms linear backwards;
+  }
+
+  /* Reduced motion: one plain fade, nothing travels and nothing is drawn. */
+  @variant motion-reduce {
+    &[data-open] .dock-panel,
+    &[data-open] svg[data-wisp] {
+      animation: dock-fade-in 140ms linear both;
+    }
+    &[data-open] .wisp-halo,
+    &[data-open] .wisp-core,
+    &[data-open] .wisp-spark,
+    &[data-open] .wisp-spark-glow {
+      animation: none;
+    }
+  }
+}
+
+@keyframes dock-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dock-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+@keyframes wisp-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility wisp-halo {
+  fill: none;
+  stroke-width: 16;
+  stroke-linecap: round;
+}
+
+@utility wisp-glow {
+  :root[data-glass="cheap"] & {
+    display: none;
+  }
+}
+
+@utility wisp-core {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+@utility wisp-stop-start {
+  stop-color: var(--primary);
+  stop-opacity: 0;
+}
+
+@utility wisp-stop-middle {
+  stop-color: color-mix(in srgb, var(--primary) 62%, white);
+}
+
+@utility wisp-stop-end {
+  stop-color: color-mix(in srgb, var(--primary) 20%, white);
+  stop-opacity: 0;
+}
+
+@utility wisp-spark {
+  fill: color-mix(in srgb, var(--primary) 20%, white);
+}
+
+@utility wisp-spark-glow {
+  fill: color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
 /* DESIGN.md §7.5 — the phone title page. The art row's height comes from the screen, never from the

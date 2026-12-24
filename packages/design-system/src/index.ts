@@ -277,3 +277,9 @@ export {
   PopoverTitle,
   PopoverTrigger,
 } from './components/ui/popover.js';
+export {
+  DockPicker,
+  type DockPickerLabels,
+  type DockPickerOption,
+  type DockPickerProps,
+} from './components/dock-picker.js';

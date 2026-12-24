@@ -112,6 +112,17 @@ function themePairs(themeId: string, appearance: ThemeAppearance): readonly Pair
     graphic('destructive / background', v['--destructive'], v['--background']),
   ];
 
+  // The floating picker's store row, at rest and under the pointer (`dock-accent-text`).
+  const dockAccent = composite(c(m['--progress-fill']), 0.7, c(v['--popover-foreground']));
+  for (const under of ['--popover', '--muted'] as const) {
+    pairs.push({
+      label: `dock-accent-text / ${under}`,
+      fg: dockAccent,
+      bg: c(v[under]),
+      floor: TEXT,
+    });
+  }
+
   const tint = c(glass.tint);
   // Dialogs, sheets and the command palette wear the edge on thick glass, over the modal scrim
   // (`glass-scrim`, black at .55) or straight over imagery. Thin and regular glass keep the

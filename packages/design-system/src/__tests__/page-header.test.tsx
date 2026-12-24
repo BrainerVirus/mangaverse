@@ -106,20 +106,27 @@ describe('PageHeader', () => {
     expect(header.className).not.toMatch(/(^|\s)(ml|mr|pl|pr|left|right)-/);
   });
 
-  it('Given a phone page that opens with art, Then the title sits on a solid plate and the rest steps aside there only', () => {
+  it('Given a page that opens with art, Then the title and the actions sit on solid discs and the rest steps aside', () => {
     render(
       <PageHeaderAccessoryProvider value={<span>Offline</span>}>
-        <PageHeader title="Discover" description="Browse" count={3} countLabel="titles" overArt />
+        <PageHeader
+          title="Discover"
+          description="Browse"
+          count={3}
+          countLabel="titles"
+          actions={<button type="button">Search</button>}
+          overArt
+        />
       </PageHeaderAccessoryProvider>,
     );
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass(
-      'type-display-lg',
-      'max-tablet:bg-background',
-      'max-tablet:h-11',
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('poster-disc', 'h-11');
+    expect(screen.getByText('Offline').parentElement).toHaveClass('bg-background');
+    expect(screen.queryByText('Browse')).toBeNull();
+    expect(screen.queryByText('3 titles')).toBeNull();
+    // The row lets touches through to the art; its controls take them back.
+    expect(screen.getByRole('button', { name: 'Search' }).parentElement).toHaveClass(
+      'pointer-events-auto',
     );
-    expect(screen.getByText('Offline').parentElement).toHaveClass('max-tablet:bg-background');
-    expect(screen.getByText('Browse')).toHaveClass('max-tablet:hidden');
-    expect(screen.getByText('3 titles')).toHaveClass('max-tablet:hidden');
   });
 
   it('Given an inline header, Then title, note and actions share one row of a fixed height', () => {

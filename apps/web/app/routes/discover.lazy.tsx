@@ -35,7 +35,11 @@ import {
   type ProviderSessionFailure,
 } from '@/features/search';
 import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
-import { drawsPosters } from '@/features/search/components/discover-shapes';
+import {
+  drawsPosters,
+  MAX_POSTERS,
+  spotlightSection,
+} from '@/features/search/components/discover-shapes';
 import { DISCOVER_PREVIEW_SIZE, POSTER_HERO_QUERY } from '@/features/search/discover-sizes';
 import {
   useLocalDb,
@@ -63,6 +67,7 @@ import {
 import { useChapterNewsOf, useCommunityScores } from '../queries/source-numbers.js';
 import { savedExpandedSection } from '../queries/saved-expanded-section.js';
 import { useHeldFailures } from '../queries/use-held-failures.js';
+import { useStartReading } from '../queries/use-start-reading.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
 import { goBackIfMarked, readerSessionState } from '../lib/navigation-history.js';
@@ -761,11 +766,12 @@ function useDiscoverFeed(
   const listing = expandedSection !== null;
   const posterTitles = listing
     ? (expanded.state?.results ?? [])
-    : (data?.providers.flatMap((provider) =>
-        provider.sections.flatMap((section) =>
+    : (data?.providers.flatMap((provider) => [
+        ...(spotlightSection(provider.sections)?.results.slice(0, MAX_POSTERS) ?? []),
+        ...provider.sections.flatMap((section) =>
           drawsPosters(section.id, phone) ? section.results : [],
         ),
-      ) ?? []);
+      ]) ?? []);
   // After the lists, so a score never competes with the titles it belongs to.
   const listsSettled = listing
     ? !expanded.fetching
@@ -836,6 +842,7 @@ function LocalizedDiscoverRoute() {
     categories: libraryIndexQuery.data?.categories ?? [],
   });
   const feed = useDiscoverFeed(db, dbStatus, search.provider, search.section);
+  const { startingMangaId, startReading } = useStartReading(db);
 
   const failure = resolveDiscoverFailure(dbStatus, dbError, feed.providersError, i18n);
   const settingsFailure = resolveSettingsFailure(feed.appSettingsQuery.isError, i18n);
@@ -913,6 +920,9 @@ function LocalizedDiscoverRoute() {
         {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
         {...(libraryEntries === undefined ? {} : { libraryEntries })}
         largeCoverUrl={largeCoverUrl}
+        onStartReading={startReading}
+        startingMangaId={startingMangaId}
+        onOpenSearch={() => void navigate({ to: '/search' })}
         onResultAction={(manga, action) =>
           cardActions.runAction(manga, action, libraryEntries?.get(manga.id))
         }

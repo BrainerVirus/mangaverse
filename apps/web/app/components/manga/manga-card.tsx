@@ -18,7 +18,7 @@ import {
   getReducedMotionPreference,
   posterLift,
 } from '@app/design-system/motion';
-import { Check, EyeOff, MoreHorizontal, ShieldAlert, Star } from 'lucide-react';
+import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
@@ -27,6 +27,7 @@ import { createLongPress } from '@/lib/long-press.js';
 import { useQuickLookStore } from '@/stores/useQuickLookStore.js';
 import { LibraryHeart } from './LibraryHeart.js';
 import { OfflineBadge } from './OfflineBadge.js';
+import { PosterNumbers } from './PosterNumbers.js';
 
 /** Roving-grid state for the press area (DS `useRovingGrid`'s `getItemProps` shape). */
 interface MangaCardPressButtonProps {
@@ -387,50 +388,6 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
         </span>
       ) : null}
     </>
-  );
-}
-
-/** The readers' score and how many chapters there are, each only when the source says. */
-function PosterNumbers({ communityScore, chapterCount }: SourceNumbers) {
-  const { t } = useLingui();
-  if (communityScore === undefined && chapterCount === undefined) return null;
-  const format = formatters();
-  const score = communityScore === undefined ? undefined : format.score.format(communityScore);
-  const count = chapterCount === undefined ? undefined : format.number.format(chapterCount);
-  return (
-    <span data-poster-numbers className="flex shrink-0 items-center gap-2 tabular-nums">
-      {score !== undefined ? (
-        <span data-community-score className="flex items-center gap-0.75 font-bold">
-          <Star aria-hidden="true" className="size-3 fill-current" />
-          <span aria-hidden="true">{score}</span>
-          <span className="sr-only">
-            {t({
-              id: 'mangaCard.communityScore',
-              comment: 'Spoken for the star and number on a title card: the readers’ score.',
-              message: `Rated ${score} out of 10`,
-            })}
-          </span>
-        </span>
-      ) : null}
-      {count !== undefined ? (
-        <span data-chapter-count>
-          <span aria-hidden="true">
-            {t({
-              id: 'mangaCard.chapterCountShort',
-              comment: 'Very short chapter count on a title card, e.g. 142 ch.',
-              message: `${count} ch.`,
-            })}
-          </span>
-          <span className="sr-only">
-            {t({
-              id: 'mangaCard.chapterCount',
-              comment: 'Spoken for the short chapter count on a title card.',
-              message: `Chapters: ${count}`,
-            })}
-          </span>
-        </span>
-      ) : null}
-    </span>
   );
 }
 

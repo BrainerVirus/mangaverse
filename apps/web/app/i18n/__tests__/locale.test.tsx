@@ -369,20 +369,15 @@ it('renders the Discover surface from the Spanish catalog', async () => {
       isLoading={false}
       onSelectProvider={noop}
       onOpenManga={noop}
+      onStartReading={noop}
       onSeeAllSection={noop}
       onBackFromSection={noop}
     />,
   );
   expect(screen.getByRole('region', { name: 'Descubrir' })).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      'Explora tendencias, populares, novedades y más de tus proveedores activados.',
-    ),
-  ).toBeVisible();
-  expect(screen.getByRole('tablist', { name: 'Proveedores de Descubrir' })).toBeInTheDocument();
-  expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Destacado · Tendencias');
-  expect(screen.getByRole('button', { name: 'Abrir' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Añadir a la biblioteca' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Fuente: MangaDex' })).toBeInTheDocument();
+  expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Tendencias');
+  expect(screen.getByRole('button', { name: 'Leer cap. 1' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Ver todo' })).toBeVisible();
 });
 

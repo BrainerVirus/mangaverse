@@ -1,44 +1,30 @@
 import { useRef, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { useLingui } from '@lingui/react/macro';
-import { AlertTriangle, CloudOff } from 'lucide-react';
+import { AlertTriangle, CloudOff, Search } from 'lucide-react';
 import {
   Alert,
   AlertDescription,
   AlertTitle,
   Button,
-  Card,
-  CardContent,
-  CardTitle,
-  Badge,
+  DockPicker,
   ListRow,
   LoadingState,
-  Menu,
-  MenuContent,
-  MenuItem,
-  MenuTrigger,
   PageContainer,
   PageHeader,
   Rail,
   RailItem,
   SectionHeader,
   SectionHeaderSkeleton,
-  Skeleton,
   cn,
-  Tabs,
-  TabsContent,
-  TabsTrigger,
   useRailController,
 } from '@app/design-system';
-import { RailControls, TabsList } from '@/components/LocalizedChrome';
+import { RailControls } from '@/components/LocalizedChrome';
 import { EmptyState, ErrorState } from '@/components/LocalizedStates';
 import { useSkeletonReveal } from '@app/design-system/motion';
 import { MangaCardSkeleton } from '@/components/manga/manga-card.js';
-import { useLibraryMembership } from '@/stores/useLibraryMembershipStore.js';
 import { ResultCard } from './ResultCard.js';
 import { useCopyDetails } from '@/lib/copy-details.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
-import { CachedCoverImage } from '@/components/manga/CachedCoverImage.js';
-import { getMangaCoverUrl } from '@app/shared';
 import type {
   AppErrorKind,
   ChapterId,
@@ -74,6 +60,7 @@ import {
   GENRES_ID,
   phoneOrder,
   phoneSpace,
+  spotlightSection,
 } from './discover-shapes.js';
 import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
 import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
@@ -185,8 +172,14 @@ export interface DiscoverPageProps {
   onOpenChapter?: (chapterId: ChapterId) => void;
   /** Card overflow actions (add to library, open source); omitted leaves them inert. */
   onResultAction?: (manga: MangaIdentity, action: string) => void;
-  /** A sharper cover for the phone's poster, when the title's source offers one. */
+  /** A sharper cover for the poster, when the title's source offers one. */
   largeCoverUrl?: (manga: MangaIdentity) => string | undefined;
+  /** Opens a poster title in the reader; its chapters may have to load first. */
+  onStartReading?: (mangaId: MangaId) => void;
+  /** The title `onStartReading` is still looking up. */
+  startingMangaId?: MangaId | undefined;
+  /** The search button over the poster. */
+  onOpenSearch?: () => void;
   /** Library membership for result-card badges. */
   libraryMangaIds?: ReadonlySet<MangaId>;
   /** Library entries for in-library result-card quick actions. */
@@ -653,95 +646,6 @@ function DiscoverSectionRail({
   );
 }
 
-function DiscoverSpotlight({
-  manga,
-  sectionTitle,
-  onOpenManga,
-  onResultAction,
-  inLibrary: saved,
-}: {
-  manga: MangaIdentity;
-  sectionTitle: string;
-  onOpenManga: (mangaId: MangaId) => void;
-  onResultAction?: (manga: MangaIdentity, action: string) => void;
-  inLibrary: boolean;
-}) {
-  const { t } = useLingui();
-  const inLibrary = useLibraryMembership(manga.id, saved);
-  const coverUrl = getMangaCoverUrl(manga);
-  const synopsis = manga.description?.trim();
-  return (
-    <Card data-testid="discover-spotlight" className="relative overflow-hidden">
-      {/* Proposal §3.5: the hero texture sits in the card's top band only, never under text
-          (the cover and copy start below it: pt-4 plus mt-3 clears the 28px band). */}
-      <div aria-hidden="true" className="texture-hero absolute inset-x-0 top-0 h-7" />
-      <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
-        <div className="mt-3 aspect-2/3 w-30 shrink-0 overflow-hidden rounded-control bg-muted">
-          {coverUrl !== undefined ? (
-            <CachedCoverImage
-              providerId={
-                manga.providerMappings.find(
-                  (mapping) => mapping.id === manga.defaultProviderMappingId,
-                )?.providerId ??
-                manga.providerMappings[0]?.providerId ??
-                'unknown'
-              }
-              mangaId={manga.id}
-              remoteUrl={coverUrl}
-              alt={manga.canonicalTitle}
-              className="size-full object-cover"
-            />
-          ) : (
-            <div className="texture-cover size-full" aria-hidden="true" />
-          )}
-        </div>
-        <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
-          <span className="type-meta text-muted-foreground">
-            {t({
-              id: 'discover.spotlight',
-              comment: 'Spotlight label followed by the section it draws from.',
-              message: `Spotlight · ${sectionTitle}`,
-            })}
-          </span>
-          <CardTitle level={2} className="break-words" title={manga.canonicalTitle}>
-            {/* The padding keeps a display face's descenders inside the clamp; the margin takes it
-                back, so the card stays as tall as its skeleton. */}
-            <span className="-mb-1 line-clamp-3 pb-1">{manga.canonicalTitle}</span>
-          </CardTitle>
-          {synopsis === undefined || synopsis === '' ? null : (
-            <p className="line-clamp-3 type-body text-muted-foreground">{synopsis}</p>
-          )}
-          {manga.tags.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {manga.tags.slice(0, 3).map((tag) => (
-                <Badge key={tag.label} as="span" variant="secondary" size="meta">
-                  {tag.label}
-                </Badge>
-              ))}
-            </div>
-          ) : null}
-          <div className="mt-auto flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" onClick={() => onOpenManga(manga.id)}>
-              {t({ id: 'discover.open', message: 'Open' })}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={inLibrary}
-              onClick={() => onResultAction?.(manga, 'add-to-library')}
-            >
-              {inLibrary
-                ? t({ id: 'discover.inLibrary', message: 'In library' })
-                : t({ id: 'discover.addToLibrary', message: 'Add to library' })}
-            </Button>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 function DiscoverAllSectionsFailure({
   provider,
   message,
@@ -1061,37 +965,6 @@ function LoadMoreFailure({
   );
 }
 
-/**
- * The Spotlight's loading frame: same card, cover and text rhythm it will replace, or on a phone
- * the poster's. Both are in the DOM and CSS picks one, so the first paint needs no screen read.
- */
-function DiscoverSpotlightSkeleton({ poster = true }: { readonly poster?: boolean }) {
-  return (
-    <div aria-hidden="true" data-testid="discover-spotlight-skeleton">
-      {poster ? <DiscoverPosterHeroSkeleton /> : null}
-      <DiscoverSpotlightCardSkeleton hiddenOnPhones={poster} />
-    </div>
-  );
-}
-
-function DiscoverSpotlightCardSkeleton({ hiddenOnPhones }: { readonly hiddenOnPhones: boolean }) {
-  return (
-    <Card className={cn('relative overflow-hidden', hiddenOnPhones && 'max-tablet:hidden')}>
-      <div className="texture-hero absolute inset-x-0 top-0 h-7" />
-      <CardContent className="relative flex min-h-56 items-start gap-3 pt-4">
-        <Skeleton className="mt-3 aspect-2/3 w-30 shrink-0" />
-        <div className="mt-3 flex min-w-0 flex-1 flex-col gap-2 self-stretch">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-7 w-3/4" />
-          <Skeleton className="h-4 w-full" />
-          <Skeleton className="h-4 w-5/6" />
-          <Skeleton className="mt-auto h-9 w-40" />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 /** 24px between sections, 12px inside one; on a phone each section sets the room after it. */
 const SECTION_STACK = 'flex flex-col gap-6 max-tablet:gap-0';
 const SPOTLIGHT_SLOT = 'max-tablet:pb-4 empty:hidden';
@@ -1102,7 +975,7 @@ function DiscoverNotices({ children }: { readonly children: ReactNode }) {
 }
 
 /**
- * The provider tab strip, the Spotlight card and rail-shaped sections: each skeleton holds the
+ * The poster and rail-shaped sections: each skeleton holds the
  * geometry it will be replaced by (proposal §3.5, M2 settle), so the loaded page does not jump.
  * Three section skeletons stand in for the provider's sections; the rest is below the fold.
  */
@@ -1114,17 +987,13 @@ function DiscoverLoading({
 }: {
   readonly providerName?: string | undefined;
   readonly offline?: boolean;
-  /** A phone's page opens with the poster; a "See all" page does not. */
+  /** The page opens with the poster; a "See all" page does not. */
   readonly poster: boolean;
   readonly notices: ReactNode;
 }) {
   const { t } = useLingui();
   return (
-    <div
-      className={cn('flex flex-col gap-4', poster && 'max-tablet:gap-2')}
-      aria-busy="true"
-      data-discover-loading
-    >
+    <div className="flex flex-col gap-4" aria-busy="true" data-discover-loading>
       {/* One polite status per page; every placeholder below is aria-hidden. While offline the
           in-context connectivity note is the one live region, so the loading status stays quiet. */}
       {offline ? null : (
@@ -1138,11 +1007,8 @@ function DiscoverLoading({
               })}
         </output>
       )}
-      <Skeleton className="h-11 w-48 max-w-full" />
       <div className={SECTION_STACK}>
-        <div className={SPOTLIGHT_SLOT}>
-          <DiscoverSpotlightSkeleton poster={poster} />
-        </div>
+        <div className={SPOTLIGHT_SLOT}>{poster ? <DiscoverPosterHeroSkeleton /> : null}</div>
         <DiscoverNotices>{notices}</DiscoverNotices>
         {/* Both orders are in the DOM and CSS picks one, so the first paint needs no screen read. */}
         <div className="flex flex-col tablet:hidden" aria-hidden="true">
@@ -1239,6 +1105,9 @@ function LocalizedDiscoverPage({
   onOpenChapter,
   onResultAction,
   largeCoverUrl,
+  onStartReading,
+  startingMangaId,
+  onOpenSearch,
   libraryMangaIds,
   libraryEntries,
   onSeeAllSection,
@@ -1280,8 +1149,8 @@ function LocalizedDiscoverPage({
 
   const sourceLabels = providerLabelMap(providers);
 
-  // On a phone the poster is the top of the page, behind the title and the tabs (DESIGN.md
-  // §7.4.1), so the page's notes go under it instead of pushing it down.
+  // The poster is the top of the page, behind the title (DESIGN.md §7.4.1), so the page's notes go
+  // under it instead of pushing it down.
   const phone = useMinWidth(POSTER_HERO_QUERY);
   const loadingPoster = expandedSection === null;
   const posterLeads =
@@ -1302,105 +1171,131 @@ function LocalizedDiscoverPage({
       {dnsSuggestion}
     </>
   );
-  const noticesUnderPoster = phone && posterLeads;
+  const noticesUnderPoster = posterLeads;
+  const dock =
+    !sessionGated && !sessionPending && failure === undefined && activeProvider !== undefined;
 
   return (
     <LibraryEntriesProvider entries={libraryEntries}>
-      <PageContainer>
-        <div className="flex items-start gap-6">
-          <section
-            aria-label={t({ id: 'discover.title', message: 'Discover' })}
-            className="flex min-w-0 flex-1 flex-col gap-4"
-          >
-            <PageHeader
-              overArt={posterLeads}
-              title={t({ id: 'discover.title', message: 'Discover' })}
-              description={t({
-                id: 'discover.description',
-                message: 'Browse trending, popular, latest and more from your enabled providers.',
-              })}
-              {...(showCount
-                ? {
-                    count: totalTitles,
-                    countLabel: t({
-                      id: 'discover.titlesLabel',
-                      comment: 'Unit beside the Discover title total.',
-                      message: 'titles',
-                    }),
-                  }
-                : {})}
-            />
-            {sessionGated ? (
-              <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
-            ) : sessionPending ? (
-              <DiscoverLoading
-                providerName={activeProvider?.providerName}
-                offline={offline}
-                poster={loadingPoster}
-                notices={null}
+      <div className={cn('flex flex-col', dock && 'dock-page')}>
+        <PageContainer>
+          <div className="flex items-start gap-6">
+            <section
+              aria-label={t({ id: 'discover.title', message: 'Discover' })}
+              className="flex min-w-0 flex-1 flex-col gap-4"
+            >
+              <PageHeader
+                overArt={posterLeads}
+                actions={
+                  posterLeads && onOpenSearch !== undefined ? (
+                    <Button
+                      type="button"
+                      variant="poster"
+                      size="icon"
+                      className="size-11"
+                      aria-label={t({ id: 'nav.search', message: 'Search' })}
+                      onClick={onOpenSearch}
+                    >
+                      <Search aria-hidden />
+                    </Button>
+                  ) : null
+                }
+                title={t({ id: 'discover.title', message: 'Discover' })}
+                description={t({
+                  id: 'discover.description',
+                  message: 'Browse trending, popular, latest and more from your enabled providers.',
+                })}
+                {...(showCount
+                  ? {
+                      count: totalTitles,
+                      countLabel: t({
+                        id: 'discover.titlesLabel',
+                        comment: 'Unit beside the Discover title total.',
+                        message: 'titles',
+                      }),
+                    }
+                  : {})}
               />
-            ) : (
-              <>
-                <DiscoverLoadingSurface
-                  isLoading={isLoading}
-                  isExpandedView={isExpandedView}
-                  failure={failure}
+              {sessionGated ? (
+                <SignInPrompt reason={sessionPrompt} onSignIn={onSignIn} />
+              ) : sessionPending ? (
+                <DiscoverLoading
                   providerName={activeProvider?.providerName}
                   offline={offline}
                   poster={loadingPoster}
-                  notices={noticesUnderPoster ? notices : null}
+                  notices={null}
                 />
-                <DiscoverFailureSurface
-                  failure={failure}
-                  hasExpandedSection={expandedSection !== null}
-                  onRetry={onRetry}
-                  onBackFromSection={onBackFromSection}
-                  onCopyDetails={onCopyDetails}
-                  activeProviderId={activeProvider?.providerId}
-                  activeProviderName={activeProvider?.providerName}
-                  renderCheckConnection={renderCheckConnection}
-                />
-                {noticesUnderPoster ? null : notices}
-                <DiscoverHintSurface
-                  failure={failure}
-                  showProviderHint={showProviderHint}
-                  onBrowseProviders={onBrowseProviders}
-                />
-                <DiscoverBrowserSurface
-                  browserRef={browserRef}
-                  failure={failure}
-                  providers={providers}
-                  activeProvider={activeProvider}
-                  isExpandedView={isExpandedView}
-                  expandedSectionState={expandedSectionState}
-                  onSelectProvider={onSelectProvider}
-                  onOpenManga={onOpenManga}
-                  {...(onResultAction === undefined ? {} : { onResultAction })}
-                  phone={phone}
-                  notices={noticesUnderPoster && !isLoading ? notices : null}
-                  largeCoverUrl={largeCoverUrl}
-                  {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-                  onSeeAllSection={onSeeAllSection}
-                  onBackFromSection={onBackFromSection}
-                  onLoadMoreSection={onLoadMoreSection}
-                  onLoadMoreRailSection={onLoadMoreRailSection}
-                  onRetryRailSection={onRetryRailSection}
-                  onRetrySection={onRetrySection}
-                  onRetryExpandedSection={onRetryExpandedSection}
-                  onCopyDetails={onCopyDetails}
-                  renderCheckConnection={renderCheckConnection}
-                  offline={offline}
-                />
-              </>
-            )}
-          </section>
-          <QuickLookHost
-            onOpenManga={onOpenManga}
-            onOpenChapter={onOpenChapter}
-            sourceLabels={sourceLabels}
+              ) : (
+                <>
+                  <DiscoverLoadingSurface
+                    isLoading={isLoading}
+                    isExpandedView={isExpandedView}
+                    failure={failure}
+                    providerName={activeProvider?.providerName}
+                    offline={offline}
+                    poster={loadingPoster}
+                    notices={noticesUnderPoster ? notices : null}
+                  />
+                  <DiscoverFailureSurface
+                    failure={failure}
+                    hasExpandedSection={expandedSection !== null}
+                    onRetry={onRetry}
+                    onBackFromSection={onBackFromSection}
+                    onCopyDetails={onCopyDetails}
+                    activeProviderId={activeProvider?.providerId}
+                    activeProviderName={activeProvider?.providerName}
+                    renderCheckConnection={renderCheckConnection}
+                  />
+                  {noticesUnderPoster ? null : notices}
+                  <DiscoverHintSurface
+                    failure={failure}
+                    showProviderHint={showProviderHint}
+                    onBrowseProviders={onBrowseProviders}
+                  />
+                  <DiscoverBrowserSurface
+                    browserRef={browserRef}
+                    failure={failure}
+                    activeProvider={activeProvider}
+                    isExpandedView={isExpandedView}
+                    expandedSectionState={expandedSectionState}
+                    onOpenManga={onOpenManga}
+                    {...(onResultAction === undefined ? {} : { onResultAction })}
+                    phone={phone}
+                    notices={noticesUnderPoster && !isLoading ? notices : null}
+                    largeCoverUrl={largeCoverUrl}
+                    onStartReading={onStartReading}
+                    startingMangaId={startingMangaId}
+                    {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+                    onSeeAllSection={onSeeAllSection}
+                    onBackFromSection={onBackFromSection}
+                    onLoadMoreSection={onLoadMoreSection}
+                    onLoadMoreRailSection={onLoadMoreRailSection}
+                    onRetryRailSection={onRetryRailSection}
+                    onRetrySection={onRetrySection}
+                    onRetryExpandedSection={onRetryExpandedSection}
+                    onCopyDetails={onCopyDetails}
+                    renderCheckConnection={renderCheckConnection}
+                    offline={offline}
+                  />
+                </>
+              )}
+            </section>
+            <QuickLookHost
+              onOpenManga={onOpenManga}
+              onOpenChapter={onOpenChapter}
+              sourceLabels={sourceLabels}
+            />
+          </div>
+        </PageContainer>
+        {dock ? (
+          <DiscoverSourceDock
+            providers={providers}
+            activeProviderId={activeProvider.providerId}
+            onSelectProvider={onSelectProvider}
+            onBrowseProviders={onBrowseProviders}
           />
-        </div>
-      </PageContainer>
+        ) : null}
+      </div>
     </LibraryEntriesProvider>
   );
 }
@@ -1546,11 +1441,9 @@ function DiscoverHintSurface({
 function DiscoverBrowserSurface({
   browserRef,
   failure,
-  providers,
   activeProvider,
   isExpandedView,
   expandedSectionState,
-  onSelectProvider,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
@@ -1566,16 +1459,16 @@ function DiscoverBrowserSurface({
   offline,
   phone,
   largeCoverUrl,
+  onStartReading,
+  startingMangaId,
   notices,
 }: PosterPanelProps & {
   browserRef: Ref<HTMLDivElement>;
   offline: boolean;
   failure: DiscoverPageFailure | undefined;
-  providers: readonly DiscoverProviderFeed[];
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
-  onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   /** Card overflow actions (add to library, open source); omitted leaves them inert. */
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -1596,14 +1489,14 @@ function DiscoverBrowserSurface({
     <DiscoverProviderBrowser
       phone={phone}
       largeCoverUrl={largeCoverUrl}
+      onStartReading={onStartReading}
+      startingMangaId={startingMangaId}
       notices={notices}
       browserRef={browserRef}
       offline={offline}
-      providers={providers}
       activeProvider={activeProvider}
       isExpandedView={isExpandedView}
       expandedSectionState={expandedSectionState}
-      onSelectProvider={onSelectProvider}
       onOpenManga={onOpenManga}
       {...(onResultAction === undefined ? {} : { onResultAction })}
       {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
@@ -1631,19 +1524,6 @@ function sharedSectionFailureValue<T>(
   return rest.every((section) => pick(section) === value) ? value : undefined;
 }
 
-/**
- * The section the Spotlight draws from: Trending, or for a source without one the first section
- * in page order that is loading or has titles. Waiting for an earlier section that is still
- * loading keeps the Spotlight from changing title once shown; `undefined` when every section
- * settled without titles, so the skeleton always ends.
- */
-function spotlightSection(sections: readonly DiscoverSection[]): DiscoverSection | undefined {
-  return (
-    sections.find((section) => section.id === 'trending') ??
-    sections.find((section) => section.status === 'loading' || section.results.length > 0)
-  );
-}
-
 /** Whether the Spotlight slot holds anything: a title, or the frame of one that may still come. */
 function hasSpotlight(
   provider: DiscoverProviderFeed,
@@ -1662,10 +1542,12 @@ function hasSpotlight(
   );
 }
 
-/** What only the phone's poster needs, passed from the page to the Spotlight slot. */
+/** What the poster needs, passed from the page to the Spotlight slot. */
 interface PosterProps {
   readonly phone: boolean;
   readonly largeCoverUrl: DiscoverPageProps['largeCoverUrl'] | undefined;
+  readonly onStartReading: DiscoverPageProps['onStartReading'] | undefined;
+  readonly startingMangaId: MangaId | undefined;
 }
 
 interface PosterPanelProps extends PosterProps {
@@ -1673,16 +1555,17 @@ interface PosterPanelProps extends PosterProps {
   readonly notices: ReactNode;
 }
 
-/** The Spotlight slot: a loading frame while its section settles, then the real Spotlight. */
+/** The Spotlight slot: a loading frame while its section settles, then the poster. */
 function DiscoverSpotlightSlot({
   provider,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
-  phone,
   largeCoverUrl,
+  onStartReading,
+  startingMangaId,
   quietNote,
-}: PosterProps & {
+}: Omit<PosterProps, 'phone'> & {
   /** The calm note, when the empty poster frame carries it. */
   quietNote: ReactNode;
   provider: DiscoverProviderFeed;
@@ -1691,40 +1574,30 @@ function DiscoverSpotlightSlot({
   libraryMangaIds?: ReadonlySet<MangaId>;
 }) {
   const section = spotlightSection(provider.sections);
-  const spotlightManga = section?.results[0];
   if (section === undefined) return null;
-  if (spotlightManga === undefined && section.status === 'loading') {
-    return <DiscoverSpotlightSkeleton />;
+  if (section.results.length === 0 && section.status === 'loading') {
+    return <DiscoverPosterHeroSkeleton />;
   }
-  if (spotlightManga === undefined && section.error?.transient === true) {
+  if (section.results.length === 0 && section.error?.transient === true) {
     return (
       <div className={cn('relative', STILL_PLACEHOLDER_CLASSES)}>
-        <DiscoverSpotlightSkeleton />
+        <DiscoverPosterHeroSkeleton />
         {quietNote}
       </div>
     );
   }
-  if (spotlightManga === undefined) return null;
-  if (phone) {
-    return (
-      <DiscoverPosterHero
-        key={`${provider.providerId}:${section.id}`}
-        titles={section.results}
-        sectionTitle={section.title}
-        largeCoverUrl={largeCoverUrl}
-        libraryMangaIds={libraryMangaIds}
-        onOpenManga={onOpenManga}
-        onResultAction={onResultAction}
-      />
-    );
-  }
+  if (section.results.length === 0) return null;
   return (
-    <DiscoverSpotlight
-      manga={spotlightManga}
+    <DiscoverPosterHero
+      key={`${provider.providerId}:${section.id}`}
+      titles={section.results}
       sectionTitle={section.title}
+      largeCoverUrl={largeCoverUrl}
+      libraryMangaIds={libraryMangaIds}
+      startingMangaId={startingMangaId}
       onOpenManga={onOpenManga}
-      {...(onResultAction === undefined ? {} : { onResultAction })}
-      inLibrary={libraryMangaIds?.has(spotlightManga.id) ?? false}
+      onStartReading={onStartReading}
+      onResultAction={onResultAction}
     />
   );
 }
@@ -1771,6 +1644,8 @@ function DiscoverRailSections({
   renderCheckConnection,
   phone,
   largeCoverUrl,
+  onStartReading,
+  startingMangaId,
   notices,
 }: PosterPanelProps & {
   provider: DiscoverProviderFeed;
@@ -1806,8 +1681,8 @@ function DiscoverRailSections({
         }
       />
     );
-  // A phone's empty poster fills the first screen: the note goes over it, not under the fold.
-  const noteOnPoster = phone && spotlightSection(provider.sections)?.results.length === 0;
+  // The empty poster fills the first screen: the note goes over it, not under the fold.
+  const noteOnPoster = spotlightSection(provider.sections)?.results.length === 0;
   return (
     <>
       {hasLoadingSection && !offline ? (
@@ -1822,8 +1697,9 @@ function DiscoverRailSections({
       <div className={SPOTLIGHT_SLOT}>
         <DiscoverSpotlightSlot
           provider={provider}
-          phone={phone}
           largeCoverUrl={largeCoverUrl}
+          onStartReading={onStartReading}
+          startingMangaId={startingMangaId}
           quietNote={noteOnPoster ? quietNote : null}
           onOpenManga={onOpenManga}
           {...(onResultAction === undefined ? {} : { onResultAction })}
@@ -1874,50 +1750,58 @@ function DiscoverRailSections({
   );
 }
 
-/** The ScrollTabs provider strip: one line that scrolls, with the "N more" Menu overflow. */
-function DiscoverProviderTabs({
+/**
+ * The floating source switcher (DESIGN.md §7.4.2). It is the page's last block and sticks to the
+ * bottom of the page column, so it floats over the titles and never covers the last row.
+ */
+function DiscoverSourceDock({
   providers,
+  activeProviderId,
   onSelectProvider,
+  onBrowseProviders,
 }: {
-  providers: readonly DiscoverProviderFeed[];
-  onSelectProvider: (providerId: string) => void;
+  readonly providers: readonly DiscoverProviderFeed[];
+  readonly activeProviderId: string;
+  readonly onSelectProvider: (providerId: string) => void;
+  readonly onBrowseProviders: (() => void) | undefined;
 }) {
   const { t } = useLingui();
   return (
-    <TabsList
-      aria-label={t({ id: 'discover.providers', message: 'Discover providers' })}
-      overflow="scroll"
-      className="h-11"
-      renderOverflow={({ buttonProps }) => (
-        <Menu>
-          <MenuTrigger {...buttonProps} />
-          <MenuContent
-            align="end"
-            aria-label={t({ id: 'discover.allProviders', message: 'All providers' })}
-          >
-            {providers.map((provider) => (
-              <MenuItem
-                key={provider.providerId}
-                value={provider.providerId}
-                onSelect={() => onSelectProvider(provider.providerId)}
-              >
-                {provider.providerName}
-              </MenuItem>
-            ))}
-          </MenuContent>
-        </Menu>
-      )}
+    <div
+      data-discover-source=""
+      className="pointer-events-none sticky bottom-0 z-20 mt-auto flex justify-center pt-2 pb-7 tablet:pb-6"
     >
-      {providers.map((provider) => (
-        <TabsTrigger
-          key={provider.providerId}
-          value={provider.providerId}
-          className="pointer-coarse:min-h-11"
-        >
-          {provider.providerName}
-        </TabsTrigger>
-      ))}
-    </TabsList>
+      <DockPicker
+        className="pointer-events-auto"
+        value={activeProviderId}
+        options={providers.map((provider) => ({
+          value: provider.providerId,
+          label: provider.providerName,
+        }))}
+        onValueChange={onSelectProvider}
+        labels={{
+          name: t({
+            id: 'discover.source',
+            comment: 'Names the floating button that switches the source Discover shows.',
+            message: 'Source',
+          }),
+          search: t({ id: 'discover.searchSource', message: 'Search sources…' }),
+          empty: t({ id: 'discover.noSource', message: 'No source matches' }),
+        }}
+        action={
+          onBrowseProviders === undefined
+            ? undefined
+            : {
+                label: t({
+                  id: 'discover.moreSources',
+                  comment: 'Last row of the source list: opens the store of sources.',
+                  message: 'More in the store',
+                }),
+                onSelect: onBrowseProviders,
+              }
+        }
+      />
+    </div>
   );
 }
 
@@ -2004,6 +1888,8 @@ function DiscoverProviderPanel({
   offline,
   phone,
   largeCoverUrl,
+  onStartReading,
+  startingMangaId,
   notices,
 }: PosterPanelProps & {
   offline: boolean;
@@ -2058,6 +1944,8 @@ function DiscoverProviderPanel({
     <DiscoverRailSections
       phone={phone}
       largeCoverUrl={largeCoverUrl}
+      onStartReading={onStartReading}
+      startingMangaId={startingMangaId}
       notices={notices}
       provider={provider}
       offline={offline}
@@ -2075,17 +1963,15 @@ function DiscoverProviderPanel({
 }
 
 /**
- * The provider tabs and the panel they select. A provider-less install has
+ * The panel of the source the page shows. A provider-less install has
  * nothing to browse, so the whole region steps aside; a failed section keeps
  * its row and the rest of the page instead.
  */
 function DiscoverProviderBrowser({
   browserRef,
-  providers,
   activeProvider,
   isExpandedView,
   expandedSectionState,
-  onSelectProvider,
   onOpenManga,
   onResultAction,
   libraryMangaIds,
@@ -2101,16 +1987,16 @@ function DiscoverProviderBrowser({
   offline,
   phone,
   largeCoverUrl,
+  onStartReading,
+  startingMangaId,
   notices,
 }: PosterPanelProps & {
   browserRef: Ref<HTMLDivElement>;
   /** Offline with every section failed: the page-level offline note speaks, not an error. */
   offline: boolean;
-  providers: readonly DiscoverProviderFeed[];
   activeProvider: DiscoverProviderFeed | undefined;
   isExpandedView: boolean;
   expandedSectionState: DiscoverExpandedSectionState | undefined;
-  onSelectProvider: (providerId: string) => void;
   onOpenManga: (mangaId: MangaId) => void;
   /** Card overflow actions (add to library, open source); omitted leaves them inert. */
   onResultAction?: (manga: MangaIdentity, action: string) => void;
@@ -2126,48 +2012,33 @@ function DiscoverProviderBrowser({
   onCopyDetails: ((text: string) => Promise<boolean>) | undefined;
   renderCheckConnection: ((providerId: string, providerName: string) => ReactNode) | undefined;
 }) {
-  if (providers.length === 0 || activeProvider === undefined) return null;
-  const posterLeads = hasSpotlight(activeProvider, isExpandedView, offline);
+  if (activeProvider === undefined) return null;
   return (
-    <div ref={browserRef} className="flex flex-col gap-4">
-      <Tabs value={activeProvider.providerId} onValueChange={onSelectProvider}>
-        {/* Over the phone's poster the strip hugs its tabs, on a solid plate of the page. */}
-        <div
-          className={cn(
-            posterLeads &&
-              'max-tablet:relative max-tablet:z-10 max-tablet:w-fit max-tablet:max-w-full max-tablet:rounded-control max-tablet:bg-background',
-          )}
-        >
-          <DiscoverProviderTabs providers={providers} onSelectProvider={onSelectProvider} />
-        </div>
-
-        <TabsContent value={activeProvider.providerId}>
-          <div className={SECTION_STACK}>
-            <DiscoverProviderPanel
-              phone={phone}
-              largeCoverUrl={largeCoverUrl}
-              notices={notices}
-              provider={activeProvider}
-              isExpandedView={isExpandedView}
-              expandedSectionState={expandedSectionState}
-              failedSections={failedSectionsOf(activeProvider, isExpandedView, offline)}
-              offline={offline}
-              onOpenManga={onOpenManga}
-              {...(onResultAction === undefined ? {} : { onResultAction })}
-              {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
-              onSeeAllSection={onSeeAllSection}
-              onBackFromSection={onBackFromSection}
-              onLoadMoreSection={onLoadMoreSection}
-              onLoadMoreRailSection={onLoadMoreRailSection}
-              onRetryRailSection={onRetryRailSection}
-              onRetrySection={onRetrySection}
-              onRetryExpandedSection={onRetryExpandedSection}
-              onCopyDetails={onCopyDetails}
-              renderCheckConnection={renderCheckConnection}
-            />
-          </div>
-        </TabsContent>
-      </Tabs>
+    <div ref={browserRef} className={SECTION_STACK}>
+      <DiscoverProviderPanel
+        phone={phone}
+        largeCoverUrl={largeCoverUrl}
+        onStartReading={onStartReading}
+        startingMangaId={startingMangaId}
+        notices={notices}
+        provider={activeProvider}
+        isExpandedView={isExpandedView}
+        expandedSectionState={expandedSectionState}
+        failedSections={failedSectionsOf(activeProvider, isExpandedView, offline)}
+        offline={offline}
+        onOpenManga={onOpenManga}
+        {...(onResultAction === undefined ? {} : { onResultAction })}
+        {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
+        onSeeAllSection={onSeeAllSection}
+        onBackFromSection={onBackFromSection}
+        onLoadMoreSection={onLoadMoreSection}
+        onLoadMoreRailSection={onLoadMoreRailSection}
+        onRetryRailSection={onRetryRailSection}
+        onRetrySection={onRetrySection}
+        onRetryExpandedSection={onRetryExpandedSection}
+        onCopyDetails={onCopyDetails}
+        renderCheckConnection={renderCheckConnection}
+      />
     </div>
   );
 }

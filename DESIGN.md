@@ -634,29 +634,34 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   "Loading Discover from …" status per page, suppressed while the in-context offline note is the
   page's live region; the pulse is opacity only (1.6s), static under reduced motion. Previews ask
   for two rows at the widest column count (16 titles). Reserve both equal-height rows even
-  for a single result, and the same minimum Spotlight height while loading and loaded. The Spotlight
+  for a single result. The Spotlight
   draws from Trending, else from the first section that loads with titles; it is absent when none
-  does. From the tablet class it is a card whose title takes at most three lines; on a phone it is
-  the poster below. Before
+  does. Before
   provider metadata arrives reserve the five default rails, then use the provider's section list.
   A section with no titles is left out, heading included; when a source has none at all the page
   says "Nothing here yet." once.
 
-- **On a phone the Spotlight is a poster** (below 600px, `DiscoverPosterHero`): up to five covers,
-  edge to edge from the top of the page, one per screen in a native snap scroller.
-  - **Height comes from the screen** (`poster-hero-height`: 600px at 390x844, never under 24rem), not
-    from the cover or the text, and the loading frame is the same box, so nothing moves. The title
-    paints without waiting for its art.
-  - **Text never sits on art.** The cover fades into the solid page colour, and the section label, a
-    title of at most two lines, Open and the library heart stand on that colour, so they keep the
-    theme's own contrast over any cover.
-  - **The header lies over the art** (`PageHeader overArt`): the title, the Offline chip and the
-    source tabs each sit on a solid plate of the page colour; the count and the description step
-    aside. Offline, settings and DNS notes go under the poster and never push it down;
-    the calm outage note lies over the empty frame, so Retry is on the first screen.
+- **The Spotlight is a poster** (`DiscoverPosterHero`): up to five covers, edge to edge from the top
+  of the page, one per screen in a native snap scroller. On a phone the art is behind the top and the
+  text under it; from the tablet class the art stands on the right (58%) and the text on the left.
+  - **Height comes from the screen** (`poster-hero-height`: 600px at 390x844, never under 24rem; 480px
+    from the tablet class, never under 20rem), not from the cover or the text, and the loading frame
+    is the same box, so nothing moves. The title paints without waiting for its art.
+  - **Text keeps the theme's own contrast over any cover.** On a phone the cover fades into the solid
+    page colour, where the text stands; wider, `poster-hero-fade` leaves the page colour under all of
+    it. In order: the section's name, a title of at most two lines (it opens the title page), one line
+    of numbers (score, chapter count; empty but kept when the source gives none), then "Read ch. 1"
+    or "Continue" and the library heart, 48px each. The button fills the row on a phone.
+  - **"Read ch. 1" goes straight to the reader.** Chapters not on the device yet are asked for once,
+    with a spinner in place of the play mark; with no chapter to open, the title page opens and says
+    why.
+  - **The header lies over the art** (`PageHeader overArt`): the title and a search button on solid
+    dark discs, 44px high, 20px from the top; the count and the description step aside. Offline,
+    settings and DNS notes go under the poster and never push it down; the calm outage note lies over
+    the empty frame, so Retry is on the first screen.
   - **The swipe belongs to the browser.** There are no touch handlers, a 16px strip at the start edge
-    stays outside the scroller for the system Back swipe, and 44px dots and Tab reach every slide.
-    Reduced motion makes the dots jump.
+    stays outside the scroller for the system Back swipe, and the position bars across the top (3px
+    lines in 44px targets) and Tab reach every slide. Reduced motion makes the bars jump.
   - **Large art is an extra.** The card's cover shows first; the source's larger size
     (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
     only. It has its own place in the cover cache, so it never evicts the card's cover.
@@ -684,6 +689,22 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     screen readers. The rail arrows step aside on a phone, where they would cut the heading.
   - A genre tile needs no image and no request; its tone fades out before it reaches the name.
   - Show only what the source supplies: no genres, wall, chapter line or badge without the data.
+
+### 7.4.2. The floating picker
+
+- **`DockPicker`** is one choice of the whole page as a pill near the thumb; Discover's source switcher
+  is the only one. 48px high, at least 170px wide, centred in the page column: 28px above the tab bar
+  on a phone, 24px from the bottom from the tablet class. It is the page's last block, `sticky`, so
+  the end of the page always has room for it and the last row is never under it.
+- It wears the theme's colour: a 1px ring in `--progress-fill` (3:1) and a soft glow of the primary.
+- The list opens upward (280px, 52px rows, 10px above the pill) over a dimmed page. The current choice
+  has a filled initial and a check. "More in the store" is the last row and never scrolls away.
+- **Above five choices** a search field joins at the bottom and the list scrolls above it. A mouse
+  focuses it on open; touch waits for a tap, and the list then moves above the keyboard. Enter takes
+  the first match, which is marked.
+- **Motion:** a wisp of light is drawn once around the list as it rises (`dock-rise`, `wisp-draw`),
+  then rests. Reduced motion is one plain fade; a cheap glass profile drops the wisp's blurred halo.
+- Modal like a sheet: focus stays inside, Escape and a press outside close it, focus returns.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 

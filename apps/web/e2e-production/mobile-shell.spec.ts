@@ -629,7 +629,7 @@ test(
     const checkSpotlight = async (phone: (typeof phones)[number], shot: string) => {
       await page.setViewportSize(phone);
       await page.screenshot({ path: testInfo.outputPath(`discover-${shot}-${phone.width}.png`) });
-      for (const name of ['Open', /^Save to library/]) {
+      for (const name of ['Read ch. 1', /^Save to library/]) {
         await expectAboveNav(page, spotlight.getByRole('button', { name }).first(), phone.width);
       }
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);

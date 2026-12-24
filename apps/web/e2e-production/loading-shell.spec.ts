@@ -569,7 +569,8 @@ test.describe('mobile navigation paint', () => {
         .locator('[data-discover-section-rail]')
         .getByRole('button', { name: new RegExp(DETAIL_HEADING) })
         .first();
-      await card.scrollIntoViewIfNeeded();
+      // Clear of the floating source pill, or the tap itself would scroll the list.
+      await card.evaluate((element) => element.scrollIntoView({ block: 'center' }));
       const main = page.locator('#main-content');
       const listTop = await main.evaluate((el) => el.scrollTop);
       await card.tap();

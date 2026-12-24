@@ -53,3 +53,25 @@ const SPACE: Record<DiscoverShape, string> = {
 export function phoneSpace(sectionId: string): string {
   return SPACE[discoverShape(sectionId)];
 }
+
+/** How many titles the poster holds. */
+export const MAX_POSTERS = 5;
+
+/**
+ * The section the poster draws from: Trending, or for a source without one the first section in
+ * page order that is loading or has titles. Waiting for an earlier section that is still loading
+ * keeps the poster from changing title once shown; `undefined` when every section settled without
+ * titles, so the skeleton always ends.
+ */
+export function spotlightSection<
+  T extends {
+    readonly id: string;
+    readonly status?: string;
+    readonly results: readonly unknown[];
+  },
+>(sections: readonly T[]): T | undefined {
+  return (
+    sections.find((section) => section.id === 'trending') ??
+    sections.find((section) => section.status === 'loading' || section.results.length > 0)
+  );
+}

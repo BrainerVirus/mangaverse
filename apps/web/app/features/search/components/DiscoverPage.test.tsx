@@ -145,22 +145,26 @@ describe('Discover on a phone', () => {
 
   it('Given a loaded Trending section, Then the poster lists its first five titles and each reaches its handlers', () => {
     const onOpenManga = vi.fn<(mangaId: MangaIdentity['id']) => void>();
+    const onStartReading = vi.fn<(mangaId: MangaIdentity['id']) => void>();
     const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
     renderPage({
       data: trending,
       libraryMangaIds: new Set([titles[1]!.id]),
       onOpenManga,
+      onStartReading,
       onResultAction,
     });
     const hero = screen.getByTestId('discover-spotlight');
     const slides = within(hero).getAllByRole('listitem');
-    expect(within(hero).getByRole('list', { name: 'Spotlight · Trending' })).toBeInTheDocument();
+    expect(within(hero).getByRole('list', { name: 'Trending' })).toBeInTheDocument();
     expect(slides).toHaveLength(5);
 
-    const open = within(slides[1]!).getByRole('button', { name: 'Open' });
-    expect(open).toHaveAccessibleDescription('Poster 1');
-    fireEvent.click(open);
+    fireEvent.click(within(slides[1]!).getByRole('button', { name: 'Poster 1' }));
     expect(onOpenManga).toHaveBeenLastCalledWith(titles[1]!.id);
+    const read = within(slides[1]!).getByRole('button', { name: 'Read ch. 1' });
+    expect(read).toHaveAccessibleDescription('Poster 1');
+    fireEvent.click(read);
+    expect(onStartReading).toHaveBeenLastCalledWith(titles[1]!.id);
 
     const saved = within(slides[1]!).getByRole('button', { name: 'Save to library: Poster 1' });
     expect(saved).toHaveAttribute('aria-pressed', 'true');
@@ -232,7 +236,57 @@ describe('Discover on a phone', () => {
     expect(onSeeAllSection.mock.lastCall?.[1]).toBe('popular');
   });
 
-  it('Given one title, Then there are no position dots', () => {
+  it('Given a title being looked up, Then its button is busy and ignores taps, and one already started continues', () => {
+    const onStartReading = vi.fn<(mangaId: MangaIdentity['id']) => void>();
+    const entry = { mangaId: titles[1]!.id, lastReadChapterId: 'ch-9' } as unknown as LibraryEntry;
+    renderPage({
+      data: trending,
+      onStartReading,
+      startingMangaId: titles[0]!.id,
+      libraryEntries: new Map([[titles[1]!.id, entry]]),
+    });
+    const slides = within(screen.getByTestId('discover-spotlight')).getAllByRole('listitem');
+    const busy = within(slides[0]!).getByRole('button', { name: 'Read ch. 1' });
+    expect(busy).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(busy);
+    expect(onStartReading).not.toHaveBeenCalled();
+    expect(within(slides[1]!).queryByRole('button', { name: 'Read ch. 1' })).toBeNull();
+    fireEvent.click(within(slides[1]!).getByRole('button', { name: 'Continue' }));
+    expect(onStartReading).toHaveBeenCalledWith(titles[1]!.id);
+  });
+
+  it('Given a source that tells the chapter count, Then the line under the title shows it and never names the source', () => {
+    renderPage({
+      data: pageData([
+        { id: 'trending', title: 'Trending', results: [{ ...MANGA, chapterCount: 142 }] },
+      ]),
+    });
+    const facts = document.querySelector('[data-poster-facts]');
+    expect(facts).toHaveTextContent('142 ch.');
+    expect(facts).not.toHaveTextContent('Provider');
+  });
+
+  it('Given the poster leads, Then the search button lies over it; a "See all" page has none', () => {
+    const onOpenSearch = vi.fn<() => void>();
+    const { unmount } = renderPage({ data: trending, onOpenSearch });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(onOpenSearch).toHaveBeenCalledOnce();
+    unmount();
+    renderPage({
+      onOpenSearch,
+      expandedSection: { providerId: 'p', sectionId: 'latest' },
+      expandedSectionState: {
+        title: 'Latest',
+        results: [MANGA],
+        isLoading: false,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+      },
+    });
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull();
+  });
+
+  it('Given one title, Then there are no position bars', () => {
     renderPage({ data: pageData([{ id: 'trending', title: 'Trending', results: [MANGA] }]) });
     expect(screen.queryByRole('button', { name: /^Show title/ })).toBeNull();
   });
@@ -286,7 +340,7 @@ describe('Discover on a phone', () => {
     });
     expect(screen.queryByTestId('discover-spotlight')).toBeNull();
     expect(screen.getByTestId('discover-offline-note')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1 }).className).not.toContain('max-tablet:');
+    expect(screen.getByRole('heading', { level: 1 })).not.toHaveClass('poster-disc');
   });
 });
 
@@ -298,7 +352,7 @@ describe('Discover page composition', () => {
         { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
       ]),
     });
-    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Trending');
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Trending');
     const section = screen.getByTestId('discover-section-latest');
     expect(section).toHaveAttribute('data-discover-section-rail');
     expect(section.querySelector('[data-rail]')).not.toBeNull();
@@ -311,7 +365,6 @@ describe('Discover page composition', () => {
     expect(section.querySelectorAll('[data-slot="rail-item"]')).toHaveLength(1);
     expect(section.querySelectorAll('[data-manga-card]')).toHaveLength(1);
     expect(section.querySelector('.cover-grid-browse-clamp')).toBeNull();
-    expect(screen.getByRole('tablist', { name: 'Discover providers' })).toBeInTheDocument();
   });
 
   it('picks the Spotlight by the stable section id, not its localized display title', () => {
@@ -321,7 +374,7 @@ describe('Discover page composition', () => {
         { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
       ]),
     });
-    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Tendencias');
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Tendencias');
   });
 
   it('Given a source without Trending, Then the Spotlight waits for the first section in order, then uses it', () => {
@@ -341,7 +394,7 @@ describe('Discover page composition', () => {
         { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
       ]),
     });
-    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Latest');
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Latest');
     expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('From latest');
     expect(screen.queryByTestId('discover-spotlight-skeleton')).toBeNull();
   });
@@ -353,7 +406,7 @@ describe('Discover page composition', () => {
         { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
       ]),
     });
-    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Spotlight · Popular');
+    expect(screen.getByTestId('discover-spotlight')).toHaveTextContent('Popular');
   });
 
   it('Given a source without Trending and no titles, Then neither the Spotlight nor its skeleton stays', () => {
@@ -367,30 +420,9 @@ describe('Discover page composition', () => {
     expect(screen.queryByTestId('discover-spotlight-skeleton')).toBeNull();
   });
 
-  it('keeps the provider tab strip for a single provider (one tab, still named)', () => {
+  it('names the source on the floating switcher, with a single one too', () => {
     renderPage();
-    const tabs = screen.getAllByRole('tab');
-    expect(tabs).toHaveLength(1);
-    expect(tabs[0]).toHaveTextContent('Provider');
-  });
-
-  it('Spotlight Open and Add to library reach their handlers', () => {
-    const onOpenManga = vi.fn<(mangaId: MangaIdentity['id']) => void>();
-    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
-    renderPage({
-      data: pageData([
-        { id: 'trending', title: 'Trending', status: 'ok', results: [MANGA] },
-        { id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] },
-      ]),
-      onOpenManga,
-      onResultAction,
-    });
-
-    const spotlight = screen.getByTestId('discover-spotlight');
-    fireEvent.click(within(spotlight).getByRole('button', { name: 'Open' }));
-    expect(onOpenManga).toHaveBeenCalledWith(MANGA.id);
-    fireEvent.click(within(spotlight).getByRole('button', { name: 'Add to library' }));
-    expect(onResultAction).toHaveBeenCalledWith(MANGA, 'add-to-library');
+    expect(screen.getByRole('button', { name: 'Source: Provider' })).toBeInTheDocument();
   });
 
   it('Given a rail result, When its overflow menu opens, Then it offers quick look and the library state menu items', () => {
@@ -960,7 +992,7 @@ describe('DiscoverPage session surfaces', () => {
     expect(prompt).toHaveTextContent('Sign in to browse providers');
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('tablist', { name: 'Discover providers' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Source: / })).toBeNull();
 
     fireEvent.click(within(prompt).getByRole('button', { name: 'Sign in' }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
@@ -989,7 +1021,7 @@ describe('DiscoverPage session surfaces', () => {
     expect(screen.queryByTestId('discover-section-latest-error')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
     // The provider strip and its sections are held back until the account answers.
-    expect(screen.queryByRole('tablist', { name: 'Discover providers' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Source: / })).toBeNull();
     expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
     expect(document.querySelector('[data-discover-loading]')).not.toBeNull();
   });
@@ -1034,59 +1066,6 @@ describe('DiscoverPage branch coverage', () => {
     const copyAlert = screen.getByTestId('discover-section-popular-error');
     fireEvent.click(within(copyAlert).getByRole('button', { name: 'Copy details' }));
     expect(await screen.findByText('Couldn’t copy')).toBeInTheDocument();
-  });
-
-  it('renders section status fallbacks and spotlight metadata variants', () => {
-    const fullManga: MangaIdentity = {
-      ...MANGA,
-      id: toMangaId('m-full'),
-      canonicalTitle: 'Full',
-      description: 'A synopsis',
-      coverImageUrl: 'https://example.test/cover.jpg',
-      tags: [{ label: 'One' }, { label: 'Two' }, { label: 'Three' }, { label: 'Four' }],
-      providerMappings: [
-        {
-          id: toProviderMappingId('map-other'),
-          providerId: 'prov-a' as never,
-          providerMangaId: 'remote-a' as never,
-        },
-      ],
-      defaultProviderMappingId: toProviderMappingId('map-missing'),
-    };
-    const bareManga: MangaIdentity = {
-      ...MANGA,
-      id: toMangaId('m-bare'),
-      canonicalTitle: 'Bare',
-      description: '   ',
-      tags: [],
-      providerMappings: [],
-    };
-    const { unmount } = renderPage({
-      data: pageData([
-        { id: 'trending', title: 'Trending', results: [fullManga] },
-        { id: 'latest', title: 'Latest', results: [] },
-      ]),
-      selectedProviderId: 'p',
-      libraryMangaIds: new Set([fullManga.id]),
-      onResultAction: () => {},
-    });
-    const spotlight = screen.getByTestId('discover-spotlight');
-    expect(spotlight).toHaveTextContent('Spotlight · Trending');
-    expect(within(spotlight).getByRole('button', { name: 'In library' })).toBeDisabled();
-    expect(within(spotlight).getByText('One')).toBeInTheDocument();
-    expect(within(spotlight).getByText('A synopsis')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
-    unmount();
-
-    renderPage({
-      data: pageData([
-        { id: 'trending', title: 'Trending', results: [bareManga] },
-        { id: 'latest', title: 'Latest', results: [MANGA] },
-      ]),
-    });
-    const bareSpotlight = screen.getByTestId('discover-spotlight');
-    expect(bareSpotlight).toHaveTextContent('Bare');
-    expect(within(bareSpotlight).queryByText('A synopsis')).toBeNull();
   });
 
   it('renders all-fail fallbacks, network causes, copy details, checks and no retry', async () => {
@@ -1232,7 +1211,7 @@ describe('DiscoverPage branch coverage', () => {
     expect(within(loadMore).getByText('check p')).toBeInTheDocument();
   });
 
-  it('renders settings failure without retry, hint without action, and handles tab selection', () => {
+  it('renders settings failure without retry, hint without action, and switches the source', () => {
     const onSelectProvider = vi.fn<(id: string) => void>();
     const { unmount } = renderPage({
       settingsFailure: {
@@ -1276,7 +1255,8 @@ describe('DiscoverPage branch coverage', () => {
       },
       onSelectProvider,
     });
-    fireEvent.click(screen.getByRole('tab', { name: 'Provider Two' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Source: Provider' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Provider Two' }));
     expect(onSelectProvider).toHaveBeenCalledWith('p2');
   });
 

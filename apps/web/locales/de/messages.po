@@ -2580,13 +2580,11 @@ msgstr "ja"
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.addToLibrary"
 msgstr "Zur Bibliothek hinzufügen"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
-#: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
 msgstr "Alle Anbieter"
@@ -2669,7 +2667,6 @@ msgstr "Sport"
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.inLibrary"
 msgstr "In der Bibliothek"
 
@@ -2705,11 +2702,25 @@ msgstr "Entdecken wird geladen"
 msgid "discover.loadMoreFailed"
 msgstr "Konnte nicht mehr laden"
 
+#. Last row of the source list: opens the store of sources.
+#. Last row of the source list: opens the store of sources.
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreSources"
+msgstr "Mehr im Store"
+
 #. Failure summary followed by the typed network cause.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.networkCause"
 msgstr "{summary} · Netzwerk: {networkCause}"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.noSource"
+msgstr "Keine passende Quelle"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -2733,8 +2744,6 @@ msgstr "Entdecken braucht eine Verbindung"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.open"
 msgstr "Offen"
 
@@ -2759,15 +2768,22 @@ msgstr "Neue Kapitel"
 msgid "discover.providerLoadFailed"
 msgstr "{providerName} konnte Entdecken nicht laden."
 
+#. Button on the Discover poster: opens the first chapter. Keep it short.
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.providers"
-msgstr "Anbieter in Entdecken"
+#: app/features/search/components/DiscoverPosterHero.tsx
+msgid "discover.readFirst"
+msgstr "Kap. 1 lesen"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.retryMore"
 msgstr "Laden weiterer Titel erneut versuchen"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.searchSource"
+msgstr "Quelle suchen…"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPhoneSections.tsx
@@ -2853,7 +2869,7 @@ msgstr "Einstellungen konnten nicht gelesen werden"
 msgid "discover.settingsFailedMessage"
 msgstr "Entdecken zeigt nur sichere Inhalte an. Versuchen Sie erneut, Ihre Inhaltseinstellungen zu laden."
 
-#. Position dot under the Discover poster: shows that title.
+#. Position bar over the Discover poster: shows that title.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.showPoster"
@@ -2874,13 +2890,13 @@ msgstr "Anmeldung beim Anbieter"
 msgid "discover.signIn.title"
 msgstr "Melden Sie sich an, um nach Anbietern zu suchen"
 
-#. Spotlight label followed by the section it draws from.
-#. Spotlight label followed by the section it draws from.
+#. Names the floating button that switches the source Discover shows.
+#. Names the floating button that switches the source Discover shows.
 #. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
-msgid "discover.spotlight"
-msgstr "Spotlight · {sectionTitle}"
+msgid "discover.source"
+msgstr "Quelle"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3161,6 +3177,16 @@ msgstr "Dialog und Blatt"
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.dialog.titleText"
 msgstr "Eine gezielte Entscheidung"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.description"
+msgstr "Öffnet sich nach oben. Bei mehr als fünf Optionen gibt es ein Suchfeld."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.title"
+msgstr "Schwebende Auswahl"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -7172,6 +7198,7 @@ msgstr "Klare Auswahl"
 #. js-lingui-explicit-id
 #: app/features/library/components/ContinueCard.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "library.continue.action"
 msgstr "Weiter"
 
@@ -8347,13 +8374,13 @@ msgstr "Wähle Kategorien für diesen Titel."
 
 #. Spoken for the short chapter count on a title card.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCount"
 msgstr "Kapitel: {count}"
 
 #. Very short chapter count on a title card, e.g. 142 ch.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCountShort"
 msgstr "{count} Kap."
 
@@ -8365,7 +8392,7 @@ msgstr "Wählen Sie eine Aktion für {title}."
 
 #. Spoken for the star and number on a title card: the readers’ score.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.communityScore"
 msgstr "Bewertung {score} von 10"
 
@@ -9871,6 +9898,7 @@ msgstr "Primär"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
+#: app/features/search/components/DiscoverPage.tsx
 msgid "nav.search"
 msgstr "Suchen"
 

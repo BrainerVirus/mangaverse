@@ -96,6 +96,7 @@
       "shard": 7,
       "estimatedSeconds": 506.69,
       "files": [
+        "e2e-production/discover-source.spec.ts",
         "e2e-production/advanced-routes.spec.ts",
         "e2e-production/challenge-data.spec.ts",
         "e2e-production/challenge-loop.spec.ts",

@@ -156,7 +156,10 @@ describe('/discover route provider feed', () => {
 
     expect(mocks.readInstalledExtensions).toHaveBeenCalledTimes(1);
     expect(container.textContent).toContain('Healthy');
-    expect(container.querySelectorAll('[role="tab"]')).toHaveLength(1);
+    // The source list offers the healthy one alone.
+    act(() => container.querySelector<HTMLElement>('[data-dock-pill]')?.click());
+    const sources = [...document.querySelectorAll('[data-dock-option]')];
+    expect(sources.map((source) => source.textContent)).toEqual(['HHealthy']);
     expect(container.textContent).not.toContain('Could not load discover feed');
     expect(container.textContent).not.toContain('Browse providers');
   });
