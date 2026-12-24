@@ -143,6 +143,7 @@ CI runs both after the build; run both before reporting a change.
 - Install: `pnpm install`
 - Dev: `pnpm dev` (web), `pnpm dev:web`, `pnpm dev:desktop`
 - Checks: `pnpm lint` / `lint:fix` / `lint:baseline` / `lint:ui-baseline`, `pnpm format` / `format:check` (oxfmt), `pnpm typecheck`, `pnpm test`, `pnpm run doctor`, `pnpm knip`
+- Local load: Vitest uses at most 4 workers outside CI (`VITEST_MAX_WORKERS` changes it, also through Turbo) and `pnpm test` runs one package at a time. The E2E server ends by itself when its run is killed (`exit-with-runner.mjs`).
 - Builds: `pnpm build`, `pnpm --filter @app/web build`, `pnpm --filter @app/desktop build`; clean with `pnpm clean`
 - Recipe test: `pnpm recipe:test <file> [--query text] [--op search] [--record dir] [--replay dir] [--json]` runs a recipe against its real site (one request every 2 s) or a recording. Exit codes: 0 pass, 1 recipe problem, 2 site unreachable. It uses your own IP, so a pass does not prove the site works through the gateway. Use `pnpm --silent` with `--json`.
 - Daily source check: `pnpm recipe:health-kit <repository>...` writes the check (workflow, issue logic, `recipe:test` in one file) into each recipe repository, stamped with the current commit. Sources: `scripts/recipe-health/`. Run it again from `main` after changing the recipe engine, `scripts/recipe-test.mjs` or the check.

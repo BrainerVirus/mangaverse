@@ -137,6 +137,8 @@ export default defineConfig({
     // never reaches a real project. Other specs see the sign-in form but make no call.
     env: {
       PORT: String(port),
+      // The server ends when this process does, even when it is killed (exit-with-runner.mjs).
+      E2E_RUNNER_PID: String(process.pid),
       SUPABASE_URL: process.env.SUPABASE_URL ?? 'http://supabase.e2e.test',
       SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY ?? 'e2e-anon-key',
       GATEWAY_URL: process.env.GATEWAY_URL ?? 'http://gateway.e2e.test',
