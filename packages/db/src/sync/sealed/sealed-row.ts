@@ -28,7 +28,7 @@ export interface RowAddress {
 }
 
 /** Anything JSON can hold. Not `undefined`, which would come back as `null`. */
-export type RowValue = object | string | number | boolean | null;
+type RowValue = object | string | number | boolean | null;
 
 export type RowContent = RowAddress &
   (
