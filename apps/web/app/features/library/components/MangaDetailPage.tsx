@@ -1027,7 +1027,7 @@ function MangaDetailCover({
         data-detail-cover=""
         data-flip-id={manga.id}
         className={cn(
-          'relative max-tablet:h-full tablet:rounded-box tablet:shadow-lg',
+          'relative max-tablet:h-full max-tablet:cover-initial-rise-50 tablet:rounded-box tablet:shadow-lg',
           coverUrl !== undefined && 'overflow-hidden bg-muted tablet:edge',
         )}
       >

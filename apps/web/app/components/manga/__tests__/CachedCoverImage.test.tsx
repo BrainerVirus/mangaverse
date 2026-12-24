@@ -309,4 +309,51 @@ describe('CachedCoverImage', () => {
     expect(container.querySelector('img')?.getAttribute('src')).toBe('blob:eager');
     act(() => root.unmount());
   });
+
+  it('Given a cover that failed, Then its box shows the title initial, and the art fades in over it once images work', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes, createObjectUrl } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(ok(undefined));
+    createObjectUrl.mockResolvedValue(ok('blob:back'));
+
+    await act(async () => {
+      root.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedCoverImage
+              providerId="p"
+              mangaId="m"
+              remoteUrl="https://uploads.mangadex.org/covers/down.jpg"
+              alt="The Cloudtop Gardeners"
+              className="w-16 h-24 object-cover"
+            />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+    });
+    await flush();
+
+    const card = container.querySelector('[data-cover-initial]');
+    expect(card?.textContent).toBe('C');
+    expect(card?.getAttribute('role')).toBe('img');
+    expect(card?.getAttribute('aria-label')).toBe('The Cloudtop Gardeners');
+    expect(card).toHaveClass('w-16', 'h-24');
+    expect(container.querySelector('img')).toBeNull();
+
+    fetchBytes.mockResolvedValue(imageBytes());
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await flush();
+
+    const image = container.querySelector('img');
+    expect(image?.getAttribute('src')).toBe('blob:back');
+    expect(image).toHaveClass('motion-safe:image-arrive');
+    // The same card is still there, under the image; the image alone names the title now.
+    expect(image?.parentElement).toBe(card);
+    expect(card?.hasAttribute('role')).toBe(false);
+    act(() => root.unmount());
+    vi.useRealTimers();
+  });
 });
