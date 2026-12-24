@@ -14403,10 +14403,9 @@ msgid "store.street.next"
 msgstr "次のお店"
 
 #. js-lingui-explicit-id
-#. placeholder {0}: date ?? ''
 #: app/features/store/StorePage.tsx
 msgid "store.street.offline"
-msgstr "オフライン、{0} のリスト"
+msgstr "オフライン、{day} のリスト"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/street/StreetDock.tsx

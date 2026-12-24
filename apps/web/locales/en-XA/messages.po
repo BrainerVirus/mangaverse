@@ -14403,7 +14403,6 @@ msgid "store.street.next"
 msgstr ""
 
 #. js-lingui-explicit-id
-#. placeholder {0}: date ?? ''
 #: app/features/store/StorePage.tsx
 msgid "store.street.offline"
 msgstr ""

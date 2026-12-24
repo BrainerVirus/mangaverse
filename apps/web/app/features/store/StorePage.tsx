@@ -160,7 +160,11 @@ function useStoreSummary({ online, catalog, fetchedAt, sources, state }: Store) 
     date === null || online
       ? null
       : t({ id: 'store.summary.offline', message: `${amount} · offline, list from ${date}` });
-  return { amount, date, offline };
+  const day =
+    date === null || fetchedAt === null
+      ? ''
+      : formatters(i18n.locale).day.format(new Date(fetchedAt));
+  return { amount, date, day, offline };
 }
 
 function RefreshButton({
@@ -222,7 +226,7 @@ function StreetHeader({
 }: Pick<StorePartProps, 'store' | 'work'> & { readonly onOpen: (sourceId: string) => void }) {
   const { t } = useLingui();
   const isWide = useLayoutStore((layout) => layout.deviceLayout !== 'mobile');
-  const { amount, date, offline } = useStoreSummary(store);
+  const { amount, day, offline } = useStoreSummary(store);
   const { sources, state } = store;
   const installed = sources.filter((source) => source.installedVersion !== null).length;
   const waiting = selectWaiting(sources);
@@ -235,7 +239,7 @@ function StreetHeader({
     message: plural(count, { one: '# notice', other: '# notices' }),
   });
   // A phone has no room for the count too.
-  const saved = t({ id: 'store.street.offline', message: `Offline, list from ${date ?? ''}` });
+  const saved = t({ id: 'store.street.offline', message: `Offline, list from ${day}` });
   const find = t({ id: 'store.search.label', message: 'Find a source' });
   const note = isWide ? (offline ?? mine) : offline === null ? amount : saved;
   return (

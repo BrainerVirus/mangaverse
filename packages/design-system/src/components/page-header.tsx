@@ -106,12 +106,11 @@ export function PageHeader({
   if (inline) {
     return (
       <div data-page-header className={cn('@container flex h-11 items-center gap-2.5', className)}>
-        {/* The note is beside the title where it fits whole, else on a line of its own under it. */}
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5">
-          <h1 className="type-title max-w-full truncate leading-none max-desktop:@phone:type-display-lg max-desktop:@phone:leading-none desktop:@sm:type-display-lg desktop:@sm:leading-none">
-            {title}
-          </h1>
-          <p className="type-meta line-clamp-2 max-w-full leading-tight text-muted-foreground">
+        {/* One title line high, so the title stays where it is when a longer note no longer fits
+            beside it and goes under it. */}
+        <div className="flex h-lh min-w-0 flex-1 flex-wrap content-start items-center gap-x-2.5 type-title leading-none max-desktop:@phone:type-display-lg max-desktop:@phone:leading-none desktop:@sm:type-display-lg desktop:@sm:leading-none">
+          <h1 className="max-w-full truncate">{title}</h1>
+          <p className="max-w-full truncate font-sans type-meta leading-tight tracking-normal text-muted-foreground">
             {description}
           </p>
         </div>

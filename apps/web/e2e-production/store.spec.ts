@@ -1145,9 +1145,10 @@ for (const [option, locale] of [
     await page.goto('/extensions');
     await isOpen(page);
     const header = store(page).locator('[data-page-header]');
+    const titleTops: Record<number, number> = {};
     for (const connection of ['online', 'offline']) {
       await page.context().setOffline(connection === 'offline');
-      if (connection === 'offline') await expect(header).toContainText(/offline|hors ligne/i);
+      if (connection === 'offline') await expect(header).toContainText(/(offline|hors ligne).*\d/i);
       for (const width of [320, 360, 390]) {
         await page.setViewportSize({ width, height: 700 });
         await expect(header.getByRole('button')).toHaveAccessibleName(/^1 /);
@@ -1162,6 +1163,18 @@ for (const [option, locale] of [
             })
             .map((part) => part.textContent);
         }, width);
+        // The title stays where it is, and the note ends over the street's box.
+        const [titleTop, noteEnd, streetTop] = await page.evaluate(() => {
+          const boxOfPart = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          return [
+            boxOfPart('[data-page-header] h1').top,
+            boxOfPart('[data-page-header] p').bottom,
+            boxOfPart('[data-page-fill]').top,
+          ] as const;
+        });
+        expect(titleTop).toBe((titleTops[width] ??= titleTop));
+        expect(noteEnd).toBeLessThanOrEqual(streetTop);
         await shot(page, `header-${locale}-${width}-${connection}`);
         expect(cut, `${connection} at ${width}px`).toEqual([]);
       }
