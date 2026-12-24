@@ -81,7 +81,11 @@ export function TitlePress({
           triggerRef={menuTrigger}
           placement="quiet"
           peek={{
-            art: <CachedMangaCardCover manga={manga} className="size-full object-cover" />,
+            art: (
+              <div className="contents cover-initial-rise-40">
+                <CachedMangaCardCover manga={manga} className="size-full object-cover" />
+              </div>
+            ),
             title: manga.canonicalTitle,
           }}
         />

@@ -14,37 +14,47 @@ test.describe.configure({ timeout: 180_000 });
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 interface Finger {
-  readonly down: (y: number) => Promise<void>;
+  readonly down: (y: number, x?: number) => Promise<void>;
+  /** Puts a second finger down beside the first. */
+  readonly second: (y: number) => Promise<void>;
   readonly move: (y: number) => Promise<void>;
   readonly up: () => Promise<void>;
 }
 
 async function finger(page: Page, engine: string): Promise<Finger> {
-  const x = 195;
+  let x = 195;
   if (engine === 'chromium') {
     const cdp = await page.context().newCDPSession(page);
-    const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
-      cdp
-        .send('Input.dispatchTouchEvent', { type, touchPoints: y === undefined ? [] : [{ x, y }] })
-        .then(() => undefined);
+    const send = async (type: 'touchStart' | 'touchMove' | 'touchEnd', ...at: number[]) => {
+      const touchPoints = at.map((y, id) => ({ x: x + id * 60, y, id }));
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    };
     return {
-      down: (y) => send('touchStart', y),
+      down: (y, atX = 195) => {
+        x = atX;
+        return send('touchStart', y);
+      },
+      second: (y) => send('touchStart', y, y),
       move: (y) => send('touchMove', y),
       up: () => send('touchEnd'),
     };
   }
-  const send = (type: string, y?: number) =>
+  const send = (type: string, ...at: number[]) =>
     page.evaluate(
-      ([name, clientX, clientY]) => {
+      ([name, clientX, ys]) => {
         const event = new Event(name, { bubbles: true, cancelable: true });
-        const touches = clientY === undefined ? [] : [{ clientX, clientY }];
+        const touches = ys.map((clientY) => ({ clientX, clientY }));
         Object.defineProperty(event, 'touches', { value: touches });
         document.querySelector('main h1')?.dispatchEvent(event);
       },
-      [type, x, y] as const,
+      [type, x, at] as const,
     );
   return {
-    down: (y) => send('touchstart', y),
+    down: (y, atX = 195) => {
+      x = atX;
+      return send('touchstart', y);
+    },
+    second: (y) => send('touchstart', y, y),
     move: (y) => send('touchmove', y),
     up: () => send('touchend'),
   };
@@ -98,6 +108,16 @@ test(
     await expect.poll(() => headingTop(page)).toBe(rest);
     await expect(main.getByText(/^Checking/)).toHaveCount(0);
 
+    // A second finger makes it a pinch: the page goes back and nothing is left armed.
+    await pull(touch, 200, 260);
+    await expect(indicator.getByText('Release to refresh')).toBeVisible();
+    await touch.second(460);
+    await expect.poll(() => headingTop(page)).toBe(rest);
+    await expect(indicator).not.toHaveAttribute('data-armed');
+    await touch.up();
+    await expect.poll(() => headingTop(page)).toBe(rest);
+    await expect(indicator.getByText(/^Checking/)).toBeHidden();
+
     // Slower than a hold: a finger that pulls never opens a cover's actions.
     await pull(touch, 200, 260);
     await page.waitForTimeout(700);
@@ -125,6 +145,31 @@ test(
     }
   },
 );
+
+test('Given a title held until its actions open, When the same finger drags down, Then no check starts behind them', async ({
+  page,
+  browserName,
+  localQuickOnboarding,
+  mockMangaDex,
+}) => {
+  await seedShelves(page, { titles: 5, reading: 1 });
+  await page.goto('/library');
+  const row = page.getByRole('region', { name: 'New chapters', exact: true }).getByRole('listitem');
+  await expect(row.first()).toBeVisible({ timeout: 30_000 });
+  await slowProvider(page);
+  const touch = await finger(page, browserName);
+  const rest = await headingTop(page);
+  const box = (await row.first().boundingBox())!;
+  const y = box.y + box.height / 2;
+  await touch.down(y, box.x + 100);
+  await expect(page.getByRole('dialog', { name: /^Actions for/ })).toBeVisible();
+  for (let step = 1; step <= 8; step += 1) await touch.move(y + step * 35);
+  expect(await headingTop(page)).toBe(rest);
+  await touch.up();
+  await page.waitForTimeout(600);
+  await expect(page.locator('[data-pull-indicator]').getByText(/^Checking/)).toHaveCount(0);
+  expect(await headingTop(page)).toBe(rest);
+});
 
 test('Given a scrolled phone page or a tablet, When a finger drags down, Then nothing is checked and the tablet has the icon', async ({
   page,

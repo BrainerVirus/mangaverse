@@ -43,6 +43,7 @@ export {
 
 export {
   createPullToRefresh,
+  HOLD_EVENT,
   pullOffset,
   PULL_HOLD_PX,
   type PullToRefresh,

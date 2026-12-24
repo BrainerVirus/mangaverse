@@ -410,7 +410,9 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
   never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
   Covers sit 8px apart on phones and 16px from the tablet class. All saved is a denser wall
-  (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8) of titles only. List and compact stay framed rows.
+  (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8). A wall poster
+  keeps the unread count, offline mark, heart, title and content rating; its source, reading status
+  and progress are left out. List and compact stay framed rows.
 - **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a

@@ -1,4 +1,5 @@
 import type { MouseEvent, PointerEvent } from 'react';
+import { HOLD_EVENT } from '@app/design-system/motion';
 
 /** How long a finger rests before the hold counts. */
 export const LONG_PRESS_MS = 420;
@@ -46,6 +47,7 @@ export function createLongPress(): LongPress {
         cancel();
         if (!target.isConnected) return;
         held = true;
+        target.dispatchEvent(new CustomEvent(HOLD_EVENT, { bubbles: true }));
         onHold();
       }, LONG_PRESS_MS);
       // Momentum or a nested scroller can move the page without moving this pointer.
@@ -66,6 +68,9 @@ export function createLongPress(): LongPress {
       cancel();
       if (held) return;
       held = touching;
+      if (touching) {
+        event.currentTarget.dispatchEvent(new CustomEvent(HOLD_EVENT, { bubbles: true }));
+      }
       onHold();
     },
     swallowsClick(event) {

@@ -7,28 +7,27 @@ import type { LibraryLayoutMode } from '@app/shared';
 const WALL_CELLS = Array.from({ length: 16 }, (_, index) => index);
 
 /**
- * The update row and the first card, in their own boxes and without a name: which shelf comes first
+ * The first shelf's heading line and its card, in their own boxes and without a name: which shelf comes first
  * is not known until the database answers, so nothing here claims one.
  */
 function FirstShelfSkeleton() {
   return (
-    <>
-      <div className="flex h-11 items-center">
-        <Skeleton className="h-3 w-32" />
+    <div className="flex w-full max-w-4xl flex-col gap-3">
+      <div aria-hidden className="flex items-center type-heading">
+        {'\u00a0'}
+        <Skeleton className="h-4 w-40" />
       </div>
-      <div className="w-full max-w-4xl">
-        <Card>
-          <div className="flex items-center gap-3.5 p-3.5">
-            <Skeleton className="aspect-2/3 w-23 shrink-0" />
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <Skeleton className="h-5 w-40 max-w-full" />
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-11 w-full tablet:w-44" />
-            </div>
+      <Card>
+        <div className="flex items-center gap-3.5 p-3.5">
+          <Skeleton className="aspect-2/3 w-23 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <Skeleton className="h-5 w-40 max-w-full" />
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-11 w-full tablet:w-44" />
           </div>
-        </Card>
-      </div>
-    </>
+        </div>
+      </Card>
+    </div>
   );
 }
 

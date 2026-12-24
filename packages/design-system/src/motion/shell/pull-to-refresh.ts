@@ -11,6 +11,14 @@ const PULL_LIMIT_PX = 110;
 const PULL_SLOP_PX = 6;
 /** A refresh that did not start by now (no database yet) never will: the content goes back. */
 const START_GRACE_MS = 400;
+/** Bubbles from an element whose long press has fired: that touch is spent and may not pull too. */
+export const HOLD_EVENT = 'mangaverse:hold';
+const OVERLAYS = '[role="dialog"], [role="alertdialog"], [role="menu"]';
+
+/** Whether something is open over the page. An overlay that stays mounted while closed is hidden. */
+function overlayOpen(): boolean {
+  return [...document.querySelectorAll(OVERLAYS)].some((node) => node.closest('[hidden]') === null);
+}
 
 /** How far the content moves for a finger that travelled `distance`: ever more slowly. */
 export function pullOffset(distance: number): number {
@@ -76,17 +84,26 @@ export function createPullToRefresh({
     delete indicator.dataset['armed'];
   };
 
+  /** Drops the touch in progress; the page goes back to where it rested before it. */
+  const cancel = () => {
+    const pulled = pulling;
+    start = null;
+    pulling = false;
+    if (pulled) settle(holding ? PULL_HOLD_PX : 0);
+  };
+
   const onStart = (event: TouchEvent) => {
     const [touch] = event.touches;
     const target = event.target instanceof Element ? event.target : null;
-    start = null;
-    pulling = false;
+    // A second finger ends the pull: this is a pinch now, and no touch end will finish it.
+    cancel();
     if (
       touch === undefined ||
       event.touches.length > 1 ||
       scroller.scrollTop > 0 ||
       !enabled() ||
-      target?.closest('[role="dialog"], [role="menu"], [role="slider"]')
+      overlayOpen() ||
+      target?.closest('[role="slider"]')
     ) {
       return;
     }
@@ -95,6 +112,10 @@ export function createPullToRefresh({
   const onMove = (event: TouchEvent) => {
     const [touch] = event.touches;
     if (start === null || touch === undefined) return;
+    if (overlayOpen()) {
+      cancel();
+      return;
+    }
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
     if (!pulling) {
@@ -112,14 +133,18 @@ export function createPullToRefresh({
     else delete indicator.dataset['armed'];
   };
   const onEnd = (event: TouchEvent) => {
-    const pulled = pulling;
-    start = null;
-    pulling = false;
-    if (!pulled) return;
-    if (event.type === 'touchcancel' || offset <= PULL_HOLD_PX || !enabled()) {
-      settle(holding ? PULL_HOLD_PX : 0);
+    const refresh =
+      pulling &&
+      event.type !== 'touchcancel' &&
+      offset > PULL_HOLD_PX &&
+      enabled() &&
+      !overlayOpen();
+    if (!refresh) {
+      cancel();
       return;
     }
+    start = null;
+    pulling = false;
     settle(PULL_HOLD_PX);
     onRefresh();
     clearTimeout(grace);
@@ -132,6 +157,7 @@ export function createPullToRefresh({
   scroller.addEventListener('touchmove', onMove, { passive: false });
   scroller.addEventListener('touchend', onEnd);
   scroller.addEventListener('touchcancel', onEnd);
+  scroller.addEventListener(HOLD_EVENT, cancel);
 
   return {
     hold(refreshing, animate) {
@@ -146,6 +172,7 @@ export function createPullToRefresh({
       scroller.removeEventListener('touchmove', onMove);
       scroller.removeEventListener('touchend', onEnd);
       scroller.removeEventListener('touchcancel', onEnd);
+      scroller.removeEventListener(HOLD_EVENT, cancel);
       gsap.killTweensOf([content, indicator]);
       gsap.set(content, { clearProps: 'transform' });
       gsap.set(indicator, { clearProps: 'opacity' });

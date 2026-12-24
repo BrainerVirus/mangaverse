@@ -34,6 +34,19 @@ const headings = (page: Page) => page.locator('main h2:visible').allTextContents
 const lead = (page: Page) => page.getByRole('region', { name: /^(Continue|Start) reading$/ });
 const fresh = (page: Page) => page.getByRole('region', { name: 'New chapters', exact: true });
 
+/** Records where the first shelf's cover is held while the rows load, before anything is loaded. */
+async function watchPlaceholder(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const look = () => {
+      const cover = document.querySelector('[data-library-loading] .aspect-2\\/3');
+      if (cover !== null)
+        Object.assign(window, { placeholderTop: cover.getBoundingClientRect().top });
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+}
+
 async function expectFits(page: Page): Promise<void> {
   const wide = await page.evaluate(() => {
     const limit = document.documentElement.clientWidth;
@@ -69,6 +82,7 @@ for (const plan of CASES) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await seedShelves(page, plan);
     await observeLayoutShift(page);
+    await watchPlaceholder(page);
 
     for (const size of WIDTHS) {
       await page.setViewportSize(size);
@@ -88,6 +102,21 @@ for (const plan of CASES) {
         lead(page).getByRole('button', { name: /^(Continue|Start) reading/ }),
       ).toBeInViewport({ ratio: 1 });
       await expectFits(page);
+
+      // The placeholder's first cover waits where the loaded one lands. A title of two lines beside
+      // a wrapped button (320px) makes the card a little taller, and its cover is centred.
+      const [held, landed] = await page.evaluate(() => [
+        (window as { placeholderTop?: number }).placeholderTop,
+        document.querySelector('main section[aria-label] .aspect-2\\/3')?.getBoundingClientRect()
+          .top,
+      ]);
+      test.info().annotations.push({
+        type: 'placeholder',
+        description: `${plan.titles}-${plan.reading} ${size.width}: ${held} -> ${landed}`,
+      });
+      if (held !== undefined && landed !== undefined && plan.reading > 0) {
+        expect(Math.abs(held - landed)).toBeLessThanOrEqual(2);
+      }
 
       const shifts = await readShifts(page);
       const moved = sumShifts(shifts);
