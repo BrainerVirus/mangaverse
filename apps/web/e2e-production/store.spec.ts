@@ -86,7 +86,11 @@ async function openFixtureStore(page: Page) {
   await finishOnboarding(page);
 
   await page.route(/\.js(\?|$)/, async (route) => {
-    const response = await route.fetch();
+    // Playwright keeps these sockets open for its next fetch, and the server closes one that was
+    // idle for some seconds: a fetch at that moment dies with ECONNRESET (#863). So none is reused.
+    const response = await route.fetch({
+      headers: { ...route.request().headers(), connection: 'close' },
+    });
     const body = await response.text();
     await route.fulfill({
       response,

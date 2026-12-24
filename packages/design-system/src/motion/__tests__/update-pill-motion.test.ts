@@ -68,6 +68,9 @@ describe('update pill motion', () => {
   let pill: UpdatePillMotion;
 
   beforeEach(() => {
+    // Until GSAP has drawn its current frame it puts off a tween's start values to the next one.
+    // On a busy machine the first tests run before any frame (#855), so draw it here.
+    gsap.ticker.tick();
     parts = build();
     pill = createUpdatePillMotion(parts);
   });
