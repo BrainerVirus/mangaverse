@@ -95,7 +95,7 @@
     },
     {
       "shard": 7,
-      "estimatedSeconds": 506.69,
+      "estimatedSeconds": 551.69,
       "files": [
         "e2e-production/discover-source.spec.ts",
         "e2e-production/advanced-routes.spec.ts",
@@ -106,7 +106,8 @@
         "e2e-production/extensions-manual-key.spec.ts",
         "e2e-production/mangadex-flow.spec.ts",
         "e2e-production/offline-quiet.spec.ts",
-        "e2e-production/security-headers.spec.ts"
+        "e2e-production/security-headers.spec.ts",
+        "e2e-production/shell-sidebar.spec.ts"
       ]
     },
     {
