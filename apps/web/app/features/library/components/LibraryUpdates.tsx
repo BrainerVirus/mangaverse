@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import {
   Button,
   Sheet,
+  SheetBody,
   SheetDescription,
   SheetHeader,
   SheetTitle,
@@ -189,9 +190,11 @@ export function UpdateReviewSheet({
               })}
             </SheetDescription>
           </SheetHeader>
-          <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-4">
-            <DigestBody {...digest} />
-          </div>
+          <SheetBody>
+            <div className="flex flex-col gap-4 pb-4">
+              <DigestBody {...digest} />
+            </div>
+          </SheetBody>
         </SheetContent>
       </Sheet>
     </>

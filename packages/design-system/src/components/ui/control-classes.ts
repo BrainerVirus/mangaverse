@@ -28,3 +28,10 @@ export const POPUP_PRESENCE = cn(
   'data-closed:animate-out data-closed:fade-out-0 data-closed:duration-popup-out data-closed:ease-decisive data-closed:fill-mode-forwards',
   'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
 );
+
+/**
+ * A 52px row of a bottom sheet: a 20px icon, 12px of air, then plain text. Rows that follow each
+ * other sit in a `divide-y divide-border` list.
+ */
+export const sheetRowClass =
+  'flex min-h-13 w-full min-w-0 items-center gap-3 rounded-control px-1 py-2 text-start type-body text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&>svg]:size-5 [&>svg]:shrink-0';

@@ -23,12 +23,25 @@ import { useTheme } from '@/providers/theme-provider.js';
 
 /**
  * A three-dot theme swatch. `themeId` paints that built-in theme's light swatch (the menu preview);
- * `live` paints the active theme's resolved tokens (footer and More sheet).
+ * `live` paints the active theme's resolved tokens (the sidebar footer). `lg` is the sheet's tiles.
  */
-export function ThemeSwatch({ themeId, live = false }: { themeId?: string; live?: boolean }) {
+export function ThemeSwatch({
+  themeId,
+  live = false,
+  size,
+}: {
+  themeId?: string;
+  live?: boolean;
+  size?: 'lg';
+}) {
   const attrs = live ? { 'data-swatch-live': '' } : { 'data-theme-swatch': themeId ?? '' };
   return (
-    <span {...attrs} aria-hidden="true" className="inline-flex shrink-0 items-center">
+    <span
+      {...attrs}
+      {...(size === undefined ? {} : { 'data-swatch-size': size })}
+      aria-hidden="true"
+      className="inline-flex shrink-0 items-center"
+    >
       <span data-swatch-dot="" />
       <span data-swatch-dot="" />
       <span data-swatch-dot="" />
@@ -72,9 +85,19 @@ export interface ThemeMenuProps {
 }
 
 interface ThemeOptionsProps {
-  /** `sheet` shows the modes as 44px text segments; `popover` keeps the compact icon segments. */
+  /**
+   * `sheet` shows the modes as 44px text segments and the themes as two columns of tiles;
+   * `popover` keeps the compact icon segments and one column of rows.
+   */
   readonly layout: 'popover' | 'sheet';
 }
+
+/** A tile grows with a wrapped name, and with the other tile of its row. */
+const THEME_TILE =
+  'flex h-full min-h-13 w-full items-center gap-2.5 rounded-control border border-border px-2.5 py-2 text-start type-label font-semibold text-foreground transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised';
+
+/** The outline takes the border's place, so choosing a theme never resizes its tile. */
+const THEME_TILE_SELECTED = 'bg-primary-soft outline-2 -outline-offset-2 outline-primary';
 
 /**
  * The seven built-in themes and the light/dark/system control, shared by the popover (rail and
@@ -105,12 +128,13 @@ export function ThemeOptions({ layout }: ThemeOptionsProps) {
   ] as const;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn('flex flex-col', sheet ? 'gap-3.5' : 'gap-3')}>
       <SegmentedControl<ThemeAppearancePreference>
         label={t({ id: 'settings.appearance', message: 'Appearance' })}
         value={appearance}
         fill
         size={sheet ? 'lg' : 'default'}
+        soft={sheet}
         onChange={(next) =>
           setThemeSettings({
             ...settings,
@@ -123,7 +147,7 @@ export function ThemeOptions({ layout }: ThemeOptionsProps) {
       />
       <ul
         aria-label={t({ id: 'settings.nav.theme', message: 'Theme' })}
-        className="flex flex-col gap-0.5"
+        className={sheet ? 'grid grid-cols-2 gap-2' : 'flex flex-col gap-0.5'}
       >
         {MANGA_THEME_IDS.map((themeId) => {
           const preset = getThemePreset(themeId);
@@ -132,18 +156,27 @@ export function ThemeOptions({ layout }: ThemeOptionsProps) {
             <li key={themeId}>
               <button
                 type="button"
+                data-theme-choice={themeId}
                 aria-pressed={selected}
                 onClick={() => setThemeSettings({ ...settings, themeId })}
-                className={cn(
-                  'flex min-h-11 w-full items-center gap-2 rounded-control-sm px-2 py-1.5 text-start text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                  selected && 'bg-muted',
-                )}
+                className={
+                  sheet
+                    ? cn(THEME_TILE, selected ? THEME_TILE_SELECTED : 'hover:bg-muted')
+                    : cn(
+                        'flex min-h-11 w-full items-center gap-2 rounded-control-sm px-2 py-1.5 text-start text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                        selected && 'bg-muted',
+                      )
+                }
               >
-                <ThemeSwatch themeId={themeId} />
-                <span data-theme-name={themeId} className="min-w-0 flex-1 wrap-break-word">
+                <ThemeSwatch themeId={themeId} {...(sheet ? { size: 'lg' } : {})} />
+                {/* The popover sets each name in its theme's own face; the tiles keep one. */}
+                <span
+                  {...(sheet ? {} : { 'data-theme-name': themeId })}
+                  className="min-w-0 flex-1 wrap-break-word"
+                >
                   {themePresetName(themeId, i18n, preset.name)}
                 </span>
-                {selected ? (
+                {selected && !sheet ? (
                   <Check aria-hidden="true" className="size-4 shrink-0 text-foreground" />
                 ) : null}
               </button>
@@ -155,8 +188,8 @@ export function ThemeOptions({ layout }: ThemeOptionsProps) {
   );
 }
 
-/** The full-width "All themes…" row under the options, in the popover and the More sheet. */
-export const ALL_THEMES_CLASS =
+/** The full-width "All themes…" row under the options. */
+const ALL_THEMES_CLASS =
   'flex min-h-11 w-full items-center justify-center rounded-control-sm px-2 py-1.5 text-center text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring';
 
 /**

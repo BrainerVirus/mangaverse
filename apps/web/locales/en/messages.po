@@ -9780,7 +9780,6 @@ msgid "migration.verifying.live"
 msgstr "Checking provider mappings, chapters, reading progress and downloads."
 
 #. js-lingui-explicit-id
-#: app/components/shell/MobileBottomNav.tsx
 #: app/components/shell/ThemeMenu.tsx
 msgid "nav.allThemes"
 msgstr "All themes…"

@@ -80,6 +80,20 @@ export async function showReaderControls(page: Page): Promise<void> {
 }
 
 /**
+ * After the reader's settings button: a phone opens the short View sheet first, so step through its
+ * Settings row; wider screens are on the full settings already.
+ */
+export async function throughViewSheet(page: Page): Promise<void> {
+  const view = page.getByRole('dialog', { name: /^(View|Vista)$/ });
+  await expect(
+    view.or(page.getByRole('dialog', { name: /^(Reader settings|Ajustes del lector)$/ })),
+  ).toBeVisible();
+  if (await view.isVisible()) {
+    await view.getByRole('button', { name: /^(Settings|Ajustes)$/ }).click();
+  }
+}
+
+/**
  * The reader's page counter, whichever surface renders it: the title metadata on
  * `md` up, the phone deck's count, or the quiet hidden-chrome count
  * (DESIGN.md §7.6). Exactly one exists at any width and chrome state, so a

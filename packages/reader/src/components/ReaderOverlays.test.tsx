@@ -100,7 +100,7 @@ describe('ReaderOverlays (Split Plates)', () => {
     expect(within(live).getByTestId('reader-status-pill')).toHaveTextContent('Saved');
   });
 
-  it('Given a phone, When the settings sheet opens, Then it holds the tap zones, fullscreen and the chapter rows', async () => {
+  it('Given a phone, When settings open, Then the short View sheet comes first and its Settings row leads to the rest', async () => {
     const user = userEvent.setup();
     const onShowTapZones = vi.fn<() => void>();
     const onMarkRead = vi.fn<(completed: boolean) => void>();
@@ -115,7 +115,17 @@ describe('ReaderOverlays (Split Plates)', () => {
         onMarkPreviousRead: () => {},
       }),
     );
+    const view = within(screen.getByRole('dialog', { name: 'View' }));
+    expect(screen.queryByRole('dialog', { name: 'Reader settings' })).toBeNull();
+    await user.click(view.getByRole('button', { name: 'Show tap zones' }));
+    expect(onShowTapZones).toHaveBeenCalledTimes(1);
+    await user.click(view.getByRole('button', { name: 'Settings' }));
+
+    expect(screen.queryByRole('dialog', { name: 'View' })).toBeNull();
     const sheet = within(screen.getByRole('dialog', { name: 'Reader settings' }));
+    expect(sheet.getByRole('radio', { name: 'This title' })).toHaveFocus();
+    // Every action has one place.
+    expect(sheet.queryByRole('button', { name: 'Show tap zones' })).toBeNull();
     expect(sheet.getByRole('button', { name: 'Maximize' })).toHaveClass('min-h-12');
     for (const name of [
       'Mark chapter read',
@@ -128,8 +138,6 @@ describe('ReaderOverlays (Split Plates)', () => {
     }
     // Phones have no keys to hint at.
     expect(sheet.queryByTestId('reader-settings-keys')).toBeNull();
-    await user.click(sheet.getByRole('button', { name: 'Show tap zones' }));
-    expect(onShowTapZones).toHaveBeenCalledTimes(1);
     await user.click(sheet.getByRole('button', { name: 'Mark chapter read' }));
     expect(onMarkRead).toHaveBeenCalledWith(true);
     expect(onCloseSettings).toHaveBeenCalledTimes(1);

@@ -398,7 +398,24 @@ for (const viewport of [
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await page.screenshot({ path: testInfo.outputPath('tema.png') });
 
-      // Back, Close, 3 modes, 7 themes and "Todos los temas…".
+      // Two columns of equal tiles, and only the current one wears the primary outline.
+      const tiles = await theme.locator('[data-theme-choice]').evaluateAll((elements) =>
+        elements.map((element) => {
+          const { left, width } = element.getBoundingClientRect();
+          const { outlineStyle, outlineWidth } = getComputedStyle(element);
+          return {
+            left: Math.round(left),
+            width: Math.round(width),
+            outlined: outlineStyle === 'solid' && outlineWidth === '2px',
+          };
+        }),
+      );
+      expect(new Set(tiles.map((tile) => tile.left)).size).toBe(2);
+      expect(new Set(tiles.map((tile) => tile.width)).size).toBe(1);
+      expect(tiles.map((tile) => tile.outlined)).toEqual([true, ...Array(6).fill(false)]);
+      await expect(theme.locator('[data-slot="sheet-handle"]')).toBeVisible();
+
+      // Back, Close, 3 modes, 7 themes and "Editor de temas".
       const reached = await reachControls(page, theme);
       expect(reached).toHaveLength(13);
       for (const control of reached) {
@@ -413,9 +430,7 @@ for (const viewport of [
 
       const canvases = new Set<string>();
       for (const id of MANGA_THEME_IDS.toReversed()) {
-        const choice = theme
-          .getByRole('button')
-          .filter({ has: page.locator(`[data-theme-name="${id}"]`) });
+        const choice = theme.locator(`[data-theme-choice="${id}"]`);
         await choice.tap();
         await expect(choice).toHaveAttribute('aria-pressed', 'true');
         await expect(theme.locator('[aria-pressed="true"]')).toHaveCount(1);
@@ -466,8 +481,8 @@ for (const viewport of [
       await expect(page.getByRole('dialog')).toHaveCount(0);
       await opener.tap();
       await openTheme();
-      await theme.getByRole('button', { name: 'Todos los temas…' }).tap();
-      await expect(page).toHaveURL(/\/theme$/, { timeout: 20_000 });
+      await theme.getByRole('button', { name: 'Editor de temas' }).tap();
+      await expect(page).toHaveURL(/\/advanced\/theme$/, { timeout: 20_000 });
       await expect(page.getByRole('dialog')).toHaveCount(0);
     });
   });

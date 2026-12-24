@@ -11,6 +11,7 @@ import {
   switchToSpanish,
   test,
   waitForPingQuiet,
+  throughViewSheet,
 } from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
@@ -298,6 +299,44 @@ test.describe('phone reader', () => {
     });
   }
 
+  for (const { theme, dark } of [
+    { theme: 'Mecha Draft', dark: true },
+    { theme: 'Shōjo Bloom', dark: false },
+  ]) {
+    test(`Given ${theme}, Then the filmstrip marks the current page in the theme's primary`, async ({
+      page,
+      quickOnboarding,
+      mockMangaDex,
+    }, testInfo) => {
+      await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: dark ? 'dark' : 'light' });
+      await page.goto('/theme');
+      await page.getByRole('button', { name: `Select ${theme} theme` }).click();
+      if (dark) {
+        await page
+          .getByRole('radiogroup', { name: 'Color mode' })
+          .getByRole('radio', { name: 'Dark', exact: true })
+          .click();
+      }
+      await waitForPingQuiet(page);
+      await openSpanishReader(page);
+      await tap(page, 0.5, 0.45);
+      await expect(toolbar(page)).toBeVisible();
+      const current = toolbar(page).locator('[data-film-page][aria-current="page"]');
+      // The browser resolves the token, so both sides are written the same way.
+      const primary = await page.evaluate(() => {
+        const probe = document.createElement('i');
+        probe.style.color = 'var(--primary)';
+        document.documentElement.append(probe);
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      });
+      await expect(current).toHaveCSS('outline-color', primary);
+      await expect(current).toHaveCSS('outline-width', '3px');
+      await page.screenshot({ path: testInfo.outputPath('deck.png') });
+    });
+  }
+
   test('Given the reader settings, When the strip is chosen or the zones asked for, Then the hint explains that layout', async ({
     page,
     quickOnboarding,
@@ -310,9 +349,11 @@ test.describe('phone reader', () => {
 
     const settings = toolbar(page).getByRole('button', { name: 'Ajustes', exact: true });
     await settings.click();
-    const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
-    await sheet.getByRole('button', { name: 'Ver zonas táctiles' }).click();
-    await expect(sheet).toHaveCount(0);
+    const view = page.getByRole('dialog', { name: 'Vista' });
+    await expect(view).toHaveCSS('opacity', '1');
+    await page.screenshot({ path: testInfo.outputPath('vista.png') });
+    await view.getByRole('button', { name: 'Mostrar zonas de toque' }).click();
+    await expect(view).toHaveCount(0);
     await expect(toolbar(page)).toHaveCount(0);
     await expect(hint(page).locator('[data-hint-action="toggleChrome"]')).toHaveText('Controles');
     // It leaves on its own.
@@ -320,6 +361,8 @@ test.describe('phone reader', () => {
 
     await tap(page, 0.5, 0.45);
     await settings.click();
+    await throughViewSheet(page);
+    const sheet = page.getByRole('dialog', { name: 'Ajustes del lector' });
     await sheet
       .getByRole('radio', { name: /vertical|tira|webtoon/i })
       .first()

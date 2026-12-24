@@ -55,6 +55,11 @@ vi.mock('@app/design-system', () => ({
   SheetHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SheetTitle: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SheetDescription: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  SparkIcon: () => null,
+  CubeIcon: () => null,
+  CloudIcon: () => null,
+  FunnelIcon: () => null,
+  sheetRowClass: '',
   cn: (...args: (string | undefined)[]) => args.filter(Boolean).join(' '),
 }));
 

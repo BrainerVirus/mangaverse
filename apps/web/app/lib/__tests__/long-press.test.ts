@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { HOLD_EVENT } from '@app/design-system/motion';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MouseEvent, PointerEvent } from 'react';
 import { createLongPress, LONG_PRESS_MS } from '../long-press.js';
@@ -16,7 +17,11 @@ function pointer(x = 0, y = 0, pointerType = 'touch') {
 }
 
 function mouse(detail = 1) {
-  return { detail, preventDefault: vi.fn<() => void>() } as unknown as MouseEvent<HTMLElement>;
+  return {
+    detail,
+    currentTarget: target,
+    preventDefault: vi.fn<() => void>(),
+  } as unknown as MouseEvent<HTMLElement>;
 }
 
 describe('createLongPress', () => {
@@ -37,6 +42,42 @@ describe('createLongPress', () => {
     press.onPointerEnd();
     expect(press.swallowsClick(mouse())).toBe(true);
     expect(press.swallowsClick(mouse())).toBe(false);
+  });
+
+  it('tells the page about a touch hold before running it, and not about a right-click', () => {
+    const order: string[] = [];
+    const heard = () => order.push('page');
+    target.addEventListener(HOLD_EVENT, heard);
+    const press = createLongPress();
+    press.onPointerDown(pointer(), () => order.push('hold'));
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(order).toEqual(['page', 'hold']);
+
+    const click = createLongPress();
+    click.onContextMenu(mouse(), () => order.push('menu'));
+    target.removeEventListener(HOLD_EVENT, heard);
+    expect(order).toEqual(['page', 'hold', 'menu']);
+  });
+
+  it('cancels the touch end of a hold, so the lift clicks nothing the hold opened', () => {
+    const lift = () => {
+      const event = new Event('touchend', { cancelable: true });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const press = createLongPress();
+    press.onPointerDown(pointer(), vi.fn<() => void>());
+    expect(lift()).toBe(false);
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    expect(lift()).toBe(true);
+    expect(lift()).toBe(false);
+
+    // A hold whose touch was cancelled leaves nothing behind for the next tap.
+    press.onPointerDown(pointer(), vi.fn<() => void>());
+    vi.advanceTimersByTime(LONG_PRESS_MS);
+    press.onPointerDown(pointer(), vi.fn<() => void>());
+    expect(lift()).toBe(false);
+    press.onPointerEnd();
   });
 
   it.each([

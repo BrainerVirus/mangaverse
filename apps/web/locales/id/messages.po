@@ -9780,7 +9780,6 @@ msgid "migration.verifying.live"
 msgstr "Memeriksa pemetaan penyedia, bab, progres baca, dan unduhan."
 
 #. js-lingui-explicit-id
-#: app/components/shell/MobileBottomNav.tsx
 #: app/components/shell/ThemeMenu.tsx
 msgid "nav.allThemes"
 msgstr "Semua tema…"

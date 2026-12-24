@@ -9780,7 +9780,6 @@ msgid "migration.verifying.live"
 msgstr "Comprobando asignaciones de proveedor, capítulos, progreso de lectura y descargas."
 
 #. js-lingui-explicit-id
-#: app/components/shell/MobileBottomNav.tsx
 #: app/components/shell/ThemeMenu.tsx
 msgid "nav.allThemes"
 msgstr "Todos los temas…"
@@ -10825,7 +10824,7 @@ msgstr "Capítulo completado"
 #. js-lingui-explicit-id
 #: app/features/reader/reader-labels.ts
 msgid "reader.view.showTapZones"
-msgstr "Ver zonas táctiles"
+msgstr "Mostrar zonas de toque"
 
 #. js-lingui-explicit-id
 #: app/features/settings/components/reader-setting-controls.ts
@@ -16091,7 +16090,7 @@ msgstr "Tinta serena sobre papel con trama de semitonos y un sello coral."
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
 msgid "theme.preset.sumiTone.name"
-msgstr "Sumi y tono"
+msgstr "Sumi & Tone"
 
 #. js-lingui-explicit-id
 #: app/features/theme/theme-preset-copy.ts
