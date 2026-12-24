@@ -129,11 +129,6 @@ function isPoster(density: Density): boolean {
   return !isRow(density);
 }
 
-/** A cover with nothing written on it. */
-function isArtOnly(density: Density): boolean {
-  return density === 'cover' || density === 'tile';
-}
-
 const ROW_COVER: Record<RowDensity, string> = {
   list: 'h-20 w-14 rounded-control',
   compact: 'h-16 w-12 rounded-control',
@@ -487,22 +482,53 @@ function PosterText({
       </span>
       {count > 0 ? (
         <span className="pointer-events-none absolute top-2 left-2 flex">
-          <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
+          {rail ? (
+            // A small cover has room for the number only, clear of the heart.
+            <Badge as="span" size="meta">
+              <span aria-hidden="true">{count}</span>
+              <span className="sr-only">
+                {t({ id: 'library.unreadCount', message: `${count} unread` })}
+              </span>
+            </Badge>
+          ) : (
+            <Badge as="span">{t({ id: 'library.unreadCount', message: `${count} unread` })}</Badge>
+          )}
         </span>
       ) : null}
     </>
   );
 }
 
+type MenuPlacement = Density | 'quiet';
+
 interface OverflowMenuProps {
   title: string;
   items: readonly ActionMenuEntry[];
   onAction: (action: string) => void;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
-  density: Density;
-  tabIndex: number | undefined;
+  /** `quiet` never shows on hover: a held row opens it, and keyboards and screen readers reach it. */
+  placement: MenuPlacement;
+  tabIndex?: number | undefined;
   peek: ActionMenuPeek;
 }
+
+// The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
+const HIDDEN_ON_TOUCH =
+  'pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal';
+const FRAMED_MENU = 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100';
+const POSTER_MENU = cn('top-11 right-1.75', HIDDEN_ON_TOUCH);
+const ART_ONLY_MENU = cn('top-1.75 right-1.75', HIDDEN_ON_TOUCH);
+
+const MENU_PLACEMENT: Record<MenuPlacement, string> = {
+  grid: POSTER_MENU,
+  rail: POSTER_MENU,
+  cover: ART_ONLY_MENU,
+  tile: ART_ONLY_MENU,
+  list: FRAMED_MENU,
+  compact: FRAMED_MENU,
+  line: cn('top-5 right-0', HIDDEN_ON_TOUCH),
+  quiet: 'top-2 right-2 not-has-focus-visible:sr-only not-has-focus-visible:whitespace-normal',
+};
 
 /**
  * The one overflow button (DESIGN.md §6), revealed on hover/focus-within on a fine pointer and
@@ -510,29 +536,23 @@ interface OverflowMenuProps {
  * pointer a framed row shows it; elsewhere the button is for screen readers and keyboards there,
  * and appears only with keyboard focus.
  */
-function OverflowMenu({
+export function OverflowMenu({
   title,
   items,
   onAction,
   triggerRef,
-  density,
+  placement,
   tabIndex,
   peek,
 }: OverflowMenuProps) {
   const { t } = useLingui();
-  const poster = isPoster(density);
-  const framed = density === 'list' || density === 'compact';
+  const poster = placement === 'quiet' || isPoster(placement);
   return (
     <div
       data-manga-card-menu
       className={cn(
         'absolute z-30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100',
-        framed
-          ? 'top-12 right-1.5 pointer-coarse:right-1 pointer-coarse:opacity-100'
-          : // The open sheet is this element's descendant, so it must not inherit `sr-only`'s nowrap.
-            'pointer-coarse:not-has-focus-visible:sr-only pointer-coarse:not-has-focus-visible:whitespace-normal',
-        poster && (isArtOnly(density) ? 'top-1.75 right-1.75' : 'top-11 right-1.75'),
-        density === 'line' && 'top-5 right-0',
+        MENU_PLACEMENT[placement],
       )}
     >
       <ActionMenu
@@ -910,7 +930,7 @@ function LocalizedMangaCard({
       items={menuItems ?? buildCardMenuItems(i18n, { inLibrary: saved })}
       onAction={openAction}
       triggerRef={menuTrigger}
-      density={variant}
+      placement={variant}
       tabIndex={pressButtonProps?.tabIndex}
       peek={{
         art: peekArt ?? <PlainCover manga={manga} />,

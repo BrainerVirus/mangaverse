@@ -9,10 +9,10 @@ import {
 
 describe('library layout metrics', () => {
   it('derives browse columns from content width and the named cover-width role', () => {
-    expect(getColumnCount('grid', 288, false)).toBe(2);
-    expect(getColumnCount('grid', 390, false)).toBe(2);
-    expect(getColumnCount('grid', 768, true)).toBe(4);
-    expect(getColumnCount('grid', 1000, true)).toBe(5);
+    expect(getColumnCount('grid', 288, false)).toBe(3);
+    expect(getColumnCount('grid', 390, false)).toBe(3);
+    expect(getColumnCount('grid', 768, true)).toBe(5);
+    expect(getColumnCount('grid', 1000, true)).toBe(7);
     expect(getColumnCount('grid', 1600, true)).toBe(8);
   });
 

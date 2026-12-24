@@ -1,82 +1,33 @@
-import { useLingui } from '@lingui/react/macro';
-import type { ReactNode } from 'react';
-import { Card, CardContent, LoadingState, Skeleton } from '@app/design-system';
+import { Card, CardContent, Skeleton, WALL_GRID_CLASSES } from '@app/design-system';
+import { MangaCardSkeleton } from '@/components/manga/manga-card.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { LibraryLayoutMode } from '@app/shared';
-import { LibraryUpdatePanel, ShelfHeading, type LibraryUpdatesControl } from './LibrarySections.js';
 
-/** A line of text as a bar: the box is the line's own height, the bar sits inside it. */
-function TextLine({
-  height,
-  children,
-}: {
-  readonly height: 'h-5' | 'h-6';
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className={height === 'h-6' ? 'flex h-6 items-center' : 'flex h-5 items-center'}>
-      {children}
-    </div>
-  );
-}
+/** Two full rows at the widest column count. */
+const WALL_CELLS = Array.from({ length: 16 }, (_, index) => index);
 
-/** One "Continue reading" card: the cover thumbnail beside three lines, in the card's own box. */
-function ContinueReadingCardSkeleton({ className }: { readonly className?: string }) {
+/**
+ * The first shelf's heading line and its card, in their own boxes and without a name: which shelf comes first
+ * is not known until the database answers, so nothing here claims one.
+ */
+function FirstShelfSkeleton() {
   return (
-    <li className={className === undefined ? 'w-70 shrink-0' : `${className} w-70 shrink-0`}>
+    <div className="flex w-full max-w-4xl flex-col gap-3">
+      <div aria-hidden className="flex items-center type-heading">
+        {'\u00a0'}
+        <Skeleton className="h-4 w-40" />
+      </div>
       <Card>
-        <CardContent className="flex items-center gap-3 p-3">
-          <Skeleton className="h-20 w-14 shrink-0" />
-          <span className="flex min-w-0 flex-col gap-1">
-            <TextLine height="h-6">
-              <Skeleton className="h-3 w-40" />
-            </TextLine>
-            <TextLine height="h-5">
-              <Skeleton className="h-3 w-28" />
-            </TextLine>
-            <TextLine height="h-5">
-              <Skeleton className="h-3 w-20" />
-            </TextLine>
-          </span>
-        </CardContent>
+        <div className="flex items-center gap-3.5 p-3.5">
+          <Skeleton className="aspect-2/3 w-23 shrink-0" />
+          <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <Skeleton className="h-5 w-40 max-w-full" />
+            <Skeleton className="h-3 w-24" />
+            <Skeleton className="h-11 w-full tablet:w-44" />
+          </div>
+        </div>
       </Card>
-    </li>
-  );
-}
-
-/** The shelves' headings are static; only the rows under them wait for the database. */
-function OverviewSkeleton() {
-  const { t } = useLingui();
-  const label = t({ id: 'library.upNext', message: 'Up next' });
-  return (
-    <section aria-label={label} className="flex flex-col gap-3">
-      <ShelfHeading>{label}</ShelfHeading>
-      <ul className="flex gap-3 overflow-hidden">
-        <ContinueReadingCardSkeleton />
-        <ContinueReadingCardSkeleton className="hidden sm:block" />
-        <ContinueReadingCardSkeleton className="hidden md:block" />
-      </ul>
-    </section>
-  );
-}
-
-function RecentlyUpdatedSkeleton() {
-  const { t } = useLingui();
-  const label = t({ id: 'library.recentlyUpdated', message: 'Recently updated' });
-  return (
-    <section aria-label={label} className="flex flex-col gap-3">
-      <ShelfHeading>{label}</ShelfHeading>
-      <ul className="flex gap-3 overflow-hidden">
-        {[0, 1, 2].map((index) => (
-          <li key={index} className="w-37 shrink-0">
-            <Skeleton className="h-49 w-full" />
-            <TextLine height="h-5">
-              <Skeleton className="h-3 w-24" />
-            </TextLine>
-          </li>
-        ))}
-      </ul>
-    </section>
+    </div>
   );
 }
 
@@ -106,7 +57,15 @@ function RowSkeleton({ layout }: { readonly layout: 'list' | 'compact' }) {
 }
 
 function TitlesSkeleton({ layout }: { readonly layout: LibraryLayoutMode }) {
-  if (layout === 'grid') return <LoadingState type="grid" columns="browse" />;
+  if (layout === 'grid') {
+    return (
+      <div aria-hidden="true" className={WALL_GRID_CLASSES}>
+        {WALL_CELLS.map((cell) => (
+          <MangaCardSkeleton key={cell} />
+        ))}
+      </div>
+    );
+  }
   if (layout === 'list') {
     return (
       <div className="flex flex-col gap-3">
@@ -129,14 +88,11 @@ function TitlesSkeleton({ layout }: { readonly layout: LibraryLayoutMode }) {
 
 export interface LibraryLoadingRegionProps {
   readonly layout: LibraryLayoutMode;
-  readonly updates: LibraryUpdatesControl | undefined;
 }
 
 /**
- * Everything under the toolbar while the library's rows load, in the order and at the sizes the
- * loaded page uses. Static chrome (the update panel and the shelf headings) is the real
- * thing, disabled where it needs the database; only the rows are
- * placeholders. The grid placeholder follows the loaded grid's columns and card ratio.
+ * Everything under the title while the library's rows load, in the order and at the sizes the
+ * loaded page uses. The grid placeholder follows the loaded grid's columns and card ratio.
  */
 export function LibraryLoadingRegion(props: LibraryLoadingRegionProps) {
   return (
@@ -146,12 +102,10 @@ export function LibraryLoadingRegion(props: LibraryLoadingRegionProps) {
   );
 }
 
-function LibraryLoadingRegionContent({ layout, updates }: LibraryLoadingRegionProps) {
+function LibraryLoadingRegionContent({ layout }: LibraryLoadingRegionProps) {
   return (
     <div aria-busy="true" data-library-loading className="flex flex-col gap-6">
-      <OverviewSkeleton />
-      {updates === undefined ? null : <LibraryUpdatePanel updates={updates} disabled />}
-      <RecentlyUpdatedSkeleton />
+      <FirstShelfSkeleton />
       <TitlesSkeleton layout={layout} />
     </div>
   );

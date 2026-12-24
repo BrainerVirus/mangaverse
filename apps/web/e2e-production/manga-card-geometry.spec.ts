@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { crc32, deflateSync } from 'node:zlib';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
-import { fixturesDir, test, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  test,
+  waitForPingQuiet,
+  setLibraryLayout,
+  ONE_TITLE_GRID,
+} from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 180_000 });
@@ -355,18 +361,14 @@ for (const run of RUNS) {
       await expect(page.getByText('In library', { exact: true })).toBeVisible();
       await waitForPingQuiet(page);
 
-      await page.goto('/library');
+      await page.goto(ONE_TITLE_GRID);
       const cards = page.locator('[data-library-card] [data-manga-card]');
       await expect(cards.first()).toBeVisible({ timeout: 20_000 });
       // The saved title carries a content rating above safe: its caution badge sits in the meta row.
       await expect(cards.first().getByText('Suggestive')).toBeVisible();
 
       for (const layout of ['Grid', 'List', 'Compact'] as const) {
-        await page.getByRole('radio', { name: layout, exact: true }).click();
-        await expect(page.getByRole('radio', { name: layout, exact: true })).toHaveAttribute(
-          'aria-checked',
-          'true',
-        );
+        await setLibraryLayout(page, layout);
         await page.waitForTimeout(400);
         await expectCalmCard(page, testInfo, cards, 0, `library-${layout}`, layout === 'Grid');
       }

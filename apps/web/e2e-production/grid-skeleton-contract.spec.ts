@@ -4,10 +4,10 @@ import { forgetSavedResults, seedLibrary, test } from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 /**
- * W2.2 acceptance, live: the loaded Library/Search browse grids must land in the columns the
- * JS role math (`getCoverGridColumnCount`) gives them, at every screen class, while Discover's
+ * W2.2 acceptance, live: the loaded Library and Search grids must land in the columns the
+ * JS role math (`getWallGridColumnCount`, `getCoverGridColumnCount`) gives them, at every screen class, while Discover's
  * one-row horizontal rails use the same 148px cover slot in their loading skeleton and loaded
- * cards; 834px keeps three grid columns on Library/Search per the owner's decision.
+ * cards; 834px keeps three grid columns on Search per the owner's decision.
  */
 
 interface GridGeometry {
@@ -22,6 +22,11 @@ function expectedColumns(width: number, viewportWidth: number): number {
   const phone = viewportWidth < 600;
   const gap = phone ? 8 : 16;
   return Math.max(1, Math.min(8, Math.floor((width + gap) / ((phone ? 140 : 168) + gap))));
+}
+
+/** The library's denser wall, mirrored from `getWallGridColumnCount`. */
+function wallColumns(width: number, viewportWidth: number): number {
+  return viewportWidth < 600 ? 3 : Math.max(1, Math.min(8, Math.floor((width + 12) / 132)));
 }
 
 async function liveGridGeometry(page: Page, selector: string): Promise<GridGeometry> {
@@ -147,7 +152,11 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
       expect(
         geometry.columns,
         `${role} columns at ${geometry.width}px on ${geometry.viewportWidth}px viewport`,
-      ).toBe(expectedColumns(geometry.width, geometry.viewportWidth));
+      ).toBe(
+        role === 'library'
+          ? wallColumns(geometry.width, geometry.viewportWidth)
+          : expectedColumns(geometry.width, geometry.viewportWidth),
+      );
     }
     expect(searchGeometry.width).toBeLessThanOrEqual(libraryGeometry.width);
 

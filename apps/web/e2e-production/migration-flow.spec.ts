@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, keepUnsignedProvider, test, TINY_JPEG, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  keepUnsignedProvider,
+  test,
+  TINY_JPEG,
+  waitForPingQuiet,
+  startLibrarySelection,
+} from './helpers.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 90_000 });
@@ -285,7 +292,7 @@ test('Given two library titles and a target provider without search, When migrat
 
 async function migrateSelectionFromLibrary(page: Page, titles: readonly string[]) {
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Select titles' }).click();
+  await startLibrarySelection(page);
   // The windowed grid mounts a selection frame only for rows on screen (W3.3), so start
   // from the grid's top and step down until each title's checkbox is mounted.
   await page.locator('main').evaluate((element) => element.scrollTo(0, 0));
@@ -667,7 +674,7 @@ test('Given a hand-off whose source provider is not installed, When migration op
   await addToLibrary(page, TITLES[0].id, TITLES[0].title);
 
   await page.goto('/library');
-  await page.getByRole('button', { name: 'Select titles' }).click();
+  await startLibrarySelection(page);
   await page.getByLabel(`Select ${TITLES[0].title}`).check();
   // Migrate lives in the bulk bar's More menu now (W3.3): not a top-level button,
   // and the menu item only exists once More opens (a sheet row on coarse pointers).

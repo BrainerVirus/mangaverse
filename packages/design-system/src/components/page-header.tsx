@@ -36,6 +36,11 @@ export interface PageHeaderProps {
   meta?: React.ReactNode;
   actions?: React.ReactNode;
   /**
+   * Icon buttons (`size="title"`) that end the title's own line. The line never wraps: the title is
+   * cut before a late accessory (the "Offline" chip) could push anything below it.
+   */
+  titleActions?: React.ReactNode;
+  /**
    * The header lies over full-bleed art: one 44px row, 12px from the art's sides and 20px from its
    * top, with the title and the actions on solid dark discs that read over any picture. It shows no
    * count or description.
@@ -68,17 +73,35 @@ function ArtHeader({ title, actions, className }: PageHeaderProps) {
   );
 }
 
-function TitleRow({
-  title,
-  count,
-  countLabel,
-  countReserve,
-}: {
+interface TitleRowProps {
   readonly title: PageHeaderProps['title'];
   readonly count: PageHeaderProps['count'];
   readonly countLabel: PageHeaderProps['countLabel'];
   readonly countReserve: PageHeaderProps['countReserve'];
-}) {
+  readonly titleActions: PageHeaderProps['titleActions'];
+}
+
+function titleClassName({
+  title,
+  count,
+  countReserve,
+  titleActions,
+}: Pick<TitleRowProps, 'title' | 'count' | 'countReserve' | 'titleActions'>): string {
+  if (titleActions === undefined) {
+    return cn(
+      'type-display-lg min-w-0 break-words',
+      count === undefined && (countReserve === undefined ? 'flex-1' : 'tablet:flex-1'),
+    );
+  }
+  return cn(
+    // The padding keeps descenders inside the box that `truncate` clips.
+    '-my-1 type-display-lg min-w-0 truncate py-1',
+    // A long word ("Perpustakaan") steps down instead of being cut beside the icons.
+    title.length > 11 && '@max-sm:type-title @max-xs:type-heading',
+  );
+}
+
+function TitleRow({ title, count, countLabel, countReserve, titleActions }: TitleRowProps) {
   const accessory = React.use(PageHeaderAccessoryContext);
   const badge =
     count !== undefined ? (
@@ -94,15 +117,10 @@ function TitleRow({
       </Badge>
     ) : null;
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <h1
-        className={cn(
-          'type-display-lg min-w-0 break-words',
-          count === undefined && (countReserve === undefined ? 'flex-1' : 'tablet:flex-1'),
-        )}
-      >
-        {title}
-      </h1>
+    <div
+      className={cn('flex items-center', titleActions === undefined ? 'flex-wrap gap-3' : 'gap-2')}
+    >
+      <h1 className={cn(titleClassName({ title, count, countReserve, titleActions }))}>{title}</h1>
       {countReserve === undefined ? (
         badge
       ) : (
@@ -120,6 +138,9 @@ function TitleRow({
         </div>
       )}
       {accessory}
+      {titleActions === undefined ? null : (
+        <div className="ms-auto flex shrink-0 items-center gap-2">{titleActions}</div>
+      )}
     </div>
   );
 }
@@ -134,6 +155,7 @@ export function PageHeader(props: PageHeaderProps) {
     back,
     meta,
     actions,
+    titleActions,
     overArt = false,
     inline = false,
     className,
@@ -159,7 +181,7 @@ export function PageHeader(props: PageHeaderProps) {
     // column, not the viewport, so a narrow main column in a wide window still wraps.
     <div data-page-header className={cn('@container', className)}>
       <div className="flex flex-col gap-3 @xl:flex-row @xl:flex-wrap @xl:items-end @xl:justify-between">
-        <div className="flex min-w-0 flex-col gap-2">
+        <div className={cn('flex min-w-0 flex-col gap-2', titleActions !== undefined && 'w-full')}>
           {back ? (
             <Button
               type="button"
@@ -177,6 +199,7 @@ export function PageHeader(props: PageHeaderProps) {
             count={count}
             countLabel={countLabel}
             countReserve={countReserve}
+            titleActions={titleActions}
           />
           {description ? <p className="type-body text-muted-foreground">{description}</p> : null}
           {meta ? <div className="flex flex-wrap gap-2">{meta}</div> : null}

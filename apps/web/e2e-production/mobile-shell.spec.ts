@@ -660,33 +660,3 @@ async function expectAboveNav(page: Page, control: Locator, width: number) {
   expect(box.y, `top at ${width}px`).toBeGreaterThanOrEqual(0);
   expect(box.y + box.height, `bottom at ${width}px`).toBeLessThanOrEqual(nav.y);
 }
-
-test(
-  'Given Reduce Transparency on a phone, Then the Library toolbar keeps its glass outline to itself',
-  { tag: '@webkit' },
-  async ({ page, quickOnboarding, mockMangaDex }, testInfo) => {
-    await page.goto('/settings/app');
-    await page.locator('#reduce-transparency').click();
-    await expect(page.locator('html')).toHaveAttribute('data-transparency', 'solid');
-    await waitForPingQuiet(page);
-    await page.goto(TITLE_PATH);
-    await page.getByRole('button', { name: 'Add to library' }).click();
-    await expect(page.getByText('In library')).toBeVisible();
-    await waitForPingQuiet(page);
-
-    await page.goto('/library');
-    const toolbar = page.getByTestId('library-toolbar');
-    await expect(toolbar).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('html')).toHaveAttribute('data-transparency', 'solid');
-    for (const width of PHONE_WIDTHS) {
-      await page.setViewportSize({ width, height: 664 });
-      const bar = await settledBox(toolbar);
-      const layer = await settledBox(toolbar.locator('.glass-refraction'));
-      await page.screenshot({ path: testInfo.outputPath(`library-solid-${width}.png`) });
-      expect(layer.height, `glass layer height at ${width}px`).toBeLessThanOrEqual(bar.height);
-      expect(layer.width, `glass layer width at ${width}px`).toBeLessThanOrEqual(bar.width);
-      expect(Math.abs(layer.y - bar.y)).toBeLessThanOrEqual(4);
-      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-    }
-  },
-);

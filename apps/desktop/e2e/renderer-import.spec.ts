@@ -292,13 +292,19 @@ const storedFiles = (userDataDir: string): string[] => {
   return existsSync(directory) ? readdirSync(directory) : [];
 };
 
+/**
+ * Narrowed by the title's name: a library of one title otherwise offers its source's popular
+ * titles, and their covers would land in the page store these tests count.
+ */
+const LIBRARY = 'app://app/library?q=Old';
+
 const coverImage = (page: Page) => page.locator(`img[data-cover-url="${CUSTOM_COVER}"]`).first();
 
 test('an old profile moves its snapshot, pages and custom cover once, then skips', async () => {
   const { userDataDir, profile: old } = await seedOldProfile();
   const { page } = await launch(userDataDir);
 
-  await page.goto('app://app/library');
+  await page.goto(LIBRARY);
   await expect(page.getByText('Old Profile Title').first()).toBeVisible({ timeout: 30_000 });
 
   // The custom cover is served from the page store, not the old IndexedDB bytes.
@@ -359,7 +365,7 @@ test('an old profile moves its snapshot, pages and custom cover once, then skips
 test('a marker whose native database is gone keeps the custom cover already in the store', async () => {
   const { userDataDir, profile: old } = await seedOldProfile();
   const first = await launch(userDataDir);
-  await first.page.goto('app://app/library');
+  await first.page.goto(LIBRARY);
   await expect(first.page.getByText('Old Profile Title').first()).toBeVisible({ timeout: 30_000 });
   const firstCover = coverImage(first.page);
   await expect
@@ -383,7 +389,7 @@ test('a marker whose native database is gone keeps the custom cover already in t
   // The stale snapshot is imported again; its cover row still names the old IndexedDB key, but
   // the stored file is the custom cover, so the pointer must follow it rather than orphan it.
   const second = await launch(userDataDir);
-  await second.page.goto('app://app/library');
+  await second.page.goto(LIBRARY);
   await expect(second.page.getByText('Old Profile Title').first()).toBeVisible({ timeout: 30_000 });
 
   const cover = coverImage(second.page);
@@ -421,7 +427,7 @@ test('a page-store write failure shows retry and export, keeps the old data, the
   });
 
   const { page } = await launch(userDataDir);
-  await page.goto('app://app/library');
+  await page.goto(LIBRARY);
 
   await expect(page.getByText('Could not import your existing data')).toBeVisible({
     timeout: 30_000,

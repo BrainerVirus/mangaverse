@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { test, waitForPingQuiet } from './helpers.js';
+import { test, waitForPingQuiet, ONE_TITLE_GRID } from './helpers.js';
 
 /** Remove now lives in the hero overflow menu (proposal §3.5) — a menu on a fine pointer,
  * a bottom sheet of rows on a coarse/phone one. Both presentations share the row marker. */
@@ -53,8 +53,8 @@ test('Given a provider manga, When it is added, favorited and removed, Then ever
   );
   await waitForPingQuiet(page);
 
-  await page.goto('/library');
-  // The recent-updates row also names the title; target the shelf card itself.
+  await page.goto(ONE_TITLE_GRID);
+  // The first shelf also names the title; target the grid card itself.
   const card = page
     .locator('[data-library-card] [data-manga-card]')
     .filter({ hasText: TITLE })

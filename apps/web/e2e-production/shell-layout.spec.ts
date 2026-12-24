@@ -317,8 +317,9 @@ test('Given responsive grids, Then the named-role track formula matches skeleton
     const libraryLoaded = await gridColumns(page, 'section[aria-label="Library titles"]');
     const libraryContentWidth = await libraryGrid.evaluate((element) => element.clientWidth);
     const libraryExpected = await libraryGrid.evaluate((element) => {
-      const min = window.innerWidth >= 600 ? 168 : 148;
-      return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 16) / (min + 16))));
+      // The wall: three covers on a phone, then 120px covers 12px apart, at most eight.
+      if (window.innerWidth < 600) return 3;
+      return Math.max(1, Math.min(8, Math.floor((element.clientWidth + 12) / 132)));
     });
     expect(libraryLoaded).toBe(libraryExpected);
     const roleGeometry = await libraryGrid.evaluate((element) => {
@@ -730,7 +731,9 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   const library = page.locator('section[aria-label="Library titles"]');
   await expect(library.locator('[data-library-card]').first()).toBeVisible({ timeout: 30_000 });
   const libraryWidth = await library.evaluate((element) => element.clientWidth);
-  expect(await gridColumns(page, 'section[aria-label="Library titles"]')).toBe(3);
+  expect(await gridColumns(page, 'section[aria-label="Library titles"]')).toBe(
+    Math.min(8, Math.floor((libraryWidth + 12) / 132)),
+  );
 
   await page.goto('/search');
   const searchbox = page.getByRole('searchbox', { name: 'Search manga' });

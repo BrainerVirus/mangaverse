@@ -148,14 +148,11 @@ test('Given a provider update fails, When Details closes, Then the original cont
   await routeMangaDex(page, 'feed', (route) =>
     route.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }),
   );
-  // The phone digest (W3.3) is a Review row whose sheet holds "Check for updates", so the
-  // check starts from the inline digest at tablet width: opening the failure sheet over the
-  // digest sheet would stack two panels and break this spec's one-panel invariant. The sheet
-  // under test ("Provider unreachable") is a right Sheet at every width.
+  // The library shows a report in a sheet of its own; Updates shows it on the page, so the sheet
+  // under test ("Provider unreachable", a right Sheet at every width) is the only panel.
   await page.setViewportSize({ width: 900, height: 700 });
-  await page.goto('/library');
-  const updates = page.getByRole('region', { name: 'Library updates' });
-  await updates.getByRole('button', { name: 'Check for updates' }).click();
+  await page.goto('/library/updates');
+  await page.getByRole('button', { name: 'Check for updates' }).first().click();
   const action = page.getByRole('button', { name: 'Details', exact: true });
   await expect(action).toHaveCount(1, { timeout: 30_000 });
   const sheet = page.getByRole('dialog', { name: 'Provider unreachable' });

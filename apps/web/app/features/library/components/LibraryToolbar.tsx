@@ -1,6 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
+import type { ReactNode, RefObject } from 'react';
 import { compareCategories } from '@/i18n/formatters';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type {
@@ -21,19 +22,11 @@ import {
 } from '@app/shared';
 
 import {
-  Badge,
   Button,
   Chip,
   ChipGroup,
-  GlassSurface,
   Input,
   Label,
-  Menu,
-  MenuContent,
-  MenuLabel,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuTrigger,
   SelectContent,
   SelectItem,
   SelectTrigger,
@@ -46,22 +39,12 @@ import {
   useStateReducer,
 } from '@app/design-system';
 import { SheetContent, Select } from '@/components/LocalizedChrome';
-import {
-  ArrowUpDown,
-  BookmarkPlus,
-  Grid3x3,
-  List,
-  Pin,
-  Rows3,
-  Search,
-  SlidersHorizontal,
-  Tags,
-  X,
-} from 'lucide-react';
+import { BookmarkPlus, Grid3x3, List, Pin, Rows3, Search, Tags, X } from 'lucide-react';
 import type { LibraryLayoutMode } from '@app/shared';
 import {
   DEFAULT_LIBRARY_VIEW_STATE,
   cloneLibraryFilter,
+  countActiveFilters,
   hasLibraryFilters,
   libraryFiltersEqual,
 } from '../view-state.js';
@@ -92,6 +75,20 @@ export interface LibraryToolbarProps {
   }) => Promise<void>;
   onRenameSavedView?: (id: LibraryViewId, name: string) => Promise<void>;
   onDeleteSavedView?: (id: LibraryViewId) => Promise<void>;
+  /** The page title owns the Search and Filters buttons; the search row and sheet follow them. */
+  chrome: LibraryChrome;
+  /** Ends the filter sheet: what the page can do besides narrowing its list. */
+  pageActions?: ReactNode;
+}
+
+/** What is open, owned by the page because the buttons sit beside its title. */
+export interface LibraryChrome {
+  readonly searchOpen: boolean;
+  readonly searchRef: RefObject<HTMLInputElement | null>;
+  readonly filtersOpen: boolean;
+  readonly onFiltersOpenChange: (open: boolean) => void;
+  /** False until the first rows are in, so the chip rows arrive with them and push nothing. */
+  readonly rowsReady: boolean;
 }
 
 const layoutOptions: { mode: LibraryLayoutMode; label: MessageDescriptor; icon: typeof Grid3x3 }[] =
@@ -190,7 +187,6 @@ type LibraryFilterPatch = {
 };
 
 interface OverlayState {
-  filtersOpen: boolean;
   categoryManagerOpen: boolean;
   saveViewOpen: boolean;
   manageViewsOpen: boolean;
@@ -200,16 +196,6 @@ const overlayReducer = (state: OverlayState, patch: Partial<OverlayState>): Over
   ...state,
   ...patch,
 });
-
-/** Filters the sheet owns; the query, category and sort are already visible in the row. */
-function countActiveFilters(viewState: LibraryViewState): number {
-  const { filter } = viewState;
-  return [
-    (filter.statuses?.length ?? 0) > 0,
-    (filter.providerIds?.length ?? 0) > 0,
-    filter.favoritesOnly === true,
-  ].filter(Boolean).length;
-}
 
 /** Empty selections are removed so the query key and the "clear" state stay identical. */
 function mergeFilter(filter: LibraryFilter, patch: LibraryFilterPatch): LibraryFilter {
@@ -229,6 +215,99 @@ function mergeFilter(filter: LibraryFilter, patch: LibraryFilterPatch): LibraryF
       ? { providerIds: merged.providerIds }
       : {}),
   };
+}
+
+function withSort(viewState: LibraryViewState, value: string): LibraryViewState {
+  const option = SORT_OPTIONS.find((candidate) => candidate.value === value);
+  return option === undefined
+    ? viewState
+    : { ...viewState, sort: { key: option.key, direction: option.direction } };
+}
+
+interface ViewControlProps {
+  readonly viewState: LibraryViewState;
+  readonly onViewStateChange: (next: LibraryViewState) => void;
+}
+
+function LayoutControl({ viewState, onViewStateChange }: ViewControlProps) {
+  const { t, i18n } = useLingui();
+  return (
+    <SegmentedControl
+      label={t({ id: 'library.layoutLabel', message: 'Library layout' })}
+      value={viewState.layout}
+      options={layoutOptions.map(({ mode, label, icon: Icon }) => ({
+        value: mode,
+        label: i18n._(label),
+        icon: <Icon aria-hidden />,
+      }))}
+      onChange={(layout) => onViewStateChange({ ...viewState, layout })}
+    />
+  );
+}
+
+/** Order and layout, in the filter sheet. */
+function SheetViewControls({ viewState, onViewStateChange }: ViewControlProps) {
+  const { t, i18n } = useLingui();
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="library-sheet-sort">{t({ id: 'library.sort', message: 'Sort' })}</Label>
+        <Select
+          value={sortValue(viewState.sort)}
+          onValueChange={(value) => onViewStateChange(withSort(viewState, value))}
+        >
+          <SelectTrigger
+            id="library-sheet-sort"
+            className="w-full"
+            aria-label={t({ id: 'library.sortLabel', message: 'Sort library' })}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {i18n._(option.label)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex flex-col items-start gap-2">
+        <span className="type-label">
+          {t({ id: 'library.layoutLabel', message: 'Library layout' })}
+        </span>
+        <LayoutControl viewState={viewState} onViewStateChange={onViewStateChange} />
+      </div>
+    </>
+  );
+}
+
+interface SearchFieldProps {
+  readonly query: string | undefined;
+  readonly onQueryChange: (query: string) => void;
+  readonly inputRef?: RefObject<HTMLInputElement | null> | undefined;
+}
+
+function SearchField({ query, onQueryChange, inputRef }: SearchFieldProps) {
+  const { t } = useLingui();
+  return (
+    <>
+      <Search
+        aria-hidden
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        ref={inputRef}
+        shape="pill"
+        type="search"
+        placeholder={t({ id: 'library.searchPlaceholder', message: 'Search library…' })}
+        aria-label={t({ id: 'library.searchLabel', message: 'Search library' })}
+        value={query ?? ''}
+        onChange={(event) => onQueryChange(event.target.value)}
+        className="pl-9"
+      />
+    </>
+  );
 }
 
 interface CategoryTabsProps {
@@ -428,6 +507,9 @@ interface FiltersSheetProps {
   onManageCategories?: (() => void) | undefined;
   readonly shelfActive: boolean;
   readonly onClearShelf?: (() => void) | undefined;
+  /** Order, layout and Save view. */
+  readonly viewControls: ReactNode;
+  readonly pageActions: ReactNode;
 }
 
 function FiltersSheet({
@@ -441,6 +523,8 @@ function FiltersSheet({
   onManageCategories,
   shelfActive,
   onClearShelf,
+  viewControls,
+  pageActions,
 }: FiltersSheetProps) {
   const { t, i18n } = useLingui();
   const activeStatus = viewState.filter.statuses?.[0];
@@ -543,6 +627,7 @@ function FiltersSheet({
           >
             {t({ id: 'library.favorites', message: 'Favorites' })}
           </Button>
+          {viewControls}
         </div>
 
         {onManageCategories !== undefined ? (
@@ -560,17 +645,12 @@ function FiltersSheet({
         ) : null}
 
         {canClearAll ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="mt-auto self-start"
-            onClick={clearAll}
-          >
+          <Button type="button" size="sm" variant="ghost" className="self-start" onClick={clearAll}>
             <X aria-hidden className="size-4" />
             {t({ id: 'library.clearFilters', message: 'Clear filters' })}
           </Button>
         ) : null}
+        {pageActions}
       </SheetContent>
     </Sheet>
   );
@@ -599,134 +679,56 @@ function LocalizedLibraryToolbar({
   onCreateSavedView,
   onRenameSavedView,
   onDeleteSavedView,
+  chrome,
+  pageActions,
 }: LibraryToolbarProps) {
-  const { t, i18n } = useLingui();
-  const [{ filtersOpen, categoryManagerOpen, saveViewOpen, manageViewsOpen }, setOverlay] =
-    useStateReducer(overlayReducer, {
-      filtersOpen: false,
+  const [{ categoryManagerOpen, saveViewOpen, manageViewsOpen }, setOverlay] = useStateReducer(
+    overlayReducer,
+    {
       categoryManagerOpen: false,
       saveViewOpen: false,
       manageViewsOpen: false,
-    });
-  const activeFilterCount = countActiveFilters(viewState);
+    },
+  );
   const filtersActive = hasLibraryFilters(viewState.filter);
   const changeFilter = (patch: LibraryFilterPatch): void =>
     onFilterChange(mergeFilter(viewState.filter, patch));
   const manageCategories =
     onOrganize === undefined ? undefined : () => setOverlay({ categoryManagerOpen: true });
+  const changeQuery = (query: string): void => changeFilter({ query });
+  const rows = !chrome.rowsReady ? null : (
+    <LibraryFilterRows
+      categories={categories}
+      filter={viewState.filter}
+      savedViews={savedViews}
+      activeShelfId={activeShelfId}
+      changeFilter={changeFilter}
+      onFilterChange={onFilterChange}
+      onSelectShelf={onSelectShelf}
+      onClearShelf={onClearShelf}
+      onRenameSavedView={onRenameSavedView}
+      onDeleteSavedView={onDeleteSavedView}
+      onManageCategories={manageCategories}
+      onOpenManageViews={() => setOverlay({ manageViewsOpen: true })}
+    />
+  );
 
   return (
     <>
-      <LibraryFilterRows
-        categories={categories}
-        filter={viewState.filter}
-        savedViews={savedViews}
-        activeShelfId={activeShelfId}
-        changeFilter={changeFilter}
-        onFilterChange={onFilterChange}
-        onSelectShelf={onSelectShelf}
-        onClearShelf={onClearShelf}
-        onRenameSavedView={onRenameSavedView}
-        onDeleteSavedView={onDeleteSavedView}
-        onManageCategories={manageCategories}
-        onOpenManageViews={() => setOverlay({ manageViewsOpen: true })}
-      />
-
-      <GlassSurface
-        level="regular"
-        data-testid="library-toolbar"
-        className="sticky top-0 z-10 max-sm:relative"
-      >
-        <div className="flex flex-wrap items-center gap-2 p-2">
-          <div className="relative w-full sm:w-auto sm:min-w-0 sm:flex-1">
-            <Search
-              aria-hidden
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              shape="pill"
-              type="search"
-              placeholder={t({ id: 'library.searchPlaceholder', message: 'Search library…' })}
-              aria-label={t({ id: 'library.searchLabel', message: 'Search library' })}
-              value={viewState.filter.query ?? ''}
-              onChange={(event) => changeFilter({ query: event.target.value })}
-              className="pl-9"
-            />
-          </div>
-          <Button type="button" variant="outline" onClick={() => setOverlay({ filtersOpen: true })}>
-            <SlidersHorizontal aria-hidden className="size-4" />
-            {t({ id: 'library.filters', message: 'Filters' })}
-            {activeFilterCount > 0 ? (
-              <>
-                {' '}
-                <Badge
-                  as="span"
-                  size="meta"
-                  aria-label={t({
-                    id: 'library.activeFilters',
-                    comment: 'Accessible name of the active filter count badge.',
-                    message: `${activeFilterCount} active`,
-                  })}
-                >
-                  {activeFilterCount}
-                </Badge>
-              </>
-            ) : null}
-          </Button>
-          <SaveViewButton
-            filtersActive={filtersActive}
-            onCreateSavedView={onCreateSavedView}
-            onOpen={() => setOverlay({ saveViewOpen: true })}
+      {chrome.searchOpen ? (
+        <search className="relative">
+          <SearchField
+            query={viewState.filter.query}
+            onQueryChange={changeQuery}
+            inputRef={chrome.searchRef}
           />
-          <SegmentedControl
-            label={t({ id: 'library.layoutLabel', message: 'Library layout' })}
-            value={viewState.layout}
-            options={layoutOptions.map(({ mode, label, icon: Icon }) => ({
-              value: mode,
-              label: i18n._(label),
-              icon: <Icon aria-hidden />,
-            }))}
-            onChange={(layout) => onViewStateChange({ ...viewState, layout })}
-          />
-          <Menu>
-            <MenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                aria-label={t({ id: 'library.sortLabel', message: 'Sort library' })}
-              >
-                <ArrowUpDown aria-hidden className="size-4" />
-                {t({ id: 'library.sort', message: 'Sort' })}
-              </Button>
-            </MenuTrigger>
-            <MenuContent>
-              <MenuRadioGroup
-                name={t({ id: 'library.sortLabel', message: 'Sort library' })}
-                value={sortValue(viewState.sort)}
-                onValueChange={(value) => {
-                  const option = SORT_OPTIONS.find((candidate) => candidate.value === value);
-                  if (option === undefined) return;
-                  onViewStateChange({
-                    ...viewState,
-                    sort: { key: option.key, direction: option.direction },
-                  });
-                }}
-              >
-                <MenuLabel>{t({ id: 'library.sortLabel', message: 'Sort library' })}</MenuLabel>
-                {SORT_OPTIONS.map((option) => (
-                  <MenuRadioItem key={option.value} value={option.value} closeOnSelect>
-                    {i18n._(option.label)}
-                  </MenuRadioItem>
-                ))}
-              </MenuRadioGroup>
-            </MenuContent>
-          </Menu>
-        </div>
-      </GlassSurface>
+        </search>
+      ) : null}
+      {rows}
 
       <FiltersSheet
-        open={filtersOpen}
-        onOpenChange={(open) => setOverlay({ filtersOpen: open })}
+        open={chrome.filtersOpen}
+        onOpenChange={chrome.onFiltersOpenChange}
         viewState={viewState}
         providers={providers}
         providerLabels={providerLabels}
@@ -736,9 +738,28 @@ function LocalizedLibraryToolbar({
         onClearShelf={onClearShelf}
         onManageCategories={
           categories.length === 0 && manageCategories !== undefined
-            ? () => setOverlay({ filtersOpen: false, categoryManagerOpen: true })
+            ? () => {
+                chrome.onFiltersOpenChange(false);
+                setOverlay({ categoryManagerOpen: true });
+              }
             : undefined
         }
+        viewControls={
+          <>
+            <SheetViewControls viewState={viewState} onViewStateChange={onViewStateChange} />
+            <div>
+              <SaveViewButton
+                filtersActive={filtersActive}
+                onCreateSavedView={onCreateSavedView}
+                onOpen={() => {
+                  chrome.onFiltersOpenChange(false);
+                  setOverlay({ saveViewOpen: true });
+                }}
+              />
+            </div>
+          </>
+        }
+        pageActions={pageActions}
       />
 
       {onOrganize !== undefined ? (

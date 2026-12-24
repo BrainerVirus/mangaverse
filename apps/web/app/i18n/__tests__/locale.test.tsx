@@ -516,16 +516,14 @@ it('renders the library surface from the Spanish catalog', async () => {
   );
   expect(screen.getByRole('region', { name: 'Biblioteca' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Biblioteca' })).toBeVisible();
-  expect(screen.getByText('Tu manga, cómics y webtoons guardados')).toBeVisible();
-  expect(screen.getByText('1 título')).toBeVisible();
-  const search = screen.getByRole('searchbox', { name: 'Buscar en la biblioteca' });
-  expect(search).toHaveAttribute('placeholder', 'Buscar en la biblioteca…');
-  expect(screen.getByRole('radiogroup', { name: 'Diseño de la biblioteca' })).toBeVisible();
-  expect(screen.getByRole('radio', { name: 'Cuadrícula' })).toBeChecked();
-  expect(screen.getByRole('button', { name: 'Ordenar biblioteca' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Todo lo guardado' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Buscar en la biblioteca' }));
+  expect(screen.getByRole('searchbox', { name: 'Buscar en la biblioteca' })).toHaveAttribute(
+    'placeholder',
+    'Buscar en la biblioteca…',
+  );
   expect(screen.getByRole('region', { name: 'Títulos de la biblioteca' })).toBeVisible();
-  expect(screen.getByText('Leyendo')).toBeVisible();
-  expect(screen.getByText('2 sin leer')).toBeVisible();
+  expect(screen.getByText('2 sin leer')).toBeInTheDocument();
 });
 
 it('renders the detail surface from the Spanish catalog', async () => {
