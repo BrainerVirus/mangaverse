@@ -142,9 +142,13 @@ Compiled checks:
   template with per-segment placeholder matching (encoded separators, dot
   segments and double-encoded traversal refused).
 - **Query names and literal values** from the template, bounded repeated
-  values; **header subset** from the reviewed operation (validated, never
-  forwarded); **language mode/count** for v2 `one`/`repeated` and wire-code
-  bounds.
+  values (16 for a parameter that carries languages, 100 for any other);
+  **header subset** from the reviewed operation (validated, never forwarded);
+  **language mode/count** for v2 `one`/`repeated` and wire-code bounds. A
+  language parameter is recognised by its placeholder name, `{language}` or
+  `{translatedLanguage}` (any name ending in `language`), or by the operation's
+  `language.queryParam`. A template that names its language values anything else
+  gets the 100 limit.
 - **Redirects**: every hop re-checks HTTPS, private/IP-literal hosts, declared
   domains, same-plan or explicit redirect edge, path template, no query and
   content type; credentials, cookies and caller headers are stripped/never sent,

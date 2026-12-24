@@ -2636,6 +2636,36 @@ msgid "discover.empty"
 msgstr "Nothing here yet."
 
 #. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.action"
+msgstr "Action"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.fantasy"
+msgstr "Fantasy"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.horror"
+msgstr "Horror"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.romance"
+msgstr "Romance"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sliceOfLife"
+msgstr "Slice of life"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sports"
+msgstr "Sports"
+
+#. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2708,6 +2738,21 @@ msgstr "Discover needs a connection"
 msgid "discover.open"
 msgstr "Open"
 
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.genres"
+msgstr "Browse by genre"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.mostRead"
+msgstr "Most read"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.newChapters"
+msgstr "New chapters"
+
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2723,6 +2768,12 @@ msgstr "Discover providers"
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.retryMore"
 msgstr "Retry loading more titles"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/queries/provider-discover.ts
+msgid "discover.section.finished"
+msgstr "Finished: read in one go"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -8303,11 +8354,29 @@ msgstr "Actions for {title}"
 msgid "mangaCard.categoriesDescription"
 msgstr "Choose categories for this title."
 
+#. Spoken for the short chapter count on a title card.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCount"
+msgstr "Chapters: {count}"
+
+#. Very short chapter count on a title card, e.g. 142 ch.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCountShort"
+msgstr "{count} ch."
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
 msgstr "Choose an action for {title}."
+
+#. Spoken for the star and number on a title card: the readers’ score.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.communityScore"
+msgstr "Rated {score} out of 10"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -8341,6 +8410,12 @@ msgstr "Added to favorites"
 msgid "mangaCard.favoriteRemoved"
 msgstr "Removed from favorites"
 
+#. Under a title in the new chapters list: its newest chapter.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.latestChapter"
+msgstr "Chapter {chapter}"
+
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
@@ -8354,6 +8429,12 @@ msgstr "Save to library: {title}"
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.moreActions"
 msgstr "More actions for {title}"
+
+#. Spoken for the +2 badge in the new chapters list.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.newChapters"
+msgstr "New chapters: {newChapters}"
 
 #. js-lingui-explicit-id
 #: app/components/manga/OfflineBadge.tsx
@@ -13906,6 +13987,13 @@ msgid "store.action.check"
 msgstr "Check"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.action.details"
+msgstr "Details"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.action.explore"
 msgstr "Explore"
@@ -13961,8 +14049,14 @@ msgstr "This source is not in the store"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
+#: app/features/store/components/street/StreetDock.tsx
 msgid "store.details.new"
 msgstr "New"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.onStreet"
+msgstr "See it on the street"
 
 #. Heading over the notes of a source version, for example "1.2.0".
 #. js-lingui-explicit-id
@@ -13970,6 +14064,11 @@ msgstr "New"
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.releaseNotes"
 msgstr "What is new in {0}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.dock.label"
+msgstr "The shop you are at"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14047,6 +14146,22 @@ msgid "store.failed.title"
 msgstr "The store did not open"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.search"
+msgstr "Search"
+
+#. The space bar key.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.space"
+msgstr "Space"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.walk"
+msgstr "Walk"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "Comic"
@@ -14062,7 +14177,7 @@ msgid "store.kind.manhwa"
 msgstr "Manhwa"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/use-place-names.ts
 msgid "store.kind.other"
 msgstr "Other"
 
@@ -14073,51 +14188,52 @@ msgstr "Webtoon"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "Loading the store"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
 msgstr "This source works only in the desktop app."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
 msgstr "You turned this source off. Turn it on again in its settings."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
 msgstr "The app does not use this source until you allow it in its settings."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.kept"
 msgstr "Your downloaded chapters and your progress are still here."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
 msgstr "This source needs MangaVerse {version} or newer."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
 msgstr "The saved list is too old to use this source here. Refresh it to go on."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
 msgstr "MangaVerse paused this source. Your downloaded chapters still open."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.review"
 msgstr "The new version asks for something more, so you review it first."
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.revoked"
 msgstr "This version was withdrawn for safety, so the app does not use it."
 
@@ -14130,6 +14246,11 @@ msgstr "The store opens here when you are connected again."
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "You are offline"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.quickLook.title"
+msgstr "Quick look"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14226,6 +14347,7 @@ msgstr "Type"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
 msgid "store.search.label"
 msgstr "Find a source"
 
@@ -14351,9 +14473,55 @@ msgid "store.signedOut.title"
 msgstr "Sign in with your account"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.street.foot"
+msgstr "MangaVerse catalogue · list from {date}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.jumps"
+msgstr "Streets"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.label"
+msgstr "Street of sources"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
 msgstr "More languages"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.next"
+msgstr "Next shop"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.offline"
+msgstr "Offline, list from {day}"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.previous"
+msgstr "Previous shop"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.title"
+msgstr "The street"
+
+#. Button: sources with an update or a problem.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.waiting"
+msgstr "{count, plural, one {# notice} other {# notices}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.installed"
+msgstr "{amount} · {installed} installed"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14439,6 +14607,17 @@ msgstr "The saved data on this device did not open. Reload the app to try again.
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "The store could not be read"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.view.list"
+msgstr "List"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.view.street"
+msgstr "Street"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

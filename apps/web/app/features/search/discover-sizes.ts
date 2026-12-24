@@ -6,6 +6,9 @@
  */
 export const DISCOVER_PREVIEW_SIZE = 16;
 
+/** The phone class (DESIGN.md §6), the exact complement of the `tablet:` variant. */
+export const POSTER_HERO_QUERY = '(width < 37.5rem)';
+
 /** One page of an expanded ("See all") section; its loading grid holds one page of cells. */
 export const DISCOVER_SECTION_PAGE_SIZE = 24;
 

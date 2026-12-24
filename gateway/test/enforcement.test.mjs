@@ -241,10 +241,7 @@ test("encoded separators, semicolons, fragments, whitespace, credentials and por
     ["https://api.mangadex.org/manga?limit=1&undeclared=2", "plan_denied"],
     ["https://api.mangadex.org/manga?includes[]=evil", "plan_denied"],
     ["https://api.mangadex.org/manga?contentRating[]=unicorn", "plan_denied"],
-    [
-      "https://api.mangadex.org/manga?limit=1&limit=2&limit=3&limit=4&limit=5&limit=6&limit=7&limit=8&limit=9&limit=10&limit=11&limit=12&limit=13&limit=14&limit=15&limit=16&limit=17",
-      "plan_denied",
-    ],
+    [`https://api.mangadex.org/manga?${Array(101).fill("limit=1").join("&")}`, "plan_denied"],
   ];
   for (const [target, error] of cases) {
     const { response, body } = await denied(harness, target, { operation: "search" });

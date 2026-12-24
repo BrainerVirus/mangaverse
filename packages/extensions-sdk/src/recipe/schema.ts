@@ -14,6 +14,8 @@ import {
   RECIPE_CONTEXT_HEADERS,
   RECIPE_LIMITS,
   RECIPE_MAP_FIELDS,
+  RECIPE_SCORE_SCALES,
+  RECIPE_V2_MAP_FIELDS,
   RECIPE_MAX_TIMEOUT_MS,
   RECIPE_OPERATIONS,
   RECIPE_PARAM_TYPES,
@@ -796,6 +798,8 @@ const operationV2BaseFields = {
   language: languagePlanSchema.optional(),
   /** Host-derived per-page Referer opt-in. Only the `pages` operation may declare it. */
   imageReferer: z.literal('origin').optional(),
+  /** The top of the source's own score range for `communityScore`; 10 when left out. */
+  scoreScale: z.literal(RECIPE_SCORE_SCALES).optional(),
 };
 
 const jsonOperationV2Schema = z.strictObject({
@@ -950,6 +954,15 @@ function checkMapOperation(
       }
     }
   }
+}
+
+function checkScoreScale(
+  ctx: z.RefinementCtx,
+  operation: RecipeOperationName,
+  op: RecipeOperationV2,
+): void {
+  if (op.scoreScale === undefined || 'communityScore' in op.map) return;
+  addOperationIssue(ctx, operation, 'scoreScale needs a communityScore map field', ['scoreScale']);
 }
 
 function checkPaginationOperation(
@@ -1393,7 +1406,16 @@ function checkRecipeOperations(
     const operation = recipe.operations[name];
     if (operation === undefined) continue;
     checkOperation(ctx, name, operation, recipe.domains);
-    if (languagePlan) checkLanguagePlan(ctx, name, operation as RecipeOperationV2);
+    if (languagePlan) {
+      checkLanguagePlan(ctx, name, operation as RecipeOperationV2);
+      checkScoreScale(ctx, name, operation as RecipeOperationV2);
+    } else {
+      for (const key of RECIPE_V2_MAP_FIELDS) {
+        if (key in operation.map) {
+          addOperationIssue(ctx, name, `map field "${key}" needs schemaVersion 2`, ['map', key]);
+        }
+      }
+    }
   }
   if (languagePlan && recipe.sections !== undefined) {
     const sectionOperation = (section: 'latest' | 'popular'): void => {

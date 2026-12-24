@@ -22,10 +22,13 @@ import {
 } from './ShopArt.js';
 import { selectShopLook } from './shop-look.js';
 import { shopPalette, shopSeed } from './shop-palette.js';
+import { ShopPlaceholder } from './ShopPlaceholder.js';
 import { useShopCopy } from './use-shop-copy.js';
 
 interface ShopProps extends Omit<ComponentProps<'button'>, 'children' | 'type'> {
   readonly source: StoreSource;
+  /** A shop far down the street keeps its button, name and box without the drawing. */
+  readonly drawn?: boolean;
 }
 
 /** The drawing alone, for a place that already names the source. Hidden from screen readers. */
@@ -61,7 +64,7 @@ export function ShopDrawing({ source }: { readonly source: StoreSource }) {
  * its name and the drawing is hidden from screen readers. It fills the width it is given at a
  * fixed ratio, so no state, language or late font changes its box.
  */
-export function Shop({ source, className, ...props }: ShopProps) {
+export function Shop({ source, drawn = true, className, ...props }: ShopProps) {
   const { label } = useShopCopy(source);
   return (
     <button
@@ -73,7 +76,7 @@ export function Shop({ source, className, ...props }: ShopProps) {
       )}
     >
       <span className="sr-only">{label}</span>
-      <ShopDrawing source={source} />
+      {drawn ? <ShopDrawing source={source} /> : <ShopPlaceholder still />}
     </button>
   );
 }

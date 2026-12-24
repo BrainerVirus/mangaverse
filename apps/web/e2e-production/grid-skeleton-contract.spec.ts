@@ -69,6 +69,9 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
 ] as const;
 
+/** A rail at every width; a phone gives other sections their own shapes. */
+const TRENDING = 'section[aria-labelledby="discover-section-trending"]';
+
 test('Given each screen class, Then the loaded browse grids share the JS columns and the Discover skeleton matches its cards', async ({
   page,
   quickOnboarding,
@@ -123,20 +126,20 @@ test('Given each screen class, Then the loaded browse grids share the JS columns
     // Titles saved at the previous size would paint instead of the skeleton.
     await forgetSavedResults(page);
     await page.goto('/discover');
-    await expect(page.getByRole('heading', { name: 'Latest updates' })).toBeVisible({
+    await expect(page.locator('#discover-section-latest:visible')).toBeVisible({
       timeout: 30_000,
     });
-    const skeletonRail = page.locator('[data-testid="discover-grid-skeleton"]').first();
+    const skeletonRail = page.locator(`${TRENDING} [data-testid="discover-grid-skeleton"]`);
     await expect(skeletonRail).toBeVisible({ timeout: 30_000 });
     await expect(skeletonRail.locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
     await page.waitForTimeout(250);
     const skeletonCellWidth = await cellWidth(
       page,
-      '[data-testid="discover-grid-skeleton"] [data-manga-card-skeleton]',
+      `${TRENDING} [data-testid="discover-grid-skeleton"] [data-manga-card-skeleton]`,
     );
     releaseCalls();
     callsGate = Promise.resolve();
-    const loadedSelector = '[data-testid^="discover-section-"][data-discover-section-rail]';
+    const loadedSelector = `${TRENDING} [data-discover-section-rail]`;
     await expect(page.locator(`${loadedSelector} [data-manga-card]`).first()).toBeVisible({
       timeout: 30_000,
     });

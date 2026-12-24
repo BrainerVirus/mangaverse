@@ -29,9 +29,11 @@ test('Given the fixture provider, When Discover renders every section and one ex
 
   // Every declared MangaDex section resolves through the fixture, none fails.
   for (const section of [
-    'Latest updates',
+    'New chapters',
+    'Most read',
+    'Browse by genre',
+    'Finished: read in one go',
     'Trending this month',
-    'Popular',
     'Recently added',
     'Top rated',
   ]) {

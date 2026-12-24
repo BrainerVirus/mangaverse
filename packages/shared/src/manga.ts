@@ -98,6 +98,10 @@ export interface MangaIdentity {
   readonly chapterSelection?: ContentSelection;
   readonly description?: string;
   readonly coverImageUrl?: string;
+  /** The source's readers' score, 0 to 10, when a list gave one. Not the reader's own rating. */
+  readonly communityScore?: number;
+  /** How many chapters the source holds, when a list gave it. */
+  readonly chapterCount?: number;
   /** True when this identity was merged from multiple provider results. */
   readonly merged: boolean;
   /** IDs of identities absorbed into this one (for unmerge). */

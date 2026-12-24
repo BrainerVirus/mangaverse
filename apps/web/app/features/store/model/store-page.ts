@@ -46,10 +46,27 @@ export function selectStorePage(input: StorePageInput): StorePageState {
   }
 }
 
+/**
+ * Whether there is a street to walk, or one on its way. Without a catalogue there is only what
+ * already works, and a plain list with the reason under it says that better.
+ */
+export function hasStreet(state: StorePageState): boolean {
+  return state === 'open' || state === 'needs-app-update' || state === 'loading';
+}
+
 /** The saved catalogue stays after signing out, but only what already works is shown. */
 export function visibleWhenSignedOut(sources: readonly StoreSource[]): StoreSource[] {
   return sources.filter(
     (source) => source.origin === 'bundled' || source.installedVersion !== null,
+  );
+}
+
+/** Sources with an update, or that stopped responding: what the reader may want to look at. */
+export function selectWaiting(sources: readonly StoreSource[]): StoreSource[] {
+  return sources.filter(
+    (source) =>
+      source.installedVersion !== null &&
+      (source.state.kind === 'update' || source.notRespondingSince !== null),
   );
 }
 

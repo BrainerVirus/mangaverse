@@ -19,7 +19,7 @@ import { LocalizedUpdateReviewList } from '@/features/extensions/index.js';
 import type { SourceFacts } from '../model/store-page.js';
 import type { StoreSource } from '../model/store-source.js';
 import type { ReviewStatus } from '../use-source-review.js';
-import { SourceFactsList } from './SourceFactsList.js';
+import { SourceContentFlags, SourceFactsList } from './SourceFactsList.js';
 
 export interface SourceReviewDialogProps {
   readonly open: boolean;
@@ -106,11 +106,14 @@ function Review({
           <p className="type-body text-muted-foreground">{source.releaseNotes}</p>
         ) : null}
         {facts === null ? null : (
-          <SourceFactsList
-            source={source}
-            facts={facts}
-            {...(versions === undefined ? {} : { version: versions })}
-          />
+          <>
+            <SourceContentFlags facts={facts} />
+            <SourceFactsList
+              source={source}
+              facts={facts}
+              {...(versions === undefined ? {} : { version: versions })}
+            />
+          </>
         )}
       </DialogBody>
       <Progress status={status} />

@@ -87,6 +87,7 @@ export {
 } from './route-transitions/route-enter-exit.js';
 export { posterLift, togglePop, type PosterMotionOptions } from './shell/poster.js';
 export { landingRise, type LandingRiseOptions } from './shell/landing-rise.js';
+export { createParallaxLayer } from './shell/parallax.js';
 export { pillGlide, type PillGlideOptions, type PillRect } from './shell/pill-glide.js';
 export {
   commandPaletteEnter,

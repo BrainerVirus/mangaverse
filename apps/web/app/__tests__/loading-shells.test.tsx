@@ -226,14 +226,14 @@ describe('browse pages while their rows load', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    // One Spotlight cover skeleton plus five one-row rail skeletons of cover cards.
+    // One Spotlight cover, five wide rails, then the phone's: three rails, news (3), chart (5), wall (8).
     expect(container.querySelectorAll('[data-discover-loading] .aspect-2\\/3')).toHaveLength(
-      1 + 5 * DISCOVER_PREVIEW_SIZE,
+      1 + 8 * DISCOVER_PREVIEW_SIZE + 3 + 5 + 8,
     );
-    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(5);
+    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(8);
     expect(
       container.querySelectorAll('[data-discover-loading] [data-testid="discover-grid-skeleton"]'),
-    ).toHaveLength(5);
+    ).toHaveLength(5 + 7);
   });
 
   it('Discover’s placeholder rails use the geometry of the section rails that replace them', () => {
@@ -241,7 +241,7 @@ describe('browse pages while their rows load', () => {
       <DiscoverPage {...discoverProps} data={undefined} isLoading />,
     );
     const placeholderRail = loading.querySelector(
-      '[data-discover-loading] [data-testid="discover-grid-skeleton"] [data-rail]',
+      '[data-discover-loading] .max-tablet\\:hidden [data-testid="discover-grid-skeleton"] [data-rail]',
     );
     const placeholderClass = placeholderRail?.className;
     const placeholderItemClass =

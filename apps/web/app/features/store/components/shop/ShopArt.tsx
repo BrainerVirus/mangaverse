@@ -89,6 +89,9 @@ const ROOFS = [
   'M4 132V112H52V80H98V112H296V132z',
 ] as const;
 
+/** On the flat roof, beside its chimney. */
+const ANTENNA = 'M75 80V62M210 112V56M194 66h32M200 78h20';
+
 function roofOf(seed: number): number {
   return seed % ROOFS.length;
 }
@@ -135,6 +138,7 @@ function Roof({ seed, palette }: SeededProps) {
     <>
       <path d={d} fill={palette.sky} {...line} />
       <path d="M4 112H296V132H4z" fill={palette.ink} />
+      <path d={ANTENNA} fill="none" className="stroke-edge" strokeWidth="4" />
     </>
   );
 }

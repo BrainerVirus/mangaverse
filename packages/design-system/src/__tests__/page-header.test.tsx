@@ -122,6 +122,20 @@ describe('PageHeader', () => {
     expect(screen.getByText('3 titles')).toHaveClass('max-tablet:hidden');
   });
 
+  it('Given an inline header, Then title, note and actions share one row of a fixed height', () => {
+    const { container } = renderHeader({ inline: true });
+    const header = container.firstElementChild as HTMLElement;
+    expect(header).toHaveClass('h-11', 'items-center');
+    const title = screen.getByRole('heading', { level: 1 });
+    // The note shrinks and wraps with the title, never into the actions.
+    expect(title.parentElement).toBe(
+      screen.getByText('Your saved manga, comics, and webtoons').parentElement,
+    );
+    expect(title.parentElement).toHaveClass('min-w-0', 'flex-1', 'flex-wrap');
+    expect(title.parentElement?.parentElement).toBe(header);
+    expect(screen.getByRole('button', { name: 'Compact' })).toBeVisible();
+  });
+
   it('Given a reserved count, Then its room is there before the count without adding any text', () => {
     const { container, rerender } = render(
       <PageHeader title="Search" countReserve="888 results" />,

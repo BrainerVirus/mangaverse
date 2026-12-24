@@ -422,6 +422,10 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   (`cover-grid-wall`: 3 columns on phones, then 120px covers 12px apart, at most 8). A wall poster
   keeps the unread count, offline mark, heart, title and content rating; its source, reading status
   and progress are left out. List and compact stay framed rows.
+- **A source's own numbers sit in that meta line** (`PosterNumbers`): the readers' score as a star
+  with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
+  source sends scores after its lists, the line is held open from the start and the numbers come last
+  in it, so a late one moves nothing. Discover leaves the source's name off; its tab says it.
 - **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a
@@ -466,6 +470,38 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   the details. A message about the whole page follows the sources that already work, so its arrival moves
   none of them. Details are a right `Sheet`, full width under 600px. The review is a `Dialog` that becomes
   a bottom drawer on a phone, and its status line reserves its height. The two are never up together.
+
+### 7.3.2. Store street
+
+The store opens on a street (`StreetView`, `apps/web/app/features/store/components/street`): sky, two rows
+of far roofs, a pavement and the shops, all in theme tokens, from edge to edge of the page
+(`PageContainer variant="bleed"`) under a one-line header (`PageHeader inline`).
+
+- **The street gives way, the dock never does.** From 600px the scene has a fixed height. On a phone it
+  is the page's `data-page-fill` part: it takes the height the header, the notices, the dock and the
+  bottom bar leave, and shops, arches, lamps and roofs scale with it (`cqh`) at one ratio. So every
+  button of the dock and the street chips are over the bottom bar without scrolling.
+
+- **The reader moves it.** The street is a native horizontal scroller, never pinned or tied to the page
+  scroll. On a phone it stops at one shop in the middle, with its neighbours peeking in; from 600px it
+  scrolls freely.
+- **One tab stop.** Every shop is a button with its full name, in a list named after its street. Arrows,
+  Home and End walk with the focus, Enter opens the details, Space takes a quick look.
+- **The dock says and does everything.** Under the street, the shop the reader is at has its name, facts,
+  notice or pitch, main action, Details and previous/next buttons. Chips under it go to each street
+  and to the list. A gesture is only ever a shortcut: a
+  hold or a right-click opens the quick look, and the roof sign on hover repeats the dock. Each line of
+  the dock has a fixed place, so walking moves nothing.
+- **Only what is near is drawn.** The visible shops and three on each side have their drawing. The others
+  keep their button, name and exact box with `ShopPlaceholder still`.
+- **Motion.** Only the far roofs (`createParallaxLayer`), the selected shop (`street-shop`) and the roof
+  sign (`street-sign`) move, on transform, scale and opacity. Reduced motion has no parallax and arrives
+  at once.
+- **Details stand beside it.** From 1100px the details are a panel without a scrim, the page makes room
+  for it, and the street stays usable: walking changes the details, and one Back or Escape closes them.
+  Smaller windows have the ordinary sheet. A review always takes the screen alone.
+- **The list stays one tap away.** A phone shows the street or the list, with a chip and the search
+  button to switch; from 600px the list also follows the street. Without a catalogue there is only the list.
 
 ### 7.4. Controls, overlays and feedback
 
@@ -611,6 +647,8 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   does. From the tablet class it is a card whose title takes at most three lines; on a phone it is
   the poster below. Before
   provider metadata arrives reserve the five default rails, then use the provider's section list.
+  A section with no titles is left out, heading included; when a source has none at all the page
+  says "Nothing here yet." once.
 
 - **On a phone the Spotlight is a poster** (below 600px, `DiscoverPosterHero`): up to five covers,
   edge to edge from the top of the page, one per screen in a native snap scroller.
@@ -630,6 +668,30 @@ inline SVG from the source's own data. Never use hosted artwork, logos or HTML f
   - **Large art is an extra.** The card's cover shows first; the source's larger size
     (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
     only. It has its own place in the cover cache, so it never evicts the card's cover.
+
+- **On a phone each kind of section has its own shape** (below 600px, `DiscoverPhoneSections`), so
+  the page has a rhythm and a reader knows where they are without reading headings. Wider screens
+  keep one rail per section.
+
+  | Section      | Shape                                                    | Side margin | Between items | Space after |
+  | ------------ | -------------------------------------------------------- | ----------- | ------------- | ----------- |
+  | Spotlight    | the poster                                               | 0           | none          | 16px        |
+  | New chapters | news: three rows, 44px cover, title, chapter, +n badge   | 16px        | hairline      | 36px        |
+  | Most read    | chart: `chart-rank` numbers 1 to 5 beside 112px covers   | 16px        | 6px           | 40px        |
+  | Genres       | six flat `genre-tile` plates, two columns, one tone each | 16px        | 8px           | 44px        |
+  | Finished     | wall: four columns, two rows of bare covers              | 0           | 4px           | 28px        |
+  | Any other    | the usual rail of covers, after the shaped ones          | 16px        | 12px          | 32px        |
+  - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news,
+    and the heading itself (`type-shelf`, 44px target) on the chart and the wall. The rail alone loads
+    more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
+    heading moves. Both page orders are in the DOM while the first read runs and CSS picks one.
+  - A bare cover wears `cover-frame` (the theme's edge, shadow and a tighter corner) in the news and
+    the chart, and none on the wall. It has no caption and no heart: its name is there for screen
+    readers, and holding it, Shift+F10 or its actions button opens the peek sheet with Save.
+  - Chart numbers are ink outlines in the theme's display face, decorative; the list says "1." to
+    screen readers. The rail arrows step aside on a phone, where they would cut the heading.
+  - A genre tile needs no image and no request; its tone fades out before it reaches the name.
+  - Show only what the source supplies: no genres, wall, chapter line or badge without the data.
 
 ### 7.5. Redesign primitives, theme pets and cover glow
 

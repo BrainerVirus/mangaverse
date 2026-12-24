@@ -175,6 +175,8 @@
    `.dark` re-resolves the same class. `--shadow-lg` is elevation 3; a sheet needs `shadow-xl`. */
 @theme {
   --container-settings-split: 52.5rem;
+  /* The content of a phone from 384px: a one-line header has room for whole labels. */
+  --container-phone: 22rem;
   /* DESIGN.md §4 / §2.6 — the radius scale. `@theme`, not `@theme inline`, so `rounded-box` and
      the rest keep `var(--radius-*)` and each theme repaints the scale on the root. These are the
      default theme's (Hanko Pop) values for the first paint. */
@@ -1617,6 +1619,59 @@
   }
 }
 
+/* The shop the reader is at steps forward on the store's street, and its sign comes up on hover
+   or focus (§7.3.2). Their durations are 0 under reduced motion. */
+@utility street-shop {
+  transition-property: scale;
+  transition-duration: var(--transition-duration-standard);
+  transition-timing-function: var(--ease-ink-out);
+}
+
+@utility street-sign {
+  transition-property: opacity, translate;
+  transition-duration: var(--transition-duration-quick);
+  transition-timing-function: var(--ease-ink-out);
+}
+
+/* A shop, an arch, a lamp and the far roofs fit the height of the street (a size container), so on
+   a short phone they get smaller at the same ratio and the dock under them always shows. */
+@utility street-shop-width {
+  width: min(16.875rem, (100cqh - 2.75rem) * 350 / 440);
+
+  @media (width >= 68.75rem) {
+    width: 20rem;
+  }
+}
+
+@utility street-arch-height {
+  height: min(13.125rem, 100cqh - 2.75rem);
+}
+
+@utility street-lamp-height {
+  height: min(9.375rem, 48cqh);
+}
+
+@utility street-far-roofs {
+  height: min(14.375rem, 65cqh);
+}
+
+@utility street-near-roofs {
+  height: min(9.375rem, 45cqh);
+}
+
+/* The same shop at the top of its details, on a piece of the street. */
+@utility street-stage-height {
+  height: min(26.875rem, 54svh);
+
+  @media (width >= 37.5rem) {
+    height: min(20.625rem, 40svh);
+  }
+}
+
+@utility street-stage-shop {
+  width: calc((100cqh - 1.625rem) * 0.94 * 350 / 440);
+}
+
 /* Clips the finished picture once. `overflow: hidden` rounds the cover and the fade separately,
    which leaves a light hairline of cover along the dark bottom corners. */
 @utility poster-clip {
@@ -1635,6 +1690,117 @@
 @utility poster-disc {
   background-color: var(--poster-disc);
   color: var(--stage-foreground);
+}
+
+/* DESIGN.md §7.4.1 — a shaped section's heading on the phone's Discover. */
+@utility type-shelf {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: 20px;
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.01em);
+  line-height: 1.2;
+}
+
+@utility type-news {
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+@utility type-count {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A bare cover in the theme's own frame: its edge, its first shadow and a tighter corner. */
+@utility cover-frame {
+  border: var(--edge-width) solid var(--edge);
+  border-radius: calc(var(--radius-control) * 0.8);
+  box-shadow: var(--shadow-sm);
+}
+
+/* The art inside `cover-frame`, rounded to the inner side of its edge. */
+@utility cover-frame-clip {
+  overflow: hidden;
+  border-radius: max(0px, calc(var(--radius-control) * 0.8 - var(--edge-width)));
+}
+
+/* A genre tile: a flat plate with one screentone that fades out before it reaches the name. */
+@utility genre-tile {
+  position: relative;
+  display: flex;
+  min-height: 76px;
+  align-items: flex-end;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  background-color: var(--muted);
+  padding: 12px;
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: 17px;
+  font-weight: var(--font-display-weight, 600);
+  line-height: 1.15;
+  text-align: start;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    background: var(--genre-tone, none);
+    content: "";
+    mask-image: linear-gradient(215deg, #000, transparent 62%);
+    opacity: var(--genre-tone-opacity, 0.28);
+  }
+}
+
+@utility genre-tone-rays {
+  --genre-tone: repeating-conic-gradient(
+    from 0deg at 100% 0,
+    var(--foreground) 0 4deg,
+    transparent 4deg 11deg
+  );
+}
+
+@utility genre-tone-dots {
+  --genre-tone: radial-gradient(circle, var(--primary) 32%, transparent 34%) 0 0 / 18px 18px;
+  --genre-tone-opacity: 0.7;
+}
+
+@utility genre-tone-hatch {
+  --genre-tone: repeating-linear-gradient(48deg, var(--foreground) 0 2px, transparent 2px 6px);
+}
+
+@utility genre-tone-grid {
+  --genre-tone:
+    linear-gradient(var(--foreground) 1.5px, transparent 1.5px) 0 0 / 14px 14px,
+    linear-gradient(90deg, var(--foreground) 1.5px, transparent 1.5px) 0 0 / 14px 14px;
+}
+
+@utility genre-tone-rings {
+  --genre-tone: repeating-radial-gradient(
+    circle at 100% 0,
+    var(--primary) 0 3px,
+    transparent 3px 11px
+  );
+  --genre-tone-opacity: 0.7;
+}
+
+@utility genre-tone-stripes {
+  --genre-tone: repeating-linear-gradient(-45deg, var(--foreground) 0 9px, transparent 9px 20px);
+}
+
+/* DESIGN.md §7.4.1 — a chart position: an outlined numeral in the theme's display face. The stroke
+   is painted under the fill, so a variable font's overlapping contours never show inside it. */
+@utility chart-rank {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 7.25rem;
+  line-height: 0.78;
+  /* Every face stands on its own baseline, so no number is cut at the rail's edge. */
+  text-box: trim-both cap alphabetic;
+  letter-spacing: -0.06em;
+  color: var(--background);
+  -webkit-text-stroke: 5px var(--foreground);
+  paint-order: stroke fill;
 }
 
 /* DESIGN.md §6 — room for a late text: the `data-reserve` string as generated content, so it takes
@@ -2247,6 +2413,21 @@
 [data-mobile-bottom-nav] {
   border-radius: 0;
   border-top: 1px solid var(--glass-edge);
+}
+
+/* DESIGN.md §7.3.2 — on a phone a page with a `data-page-fill` part is as tall as the room left by
+   the notices and the bottom bar, and that part takes what the rest leaves. Unlayered, so it
+   beats the outlet's own `min-h-full`, which would add the notices' height as a scroll. */
+@media (width < 37.5rem) {
+  [data-app-nav-offset]:has([data-page-fill]),
+  [data-app-nav-offset]:has([data-page-fill]) > [data-route-outlet] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-app-nav-offset]:has([data-page-fill]) > [data-route-outlet] {
+    flex: 1 0 auto;
+    min-height: 0;
+  }
 }
 
 /* #490 — on a phone every notice banner is a full-bleed strip: square corners,

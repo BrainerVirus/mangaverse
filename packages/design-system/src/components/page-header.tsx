@@ -46,6 +46,11 @@ export interface PageHeaderProps {
    * class it is the ordinary header.
    */
   overArt?: boolean;
+  /**
+   * One 44px row at every width: the title, the description as a quiet note beside or under it and
+   * the actions. For a page whose content needs the height. Nothing that changes in it moves the page.
+   */
+  inline?: boolean;
   className?: string;
 }
 
@@ -161,8 +166,24 @@ export function PageHeader({
   actions,
   titleActions,
   overArt = false,
+  inline = false,
   className,
 }: PageHeaderProps) {
+  if (inline) {
+    return (
+      <div data-page-header className={cn('@container flex h-11 items-center gap-2.5', className)}>
+        {/* One title line high, so the title stays where it is when a longer note no longer fits
+            beside it and goes under it. */}
+        <div className="flex h-lh min-w-0 flex-1 flex-wrap content-start items-center gap-x-2.5 type-title leading-none max-desktop:@phone:type-display-lg max-desktop:@phone:leading-none desktop:@sm:type-display-lg desktop:@sm:leading-none">
+          <h1 className="max-w-full truncate">{title}</h1>
+          <p className="max-w-full truncate font-sans type-meta leading-tight tracking-normal text-muted-foreground">
+            {description}
+          </p>
+        </div>
+        {actions ? <div className="flex shrink-0 items-center gap-2.5">{actions}</div> : null}
+      </div>
+    );
+  }
   return (
     // The header is its own container: the actions row reacts to the width of the content
     // column, not the viewport, so a narrow main column in a wide window still wraps.

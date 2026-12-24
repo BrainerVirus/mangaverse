@@ -80,9 +80,10 @@
     },
     {
       "shard": 6,
-      "estimatedSeconds": 506.33,
+      "estimatedSeconds": 634.84,
       "files": [
         "e2e-production/dialogs-round2.spec.ts",
+        "e2e-production/discover-numbers.spec.ts",
         "e2e-production/manga-card-geometry.spec.ts",
         "e2e-production/manga-detail-redesign.spec.ts",
         "e2e-production/nav-redesign.spec.ts",
@@ -144,10 +145,11 @@
     },
     {
       "shard": 10,
-      "estimatedSeconds": 506.75,
+      "estimatedSeconds": 652.1,
       "files": [
         "e2e-production/challenge-sync.spec.ts",
         "e2e-production/diagnostics.spec.ts",
+        "e2e-production/discover-rhythm.spec.ts",
         "e2e-production/extensions-audit.spec.ts",
         "e2e-production/manga-detail-local-first.spec.ts",
         "e2e-production/reader-settings-screenshots.spec.ts",

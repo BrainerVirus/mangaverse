@@ -6,7 +6,7 @@ import { keysOf } from './keys-of.js';
 import { present } from './present.js';
 
 type Variant = NonNullable<ComponentProps<typeof PageContainer>['variant']>;
-const VARIANTS: Record<Variant, true> = { wide: true, read: true };
+const VARIANTS: Record<Variant, true> = { wide: true, read: true, bleed: true };
 const variants = keysOf(VARIANTS);
 
 const meta = {
@@ -34,7 +34,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * Both widths. Each frame is left-aligned, so the titles share one left edge whatever the width.
+ * Every variant; `bleed` has no gutters of its own. Each frame is left-aligned, so the titles share one left edge whatever the width.
  * The dashed outline is the story's, to show the frame's extent.
  */
 export const Variants: Story = {

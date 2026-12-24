@@ -95,6 +95,13 @@ const SECTION_TITLE_DESCRIPTORS: Readonly<Record<string, MessageDescriptor>> = {
     id: 'discover.section.newSpanishWebtoons',
     message: 'New Spanish webtoons',
   }),
+  finished: msg({ id: 'discover.section.finished', message: 'Finished: read in one go' }),
+  'genre-action': msg({ id: 'discover.genre.action', message: 'Action' }),
+  'genre-romance': msg({ id: 'discover.genre.romance', message: 'Romance' }),
+  'genre-horror': msg({ id: 'discover.genre.horror', message: 'Horror' }),
+  'genre-slice-of-life': msg({ id: 'discover.genre.sliceOfLife', message: 'Slice of life' }),
+  'genre-fantasy': msg({ id: 'discover.genre.fantasy', message: 'Fantasy' }),
+  'genre-sports': msg({ id: 'discover.genre.sports', message: 'Sports' }),
 };
 
 export function localizeSectionTitle(sectionId: string, providerTitle: string): string {
@@ -106,8 +113,16 @@ function localizeSection(section: ProviderSectionDefinition): ProviderSectionDef
   return { ...section, title: localizeSectionTitle(section.id, section.title) };
 }
 
+/** A section or a genre: both open as one paged list. */
+function findSection(
+  binding: ProviderAppBinding,
+  sectionId: string,
+): ProviderSectionDefinition | undefined {
+  return [...binding.sections, ...(binding.genres ?? [])].find((entry) => entry.id === sectionId);
+}
+
 export function getSectionTitle(binding: ProviderAppBinding, sectionId: string): string | null {
-  const section = binding.sections.find((entry) => entry.id === sectionId);
+  const section = findSection(binding, sectionId);
   return section === undefined ? null : localizeSectionTitle(section.id, section.title);
 }
 
@@ -122,7 +137,7 @@ async function fetchSection(
   selection: ProviderCallSelection,
   signal?: AbortSignal,
 ) {
-  const section = binding.sections.find((entry) => entry.id === sectionId);
+  const section = findSection(binding, sectionId);
   if (section === undefined || !sectionAvailableForSelection(section, selection)) {
     return null;
   }
@@ -144,10 +159,15 @@ async function fetchSection(
     return null;
   }
 
-  const result = await browse(ctx, { page, limit });
+  const result = await browse(ctx, {
+    page,
+    limit,
+    ...(section.tagId === undefined ? {} : { tagId: section.tagId }),
+  });
+  const items = section.ownPageSize === true ? result.items : result.items.slice(0, limit);
   noteProviderSuccess(db, binding.providerId, answer);
   return {
-    results: answer.date(binding.toSearchIdentities(result.items.slice(0, limit))),
+    results: answer.date(binding.toSearchIdentities(items)),
     hasMore: result.hasMore ?? false,
   };
 }
@@ -216,6 +236,7 @@ export interface DiscoverProviderDescriptor {
   readonly providerId: string;
   readonly providerName: string;
   readonly sections: readonly ProviderSectionDefinition[];
+  readonly genres?: readonly ProviderSectionDefinition[] | undefined;
   /** Normalized effective selection + approval revision for query-key scoping. */
   readonly selectionScopeKey?: string | undefined;
   readonly contentNoMatch?: boolean | undefined;
@@ -266,6 +287,10 @@ export async function fetchDiscoverProviders(
         providerId: binding.providerId,
         providerName: provider.manifest.name,
         sections,
+        genres:
+          provider.manifest.capabilities['discovery.browse'] === true
+            ? binding.genres?.map(localizeSection)
+            : undefined,
         selectionScopeKey: providerQueryScopeKey({
           approvalRevision: providerApprovalRevision(provider.manifest),
           resolution: selection.resolution,
