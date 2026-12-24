@@ -52,12 +52,21 @@ export interface PageHeaderProps {
 /** The plate under the title, or the accessory, while the header lies over art. */
 const ART_PLATE = 'max-tablet:bg-background';
 
+interface TitleRowProps {
+  readonly title: PageHeaderProps['title'];
+  readonly count: PageHeaderProps['count'];
+  readonly countLabel: PageHeaderProps['countLabel'];
+  readonly countReserve: PageHeaderProps['countReserve'];
+  readonly overArt: boolean;
+  readonly titleActions: PageHeaderProps['titleActions'];
+}
+
 function titleClassName({
   title,
   count,
   countReserve,
   titleActions,
-}: Pick<PageHeaderProps, 'title' | 'count' | 'countReserve' | 'titleActions'>): string {
+}: Pick<TitleRowProps, 'title' | 'count' | 'countReserve' | 'titleActions'>): string {
   if (titleActions === undefined) {
     return cn(
       'type-display-lg min-w-0 break-words',
@@ -79,14 +88,7 @@ function TitleRow({
   countReserve,
   overArt,
   titleActions,
-}: {
-  readonly title: PageHeaderProps['title'];
-  readonly count: PageHeaderProps['count'];
-  readonly countLabel: PageHeaderProps['countLabel'];
-  readonly countReserve: PageHeaderProps['countReserve'];
-  readonly overArt: boolean;
-  readonly titleActions: PageHeaderProps['titleActions'];
-}) {
+}: TitleRowProps) {
   const accessory = React.use(PageHeaderAccessoryContext);
   const badge =
     count !== undefined ? (
