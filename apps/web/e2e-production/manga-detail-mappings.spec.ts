@@ -3,7 +3,13 @@ import { readFile } from 'node:fs/promises';
 
 import { expect, type Page } from '@playwright/test';
 
-import { fixturesDir, MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import {
+  fixturesDir,
+  MANGADEX_APP_MANGA_ID,
+  ONE_TITLE_GRID,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 test.describe.configure({ timeout: 120_000 });
@@ -120,7 +126,7 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
   await expect(providers.locator('li')).toHaveCount(2);
   await expect(secondRow.getByText('Viewing', { exact: true })).toBeVisible();
 
-  await page.goto('/library');
+  await page.goto(ONE_TITLE_GRID);
   const libraryTitles = page.getByRole('region', { name: 'Library titles' });
   await expect(libraryTitles.getByText('3 unread')).toBeVisible({ timeout: 20_000 });
 
@@ -193,7 +199,7 @@ test('Given two MangaDex mappings, When switching, setting default and choosing 
   await expect(secondRow.getByText('Chapter source', { exact: true })).toBeVisible();
   await expect(secondRow.getByText('Viewing', { exact: true })).toBeVisible();
 
-  await page.goto('/library');
+  await page.goto(ONE_TITLE_GRID);
   await expect(libraryTitles.getByText('3 unread')).toBeVisible({ timeout: 20_000 });
   expect(mockMangaDex.count).toBeGreaterThan(0);
 });
