@@ -127,10 +127,11 @@
     },
     {
       "shard": 9,
-      "estimatedSeconds": 506.29,
+      "estimatedSeconds": 590,
       "files": [
         "e2e-production/discover-grid-loading.spec.ts",
         "e2e-production/multi-tab.spec.ts",
+        "e2e-production/mobile-search-bar.spec.ts",
         "e2e-production/reader-background.spec.ts",
         "e2e-production/reader-display-downscale.spec.ts",
         "e2e-production/release-radar.spec.ts",

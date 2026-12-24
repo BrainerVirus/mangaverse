@@ -6,6 +6,8 @@ import { INPUT_FIELD } from './control-classes.js';
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   /** The concept's fully rounded search/toolbar field; forms keep the default control radius. */
   shape?: 'default' | 'pill';
+  /** False hides the browser's own clear button, for a search field that draws one itself. */
+  nativeClear?: boolean;
 }
 
 type NativeValue = React.InputHTMLAttributes<HTMLInputElement>['value'];
@@ -20,6 +22,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
     {
       className,
       shape = 'default',
+      nativeClear = true,
       onKeyDown,
       value,
       defaultValue,
@@ -48,6 +51,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         className={cn(
           INPUT_FIELD,
           shape === 'pill' ? 'rounded-badge' : 'rounded-control',
+          !nativeClear && '[&::-webkit-search-cancel-button]:hidden',
           className,
         )}
         {...(style !== undefined ? { style } : {})}

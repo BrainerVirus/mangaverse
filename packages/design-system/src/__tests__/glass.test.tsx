@@ -518,4 +518,25 @@ describe('resolveGlassProfile', () => {
       resolveGlassProfile({ hardwareConcurrency: 16, deviceMemory: 16, reducedMotion: true }),
     ).toBe('cheap');
   });
+
+  it('Given a bare surface, Then it adds no material, and the same child stays mounted when glass returns', () => {
+    const { container, rerender } = render(
+      <GlassSurface bare className="p-2">
+        <input aria-label="Query" />
+      </GlassSurface>,
+    );
+    const input = container.querySelector('input')!;
+    input.focus();
+    expect(container.firstElementChild).toHaveClass('contents', { exact: true });
+    expect(container.querySelector('[data-refraction]')).toBeNull();
+
+    rerender(
+      <GlassSurface className="p-2">
+        <input aria-label="Query" />
+      </GlassSurface>,
+    );
+    expect(container.firstElementChild).toHaveAttribute('data-glass-tier', 'regular');
+    expect(container.querySelector('input')).toBe(input);
+    expect(input).toHaveFocus();
+  });
 });

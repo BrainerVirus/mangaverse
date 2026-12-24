@@ -25,6 +25,11 @@ export interface PageHeaderProps {
   description?: string;
   count?: number;
   countLabel?: string;
+  /**
+   * On a phone, keeps room for a count that arrives late, so a badge that wraps under the title
+   * pushes nothing down. Pass the longest text it should hold, such as "888 results".
+   */
+  countReserve?: string;
   /** A back control above the title, for the detail pages that are reached from a list. */
   back?: { label: string; onClick: () => void };
   /** Badges or other status rows that belong under the description, inside the title column. */
@@ -47,8 +52,18 @@ export interface PageHeaderProps {
 /** The plate under the title, or the accessory, while the header lies over art. */
 const ART_PLATE = 'max-tablet:bg-background';
 
-function titleClassName(title: string, sharesLine: boolean, hasCount: boolean): string {
-  if (!sharesLine) return cn('type-display-lg min-w-0 break-words', !hasCount && 'flex-1');
+function titleClassName({
+  title,
+  count,
+  countReserve,
+  titleActions,
+}: Pick<PageHeaderProps, 'title' | 'count' | 'countReserve' | 'titleActions'>): string {
+  if (titleActions === undefined) {
+    return cn(
+      'type-display-lg min-w-0 break-words',
+      count === undefined && (countReserve === undefined ? 'flex-1' : 'tablet:flex-1'),
+    );
+  }
   return cn(
     // The padding keeps descenders inside the box that `truncate` clips.
     '-my-1 type-display-lg min-w-0 truncate py-1',
@@ -61,16 +76,32 @@ function TitleRow({
   title,
   count,
   countLabel,
+  countReserve,
   overArt,
   titleActions,
 }: {
   readonly title: PageHeaderProps['title'];
   readonly count: PageHeaderProps['count'];
   readonly countLabel: PageHeaderProps['countLabel'];
+  readonly countReserve: PageHeaderProps['countReserve'];
   readonly overArt: boolean;
   readonly titleActions: PageHeaderProps['titleActions'];
 }) {
   const accessory = React.use(PageHeaderAccessoryContext);
+  const badge =
+    count !== undefined ? (
+      <Badge
+        size="meta"
+        variant="soft"
+        className={cn(
+          overArt && 'max-tablet:hidden',
+          countReserve !== undefined &&
+            'max-tablet:col-start-1 max-tablet:row-start-1 max-tablet:justify-self-start',
+        )}
+      >
+        {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
+      </Badge>
+    ) : null;
   return (
     <div
       className={cn(
@@ -81,7 +112,7 @@ function TitleRow({
     >
       <h1
         className={cn(
-          titleClassName(title, titleActions !== undefined, count !== undefined),
+          titleClassName({ title, count, countReserve, titleActions }),
           overArt &&
             'max-tablet:type-heading max-tablet:flex max-tablet:h-11 max-tablet:flex-none max-tablet:items-center max-tablet:rounded-btn max-tablet:px-4',
           overArt && ART_PLATE,
@@ -89,11 +120,22 @@ function TitleRow({
       >
         {title}
       </h1>
-      {count !== undefined ? (
-        <Badge size="meta" variant="soft" className={cn(overArt && 'max-tablet:hidden')}>
-          {count} {countLabel ?? (count === 1 ? 'item' : 'items')}
-        </Badge>
-      ) : null}
+      {countReserve === undefined ? (
+        badge
+      ) : (
+        // Last in the row, so the empty room never opens a gap before the "Offline" chip. The
+        // reserved text is generated content: nothing reads it, and it is not in the DOM's text.
+        <div className="max-tablet:order-last max-tablet:inline-grid tablet:contents">
+          <Badge
+            aria-hidden
+            size="meta"
+            variant="soft"
+            data-reserve={countReserve}
+            className="invisible col-start-1 row-start-1 reserve-text tablet:hidden"
+          />
+          {badge}
+        </div>
+      )}
       {overArt && accessory != null ? (
         <span className={cn('empty:hidden max-tablet:rounded-badge', ART_PLATE)}>{accessory}</span>
       ) : (
@@ -111,6 +153,7 @@ export function PageHeader({
   description,
   count,
   countLabel,
+  countReserve,
   back,
   meta,
   actions,
@@ -147,6 +190,7 @@ export function PageHeader({
             title={title}
             count={count}
             countLabel={countLabel}
+            countReserve={countReserve}
             overArt={overArt}
             titleActions={titleActions}
           />

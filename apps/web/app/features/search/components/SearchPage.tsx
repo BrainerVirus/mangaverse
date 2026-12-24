@@ -3,6 +3,7 @@ import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
+  AmbientBackdrop,
   Input,
   LoadingState,
   PageContainer,
@@ -30,6 +31,7 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
+  cn,
   useStateReducer,
   type ComboboxOption,
 } from '@app/design-system';
@@ -50,7 +52,7 @@ import { useCopyDetails } from '@/lib/copy-details.js';
 import { languageOptionsFor } from '@/lib/language-options.js';
 import type { ProviderFailure } from '@/lib/provider-failure.js';
 import type { ChapterId, ContentRating, LibraryEntry, MangaId, MangaIdentity } from '@app/shared';
-import { AlertTriangle, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { AlertTriangle, Bookmark, Minus, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
   useCallback,
   useMemo,
@@ -61,6 +63,7 @@ import {
   type RefObject,
 } from 'react';
 import { deriveSearchContentNoMatch } from '../content-no-match.js';
+import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
 import { useContainerWidth } from '../hooks/use-container-width.js';
 import type { ProviderSessionFailure } from '../session-state.js';
 import type {
@@ -175,6 +178,9 @@ function focusOnMount(input: HTMLInputElement | null): void {
   if (input === null || typeof window === 'undefined') return;
   if (window.matchMedia?.('(pointer: fine)').matches === true) input.focus();
 }
+
+/** DESIGN.md §6: the phone class is everything below 600px. */
+const PHONE_QUERY = '(max-width: 599.98px)';
 
 const NO_PROVIDERS: readonly SearchProviderOption[] = [];
 const NO_STATUSES: readonly SearchProviderStatus[] = [];
@@ -768,11 +774,18 @@ function FiltersSheet({
   );
 }
 
+/** 40px beside a mouse and 44px under a finger; taller only when very large text wraps the label. */
+const PHONE_ACTION = 'h-auto min-h-10 min-w-0 max-w-full';
+const PHONE_ACTION_LABEL = 'min-w-0 py-1 text-start whitespace-normal';
+
 function SaveSearchDialog({
   canSave,
+  phone,
   onSave,
 }: {
   canSave: boolean;
+  /** The phone row's look: an icon beside the words, and a label that wraps rather than clips. */
+  phone: boolean;
   onSave: ((name: string) => void | Promise<void>) | undefined;
 }) {
   const { t } = useLingui();
@@ -795,10 +808,14 @@ function SaveSearchDialog({
         type="button"
         variant="outline"
         size="sm"
+        className={phone ? PHONE_ACTION : undefined}
         disabled={!canSave}
         onClick={() => setOpen(true)}
       >
-        {t({ id: 'search.saveSearch', message: 'Save search' })}
+        {phone ? <Bookmark aria-hidden="true" /> : null}
+        <span className={phone ? PHONE_ACTION_LABEL : undefined}>
+          {t({ id: 'search.saveSearch', message: 'Save search' })}
+        </span>
       </Button>
       <DialogContent size="md">
         <DialogHeader>
@@ -1228,6 +1245,15 @@ function deriveSearchStatuses({
 
 const MAX_RECENT_SEARCHES = 8;
 
+function resultCountLabel(resultCount: number, i18n: I18n): string {
+  return i18n._(
+    msg({
+      id: 'search.resultCount',
+      message: plural(resultCount, { one: 'result', other: 'results' }),
+    }),
+  );
+}
+
 /** The count is a claim, so it only appears once the search has settled. */
 function SearchHeading({
   showCount,
@@ -1236,22 +1262,22 @@ function SearchHeading({
   readonly showCount: boolean;
   readonly resultCount: number;
 }) {
-  const { t } = useLingui();
+  const { t, i18n } = useLingui();
+  const phone = useMinWidth(PHONE_QUERY);
   return (
     <PageHeader
       title={t({ id: 'search.title', message: 'Search' })}
-      description={t({
-        id: 'search.description',
-        message: 'Search your library and your enabled providers.',
-      })}
-      {...(showCount
-        ? {
-            count: resultCount,
-            countLabel: t({
-              id: 'search.resultCount',
-              message: plural(resultCount, { one: 'result', other: 'results' }),
+      {...(phone
+        ? {}
+        : {
+            description: t({
+              id: 'search.description',
+              message: 'Search your library and your enabled providers.',
             }),
-          }
+          })}
+      countReserve={`888 ${resultCountLabel(888, i18n)}`}
+      {...(showCount
+        ? { count: resultCount, countLabel: resultCountLabel(resultCount, i18n) }
         : {})}
     />
   );
@@ -1269,10 +1295,74 @@ interface SearchQueryRowProps {
   readonly onFocusFirstResult?: (() => boolean) | undefined;
 }
 
+/** The narrow-screen Filters button with its active count. */
+function FiltersButton({
+  phone,
+  activeFilterCount,
+  onClick,
+}: {
+  readonly phone: boolean;
+  readonly activeFilterCount: number;
+  readonly onClick: () => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size={phone ? 'sm' : 'default'}
+      className={phone ? PHONE_ACTION : undefined}
+      onClick={onClick}
+    >
+      <SlidersHorizontal aria-hidden="true" className="size-4" />
+      <span className={phone ? PHONE_ACTION_LABEL : undefined}>
+        {t({ id: 'library.filters', message: 'Filters' })}
+      </span>
+      {activeFilterCount > 0 ? (
+        <>
+          {' '}
+          <Badge
+            as="span"
+            size="meta"
+            aria-label={t({
+              id: 'library.activeFilters',
+              message: `${activeFilterCount} active`,
+            })}
+          >
+            {activeFilterCount}
+          </Badge>
+        </>
+      ) : null}
+    </Button>
+  );
+}
+
+/**
+ * Keeps keyboard focus out from under the pinned phone bar: `canvas-strip` gives every control
+ * below it this scroll margin. It is the bar's real height, which grows when large text or a long
+ * label wraps the actions. Scroll padding on the page would also count the pinned field as hidden,
+ * and typing in it would then jump the results to the top.
+ */
+function measurePinnedBar(bar: HTMLDivElement | null) {
+  const page = bar?.parentElement ?? null;
+  if (bar === null || page === null) return undefined;
+  const update = () => page.style.setProperty('--pinned-bar-height', `${bar.offsetHeight}px`);
+  update();
+  const observer = new ResizeObserver(update);
+  observer.observe(bar);
+  return () => {
+    observer.disconnect();
+    page.style.removeProperty('--pinned-bar-height');
+  };
+}
+
 /**
  * The sticky search bar: the query field, the narrow-screen Filters button with its active
  * count, and Save search. Enter (or ↓) moves into the results; Escape clears the query.
  * Typing itself searches as before — Enter never waits on a submit.
+ *
+ * On a phone the field takes the whole width and the two actions keep a row of their own below
+ * it. That row is there before a query too, with Save search disabled, so typing moves nothing.
  */
 function SearchQueryRow({
   query,
@@ -1284,6 +1374,12 @@ function SearchQueryRow({
   onFocusFirstResult,
 }: SearchQueryRowProps) {
   const { t } = useLingui();
+  const phone = useMinWidth(PHONE_QUERY);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const attachInput = useCallback((input: HTMLInputElement | null) => {
+    inputRef.current = input;
+    focusOnMount(input);
+  }, []);
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
     if (event.key === 'Escape') {
@@ -1295,54 +1391,78 @@ function SearchQueryRow({
     }
   };
 
+  const field = (
+    <div className={phone ? 'relative w-full' : 'relative min-w-0 flex-1'}>
+      <Search
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+      <Input
+        shape="pill"
+        type="search"
+        nativeClear={!phone}
+        ref={attachInput}
+        placeholder={t({ id: 'search.input.placeholder', message: 'Search manga…' })}
+        aria-label={t({ id: 'search.input.aria', message: 'Search manga' })}
+        data-testid="search-input"
+        value={query}
+        onChange={(event) => onQueryChange(event.target.value)}
+        onKeyDown={handleKeyDown}
+        className={phone ? cn('h-12 pl-9', query.length > 0 && 'pr-12') : 'h-11 pl-9'}
+      />
+      {phone && query.length > 0 ? (
+        <span className="absolute inset-y-0 right-0.5 flex items-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t({ id: 'search.clear', message: 'Clear search' })}
+            onClick={() => {
+              onQueryChange('');
+              inputRef.current?.focus();
+            }}
+          >
+            <X aria-hidden="true" />
+          </Button>
+        </span>
+      ) : null}
+    </div>
+  );
+  const filtersButton =
+    onOpenFilters === undefined ? null : (
+      <FiltersButton phone={phone} activeFilterCount={activeFilterCount} onClick={onOpenFilters} />
+    );
+
   // The glass bar itself is not the sticky wrapper, and the save dialog never sits inside
   // it: a thick-glass dialog inside regular glass breaks the blur-nesting budget (§2.5).
+  // On a phone there is no glass: the bar is a solid strip of the canvas, edge to edge, so covers
+  // never show around or between the controls. Its margins take its padding back: nothing moves.
+  // Every control keeps its place in the tree in both layouts, so a rotation keeps the field's
+  // focus and the save dialog's draft.
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2">
-      <GlassSurface level="regular" data-testid="search-bar" className="min-w-0 flex-1 basis-48">
-        <div className="flex items-center gap-2 p-2">
-          <div className="relative min-w-0 flex-1">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
-              shape="pill"
-              type="search"
-              ref={focusOnMount}
-              placeholder={t({ id: 'search.input.placeholder', message: 'Search manga…' })}
-              aria-label={t({ id: 'search.input.aria', message: 'Search manga' })}
-              data-testid="search-input"
-              value={query}
-              onChange={(event) => onQueryChange(event.target.value)}
-              onKeyDown={handleKeyDown}
-              className="h-11 pl-9"
-            />
-          </div>
-          {onOpenFilters !== undefined ? (
-            <Button type="button" variant="outline" onClick={onOpenFilters}>
-              <SlidersHorizontal aria-hidden="true" className="size-4" />
-              {t({ id: 'library.filters', message: 'Filters' })}
-              {activeFilterCount > 0 ? (
-                <>
-                  {' '}
-                  <Badge
-                    as="span"
-                    size="meta"
-                    aria-label={t({
-                      id: 'library.activeFilters',
-                      message: `${activeFilterCount} active`,
-                    })}
-                  >
-                    {activeFilterCount}
-                  </Badge>
-                </>
-              ) : null}
-            </Button>
-          ) : null}
+    <div
+      ref={phone ? measurePinnedBar : undefined}
+      data-no-top-fade={phone ? '' : undefined}
+      className={cn(
+        'sticky top-0 z-10 flex flex-wrap items-center gap-2',
+        phone && 'canvas-strip -mx-4 -my-2 gap-y-2.5 px-4 py-2',
+      )}
+    >
+      {phone ? <AmbientBackdrop /> : null}
+      <GlassSurface
+        level="regular"
+        bare={phone}
+        data-testid="search-bar"
+        className="min-w-0 flex-1 basis-48"
+      >
+        <div className={phone ? 'contents' : 'flex items-center gap-2 p-2'}>
+          {field}
+          {filtersButton}
         </div>
       </GlassSurface>
-      {hasQuery ? <SaveSearchDialog canSave={hasQuery} onSave={onSaveSearch} /> : null}
+      {phone || hasQuery ? (
+        <SaveSearchDialog canSave={hasQuery} phone={phone} onSave={onSaveSearch} />
+      ) : null}
     </div>
   );
 }

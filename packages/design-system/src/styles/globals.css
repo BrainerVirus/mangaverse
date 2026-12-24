@@ -1637,6 +1637,14 @@
   color: var(--stage-foreground);
 }
 
+/* DESIGN.md §6 — room for a late text: the `data-reserve` string as generated content, so it takes
+   its width without being text that is read, copied or searched. */
+@utility reserve-text {
+  &::before {
+    content: attr(data-reserve);
+  }
+}
+
 /* DESIGN.md §7.4.1 — the phone's Discover poster. Its height comes from the screen alone: the next
    section shows under it, and the floor holds the longest two-line text. */
 @utility poster-hero-height {
@@ -1880,6 +1888,19 @@
   opacity: 0.55;
   -webkit-mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
   mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
+}
+
+/* DESIGN.md §2.3 — a solid bar pinned over scrolling content. It clips the screen-fixed
+   `AmbientBackdrop` it holds to its own box, so its fill is always the slice of the canvas it
+   covers: the wash runs through it unbroken, pinned or at rest. The controls after it keep its
+   height (`--pinned-bar-height`, measured by the bar) clear when focus scrolls them into view. */
+@utility canvas-strip {
+  background-color: var(--background);
+  clip-path: inset(0);
+
+  & ~ * :is(a, button, input, [tabindex]) {
+    scroll-margin-top: var(--pinned-bar-height, 0px);
+  }
 }
 
 /* DESIGN.md §2.5 — the opaque resolution. The low-end profile, the in-app Transparency setting,
