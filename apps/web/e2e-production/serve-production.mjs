@@ -20,10 +20,13 @@
  *
  * `E2E_SKIP_BUILD=1` (CI downloads the prebuilt artifact) or a custom
  * `E2E_WEB_SERVER_COMMAND` (documented manual runs) skip step 1 but never step 2.
+ *
+ * The server never outlives the run: see exit-with-runner.mjs.
  */
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { exitIfRunnerGone } from "./exit-with-runner.mjs";
 
 const webDir = resolve(import.meta.dirname, "..");
 const repoRoot = resolve(webDir, "../..");
@@ -115,17 +118,27 @@ if (missing.length > 0) {
 
 console.log("[e2e] preflight ok: sync/gateway env is compiled into the bundle");
 
-const serverCommand =
-  process.env.E2E_WEB_SERVER_COMMAND ?? `node ${join(outputDir, "server", "index.mjs")}`;
-const server = spawn(serverCommand, {
+// The build blocks this process, so a run killed meanwhile is only noticed here.
+exitIfRunnerGone();
+
+const options = {
   cwd: webDir,
   stdio: "inherit",
-  // The command is a full command line (`pnpm start`, `node .output/...`).
-  shell: true,
-  env: process.env,
-});
+  // Preloaded into the server, and into each Node process of a custom command. The process group
+  // stays Playwright's: it kills that group at the end of a run.
+  env: {
+    ...process.env,
+    NODE_OPTIONS:
+      `${process.env.NODE_OPTIONS ?? ""} --import=${new URL("exit-with-runner.mjs", import.meta.url).href}`.trim(),
+  },
+};
+// Without a shell in between, a signal reaches the server itself. A custom command is a full
+// command line (`pnpm start`), so it needs one.
+const server = hasCustomServer
+  ? spawn(process.env.E2E_WEB_SERVER_COMMAND, { ...options, shell: true })
+  : spawn(process.execPath, [join(outputDir, "server", "index.mjs")], options);
 
-for (const signal of ["SIGTERM", "SIGINT"]) {
+for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
   process.on(signal, () => server.kill(signal));
 }
 server.on("error", (error) => {
