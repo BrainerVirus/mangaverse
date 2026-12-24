@@ -168,7 +168,7 @@ function LocalizedDesktopSidebar() {
       >
         <div
           className={cn(
-            'flex items-center',
+            'flex shrink-0 items-center',
             expanded ? 'h-13 justify-start gap-2.5 px-2 pb-1' : 'justify-center pb-2',
           )}
         >
@@ -185,7 +185,7 @@ function LocalizedDesktopSidebar() {
             type="button"
             onClick={openCommandPalette}
             className={cn(
-              'mt-1 mb-1 flex min-h-11 w-full items-center gap-2.5 rounded-control border-(length:--edge-width) border-edge bg-surface px-2 text-left text-sm font-medium text-muted-foreground shadow-sm transition-colors hover:text-foreground',
+              'mt-1 mb-1 flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-control border-(length:--edge-width) border-edge bg-surface px-2 text-left text-sm font-medium text-muted-foreground shadow-sm transition-colors hover:text-foreground',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
             )}
           >
@@ -199,49 +199,57 @@ function LocalizedDesktopSidebar() {
           </button>
         ) : null}
 
-        {sidebarNavGroups.map((group, groupIndex) => (
-          <div
-            key={group.label.id}
-            className={cn('flex flex-col gap-0.5', expanded ? 'w-full' : 'w-full items-center')}
-          >
-            {expanded ? (
-              <p
-                aria-hidden="true"
-                data-nav-group=""
-                className="mt-3 mb-1 flex items-center gap-2.5 px-2.5 type-micro font-bold uppercase text-muted-foreground"
-              >
-                <span>{i18n._(group.label)}</span>
-                <span aria-hidden="true" className="h-px flex-1 bg-border" />
-              </p>
-            ) : groupIndex > 0 ? (
-              <span aria-hidden="true" className="mx-auto my-1.5 block h-px w-9 bg-border" />
-            ) : null}
-            <ul
-              aria-label={i18n._(group.label)}
-              className={cn(
-                'flex flex-col',
-                expanded ? 'w-full gap-0.5' : 'w-full items-stretch gap-1',
-              )}
+        {/* In a short window only the destinations scroll; the controls around them stay on screen.
+            The box reaches the sidebar's edges so it never clips the active spine or a focus ring. */}
+        <div
+          data-sidebar-destinations=""
+          className={cn(
+            'flex min-h-0 flex-1 flex-col self-stretch overflow-y-auto',
+            expanded ? '-mx-3.5 gap-0.5 px-3.5 pb-1' : '-mx-2 -mt-1 gap-1 px-2 py-1',
+          )}
+        >
+          {sidebarNavGroups.map((group, groupIndex) => (
+            <div
+              key={group.label.id}
+              className={cn('flex flex-col gap-0.5', expanded ? 'w-full' : 'w-full items-center')}
             >
-              {group.items.map((item) => (
-                <li key={item.to} className="w-full">
-                  <SidebarNavLink
-                    item={item}
-                    active={isNavActive(currentPath, item)}
-                    expanded={expanded}
-                    releaseCount={item.to === '/library' ? releaseCount : 0}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-
-        <span aria-hidden="true" className="min-h-2 flex-1" />
+              {expanded ? (
+                <p
+                  aria-hidden="true"
+                  data-nav-group=""
+                  className="mt-3 mb-1 flex items-center gap-2.5 px-2.5 type-micro font-bold uppercase text-muted-foreground"
+                >
+                  <span>{i18n._(group.label)}</span>
+                  <span aria-hidden="true" className="h-px flex-1 bg-border" />
+                </p>
+              ) : groupIndex > 0 ? (
+                <span aria-hidden="true" className="mx-auto my-1.5 block h-px w-9 bg-border" />
+              ) : null}
+              <ul
+                aria-label={i18n._(group.label)}
+                className={cn(
+                  'flex flex-col',
+                  expanded ? 'w-full gap-0.5' : 'w-full items-stretch gap-1',
+                )}
+              >
+                {group.items.map((item) => (
+                  <li key={item.to} className="w-full">
+                    <SidebarNavLink
+                      item={item}
+                      active={isNavActive(currentPath, item)}
+                      expanded={expanded}
+                      releaseCount={item.to === '/library' ? releaseCount : 0}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
 
         <div
           className={cn(
-            'flex flex-col',
+            'flex shrink-0 flex-col',
             expanded ? 'w-full gap-0.5 pt-1' : 'items-center gap-1.5 pt-2',
           )}
         >
@@ -363,7 +371,7 @@ function LocalizedDesktopSidebar() {
         </div>
 
         {expanded && connectivity.status === 'online' ? (
-          <p className="mt-2 flex items-center gap-2 px-2.5 type-meta text-muted-foreground">
+          <p className="mt-2 flex shrink-0 items-center gap-2 px-2.5 type-meta text-muted-foreground">
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
             <span className="min-w-0 truncate">
               {t({ id: 'nav.localLibrary', message: 'Local library · works offline' })}
