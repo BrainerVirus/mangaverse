@@ -10,7 +10,10 @@ export interface CachedCoverImageProps {
   readonly providerId: ProviderId | string;
   readonly mangaId: MangaId | string;
   readonly remoteUrl: string;
+  /** The title: the cover's name, and the letter that stands in for a failed cover. */
   readonly alt: string;
+  /** The title is written beside the cover, so the art does not say it again. */
+  readonly decorative?: boolean;
   readonly className?: string;
   /** The URL is a user custom cover: main stores it without the provider allowlist. */
   readonly userProvided?: boolean;
@@ -57,15 +60,53 @@ function useCoverInViewport(): {
   return { containerRef, visible };
 }
 
+type CoverFailure = ReturnType<typeof useCoverObjectUrl>['failure'];
+
+/** The failure, when the bytes came but their format is one the app refuses. */
+function formatFailureOf(failure: CoverFailure): CoverFailure {
+  return failure !== undefined && isImageFormatFailureCode(failure.code) ? failure : undefined;
+}
+
+/** Cover bytes the app refuses to show, with the reason in words. */
+function CoverFormatFailure({
+  containerRef,
+  name,
+  failure,
+  className,
+}: {
+  readonly containerRef: (node: HTMLElement | null) => void;
+  readonly name: string;
+  readonly failure: { readonly code: string; readonly message: string };
+  readonly className: string | undefined;
+}) {
+  const { i18n } = useLingui();
+  const message = readerFormatFailureText(failure.code, failure.message, i18n);
+  return (
+    <figure
+      ref={containerRef}
+      className={cn('flex items-center justify-center overflow-hidden', className)}
+      aria-label={name === '' ? message : `${name}: ${message}`}
+      data-cover-failure={failure.code}
+    >
+      <StateFrame padding="none" align="center">
+        <Alert variant="destructive" density="compact">
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      </StateFrame>
+    </figure>
+  );
+}
+
 export function CachedCoverImage({
   providerId,
   mangaId,
   remoteUrl,
   alt,
+  decorative = false,
   className,
   userProvided = false,
 }: CachedCoverImageProps) {
-  const { i18n } = useLingui();
+  const name = decorative ? '' : alt;
   const { containerRef, visible } = useCoverInViewport();
   const { src, arrived, recovered, failed, failure, cacheReady } = useCoverObjectUrl({
     providerId,
@@ -74,12 +115,7 @@ export function CachedCoverImage({
     userProvided,
     enabled: visible,
   });
-  const formatFailure =
-    failure !== undefined && isImageFormatFailureCode(failure.code) ? failure : undefined;
-  const formatMessage =
-    formatFailure === undefined
-      ? ''
-      : readerFormatFailureText(formatFailure.code, formatFailure.message, i18n);
+  const formatFailure = formatFailureOf(failure);
   // The placeholder is static: a pulse cut off mid-cycle when the cover resolves reads as an
   // opacity dip, and it would keep looping under reduced motion. An arriving image fades in over
   // the slot's own muted ground, so placeholder -> image never shows a bare frame. An unsupported
@@ -88,11 +124,11 @@ export function CachedCoverImage({
   const showInitial = failed && formatFailure === undefined;
   if (cacheReady && (showInitial || (recovered && src !== undefined))) {
     return (
-      <CoverInitial title={alt} labelled={showInitial} className={className}>
+      <CoverInitial title={alt} labelled={showInitial && !decorative} className={className}>
         {showInitial ? null : (
           <img
             src={src}
-            alt={alt}
+            alt={name}
             className="cover-recovered motion-safe:image-arrive"
             decoding="async"
             data-cover-url={remoteUrl}
@@ -104,18 +140,12 @@ export function CachedCoverImage({
   if (!cacheReady || failed || src === undefined) {
     if (formatFailure !== undefined) {
       return (
-        <figure
-          ref={containerRef}
-          className={cn('flex items-center justify-center overflow-hidden', className)}
-          aria-label={`${alt}: ${formatMessage}`}
-          data-cover-failure={formatFailure.code}
-        >
-          <StateFrame padding="none" align="center">
-            <Alert variant="destructive" density="compact">
-              <AlertDescription>{formatMessage}</AlertDescription>
-            </Alert>
-          </StateFrame>
-        </figure>
+        <CoverFormatFailure
+          containerRef={containerRef}
+          name={name}
+          failure={formatFailure}
+          className={className}
+        />
       );
     }
     return <div ref={containerRef} className={cn('bg-muted', className)} aria-hidden />;
@@ -125,7 +155,7 @@ export function CachedCoverImage({
     <img
       ref={containerRef}
       src={src}
-      alt={alt}
+      alt={name}
       className={cn('bg-muted', arrived && 'motion-safe:image-arrive', className)}
       loading="lazy"
       decoding="async"
@@ -139,6 +169,7 @@ export interface CachedMangaCardCoverProps {
   readonly className?: string;
 }
 
+/** A title's cover for places that write the title beside it: cards, peek, quick look. */
 export function CachedMangaCardCover({ manga, className }: CachedMangaCardCoverProps) {
   const coverImageUrl = getMangaCoverUrl(manga);
   if (coverImageUrl === undefined) {
@@ -154,6 +185,7 @@ export function CachedMangaCardCover({ manga, className }: CachedMangaCardCoverP
       mangaId={manga.id}
       remoteUrl={coverImageUrl}
       alt={manga.canonicalTitle}
+      decorative
       {...(className !== undefined ? { className } : {})}
       {...(userProvided ? { userProvided: true } : {})}
     />

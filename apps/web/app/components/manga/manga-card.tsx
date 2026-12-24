@@ -475,7 +475,8 @@ function PosterMeta({
 /**
  * Everything a poster says sits inside its cover (DESIGN.md §7.3): unread at the top start,
  * opposite the heart, and offline, title, meta and progress on the bottom fade. It is absolute,
- * so no title length or late data can change the card's box.
+ * so no title length or late data can change the card's box. The title comes first in the markup,
+ * so the card's spoken name starts with it; the badges are placed with CSS.
  */
 function PosterText({
   manga,
@@ -494,6 +495,28 @@ function PosterText({
   return (
     <>
       <span aria-hidden="true" className="poster-fade absolute inset-0" />
+      <span
+        data-poster-text
+        className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col gap-1 p-2.5 text-stage-foreground"
+      >
+        <span data-manga-card-title className="line-clamp-2 type-label font-bold wrap-anywhere">
+          {manga.canonicalTitle}
+        </span>
+        <PosterMeta
+          rating={rating}
+          {...(rail || sourceLabel === undefined ? {} : { sourceLabel })}
+          {...(rail || statusLabel === undefined ? {} : { statusLabel })}
+          numbers={numbers}
+        />
+        {!rail && progressPercent !== undefined ? (
+          <CardProgress manga={manga} value={progressPercent} />
+        ) : null}
+        {hasOfflineBadge(offline) ? (
+          <span className="order-first flex">
+            <OfflineBadge summary={offline} size="meta" />
+          </span>
+        ) : null}
+      </span>
       {count > 0 ? (
         <span className="pointer-events-none absolute top-2 left-2 flex">
           {rail ? (
@@ -509,28 +532,6 @@ function PosterText({
           )}
         </span>
       ) : null}
-      <span
-        data-poster-text
-        className="absolute inset-x-0 bottom-0 flex min-w-0 flex-col gap-1 p-2.5 text-stage-foreground"
-      >
-        {hasOfflineBadge(offline) ? (
-          <span className="flex">
-            <OfflineBadge summary={offline} size="meta" />
-          </span>
-        ) : null}
-        <span data-manga-card-title className="line-clamp-2 type-label font-bold wrap-anywhere">
-          {manga.canonicalTitle}
-        </span>
-        <PosterMeta
-          rating={rating}
-          {...(rail || sourceLabel === undefined ? {} : { sourceLabel })}
-          {...(rail || statusLabel === undefined ? {} : { statusLabel })}
-          numbers={numbers}
-        />
-        {!rail && progressPercent !== undefined ? (
-          <CardProgress manga={manga} value={progressPercent} />
-        ) : null}
-      </span>
     </>
   );
 }
