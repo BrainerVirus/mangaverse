@@ -1,8 +1,9 @@
 # Invite administration (owner only)
 
-The owner manages the invite-only accounts from a CLI or an owner-only server endpoint.
-Both run the same code: `apps/web/app/lib/invite-admin.server.ts`, which the CLI loads
-through `scripts/sync/invite-admin-core.mjs`. Public sign-up stays off
+The owner manages the invite-only accounts from a CLI, a Supabase Edge Function or an
+owner-only Nitro endpoint. All run the same code: `supabase/functions/_shared/invite-admin.ts`,
+which the CLI loads through `scripts/sync/invite-admin-core.mjs` and the Nitro server through
+`apps/web/app/lib/invite-admin.server.ts`. Public sign-up stays off
 (`supabase/config.jsonc`); nothing here adds a sign-up path, a password invite or a
 browser-side service-role call.
 
@@ -10,11 +11,41 @@ browser-side service-role call.
 
 ### Hosted Vercel deployment
 
-On the hosted Vercel site only the CLI path is available: the static Vercel project does not mount
-the Nitro `/api/invite-admin` endpoint and never holds the Supabase service-role key. Run the CLI
-from the owner's machine with `--hosted` (credentials from the gitignored `.env.local`). The owner
-account's auth user id can be set as `INVITE_ADMIN_OWNER_USER_ID` for local/Nitro runs and the
-self-protection check.
+The static Vercel project does not mount the Nitro `/api/invite-admin` endpoint and never holds
+the Supabase service-role key. The hosted path is the `accounts` Edge Function below. Until it is
+deployed and the page calls it (#764), use the CLI from the owner's machine with `--hosted`
+(credentials from the gitignored `.env.local`).
+
+### Edge Function: `accounts`
+
+`supabase/functions/accounts` answers `POST https://<project>.supabase.co/functions/v1/accounts`
+with the same requests, owner check, replies and errors as the endpoint below. It adds:
+
+- **Keys**: Supabase injects them, so no key is copied anywhere. It uses the `default` entry of
+  `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS`, or the legacy
+  `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY` when a project has no new keys.
+- **CORS**: only the origin of `SITE_URL` may read a reply from a browser. This is not the access
+  check; the owner's token is.
+- **`verify_jwt: false`** (`supabase/config.jsonc`): Supabase's own check would let in any
+  signed-in user and the public key, and answer `401`. The function checks every caller itself.
+
+Secrets the owner sets for each project:
+
+| Secret                                                                     | Purpose                                                    |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `INVITE_ADMIN_OWNER_USER_ID`                                               | the one auth user id allowed in; unset closes the function |
+| `SITE_URL`                                                                 | the web site that calls the function                       |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `GATEWAY_KV_NAMESPACE_ID` | optional: gateway `disabled-users` updates                 |
+
+Deploying is manual, nightly's project first. Keep the values in a gitignored
+`supabase/functions/.env`:
+
+```sh
+supabase secrets set --project-ref <ref> --env-file supabase/functions/.env
+supabase functions deploy accounts --project-ref <ref>
+```
+
+The function runs on the Free plan, which includes 500,000 calls a month.
 
 ### CLI: `scripts/sync/manage-invites.mjs`
 
@@ -92,10 +123,16 @@ Owner replies carry `Cache-Control: no-store`. Errors:
 ## Operations and their contract
 
 **list**: every auth user (public sign-up is off, so all are invitees) with `userId`,
-`email`, `status`, `emailConfirmed`, `hasSyncMarker`, `gatewayDisabled` (`null` when KV is
+`email`, `status`, `hasSyncMarker`, `gatewayDisabled` (`null` when KV is
 not configured), `createdAt`, `lastSignInAt` and `disabledAt`. Status: `disabled` (banned
 or disabled by this tool), `no_marker` (auth user without a `sync.accounts` row),
-`invited` (never signed in), `active`. No password, code, token or metadata is returned.
+`invited` (never signed in), `active`. `createdAt` and
+`lastSignInAt` are days (`2026-12-10`), not times. No password, code, token, name, phone or
+metadata is returned.
+
+No operation reads synced content (library, progress, settings, devices). Of the `sync` tables, the
+code touches only `sync.accounts`: the user id and generation. Removing an account deletes its data
+without reading it.
 
 **invite**: normalizes the address (trim, lowercase, shape check), then creates a
 confirmed auth user with a random password nobody sees and its `sync.accounts` marker,
@@ -156,10 +193,17 @@ dropped. Codes are generated and emailed by Supabase; this code never sees them.
 
 ## Tests
 
+Both files below run in `pnpm test:node`.
+
+`node --test scripts/sync/accounts-function.test.mjs` runs the Edge Function's handler: anonymous
+callers, non-owners, forged tokens and API keys are refused for every action, a missing setting
+closes it, the owner's actions work with new and legacy keys, and only the configured site gets
+CORS headers. It does not run Supabase's own platform layer.
+
 `node --test scripts/sync/invite-admin-core.test.mjs` runs the core, the endpoint and the
 CLI against an in-memory fake of GoTrue's admin API, PostgREST `sync.accounts`, the OTP
 endpoint and the KV API (no network, no real account, no real email): normalization,
 idempotent invite, the disable/enable/remove transitions, every refusal path, the
 identical non-owner 404, and a scan of every reply, log and output for the fake secrets.
 It also checks that none of the server-only variables match the web build's `envPrefix`
-and that only the `.server` module in `apps/web/app` names the service role.
+and that only the `.server` module in `apps/web/app` reaches the core.

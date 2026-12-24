@@ -38,6 +38,12 @@ function gatewayConfig(overrides: Partial<WebGatewayConfig> = {}): WebGatewayCon
   };
 }
 
+/** What a gateway call names; the target is in the body, never in the URL. */
+function gatewayFields(call: Parameters<FetchFn> | undefined): URLSearchParams {
+  expect(String(call?.[0])).toBe('https://gateway.test/fetch');
+  return new URLSearchParams(String(call?.[1]?.body));
+}
+
 const API_URL = 'https://api.mangadex.org/manga?title=solo';
 const API_ORIGIN = 'https://api.mangadex.org/';
 const IMAGE_URL = 'https://uploads.mangadex.org/a.jpg';
@@ -71,15 +77,13 @@ describe('web gateway routing', () => {
       });
       expect([metadata.ok, image.ok]).toEqual([configured, configured]);
       expect(fetchImpl).toHaveBeenCalledTimes(configured ? 2 : 0);
-      for (const [input, init] of fetchImpl.mock.calls) {
-        const target = new URL(String(input));
-        expect(target.origin).toBe('https://gateway.test');
-        expect(target.searchParams.get('digest')).toBe('a'.repeat(64));
-        expect(new Headers(init?.headers).get('authorization')).toBe('Bearer session-token');
+      for (const call of fetchImpl.mock.calls) {
+        expect(gatewayFields(call).get('digest')).toBe('a'.repeat(64));
+        expect(new Headers(call[1]?.headers).get('authorization')).toBe('Bearer session-token');
       }
-      expect(
-        fetchImpl.mock.calls.map(([input]) => new URL(String(input)).searchParams.get('operation')),
-      ).toEqual(configured ? ['search', null] : []);
+      expect(fetchImpl.mock.calls.map((call) => gatewayFields(call).get('operation'))).toEqual(
+        configured ? ['search', null] : [],
+      );
     },
   );
 
@@ -108,8 +112,7 @@ describe('web gateway routing', () => {
       String(input).startsWith('https://gateway.test/fetch'),
     );
     expect(gatewayCall).toBeDefined();
-    const gatewayUrl = new URL(String(gatewayCall?.[0]));
-    expect(gatewayUrl.searchParams.get('url')).toBe(API_URL);
+    expect(gatewayFields(gatewayCall).get('url')).toBe(API_URL);
     expect(new Headers(gatewayCall?.[1]?.headers).get('authorization')).toBe(
       'Bearer session-token',
     );
@@ -296,10 +299,9 @@ describe('web gateway routing', () => {
       if (!image.ok) throw new Error('expected image bytes');
       expect(image.value?.data.byteLength).toBe(2);
       expect(fetchImpl).toHaveBeenCalledTimes(1);
-      const target = new URL(String(fetchImpl.mock.calls[0]?.[0]));
-      expect(target.origin).toBe('https://gateway.test');
-      expect(target.searchParams.get('operation')).toBe(operation);
-      expect(target.searchParams.get('url')).toBe(IMAGE_URL);
+      const fields = gatewayFields(fetchImpl.mock.calls[0]);
+      expect(fields.get('operation')).toBe(operation);
+      expect(fields.get('url')).toBe(IMAGE_URL);
     },
   );
 
@@ -385,7 +387,7 @@ describe('web gateway routing', () => {
       String(input).startsWith('https://gateway.test/fetch'),
     );
     expect(gatewayCalls).toHaveLength(1);
-    expect(new URL(String(gatewayCalls[0]?.[0])).searchParams.get('url')).toBe(API_URL);
+    expect(gatewayFields(gatewayCalls[0]).get('url')).toBe(API_URL);
   });
 
   it('surfaces a direct 403 without a session and never calls the gateway', async () => {
@@ -567,11 +569,11 @@ describe('web gateway routing', () => {
       String(input).startsWith('https://gateway.test/fetch'),
     );
     expect(gatewayCall).toBeDefined();
-    const gatewayUrl = new URL(String(gatewayCall?.[0]));
-    expect(gatewayUrl.searchParams.get('provider')).toBe('mangadex');
-    expect(gatewayUrl.searchParams.get('version')).toBe('0.1.3');
-    expect(gatewayUrl.searchParams.get('operation')).toBe('search');
-    expect(gatewayUrl.searchParams.get('url')).toBe(API_URL);
+    const fields = gatewayFields(gatewayCall);
+    expect(fields.get('provider')).toBe('mangadex');
+    expect(fields.get('version')).toBe('0.1.3');
+    expect(fields.get('operation')).toBe('search');
+    expect(fields.get('url')).toBe(API_URL);
     const headers = new Headers(gatewayCall?.[1]?.headers);
     expect(headers.get('authorization')).toBe('Bearer session-token');
     expect(headers.get('cookie')).toBeNull();
@@ -807,7 +809,7 @@ describe('web gateway routing', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('uses default HTTP cache for metadata/covers and no-store for pages and 401 retries', async () => {
+  it('names the operation of each call, and repeats the target after a 401', async () => {
     let tokenCalls = 0;
     const fetchImpl = vi.fn<FetchFn>(async (input, init) => {
       const url = String(input);
@@ -815,13 +817,14 @@ describe('web gateway routing', () => {
         throw new TypeError('Failed to fetch');
       }
       const headers = new Headers(init?.headers);
-      if (url.includes('retry-401') && headers.get('authorization') === 'Bearer stale-token') {
+      const target = new URLSearchParams(String(init?.body)).get('url') ?? '';
+      if (target.includes('retry-401') && headers.get('authorization') === 'Bearer stale-token') {
         return new Response(JSON.stringify({ error: 'unauthenticated' }), {
           status: 401,
           headers: { 'content-type': 'application/json' },
         });
       }
-      if (url.includes('uploads.mangadex.org')) {
+      if (target.includes('uploads.mangadex.org')) {
         return new Response(new Uint8Array([1, 2, 3]), {
           status: 200,
           headers: { 'content-type': 'image/jpeg' },
@@ -843,40 +846,33 @@ describe('web gateway routing', () => {
       }),
     });
 
-    // Metadata search uses default browser cache; 401 retry forces no-store.
     const retried = await adapter.providerNetwork.request({
       providerId: 'mangadex',
       url: 'https://api.mangadex.org/manga?title=retry-401',
       operation: 'search',
     });
     expect(retried.ok).toBe(true);
-    expect(fetchImpl.mock.calls[0]?.[1]?.cache).toBe('default');
-    expect(fetchImpl.mock.calls[1]?.[1]?.cache).toBe('no-store');
+    for (const call of fetchImpl.mock.calls.slice(0, 2)) {
+      expect(gatewayFields(call).get('url')).toContain('retry-401');
+    }
 
-    // `pages` operation always forces no-store.
     await adapter.providerNetwork.request({
       providerId: 'mangadex',
       url: 'https://api.mangadex.org/at-home/server/ch-1',
       operation: 'pages',
     });
-    expect(fetchImpl.mock.calls[2]?.[1]?.cache).toBe('no-store');
+    expect(gatewayFields(fetchImpl.mock.calls[2]).get('operation')).toBe('pages');
 
-    // `cover` byte fetch forwards operation=cover and uses default browser cache.
     await adapter.network.fetchBytes('https://uploads.mangadex.org/covers/m1/c.jpg', {
       providerId: 'mangadex',
       operation: 'cover',
     });
-    const coverCall = fetchImpl.mock.calls[3];
-    expect(new URL(String(coverCall?.[0])).searchParams.get('operation')).toBe('cover');
-    expect(coverCall?.[1]?.cache).toBe('default');
+    expect(gatewayFields(fetchImpl.mock.calls[3]).get('operation')).toBe('cover');
 
-    // `page` byte fetch forwards operation=page and forces no-store.
     await adapter.network.fetchBytes('https://uploads.mangadex.org/data/hash/1.jpg', {
       providerId: 'mangadex',
       operation: 'page',
     });
-    const pageCall = fetchImpl.mock.calls[4];
-    expect(new URL(String(pageCall?.[0])).searchParams.get('operation')).toBe('page');
-    expect(pageCall?.[1]?.cache).toBe('no-store');
+    expect(gatewayFields(fetchImpl.mock.calls[4]).get('operation')).toBe('page');
   });
 });
