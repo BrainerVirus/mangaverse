@@ -829,8 +829,12 @@ test.describe('on a touch phone', () => {
     expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
 
     // A real swipe walks to a neighbour and stops with it in the middle.
-    const swipe = { y: point.y, speed: 1200, gestureSourceType: 'touch' as const };
-    await touch.send('Input.synthesizeScrollGesture', { x: 300, xDistance: -240, ...swipe });
+    // Sent move by move: on Linux, Chromium's `synthesizeScrollGesture` sends no moves at all.
+    const finger = (type: 'touchStart' | 'touchMove', x: number) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: point.y }] });
+    await finger('touchStart', 300);
+    for (let x = 290; x >= 60; x -= 10) await finger('touchMove', x);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await expect(dock(page).getByRole('heading', { name: 'MangaDex' })).toBeHidden();
     await expect
       .poll(() =>
