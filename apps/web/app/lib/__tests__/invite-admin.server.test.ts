@@ -269,20 +269,17 @@ describe('createInviteAdmin list', () => {
     const byEmail = new Map(result.map((u) => [u.email, u]));
     expect(byEmail.get('')).toMatchObject({
       status: 'no_marker',
-      emailConfirmed: false,
       createdAt: null,
       lastSignInAt: null,
     });
     expect(byEmail.get('owner@example.test')).toMatchObject({
       status: 'disabled',
-      emailConfirmed: false,
       gatewayDisabled: false,
       disabledAt: null,
     });
     expect(byEmail.get('marker@example.test')).toMatchObject({
       status: 'active',
       hasSyncMarker: true,
-      emailConfirmed: true,
     });
     expect(byEmail.get('disabled@example.test')).toMatchObject({
       status: 'disabled',

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Owner CLI for invite administration (docs/invite-admin.md). Same core as the
-// owner-only `POST /api/invite-admin` endpoint (scripts/sync/invite-admin-core.mjs).
+// `accounts` Edge Function and the `POST /api/invite-admin` endpoint (scripts/sync/invite-admin-core.mjs).
 //
 // Usage:
 //   node scripts/sync/manage-invites.mjs [--hosted] list
