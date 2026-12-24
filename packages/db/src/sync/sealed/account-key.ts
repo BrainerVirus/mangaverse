@@ -3,6 +3,7 @@ import {
   encodeFields,
   hkdf,
   hmacKey,
+  isNewerVersion,
   randomBytes,
   seal,
   sha256,
@@ -62,13 +63,24 @@ export async function sealKeySlot(
   return seal(await slotKey(slot, secret), slotContext(slot), accountKey);
 }
 
-/** The account key, or `undefined` for a wrong secret or a slot that was moved or changed. */
+export type OpenKeySlotResult =
+  | { readonly ok: true; readonly accountKey: Bytes }
+  /**
+   * `unknown-version`: the secret may be right, but this app is too old to tell. Ask for an
+   * update; never call the code wrong. `not-authentic`: another secret, or a changed slot.
+   */
+  | { readonly ok: false; readonly reason: 'unknown-version' | 'not-authentic' };
+
 export async function openKeySlot(
   slot: KeySlotAddress,
   secret: Bytes,
   wrapped: Bytes,
-): Promise<Bytes | undefined> {
-  return unseal(await slotKey(slot, secret), slotContext(slot), wrapped);
+): Promise<OpenKeySlotResult> {
+  if (isNewerVersion(wrapped)) return { ok: false, reason: 'unknown-version' };
+  const accountKey = await unseal(await slotKey(slot, secret), slotContext(slot), wrapped);
+  return accountKey === undefined
+    ? { ok: false, reason: 'not-authentic' }
+    : { ok: true, accountKey };
 }
 
 async function slotKey(slot: KeySlotAddress, secret: Bytes): Promise<CryptoKey> {

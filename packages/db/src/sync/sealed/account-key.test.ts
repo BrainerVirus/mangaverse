@@ -17,6 +17,7 @@ const SLOT: KeySlotAddress = {
   kind: 'recovery',
   keyNo: 1,
 };
+const CLOSED = { ok: false, reason: 'not-authentic' };
 const toHex = (bytes: ArrayBuffer | Uint8Array) =>
   Buffer.from(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)).toString('hex');
 const nodeHkdf = (label: string) =>
@@ -70,7 +71,7 @@ describe('account key', () => {
 describe('key slot', () => {
   it('opens with the secret that sealed it, and never looks the same twice', async () => {
     const first = await sealKeySlot(SLOT, SECRET, AK);
-    expect(await openKeySlot(SLOT, SECRET, first)).toEqual(AK);
+    expect(await openKeySlot(SLOT, SECRET, first)).toEqual({ ok: true, accountKey: AK });
     expect(await sealKeySlot(SLOT, SECRET, AK)).not.toEqual(first);
     expect(toHex(first)).not.toContain(toHex(AK));
   });
@@ -83,7 +84,7 @@ describe('key slot', () => {
         SECRET.map((byte) => byte ^ 1),
         sealed,
       ),
-    ).toBeUndefined();
+    ).toEqual(CLOSED);
   });
 
   it.each<[string, Partial<KeySlotAddress>]>([
@@ -93,7 +94,7 @@ describe('key slot', () => {
     ['key number', { keyNo: 2 }],
   ])('stays closed when moved to another %s', async (_what, change) => {
     const sealed = await sealKeySlot(SLOT, SECRET, AK);
-    expect(await openKeySlot({ ...SLOT, ...change }, SECRET, sealed)).toBeUndefined();
+    expect(await openKeySlot({ ...SLOT, ...change }, SECRET, sealed)).toEqual(CLOSED);
   });
 
   it('stays closed when any byte is changed or missing', async () => {
@@ -106,7 +107,36 @@ describe('key slot', () => {
         openKeySlot(SLOT, SECRET, bytes),
       ),
     );
-    expect(opened.filter((key) => key !== undefined)).toEqual([]);
+    expect(opened).toEqual(opened.map(() => CLOSED));
+  });
+
+  it('says when a newer version of the app made it, so a right code is not called wrong', async () => {
+    const newer = await sealKeySlot(SLOT, SECRET, AK);
+    newer[0] = 2;
+    expect(await openKeySlot(SLOT, SECRET, newer)).toEqual({
+      ok: false,
+      reason: 'unknown-version',
+    });
+  });
+
+  // Made with Node's own crypto. If these stop opening, so do the slots people already have.
+  it.each<[KeySlotAddress['kind'], string]>([
+    [
+      'recovery',
+      '0107070707070707070707070755d0b76d06dd177ca6e2c6d9cd47d943009e0f' +
+        '73dd86ae9db73961a8a002528361695207f5fa0715f412757b3ed3d2bb',
+    ],
+    [
+      'transfer',
+      '01070707070707070707070707e919babfa63965280c6e04465ebd07eff93988' +
+        'ded628d8b2e504c82118af2580294753820673006f8d362cd7689e764a',
+    ],
+  ])('still opens the %s slot of format 1', async (kind, wrapped) => {
+    const slot = new Uint8Array(Buffer.from(wrapped, 'hex'));
+    expect(await openKeySlot({ ...SLOT, kind }, SECRET, slot)).toEqual({
+      ok: true,
+      accountKey: AK,
+    });
   });
 
   it('refuses a secret short enough to guess', async () => {

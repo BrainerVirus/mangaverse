@@ -36,9 +36,12 @@ export function formatRecoveryCode(secret: Bytes): string {
   return code;
 }
 
-/** Reads a typed or pasted code: case, spaces, any dash and O, I or L for 0 and 1 are fine. */
+/**
+ * Reads a typed or pasted code: case, spaces, any dash or minus sign, invisible characters
+ * and O, I or L for 0 and 1 are fine.
+ */
 export function readRecoveryCode(text: string): RecoveryCodeResult {
-  const characters = text.toUpperCase().replaceAll(/[\s\p{Pd}]/gu, '');
+  const characters = text.toUpperCase().replaceAll(/[\s\p{Pd}\p{Cf}\u2212]/gu, '');
   if (characters.length !== CODE_LENGTH) return { ok: false, reason: 'length' };
   let bits = 0n;
   for (let at = 0; at < CODE_LENGTH; at += 1) {

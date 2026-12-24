@@ -39,7 +39,8 @@ beforeAll(async () => {
 async function sealed(content: RowContent = ENTRY): Promise<StoredRow> {
   const result = await sealRow(account, STAMP, content);
   if (!result.ok) throw new Error(result.reason);
-  return result.row;
+  const { tag, hlc, deviceId, keyNo, deleted, body } = result.row;
+  return { tag, hlc, deviceId, keyNo, deleted, body };
 }
 
 const text = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
@@ -80,6 +81,18 @@ describe('sealed row', () => {
     expect(result.ok && send(result.row)).toBe(256);
     // @ts-expect-error -- a row put together by hand may hold readable data
     expect(send({ ...STAMP, keyNo: 1, deleted: false, tag: AK, body: AK })).toBe(32);
+    if (!result.ok) return;
+    // oxlint-disable-next-line typescript/no-misused-spread -- a copy must not pass for a sealed row
+    const copy = { ...result.row };
+    // @ts-expect-error -- another body in a sealed row's place was not sealed
+    expect(send({ ...copy, body: AK })).toBe(32);
+    expect(() => Object.assign(result.row, { body: AK })).toThrow(TypeError);
+  });
+
+  it('takes no missing value, which would come back as null', () => {
+    // @ts-expect-error -- JSON has no undefined
+    const content: RowContent = { ...ENTRY, deleted: false, value: undefined };
+    expect(content.deleted).toBe(false);
   });
 
   it('never seals the same content to the same bytes', async () => {
@@ -197,7 +210,14 @@ describe('format', () => {
       }),
     );
 
-  function sealWithNode(): StoredRow {
+  const ENTRY_JSON = JSON.stringify([
+    ENTRY.collection,
+    ENTRY.recordKey,
+    ENTRY.field,
+    ENTRY.deleted ? undefined : ENTRY.value,
+  ]);
+
+  function sealWithNode(content = fields(ENTRY_JSON)): StoredRow {
     const tag = createHmac('sha256', derive('tags'))
       .update(fields(ENTRY.collection, ENTRY.recordKey, ENTRY.field))
       .digest();
@@ -214,15 +234,8 @@ describe('format', () => {
         'live',
       ),
     );
-    const plaintext = Buffer.alloc(256 - 1 - 12 - 16);
-    fields(
-      JSON.stringify([
-        ENTRY.collection,
-        ENTRY.recordKey,
-        ENTRY.field,
-        ENTRY.deleted ? undefined : ENTRY.value,
-      ]),
-    ).copy(plaintext);
+    const plaintext = Buffer.alloc(content.length < 4 ? content.length : 256 - 1 - 12 - 16);
+    content.copy(plaintext);
     const body = Buffer.concat([
       Buffer.from([1]),
       nonce,
@@ -243,5 +256,18 @@ describe('format', () => {
     const row = sealWithNode();
     expect(await rowTag(account.keys, ENTRY)).toEqual(row.tag);
     expect(await openRow(account, row)).toEqual({ ok: true, content: ENTRY });
+  });
+
+  // Only a faulty app with the right key makes these. An error would stop the whole pull, and
+  // one from JSON.parse quotes the text it could not read.
+  it.each([
+    ['text that is not JSON', fields('private title')],
+    ['JSON of another shape', fields('{"private":"title"}')],
+    ['no text at all', Buffer.alloc(0)],
+  ])('refuses %s without an error that could quote it', async (_what, content) => {
+    expect(await openRow(account, sealWithNode(content))).toEqual({
+      ok: false,
+      reason: 'not-authentic',
+    });
   });
 });

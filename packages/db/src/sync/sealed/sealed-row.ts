@@ -27,9 +27,12 @@ export interface RowAddress {
   readonly field: string;
 }
 
+/** Anything JSON can hold. Not `undefined`, which would come back as `null`. */
+export type RowValue = object | string | number | boolean | null;
+
 export type RowContent = RowAddress &
   (
-    | { readonly deleted: false; readonly value: unknown }
+    | { readonly deleted: false; readonly value: RowValue }
     /** Still names its record: a tag cannot be turned back into one. */
     | { readonly deleted: true }
   );
@@ -47,10 +50,35 @@ export interface StoredRow extends RowStamp {
   readonly body: Bytes;
 }
 
-declare const SEALED: unique symbol;
+/**
+ * Only `sealRow` makes one. A private member keeps a hand-made row, or a copy with another
+ * body, from passing for one.
+ */
+class SealedRowValue implements StoredRow {
+  readonly #body: Bytes;
+  readonly tag: Bytes;
+  readonly hlc: SyncHlc;
+  readonly deviceId: string;
+  readonly keyNo: number;
+  readonly deleted: boolean;
+
+  constructor(row: StoredRow) {
+    this.tag = row.tag;
+    this.hlc = row.hlc;
+    this.deviceId = row.deviceId;
+    this.keyNo = row.keyNo;
+    this.deleted = row.deleted;
+    this.#body = row.body;
+    Object.freeze(this);
+  }
+
+  get body(): Bytes {
+    return this.#body;
+  }
+}
 
 /** A row that `sealRow` made. What sends rows takes only this, so readable data cannot be sent. */
-export type SealedRow = StoredRow & { readonly [SEALED]: true };
+export type SealedRow = SealedRowValue;
 
 export interface SealingAccount {
   readonly accountId: string;
@@ -66,7 +94,7 @@ export type OpenRowResult =
   | { readonly ok: true; readonly content: RowContent }
   /**
    * `other-key` and `unknown-version` may open later, so the row is worth keeping.
-   * `not-authentic` never will: it was changed, moved or made up.
+   * `not-authentic` never will: it was changed, moved or made up, or holds no row at all.
    */
   | { readonly ok: false; readonly reason: 'other-key' | 'unknown-version' | 'not-authentic' };
 
@@ -93,8 +121,7 @@ export async function sealRow(
     deleted: content.deleted,
   };
   const body = await seal(account.keys.records, rowContext(account.accountId, row), plaintext);
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the one place a row earns the brand
-  return { ok: true, row: { ...row, body } as SealedRow };
+  return { ok: true, row: new SealedRowValue({ ...row, body }) };
 }
 
 export async function openRow(account: SealingAccount, row: StoredRow): Promise<OpenRowResult> {
@@ -102,7 +129,11 @@ export async function openRow(account: SealingAccount, row: StoredRow): Promise<
   if (isNewerVersion(row.body)) return { ok: false, reason: 'unknown-version' };
   const context = rowContext(account.accountId, row);
   const plaintext = await unseal(account.keys.records, context, row.body);
-  const content = plaintext === undefined ? undefined : decodeContent(plaintext, row.deleted);
+  // The error is dropped, not passed on: one from JSON.parse quotes the readable text.
+  const content =
+    plaintext === undefined
+      ? undefined
+      : await decodeContent(plaintext, row.deleted).catch(() => undefined);
   return content === undefined ? { ok: false, reason: 'not-authentic' } : { ok: true, content };
 }
 
@@ -119,9 +150,10 @@ function rowContext(accountId: string, row: Omit<StoredRow, 'body'>): Bytes {
   );
 }
 
+const jsonValue = z.custom<RowValue>((value) => value !== undefined);
 const contentSchema = z.union([
   z.tuple([z.string(), z.string(), z.string()]),
-  z.tuple([z.string(), z.string(), z.string(), z.unknown()]),
+  z.tuple([z.string(), z.string(), z.string(), jsonValue]),
 ]);
 
 /**
@@ -143,8 +175,8 @@ function encodeContent(content: RowContent): Bytes | undefined {
   return padded;
 }
 
-/** Only ever sees bytes this account sealed, so a shape it does not know is refused whole. */
-function decodeContent(plaintext: Bytes, deleted: boolean): RowContent | undefined {
+/** Only ever sees bytes this account sealed. Rejects when they are not even JSON. */
+async function decodeContent(plaintext: Bytes, deleted: boolean): Promise<RowContent | undefined> {
   const length = new DataView(plaintext.buffer).getUint32(0);
   const json = new TextDecoder().decode(plaintext.subarray(LENGTH_BYTES, LENGTH_BYTES + length));
   const parsed = contentSchema.safeParse(JSON.parse(json));
@@ -152,5 +184,5 @@ function decodeContent(plaintext: Bytes, deleted: boolean): RowContent | undefin
   const [collection, recordKey, field, value] = parsed.data;
   const address = { collection, recordKey, field };
   if (deleted) return parsed.data.length === 3 ? { ...address, deleted } : undefined;
-  return parsed.data.length === 4 ? { ...address, deleted, value } : undefined;
+  return value === undefined ? undefined : { ...address, deleted, value };
 }

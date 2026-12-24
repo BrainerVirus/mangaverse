@@ -21,6 +21,13 @@ describe('recovery code', () => {
     }
   });
 
+  // Worked out by a separate program. If it changes, codes already written down stop working.
+  it('writes one secret as one fixed code', () => {
+    const code = '008J-4CT4-ANK7-F24S-NAXW-SQFE-ZXEC';
+    expect(formatRecoveryCode(SECRET)).toBe(code);
+    expect(readRecoveryCode(code)).toEqual({ ok: true, secret: SECRET });
+  });
+
   it('reads a code however it was typed', () => {
     // Its text has both 0 and 1, the two that people write as O, I or L.
     const code = formatRecoveryCode(new Uint8Array(16).fill(1));
@@ -31,6 +38,8 @@ describe('recovery code', () => {
       code.replaceAll('-', ''),
       ` ${code.replaceAll('-', ' ')}\n`,
       code.replaceAll('-', '–'),
+      code.replaceAll('-', '\u2212'),
+      `\uFEFF${code.replaceAll('-', '\u200B-\u2060')}`,
       code.replaceAll('0', 'O').replaceAll('1', 'l'),
       code.replaceAll('0', 'o').replaceAll('1', 'I'),
     ];
