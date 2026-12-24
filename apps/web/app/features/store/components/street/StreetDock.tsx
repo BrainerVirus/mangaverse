@@ -13,12 +13,16 @@ import { useSourceNotice } from '../use-source-notice.js';
  * street is wide enough, which it is not beside open details in a small window.
  */
 const DOCK = 'relative flex flex-col gap-2.5 @xl:flex-row @xl:items-center @xl:gap-6';
-/** The name, then the state and the facts; in a row the state is beside the name. */
+/**
+ * The name, then the state and the facts; in a row the state is beside the name. On the narrowest
+ * phones the facts have a line of their own, so a long state never cuts them.
+ */
 const HEAD =
-  'flex h-11 flex-wrap content-start items-center gap-x-2 overflow-hidden pr-26 @xl:pr-0';
-const NAME = 'type-heading h-6 w-full truncate @xl:w-auto @xl:max-w-1/2';
+  'flex h-16 flex-wrap content-start items-center gap-x-2 overflow-hidden @phone:h-11 @phone:pr-26 @xl:pr-0';
+const NAME = 'type-heading h-6 w-full truncate pr-26 @phone:pr-0 @xl:w-auto @xl:max-w-1/2';
+const STAMPS = 'peer flex h-5 w-full gap-x-2 pr-26 empty:hidden @phone:contents';
 const FACTS =
-  'type-meta h-5 min-w-0 flex-1 truncate text-muted-foreground @xl:w-full @xl:flex-none';
+  'type-meta h-5 w-full truncate text-muted-foreground peer-empty:pr-26 @phone:w-auto @phone:min-w-0 @phone:flex-1 @phone:peer-empty:pr-0 @xl:w-full @xl:flex-none';
 const TEXT = 'type-body mt-1 line-clamp-2 h-11';
 /** In a column they take the free corner beside the name; in a row the end, where nothing moves them. */
 const STEPS = 'absolute top-0 right-0 flex shrink-0 gap-2 @xl:static';
@@ -62,7 +66,9 @@ export function StreetDock({
         {/* Another shop is another text, not this one moved. */}
         <div key={source.id} className={HEAD}>
           <h2 className={NAME}>{source.name}</h2>
-          <StateStamps source={source} />
+          <div className={STAMPS}>
+            <StateStamps source={source} />
+          </div>
           <p className={FACTS}>
             {[copy.languages, copy.kind].filter((fact) => fact !== null).join(' · ')}
           </p>

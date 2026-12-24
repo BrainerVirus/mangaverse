@@ -94,7 +94,7 @@ function Look({
         </DialogDescription>
       </DialogHeader>
       <DialogBody>
-        <div ref={presence} className="flex flex-col gap-4">
+        <div ref={presence} className="flex flex-col gap-4 pb-4">
           <div className="mx-auto w-52 max-w-full">
             <ShopDrawing source={source} />
           </div>

@@ -11,7 +11,7 @@ import { getDefaultAppSettings, resolveContentSelection } from '@app/shared';
 import { plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
-import { RefreshCw, Search, Store as StoreIcon } from 'lucide-react';
+import { Bell, RefreshCw, Search, Store as StoreIcon } from 'lucide-react';
 import { useCallback } from 'react';
 
 import { ContentSelectionNoMatchAlert } from '@/components/ContentSelectionNoMatchAlert.js';
@@ -229,6 +229,11 @@ function StreetHeader({
   const [first] = waiting;
   const count = waiting.length;
   const mine = t({ id: 'store.summary.installed', message: `${amount} · ${installed} installed` });
+  const notices = t({
+    id: 'store.street.waiting',
+    comment: 'Button: sources with an update or a problem.',
+    message: plural(count, { one: '# notice', other: '# notices' }),
+  });
   // A phone has no room for the count too.
   const saved = t({ id: 'store.street.offline', message: `Offline, list from ${date ?? ''}` });
   const find = t({ id: 'store.search.label', message: 'Find a source' });
@@ -245,17 +250,17 @@ function StreetHeader({
               type="button"
               variant="outline"
               size="sm"
+              aria-label={notices}
               onClick={() =>
                 first.state.kind === 'update' && first.state.needsReview
                   ? actions.reviewUpdate(first.id)
                   : onOpen(first.id)
               }
             >
-              {t({
-                id: 'store.street.waiting',
-                comment: 'Button: sources with an update or a problem.',
-                message: plural(count, { one: '# notice', other: '# notices' }),
-              })}
+              {/* The narrowest phones show the number; the name says it whole. */}
+              <Bell aria-hidden="true" className="@phone:hidden" />
+              <span className="@phone:hidden">{count}</span>
+              <span className="hidden @phone:inline">{notices}</span>
             </Button>
           )}
           <Link

@@ -65,6 +65,8 @@ export function createStreetWalker({
   let layout = measure(road);
   /** A phone's shops are as wide as the street's height allows. */
   let height = road.clientHeight;
+  /** An arch that comes, goes or gets another name moves the shops after it. */
+  let length = road.scrollWidth;
   let index = start;
   /** The end of a walk under way; the shops passed on the way are not picked. */
   let target: number | null = null;
@@ -138,13 +140,21 @@ export function createStreetWalker({
   };
 
   /**
-   * After a new size the reader is still at the same shop. The browser may clamp the scroll before
-   * the observer hears of the size, and that scroll says nothing about where the reader is.
+   * After a new size, of the street or of what is on it, the reader is still at the same shop. The
+   * browser may move the scroll before the observer hears of the size, and that scroll says nothing
+   * about where the reader is.
    */
   const refit = (): boolean => {
-    if (road.clientWidth === layout.view && road.clientHeight === height) return false;
+    if (
+      road.clientWidth === layout.view &&
+      road.clientHeight === height &&
+      road.scrollWidth === length
+    ) {
+      return false;
+    }
     layout = measure(road);
     height = road.clientHeight;
+    length = road.scrollWidth;
     readSky();
     placeAt(index);
     return true;
@@ -155,6 +165,7 @@ export function createStreetWalker({
   placeAt(start);
   const resize = new ResizeObserver(refit);
   resize.observe(road);
+  for (const part of road.children) resize.observe(part);
   road.addEventListener('scroll', onScroll, { passive: true });
   road.addEventListener('scrollend', onScrollEnd);
   road.addEventListener('pointerdown', takeOver, { passive: true });

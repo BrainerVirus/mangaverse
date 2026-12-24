@@ -62,6 +62,7 @@ export function StreetView({
   const known = (id: string | null | undefined) => shops.find((shop) => shop.id === id)?.id;
   const { road, farLayer, nearLayer, selected, drawn, walkTo, walkWithFocus } = useStreetWalk({
     sourceIds: shops.map((shop) => shop.id),
+    arches: places.map((place) => `${place.key}:${place.first}`).join('\n'),
     startId:
       known(openId) ??
       known(startShop) ??

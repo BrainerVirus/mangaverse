@@ -170,6 +170,8 @@
    `.dark` re-resolves the same class. `--shadow-lg` is elevation 3; a sheet needs `shadow-xl`. */
 @theme {
   --container-settings-split: 52.5rem;
+  /* The content of a phone from 384px: a one-line header has room for whole labels. */
+  --container-phone: 22rem;
   /* DESIGN.md §4 / §2.6 — the radius scale. `@theme`, not `@theme inline`, so `rounded-box` and
      the rest keep `var(--radius-*)` and each theme repaints the scale on the root. These are the
      default theme's (Hanko Pop) values for the first paint. */

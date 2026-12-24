@@ -903,6 +903,13 @@ test.describe('on a short phone', () => {
           await expect(dock(page).getByRole('heading')).not.toHaveText(before!);
         }
         expect(await hiddenByTheBar(page), name).toEqual([]);
+        const cut = await dock(page)
+          .locator('h2, p')
+          .evaluateAll((lines) =>
+            lines.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent),
+          );
+        // At 360px the street keeps its height, so the longest state may shorten the facts there.
+        if (width !== 360) expect(cut, name).toEqual([]);
         expect(await boxOf(page, 'street-dock')).toEqual(box);
       }
       await expect(shop(page, /^Volga Read/)).toBeInViewport({ ratio: 0.99 });
@@ -1046,6 +1053,120 @@ for (const width of [1100, 1440]) {
     await expect(details(page)).toBeHidden();
     await page.goBack();
     await expect(page).toHaveURL(/\/library/);
+  });
+}
+
+async function speak(page: Page, option: string, locale: string) {
+  await page.goto('/settings/app');
+  await page.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: option }).click();
+  // Saved, not only shown: a page that opens anew speaks it.
+  await expect(async () => {
+    await page.waitForTimeout(500);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', locale, { timeout: 5000 });
+  }).toPass({ timeout: 40_000 });
+}
+/** The shop in the middle of a phone's street. */
+const centredShop = (page: Page) =>
+  page.getByTestId('street-road').evaluate((road) => {
+    const middle = road.getBoundingClientRect().left + road.clientWidth / 2;
+    const gapOf = (stop: Element) => {
+      const { left, width } = stop.getBoundingClientRect();
+      return Math.abs(left + width / 2 - middle);
+    };
+    const [first] = [...road.querySelectorAll('[data-stop]')].sort((a, b) => gapOf(a) - gapOf(b));
+    const name = (
+      first!.querySelector('button')!.getAttribute('aria-label') ??
+      first!.querySelector('button .sr-only')!.textContent!
+    ).split(',')[0]!;
+    return gapOf(first!) < 3 ? name : `between shops, near ${name}`;
+  });
+
+for (const [option, locale, arches] of [
+  ['German', 'de', 3],
+  ['Japanese', 'ja', 3],
+] as const) {
+  test(`Given ${option}, the shop in the middle is the one of the dock at every step`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await speak(page, option, locale);
+    await page.setViewportSize({ width: 390, height: 664 });
+    // The reader's language arrives after the street is there, and can add an arch.
+    await page.goto('/extensions');
+    await isOpen(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    // Its own street, English and the rest.
+    await expect(page.getByTestId('street-road').getByRole('list')).toHaveCount(arches);
+    const title = dock(page).getByRole('heading');
+    const steps = dock(page).getByRole('button').filter({ hasNotText: /./ });
+    const seen: string[] = [];
+    for (;;) {
+      const name = (await title.textContent())!;
+      await expect.poll(() => centredShop(page)).toBe(name);
+      // It stays so: nothing that arrives later moves one without the other.
+      await page.waitForTimeout(300);
+      expect(await centredShop(page)).toBe(await title.textContent());
+      seen.push(name);
+      if ((await steps.last().getAttribute('aria-disabled')) === 'true') break;
+      await steps.last().click();
+      await expect(title).not.toHaveText(name);
+    }
+    expect(new Set(seen).size).toBe(6);
+    await shot(page, `walk-${locale}-390`);
+  });
+}
+
+for (const [option, locale] of [
+  ['English', 'en'],
+  ['German', 'de'],
+  ['French', 'fr'],
+] as const) {
+  test(`Given ${option}, a notice and no connection, the street's header keeps every part`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    const fixture = await openFixtureStore(page);
+    await page.goto('/extensions?view=list');
+    await isOpen(page);
+    await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await review(page).getByRole('button', { name: 'Install' }).click();
+    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await fixture.publish({ version: '1.1.0', domains: ['kumo.example.org', 'more.example.org'] });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Review Kumo Scans' })).toBeVisible({
+      timeout: 20_000,
+    });
+    if (locale !== 'en') await speak(page, option, locale);
+    await page.goto('/extensions');
+    await isOpen(page);
+    const header = store(page).locator('[data-page-header]');
+    for (const connection of ['online', 'offline']) {
+      await page.context().setOffline(connection === 'offline');
+      if (connection === 'offline') await expect(header).toContainText(/offline|hors ligne/i);
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 700 });
+        await expect(header.getByRole('button')).toHaveAccessibleName(/^1 /);
+        const cut = await header.evaluate((element, right) => {
+          const parts = [...element.querySelectorAll('h1, p, button, a')];
+          return parts
+            .filter((part) => {
+              const box = part.getBoundingClientRect();
+              const isSpilled = part.matches('h1, p') && part.scrollWidth > part.clientWidth + 1;
+              const isTall = part.matches('p') && part.scrollHeight > part.clientHeight + 1;
+              return isSpilled || isTall || box.right > right || box.width < 24;
+            })
+            .map((part) => part.textContent);
+        }, width);
+        await shot(page, `header-${locale}-${width}-${connection}`);
+        expect(cut, `${connection} at ${width}px`).toEqual([]);
+      }
+    }
+    await page.context().setOffline(false);
   });
 }
 
