@@ -478,7 +478,7 @@ test('Given a signed-in web session, a desktop-only community recipe makes no se
     .poll(() => gateway.filter((call) => !SCORES.test(call.target ?? '')))
     .toEqual([
       expect.objectContaining({
-        method: 'GET',
+        method: 'POST',
         target: expect.stringMatching(/^https:\/\/api\.mangadex\.org\/manga\?.*\btitle=solo(&|$)/),
       }),
     ]);
