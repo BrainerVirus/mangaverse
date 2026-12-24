@@ -33,17 +33,23 @@ export interface GlassSurfaceProps extends React.HTMLAttributes<HTMLDivElement> 
   refraction?: RefractionLayerProps['variant'];
   /** The §3.5 plate: a local fill under text that sits over imagery. */
   plate?: boolean;
+  /**
+   * No surface at all: no box, material or light, only the children. A layout that wears glass at
+   * one width and none at another keeps its controls mounted, and focused, through the change.
+   */
+  bare?: boolean;
 }
 
 interface GlassSurfaceContentProps extends Omit<
   GlassSurfaceProps,
-  'refraction' | 'level' | 'tone' | 'elevation' | 'edge' | 'plate'
+  'refraction' | 'level' | 'tone' | 'elevation' | 'edge' | 'plate' | 'bare'
 > {
   level: GlassLevel;
   tone: NonNullable<GlassSurfaceProps['tone']>;
   elevation: GlassElevation | undefined;
   edge: boolean;
   plate: boolean;
+  bare: boolean;
   surfaceRef: React.Ref<HTMLDivElement>;
   refraction: NonNullable<GlassSurfaceProps['refraction']>;
   filterId?: string;
@@ -55,6 +61,7 @@ function GlassSurfaceContent({
   elevation,
   edge,
   plate,
+  bare,
   refraction,
   filterId,
   className,
@@ -63,36 +70,42 @@ function GlassSurfaceContent({
   surfaceRef,
   ...props
 }: GlassSurfaceContentProps) {
-  const usesDisplacement = refraction === 'displacement' && filterId !== undefined;
+  const usesDisplacement = !bare && refraction === 'displacement' && filterId !== undefined;
 
   const surface = (
     <div
       ref={surfaceRef}
       {...props}
-      data-glass-tier={level}
-      data-glass-tone={tone}
+      data-glass-tier={bare ? undefined : level}
+      data-glass-tone={bare ? undefined : tone}
       data-refraction-surface={usesDisplacement ? 'displacement' : undefined}
-      className={cn(
-        'relative isolate rounded-glass',
-        glassLevels({ level }),
-        glassElevations({ elevation: elevation ?? DEFAULT_ELEVATION[level] }),
-        className,
-      )}
+      className={
+        bare
+          ? 'contents'
+          : cn(
+              'relative isolate rounded-glass',
+              glassLevels({ level }),
+              glassElevations({ elevation: elevation ?? DEFAULT_ELEVATION[level] }),
+              className,
+            )
+      }
       style={style}
     >
-      <GlassLevelContext value={level}>
-        {plate ? (
+      <GlassLevelContext value={bare ? null : level}>
+        {plate && !bare ? (
           <span
             aria-hidden="true"
             data-glass-plate=""
             className="glass-plate pointer-events-none absolute inset-0 -z-10"
           />
         ) : null}
-        <RefractionLayer
-          edge={edge}
-          variant={usesDisplacement ? 'displacement' : 'sheen'}
-          {...(usesDisplacement ? { filterId } : {})}
-        />
+        {bare ? null : (
+          <RefractionLayer
+            edge={edge}
+            variant={usesDisplacement ? 'displacement' : 'sheen'}
+            {...(usesDisplacement ? { filterId } : {})}
+          />
+        )}
         {children}
       </GlassLevelContext>
     </div>
@@ -145,6 +158,7 @@ export const GlassSurface = React.forwardRef<HTMLDivElement, GlassSurfaceProps>(
       edge = true,
       refraction = 'sheen',
       plate = false,
+      bare = false,
       className,
       style,
       children,
@@ -154,7 +168,7 @@ export const GlassSurface = React.forwardRef<HTMLDivElement, GlassSurfaceProps>(
   ) => {
     const parent = useGlassLevel();
     // §2.5: two imagery-blurring tiers never nest — the inner pass re-blurs a blurred composite.
-    if (parent !== null && blursImagery(parent) && blursImagery(level)) {
+    if (!bare && parent !== null && blursImagery(parent) && blursImagery(level)) {
       throw new Error(
         `GlassSurface: ${level} glass cannot nest inside ${parent} glass. Two imagery-blurring tiers never nest (DESIGN.md §2.5).`,
       );
@@ -167,6 +181,7 @@ export const GlassSurface = React.forwardRef<HTMLDivElement, GlassSurfaceProps>(
       elevation,
       edge,
       plate,
+      bare,
       className,
       style,
       children,
