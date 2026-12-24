@@ -221,19 +221,20 @@ describe('browse pages while their rows load', () => {
     onBackFromSection: noop,
   };
 
-  it('Discover keeps its header and puts a tab strip, a Spotlight skeleton and rail skeletons under it', () => {
+  it('Discover keeps its header and puts the poster frame and every section’s skeleton under it', () => {
     const { container } = render(<DiscoverPage {...discoverProps} data={undefined} isLoading />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Discover' })).toBeInTheDocument();
     expect(container.querySelector('[data-discover-loading]')).not.toBeNull();
-    // One Spotlight cover, five wide rails, then the phone's: three rails, news (3), chart (5), wall (8).
+    expect(container.querySelectorAll('[data-poster-hero-skeleton]')).toHaveLength(1);
+    // Three rails, news (3), chart (5), wall (8).
     expect(container.querySelectorAll('[data-discover-loading] .aspect-2\\/3')).toHaveLength(
-      1 + 8 * DISCOVER_PREVIEW_SIZE + 3 + 5 + 8,
+      3 * DISCOVER_PREVIEW_SIZE + 3 + 5 + 8,
     );
-    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(8);
+    expect(container.querySelectorAll('[data-discover-loading] [data-rail]')).toHaveLength(3);
     expect(
       container.querySelectorAll('[data-discover-loading] [data-testid="discover-grid-skeleton"]'),
-    ).toHaveLength(5 + 7);
+    ).toHaveLength(7);
   });
 
   it('Discover’s placeholder rails use the geometry of the section rails that replace them', () => {
@@ -241,7 +242,7 @@ describe('browse pages while their rows load', () => {
       <DiscoverPage {...discoverProps} data={undefined} isLoading />,
     );
     const placeholderRail = loading.querySelector(
-      '[data-discover-loading] .max-tablet\\:hidden [data-testid="discover-grid-skeleton"] [data-rail]',
+      '[data-discover-loading] [data-testid="discover-grid-skeleton"] [data-rail]',
     );
     const placeholderClass = placeholderRail?.className;
     const placeholderItemClass =
@@ -271,14 +272,14 @@ describe('browse pages while their rows load', () => {
               providerId: 'p',
               providerName: 'Provider',
               sections: [
-                { id: 'popular', title: 'Popular', capability: 'popular', results: [manga] },
+                { id: 'trending', title: 'Trending', capability: 'trending', results: [manga] },
               ],
             },
           ],
         }}
       />,
     );
-    const section = loaded.querySelector('[data-testid="discover-section-popular"]');
+    const section = loaded.querySelector('[data-testid="discover-section-trending"]');
     const loadedRail = section?.querySelector('[data-rail]');
 
     expect(placeholderClass).toBeDefined();

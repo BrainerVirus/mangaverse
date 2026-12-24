@@ -81,7 +81,7 @@ import {
 } from '@app/shared';
 import { chaptersForMapping, continueInOtherLanguage, readChapterIds } from '../chapter-list.js';
 import { chapterLabel } from '../chapter-label.js';
-import { PosterNumbers } from '@/components/manga/manga-card';
+import { PosterNumbers } from '@/components/manga/PosterNumbers';
 import { useCommunityScore } from '@/stores/useSourceNumbersStore.js';
 import {
   chapterRows,

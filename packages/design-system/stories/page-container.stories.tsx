@@ -6,7 +6,12 @@ import { keysOf } from './keys-of.js';
 import { present } from './present.js';
 
 type Variant = NonNullable<ComponentProps<typeof PageContainer>['variant']>;
-const VARIANTS: Record<Variant, true> = { wide: true, read: true, bleed: true };
+const VARIANTS: Record<Variant, true> = {
+  wide: true,
+  poster: true,
+  read: true,
+  bleed: true,
+};
 const variants = keysOf(VARIANTS);
 
 const meta = {

@@ -166,6 +166,7 @@
   --color-cover-tone-5: var(--cover-tone-5);
   --color-primary-soft: var(--primary-soft);
   --color-progress-fill: var(--progress-fill);
+  --color-accent-text: var(--accent-text);
   --font-family-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-family-mono: "JetBrains Mono", ui-monospace, monospace;
   --font-family-display: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -573,6 +574,8 @@
   /* The determinate progress fill: the primary walked to 3.1:1 on `--muted` (the theme layer
      derives it per theme); Hanko Pop's primary already clears it. */
   --progress-fill: #c8261b;
+  /* The same colour as text: 4.5:1 on a popover and on `--muted` (derived per theme too). */
+  --accent-text: #c42117;
   --secondary: #d6c9b0;
   --secondary-foreground: #121010;
   --accent: #f1e2c6;
@@ -861,6 +864,7 @@
   --primary-foreground: #16110e;
   --primary-soft: rgb(255 90 71 / 0.18);
   --progress-fill: #ff5a47;
+  --accent-text: #ff5a47;
   --secondary: #463e36;
   --secondary-foreground: #fff3e0;
   --accent: #2d251f;
@@ -1691,6 +1695,14 @@
   );
 }
 
+/* The page title and the buttons beside it over a poster: see-through and round in every theme.
+   White on it keeps 4.5:1 over a white cover. */
+@utility art-disc {
+  border-radius: 9999px;
+  background-color: rgb(8 10 14 / 0.72);
+  color: var(--stage-foreground);
+}
+
 @utility poster-disc {
   background-color: var(--poster-disc);
   color: var(--stage-foreground);
@@ -1815,10 +1827,308 @@
   }
 }
 
-/* DESIGN.md §7.4.1 — the phone's Discover poster. Its height comes from the screen alone: the next
-   section shows under it, and the floor holds the longest two-line text. */
+/* DESIGN.md §7.4.1 — Discover's poster. Its height comes from the screen alone: the next section
+   shows under it, and the floor holds the longest two-line text. From the tablet class the art
+   stands on the right and the text on the left. */
 @utility poster-hero-height {
   min-height: clamp(24rem, 100svh - 15rem, 37.5rem);
+
+  @media (width >= 37.5rem) {
+    min-height: clamp(20rem, 100svh - 8rem, 30rem);
+  }
+}
+
+@utility poster-hero-art {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  height: 92%;
+  object-fit: cover;
+  object-position: 50% 0;
+
+  @media (width >= 37.5rem) {
+    left: auto;
+    width: 80%;
+    height: 100%;
+    object-position: 50% 25%;
+  }
+}
+
+/* The wide poster's fade: solid page colour at the start, clear over the art. A long title runs past
+   the solid part, so `poster-hero-text` brings its own ground. */
+@utility poster-hero-fade {
+  background-image:
+    linear-gradient(to top, var(--background), transparent 24%),
+    linear-gradient(
+      90deg,
+      var(--background) 0 20%,
+      color-mix(in srgb, var(--background) 78%, transparent) 34%,
+      color-mix(in srgb, var(--background) 30%, transparent) 50%,
+      transparent 64%
+    );
+}
+
+/* The poster's text column: 56% of the page and at most 620px, after the page's gutter. */
+@utility poster-hero-copy {
+  padding-inline: 1rem;
+
+  @media (width >= 37.5rem) {
+    width: min(56% + 1.5rem, 40.25rem);
+    padding-inline: 1.5rem 0;
+  }
+
+  @media (width >= 68.75rem) {
+    width: min(56% + 3rem, 41.75rem);
+    padding-inline-start: 3rem;
+  }
+}
+
+/* Page colour under the poster's text only, as wide as the text and soft at its edges: over the
+   clear part of the fade it keeps the text at 4.5:1 on any cover. */
+@utility poster-hero-text {
+  @media (width >= 37.5rem) {
+    position: relative;
+    isolation: isolate;
+    width: fit-content;
+    max-width: 100%;
+
+    /* One blurred box: a shadow around a filled box leaves a seam at the box's edge. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -2.5rem;
+      z-index: -1;
+      background-color: color-mix(in srgb, var(--background) 70%, transparent);
+      filter: blur(1.25rem);
+      pointer-events: none;
+    }
+  }
+}
+
+/* A position bar over any cover: the dark edge keeps the white line readable on a pale one. */
+@utility poster-bar {
+  background-color: rgb(255 255 255 / 0.45);
+  box-shadow: 0 0 3px 1px rgb(0 0 0 / 0.45);
+
+  &[data-active="true"] {
+    background-color: #fff;
+  }
+
+  /* From the tablet class some bars stand on the page colour and some on the art. The one shown is
+     ink with a solid page-colour edge, so one of the two always stands out; the others are faint. */
+  @media (width >= 37.5rem) {
+    background-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 35%, transparent);
+
+    &[data-active="true"] {
+      background-color: var(--foreground);
+      box-shadow: 0 0 0 2px var(--background);
+    }
+  }
+}
+
+/* The page title and the poster's own text over art: smaller than a heading, on purpose. */
+@utility type-art-title {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: 14px;
+  font-weight: var(--font-display-weight, 600);
+  line-height: 1.2;
+}
+
+@utility type-poster-title {
+  font-family: var(--font-display, "Inter", ui-sans-serif, system-ui, sans-serif);
+  font-size: calc(28px * var(--font-display-scale, 1));
+  font-weight: var(--font-display-weight, 600);
+  letter-spacing: var(--font-display-tracking, -0.02em);
+  line-height: 1.15;
+}
+
+@utility type-poster-label {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+@utility type-poster-meta {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* DESIGN.md §7.4.2 — the floating picker. The resting pill, its list and the wisp of light all take
+   the theme's colour; `--progress-fill` is the primary at 3:1, so it can be a boundary. */
+@utility type-dock {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+@utility type-dock-row {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+@utility dock-initial {
+  &::before {
+    content: attr(data-initial);
+  }
+}
+
+@utility dock-glow {
+  box-shadow:
+    0 0 0 1px var(--progress-fill),
+    0 0 18px 4px color-mix(in srgb, var(--primary) 33%, transparent);
+}
+
+@utility dock-glow-open {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--progress-fill) 60%, transparent),
+    0 0 28px 6px color-mix(in srgb, var(--primary) 27%, transparent);
+}
+
+/* The page is at least a screen tall, so the pill rests at the bottom of a short page too. */
+@utility dock-page {
+  --dock-nav: calc(3.5rem + env(safe-area-inset-bottom));
+  min-height: calc(
+    100svh - env(safe-area-inset-top) - var(--title-bar-height, 0px) - var(--dock-nav)
+  );
+
+  @media (width >= 37.5rem) {
+    --dock-nav: env(safe-area-inset-bottom);
+  }
+}
+
+@utility dock-scrim {
+  pointer-events: auto;
+  background: rgb(0 0 0 / 0.47);
+
+  &[data-open] {
+    animation: dock-fade-in 220ms var(--ease-settle) both;
+  }
+  &[data-closed] {
+    animation: dock-fade-out 140ms var(--ease-decisive) both;
+  }
+}
+
+/* Every inset is set: the layer is a top-layer element, which the browser centres by default. It
+   takes its own touches, though the pill's holder on the page lets them through. */
+@utility dock-layer {
+  pointer-events: auto;
+  position: fixed;
+  inset: auto auto var(--dock-bottom, 1.5rem) var(--dock-x, 50%);
+  display: flex;
+  width: min(17.5rem, 100vw - 2rem);
+  max-height: var(--dock-room, 100svh);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  translate: -50% 0;
+  outline: none;
+
+  &[data-open] .dock-panel {
+    animation: dock-rise 220ms var(--ease-settle) both;
+  }
+  &[data-closed] .dock-panel,
+  &[data-closed] svg[data-wisp] {
+    animation: dock-fade-out 140ms var(--ease-decisive) both;
+  }
+
+  /* The wisp is drawn once, from the pill around the list, and then rests. */
+  &[data-open] .wisp-halo,
+  &[data-open] .wisp-core {
+    stroke-dasharray: 1;
+    animation: wisp-draw 520ms var(--ease-ink-out) both;
+  }
+  &[data-open] .wisp-spark,
+  &[data-open] .wisp-spark-glow {
+    animation: dock-fade-in 220ms 380ms linear backwards;
+  }
+
+  /* Reduced motion: one plain fade, nothing travels and nothing is drawn. */
+  @variant motion-reduce {
+    &[data-open] .dock-panel,
+    &[data-open] svg[data-wisp] {
+      animation: dock-fade-in 140ms linear both;
+    }
+    &[data-open] .wisp-halo,
+    &[data-open] .wisp-core,
+    &[data-open] .wisp-spark,
+    &[data-open] .wisp-spark-glow {
+      animation: none;
+    }
+  }
+}
+
+@keyframes dock-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dock-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+
+@keyframes wisp-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@utility wisp-halo {
+  fill: none;
+  stroke-width: 16;
+  stroke-linecap: round;
+}
+
+@utility wisp-glow {
+  :root[data-glass="cheap"] & {
+    display: none;
+  }
+}
+
+@utility wisp-core {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+@utility wisp-stop-start {
+  stop-color: var(--primary);
+  stop-opacity: 0;
+}
+
+@utility wisp-stop-middle {
+  stop-color: color-mix(in srgb, var(--primary) 62%, white);
+}
+
+@utility wisp-stop-end {
+  stop-color: color-mix(in srgb, var(--primary) 20%, white);
+  stop-opacity: 0;
+}
+
+@utility wisp-spark {
+  fill: color-mix(in srgb, var(--primary) 20%, white);
+}
+
+@utility wisp-spark-glow {
+  fill: color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
 /* DESIGN.md §7.5 — the phone title page. The art, down to the foot of the actions, is 556px at

@@ -21,6 +21,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DockPicker,
   GlassSurface,
   Input,
   Label,
@@ -39,6 +40,7 @@ import {
   Tabs,
   TabsContent,
   TabsTrigger,
+  useStateReducer,
 } from '@app/design-system';
 import { DialogContent, SheetContent, TabsList, Select } from '@/components/LocalizedChrome';
 import { LocaleScope } from '@/i18n/LocaleScope';
@@ -53,6 +55,9 @@ const glassTiers: { level: GlassLevel; blur: string; saturation: string }[] = [
   { level: 'thick', blur: '32px', saturation: '180%' },
   { level: 'stage', blur: '24px', saturation: '120%' },
 ];
+
+/** Made-up source names: six, so the picker shows its search field. */
+const dockSamples = ['Koma', 'Señal', 'Tanuki', 'Hanabi', 'Ember', 'Lantern'];
 
 const typeRoles: readonly {
   utility: string;
@@ -359,6 +364,51 @@ function TypographySection() {
   );
 }
 
+function DockPickerCard() {
+  const { t } = useLingui();
+  const [dockSample, setDockSample] = useStateReducer((_: string, next: string) => next, 'Koma');
+  return (
+    <Card>
+      <CardHeader className="p-4 pb-3">
+        <CardTitle size="heading">
+          {t({ id: 'ds.components.dock.title', message: 'Floating picker' })}
+        </CardTitle>
+        <CardDescription>
+          {t({
+            id: 'ds.components.dock.description',
+            message: 'Opens upward. With more than five choices it has a search field.',
+          })}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex justify-center px-4 pb-4">
+        <DockPicker
+          value={dockSample}
+          options={dockSamples.map((name) => ({ value: name, label: name }))}
+          onValueChange={setDockSample}
+          labels={{
+            name: t({
+              id: 'discover.source',
+              comment: 'Names the floating button that switches the source Discover shows.',
+              message: 'Source',
+            }),
+            search: t({ id: 'discover.searchSource', message: 'Search sources…' }),
+            empty: t({ id: 'discover.noSource', message: 'No source matches' }),
+          }}
+          action={{
+            label: t({
+              id: 'discover.moreSources',
+              comment: 'Last row of the source list: opens the store of sources.',
+              message: 'More in the store',
+            }),
+            // Local demo state only: the row just closes the list here.
+            onSelect: () => {},
+          }}
+        />
+      </CardContent>
+    </Card>
+  );
+}
+
 function ComponentSection() {
   const { t } = useLingui();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -516,6 +566,8 @@ function ComponentSection() {
             </div>
           </CardContent>
         </Card>
+
+        <DockPickerCard />
 
         <Card>
           <CardHeader className="p-4 pb-3">

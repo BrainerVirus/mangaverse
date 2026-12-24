@@ -67,7 +67,7 @@ const CHALLENGE_SMOKE = /challenge-smoke\.spec\.ts$/;
 // chapter language specs also run on WebKit, with the cover hold and the reader's thumb deck.
 // `grep` reads the file name with the title, so the smoke file stays whole.
 const PHONE_SPECS =
-  /(?:mobile-shell|chapter-language|discover-poster-hero|library-pull-to-refresh|manga-card-hold|manga-detail-header-art|manga-detail-w32|mobile-search-bar|reader-thumb-deck)\.spec\.ts$/;
+  /(?:mobile-shell|chapter-language|discover-poster-hero|discover-source|library-pull-to-refresh|manga-card-hold|manga-detail-header-art|manga-detail-w32|mobile-search-bar|reader-thumb-deck)\.spec\.ts$/;
 const WEBKIT_TESTS = /challenge-smoke\.spec\.ts|@webkit/;
 
 const projects = [

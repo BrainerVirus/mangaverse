@@ -2623,13 +2623,11 @@ msgstr "예"
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
 #: app/features/quick-look/components/QuickLookPreview.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.addToLibrary"
 msgstr "라이브러리에 추가"
 
 #. js-lingui-explicit-id
 #: app/features/library/components/LibraryToolbar.tsx
-#: app/features/search/components/DiscoverPage.tsx
 #: app/features/search/components/SearchPage.tsx
 msgid "discover.allProviders"
 msgstr "모든 제공자"
@@ -2712,7 +2710,6 @@ msgstr "스포츠"
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
-#: app/features/search/components/DiscoverPage.tsx
 msgid "discover.inLibrary"
 msgstr "라이브러리에 있음"
 
@@ -2748,11 +2745,25 @@ msgstr "탐색 불러오는 중"
 msgid "discover.loadMoreFailed"
 msgstr "더 불러오지 못했습니다"
 
+#. Last row of the source list: opens the store of sources.
+#. Last row of the source list: opens the store of sources.
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.moreSources"
+msgstr "스토어에서 더 보기"
+
 #. Failure summary followed by the typed network cause.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.networkCause"
 msgstr "{summary} · 네트워크: {networkCause}"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.noSource"
+msgstr "일치하는 소스가 없습니다"
 
 #. js-lingui-explicit-id
 #: app/routes/discover.lazy.tsx
@@ -2776,23 +2787,21 @@ msgstr "탐색에는 연결이 필요합니다"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
-#: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.open"
 msgstr "열기"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "장르별로 보기"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.mostRead"
 msgstr "가장 많이 읽은 작품"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.newChapters"
 msgstr "새 회차"
 
@@ -2802,10 +2811,11 @@ msgstr "새 회차"
 msgid "discover.providerLoadFailed"
 msgstr "{providerName}에서 탐색을 불러오지 못했습니다"
 
+#. Button on the Discover poster: opens the first chapter. Keep it short.
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPage.tsx
-msgid "discover.providers"
-msgstr "탐색 제공자"
+#: app/features/search/components/DiscoverPosterHero.tsx
+msgid "discover.readFirst"
+msgstr "1화 읽기"
 
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2813,7 +2823,13 @@ msgid "discover.retryMore"
 msgstr "작품 더 불러오기 다시 시도"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/components/design-system/DesignSystemPage.tsx
+#: app/features/search/components/DiscoverPage.tsx
+msgid "discover.searchSource"
+msgstr "소스 검색…"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
 msgstr "완결: 한 번에 정주행"
@@ -2897,7 +2913,7 @@ msgstr "설정을 읽을 수 없습니다"
 msgid "discover.settingsFailedMessage"
 msgstr "탐색은 안전한 콘텐츠만 표시하고 있습니다. 콘텐츠 환경설정을 불러오려면 다시 시도하세요."
 
-#. Position dot under the Discover poster: shows that title.
+#. Position bar over the Discover poster: shows that title.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPosterHero.tsx
 msgid "discover.showPoster"
@@ -2918,13 +2934,13 @@ msgstr "제공자 로그인"
 msgid "discover.signIn.title"
 msgstr "로그인하여 제공자 둘러보기"
 
-#. Spotlight label followed by the section it draws from.
-#. Spotlight label followed by the section it draws from.
+#. Names the floating button that switches the source Discover shows.
+#. Names the floating button that switches the source Discover shows.
 #. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
 #: app/features/search/components/DiscoverPage.tsx
-#: app/features/search/components/DiscoverPosterHero.tsx
-msgid "discover.spotlight"
-msgstr "스포트라이트 · {sectionTitle}"
+msgid "discover.source"
+msgstr "소스"
 
 #. Calm note over a section placeholder after silent retries did not succeed.
 #. js-lingui-explicit-id
@@ -3205,6 +3221,16 @@ msgstr "대화상자 및 시트"
 #: app/components/design-system/DesignSystemPage.tsx
 msgid "ds.components.dialog.titleText"
 msgstr "집중된 결정"
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.description"
+msgstr "위로 열립니다. 선택지가 다섯 개를 넘으면 검색란이 생깁니다."
+
+#. js-lingui-explicit-id
+#: app/components/design-system/DesignSystemPage.tsx
+msgid "ds.components.dock.title"
+msgstr "플로팅 선택기"
 
 #. js-lingui-explicit-id
 #: app/components/design-system/DesignSystemPage.tsx
@@ -7221,6 +7247,7 @@ msgstr "선택 지우기"
 
 #. js-lingui-explicit-id
 #: app/features/quick-look/components/QuickLookPreview.tsx
+#: app/features/search/components/DiscoverPosterHero.tsx
 msgid "library.continue.action"
 msgstr "계속"
 
@@ -8399,13 +8426,13 @@ msgstr "이 제목의 카테고리를 선택하세요."
 
 #. Spoken for the short chapter count on a title card.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCount"
 msgstr "회차: {count}"
 
 #. Very short chapter count on a title card, e.g. 142 ch.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.chapterCountShort"
 msgstr "{count}화"
 
@@ -8417,7 +8444,7 @@ msgstr "{title} 작업 선택."
 
 #. Spoken for the star and number on a title card: the readers’ score.
 #. js-lingui-explicit-id
-#: app/components/manga/manga-card.tsx
+#: app/components/manga/PosterNumbers.tsx
 msgid "mangaCard.communityScore"
 msgstr "평점 10점 만점에 {score}점"
 
@@ -9923,6 +9950,7 @@ msgstr "기본"
 
 #. js-lingui-explicit-id
 #: app/components/shell/nav-items.ts
+#: app/features/search/components/DiscoverPage.tsx
 msgid "nav.search"
 msgstr "검색"
 

@@ -1,7 +1,6 @@
 import type { AppDrizzleDb } from '@app/db';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { discoverQueryKeys } from '@/features/search';
-import { POSTER_HERO_QUERY } from '@/features/search/discover-sizes';
 import { hasDesktopBridge } from '@/features/diagnostics/create-app-platform-adapter';
 import { fetchAppSettings, settingsQueryKeys } from '@/features/settings';
 import { readSyncConfig } from '@/features/sync/config';
@@ -137,16 +136,12 @@ export async function warmDiscover(
   if (active === undefined) return;
   const scopeKey = active.selectionScopeKey ?? 'unresolved';
   await Promise.all(
-    active.sections
-      .filter(
-        (section) => section.phoneOnly !== true || window.matchMedia(POSTER_HERO_QUERY).matches,
-      )
-      .map((section) =>
-        warmRouteQuery(
-          queryClient,
-          discoverPreviewQueryOptions(db, active.providerId, section.id, explicitContent, scopeKey),
-          signal,
-        ),
+    active.sections.map((section) =>
+      warmRouteQuery(
+        queryClient,
+        discoverPreviewQueryOptions(db, active.providerId, section.id, explicitContent, scopeKey),
+        signal,
       ),
+    ),
   );
 }

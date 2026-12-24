@@ -221,7 +221,7 @@ function field(signature: string, name: string): string {
 /**
  * Records one Discover signature per animation frame, from the moment it is
  * installed (it runs in the page, so a client-side navigation keeps sampling the
- * same document). The prompt, the provider tab strip and any section are the
+ * same document). The prompt, the source switcher and any section are the
  * three surfaces the account gate must order: no provider content before the
  * session resolves, and no prompt after a sign-in.
  */
@@ -234,7 +234,7 @@ function sampleDiscoverGateFrames(): void {
       const signature = [
         'discover',
         `prompt=${has('[data-testid="provider-sign-in-prompt"]')}`,
-        `tabs=${has('[role="tablist"][aria-label="Discover providers"]')}`,
+        `source=${has('[data-discover-source]')}`,
         `sections=${document.querySelectorAll('section[aria-labelledby^="discover-section-"]').length}`,
         `loading=${has('[data-discover-loading]')}`,
       ].join('|');
@@ -265,7 +265,7 @@ async function expectCoverRails(page: Page): Promise<void> {
     await expect(section.locator('[data-alert]')).toHaveCount(0);
     const rail = section.locator('[data-testid^="discover-section-"][data-discover-section-rail]');
     await expect(rail.first()).toBeVisible();
-    // On a phone the news, chart and wall have their own shapes (discover-rhythm.spec.ts).
+    // The news, chart and wall have their own shapes (discover-rhythm.spec.ts).
     const shape = await rail
       .first()
       .locator('[data-manga-card]')
@@ -280,14 +280,15 @@ async function expectCoverRails(page: Page): Promise<void> {
   const gap = await sections.first().evaluate((element) => {
     const parent = element.parentElement;
     if (parent === null) return Number.POSITIVE_INFINITY;
-    return Number.parseFloat(getComputedStyle(parent).rowGap);
+    // `normal`, for no gap, is not a number: the sections bring their own space.
+    return Number.parseFloat(getComputedStyle(parent).rowGap) || 0;
   });
   expect(gap).toBeLessThanOrEqual(24);
 }
 
 for (const engine of ENGINES) {
   test.describe(`Discover storefront on a phone (${engine})`, () => {
-    test('Given a signed-in session, When Discover loads, Then the provider control is a segmented pill group with 44px targets and the sections are horizontal cover rails', async ({
+    test('Given a signed-in session, When Discover loads, Then the source switcher names the source in a 48px pill and the sections are horizontal cover rails', async ({
       browser,
       baseURL,
     }) => {
@@ -301,19 +302,10 @@ for (const engine of ENGINES) {
         await refuseMangaDex(context);
         await page.goto('/discover');
 
-        const list = page.getByRole('tablist', { name: 'Discover providers' });
-        await expect(list).toBeVisible({ timeout: 30_000 });
-        const options = list.getByRole('tab');
-        const optionCount = await options.count();
-        expect(optionCount).toBeGreaterThan(0);
-        // A clear selected state, exposed to assistive tech.
-        await expect(options.first()).toHaveAttribute('aria-selected', 'true');
-        // >= 44px touch targets on a coarse pointer. Compare rounded: CI
-        // containers measure a 44px target as 43.99999 (sub-pixel epsilon).
-        const heights = await options.evaluateAll((elements) =>
-          elements.map((element) => element.getBoundingClientRect().height),
-        );
-        for (const height of heights) expect(Math.round(height)).toBeGreaterThanOrEqual(44);
+        const source = page.getByRole('button', { name: /^Source: / });
+        await expect(source).toBeVisible({ timeout: 30_000 });
+        const height = await source.evaluate((element) => element.getBoundingClientRect().height);
+        expect(Math.round(height)).toBe(48);
 
         await expectCoverRails(page);
 
@@ -451,8 +443,8 @@ for (const engine of ENGINES) {
           timeout: 20_000,
         });
         await expect(page.getByLabel('Email')).toBeVisible({ timeout: 20_000 });
-        // No gated Discover surface paints: no tab strip, prompt or error row.
-        await expect(page.getByRole('tablist', { name: 'Discover providers' })).toHaveCount(0);
+        // No gated Discover surface paints: no source switcher, prompt or error row.
+        await expect(page.getByRole('button', { name: /^Source: / })).toHaveCount(0);
         await expect(page.getByTestId('provider-sign-in-prompt')).toHaveCount(0);
         await expect(page.locator('[data-testid$="-error"]')).toHaveCount(0);
         await expect(
@@ -466,7 +458,7 @@ for (const engine of ENGINES) {
           body: gateFrames.join('\n'),
           contentType: 'text/plain',
         });
-        expect(gateFrames.filter((frame) => field(frame, 'tabs') === 'true')).toEqual([]);
+        expect(gateFrames.filter((frame) => field(frame, 'source') === 'true')).toEqual([]);
         expect(gateFrames.filter((frame) => field(frame, 'sections') !== '0')).toEqual([]);
         expect(gateFrames.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
         expect(direct.count()).toBe(0);
@@ -507,8 +499,9 @@ for (const engine of ENGINES) {
         await page.getByRole('link', { name: 'Discover', exact: true }).first().click();
         await expect(page).toHaveURL(/\/discover/, { timeout: 20_000 });
 
-        const list = page.getByRole('tablist', { name: 'Discover providers' });
-        await expect(list).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('button', { name: /^Source: / })).toBeVisible({
+          timeout: 30_000,
+        });
         await expect(page.getByTestId('discover-section-popular')).toBeVisible({
           timeout: 30_000,
         });
@@ -522,10 +515,10 @@ for (const engine of ENGINES) {
         expect(frames.length).toBeGreaterThan(0);
         // The cached signed-out answer was never read again: the prompt is absent.
         expect(frames.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
-        expect(frames.some((frame) => field(frame, 'tabs') === 'true')).toBe(true);
+        expect(frames.some((frame) => field(frame, 'source') === 'true')).toBe(true);
         // Until the session resolved, the frame held a skeleton and nothing else.
-        const firstTabs = frames.findIndex((frame) => field(frame, 'tabs') === 'true');
-        const pending = frames.slice(0, firstTabs);
+        const firstSource = frames.findIndex((frame) => field(frame, 'source') === 'true');
+        const pending = frames.slice(0, firstSource);
         expect(pending.filter((frame) => field(frame, 'sections') !== '0')).toEqual([]);
         expect(pending.filter((frame) => field(frame, 'prompt') === 'true')).toEqual([]);
         expect(gateway.count()).toBeGreaterThan(0);

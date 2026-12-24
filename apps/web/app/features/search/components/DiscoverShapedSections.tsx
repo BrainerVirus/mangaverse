@@ -4,7 +4,7 @@ import { useLingui } from '@lingui/react/macro';
 import type { MessageDescriptor } from '@lingui/core';
 import { cn, Skeleton } from '@app/design-system';
 import type { MangaId, MangaIdentity } from '@app/shared';
-import { discoverShape, GENRES_ID, phoneSpace } from './discover-shapes.js';
+import { discoverShape, GENRES_ID, sectionSpace } from './discover-shapes.js';
 import { ResultCard } from './ResultCard.js';
 
 const NEWS_COUNT = 3;
@@ -12,15 +12,15 @@ const CHART_COUNT = 5;
 const WALL_COUNT = 8;
 const GENRE_COUNT = 6;
 
-const NEWS_LIST = 'flex flex-col divide-y divide-border';
-/** Edge to edge: both take back the page's 16px padding, and the chart gives it to its content. */
+const NEWS_LIST = 'flex flex-col divide-y divide-border desktop:max-w-225';
+/** The chart scrolls edge to edge: it takes back the page's gutter and gives one to its content. */
 const CHART_ROW =
-  '-mx-4 -my-0.5 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none';
-const WALL_GRID = '-mx-4 grid grid-cols-4 gap-1';
-const GENRE_GRID = 'grid grid-cols-2 gap-2';
+  '-mx-4 -my-0.5 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto overscroll-x-contain px-4 py-1 scrollbar-none tablet:-mx-6 desktop:-mx-12 desktop:scroll-px-12 desktop:px-12';
+const WALL_GRID = 'grid grid-cols-4 gap-1 tablet:grid-cols-8';
+const GENRE_GRID = 'grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-6';
 
-/** What the phone calls its shaped sections: by what they are for, not by how a source sorts. */
-const PHONE_TITLES: Readonly<Record<string, MessageDescriptor>> = {
+/** What the page calls its shaped sections: by what they are for, not by how a source sorts. */
+const SHAPED_TITLES: Readonly<Record<string, MessageDescriptor>> = {
   latest: msg({ id: 'discover.phone.newChapters', message: 'New chapters' }),
   popular: msg({ id: 'discover.phone.mostRead', message: 'Most read' }),
   [GENRES_ID]: msg({ id: 'discover.phone.genres', message: 'Browse by genre' }),
@@ -40,7 +40,7 @@ function emptySlots(shown: number, count: number, className: string, box: string
  * A shaped section's heading. Only the news has a "See all" button; the other headings open their
  * full list themselves, on a target taller than the line of text.
  */
-export function DiscoverPhoneHeading({
+export function DiscoverShapedHeading({
   sectionId,
   onSeeAll,
   action,
@@ -50,7 +50,7 @@ export function DiscoverPhoneHeading({
   readonly action?: ReactNode;
 }) {
   const { i18n } = useLingui();
-  const descriptor = PHONE_TITLES[sectionId];
+  const descriptor = SHAPED_TITLES[sectionId];
   const title = descriptor === undefined ? '' : i18n._(descriptor);
   const news = discoverShape(sectionId) === 'news';
   return (
@@ -75,9 +75,9 @@ export function DiscoverPhoneHeading({
 }
 
 /** The heading's own text as a bar, so a title that wraps already takes its two lines. */
-export function DiscoverPhoneHeadingSkeleton({ sectionId }: { readonly sectionId: string }) {
+export function DiscoverShapedHeadingSkeleton({ sectionId }: { readonly sectionId: string }) {
   const { i18n } = useLingui();
-  const descriptor = PHONE_TITLES[sectionId];
+  const descriptor = SHAPED_TITLES[sectionId];
   if (descriptor === undefined) return null;
   return (
     <div className={cn('flex items-center', discoverShape(sectionId) === 'news' && 'min-h-11')}>
@@ -106,7 +106,7 @@ function Ranked({ rank, children }: { readonly rank: number; readonly children: 
   );
 }
 
-export interface DiscoverPhoneSectionProps {
+export interface DiscoverShapedSectionProps {
   readonly sectionId: string;
   readonly results: readonly MangaIdentity[];
   readonly sourceLabel: string;
@@ -117,8 +117,8 @@ export interface DiscoverPhoneSectionProps {
   readonly onResultAction: ((manga: MangaIdentity, action: string) => void) | undefined;
 }
 
-/** A loaded section in its phone shape. The `rail` shape stays with the page, which pages it. */
-export function DiscoverPhoneSection({
+/** A loaded section in its own shape. The `rail` shape stays with the page, which pages it. */
+export function DiscoverShapedSection({
   sectionId,
   results,
   sourceLabel,
@@ -126,7 +126,7 @@ export function DiscoverPhoneSection({
   libraryMangaIds,
   onOpenManga,
   onResultAction,
-}: DiscoverPhoneSectionProps) {
+}: DiscoverShapedSectionProps) {
   const labelledBy = `discover-section-${sectionId}`;
   const shape = discoverShape(sectionId);
   const card = (manga: MangaIdentity, density: 'line' | 'cover' | 'tile') => (
@@ -205,9 +205,9 @@ export function DiscoverGenres({
   return (
     <section
       aria-labelledby={`discover-section-${GENRES_ID}`}
-      className={cn('flex flex-col', phoneSpace(GENRES_ID))}
+      className={cn('flex flex-col', sectionSpace(GENRES_ID))}
     >
-      <DiscoverPhoneHeading sectionId={GENRES_ID} />
+      <DiscoverShapedHeading sectionId={GENRES_ID} />
       <ul data-testid="discover-genres" className={GENRE_GRID}>
         {genres.slice(0, GENRE_COUNT).map((genre, index) => (
           <li key={genre.id} className="flex">
@@ -232,8 +232,8 @@ export function DiscoverGenres({
 const SQUARE_SKELETON =
   'aspect-2/3 animate-pulse bg-muted texture-canvas motion-reduce:animate-none';
 
-/** A phone section while it loads: the same boxes its titles will take. */
-export function DiscoverPhoneSectionSkeleton({ sectionId }: { readonly sectionId: string }) {
+/** A shaped section while it loads: the same boxes its titles will take. */
+export function DiscoverShapedSkeleton({ sectionId }: { readonly sectionId: string }) {
   switch (discoverShape(sectionId)) {
     case 'news':
       return (

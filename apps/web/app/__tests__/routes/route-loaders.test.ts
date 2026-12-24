@@ -36,6 +36,8 @@ vi.mock('../../lib/manga-refresh-queue.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasMangaRefreshJob: mocks.hasMangaRefreshJob,
   enqueueMangaRefresh: mocks.enqueueMangaRefresh,
+  // Both write the queue, and these tests only ask whether anything did.
+  resetMangaRefreshJob: mocks.enqueueMangaRefresh,
   drainMangaRefreshQueue: mocks.drainMangaRefreshQueue,
 }));
 vi.mock('../../queries/provider-discover.js', async (importOriginal) => ({
