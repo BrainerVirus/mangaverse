@@ -62,13 +62,13 @@ test("OPTIONS answers a preflight without auth", async () => {
   assert.match(response.headers.get("access-control-allow-headers") ?? "", /authorization/);
 });
 
-test("an unknown path is 404 and a non-GET /fetch is 405", async () => {
+test("an unknown path is 404 and a /fetch that is neither GET nor POST is 405", async () => {
   const { gateway } = await createHarness({});
   assert.equal((await gateway.handle(new Request("https://gateway.test/nope"))).status, 404);
-  const post = await gateway.handle(
-    new Request("https://gateway.test/fetch?url=https://api.mangadex.org/", { method: "POST" }),
+  const put = await gateway.handle(
+    new Request("https://gateway.test/fetch?url=https://api.mangadex.org/", { method: "PUT" }),
   );
-  assert.equal(post.status, 405);
+  assert.equal(put.status, 405);
 });
 
 test("no bearer token is refused with 401 and no outbound request", async () => {

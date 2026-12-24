@@ -18,7 +18,7 @@ import {
   TINY_JPEG,
   waitForPingQuiet,
 } from './helpers.js';
-import { isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
+import { gatewayTarget, isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * Web gateway routing (spec W4/W5): bundled MangaDex JSON uses the
@@ -216,22 +216,21 @@ async function stubGateway(page: Page): Promise<GatewayCall[]> {
       if (request.method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: CORS });
       }
-      const url = new URL(request.url());
-      if (isMangaDexImage(url)) return route.fallback();
+      if (isMangaDexImage(request)) return route.fallback();
+      const target = gatewayTarget(request);
       calls.push({
         method: request.method(),
-        target: url.searchParams.get('url'),
+        target,
         authorization: request.headers().authorization ?? null,
       });
-      const target = url.searchParams.get('url') ?? '';
-      if (url.pathname === '/fetch' && target.startsWith('https://api.mangadex.org/manga?')) {
+      if (target.startsWith('https://api.mangadex.org/manga?')) {
         return route.fulfill({
           status: 200,
           headers: { ...CORS, 'content-type': 'application/json' },
           body: mangaDexSearchFixture,
         });
       }
-      if (url.pathname === '/fetch' && target.includes('/v1.0/search')) {
+      if (target.includes('/v1.0/search')) {
         return route.fulfill({
           status: 200,
           headers: { ...CORS, 'content-type': 'application/json' },
@@ -341,7 +340,7 @@ test('Given bundled MangaDex and a signed-in session, When Discover skips direct
     .poll(() => gateway.find(isMangaDexSearch), {
       timeout: 30_000,
     })
-    .toMatchObject({ method: 'GET', authorization: 'Bearer e2e-access' });
+    .toMatchObject({ method: 'POST', authorization: 'Bearer e2e-access' });
   expect(direct.size).toBe(0);
   await expect(
     popular
@@ -715,10 +714,9 @@ test.describe('on real WebKit with the IndexedDB fallback host', () => {
           if (route.request().method() === 'OPTIONS') {
             return route.fulfill({ status: 204, headers: CORS });
           }
-          const url = new URL(route.request().url());
           gateway.push({
             method: route.request().method(),
-            target: url.searchParams.get('url'),
+            target: gatewayTarget(route.request()),
             authorization: route.request().headers().authorization ?? null,
           });
           return json(route, { error: 'invalid_token' }, 401);

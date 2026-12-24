@@ -10,7 +10,7 @@ import {
 } from '@playwright/test';
 import { clickContinue, fixturesDir, signInOnLanding, TINY_JPEG } from './helpers.js';
 import { observeLayoutShift, readShifts, sumShifts } from './loading-shift.js';
-import { isMangaDexImage } from './mangadex-route.js';
+import { gatewayTarget, isMangaDexImage, isMangaDexImageUrl } from './mangadex-route.js';
 
 /** A signed-in Spanish phone in front of a gateway that can refuse or go down (#766). */
 
@@ -82,7 +82,7 @@ async function fakeGateway(context: BrowserContext): Promise<FakeGateway> {
   };
   const inFlight = new Map<string, number>();
   await context.route(
-    (url) => url.hostname !== 'gateway.e2e.test' && isMangaDexImage(url),
+    (url) => isMangaDexImageUrl(url),
     (route) => {
       gateway.directImages.push(route.request().url());
       return route.abort('failed');
@@ -94,9 +94,8 @@ async function fakeGateway(context: BrowserContext): Promise<FakeGateway> {
       if (route.request().method() === 'OPTIONS') {
         return route.fulfill({ status: 204, headers: CORS });
       }
-      const url = new URL(route.request().url());
-      const host = new URL(url.searchParams.get('url') ?? 'http://none.test').host;
-      const image = isMangaDexImage(url);
+      const host = new URL(gatewayTarget(route.request()) || 'http://none.test').host;
+      const image = isMangaDexImage(route.request());
       (image ? gateway.imageTimes : gateway.apiTimes).push(Date.now());
       const active = inFlight.get(host) ?? 0;
       if (active >= 4) {

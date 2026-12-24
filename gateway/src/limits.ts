@@ -91,10 +91,12 @@ export interface QuotaCounters {
 /** One Durable Object's complete persisted quota state. Plain JSON. */
 export interface QuotaState {
   day: string;
+  /** Random secret for the day's account tags; empty until the first account request. */
+  accountKey: string;
   used: number;
   userBuckets: Record<string, BucketState>;
   hostBuckets: Record<string, BucketState>;
-  /** Per-host per-account share buckets, keyed `host\u0000userId`. */
+  /** Per-host per-account share buckets, keyed `host\u0000account tag`. */
   hostUserBuckets: Record<string, BucketState>;
   userDays: Record<string, UserDayState>;
   parked: Record<string, number>;
@@ -190,6 +192,7 @@ export function createCounters(): QuotaCounters {
 export function createQuotaState(now = Date.now()): QuotaState {
   return {
     day: utcDayKey(now),
+    accountKey: '',
     used: 0,
     userBuckets: {},
     hostBuckets: {},
@@ -218,6 +221,7 @@ export function normalizeQuotaState(value: unknown, now = Date.now()): QuotaStat
       : 0;
   return {
     day,
+    accountKey: typeof record['accountKey'] === 'string' ? record['accountKey'] : '',
     used,
     userBuckets: bucketRecord(record['userBuckets']),
     hostBuckets: bucketRecord(record['hostBuckets']),
@@ -345,12 +349,51 @@ function countersRecord(value: unknown): QuotaCounters {
   };
 }
 
+function clearAccounts(state: QuotaState): void {
+  state.accountKey = '';
+  state.userBuckets = {};
+  state.hostUserBuckets = {};
+  state.userDays = {};
+}
+
+/**
+ * The name an account's counters are stored under: a keyed hash of its id. The key is random,
+ * replaced every UTC day and then gone, so stored counters neither name an account nor link
+ * its days.
+ */
+export async function quotaAccountTag(
+  state: QuotaState,
+  userId: string,
+  now: number,
+): Promise<string> {
+  advanceDay(state, now);
+  if (state.accountKey === '') {
+    // Also drops the plain ids an older Worker stored.
+    clearAccounts(state);
+    state.accountKey = hex(crypto.getRandomValues(new Uint8Array(32)));
+  }
+  const encoder = new TextEncoder();
+  const algorithm = { name: 'HMAC', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey(
+    'raw',
+    encoder.encode(state.accountKey),
+    algorithm,
+    false,
+    ['sign'],
+  );
+  return hex(new Uint8Array(await crypto.subtle.sign(algorithm, key, encoder.encode(userId))));
+}
+
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 function advanceDay(state: QuotaState, now: number): void {
   const today = utcDayKey(now);
   if (state.day === today) return;
   state.day = today;
   state.used = 0;
-  state.userDays = {};
+  clearAccounts(state);
   state.parked = {};
   state.parkedProviders = {};
   state.counters = createCounters();

@@ -3,8 +3,13 @@
   "main": "src/worker.ts",
   "preview_urls": false,
   "compatibility_date": "2026-12-01",
+  // Request URLs carry searches and titles, so Cloudflare must not store them. By default it
+  // keeps every URL and its headers for 7 days. What stays is what src/worker.ts prints, plus
+  // uncaught errors. Nightly inherits this block.
   "observability": {
-    "enabled": true,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false },
   },
   "vars": {
     // Non-secret, owner-tunable limits. The daily budget is the free Workers
