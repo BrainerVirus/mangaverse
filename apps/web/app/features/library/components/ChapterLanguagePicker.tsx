@@ -218,7 +218,6 @@ export function ChapterLanguagePicker({
           <SheetContent
             side="bottom"
             layout="fixed"
-            className="max-h-5/6"
             // Safari does not focus a tapped button, so there is no earlier focus to go back to.
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -226,9 +225,7 @@ export function ChapterLanguagePicker({
             }}
           >
             <SheetHeader>
-              <SheetTitle>
-                <span className="type-heading">{title}</span>
-              </SheetTitle>
+              <SheetTitle>{title}</SheetTitle>
             </SheetHeader>
             <SheetBody>{list}</SheetBody>
             <SheetDescription>{description}</SheetDescription>
