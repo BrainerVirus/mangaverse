@@ -15,16 +15,29 @@ export { QuotaDurableObject };
 let instance: ReturnType<typeof createGateway> | undefined;
 let instanceEnv: GatewayEnv | undefined;
 
+/** Where an error was thrown, without its message, which can quote a URL. */
+function stackFrames(error: unknown): readonly string[] {
+  const lines = error instanceof Error ? (error.stack ?? '').split('\n') : [];
+  return lines.filter((line) => /^\s+at .*:\d+:\d+\)?$/.test(line)).slice(0, 8);
+}
+
 export default {
   async fetch(request: Request, env: GatewayEnv): Promise<Response> {
     // `env` is stable per isolate; recreate only if a local harness swaps it.
     if (instance === undefined || instanceEnv !== env) {
       instance = createGateway(env, {
-        // Host and status only: never a URL, query or token.
+        // Never a URL, title, search, token or account id (test/request-privacy.test.mjs).
         log: (event) => console.log(JSON.stringify(event)),
       });
       instanceEnv = env;
     }
-    return instance.handle(request);
+    try {
+      return await instance.handle(request);
+    } catch (error) {
+      // Left uncaught, Cloudflare would store the message.
+      const name = error instanceof Error ? error.name : 'unknown';
+      console.log(JSON.stringify({ event: 'unhandled', name, stack: stackFrames(error) }));
+      return Response.json({ error: 'internal_error' }, { status: 500 });
+    }
   },
 };

@@ -30,16 +30,17 @@ JSON and HTML metadata responses (`search`, `browseLatest`, `browsePopular`,
 
 ## Routes
 
-| Route                                                   | Auth                    | Purpose                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /health`                                           | `x-health-token` secret | Deploy check: auth/limiter config, limits/bursts/concurrency, cache TTL, refusal/upstream 429 counters, park horizons, policy entries/failures, minimum client version and remaining budget (404 unconfigured / 401 wrong token; never spends the fetch budget) |
-| `GET /registry/<providerId>/<revision>`                 | none                    | Fixed registry lookup of one verified policy entry's public descriptor metadata; never an arbitrary URL proxy                                                                                                                                                   |
-| `GET /fetch?provider=&version=&digest=&operation=&url=` | Supabase JWT            | Fetch one destination inside that reviewed plan and stream it back                                                                                                                                                                                              |
-| `OPTIONS *`                                             | none                    | CORS preflight (the browser sends `Authorization`)                                                                                                                                                                                                              |
+| Route                                   | Auth                    | Purpose                                                                                                                                                                                                                                                         |
+| --------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /health`                           | `x-health-token` secret | Deploy check: auth/limiter config, limits/bursts/concurrency, cache TTL, refusal/upstream 429 counters, park horizons, policy entries/failures, minimum client version and remaining budget (404 unconfigured / 401 wrong token; never spends the fetch budget) |
+| `GET /registry/<providerId>/<revision>` | none                    | Fixed registry lookup of one verified policy entry's public descriptor metadata; never an arbitrary URL proxy                                                                                                                                                   |
+| `POST /fetch`                           | Supabase JWT            | Fetch one destination inside that reviewed plan and stream it back. Form fields: `provider`, `version`, `digest`, `operation`, `url`                                                                                                                            |
+| `GET /fetch?provider=...&url=...`       | Supabase JWT            | The same with the fields in the query string, for web clients released before the POST form. Remove one release later                                                                                                                                           |
+| `OPTIONS *`                             | none                    | CORS preflight (the browser sends `Authorization`)                                                                                                                                                                                                              |
 
 The legacy permissive `/fetch?url=` form is **retired**: a request without a
 `provider` is `403 plan_required` and zero upstream traffic is made. `/fetch`
-also accepts an optional `headers` query parameter (JSON object of declared
+also accepts an optional `headers` field (JSON object of declared
 claim headers) only for plan validation; the Worker never forwards extension
 headers upstream. Gateway-owned headers stay fixed (`User-Agent`, `Accept`,
 `Accept-Encoding`).
@@ -68,7 +69,7 @@ Errors are JSON `{ error, ... }`:
 | 403    | `route_disabled`                                                                                                                                               | owner policy disabled/expired/not-yet-valid the provider or operation                                                                                                              |
 | 403    | `blocked_address` / `redirect_not_allowed`                                                                                                                     | private/loopback literal or a redirect outside reviewed edges/path/query/content                                                                                                   |
 | 404    | `not_available` (`scope`: provider/route/host)                                                                                                                 | KV emergency kill or disabled host/user/session                                                                                                                                    |
-| 405    | `method_not_allowed`                                                                                                                                           | not `GET` (or registry method)                                                                                                                                                     |
+| 405    | `method_not_allowed`                                                                                                                                           | not `GET` or `POST` (`GET` only for the registry)                                                                                                                                  |
 | 429    | `rate_limited`                                                                                                                                                 | per-account minute/day or per-site host bucket/concurrency/share, or an upstream provider park; carries `source`, `scope`, `host`, `endpoint`, `retryAfterMs`, `retryAfterSeconds` |
 | 502    | `upstream_error` / `upstream_timeout` / `body_too_large` / `too_many_redirects` / `content_type_not_allowed`                                                   | provider failed, timed out, or broke an approved bound                                                                                                                             |
 | 503    | `budget_reached`                                                                                                                                               | shared daily fetch budget is spent (resets at midnight UTC); carries `source: "gateway_quota"`, `scope: "budget"`, `retryAfterSeconds`                                             |
@@ -83,12 +84,36 @@ because it is a service-wide stop, not this client's rate; it carries
 `source: "gateway_quota"`, `scope: "budget"` and `retryAfterSeconds`.
 Per-account/per-site limits use 429.
 
-Structured Worker logs distinguish causes without ever logging a URL, query,
-token or header: `quota_refused` (`source`, `scope`, `provider`, `operation`,
+## What the logs keep
+
+The gateway must not keep a record of what anyone reads or searches for (#764).
+
+- **Cloudflare stores no request log.** By default Workers Logs keeps every request's
+  full URL and headers, which include the visitor's IP address, for up to 7 days
+  ([docs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)).
+  `wrangler.jsonc` sets `logs.invocation_logs: false`, `redact_query_string: true` and
+  `traces.enabled: false`, and `test/wrangler-config.test.mjs` fails if that changes. A
+  deploy applies them; it does not erase what is already stored, which expires by itself.
+- **The target is in the POST body, not the URL**, so a live `wrangler tail` or a setting
+  changed by mistake does not show it either. Cloudflare does not log bodies.
+- **Check after a deploy:** Cloudflare's docs do not say whether a stored event of ours still
+  has request details such as the IP address attached. Open one in Observability and look.
+- **Our own events** have no URL, query, title, token, header or account id. `endpoint` is the host
+  plus the first path segment only where the reviewed policy spells that segment out;
+  where the policy has a placeholder it is the host alone. An unexpected error is logged
+  as `unhandled` with its name and stack positions, without its message.
+- **Counters** are stored under a keyed hash of the account id. The key is random, lives in
+  the quota object and is replaced every UTC day, so stored counters neither name an
+  account nor link its days.
+
+Events: `quota_refused` (`source`, `scope`, `provider`, `operation`,
 `host`, `endpoint`, `retryAfterMs`), `upstream_parked` (`parkMs`, `source`,
 `provider`, `operation`, `host`, `endpoint`) and `budget_refused` (`source`,
 `scope`, `retryAfterMs`). Upstream responses keep the existing `upstream` and
 `upstream_failed` events.
+
+To debug a failure, use `event`, `provider`, `operation`, `host` and `status`. Reproduce it
+yourself to see the exact address.
 
 ## Auth (S4/S5, unchanged)
 
@@ -393,9 +418,10 @@ caller bearer token.
   upstream fetches (so they do not consume host quota, add extra DO RPCs or
   trigger 429 parks), while the request still counts as a Worker invocation and
   still checks the caller's account quota/budget. Cacheable responses emit
-  `Cache-Control: private, max-age=<ttl>` so the browser HTTP cache can reuse
-  them (`cache: 'default'`); `pages`/`page` and uncached responses emit
-  `Cache-Control: no-store` (`cache: 'no-store'`), and `/registry/<id>/<rev>`
+  `Cache-Control: private, max-age=<ttl>`, which only the older GET form can use:
+  browsers never cache a POST. In exchange a POST needs one CORS preflight per two
+  hours instead of one per target, and preflights count against the free daily
+  requests. `pages`/`page` and uncached responses emit `Cache-Control: no-store`, and `/registry/<id>/<rev>`
   emits `Cache-Control: public, max-age=300, stale-while-revalidate=3600`.
 - A cache miss/leader buffers the metadata or cover body under the existing
   `maxBytes` cap; an over-cap stream becomes `502 body_too_large` and is not

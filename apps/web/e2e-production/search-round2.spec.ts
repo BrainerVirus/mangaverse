@@ -16,7 +16,12 @@ import {
   test,
   TINY_JPEG,
 } from './helpers.js';
-import { answerList, isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
+import {
+  answerList,
+  gatewayTarget,
+  isMangaDexImage,
+  routeMangaDexImages,
+} from './mangadex-route.js';
 
 /**
  * Search and Discover on a phone, signed in and signed out (mobile audit round 2).
@@ -142,10 +147,9 @@ async function fakeGateway(context: BrowserContext): Promise<{ count: () => numb
     (route) => {
       const request = route.request();
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-      const url = new URL(request.url());
-      if (isMangaDexImage(url)) return route.fallback();
-      const target = url.searchParams.get('url') ?? '';
-      if (url.pathname === '/fetch' && target.startsWith('https://api.mangadex.org/')) {
+      if (isMangaDexImage(request)) return route.fallback();
+      const target = gatewayTarget(request);
+      if (target.startsWith('https://api.mangadex.org/')) {
         count += 1;
         return json(route, answerList(SEARCH_FIXTURE, target));
       }

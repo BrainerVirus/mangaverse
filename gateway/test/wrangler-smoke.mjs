@@ -49,13 +49,12 @@ async function waitForHealth(deadlineMs = 90_000) {
 }
 
 async function fetchThrough(token, target, operation) {
-  const url = new URL(`${origin}/fetch`);
-  url.searchParams.set("provider", "mangadex");
-  url.searchParams.set("version", "0.1.3");
-  if (operation !== undefined) url.searchParams.set("operation", operation);
-  url.searchParams.set("url", target);
-  return fetch(url, {
+  const fields = new URLSearchParams({ provider: "mangadex", version: "0.1.3", url: target });
+  if (operation !== undefined) fields.set("operation", operation);
+  return fetch(`${origin}/fetch`, {
+    method: "POST",
     headers: token === undefined ? {} : { authorization: `Bearer ${token}` },
+    body: fields,
   });
 }
 
@@ -175,7 +174,11 @@ async function main() {
     // A real allowlisted request proves streamed bytes leave the Worker. The
     // sandbox used while building this may have no internet; report a skip.
     try {
-      const real = await fetchThrough(token, "https://api.mangadex.org/manga?limit=1", "search");
+      const real = await fetchThrough(
+        token,
+        "https://api.mangadex.org/manga?limit=1&title=smoke-title",
+        "search",
+      );
       const realDetail = real.status === 200 ? "" : await real.clone().text();
       check(
         "allowlisted host answers through the Worker",
@@ -187,6 +190,11 @@ async function main() {
     } catch (error) {
       console.log(`skip - real upstream unreachable: ${String(error)}`);
     }
+
+    check(
+      "the Worker's output has its events but not the search",
+      wranglerLog.includes('"event":') && !wranglerLog.includes("smoke-title"),
+    );
 
     // Kill switch through the local KV namespace.
     const kvPut = spawn(
