@@ -59,7 +59,7 @@ import {
   transientRecoveryInterval,
   transientRetryDelay,
 } from '../queries/transient-retry.js';
-import { useChapterNewsOf } from '../queries/source-numbers.js';
+import { useChapterNewsOf, useCommunityScores } from '../queries/source-numbers.js';
 import { savedExpandedSection } from '../queries/saved-expanded-section.js';
 import { useHeldFailures } from '../queries/use-held-failures.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
@@ -291,6 +291,7 @@ function useExpandedSection(
       : {
           title: meta.title,
           results,
+          lateNumbers: meta.binding.lateNumbers === true,
           isLoading: query.isLoading,
           isFetchingNextPage: query.isFetchingNextPage,
           hasNextPage: query.hasNextPage ?? false,
@@ -304,6 +305,7 @@ function useExpandedSection(
   return {
     expandedSection,
     state,
+    fetching: query.isFetching,
     retry,
     loadMore,
     sessionFailure,
@@ -756,9 +758,16 @@ function useDiscoverFeed(
   );
 
   const listing = expandedSection !== null;
-  // After the lists, so the numbers never compete with the titles they belong to.
-  const listsSettled =
-    sectionQueries.length > 0 && sectionQueries.every((query) => !query.isFetching);
+  const titles = listing
+    ? (expanded.state?.results ?? [])
+    : (data?.providers.flatMap((provider) =>
+        provider.sections.flatMap((section) => section.results),
+      ) ?? []);
+  // After the lists, so a score never competes with the titles it belongs to.
+  const listsSettled = listing
+    ? !expanded.fetching
+    : sectionQueries.length > 0 && sectionQueries.every((query) => !query.isFetching);
+  useCommunityScores(db, titles, providerEnabled && listsSettled);
   const latest = data?.providers
     .find((provider) => provider.providerId === activeProviderId)
     ?.sections.find((section) => section.id === 'latest');

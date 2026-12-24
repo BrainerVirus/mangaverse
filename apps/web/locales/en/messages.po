@@ -8345,11 +8345,29 @@ msgstr "Actions for {title}"
 msgid "mangaCard.categoriesDescription"
 msgstr "Choose categories for this title."
 
+#. Spoken for the short chapter count on a title card.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCount"
+msgstr "Chapters: {count}"
+
+#. Very short chapter count on a title card, e.g. 142 ch.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCountShort"
+msgstr "{count} ch."
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
 msgstr "Choose an action for {title}."
+
+#. Spoken for the star and number on a title card: the readers’ score.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.communityScore"
+msgstr "Rated {score} out of 10"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx

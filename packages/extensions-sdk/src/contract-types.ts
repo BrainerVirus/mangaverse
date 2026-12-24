@@ -112,6 +112,10 @@ export interface ProviderSearchResultItem {
   readonly providerMangaId: ProviderMangaId;
   readonly title: string;
   readonly coverUrl?: string;
+  /** The source's readers' score, 0 to 10. Absent when the list does not carry one. */
+  readonly communityScore?: number;
+  /** How many chapters the source holds. Absent when unknown, never a guess from a number. */
+  readonly chapterCount?: number;
 }
 
 export interface ProviderTag {
@@ -255,6 +259,14 @@ export interface ProviderContract {
     ctx: ProviderContext,
     mangaId: ProviderMangaId,
   ) => Promise<ProviderSearchResult>;
+  /**
+   * Readers' scores (0 to 10) for one page of titles, keyed by provider manga id, for a source
+   * whose lists do not carry them. One request; titles nobody has rated are left out.
+   */
+  readonly getCommunityScores?: (
+    ctx: ProviderContext,
+    mangaIds: readonly ProviderMangaId[],
+  ) => Promise<ReadonlyMap<string, number>>;
   /**
    * The newest chapters across the source, by provider manga id, for a source whose lists do not
    * carry them. One request; a title missing from the answer has no recent chapter to show.

@@ -260,6 +260,34 @@ const atHomeSchema = z
     ...(raw.expiresAt !== undefined ? { expiresAt: raw.expiresAt } : {}),
   }));
 
+/**
+ * Readers' scores by title. `average` is null until someone votes, and then `bayesian` is only the
+ * site's prior, so such a title has no score. Bayesian keeps a lone 10 from topping the page.
+ */
+const statisticsSchema = z
+  .object({
+    statistics: z.record(
+      z.string(),
+      z.object({
+        rating: z
+          .object({
+            average: z.number().min(0).max(10).nullish(),
+            bayesian: z.number().min(0).max(10).nullish(),
+          })
+          .nullish(),
+      }),
+    ),
+  })
+  .transform((raw): ReadonlyMap<string, number> => {
+    const scores = new Map<string, number>();
+    for (const [id, { rating }] of Object.entries(raw.statistics)) {
+      const score = rating?.bayesian ?? rating?.average;
+      if (rating?.average == null || score == null || score <= 0) continue;
+      scores.set(id, score);
+    }
+    return scores;
+  });
+
 /** The newest chapters across the source, newest first, gathered by title. */
 const chapterNewsSchema = z
   .object({
@@ -319,6 +347,13 @@ export function parseChapterNewsResponse(
   endpoint: string,
 ): ReadonlyMap<string, ProviderChapterNews> {
   return parseWith(chapterNewsSchema, json, endpoint);
+}
+
+export function parseStatisticsResponse(
+  json: unknown,
+  endpoint: string,
+): ReadonlyMap<string, number> {
+  return parseWith(statisticsSchema, json, endpoint);
 }
 
 export function parseDetailResponse(json: unknown, endpoint: string): MdMangaEntity {

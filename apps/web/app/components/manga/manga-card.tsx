@@ -18,7 +18,7 @@ import {
   getReducedMotionPreference,
   posterLift,
 } from '@app/design-system/motion';
-import { Check, EyeOff, MoreHorizontal, ShieldAlert } from 'lucide-react';
+import { Check, EyeOff, MoreHorizontal, ShieldAlert, Star } from 'lucide-react';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import type { OfflineSummary } from '@/features/downloads/offline-summary.js';
 import { buildCardMenuItems, CARD_ACTION } from '@/features/card-actions/card-menu.js';
@@ -71,12 +71,16 @@ export interface MangaCardProps {
   libraryItem?: boolean;
   /** Shift+Click shortcut on the press button; plain click still runs `onClick`. */
   onShiftClick?: (() => void) | undefined;
-  /** The source's own numbers: a `line` row shows them beside its cover. */
+  /** The source's own numbers: a poster shows them on its fade, a `line` row beside its cover. */
   numbers?: SourceNumbers | undefined;
 }
 
 interface SourceNumbers {
-  /** The newest chapter's number and how many just came out. */
+  /** The source readers' score, 0 to 10. */
+  readonly communityScore?: number | undefined;
+  /** How many chapters the source holds. */
+  readonly chapterCount?: number | undefined;
+  /** The newest chapter's number and how many just came out; only a `line` row shows them. */
   readonly latestChapter?: string | undefined;
   readonly newChapters?: number | undefined;
   /** Holds the line open for a number that may still land. */
@@ -386,13 +390,68 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
   );
 }
 
-/** One quiet line under a poster's title: rating (glyph + word), source, status. Never wraps. */
+/** The readers' score and how many chapters there are, each only when the source says. */
+function PosterNumbers({ communityScore, chapterCount }: SourceNumbers) {
+  const { t } = useLingui();
+  if (communityScore === undefined && chapterCount === undefined) return null;
+  const format = formatters();
+  const score = communityScore === undefined ? undefined : format.score.format(communityScore);
+  const count = chapterCount === undefined ? undefined : format.number.format(chapterCount);
+  return (
+    <span data-poster-numbers className="flex shrink-0 items-center gap-2 tabular-nums">
+      {score !== undefined ? (
+        <span data-community-score className="flex items-center gap-0.75 font-bold">
+          <Star aria-hidden="true" className="size-3 fill-current" />
+          <span aria-hidden="true">{score}</span>
+          <span className="sr-only">
+            {t({
+              id: 'mangaCard.communityScore',
+              comment: 'Spoken for the star and number on a title card: the readers’ score.',
+              message: `Rated ${score} out of 10`,
+            })}
+          </span>
+        </span>
+      ) : null}
+      {count !== undefined ? (
+        <span data-chapter-count>
+          <span aria-hidden="true">
+            {t({
+              id: 'mangaCard.chapterCountShort',
+              comment: 'Very short chapter count on a title card, e.g. 142 ch.',
+              message: `${count} ch.`,
+            })}
+          </span>
+          <span className="sr-only">
+            {t({
+              id: 'mangaCard.chapterCount',
+              comment: 'Spoken for the short chapter count on a title card.',
+              message: `Chapters: ${count}`,
+            })}
+          </span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * One quiet line under a poster's title: rating (glyph + word), source, status, then the numbers.
+ * Never wraps. The numbers come last because a score can land late and must not push the rest.
+ */
 function PosterMeta({
   rating,
   sourceLabel,
   statusLabel,
-}: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel'>) {
-  if (rating === undefined && sourceLabel === undefined && statusLabel === undefined) return null;
+  numbers: info = {},
+}: Pick<CardTextProps, 'rating' | 'sourceLabel' | 'statusLabel' | 'numbers'>) {
+  const label = rating !== undefined || sourceLabel !== undefined || statusLabel !== undefined;
+  const numbers = <PosterNumbers {...info} />;
+  if (!label) {
+    const empty = info.communityScore === undefined && info.chapterCount === undefined;
+    if (empty && info.keepLine !== true) return null;
+    // `min-h-lh`: the line is there before the score is, so the title stays put when it lands.
+    return <span className="flex min-h-lh items-center type-meta">{numbers}</span>;
+  }
   const RatingIcon = rating?.explicit === true ? ShieldAlert : EyeOff;
   return (
     <span className="flex min-w-0 items-center gap-1.5 type-meta">
@@ -413,6 +472,7 @@ function PosterMeta({
         ) : null}
         {statusLabel !== undefined ? <span data-manga-card-status>{statusLabel}</span> : null}
       </span>
+      {numbers}
     </span>
   );
 }
@@ -431,6 +491,7 @@ function PosterText({
   rating,
   progressPercent,
   offline,
+  numbers,
 }: CardTextProps) {
   const { t } = useLingui();
   const count = unreadCount ?? 0;
@@ -459,6 +520,7 @@ function PosterText({
           rating={rating}
           {...(rail || sourceLabel === undefined ? {} : { sourceLabel })}
           {...(rail || statusLabel === undefined ? {} : { statusLabel })}
+          numbers={numbers}
         />
         {!rail && progressPercent !== undefined ? (
           <CardProgress manga={manga} value={progressPercent} />

@@ -5,7 +5,7 @@ import type { MangaCardProps } from '@/components/manga/manga-card.js';
 import type { ActionMenuEntry } from '@app/design-system';
 import type { LibraryEntry, MangaIdentity } from '@app/shared';
 import { buildCardMenuItems } from '@/features/card-actions/card-menu.js';
-import { useChapterNews } from '@/stores/useSourceNumbersStore.js';
+import { useChapterNews, useCommunityScore } from '@/stores/useSourceNumbersStore.js';
 import { useLibraryEntryForManga } from '@/features/card-actions/library-entries-context.js';
 
 export interface ResultCardProps {
@@ -49,6 +49,7 @@ function LocalizedResultCard({
   lateNumbers = false,
 }: ResultCardProps) {
   const { i18n } = useLingui();
+  const lateScore = useCommunityScore(manga.id);
   const news = useChapterNews(manga.id);
   const contextEntry = useLibraryEntryForManga(manga.id);
   const resolvedEntry = entry ?? contextEntry;
@@ -63,6 +64,8 @@ function LocalizedResultCard({
       manga={manga}
       variant={density}
       numbers={{
+        communityScore: manga.communityScore ?? lateScore,
+        chapterCount: manga.chapterCount,
         latestChapter: news?.chapter,
         newChapters: news?.newChapters,
         keepLine: lateNumbers,

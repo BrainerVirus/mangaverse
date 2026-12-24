@@ -151,6 +151,7 @@ export interface DiscoverPageFailure {
 export interface DiscoverExpandedSectionState {
   readonly title: string;
   readonly results: readonly MangaIdentity[];
+  readonly lateNumbers?: boolean;
   readonly isLoading: boolean;
   readonly isFetchingNextPage: boolean;
   readonly hasNextPage: boolean;
@@ -601,6 +602,8 @@ function DiscoverSectionRail({
             <ResultCard
               manga={manga}
               sourceLabel={providerName}
+              density="rail"
+              lateNumbers={section.lateNumbers === true}
               onOpen={() => onOpenManga(manga.id)}
               inLibrary={libraryMangaIds?.has(manga.id) ?? false}
               {...(onResultAction === undefined
@@ -985,6 +988,8 @@ function ExpandedResults({
       <VirtualSearchGrid
         results={state.results}
         onOpenManga={onOpenManga}
+        density="rail"
+        lateNumbers={state.lateNumbers === true}
         roving
         gridProps={{
           role: 'grid',

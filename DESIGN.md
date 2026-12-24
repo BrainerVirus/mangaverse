@@ -395,6 +395,10 @@ components and variants, never `@ui-sdk/*` parts or `data-*` state selectors dir
   ink is fixed, not themed, so white text clears 4.5:1 over any art. Text is absolute, so late data
   never changes the box, and a virtualized row is exactly `width × 1.5` (`getCoverGridRowHeight`).
   Covers sit 8px apart on phones and 16px from the tablet class. List and compact stay framed rows.
+- **A source's own numbers sit in that meta line** (`PosterNumbers`): the readers' score as a star
+  with one decimal, 0 to 10, then the chapter count. A missing number leaves nothing behind. When a
+  source sends scores after its lists, the line is held open from the start and the numbers come last
+  in it, so a late one moves nothing. Discover leaves the source's name off; its tab says it.
 - **The heart means "in my library", everywhere.** It is a 30px solid disc (`poster-disc`, or
   `primary` when saved; never blurred) in a 44px target at the poster's top right, and it never opens
   the title. It changes in the frame of the tap, offers Undo for 8 seconds, and turns back with a

@@ -346,3 +346,56 @@ describe('v2 browse execution', () => {
     ).toBe(false);
   });
 });
+
+describe('source numbers on a list (v2)', () => {
+  const mapping = (extra: JsonObject, scoreScale?: number): JsonObject => {
+    const recipe = browseRecipe();
+    const op = operationOf(recipe, 'browsePopular');
+    op['map'] = { ...(op['map'] as JsonObject), ...extra };
+    if (scoreScale !== undefined) op['scoreScale'] = scoreScale;
+    return recipe;
+  };
+  const numbers = { communityScore: 'score', chapterCount: 'count' };
+
+  it('reads the score on the app’s 0 to 10 scale and drops only a value it cannot read', async () => {
+    const fixture = JSON.parse(loadText('../fixtures/browse/popular.json')) as JsonObject;
+    const key = Object.keys(fixture).find((name) => Array.isArray(fixture[name]))!;
+    const row = (fixture[key] as JsonObject[])[0]!;
+    const idKey = Object.keys(row).find((name) => /id/i.test(name))!;
+    const rows = [
+      { score: 4.5, count: 142 },
+      { score: '3,5', count: '12' },
+      { score: 0, count: 0 },
+      { score: 'N/A', count: '12 chapters' },
+      { score: 9, count: 1.5 },
+      {},
+    ].map((extra, index) => ({ ...row, [idKey]: `n-${index}`, ...extra }));
+    const stub = createStubRequest(() => ({ body: JSON.stringify({ ...fixture, [key]: rows }) }));
+    const result = await runRecipeOperation(
+      mapping(numbers, 5),
+      'browsePopular',
+      { page: 1, limit: 20 },
+      { request: stub.request, contentSelection: { kind: 'all' } },
+    );
+    expect(result).toMatchObject({ ok: true });
+    if (!result.ok) return;
+    const items = (result.value as unknown as { items: JsonObject[] }).items;
+    expect(items.map((item) => [item['communityScore'], item['chapterCount']])).toEqual([
+      [9, 142],
+      [7, 12],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+      [undefined, undefined],
+    ]);
+  });
+
+  it('refuses a scale with no score, an unknown scale and v1 documents', () => {
+    expect(invalidPath(mapping({}, 5))).toBe('operations.browsePopular.scoreScale');
+    expect(invalidPath(mapping(numbers, 7))).toContain('operations.browsePopular');
+    const v1 = loadJson('../fixtures/mangadex/v1.recipe.json') as JsonObject;
+    const search = operationOf(v1, 'search');
+    search['map'] = { ...(search['map'] as JsonObject), chapterCount: 'count' };
+    expect(invalidPath(v1)).toBe('operations.search.map.chapterCount');
+  });
+});

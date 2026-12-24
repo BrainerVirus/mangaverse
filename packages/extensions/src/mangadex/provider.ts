@@ -26,6 +26,7 @@ import {
   parseCollectionResponse,
   parseDetailResponse,
   parseFeedResponse,
+  parseStatisticsResponse,
   type MdMangaEntity,
 } from './schemas.js';
 
@@ -401,6 +402,13 @@ export function createMangaDexProvider(options: CreateMangaDexProviderOptions): 
       // Every language, like the "latest" list it sits on: that list is ordered by the newest
       // upload in any language, and a filter here would leave its first titles without a chapter.
       return parseChapterNewsResponse(await requestJson(ctx, url, 'search'), '/chapter');
+    },
+    getCommunityScores: async (ctx, mangaIds) => {
+      const params = new URLSearchParams();
+      // Sorted, so the same page asks the same URL and a cache on the way can answer it.
+      for (const id of [...new Set(mangaIds.map(String))].sort()) params.append('manga[]', id);
+      const url = `${apiBase}/statistics/manga?${params.toString()}`;
+      return parseStatisticsResponse(await requestJson(ctx, url, 'search'), '/statistics/manga');
     },
     getDetails: async (ctx, mangaId) => {
       const params = new URLSearchParams();

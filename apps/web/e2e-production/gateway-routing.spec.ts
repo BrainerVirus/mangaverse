@@ -142,6 +142,9 @@ interface GatewayCall {
   readonly method: string;
 }
 
+/** The one request for the scores of the bundled provider's results. */
+const SCORES = /^https:\/\/api\.mangadex\.org\/statistics\/manga\?/;
+
 function isMangaDexSearch(call: GatewayCall) {
   return call.target?.startsWith('https://api.mangadex.org/manga?') === true;
 }
@@ -420,7 +423,7 @@ test.describe('on a phone with the IndexedDB fallback (no Web Locks, like WebKit
       timeout: 20_000,
     });
     await expect(page.getByTestId('discover-section-popular-error')).toHaveCount(0);
-    // The new chapters come last, once every list has settled.
+    // The scores and chapters come last, once every list has settled.
     await expect
       .poll(() => gateway.filter((call) => !isMangaDexSearch(call)).length, { timeout: 20_000 })
       .toBeGreaterThan(0);
@@ -473,7 +476,7 @@ test('Given a signed-in web session, a desktop-only community recipe makes no se
   await search(page, 'solo');
   // Global Search also queries the bundled provider. Only that query may use the gateway.
   await expect
-    .poll(() => gateway)
+    .poll(() => gateway.filter((call) => !SCORES.test(call.target ?? '')))
     .toEqual([
       expect.objectContaining({
         method: 'GET',

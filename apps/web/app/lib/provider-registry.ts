@@ -137,7 +137,10 @@ export interface ProviderAppBinding {
     details: ProviderDetails,
     chapters: readonly ProviderChapter[],
   ) => MangaDetailData;
-  /** New chapters come in their own request (`getChapterNews`) after the lists. */
+  /**
+   * Scores and new chapters come in their own requests (`getCommunityScores`, `getChapterNews`)
+   * after the lists, so cards keep room for them.
+   */
   readonly lateNumbers?: true;
   /** A larger size of one of this source's cover URLs, for full-width art; absent when none. */
   readonly largeCoverUrl?: (coverUrl: string) => string | undefined;

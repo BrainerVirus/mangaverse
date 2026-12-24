@@ -785,10 +785,27 @@ function dedupeBrowseItems(
   return out;
 }
 
+/** The top of the source's score range; a v1 document has none to state. */
+function scoreScaleOf(op: object): number {
+  return 'scoreScale' in op && typeof op.scoreScale === 'number' ? op.scoreScale : 10;
+}
+
+/**
+ * An extra number on a title: zero, text or anything past `max` means "not known", so a source
+ * that changes its markup loses the number and keeps the title.
+ */
+function positiveNumber(value: unknown, max: number): number | undefined {
+  const text = asText(value)?.trim();
+  if (text === undefined || !/^\d+(?:[.,]\d+)?$/.test(text)) return undefined;
+  const number = Number(text.replace(',', '.'));
+  return number > 0 && number <= max ? number : undefined;
+}
+
 function normalizeSearchItem(
   mapper: ItemMapper,
   index: number,
   domains: readonly string[],
+  scoreScale: number,
 ): AppResult<ProviderSearchResultItem> {
   const mangaId = requiredText(mapper, 'mangaId', index);
   if (!mangaId.ok) return mangaId;
@@ -796,10 +813,18 @@ function normalizeSearchItem(
   if (!title.ok) return title;
   const coverUrl = optionalUrl(mapper, 'coverUrl', index, domains);
   if (!coverUrl.ok) return coverUrl;
+  const score = mapper.scalar('communityScore');
+  if (!score.ok) return score;
+  const count = mapper.scalar('chapterCount');
+  if (!count.ok) return count;
+  const communityScore = positiveNumber(score.value, scoreScale);
+  const chapterCount = positiveNumber(count.value, Number.MAX_SAFE_INTEGER);
   return ok({
     providerMangaId: toProviderMangaId(mangaId.value),
     title: title.value,
     ...(coverUrl.value !== undefined ? { coverUrl: coverUrl.value } : {}),
+    ...(communityScore !== undefined ? { communityScore: (communityScore / scoreScale) * 10 } : {}),
+    ...(chapterCount !== undefined && Number.isInteger(chapterCount) ? { chapterCount } : {}),
   });
 }
 
@@ -1645,6 +1670,7 @@ async function runJsonOperation(
         createJsonMapper(op, items[index], context),
         index,
         recipe.domains,
+        scoreScaleOf(op),
       );
       if (!result.ok) return result;
       mapped.push(result.value);
@@ -1745,7 +1771,12 @@ function runHtmlOperation(
       if (now() > deadline) return timeLimited();
       const element = items[index];
       if (element === undefined) continue;
-      const result = normalizeSearchItem(mapperFor(element), index, recipe.domains);
+      const result = normalizeSearchItem(
+        mapperFor(element),
+        index,
+        recipe.domains,
+        scoreScaleOf(op),
+      );
       if (!result.ok) return result;
       mapped.push(result.value);
     }

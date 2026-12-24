@@ -6,6 +6,10 @@ function createFormatters(locale: string) {
     date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
     timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     number: new Intl.NumberFormat(locale),
+    score: new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
     relative: new Intl.RelativeTimeFormat(locale),
     list: new Intl.ListFormat(locale),
     collator: new Intl.Collator(locale, { numeric: true }),
