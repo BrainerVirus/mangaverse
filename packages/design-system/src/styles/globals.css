@@ -1874,11 +1874,21 @@
    clear part of the fade it keeps the text at 4.5:1 on any cover. */
 @utility poster-hero-text {
   @media (width >= 37.5rem) {
-    --ground: color-mix(in srgb, var(--background) 68%, transparent);
+    position: relative;
+    isolation: isolate;
     width: fit-content;
     max-width: 100%;
-    background-color: var(--ground);
-    box-shadow: 0 0 3rem 2.75rem var(--ground);
+
+    /* One blurred box: a shadow around a filled box leaves a seam at the box's edge. */
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -2.5rem;
+      z-index: -1;
+      background-color: color-mix(in srgb, var(--background) 70%, transparent);
+      filter: blur(1.25rem);
+      pointer-events: none;
+    }
   }
 }
 
