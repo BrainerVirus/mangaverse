@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "turbo run test && pnpm test:node",
-    "test:node": "node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs lint/css-conventions.test.mjs lint/ui-sdk-boundary.test.mjs scripts/install/install.test.mjs scripts/sync/provision-email.test.mjs scripts/sync/supabase-config.test.mjs scripts/email/template.test.mjs scripts/brand/brand.test.mjs scripts/build-vercel-output.test.mjs scripts/check-deploy-config.test.mjs scripts/check-vercel-config.test.mjs scripts/recipe-test.test.mjs scripts/gateway-policy.test.mjs scripts/catalog/setup-keys.test.mjs scripts/sync/publish-catalog.test.mjs scripts/recipe-health/source-health.test.mjs gateway/test/*.test.mjs",
+    "test": "turbo run test --concurrency=1 && pnpm test:node",
+    "test:node": "node --test lint/state-baseline.test.mjs lint/ui-conventions.test.mjs lint/css-conventions.test.mjs lint/ui-sdk-boundary.test.mjs scripts/install/install.test.mjs scripts/sync/provision-email.test.mjs scripts/sync/supabase-config.test.mjs scripts/email/template.test.mjs scripts/brand/brand.test.mjs scripts/build-vercel-output.test.mjs scripts/check-deploy-config.test.mjs scripts/check-vercel-config.test.mjs scripts/recipe-test.test.mjs scripts/gateway-policy.test.mjs scripts/e2e-server.test.mjs scripts/catalog/setup-keys.test.mjs scripts/sync/publish-catalog.test.mjs scripts/recipe-health/source-health.test.mjs gateway/test/*.test.mjs",
     "test:e2e:production": "turbo run test:e2e:production",
     "test:sync": "node scripts/sync/run-tests.mjs",
     "test:sync-client": "SYNC_LOCAL_STACK=1 pnpm --filter @app/db exec vitest run --config vitest.config.ts src/sync/local-stack.integration.test.ts src/sync/local-stack-auth.integration.test.ts",

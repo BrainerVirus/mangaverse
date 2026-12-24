@@ -69,6 +69,8 @@ export default defineConfig({
 
     // Concurrent runs race on node_modules/.vitest-cache cleanup (ENOTEMPTY, #261).
     fsModuleCache: false,
+    // Local runs share the machine with other work; CI sizes itself to its runner.
+    ...(process.env.CI === undefined ? { maxWorkers: 4 } : {}),
     environment: 'node',
     // Every repository call crosses a MessageChannel into node:sqlite, and the Windows runner takes
     // 7-16 s for single tests that finish in well under 1 s elsewhere: the default 5 s fails them.

@@ -34,6 +34,8 @@ export default defineConfig({
 
     // Concurrent runs race on node_modules/.vitest-cache cleanup (ENOTEMPTY, #261).
     fsModuleCache: false,
+    // Local runs share the machine with other work; CI sizes itself to its runner.
+    ...(process.env.CI === undefined ? { maxWorkers: 4 } : {}),
     environment: 'node',
     include: ['src/**/*.{test,spec}.ts', 'scripts/**/*.{test,spec}.mjs'],
     // App import pulls the web router graph; CI runners can exceed the default 5s.
