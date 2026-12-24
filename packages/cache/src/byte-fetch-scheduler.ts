@@ -76,7 +76,7 @@ function nowMs(): number {
   return Date.now();
 }
 
-function hostOf(url: string): string {
+export function hostOf(url: string): string {
   if (!URL.canParse(url)) return '(invalid)';
   return new URL(url).host || '(invalid)';
 }
