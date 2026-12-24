@@ -1972,9 +1972,12 @@
   backdrop-filter: none;
 }
 
-/* DESIGN.md §7.4 — a bottom sheet always leaves some of the page in sight above it. */
+/* DESIGN.md §7.4 — a bottom sheet always leaves some of the page in sight above it. Zero
+   specificity, so a caller's own `max-h-*` wins whatever the stylesheet order. */
 @utility bottom-sheet-height {
-  max-height: 86svh;
+  :where(&) {
+    max-height: 86svh;
+  }
 }
 
 /* DESIGN.md §2.2 — the layered-light recipe. Each tier's ladder step (`--glass-tier-*`)

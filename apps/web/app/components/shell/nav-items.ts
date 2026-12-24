@@ -1,15 +1,13 @@
 import type { MessageDescriptor } from '@lingui/core';
 import { msg } from '@lingui/core/macro';
+import { CloudIcon, CubeIcon, FunnelIcon, SparkIcon } from '@app/design-system';
 import {
-  Archive,
   ArrowRightLeft,
   BookOpen,
   Compass,
-  Palette,
   Puzzle,
   Search,
   Settings,
-  SlidersHorizontal,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -79,17 +77,17 @@ export const mobileTabs: readonly NavItem[] = [discover, library, search, settin
 export const themeEditorItem: NavItem = {
   label: msg({ id: 'settings.nav.themeEditor', message: 'Theme editor' }),
   to: '/advanced/theme',
-  icon: Palette,
+  icon: SparkIcon,
 };
 
 /** Mobile "More" sheet: every route the bottom bar and the sidebar do not list. */
 export const mobileMoreItems: readonly NavItem[] = [
-  extensions,
-  { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: Archive },
+  { ...extensions, icon: CubeIcon },
+  { label: msg({ id: 'nav.backup', message: 'Backup' }), to: '/backup', icon: CloudIcon },
   {
     label: msg({ id: 'settings.nav.advanced', message: 'Advanced' }),
     to: '/advanced',
-    icon: SlidersHorizontal,
+    icon: FunnelIcon,
   },
   themeEditorItem,
   {

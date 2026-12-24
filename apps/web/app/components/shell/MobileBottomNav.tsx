@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useLingui } from '@lingui/react/macro';
 import { Link, useBlocker, useRouterState } from '@tanstack/react-router';
-import { ChevronLeft, ChevronRight, Menu, Palette, SwatchBook } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Menu } from 'lucide-react';
 import {
   Sheet,
   SheetBody,
@@ -10,6 +10,7 @@ import {
   SheetTitle,
   SheetDescription,
   GlassSurface,
+  SparkIcon,
   cn,
   sheetRowClass,
   type SheetOpenChangeDetails,
@@ -152,7 +153,7 @@ function LocalizedMobileBottomNav() {
                     onClick={() => closeThenNavigate(themeEditorItem)}
                     className={sheetRowClass}
                   >
-                    <Palette aria-hidden="true" />
+                    <SparkIcon aria-hidden="true" />
                     {i18n._(themeEditorItem.label)}
                   </button>
                 </div>
@@ -184,7 +185,7 @@ function LocalizedMobileBottomNav() {
                     aria-label={themeLabel}
                     className={sheetRowClass}
                   >
-                    <SwatchBook aria-hidden="true" />
+                    <SparkIcon aria-hidden="true" />
                     <span className="shrink-0">
                       {t({ id: 'settings.nav.theme', message: 'Theme' })}
                     </span>

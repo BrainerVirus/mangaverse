@@ -11,8 +11,8 @@ import {
   type UIEvent,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronsLeft, ChevronsRight, Languages, Settings, X } from 'lucide-react';
-import { cn, useStateReducer } from '@app/design-system';
+import { ChevronsLeft, ChevronsRight, Languages, X } from 'lucide-react';
+import { GearIcon, cn, useStateReducer } from '@app/design-system';
 import type { KeyboardShortcut } from '@app/shared';
 import type { ReaderChromeLabels } from './reader-chrome.js';
 import { chapterNumberLabel, type ChapterNumberLabel } from './reading-label.js';
@@ -161,7 +161,7 @@ export function ReaderPhoneDeck({
             onClick={onOpenSettings}
             ref={settingsButtonRef}
           >
-            <Settings className="size-5" />
+            <GearIcon className="size-5" />
           </StageIconButton>
           {onClose ? (
             <StageIconButton label={copy.closeReader} onClick={onClose}>

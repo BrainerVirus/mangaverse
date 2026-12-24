@@ -15,6 +15,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from './ui/menu.js';
+import { sheetRowClass } from './ui/control-classes.js';
 import { Separator } from './ui/separator.js';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './ui/sheet.js';
 
@@ -191,13 +192,15 @@ function ActionMenuMenu({ items, onAction, trigger, align = 'end', side }: Actio
 }
 
 /**
- * A 56px sheet row (proposal N2) in a `DividedList`. The row is a plain `li` holding the button:
+ * A 52px sheet row (proposal N2) in a `DividedList`. The row is a plain `li` holding the button:
  * `ListRow` carries a fixed radius, which curls the list's hairlines at every row corner. This is
  * the W1.4 seam: a `NavRow` (N10) replaces this component, with the same `ActionMenuAction` in and
  * the same `onChoose` out, so ActionMenu's public item API does not change.
  */
-const SHEET_ROW =
-  'flex min-h-14 w-full items-center gap-3 rounded-control px-3 text-left type-body transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent [&_svg]:size-5 [&_svg]:shrink-0';
+const SHEET_ROW = cn(
+  sheetRowClass,
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent [&_svg]:size-5 [&_svg]:shrink-0',
+);
 
 const SHEET_ROW_DESTRUCTIVE = 'text-destructive hover:bg-destructive/10 hover:text-destructive';
 
@@ -240,7 +243,7 @@ function ActionMenuSheetGroup({
   return (
     <div className="flex flex-col gap-1">
       {group.label === undefined ? null : (
-        <p aria-hidden="true" className="px-3 type-meta text-muted-foreground">
+        <p aria-hidden="true" className="px-1 type-meta text-muted-foreground">
           {group.label}
         </p>
       )}
@@ -380,7 +383,7 @@ function ActionMenuSheet({ items, onAction, trigger, label, description, peek }:
 /**
  * The overflow-actions pattern (proposal N2): one list of actions, two presentations. On a fine
  * pointer it is a `Menu` beside its trigger; on a coarse pointer or below 600px it is a bottom
- * `Sheet` (the shared solid sheet) of 56px rows. The trigger is always a visible button.
+ * `Sheet` (the shared solid sheet) of 52px rows. The trigger is always a visible button.
  */
 function ActionMenu({ presentation = 'auto', ...props }: ActionMenuProps) {
   const sheetByMedia = useMediaQuery(SHEET_QUERY);

@@ -521,7 +521,10 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   theme's glass radius at the top, a small decorative handle (left out over a peek's art), a 44px
   title row in `type-heading` with a 44px Close, a 16px inset, and the page dimmed but not blurred
   behind. Plain lists in them use `sheetRowClass`: 52px rows, a 20px icon and body text between
-  full-width hairlines. At most 86svh tall. Side sheets and dialogs keep the thick glass.
+  full-width hairlines; action menus use the same rows. The More, Theme and View rows take the
+  icons in `sheet-icons.ts`, and the mode control's checked option is a plain fill
+  (`SegmentedControl soft`). A visible description sits 16px above the content. At most 86svh tall,
+  unless the caller sets a lower `max-h-*`. Side sheets and dialogs keep the thick glass.
 - From 600px the same menu is a popover beside its trigger. A popover whose content can outgrow a
   short window takes `PopoverContent scrollable`: at most 32rem and never more than the room beside
   its trigger, scrolling inside.

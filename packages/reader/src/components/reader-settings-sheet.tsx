@@ -11,10 +11,8 @@ import {
   Info,
   MoveHorizontal,
   MoveVertical,
-  Pointer,
   RotateCcw,
   Scan,
-  Settings,
   Shrink,
   Sparkles,
 } from 'lucide-react';
@@ -35,6 +33,8 @@ import {
   SheetHeader,
   SheetTitle,
   Slider,
+  GearIcon,
+  TapIcon,
   cn,
   sheetRowClass,
   useStateReducer,
@@ -499,13 +499,13 @@ function OpenReaderSettingsSheet({
             <div className="flex flex-col divide-y divide-border">
               <div>
                 <button type="button" className={sheetRowClass} onClick={onShowTapZones}>
-                  <Pointer aria-hidden="true" />
+                  <TapIcon aria-hidden="true" />
                   {copy.showTapZones}
                 </button>
               </div>
               <div>
                 <button type="button" className={sheetRowClass} onClick={showFullSettings}>
-                  <Settings aria-hidden="true" />
+                  <GearIcon aria-hidden="true" />
                   {copy.settings}
                 </button>
               </div>

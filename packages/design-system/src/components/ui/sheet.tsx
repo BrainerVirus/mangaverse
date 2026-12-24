@@ -294,7 +294,7 @@ SheetOverlay.displayName = 'SheetOverlay';
 const sideClasses = {
   top: 'below-title-bar inset-x-0 h-auto max-h-svh data-open:slide-in-from-top data-closed:slide-out-to-top',
   bottom:
-    'inset-x-0 bottom-0 h-auto max-h-svh data-open:slide-in-from-bottom data-closed:slide-out-to-bottom',
+    'inset-x-0 bottom-0 h-auto data-open:slide-in-from-bottom data-closed:slide-out-to-bottom',
   left: 'below-title-bar bottom-0 left-0 w-3/4 max-w-sm data-open:slide-in-from-left data-closed:slide-out-to-left',
   right:
     'below-title-bar right-0 bottom-0 w-3/4 max-w-sm data-open:slide-in-from-right data-closed:slide-out-to-right',
@@ -431,12 +431,13 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
           data-sheet-layout={layout}
           className={cn(
             'fixed z-50 flex flex-col bg-transparent p-0 shadow-none',
-            fixed ? 'max-h-svh overflow-hidden' : 'overflow-y-auto',
+            fixed ? 'overflow-hidden' : 'overflow-y-auto',
+            // The cap yields to a caller's own `max-h-*`, so no other `max-h-*` may sit beside it.
+            bottomSheet ? 'bottom-sheet-height' : (fixed || side === 'bottom') && 'max-h-svh',
             'data-open:animate-in data-closed:animate-out',
             'data-open:duration-300 data-closed:duration-200 data-closed:fill-mode-forwards',
             'motion-reduce:data-open:animate-none motion-reduce:data-closed:animate-none',
             sideClasses[side],
-            bottomSheet && 'bottom-sheet-height',
             (surface !== 'default' || !slide) &&
               // GSAP drives this path: the duration utilities above leave a
               // 300ms transition-all that would chase every tween frame.
@@ -563,8 +564,8 @@ const SheetHeader = React.forwardRef<HTMLDivElement, SheetHeaderProps>(
           // The reader's close button sits in the title row, so the header reserves no gutter; its
           // 20px inset and full-bleed hairline are the stage sheet's own (§7.6).
           reader ? 'gap-2 border-b border-stage-foreground/10 px-5 pt-2 pb-3' : 'pr-14',
-          // The title row runs straight into the rows; only a visible description adds air.
-          bottomSheet && '-mb-4 gap-0 pr-13 *:data-[slot=sheet-description]:pb-4',
+          // The title row runs straight into the rows; a visible description brings its own air.
+          bottomSheet && '-mb-4 gap-0 pr-13',
           sticky && 'sticky top-0 z-10 bg-glass-thick',
           className,
         )}
@@ -655,15 +656,16 @@ const SheetDescription = React.forwardRef<
   Omit<BehaviorSheetDescriptionProps, 'ref'>
 >(({ className, ...props }, ref) => {
   const reader = React.use(SheetReaderContext);
+  const bottomSheet = React.use(SheetBottomContext);
   return (
     <BehaviorSheetDescription
       ref={ref}
-      data-slot="sheet-description"
       className={cn(
         // Two lines are always reserved, so a scope switch never resizes the header.
         reader
           ? 'type-meta line-clamp-2 min-h-9 text-stage-muted-foreground'
           : 'type-body text-glass-muted-foreground',
+        bottomSheet && 'not-[.sr-only]:pb-4',
         className,
       )}
       {...props}

@@ -134,6 +134,7 @@ export function ThemeOptions({ layout }: ThemeOptionsProps) {
         value={appearance}
         fill
         size={sheet ? 'lg' : 'default'}
+        soft={sheet}
         onChange={(next) =>
           setThemeSettings({
             ...settings,

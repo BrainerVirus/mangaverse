@@ -36,6 +36,10 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 
 vi.mock('@app/design-system', () => ({
+  SparkIcon: () => null,
+  CubeIcon: () => null,
+  CloudIcon: () => null,
+  FunnelIcon: () => null,
   Button: ({ children, ...props }: { children: ReactNode }) => (
     <button {...props}>{children}</button>
   ),
