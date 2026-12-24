@@ -68,8 +68,6 @@ export interface ProviderSectionDefinition {
   readonly requiresLanguage?: string;
   /** The source's own id for the genre a `browseGenre` section lists. */
   readonly tagId?: string;
-  /** Only the phone's Discover has a place for it, so other widths never ask for it. */
-  readonly phoneOnly?: true;
   /** The source picks each page's length, so a page is never cut to the size asked for. */
   readonly ownPageSize?: true;
 }

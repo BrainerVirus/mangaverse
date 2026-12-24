@@ -746,7 +746,7 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   }
   expect(await gridColumns(page, '[data-testid="search-results-grid"]')).toBe(3);
 
-  // Discover sections are one-row horizontal cover rails with 148px cover slots.
+  // Trending is a one-row horizontal cover rail with 148px cover slots at every width.
   // Hold the provider responses so the loading skeleton is measured in the same
   // rail template the loaded cards land in, then release.
   let holding = true;
@@ -757,10 +757,11 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   await page.goto('/discover');
   // Wait for the real provider section headings: the loading rail has then settled from the
   // first-paint page placeholder into the real sections' skeletons.
-  await expect(page.getByRole('heading', { name: 'Latest updates' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'New chapters' })).toBeVisible({
     timeout: 30_000,
   });
-  const skeletonRail = page.locator('[data-testid="discover-grid-skeleton"]').first();
+  const trending = 'section[aria-labelledby="discover-section-trending"]';
+  const skeletonRail = page.locator(`${trending} [data-testid="discover-grid-skeleton"]`);
   await expect(skeletonRail).toBeVisible({ timeout: 30_000 });
   await expect(skeletonRail.locator('[data-rail-viewport]')).toHaveClass(/overflow-x-auto/);
   const skeletonCell = await skeletonRail
@@ -771,7 +772,7 @@ test('Given a 768px tablet, Then the Library and Search grids use the tablet rol
   await expect(page.getByRole('button', { name: 'Kuro no Shoukanshi' }).first()).toBeVisible({
     timeout: 30_000,
   });
-  const loadedSelector = '[data-testid^="discover-section-"][data-discover-section-rail]';
+  const loadedSelector = `${trending} [data-discover-section-rail]`;
   await expect(page.locator(loadedSelector).first()).toBeVisible({ timeout: 30_000 });
   const loadedCell = await page
     .locator(`${loadedSelector} [data-manga-card]`)

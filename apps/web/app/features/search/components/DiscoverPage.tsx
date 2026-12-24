@@ -38,7 +38,6 @@ import {
   DISCOVER_RAIL_NEXT_PAGE_SKELETON_COUNT,
   DISCOVER_RAIL_PREFETCH_PX,
   DISCOVER_SECTION_PAGE_SIZE,
-  POSTER_HERO_QUERY,
 } from '../discover-sizes.js';
 import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel.js';
 import type { ProviderSessionFailure } from '../session-state.js';
@@ -51,22 +50,20 @@ import {
 } from './DiscoverPosterHero.js';
 import {
   DiscoverGenres,
-  DiscoverPhoneHeading,
-  DiscoverPhoneHeadingSkeleton,
-  DiscoverPhoneSection,
-  DiscoverPhoneSectionSkeleton,
+  DiscoverShapedHeading,
+  DiscoverShapedHeadingSkeleton,
+  DiscoverShapedSection,
+  DiscoverShapedSkeleton,
   type DiscoverGenre,
-} from './DiscoverPhoneSections.js';
+} from './DiscoverShapedSections.js';
 import {
-  DEFAULT_PHONE_SECTION_IDS,
-  DEFAULT_WIDE_SECTION_IDS,
+  DEFAULT_SECTION_IDS,
   discoverShape,
   GENRES_ID,
-  phoneOrder,
-  phoneSpace,
+  sectionOrder,
+  sectionSpace,
   spotlightSection,
 } from './discover-shapes.js';
-import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
 import { QuickLookHost } from '@/features/quick-look/components/QuickLookHost.js';
 import { LibraryEntriesProvider } from '@/features/card-actions/library-entries-context.js';
 
@@ -122,7 +119,7 @@ export interface DiscoverProviderFeed {
   readonly providerId: string;
   readonly providerName: string;
   readonly sections: readonly DiscoverSection[];
-  /** Genres the source can list; the phone shows them as tiles. */
+  /** Genres the source can list, shown as tiles. */
   readonly genres?: readonly DiscoverGenre[] | undefined;
 }
 
@@ -316,18 +313,16 @@ function isNearRailEnd(viewport: HTMLElement): boolean {
 
 /** A section's heading and the way to its full list, which there is once it has titles. */
 function DiscoverSectionHeading({
-  phone,
   section,
   controller,
   onSeeAll,
 }: {
-  readonly phone: boolean;
   readonly section: DiscoverSection;
   readonly controller: ReturnType<typeof useRailController>;
   readonly onSeeAll: (() => void) | undefined;
 }) {
   const { t } = useLingui();
-  const shape = phone ? discoverShape(section.id) : 'rail';
+  const shape = discoverShape(section.id);
   const seeAll =
     onSeeAll === undefined ? null : (
       <Button
@@ -342,7 +337,7 @@ function DiscoverSectionHeading({
     );
   if (shape !== 'rail') {
     return (
-      <DiscoverPhoneHeading
+      <DiscoverShapedHeading
         sectionId={section.id}
         onSeeAll={onSeeAll}
         // The text, not the button's padding, lines up with the rows under it.
@@ -370,7 +365,6 @@ function DiscoverSectionHeading({
 }
 
 function DiscoverSectionPreview({
-  phone,
   section,
   providerId,
   providerName,
@@ -385,7 +379,6 @@ function DiscoverSectionPreview({
   onResultAction,
   libraryMangaIds,
 }: {
-  phone: boolean;
   section: DiscoverSection;
   providerId: string;
   providerName: string;
@@ -411,10 +404,9 @@ function DiscoverSectionPreview({
   return (
     <section
       aria-labelledby={`discover-section-${section.id}`}
-      className={cn('flex flex-col', phone ? phoneSpace(section.id) : 'gap-3')}
+      className={cn('flex flex-col', sectionSpace(section.id))}
     >
       <DiscoverSectionHeading
-        phone={phone}
         section={section}
         controller={railController}
         onSeeAll={status === 'ok' ? onSeeAll : undefined}
@@ -422,13 +414,13 @@ function DiscoverSectionPreview({
 
       {status === 'loading' ? (
         <div aria-busy="true">
-          <DiscoverSectionSkeleton sectionId={section.id} phone={phone} />
+          <DiscoverSectionSkeleton sectionId={section.id} />
         </div>
       ) : null}
 
       {status === 'error' && section.error?.transient === true ? (
         <div className={`relative ${STILL_PLACEHOLDER_CLASSES}`}>
-          <DiscoverSectionSkeleton sectionId={section.id} phone={phone} />
+          <DiscoverSectionSkeleton sectionId={section.id} />
           {quietNote}
         </div>
       ) : null}
@@ -472,7 +464,6 @@ function DiscoverSectionPreview({
 
       {status === 'ok' ? (
         <DiscoverSectionTitles
-          phone={phone}
           section={section}
           controller={railController}
           providerId={providerId}
@@ -489,16 +480,13 @@ function DiscoverSectionPreview({
   );
 }
 
-/** The loaded titles: the section's own shape on a phone, a paged rail everywhere else. */
-function DiscoverSectionTitles({
-  phone,
-  ...rail
-}: ComponentProps<typeof DiscoverSectionRail> & { readonly phone: boolean }) {
+/** The loaded titles in the section's own shape; one without a shape is a paged rail. */
+function DiscoverSectionTitles(rail: ComponentProps<typeof DiscoverSectionRail>) {
   const { section } = rail;
-  if (!phone || discoverShape(section.id) === 'rail') return <DiscoverSectionRail {...rail} />;
+  if (discoverShape(section.id) === 'rail') return <DiscoverSectionRail {...rail} />;
   return (
     <div data-testid={`discover-section-${section.id}`} data-discover-section-rail="">
-      <DiscoverPhoneSection
+      <DiscoverShapedSection
         sectionId={section.id}
         results={section.results}
         sourceLabel={rail.providerName}
@@ -529,17 +517,11 @@ function DiscoverRailSkeleton() {
 }
 
 /** A section while its preview loads: the boxes its titles will take, so the page does not move. */
-function DiscoverSectionSkeleton({
-  sectionId,
-  phone,
-}: {
-  readonly sectionId: string;
-  readonly phone: boolean;
-}) {
+function DiscoverSectionSkeleton({ sectionId }: { readonly sectionId: string }) {
   return (
     <div data-testid="discover-grid-skeleton" aria-hidden="true">
-      {phone && discoverShape(sectionId) !== 'rail' ? (
-        <DiscoverPhoneSectionSkeleton sectionId={sectionId} />
+      {discoverShape(sectionId) !== 'rail' ? (
+        <DiscoverShapedSkeleton sectionId={sectionId} />
       ) : (
         <DiscoverRailSkeleton />
       )}
@@ -971,9 +953,9 @@ function LoadMoreFailure({
   );
 }
 
-/** 24px between sections, 12px inside one; on a phone each section sets the room after it. */
-const SECTION_STACK = 'flex flex-col gap-6 max-tablet:gap-0';
-const SPOTLIGHT_SLOT = 'max-tablet:pb-4 empty:hidden';
+/** Each section sets the room after it (`sectionSpace`). */
+const SECTION_STACK = 'flex flex-col';
+const SPOTLIGHT_SLOT = 'pb-4 empty:hidden tablet:pb-6';
 
 /** The page's notes under the poster; nothing, not even a gap, when there are none. */
 function DiscoverNotices({ children }: { readonly children: ReactNode }) {
@@ -1016,24 +998,15 @@ function DiscoverLoading({
       <div className={SECTION_STACK}>
         <div className={SPOTLIGHT_SLOT}>{poster ? <DiscoverPosterHeroSkeleton /> : null}</div>
         <DiscoverNotices>{notices}</DiscoverNotices>
-        {/* Both orders are in the DOM and CSS picks one, so the first paint needs no screen read. */}
-        <div className="flex flex-col tablet:hidden" aria-hidden="true">
-          {DEFAULT_PHONE_SECTION_IDS.map((sectionId) => (
-            <div key={sectionId} className={cn('flex flex-col', phoneSpace(sectionId))}>
+        <div className="flex flex-col" aria-hidden="true">
+          {DEFAULT_SECTION_IDS.map((sectionId) => (
+            <div key={sectionId} className={cn('flex flex-col', sectionSpace(sectionId))}>
               {discoverShape(sectionId) === 'rail' ? (
                 <SectionHeaderSkeleton action />
               ) : (
-                <DiscoverPhoneHeadingSkeleton sectionId={sectionId} />
+                <DiscoverShapedHeadingSkeleton sectionId={sectionId} />
               )}
-              <DiscoverSectionSkeleton sectionId={sectionId} phone />
-            </div>
-          ))}
-        </div>
-        <div className="flex flex-col gap-6 max-tablet:hidden" aria-hidden="true">
-          {DEFAULT_WIDE_SECTION_IDS.map((sectionId) => (
-            <div key={sectionId} className="flex flex-col gap-3">
-              <SectionHeaderSkeleton action />
-              <DiscoverSectionSkeleton sectionId={sectionId} phone={false} />
+              <DiscoverSectionSkeleton sectionId={sectionId} />
             </div>
           ))}
         </div>
@@ -1158,7 +1131,6 @@ function LocalizedDiscoverPage({
 
   // The poster is the top of the page, behind the title (DESIGN.md §7.4.1), so the page's notes go
   // under it instead of pushing it down.
-  const phone = useMinWidth(POSTER_HERO_QUERY);
   const loadingPoster = expandedSection === null;
   const posterLeads =
     !sessionGated &&
@@ -1185,7 +1157,7 @@ function LocalizedDiscoverPage({
   return (
     <LibraryEntriesProvider entries={libraryEntries}>
       <div className={cn('flex flex-col', dock && 'dock-page')}>
-        <PageContainer variant={posterLeads ? 'poster' : 'wide'}>
+        <PageContainer variant={isExpandedView ? 'wide' : 'poster'}>
           <div className="flex items-start gap-6">
             <section
               aria-label={t({ id: 'discover.title', message: 'Discover' })}
@@ -1267,7 +1239,6 @@ function LocalizedDiscoverPage({
                     expandedSectionState={expandedSectionState}
                     onOpenManga={onOpenManga}
                     {...(onResultAction === undefined ? {} : { onResultAction })}
-                    phone={phone}
                     notices={noticesUnderPoster && !isLoading ? notices : null}
                     largeCoverUrl={largeCoverUrl}
                     onStartReading={onStartReading}
@@ -1465,7 +1436,6 @@ function DiscoverBrowserSurface({
   onCopyDetails,
   renderCheckConnection,
   offline,
-  phone,
   largeCoverUrl,
   onStartReading,
   startingMangaId,
@@ -1496,7 +1466,6 @@ function DiscoverBrowserSurface({
   if (failure !== undefined) return null;
   return (
     <DiscoverProviderBrowser
-      phone={phone}
       largeCoverUrl={largeCoverUrl}
       onStartReading={onStartReading}
       startingMangaId={startingMangaId}
@@ -1554,7 +1523,6 @@ function hasSpotlight(
 
 /** What the poster needs, passed from the page to the Spotlight slot. */
 interface PosterProps {
-  readonly phone: boolean;
   readonly largeCoverUrl: DiscoverPageProps['largeCoverUrl'] | undefined;
   readonly onStartReading: DiscoverPageProps['onStartReading'] | undefined;
   readonly startingMangaId: MangaId | undefined;
@@ -1577,7 +1545,7 @@ function DiscoverSpotlightSlot({
   startingMangaId,
   loadedChapters,
   quietNote,
-}: Omit<PosterProps, 'phone'> & {
+}: PosterProps & {
   /** The calm note, when the empty poster frame carries it. */
   quietNote: ReactNode;
   provider: DiscoverProviderFeed;
@@ -1621,28 +1589,23 @@ interface PageSection {
   readonly section?: DiscoverSection;
 }
 
-/** What the page shows, in order: a phone leads with its shaped sections and adds the genres. */
-function pageSections(provider: DiscoverProviderFeed, phone: boolean): readonly PageSection[] {
+/** What the page shows, in order: the shaped sections with the genres, then the rails. */
+function pageSections(provider: DiscoverProviderFeed): readonly PageSection[] {
   const filled: PageSection[] = provider.sections
     .filter((section) => sectionStatus(section) !== 'empty')
     .map((section) => ({ id: section.id, section }));
-  if (!phone) return filled;
   const hasGenres = filled.length > 0 && (provider.genres ?? []).length > 0;
-  return phoneOrder(hasGenres ? [...filled, { id: GENRES_ID }] : filled);
+  return sectionOrder(hasGenres ? [...filled, { id: GENRES_ID }] : filled);
 }
 
 /** The sections whose failure usually clears on its own, in page order. */
-function quietSectionsOf(
-  provider: DiscoverProviderFeed,
-  phone: boolean,
-): readonly DiscoverSection[] {
-  const ordered = phone ? phoneOrder(provider.sections) : provider.sections;
-  return ordered.filter(
+function quietSectionsOf(provider: DiscoverProviderFeed): readonly DiscoverSection[] {
+  return sectionOrder(provider.sections).filter(
     (section) => section.status === 'error' && section.error?.transient === true,
   );
 }
 
-/** The healthy panel: the Spotlight over one rail per section. */
+/** The healthy panel: the Spotlight over the page's sections. */
 function DiscoverRailSections({
   provider,
   offline,
@@ -1655,7 +1618,6 @@ function DiscoverRailSections({
   onRetrySection,
   onCopyDetails,
   renderCheckConnection,
-  phone,
   largeCoverUrl,
   onStartReading,
   startingMangaId,
@@ -1677,9 +1639,9 @@ function DiscoverRailSections({
   const { t } = useLingui();
   const providerName = provider.providerName;
   const genres = provider.genres ?? [];
-  const sections = pageSections(provider, phone);
+  const sections = pageSections(provider);
   const hasLoadingSection = provider.sections.some((section) => section.status === 'loading');
-  const quietSections = quietSectionsOf(provider, phone);
+  const quietSections = quietSectionsOf(provider);
   // Placed once every section has settled, so the note never jumps from one slot to another.
   const firstQuiet = hasLoadingSection || offline ? undefined : quietSections[0];
   const quietNote =
@@ -1738,7 +1700,6 @@ function DiscoverRailSections({
         ) : (
           <DiscoverSectionPreview
             key={section.id}
-            phone={phone}
             section={section}
             providerId={provider.providerId}
             providerName={provider.providerName}
@@ -1901,7 +1862,6 @@ function DiscoverProviderPanel({
   onCopyDetails,
   renderCheckConnection,
   offline,
-  phone,
   largeCoverUrl,
   onStartReading,
   startingMangaId,
@@ -1958,7 +1918,6 @@ function DiscoverProviderPanel({
   }
   return (
     <DiscoverRailSections
-      phone={phone}
       largeCoverUrl={largeCoverUrl}
       onStartReading={onStartReading}
       startingMangaId={startingMangaId}
@@ -2002,7 +1961,6 @@ function DiscoverProviderBrowser({
   onCopyDetails,
   renderCheckConnection,
   offline,
-  phone,
   largeCoverUrl,
   onStartReading,
   startingMangaId,
@@ -2034,7 +1992,6 @@ function DiscoverProviderBrowser({
   return (
     <div ref={browserRef} className={SECTION_STACK}>
       <DiscoverProviderPanel
-        phone={phone}
         largeCoverUrl={largeCoverUrl}
         onStartReading={onStartReading}
         startingMangaId={startingMangaId}

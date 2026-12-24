@@ -2748,17 +2748,17 @@ msgid "discover.open"
 msgstr "Buka"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "Jelajahi genre"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.mostRead"
 msgstr "Paling banyak dibaca"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.newChapters"
 msgstr "Bab baru"
 
@@ -2786,7 +2786,7 @@ msgid "discover.searchSource"
 msgstr "Cari sumber…"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
 msgstr "Tamat: baca sampai habis"

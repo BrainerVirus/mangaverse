@@ -2748,17 +2748,17 @@ msgid "discover.open"
 msgstr "開く"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "ジャンルで探す"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.mostRead"
 msgstr "よく読まれている作品"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.newChapters"
 msgstr "新着の話"
 
@@ -2786,7 +2786,7 @@ msgid "discover.searchSource"
 msgstr "ソースを検索…"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
 msgstr "完結作品：一気読み"

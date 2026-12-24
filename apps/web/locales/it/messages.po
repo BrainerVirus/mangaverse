@@ -2748,17 +2748,17 @@ msgid "discover.open"
 msgstr "Aperto"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "Sfoglia per genere"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.mostRead"
 msgstr "I più letti"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.newChapters"
 msgstr "Nuovi capitoli"
 
@@ -2786,7 +2786,7 @@ msgid "discover.searchSource"
 msgstr "Cerca fonte…"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
 msgstr "Concluse: da leggere d’un fiato"

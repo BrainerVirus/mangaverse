@@ -637,19 +637,19 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   for a single result. The Spotlight
   draws from Trending, else from the first section that loads with titles; it is absent when none
   does. Before
-  provider metadata arrives reserve the five default rails, then use the provider's section list.
+  provider metadata arrives reserve the seven default sections, then use the provider's section list.
   A section with no titles is left out, heading included; when a source has none at all the page
   says "Nothing here yet." once.
 
 - **The Spotlight is a poster** (`DiscoverPosterHero`): up to five covers, edge to edge from the top
   of the page, one per screen in a native snap scroller. On a phone the art is behind the top and the
-  text under it; from the tablet class the art stands on the right (58%) and the text on the left.
+  text under it; from the tablet class the art takes the right 80% and the text stands on the left.
   - **Height comes from the screen** (`poster-hero-height`: 600px at 390x844, never under 24rem; 480px
     from the tablet class, never under 20rem), not from the cover or the text, and the loading frame
     is the same box, so nothing moves. The title paints without waiting for its art.
   - **Text keeps the theme's own contrast over any cover.** On a phone the cover fades into the solid
-    page colour, where the text stands; wider, `poster-hero-fade` leaves the page colour under all of
-    it. In order: the section's name, a title of at most two lines (it opens the title page), one line
+    page colour, where the text stands; wider, `poster-hero-fade` is solid page colour for the first fifth and clear from 64%, and
+    `poster-hero-text` adds a soft ground as wide as the text, so a long title reads over the art. In order: the section's name, a title of at most two lines (it opens the title page), one line
     of numbers (score, chapter count; the line is kept while they are missing), then "Read ch. 1"
     or "Continue" and the library heart, 48px each. The button fills the row on a phone.
   - **A source whose lists give no chapter count is asked for the poster on screen**, once the
@@ -659,8 +659,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   - **"Read ch. 1" goes straight to the reader.** Chapters not on the device yet are asked for once,
     with a spinner in place of the play mark; with no chapter to open, the title page opens and says
     why.
-  - **The header lies over the art** (`PageHeader overArt`): the title and a search button on solid
-    dark discs, 44px high, 20px from the top; the count and the description step aside. Offline,
+  - **The header lies over the art** (`PageHeader overArt`): the title and a search button on round,
+    see-through dark discs in every theme (`art-disc`), 44px high, 20px from the top; the count and the description step aside. Offline,
     settings and DNS notes go under the poster and never push it down; the calm outage note lies over
     the empty frame, so Retry is on the first screen.
   - **The swipe belongs to the browser.** There are no touch handlers, a 16px strip at the start edge
@@ -670,22 +670,25 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
     (`largeCoverUrl`, 512px on MangaDex) then loads over it, for the slides seen and the next one
     only. It has its own place in the cover cache, so it never evicts the card's cover.
 
-- **On a phone each kind of section has its own shape** (below 600px, `DiscoverPhoneSections`), so
-  the page has a rhythm and a reader knows where they are without reading headings. Wider screens
-  keep one rail per section.
+- **Each kind of section has its own shape** (`DiscoverShapedSections`), in the same order at every
+  width, so the page has a rhythm and a reader knows where they are without reading headings. The
+  side margin is the page's: 16px on a phone, 24px on a tablet, 48px at desktop.
 
   | Section      | Shape                                                    | Side margin | Between items | Space after |
   | ------------ | -------------------------------------------------------- | ----------- | ------------- | ----------- |
   | Spotlight    | the poster                                               | 0           | none          | 16px        |
-  | New chapters | news: three rows, 44px cover, title, chapter, +n badge   | 16px        | hairline      | 36px        |
-  | Most read    | chart: `chart-rank` numbers 1 to 5 beside 112px covers   | 16px        | 6px           | 40px        |
-  | Genres       | six flat `genre-tile` plates, two columns, one tone each | 16px        | 8px           | 44px        |
+  | New chapters | news: three rows, 44px cover, title, chapter, +n badge   | page        | hairline      | 36px        |
+  | Most read    | chart: `chart-rank` numbers 1 to 5 beside 112px covers   | page        | 6px           | 40px        |
+  | Genres       | six flat `genre-tile` plates, two columns, one tone each | page        | 8px           | 44px        |
   | Finished     | wall: four columns, two rows of bare covers              | 0           | 4px           | 28px        |
-  | Any other    | the usual rail of covers, after the shaped ones          | 16px        | 12px          | 32px        |
+  | Any other    | the usual rail of covers, after the shaped ones          | page        | 12px          | 32px        |
   - A shape shows a fixed number of titles and its full list holds the rest: "See all" on the news,
     and the heading itself (`type-shelf`, 44px target) on the chart and the wall. The rail alone loads
     more in place. Its loading frame is the same box, and a short answer keeps the empty slots, so no
-    heading moves. Both page orders are in the DOM while the first read runs and CSS picks one.
+    heading moves.
+  - Wider screens keep the sizes and change the columns: news rows stop at 900px, so the badge stays
+    near its title; genres stand three across on a tablet and six at desktop; the wall is one row of
+    eight.
   - A bare cover wears `cover-frame` (the theme's edge, shadow and a tighter corner) in the news and
     the chart, and none on the wall. It has no caption and no heart: its name is there for screen
     readers, and holding it, Shift+F10 or its actions button opens the peek sheet with Save.

@@ -261,7 +261,7 @@ async function expectCoverRails(page: Page): Promise<void> {
     await expect(section.locator('[data-alert]')).toHaveCount(0);
     const rail = section.locator('[data-testid^="discover-section-"][data-discover-section-rail]');
     await expect(rail.first()).toBeVisible();
-    // On a phone the news, chart and wall have their own shapes (discover-rhythm.spec.ts).
+    // The news, chart and wall have their own shapes (discover-rhythm.spec.ts).
     const shape = await rail
       .first()
       .locator('[data-manga-card]')
@@ -276,7 +276,8 @@ async function expectCoverRails(page: Page): Promise<void> {
   const gap = await sections.first().evaluate((element) => {
     const parent = element.parentElement;
     if (parent === null) return Number.POSITIVE_INFINITY;
-    return Number.parseFloat(getComputedStyle(parent).rowGap);
+    // `normal`, for no gap, is not a number: the sections bring their own space.
+    return Number.parseFloat(getComputedStyle(parent).rowGap) || 0;
   });
   expect(gap).toBeLessThanOrEqual(24);
 }

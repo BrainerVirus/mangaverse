@@ -57,7 +57,7 @@ function ArtHeader({ title, actions, className }: PageHeaderProps) {
   const accessory = React.use(PageHeaderAccessoryContext);
   return (
     <div data-page-header="" className={cn(ART_ROW, className)}>
-      <h1 className="poster-disc flex h-11 min-w-0 items-center rounded-btn px-4 type-art-title">
+      <h1 className="art-disc flex h-11 min-w-0 items-center px-4 type-art-title">
         <span className="truncate">{title}</span>
       </h1>
       <span className="shrink-0 rounded-badge bg-background empty:hidden">{accessory}</span>

@@ -2748,17 +2748,17 @@ msgid "discover.open"
 msgstr "열기"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.genres"
 msgstr "장르별로 보기"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.mostRead"
 msgstr "가장 많이 읽은 작품"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 msgid "discover.phone.newChapters"
 msgstr "새 회차"
 
@@ -2786,7 +2786,7 @@ msgid "discover.searchSource"
 msgstr "소스 검색…"
 
 #. js-lingui-explicit-id
-#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/features/search/components/DiscoverShapedSections.tsx
 #: app/queries/provider-discover.ts
 msgid "discover.section.finished"
 msgstr "완결: 한 번에 정주행"

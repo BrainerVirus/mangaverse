@@ -27,14 +27,14 @@ const SLIDE =
 
 /**
  * On a phone the text has its own ground: the solid page colour, with the art fading into it above.
- * From the tablet class it stands on the left, on `poster-hero-fade`. Either way it keeps the
- * theme's own contrast over any cover.
+ * From the tablet class it stands on the left, on `poster-hero-fade` and `poster-hero-text`. Either
+ * way it reads over any cover.
  */
 function PosterCopy({ children }: { readonly children: ReactNode }) {
   return (
     <div
       data-poster-copy=""
-      className="relative flex min-w-0 flex-col gap-2.5 bg-background px-4 pb-3 tablet:w-7/12 tablet:bg-transparent tablet:px-6 tablet:pb-9 desktop:ps-12"
+      className="relative flex min-w-0 flex-col gap-2.5 bg-background pb-3 poster-hero-copy tablet:bg-transparent tablet:pb-9"
     >
       <span
         aria-hidden="true"
@@ -173,30 +173,32 @@ function PosterSlide({
         <PosterArt manga={manga} largeUrl={largeUrl} near={near} />
       </button>
       <PosterCopy>
-        <p className="type-poster-label text-foreground">{label}</p>
-        <h2 id={titleId} className="type-poster-title -mb-0.5">
-          <button
-            type="button"
-            title={title}
-            className="block max-w-full cursor-pointer rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={onOpen}
-          >
-            {/* On its own element: Safari does not clamp lines on a button. */}
-            <span className="line-clamp-2 pb-0.5 break-words">{title}</span>
-          </button>
-        </h2>
-        {/* Always one line high: a score can arrive after the title, and moves nothing. */}
-        <p data-poster-facts="" className="type-poster-meta h-lh truncate text-foreground">
-          {manga.chapterCount === undefined && loadedChapters !== undefined ? (
-            <LoadedPosterNumbers
-              communityScore={score}
-              options={loadedChapters(manga.id)}
-              enabled={active}
-            />
-          ) : (
-            <PosterNumbers communityScore={score} chapterCount={manga.chapterCount} />
-          )}
-        </p>
+        <div className="poster-hero-text flex flex-col gap-2.5">
+          <p className="type-poster-label text-foreground">{label}</p>
+          <h2 id={titleId} className="type-poster-title -mb-0.5">
+            <button
+              type="button"
+              title={title}
+              className="block max-w-full cursor-pointer rounded-control text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={onOpen}
+            >
+              {/* On its own element: Safari does not clamp lines on a button. */}
+              <span className="line-clamp-2 pb-0.5 break-words">{title}</span>
+            </button>
+          </h2>
+          {/* Always one line high: a score can arrive after the title, and moves nothing. */}
+          <p data-poster-facts="" className="type-poster-meta h-lh truncate text-foreground">
+            {manga.chapterCount === undefined && loadedChapters !== undefined ? (
+              <LoadedPosterNumbers
+                communityScore={score}
+                options={loadedChapters(manga.id)}
+                enabled={active}
+              />
+            ) : (
+              <PosterNumbers communityScore={score} chapterCount={manga.chapterCount} />
+            )}
+          </p>
+        </div>
         <div className="flex items-center gap-2">
           {onRead === undefined ? null : (
             <Button

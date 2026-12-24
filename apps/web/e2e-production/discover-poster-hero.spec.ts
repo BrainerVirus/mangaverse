@@ -479,14 +479,14 @@ test('Given 600px and wider, Then the art stands on the right, the text on the l
     const right = main.x + (await page.locator('main').evaluate((element) => element.clientWidth));
     expect(frame.x + frame.width).toBe(right);
     const art = await settledBox(slide.locator('[data-poster-art="large"]'));
-    expect(art.width).toBeCloseTo(frame.width * 0.58, 0);
+    expect(art.width).toBeCloseTo(frame.width * 0.8, 0);
     expect(art.x + art.width).toBeCloseTo(right, 0);
     const title = await settledBox(slide.getByRole('heading', { level: 2 }));
-    expect(title.x + title.width).toBeLessThan(frame.x + frame.width * 0.59);
+    expect(title.x + title.width).toBeLessThan(frame.x + frame.width * 0.6);
     // The mockup's text edge: 24px, and 48px from the desktop class, with the headings under it.
     const edge = main.x + (viewport.width >= 1100 ? 48 : 24);
     expect(title.x).toBe(edge);
-    const heading = page.locator('main').getByRole('heading', { level: 2, name: 'Latest updates' });
+    const heading = page.locator('main').getByRole('heading', { level: 2, name: 'New chapters' });
     expect((await settledBox(heading)).x).toBe(edge);
     expect((await settledBox(page.getByRole('heading', { level: 1 }))).x).toBe(main.x + 12);
     await expect(slide.locator('[data-chapter-count]')).toBeVisible();
@@ -499,21 +499,27 @@ test('Given 600px and wider, Then the art stands on the right, the text on the l
   expect(await readShifts(page)).toEqual([]);
 });
 
-for (const [name, shade] of [
-  ['white', 0xff],
-  ['black', 0x00],
+// The cover furthest from the page's own colour is the hard one, and a long title runs over the art.
+for (const [width, mode, shade] of [
+  [834, 'Light', 0x00],
+  [834, 'Dark', 0xff],
+  [1440, 'Light', 0x00],
+  [1440, 'Dark', 0xff],
 ] as const) {
-  test(`Given ${name} covers at 834px, Then the text over the art's edge clears 4.5:1, light and dark`, async ({
+  test(`Given a long title at ${width}px in every ${mode} theme, Then the text over the art clears 4.5:1`, async ({
     page,
     quickOnboarding,
     mockMangaDex,
   }) => {
+    test.setTimeout(420_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 834, height: 1112 });
+    await page.setViewportSize({ width, height: 1112 });
     await serveTitles(page);
     await serveCovers(page, { shade });
-    for (const mode of ['Light', 'Dark'] as const) {
+    const worst: Record<string, number> = {};
+    for (const theme of THEMES) {
       await page.goto('/theme');
+      await page.getByRole('button', { name: `Select ${theme} theme` }).click();
       await page
         .getByRole('radiogroup', { name: 'Color mode' })
         .getByRole('radio', { name: mode, exact: true })
@@ -521,10 +527,19 @@ for (const [name, shade] of [
       await waitForPingQuiet(page);
       await openDiscover(page);
       const slide = slides(page).first();
-      for (const text of [slide.locator('p').first(), slide.getByRole('heading', { level: 2 })]) {
-        expect(await worstContrast(page, text), mode).toBeGreaterThanOrEqual(4.5);
+      await expect(slide.locator('[data-poster-art="large"]')).toBeVisible();
+      const title = slide.getByRole('heading', { level: 2 });
+      expect(await titleLines(title)).toBe(2);
+      const facts = slide.locator('[data-chapter-count]');
+      await expect(facts).toBeVisible();
+      const ratios: number[] = [];
+      for (const text of [slide.locator('p').first(), title.locator('span'), facts]) {
+        ratios.push(await worstContrast(page, text));
       }
+      worst[theme] = Math.min(...ratios);
     }
+    test.info().annotations.push({ type: 'contrast', description: JSON.stringify(worst) });
+    expect(Math.min(...Object.values(worst)), JSON.stringify(worst)).toBeGreaterThanOrEqual(4.5);
   });
 }
 

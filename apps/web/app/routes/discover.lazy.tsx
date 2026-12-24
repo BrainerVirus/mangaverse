@@ -34,13 +34,12 @@ import {
   type DiscoverSectionFailure,
   type ProviderSessionFailure,
 } from '@/features/search';
-import { useMinWidth } from '@/features/library/hooks/use-min-width.js';
 import {
   drawsPosters,
   MAX_POSTERS,
   spotlightSection,
 } from '@/features/search/components/discover-shapes';
-import { DISCOVER_PREVIEW_SIZE, POSTER_HERO_QUERY } from '@/features/search/discover-sizes';
+import { DISCOVER_PREVIEW_SIZE } from '@/features/search/discover-sizes';
 import {
   useLocalDb,
   useLocalDbError,
@@ -368,7 +367,6 @@ function buildDiscoverData(
   i18n: I18n,
   railSections: readonly RailSectionLoadState[],
   heldFailures: readonly unknown[],
-  phone: boolean,
 ): DiscoverPageData | undefined {
   if (providers === undefined) return undefined;
   return {
@@ -384,23 +382,16 @@ function buildDiscoverData(
         providerId: provider.providerId,
         providerName: provider.providerName,
         genres: provider.genres,
-        // A phone-only section keeps its place among the queries, and is dropped after the join.
-        sections: provider.sections.flatMap((section, index) =>
-          section.phoneOnly && !phone
-            ? []
-            : [
-                {
-                  ...toDiscoverSection(
-                    section,
-                    sectionQueries[index],
-                    i18n,
-                    railSections[index],
-                    heldFailures[index],
-                  ),
-                  lateNumbers: getProviderBinding(provider.providerId)?.lateNumbers === true,
-                },
-              ],
-        ),
+        sections: provider.sections.map((section, index) => ({
+          ...toDiscoverSection(
+            section,
+            sectionQueries[index],
+            i18n,
+            railSections[index],
+            heldFailures[index],
+          ),
+          lateNumbers: getProviderBinding(provider.providerId)?.lateNumbers === true,
+        })),
       };
     }),
   };
@@ -613,7 +604,6 @@ function useDiscoverActiveProvider(
   // The URL is the source of truth. A stale or unknown provider falls back to
   // the first tab, so history navigation can never desync tab and panel.
   const { i18n } = useLingui();
-  const phone = useMinWidth(POSTER_HERO_QUERY);
   const activeProvider =
     providers.find((provider) => provider.providerId === searchProvider) ?? providers[0];
   const activeProviderId = activeProvider?.providerId ?? null;
@@ -630,12 +620,7 @@ function useDiscoverActiveProvider(
     ),
     // An expanded-section deep link renders only the paged grid; hidden preview
     // queries for every rail must not fire while the expanded view is active.
-    enabled:
-      dbReady &&
-      activeProviderId !== null &&
-      providerEnabled &&
-      !isExpandedView &&
-      (phone || section.phoneOnly !== true),
+    enabled: dbReady && activeProviderId !== null && providerEnabled && !isExpandedView,
   }));
   const sectionQueries = useQueries({ queries: previews });
   const heldFailures = useHeldFailures(
@@ -698,12 +683,10 @@ function useDiscoverActiveProvider(
         i18n,
         continuations,
         heldFailures,
-        phone,
       )
     : undefined;
 
   return {
-    phone,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey: selectionScopeKey,
@@ -725,7 +708,6 @@ function useDiscoverFeed(
   const providerEnabled = account.providerEnabled;
   const sources = useDiscoverSources(db, dbStatus, providerEnabled);
   const {
-    phone,
     activeProviderId,
     activeSections,
     stageSelectionScopeKey,
@@ -770,7 +752,7 @@ function useDiscoverFeed(
     : (data?.providers.flatMap((provider) => [
         ...(spotlightSection(provider.sections)?.results.slice(0, MAX_POSTERS) ?? []),
         ...provider.sections.flatMap((section) =>
-          drawsPosters(section.id, phone) ? section.results : [],
+          drawsPosters(section.id) ? section.results : [],
         ),
       ]) ?? []);
   // After the lists, so a score never competes with the titles it belongs to.
@@ -785,7 +767,7 @@ function useDiscoverFeed(
     db,
     activeProviderId,
     latest?.results ?? [],
-    phone && !listing && providerEnabled && listsSettled,
+    !listing && providerEnabled && listsSettled,
   );
 
   return {

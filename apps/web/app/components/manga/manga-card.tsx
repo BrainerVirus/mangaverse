@@ -356,7 +356,13 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
   const { latestChapter: chapter, newChapters = 0, keepLine } = numbers;
   return (
     <>
-      <span className="flex min-w-0 flex-1 flex-col">
+      {/* Room for the actions button, which takes the badge's place on hover and focus. */}
+      <span
+        className={cn(
+          'flex min-w-0 flex-1 flex-col',
+          newChapters > 0 ? 'pointer-fine:pe-3' : 'pointer-fine:pe-11',
+        )}
+      >
         <span data-manga-card-title className="line-clamp-1 type-news font-bold wrap-anywhere">
           {manga.canonicalTitle}
         </span>
@@ -375,7 +381,7 @@ function LineText({ manga, numbers = {} }: CardTextProps) {
       {newChapters > 0 ? (
         <span
           data-new-chapters
-          className="type-count shrink-0 rounded-full bg-primary px-1.75 py-0.5 text-primary-foreground"
+          className="type-count shrink-0 rounded-full bg-primary px-1.75 py-0.5 text-primary-foreground transition-opacity pointer-fine:group-hover:opacity-0 pointer-fine:group-focus-within:opacity-0"
         >
           <span aria-hidden="true">{`+${formatters().number.format(newChapters)}`}</span>
           <span className="sr-only">
@@ -630,7 +636,7 @@ function pressAreaClass(density: Density, hasControls: boolean): string {
           : 'rounded-box'),
     !poster && density !== 'line' && 'focus-visible:ring-offset-card',
     density === 'line' && 'px-1 py-2 focus-visible:ring-offset-background',
-    !poster && hasControls && (density === 'line' ? 'pointer-fine:pe-12' : 'pe-11'),
+    !poster && density !== 'line' && hasControls && 'pe-11',
   );
 }
 

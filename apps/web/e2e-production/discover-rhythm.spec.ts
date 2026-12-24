@@ -15,10 +15,12 @@ import { worstContrast } from './contrast.js';
 import { observeLayoutShift, readShifts } from './loading-shift.js';
 import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
-// #775, Option A: on a phone each kind of Discover section has its own shape and spacing.
+// #775, Option A: each kind of Discover section has its own shape and spacing.
 test.describe.configure({ timeout: 180_000 });
 
 const SHOTS = process.env.DISCOVER_RHYTHM_SHOTS_DIR;
+/** A folder of real covers (`NN.256.jpg`, `NN.512.jpg`) for the screenshots. */
+const COVERS = process.env.POSTER_HERO_COVERS_DIR;
 const LONG =
   'Donaudampfschifffahrtsgesellschaftskapitän und die unendliche Geschichte der Bäckerei';
 const THEMES = [
@@ -59,13 +61,22 @@ async function serve(
       body: JSON.stringify({ ...base, data: none ? [] : data, total: none ? 0 : data.length }),
     });
   });
-  await routeMangaDexImages(page, 'covers', (route, target) =>
-    route.fulfill({
+  await routeMangaDexImages(page, 'covers', (route, target) => {
+    const index = Number(/\/e2e0(\d{4})-/.exec(target)?.[1] ?? 0);
+    if (COVERS !== undefined) {
+      const size = target.endsWith('.512.jpg') ? 512 : 256;
+      return route.fulfill({
+        status: 200,
+        contentType: 'image/jpeg',
+        body: readFileSync(join(COVERS, `0${index % 6}.${size}.jpg`)),
+      });
+    }
+    return route.fulfill({
       status: 200,
       contentType: 'image/png',
-      body: grayscalePng(64, 96, 0x40 + (target.length % 8) * 16),
-    }),
-  );
+      body: grayscalePng(64, 96, 0x40 + (index % 8) * 16),
+    });
+  });
 }
 
 /** One new chapter for the first title, two for the second; the third had none. */
@@ -113,13 +124,19 @@ const noSidewaysOverflow = (page: Page) =>
     );
   });
 
-for (const width of [320, 390]) {
+// The mockup's columns: genre tiles, then wall covers.
+for (const [width, genreColumns, wallColumns] of [
+  [320, 2, 4],
+  [390, 2, 4],
+  [834, 3, 8],
+  [1440, 6, 8],
+] as const) {
   test(`Given ${width}px, Then news, chart, genres and wall each keep their own size and spacing`, async ({
     page,
     quickOnboarding,
     mockMangaDex,
   }) => {
-    await page.setViewportSize({ width, height: 844 });
+    await page.setViewportSize({ width, height: width < 600 ? 844 : 900 });
     await serve(page);
     await serveNews(page);
     if (width === 320) {
@@ -128,6 +145,13 @@ for (const width of [320, 390]) {
     }
     await openDiscover(page);
     expect(await noSidewaysOverflow(page)).toBe(true);
+
+    // The page's own edges, without a system scrollbar, and the gutter the text keeps.
+    const main = await page.locator('main').evaluate((element) => {
+      const left = element.getBoundingClientRect().left;
+      return { left, right: left + element.clientWidth };
+    });
+    const gutter = width >= 1100 ? 48 : width >= 600 ? 24 : 16;
 
     const rows = section(page, 'latest').locator('li');
     await expect(rows).toHaveCount(3);
@@ -142,6 +166,11 @@ for (const width of [320, 390]) {
     const title = await settledBox(rows.first().locator('[data-manga-card-title]'));
     const badge = await settledBox(rows.first().locator('[data-new-chapters]'));
     expect(title.x + title.width).toBeLessThanOrEqual(badge.x + 1);
+    // The rows stop at 900px, so the badge stays near its title on a wide screen.
+    const row = await settledBox(rows.first());
+    expect(row.x).toBeCloseTo(main.left + gutter, 0);
+    expect(row.x + row.width - badge.x - badge.width).toBeCloseTo(4, 0);
+    expect(row.width).toBeCloseTo(Math.min(900, main.right - main.left - 2 * gutter), 0);
 
     const chart = section(page, 'popular').locator('li');
     await expect(chart).toHaveCount(5);
@@ -150,14 +179,20 @@ for (const width of [320, 390]) {
 
     const genres = page.getByTestId('discover-genres').getByRole('button');
     await expect(genres).toHaveCount(6);
-    const [action, romance, horror] = [
+    const [action, romance, nextRow] = [
       await settledBox(genres.nth(0)),
       await settledBox(genres.nth(1)),
-      await settledBox(genres.nth(2)),
+      genreColumns < 6 ? await settledBox(genres.nth(genreColumns)) : undefined,
     ];
     expect(action.height).toBe(76);
     expect(romance.x - action.x - action.width).toBeCloseTo(8, 0);
-    expect(horror.y - action.y - action.height).toBeCloseTo(8, 0);
+    if (nextRow !== undefined) {
+      expect(nextRow.y - action.y - action.height).toBeCloseTo(8, 0);
+      expect(nextRow.x).toBe(action.x);
+    }
+    const endOfRow = await settledBox(genres.nth(genreColumns - 1));
+    expect(endOfRow.y).toBe(action.y);
+    expect(endOfRow.x + endOfRow.width).toBeCloseTo(main.right - gutter, 0);
 
     const wall = section(page, 'finished');
     const tiles = wall.locator('[data-manga-card]');
@@ -165,11 +200,12 @@ for (const width of [320, 390]) {
     const [first, second, last] = [
       await settledBox(tiles.nth(0)),
       await settledBox(tiles.nth(1)),
-      await settledBox(tiles.nth(3)),
+      await settledBox(tiles.nth(wallColumns - 1)),
     ];
-    expect(first.x).toBeCloseTo(0, 0);
+    expect(first.x).toBeCloseTo(main.left, 0);
+    expect(last.y).toBe(first.y);
     expect(second.x - first.x - first.width).toBeCloseTo(4, 0);
-    expect(last.x + last.width).toBeCloseTo(width, 0);
+    expect(last.x + last.width).toBeCloseTo(main.right, 0);
 
     // The room after each shape, measured to the next heading's row.
     const gapAfter = (id: string) =>
@@ -185,15 +221,21 @@ for (const width of [320, 390]) {
   });
 }
 
-for (const count of [16, 1]) {
-  test(`Given ${count} titles arriving late, Then no heading moves`, async ({
+for (const [width, count] of [
+  [390, 16],
+  [390, 1],
+  [834, 16],
+  [1440, 16],
+  [1440, 1],
+] as const) {
+  test(`Given ${count} titles arriving late at ${width}px, Then no heading moves`, async ({
     page,
     quickOnboarding,
     mockMangaDex,
   }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     // Tall enough to see every section: a shift below the fold is not reported.
-    await page.setViewportSize({ width: 390, height: 3_000 });
+    await page.setViewportSize({ width, height: 3_000 });
     let release = (): void => {};
     await serve(page, { count, until: new Promise((resolve) => (release = resolve)) });
     await observeLayoutShift(page);
@@ -204,7 +246,7 @@ for (const count of [16, 1]) {
     const tops = () =>
       headings.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
     const before = await tops();
-    if (count === 16) await shot(page, 'rhythm-loading');
+    if (count === 16) await shot(page, `rhythm-loading-${width}`);
     release();
     await expect(section(page, 'finished').locator('[data-manga-card]').first()).toBeVisible();
     await waitForPingQuiet(page);
@@ -264,33 +306,25 @@ test('Given a genre, When it is opened, Then its own list asks the source for th
   await expect(page.getByTestId('discover-genres')).toBeVisible();
 });
 
-test('Given a tablet or a desktop, Then the page keeps its rails and never asks for the phone’s wall', async ({
+test('Given a phone, a tablet and a desktop, Then the sections have the same names in the same order', async ({
   page,
   quickOnboarding,
   mockMangaDex,
 }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const orders: string[] = [];
-  await serve(page, {
-    empty: (url) => {
-      orders.push(url.search);
-      return false;
-    },
-  });
-  await page.goto('/discover');
-  await expect(section(page, 'top-rated').locator('[data-manga-card]').first()).toBeVisible({
-    timeout: 30_000,
-  });
-  await waitForPingQuiet(page);
-  await expect(page.locator('h2[id^="discover-section-"]')).toHaveText([
-    'Latest updates',
-    'Trending this month',
-    'Popular',
-    'Recently added',
-    'Top rated',
-  ]);
-  await expect(page.getByTestId('discover-genres')).toHaveCount(0);
-  expect(orders.filter((search) => search.includes('limit=100'))).toEqual([]);
+  await serve(page);
+  for (const width of [390, 834, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openDiscover(page);
+    await expect(page.locator('h2[id^="discover-section-"]')).toHaveText([
+      'New chapters',
+      'Most read',
+      'Browse by genre',
+      'Finished: read in one go',
+      'Trending this month',
+      'Recently added',
+      'Top rated',
+    ]);
+  }
 });
 
 test.describe('on a touch screen', () => {

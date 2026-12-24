@@ -175,8 +175,10 @@ describe('/discover route provider feed', () => {
       expect(container.querySelector('[data-testid="discover-section-popular"]')).not.toBeNull();
     });
 
-    expect(container.querySelector('#discover-section-latest')?.textContent).toBe('Recientes');
-    expect(container.querySelector('#discover-section-popular')?.textContent).toBe('Populares');
+    expect(container.querySelector('#discover-section-latest')?.textContent).toBe(
+      'Capítulos nuevos',
+    );
+    expect(container.querySelector('#discover-section-popular')?.textContent).toBe('Lo más leído');
     expect(container.querySelector('[data-testid="discover-section-latest"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="discover-section-popular"]')).not.toBeNull();
   });

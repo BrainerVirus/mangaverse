@@ -1,5 +1,5 @@
 /**
- * The phone's Discover rhythm (DESIGN.md §7.4.1): each kind of section has its own shape, so a
+ * Discover's rhythm at every width (DESIGN.md §7.4.1): each kind of section has its own shape, so a
  * reader knows where they are without reading headings. The shaped sections come first, in this
  * order; the source's other sections follow as rails. Every shape shows a fixed number of titles
  * in a box its loading twin shares.
@@ -18,10 +18,10 @@ const SHAPE_BY_SECTION: Readonly<Record<string, DiscoverShape>> = {
 const SHAPED_IDS = Object.keys(SHAPE_BY_SECTION);
 
 /** The default sections in the source's order, for the frame shown before a source answers. */
-const DEFAULT_SECTION_IDS = ['latest', 'trending', 'popular', 'recent', 'top-rated'];
-export const DEFAULT_WIDE_SECTION_IDS = DEFAULT_SECTION_IDS;
-export const DEFAULT_PHONE_SECTION_IDS = phoneOrder(
-  [...DEFAULT_SECTION_IDS, GENRES_ID, 'finished'].map((id) => ({ id })),
+export const DEFAULT_SECTION_IDS = sectionOrder(
+  ['latest', 'trending', 'popular', 'recent', 'top-rated', GENRES_ID, 'finished'].map((id) => ({
+    id,
+  })),
 ).map(({ id }) => id);
 
 export function discoverShape(sectionId: string): DiscoverShape {
@@ -29,11 +29,11 @@ export function discoverShape(sectionId: string): DiscoverShape {
 }
 
 /** Whether a section draws its titles as posters, the only cards with room for a score. */
-export function drawsPosters(sectionId: string, phone: boolean): boolean {
-  return !phone || discoverShape(sectionId) === 'rail';
+export function drawsPosters(sectionId: string): boolean {
+  return discoverShape(sectionId) === 'rail';
 }
 
-export function phoneOrder<T extends { readonly id: string }>(sections: readonly T[]): T[] {
+export function sectionOrder<T extends { readonly id: string }>(sections: readonly T[]): T[] {
   const place = ({ id }: T) => {
     const index = SHAPED_IDS.indexOf(id);
     return index === -1 ? SHAPED_IDS.length : index;
@@ -49,8 +49,8 @@ const SPACE: Record<DiscoverShape, string> = {
   rail: 'gap-3 pb-8',
 };
 
-/** The room inside and under a section on a phone; wider screens space sections evenly. */
-export function phoneSpace(sectionId: string): string {
+/** The room inside and under a section. */
+export function sectionSpace(sectionId: string): string {
   return SPACE[discoverShape(sectionId)];
 }
 

@@ -64,7 +64,7 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
 ] as const;
 
-/** A rail at every width; a phone gives other sections their own shapes. */
+/** A rail at every width; other sections have their own shapes. */
 const TRENDING = 'section[aria-labelledby="discover-section-trending"]';
 
 test('Given each screen class, Then the loaded browse grids share the JS columns and the Discover skeleton matches its cards', async ({

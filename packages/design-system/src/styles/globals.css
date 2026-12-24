@@ -1682,6 +1682,14 @@
   );
 }
 
+/* The page title and the buttons beside it over a poster: see-through and round in every theme.
+   White on it keeps 4.5:1 over a white cover. */
+@utility art-disc {
+  border-radius: 9999px;
+  background-color: rgb(8 10 14 / 0.72);
+  color: var(--stage-foreground);
+}
+
 @utility poster-disc {
   background-color: var(--poster-disc);
   color: var(--stage-foreground);
@@ -1827,23 +1835,51 @@
 
   @media (width >= 37.5rem) {
     left: auto;
-    width: 58%;
+    width: 80%;
     height: 100%;
     object-position: 50% 25%;
   }
 }
 
-/* The wide poster's ground: the page colour under all of the text, clear over the art. Text ends at
-   58%, where at least 80% of the page colour is left, so it reads over any cover. */
+/* The wide poster's fade: solid page colour at the start, clear over the art. A long title runs past
+   the solid part, so `poster-hero-text` brings its own ground. */
 @utility poster-hero-fade {
   background-image:
-    linear-gradient(to top, var(--background), transparent 26%),
+    linear-gradient(to top, var(--background), transparent 24%),
     linear-gradient(
       90deg,
-      var(--background) 0 43%,
-      color-mix(in srgb, var(--background) 80%, transparent) 58%,
-      transparent 82%
+      var(--background) 0 20%,
+      color-mix(in srgb, var(--background) 78%, transparent) 34%,
+      color-mix(in srgb, var(--background) 30%, transparent) 50%,
+      transparent 64%
     );
+}
+
+/* The poster's text column: 56% of the page and at most 620px, after the page's gutter. */
+@utility poster-hero-copy {
+  padding-inline: 1rem;
+
+  @media (width >= 37.5rem) {
+    width: min(56% + 1.5rem, 40.25rem);
+    padding-inline: 1.5rem 0;
+  }
+
+  @media (width >= 68.75rem) {
+    width: min(56% + 3rem, 41.75rem);
+    padding-inline-start: 3rem;
+  }
+}
+
+/* Page colour under the poster's text only, as wide as the text and soft at its edges: over the
+   clear part of the fade it keeps the text at 4.5:1 on any cover. */
+@utility poster-hero-text {
+  @media (width >= 37.5rem) {
+    --ground: color-mix(in srgb, var(--background) 68%, transparent);
+    width: fit-content;
+    max-width: 100%;
+    background-color: var(--ground);
+    box-shadow: 0 0 3rem 2.75rem var(--ground);
+  }
 }
 
 /* A position bar over any cover: the dark edge keeps the white line readable on a pale one. */

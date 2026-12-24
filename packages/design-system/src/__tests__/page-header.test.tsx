@@ -119,7 +119,7 @@ describe('PageHeader', () => {
         />
       </PageHeaderAccessoryProvider>,
     );
-    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('poster-disc', 'h-11');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('art-disc', 'h-11');
     expect(screen.getByText('Offline').parentElement).toHaveClass('bg-background');
     expect(screen.queryByText('Browse')).toBeNull();
     expect(screen.queryByText('3 titles')).toBeNull();
