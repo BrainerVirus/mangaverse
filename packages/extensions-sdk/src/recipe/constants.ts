@@ -260,6 +260,14 @@ export const RECIPE_DEFAULT_TIMEOUT_MS = 15_000;
 /** Upper bound for a recipe-declared request timeout. */
 export const RECIPE_MAX_TIMEOUT_MS = 30_000;
 
+/** Search-list fields added after v1 was frozen; only a v2 document may map them. */
+export const RECIPE_V2_MAP_FIELDS: readonly string[] = ['communityScore', 'chapterCount'];
+
+/** The scales a source may score titles on; the app always shows 0 to 10. */
+export const RECIPE_SCORE_SCALES = [5, 10, 100] as const;
+
+const SEARCH_OPTIONAL_FIELDS = ['coverUrl', ...RECIPE_V2_MAP_FIELDS] as const;
+
 /** Map keys each operation understands; the first n entries are required. */
 export const RECIPE_MAP_FIELDS: Readonly<
   Record<
@@ -267,9 +275,9 @@ export const RECIPE_MAP_FIELDS: Readonly<
     { readonly required: readonly string[]; readonly optional: readonly string[] }
   >
 > = {
-  search: { required: ['mangaId', 'title'], optional: ['coverUrl'] },
-  browseLatest: { required: ['mangaId', 'title'], optional: ['coverUrl'] },
-  browsePopular: { required: ['mangaId', 'title'], optional: ['coverUrl'] },
+  search: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browseLatest: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
+  browsePopular: { required: ['mangaId', 'title'], optional: SEARCH_OPTIONAL_FIELDS },
   detail: {
     required: ['mangaId', 'title'],
     optional: ['description', 'coverUrl', 'contentRating', 'tags'],

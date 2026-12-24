@@ -23,6 +23,7 @@ import { StoreStatus } from './StoreStatus.js';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof RouterModule>()),
+  useSearch: () => false,
   Link: ({ children, search, 'aria-label': label }: Record<string, unknown>) => (
     <a href={`?${JSON.stringify(search)}`} aria-label={label as string | undefined}>
       {children as ReactNode}
@@ -111,6 +112,7 @@ describe('SourceDetails', () => {
     show(
       <SourceDetails
         open
+        docked={false}
         source={source}
         facts={source === null ? null : FACTS}
         alternatives={alternatives}

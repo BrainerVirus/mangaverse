@@ -2636,6 +2636,36 @@ msgid "discover.empty"
 msgstr "这里还没有内容。"
 
 #. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.action"
+msgstr "动作"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.fantasy"
+msgstr "奇幻"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.horror"
+msgstr "恐怖"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.romance"
+msgstr "恋爱"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sliceOfLife"
+msgstr "日常"
+
+#. js-lingui-explicit-id
+#: app/queries/provider-discover.ts
+msgid "discover.genre.sports"
+msgstr "体育"
+
+#. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 #: app/features/card-actions/card-menu.tsx
 #: app/features/library/components/MangaDetailPage.tsx
@@ -2708,6 +2738,21 @@ msgstr "发现需要网络连接"
 msgid "discover.open"
 msgstr "打开"
 
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.genres"
+msgstr "按类型浏览"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.mostRead"
+msgstr "最多人读"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+msgid "discover.phone.newChapters"
+msgstr "最新章节"
+
 #. Provider name followed by the Discover feed load failure.
 #. js-lingui-explicit-id
 #: app/features/search/components/DiscoverPage.tsx
@@ -2723,6 +2768,12 @@ msgstr "发现提供方"
 #: app/features/search/components/DiscoverPage.tsx
 msgid "discover.retryMore"
 msgstr "重试加载更多作品"
+
+#. js-lingui-explicit-id
+#: app/features/search/components/DiscoverPhoneSections.tsx
+#: app/queries/provider-discover.ts
+msgid "discover.section.finished"
+msgstr "已完结：一口气读完"
 
 #. js-lingui-explicit-id
 #: app/queries/provider-discover.ts
@@ -8294,11 +8345,29 @@ msgstr "{title} 的操作"
 msgid "mangaCard.categoriesDescription"
 msgstr "为此标题选择分类。"
 
+#. Spoken for the short chapter count on a title card.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCount"
+msgstr "章节数：{count}"
+
+#. Very short chapter count on a title card, e.g. 142 ch.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.chapterCountShort"
+msgstr "{count} 话"
+
 #. Card actions menu description; title follows.
 #. js-lingui-explicit-id
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.chooseAction"
 msgstr "为 {title} 选择操作。"
+
+#. Spoken for the star and number on a title card: the readers’ score.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.communityScore"
+msgstr "评分 {score}，满分 10"
 
 #. js-lingui-explicit-id
 #: app/features/card-actions/card-menu.tsx
@@ -8332,6 +8401,12 @@ msgstr "已添加到收藏"
 msgid "mangaCard.favoriteRemoved"
 msgstr "已从收藏中移除"
 
+#. Under a title in the new chapters list: its newest chapter.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.latestChapter"
+msgstr "第 {chapter} 话"
+
 #. Toggle button on a cover: pressed means the title is in the library.
 #. Toggle button on a cover: pressed means the title is in the library.
 #. js-lingui-explicit-id
@@ -8345,6 +8420,12 @@ msgstr "保存到书库：{title}"
 #: app/components/manga/manga-card.tsx
 msgid "mangaCard.moreActions"
 msgstr "{title} 的更多操作"
+
+#. Spoken for the +2 badge in the new chapters list.
+#. js-lingui-explicit-id
+#: app/components/manga/manga-card.tsx
+msgid "mangaCard.newChapters"
+msgstr "新章节：{newChapters}"
 
 #. js-lingui-explicit-id
 #: app/components/manga/OfflineBadge.tsx
@@ -13891,6 +13972,13 @@ msgid "store.action.check"
 msgstr "检查"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/SourceQuickLook.tsx
+#: app/features/store/components/street/StreetDock.tsx
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.action.details"
+msgstr "详情"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.action.explore"
 msgstr "探索"
@@ -13946,8 +14034,14 @@ msgstr "商店中没有此来源"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceDetails.tsx
+#: app/features/store/components/street/StreetDock.tsx
 msgid "store.details.new"
 msgstr "新"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/SourceDetails.tsx
+msgid "store.details.onStreet"
+msgstr "在街上查看"
 
 #. Heading over the notes of a source version, for example "1.2.0".
 #. js-lingui-explicit-id
@@ -13955,6 +14049,11 @@ msgstr "新"
 #: app/features/store/components/SourceDetails.tsx
 msgid "store.details.releaseNotes"
 msgstr "{0} 的新内容"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.dock.label"
+msgstr "你所在的店铺"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreStatus.tsx
@@ -14032,6 +14131,22 @@ msgid "store.failed.title"
 msgstr "商店未能打开"
 
 #. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.search"
+msgstr "搜索"
+
+#. The space bar key.
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.space"
+msgstr "空格"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.keys.walk"
+msgstr "行走"
+
+#. js-lingui-explicit-id
 #: app/features/store/components/store-labels.ts
 msgid "store.kind.comic"
 msgstr "漫画"
@@ -14047,7 +14162,7 @@ msgid "store.kind.manhwa"
 msgstr "韩漫"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/use-place-names.ts
 msgid "store.kind.other"
 msgstr "其他"
 
@@ -14058,51 +14173,52 @@ msgstr "条漫"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/components/street/StreetView.tsx
 msgid "store.loading"
 msgstr "正在加载商店"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.desktopOnly"
 msgstr "此来源仅可在桌面应用中使用。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.disabled"
 msgstr "你已关闭此来源。可在其设置中重新开启。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.held"
 msgstr "在你于其设置中允许之前，应用不会使用此来源。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.kept"
 msgstr "你下载的章节和阅读进度仍在这里。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsAppUpdate"
 msgstr "此来源需要 MangaVerse {version} 或更高版本。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.needsRefresh"
 msgstr "保存的列表太旧，无法在此使用该来源。请刷新后继续。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.paused"
 msgstr "MangaVerse 已暂停此来源。你下载的章节仍可打开。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.review"
 msgstr "新版本需要更多内容，因此请先查看。"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/SourceNotice.tsx
+#: app/features/store/components/use-source-notice.ts
 msgid "store.notice.revoked"
 msgstr "此版本因安全原因被撤回，应用不会使用它。"
 
@@ -14115,6 +14231,11 @@ msgstr "重新联网后，商店会在这里打开。"
 #: app/features/store/components/StoreStatus.tsx
 msgid "store.offline.title"
 msgstr "你已离线"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.quickLook.title"
+msgstr "快速查看"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/SourceReviewDialog.tsx
@@ -14211,6 +14332,7 @@ msgstr "类型"
 
 #. js-lingui-explicit-id
 #: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
 msgid "store.search.label"
 msgstr "查找来源"
 
@@ -14336,9 +14458,55 @@ msgid "store.signedOut.title"
 msgstr "登录你的账户"
 
 #. js-lingui-explicit-id
-#: app/features/store/components/StoreDirectory.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.street.foot"
+msgstr "MangaVerse 目录 · {date} 的列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.jumps"
+msgstr "街道列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.street.label"
+msgstr "来源街"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/use-place-names.ts
 msgid "store.street.more"
 msgstr "更多语言"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.next"
+msgstr "下一家店"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.offline"
+msgstr "离线，{day} 的列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetDock.tsx
+msgid "store.street.previous"
+msgstr "上一家店"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.title"
+msgstr "街道"
+
+#. Button: sources with an update or a problem.
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.street.waiting"
+msgstr "{count, plural, one {# 条提醒} other {# 条提醒}}"
+
+#. js-lingui-explicit-id
+#: app/features/store/StorePage.tsx
+msgid "store.summary.installed"
+msgstr "{amount} · 已安装 {installed} 个"
 
 #. js-lingui-explicit-id
 #: app/features/store/StorePage.tsx
@@ -14424,6 +14592,17 @@ msgstr "无法打开此设备上保存的数据。请重新加载应用后再试
 #: app/features/store/StorePage.tsx
 msgid "store.unreadable.title"
 msgstr "无法读取商店"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetView.tsx
+msgid "store.view.list"
+msgstr "列表"
+
+#. js-lingui-explicit-id
+#: app/features/store/components/street/StreetRoad.tsx
+#: app/features/store/StorePage.tsx
+msgid "store.view.street"
+msgstr "街道"
 
 #. js-lingui-explicit-id
 #: app/features/sync/components/SyncStatusPanel.tsx

@@ -56,8 +56,14 @@ async function measureFirstRail(page: Page, selector: string): Promise<RailMeasu
     });
 }
 
+// A phone gives each section its own shape (discover-rhythm.spec.ts); trending is a rail everywhere.
+const RAIL_SKELETON =
+  'section:has(> [data-slot="section-header"] #discover-section-trending) [data-testid="discover-grid-skeleton"]';
+const RAIL_LOADED = '[data-testid="discover-section-trending"]';
 const SKELETON = '[data-testid="discover-grid-skeleton"]';
 const LOADED = '[data-testid^="discover-section-"][data-discover-section-rail]';
+/** The finished titles are a phone's own section. */
+const sectionCount = (width: number) => (width < 600 ? 6 : 5);
 
 for (const viewport of VIEWPORTS) {
   test(`Given ${viewport.width}px, When Discover loads, Then the skeleton is a horizontal rail and the previews land without a jump`, async ({
@@ -86,17 +92,17 @@ for (const viewport of VIEWPORTS) {
     });
 
     await page.goto('/discover');
-    const skeleton = page.locator(SKELETON).first();
+    const skeleton = page.locator(RAIL_SKELETON);
     await expect(skeleton).toBeVisible({ timeout: 30_000 });
     // The page's own title is real immediately; only the cards wait.
     await expect(page.getByRole('heading', { name: 'Discover', level: 1 })).toBeVisible();
     await page.waitForTimeout(250);
-    const loading = await measureFirstRail(page, `${SKELETON} [data-rail]`);
-    await expect(page.locator(SKELETON)).toHaveCount(5);
-    await expect(page.locator(SKELETON).first().locator('[data-rail-viewport]')).toHaveClass(
+    const loading = await measureFirstRail(page, `${RAIL_SKELETON} [data-rail]`);
+    await expect(page.locator(SKELETON)).toHaveCount(sectionCount(viewport.width));
+    await expect(page.locator(RAIL_SKELETON).locator('[data-rail-viewport]')).toHaveClass(
       /overflow-x-auto/,
     );
-    await expect(page.locator(SKELETON).first().locator('[data-slot="rail-item"]')).toHaveCount(16);
+    await expect(page.locator(RAIL_SKELETON).locator('[data-slot="rail-item"]')).toHaveCount(16);
     await page.screenshot({ path: testInfo.outputPath(`discover-loading-${viewport.width}.png`) });
 
     expect(loading.rows, `skeleton rail rows at ${viewport.width}px`).toBe(1);
@@ -105,7 +111,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page.getByTestId('discover-loading-status')).toHaveCount(1);
     await expect(page.getByTestId('discover-loading-status')).toContainText('Loading Discover');
     await expect(
-      page.locator('[data-manga-card-skeleton][aria-hidden="true"]').first(),
+      skeleton.locator('[data-manga-card-skeleton][aria-hidden="true"]').first(),
     ).toBeVisible();
     await expect(skeleton).toHaveAttribute('aria-hidden', 'true');
     const overflow = await page.evaluate(
@@ -114,11 +120,11 @@ for (const viewport of VIEWPORTS) {
     expect(overflow).toBeLessThanOrEqual(1);
 
     release();
-    const loaded = page.locator(LOADED).first();
+    const loaded = page.locator(RAIL_LOADED);
     await expect(loaded.locator('[data-manga-card]').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(SKELETON)).toHaveCount(0);
     await expect(page.getByTestId('discover-loading-status')).toHaveCount(0);
-    const final = await measureFirstRail(page, `${LOADED} [data-rail]`);
+    const final = await measureFirstRail(page, `${RAIL_LOADED} [data-rail]`);
     await page.screenshot({ path: testInfo.outputPath(`discover-loaded-${viewport.width}.png`) });
 
     expect(final.rows, `loaded rail rows at ${viewport.width}px`).toBe(1);
@@ -156,15 +162,17 @@ for (const viewport of VIEWPORTS) {
     });
     await page.goto('/discover');
     const headings = page.locator('h2[id^="discover-section-"]');
-    await expect(headings).toHaveCount(5);
+    // A phone's genre tiles have a heading and nothing to load.
+    const sections = sectionCount(viewport.width);
+    await expect(headings).toHaveCount(viewport.width < 600 ? sections + 1 : sections);
     await page.evaluate(() => document.fonts.ready);
     const tops = () =>
       headings.evaluateAll((items) => items.map((el) => el.getBoundingClientRect().top));
     const before = await tops();
     release();
-    await expect(page.locator(LOADED)).toHaveCount(5);
-    await expect(page.locator(LOADED).first().locator('[data-slot="rail-item"]')).toHaveCount(1);
-    await expect(page.locator(LOADED).first().locator('[data-manga-card]')).toHaveCount(1);
+    await expect(page.locator(LOADED)).toHaveCount(sections);
+    await expect(page.locator(RAIL_LOADED).locator('[data-slot="rail-item"]')).toHaveCount(1);
+    await expect(page.locator(RAIL_LOADED).locator('[data-manga-card]')).toHaveCount(1);
     const after = await tops();
     for (const [index, top] of before.entries())
       expect(Math.abs(top - after[index]!)).toBeLessThanOrEqual(1);
@@ -303,7 +311,7 @@ test('Given reduced motion off, Then the skeleton pulses on opacity only at 1.6s
   });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/discover');
-  const pulse = page.locator(SKELETON).first().locator('.animate-pulse').first();
+  const pulse = page.locator(RAIL_SKELETON).locator('.animate-pulse').first();
   await expect(pulse).toBeVisible({ timeout: 30_000 });
   // A skeleton can be replaced while providers settle; poll so a detached node's empty
   // computed style is not mistaken for a missing animation.
@@ -350,7 +358,8 @@ function titlesPage(offset: number, count: number, total: number): string {
     return {
       ...first,
       id: `e2e0${String(number).padStart(4, '0')}-0000-4000-8000-000000000000`,
-      attributes: { ...attributes, title },
+      // Finished, so a phone's wall keeps its place.
+      attributes: { ...attributes, title, status: 'completed' },
     };
   });
   return JSON.stringify({ ...base, data, limit: 16, total });
@@ -388,7 +397,7 @@ async function verifyRailInfinite(page: Page, options: { swipe: boolean }): Prom
   const controls = await installPaginatedMangaDex(page);
   try {
     await page.goto('/discover');
-    const section = page.locator(LOADED).first();
+    const section = page.locator(RAIL_LOADED);
     await expect(section.locator('[data-manga-card]').first()).toBeVisible({ timeout: 30_000 });
     await expect(section.locator('[data-manga-card]')).toHaveCount(16);
     const viewport = section.locator('[data-rail-viewport]');

@@ -343,4 +343,36 @@ describe('Sheet behavior parity', () => {
 
     expect(ref.current).toBe(screen.getByRole('dialog', { name: 'Ref' }));
   });
+
+  it('Given modal={false}, When the page is pressed, Then it answers and the sheet stays until its own Escape', async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    const onPage = vi.fn<() => void>();
+    const view = (open: boolean) => (
+      <>
+        <button type="button" onClick={onPage}>
+          Page action
+        </button>
+        <Sheet modal={false} open={open} onOpenChange={(next) => onOpenChange(next)}>
+          <SheetContent>
+            <SheetTitle>Beside</SheetTitle>
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+    const { rerender } = render(view(false));
+    rerender(view(true));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Beside' });
+    expect(dialog).not.toHaveAttribute('aria-modal', 'true');
+    expect(document.querySelector('.glass-scrim')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Page action' }));
+    expect(onPage).toHaveBeenCalledOnce();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).not.toHaveBeenCalled();
+    dialog.focus();
+    await user.keyboard('{Escape}');
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
 });

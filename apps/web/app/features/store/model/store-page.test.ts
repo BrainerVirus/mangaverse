@@ -1,12 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
+import { SHOP_STATES } from '../components/shop/shop-fixtures.js';
 import { BROKEN, build, buildOne, install, listing, update } from './store-fixtures.js';
 import {
   filterSources,
   selectFilterOptions,
   selectSourceFacts,
   selectStorePage,
+  selectWaiting,
   visibleWhenSignedOut,
   type StorePageInput,
 } from './store-page.js';
@@ -130,5 +132,13 @@ describe('selectSourceFacts', () => {
       updates: [update('kumo')],
     })!;
     expect(selectSourceFacts(source, catalog, installed)?.publisher).toBe('brainervirus');
+  });
+});
+
+describe('selectWaiting', () => {
+  it('has the installed sources with an update or a problem, and no others', () => {
+    const { installed, available, paused, update: updated, notResponding } = SHOP_STATES;
+    const waiting = selectWaiting([installed, updated, available, paused, notResponding]);
+    expect(ids(waiting)).toEqual([updated.id, notResponding.id]);
   });
 });

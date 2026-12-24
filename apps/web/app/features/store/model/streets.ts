@@ -111,3 +111,32 @@ export function selectAlternatives(
   );
   return inOrder(usable, locale);
 }
+
+/** One arch on the street: a language, or one type of a language with many shops. */
+export interface StorePlace {
+  /** Stable between visits, so the last one can be remembered. */
+  readonly key: string;
+  readonly language: string | null;
+  readonly kind: StoreBlock['kind'];
+  readonly sources: readonly StoreSource[];
+  /** Where its first shop is, counted along the whole street. */
+  readonly first: number;
+}
+
+/** The streets laid end to end, the way they are walked. */
+export function selectPlaces(streets: readonly StoreStreet[]): StorePlace[] {
+  let first = 0;
+  return streets.flatMap(({ language, blocks }) =>
+    blocks.map(({ kind, sources }) => {
+      const place = {
+        key: [language ?? 'more', kind].filter((part) => part !== null).join(':'),
+        language,
+        kind,
+        sources,
+        first,
+      };
+      first += sources.length;
+      return place;
+    }),
+  );
+}

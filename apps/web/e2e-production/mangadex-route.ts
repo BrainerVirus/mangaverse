@@ -29,6 +29,8 @@ const paths = {
   detail: /^\/manga\//,
   feed: /^\/manga\/[^/]+\/feed$/,
   pages: /^\/at-home\//,
+  statistics: /^\/statistics\/manga$/,
+  news: /^\/chapter$/,
 };
 
 /** Match the provider URL, but keep Playwright's original request intact for fallback. */
@@ -99,4 +101,11 @@ export async function routeMangaDexImages(
   };
   await owner.route(matches, handle);
   return () => owner.unroute(matches, handle);
+}
+
+/** The fixture's one title is still running; the "Finished" wall asks for the ones that ended. */
+export function answerList(body: string, target: string): string {
+  const { searchParams } = new URL(target);
+  const finished = searchParams.get('limit') === '100' || searchParams.has('status[]');
+  return finished ? body.replaceAll(/"status":\s*"ongoing"/g, '"status":"completed"') : body;
 }

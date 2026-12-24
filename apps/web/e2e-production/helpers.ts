@@ -11,7 +11,7 @@ import {
   type Route,
 } from '@playwright/test';
 import { broker } from '../server/auth-broker.js';
-import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
+import { answerList, routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
 
 export const fixturesDir = fileURLToPath(
   new URL('../../../packages/extensions/src/mangadex/fixtures/', import.meta.url),
@@ -144,6 +144,15 @@ export async function stubCapableHardware(page: Page): Promise<void> {
 /** Serves recorded MangaDex fixtures for the API and the at-home image CDN. */
 async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
   await routeMangaDex(page, 'all', async (route, url) => {
+    // Extras that no other flow waits for, so they are neither counted nor found.
+    if (/\/(?:statistics\/manga|chapter)\?/.test(url)) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ result: 'ok', statistics: {}, data: [] }),
+      });
+      return;
+    }
     if (calls) calls.count += 1;
     let body: string;
     if (url.includes('/at-home/server/')) {
@@ -153,7 +162,7 @@ async function mockMangaDexApi(page: Page, calls?: ApiCalls) {
     } else if (/\/manga\/[^/?]+(\?|$)/.test(url)) {
       body = fixture('detail.json');
     } else {
-      body = fixture('search.json');
+      body = answerList(fixture('search.json'), url);
     }
     // WebKit (unlike Chromium) applies CORS to a Playwright-fulfilled cross-origin
     // response; a real API sends this header, so the fixture does too.

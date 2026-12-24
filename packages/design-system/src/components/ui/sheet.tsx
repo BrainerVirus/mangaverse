@@ -40,35 +40,43 @@ interface BehaviorSheetProps {
    * the exit, such as routing away, belongs here.
    */
   readonly onOpenChangeComplete?: ((open: boolean) => void) | undefined;
-  /** `true` (the default) locks scroll and makes the page inert. */
+  /**
+   * `true` (the default) locks scroll and makes the page inert. `false` is a panel beside a page
+   * that stays usable: no scrim, a press on the page leaves it open, and it takes
+   * Escape only while the focus is in it.
+   */
   readonly modal?: boolean | undefined;
   readonly children?: React.ReactNode;
 }
+
+/** Whether the sheet keeps the page inert, for the parts that say or show it. */
+const SheetModalContext = React.createContext(true);
 
 function BehaviorSheet({
   open,
   defaultOpen,
   onOpenChange,
   onOpenChangeComplete,
-  modal,
+  modal = true,
   children,
 }: BehaviorSheetProps) {
   return (
     <UiSdkDialog
       {...(open !== undefined ? { open } : {})}
       {...(defaultOpen !== undefined ? { defaultOpen } : {})}
-      {...(modal !== undefined ? { modal } : {})}
-      {...(onOpenChange !== undefined
-        ? {
-            onOpenChange: (next, details) =>
-              onOpenChange(next, { reason: details.reason, cancel: () => details.cancel() }),
-          }
-        : {})}
+      modal={modal}
+      onOpenChange={(next, details) => {
+        if (!modal && !next && details.reason === 'outside-press') {
+          details.cancel();
+          return;
+        }
+        onOpenChange?.(next, { reason: details.reason, cancel: () => details.cancel() });
+      }}
       {...(onOpenChangeComplete !== undefined
         ? { onOpenChangeComplete: (next: boolean) => onOpenChangeComplete(next) }
         : {})}
     >
-      {children}
+      <SheetModalContext value={modal}>{children}</SheetModalContext>
     </UiSdkDialog>
   );
 }
@@ -411,10 +419,13 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
   ) => {
     const fixed = layout === 'fixed';
     const bottomSheet = surface === 'default' && side === 'bottom';
+    const modal = React.use(SheetModalContext);
     return (
       <>
         {/* A solid sheet needs no blur behind it; the dim alone sets the page back. */}
-        <SheetOverlay {...(bottomSheet ? { className: 'glass-scrim-clear' } : {})} />
+        {modal ? (
+          <SheetOverlay {...(bottomSheet ? { className: 'glass-scrim-clear' } : {})} />
+        ) : null}
         <BehaviorSheetPopup
           ref={ref}
           data-sheet-layout={layout}
@@ -433,8 +444,8 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             className,
           )}
           // The modal attribute Radix emitted, kept explicit (the reader's
-          // window key listener looks for it); override it for a non-modal sheet.
-          aria-modal="true"
+          // window key listener looks for it). A sheet beside a usable page has none.
+          {...(modal ? { 'aria-modal': true } : {})}
           {...props}
           // The reader layout also listens for Escape (chrome toggle) on window:
           // the engine prevents the Escape it takes, and that listener skips a

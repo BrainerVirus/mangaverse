@@ -6,6 +6,7 @@ import {
   expectSettled,
   NOTE_ES,
   openPhone,
+  placeholders,
   restingTops,
   shoot,
   slowFrames,
@@ -30,7 +31,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
       const { page, gateway, close } = await openPhone(engine, browser, baseURL);
       try {
         await page.goto('/discover');
-        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        await placeholders(page);
         const before = await restingTops(page);
         await expectSettled(page, before);
         await expect(page.getByRole('heading', { name: 'Descubrir', level: 1 })).toBeVisible();
@@ -53,7 +54,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
       try {
         await slowFrames(page, 1_200);
         await page.goto('/discover');
-        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        await placeholders(page);
         const before = await restingTops(page);
         await expectSettled(page, before);
       } finally {
@@ -74,7 +75,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
           let failures = 5;
           gateway.api = () => (failures-- > 0 ? reply : 'ok');
           await page.goto('/discover');
-          await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+          await placeholders(page);
           const before = await restingTops(page);
           await expectSettled(page, before);
           await expect(page.getByTestId('discover-quiet-note')).toHaveCount(0);
@@ -93,14 +94,14 @@ for (const engine of ['chromium', 'webkit'] as const) {
       try {
         gateway.api = () => 'down';
         await page.goto('/discover');
-        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        await placeholders(page);
         const before = await restingTops(page);
         const note = page.getByTestId('discover-quiet-note');
         await expect(note).toHaveText(new RegExp(NOTE_ES), { timeout: 30_000 });
         await expect(note).toHaveCount(1);
         // In the first slot, so it is on screen without scrolling.
         await expect(note).toBeInViewport({ ratio: 1 });
-        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(6);
         await expectSamePlace(page, before);
         await shoot(page, `${engine}-quiet-note`);
         // The first background attempt (15s later) runs behind the note: it never leaves the slot.
@@ -131,7 +132,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
       const { page, gateway, close } = await openPhone(engine, browser, baseURL);
       try {
         await page.goto('/discover');
-        await expect(page.locator('[data-discover-section-rail]')).toHaveCount(5, {
+        await expect(page.locator('[data-discover-section-rail]')).toHaveCount(6, {
           timeout: 60_000,
         });
         await page.locator('a[href="/library"]:visible').first().click();
@@ -151,7 +152,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
           .poll(() => gateway.apiTimes.length, { timeout: 20_000 })
           .toBeGreaterThan(calls);
         await page.waitForTimeout(8_000);
-        await expect(page.locator('[data-discover-section-rail]')).toHaveCount(5);
+        await expect(page.locator('[data-discover-section-rail]')).toHaveCount(6);
         await expect(page.getByTestId('discover-quiet-note')).toHaveCount(0);
         expect(await alerts(page)).toEqual([]);
         await shoot(page, `${engine}-failed-refresh`);
@@ -183,6 +184,9 @@ for (const engine of ['chromium', 'webkit'] as const) {
         await shoot(page, `${engine}-covers-paused`);
         await page.waitForTimeout(6_000);
         expect(gateway.imageTimes.length).toBe(during);
+        // Covers load as they near the screen, and on a short one only the first row is on it.
+        await page.locator('[data-discover-section-rail]').first().scrollIntoViewIfNeeded();
+        await page.locator('#discover-section-trending').scrollIntoViewIfNeeded();
         await expect
           .poll(() => visibleCovers(page).count(), { timeout: 30_000 })
           .toBeGreaterThanOrEqual(3);

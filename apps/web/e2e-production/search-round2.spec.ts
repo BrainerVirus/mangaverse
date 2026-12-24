@@ -16,7 +16,7 @@ import {
   test,
   TINY_JPEG,
 } from './helpers.js';
-import { isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
+import { answerList, isMangaDexImage, routeMangaDexImages } from './mangadex-route.js';
 
 /**
  * Search and Discover on a phone, signed in and signed out (mobile audit round 2).
@@ -147,7 +147,7 @@ async function fakeGateway(context: BrowserContext): Promise<{ count: () => numb
       const target = url.searchParams.get('url') ?? '';
       if (url.pathname === '/fetch' && target.startsWith('https://api.mangadex.org/')) {
         count += 1;
-        return json(route, SEARCH_FIXTURE);
+        return json(route, answerList(SEARCH_FIXTURE, target));
       }
       return json(route, { error: 'not_available' }, 404);
     },
@@ -330,7 +330,8 @@ for (const engine of ENGINES) {
           expect(
             history.filter((state) => state !== 'skeleton'),
             id,
-          ).toEqual(['ok']);
+            // The genre tiles need no request, so they are whole from the first frame.
+          ).toEqual([id === 'genres' ? 'blank' : 'ok']);
         }
         // Results never vanish once shown for the typed query.
         const searchFrames = signatures.filter(

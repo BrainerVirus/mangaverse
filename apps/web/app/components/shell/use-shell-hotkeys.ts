@@ -76,6 +76,9 @@ export interface ShellHotkeysOptions {
   readonly navigate: (to: ShellNavigationTarget) => void;
 }
 
+/** Pages with a search of their own; the store has one once it holds enough sources. */
+const SEARCH_FIELD_PATHS: ReadonlySet<string> = new Set(['/search', '/extensions']);
+
 function focusSearchField(): boolean {
   const input = document.querySelector<HTMLInputElement>('[data-testid="search-input"]');
   if (input === null) return false;
@@ -128,7 +131,7 @@ export function useShellHotkeys({ runtime, pathname, navigate }: ShellHotkeysOpt
     if (isReaderShortcutPath(pathname)) return;
 
     event.preventDefault();
-    if (pathname === '/search' && focusSearchField()) return;
+    if (SEARCH_FIELD_PATHS.has(pathname) && focusSearchField()) return;
     navigate('/search');
   };
 

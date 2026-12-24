@@ -16,10 +16,10 @@ const covers = (page: Page) => rail(page).locator('img[data-cover-url]');
 
 const cardBoxes = (page: Page) =>
   rail(page)
-    .locator('[data-manga-card]')
-    .evaluateAll((cards) =>
-      cards.map((card) => {
-        const { width, height } = card.getBoundingClientRect();
+    .locator('[data-manga-cover]')
+    .evaluateAll((covers) =>
+      covers.map((cover) => {
+        const { width, height } = cover.getBoundingClientRect();
         return { width, height };
       }),
     );
@@ -33,10 +33,22 @@ for (const engine of ['chromium', 'webkit'] as const) {
     try {
       gateway.image = () => 'down';
       await page.goto('/discover');
-      await expect(page.locator('[data-discover-section-rail]')).toHaveCount(5, {
+      await expect(page.locator('[data-discover-section-rail]')).toHaveCount(6, {
         timeout: 60_000,
       });
+      // Covers load near the screen, and the first section starts at the end of it.
+      await rail(page).scrollIntoViewIfNeeded();
       await expect.poll(() => initials(page).count(), { timeout: 30_000 }).toBeGreaterThan(2);
+      // The chart's covers are framed art of their own size; the letter keeps to their box.
+      const chart = page.getByTestId('discover-section-popular');
+      await chart.scrollIntoViewIfNeeded();
+      const letter = chart.locator('[data-cover-initial]').first();
+      await expect(letter).toBeVisible({ timeout: 30_000 });
+      const [art, card] = await Promise.all([
+        chart.locator('[data-manga-cover]').first().boundingBox(),
+        letter.boundingBox(),
+      ]);
+      expect(card).toEqual(art);
       await expect(initials(page).first()).toHaveText('Q');
       await expect(page.locator('[data-poster-hero] [data-cover-initial]').first()).toBeVisible();
       const before = await cardBoxes(page);

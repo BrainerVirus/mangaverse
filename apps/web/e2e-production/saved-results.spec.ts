@@ -40,8 +40,8 @@ const rails = (page: Page) => page.locator('[data-discover-section-rail]');
 
 async function loadDiscover(page: Page): Promise<void> {
   await page.goto('/discover');
-  await expect(rails(page)).toHaveCount(5, { timeout: 60_000 });
-  await expect.poll(() => savedKeys(page)).toHaveLength(5);
+  await expect(rails(page)).toHaveCount(6, { timeout: 60_000 });
+  await expect.poll(() => savedKeys(page)).toHaveLength(6);
 }
 
 /** The saved rows' keys, straight from the browser's own database. */
@@ -127,7 +127,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
           const calls = gateway.apiTimes.length;
           await page.reload();
           // Sooner than any answer could arrive: the fake source takes 400ms per request.
-          await expect(rails(page)).toHaveCount(5, { timeout: 15_000 });
+          await expect(rails(page)).toHaveCount(6, { timeout: 15_000 });
           const before = await restingTops(page);
           await expect(page.getByText('Quiet Title 0').first()).toBeVisible();
           await shoot(page, `saved-${engine}-${label}-reload`);
@@ -154,7 +154,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
         await editSaved(page, { ageMs: 24 * HOUR + MINUTE });
         gateway.api = () => 'down';
         await page.reload();
-        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(5);
+        await expect(page.getByTestId('discover-grid-skeleton')).toHaveCount(6);
         const before = await restingTops(page);
         const note = page.getByTestId('discover-quiet-note');
         await expect(note).toHaveText(new RegExp(NOTE_ES), { timeout: 30_000 });
@@ -181,7 +181,7 @@ for (const engine of ['chromium', 'webkit'] as const) {
         await watchFirstPaint(page);
         gateway.titles = 'Newer Title';
         await page.reload();
-        await expect(rails(page)).toHaveCount(5, { timeout: 15_000 });
+        await expect(rails(page)).toHaveCount(6, { timeout: 15_000 });
         const before = await restingTops(page);
         await expect(rails(page).getByText('Newer Title 0')).toHaveCount(5, { timeout: 30_000 });
         await expectSettled(page, before);
@@ -244,13 +244,13 @@ for (const engine of ['chromium', 'webkit'] as const) {
         await loadDiscover(page);
         await editSaved(page, 'corrupt');
         await page.reload();
-        await expect(rails(page)).toHaveCount(5, { timeout: 60_000 });
+        await expect(rails(page)).toHaveCount(6, { timeout: 60_000 });
         expect(await alerts(page)).toEqual([]);
-        await expect.poll(() => savedKeys(page)).toHaveLength(5);
+        await expect.poll(() => savedKeys(page)).toHaveLength(6);
         await editSaved(page, 'flood');
-        expect((await savedKeys(page)).length).toBe(65);
+        expect((await savedKeys(page)).length).toBe(66);
         await page.reload();
-        await expect(rails(page)).toHaveCount(5, { timeout: 60_000 });
+        await expect(rails(page)).toHaveCount(6, { timeout: 60_000 });
         await expect.poll(async () => (await savedKeys(page)).length).toBe(40);
       } finally {
         await close();

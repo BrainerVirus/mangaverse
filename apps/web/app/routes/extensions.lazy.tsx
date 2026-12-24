@@ -726,9 +726,9 @@ function ExtensionsRoute() {
  */
 function StoreRoute() {
   const { hasProviderDetail } = useProviderDetailRoute();
-  const { install, recipe, key, reinstall, source } = Route.useSearch();
+  const { install, recipe, key, reinstall, source, view } = Route.useSearch();
   if (install || recipe || key || reinstall !== undefined) return <LocalizedExtensionsRoute />;
-  return hasProviderDetail ? <Outlet /> : <StorePage sourceId={source} />;
+  return hasProviderDetail ? <Outlet /> : <StorePage sourceId={source} asList={view === 'list'} />;
 }
 
 function LocalizedExtensionsRoute() {

@@ -1,0 +1,355 @@
+import { readFileSync } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, type Page } from '@playwright/test';
+
+import {
+  fixturesDir,
+  grayscalePng,
+  settledBox,
+  switchToSpanish,
+  test,
+  waitForPingQuiet,
+} from './helpers.js';
+import { worstContrast } from './contrast.js';
+import { observeLayoutShift, readShifts } from './loading-shift.js';
+import { routeMangaDex, routeMangaDexImages } from './mangadex-route.js';
+
+// #775, Option A: on a phone each kind of Discover section has its own shape and spacing.
+test.describe.configure({ timeout: 180_000 });
+
+const SHOTS = process.env.DISCOVER_RHYTHM_SHOTS_DIR;
+const LONG =
+  'Donaudampfschifffahrtsgesellschaftskapitän und die unendliche Geschichte der Bäckerei';
+const THEMES = [
+  'Hanko Pop',
+  'Sumi & Tone',
+  'Sumi Glass',
+  'Gekiga',
+  'Shōjo Bloom',
+  'Neon Yatai',
+  'Mecha Draft',
+] as const;
+
+/** Sixteen titles for every section, or none for the ones `empty` picks. */
+async function serve(
+  page: Page,
+  options: { until?: Promise<void>; count?: number; empty?: (url: URL) => boolean } = {},
+): Promise<void> {
+  const base = JSON.parse(readFileSync(`${fixturesDir}/search.json`, 'utf8')) as {
+    data: { id: string; attributes: object }[];
+  };
+  const first = base.data[0]!;
+  const data = Array.from({ length: options.count ?? 16 }, (_, index) => ({
+    ...first,
+    id: `e2e0${String(index).padStart(4, '0')}-0000-4000-8000-000000000000`,
+    attributes: {
+      ...first.attributes,
+      status: 'completed',
+      altTitles: [],
+      title: { en: index === 0 ? LONG : `Rhythm ${index}` },
+    },
+  }));
+  await routeMangaDex(page, 'search', async (route, target) => {
+    await options.until;
+    const none = options.empty?.(new URL(target)) === true;
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ...base, data: none ? [] : data, total: none ? 0 : data.length }),
+    });
+  });
+  await routeMangaDexImages(page, 'covers', (route, target) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'image/png',
+      body: grayscalePng(64, 96, 0x40 + (target.length % 8) * 16),
+    }),
+  );
+}
+
+/** One new chapter for the first title, two for the second; the third had none. */
+async function serveNews(page: Page): Promise<void> {
+  const data = ['0:77', '1:38', '1:39'].map((entry) => {
+    const [index, chapter] = entry.split(':');
+    const id = `e2e0000${index}-0000-4000-8000-000000000000`;
+    return { attributes: { chapter }, relationships: [{ type: 'manga', id }] };
+  });
+  await routeMangaDex(page, 'news', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ data }),
+    }),
+  );
+}
+
+const section = (page: Page, id: string) => page.getByTestId(`discover-section-${id}`);
+
+async function openDiscover(page: Page): Promise<void> {
+  await page.goto('/discover');
+  await expect(section(page, 'finished').locator('[data-manga-card]').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await waitForPingQuiet(page);
+}
+
+/** The whole page, not the scroller's window: the viewport grows for the picture only. */
+async function shot(page: Page, name: string): Promise<void> {
+  if (SHOTS === undefined) return;
+  await mkdir(SHOTS, { recursive: true });
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 3_000 });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  await page.setViewportSize(size);
+}
+
+const noSidewaysOverflow = (page: Page) =>
+  page.evaluate(() => {
+    const main = document.querySelector('main')!;
+    return (
+      main.scrollWidth <= main.clientWidth && document.documentElement.scrollWidth <= innerWidth
+    );
+  });
+
+for (const width of [320, 390]) {
+  test(`Given ${width}px, Then news, chart, genres and wall each keep their own size and spacing`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await serve(page);
+    await serveNews(page);
+    if (width === 320) {
+      await switchToSpanish(page);
+      await waitForPingQuiet(page);
+    }
+    await openDiscover(page);
+    expect(await noSidewaysOverflow(page)).toBe(true);
+
+    const rows = section(page, 'latest').locator('li');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).locator('[data-latest-chapter]')).toHaveText(/ 77$/);
+    await expect(rows.nth(1).locator('[data-new-chapters] > span').first()).toHaveText('+2');
+    await expect(rows.nth(2).locator('[data-new-chapters]')).toHaveCount(0);
+    for (const row of await rows.all()) {
+      // A 44px cover (66 high) with 8px above and below, and the rule between rows.
+      expect(Math.floor((await settledBox(row)).height)).toBeGreaterThanOrEqual(82);
+      expect((await settledBox(row)).height).toBeLessThanOrEqual(83);
+    }
+    const title = await settledBox(rows.first().locator('[data-manga-card-title]'));
+    const badge = await settledBox(rows.first().locator('[data-new-chapters]'));
+    expect(title.x + title.width).toBeLessThanOrEqual(badge.x + 1);
+
+    const chart = section(page, 'popular').locator('li');
+    await expect(chart).toHaveCount(5);
+    expect((await settledBox(chart.first().locator('[data-manga-card]'))).width).toBe(112);
+    await expect(chart.locator('[data-chart-rank]')).toHaveText(['1', '2', '3', '4', '5']);
+
+    const genres = page.getByTestId('discover-genres').getByRole('button');
+    await expect(genres).toHaveCount(6);
+    const [action, romance, horror] = [
+      await settledBox(genres.nth(0)),
+      await settledBox(genres.nth(1)),
+      await settledBox(genres.nth(2)),
+    ];
+    expect(action.height).toBe(76);
+    expect(romance.x - action.x - action.width).toBeCloseTo(8, 0);
+    expect(horror.y - action.y - action.height).toBeCloseTo(8, 0);
+
+    const wall = section(page, 'finished');
+    const tiles = wall.locator('[data-manga-card]');
+    await expect(tiles).toHaveCount(8);
+    const [first, second, last] = [
+      await settledBox(tiles.nth(0)),
+      await settledBox(tiles.nth(1)),
+      await settledBox(tiles.nth(3)),
+    ];
+    expect(first.x).toBeCloseTo(0, 0);
+    expect(second.x - first.x - first.width).toBeCloseTo(4, 0);
+    expect(last.x + last.width).toBeCloseTo(width, 0);
+
+    // The room after each shape, measured to the next heading's row.
+    const gapAfter = (id: string) =>
+      page.locator(`section[aria-labelledby="discover-section-${id}"]`).evaluate((element) => {
+        const bottom = element.lastElementChild!.getBoundingClientRect().bottom;
+        return Math.round(element.nextElementSibling!.getBoundingClientRect().top - bottom);
+      });
+    expect(await gapAfter('latest')).toBe(36);
+    expect(await gapAfter('popular')).toBe(40);
+    expect(await gapAfter('genres')).toBe(44);
+    expect(await gapAfter('finished')).toBe(28);
+    await shot(page, `rhythm-${width}`);
+  });
+}
+
+for (const count of [16, 1]) {
+  test(`Given ${count} titles arriving late, Then no heading moves`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Tall enough to see every section: a shift below the fold is not reported.
+    await page.setViewportSize({ width: 390, height: 3_000 });
+    let release = (): void => {};
+    await serve(page, { count, until: new Promise((resolve) => (release = resolve)) });
+    await observeLayoutShift(page);
+    await page.goto('/discover');
+    const headings = page.locator('h2[id^="discover-section-"]');
+    await expect(headings).toHaveCount(7, { timeout: 30_000 });
+    await page.evaluate(() => document.fonts.ready);
+    const tops = () =>
+      headings.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
+    const before = await tops();
+    if (count === 16) await shot(page, 'rhythm-loading');
+    release();
+    await expect(section(page, 'finished').locator('[data-manga-card]').first()).toBeVisible();
+    await waitForPingQuiet(page);
+    expect(await tops()).toEqual(before);
+    expect(await readShifts(page)).toEqual([]);
+  });
+}
+
+test('Given a section its source cannot fill, Then it has no heading', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page, { empty: (url) => url.searchParams.has('order[rating]') });
+  await openDiscover(page);
+  await expect(page.locator('#discover-section-top-rated')).toHaveCount(0);
+  await expect(page.locator('h2[id^="discover-section-"]')).toHaveCount(6);
+});
+
+test('Given a wall cover, When the keyboard reaches it, Then it is named, opens its actions and opens the title', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page);
+  await openDiscover(page);
+  const tile = section(page, 'finished').getByRole('button', { name: /^Rhythm 2/ });
+  await tile.focus();
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByText('Quick look').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await tile.click();
+  await expect(page).toHaveURL(/\/manga\//);
+});
+
+test('Given a genre, When it is opened, Then its own list asks the source for that genre', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const asked: string[] = [];
+  await serve(page, {
+    empty: (url) => {
+      asked.push(...url.searchParams.getAll('includedTags[]'));
+      return false;
+    },
+  });
+  await openDiscover(page);
+  await page.getByRole('button', { name: 'Horror' }).click();
+  await expect(page).toHaveURL(/section=genre-horror/);
+  await expect(page.getByRole('grid').locator('[data-manga-card]').first()).toBeVisible();
+  expect(asked).toContain('cdad7e68-1419-41dd-bdce-27753074a640');
+  await page.goBack();
+  await expect(page.getByTestId('discover-genres')).toBeVisible();
+});
+
+test('Given a tablet or a desktop, Then the page keeps its rails and never asks for the phone’s wall', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const orders: string[] = [];
+  await serve(page, {
+    empty: (url) => {
+      orders.push(url.search);
+      return false;
+    },
+  });
+  await page.goto('/discover');
+  await expect(section(page, 'top-rated').locator('[data-manga-card]').first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await waitForPingQuiet(page);
+  await expect(page.locator('h2[id^="discover-section-"]')).toHaveText([
+    'Latest updates',
+    'Trending this month',
+    'Popular',
+    'Recently added',
+    'Top rated',
+  ]);
+  await expect(page.getByTestId('discover-genres')).toHaveCount(0);
+  expect(orders.filter((search) => search.includes('limit=100'))).toEqual([]);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  test('Given a heading that opens its list, Then it stays one line tall and answers a 44px touch', async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await serve(page);
+    await openDiscover(page);
+    const heading = page.locator('#discover-section-popular');
+    await heading.scrollIntoViewIfNeeded();
+    const box = await settledBox(heading);
+    expect(box.height).toBe(24);
+    await page.touchscreen.tap(box.x + 20, box.y - 8);
+    await expect(page).toHaveURL(/section=popular/);
+  });
+});
+
+test('Given every theme, light and dark, Then the page keeps its width and its chart numbers stand clear', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  test.setTimeout(420_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page);
+  await serveNews(page);
+  for (const theme of THEMES) {
+    for (const mode of ['Light', 'Dark'] as const) {
+      await page.goto('/theme');
+      await page.getByRole('button', { name: `Select ${theme} theme` }).click({ timeout: 30_000 });
+      await page
+        .getByRole('radiogroup', { name: 'Color mode' })
+        .getByRole('radio', { name: mode, exact: true })
+        .click();
+      await waitForPingQuiet(page);
+      await openDiscover(page);
+      const label = `${theme} ${mode}`;
+      expect(await noSidewaysOverflow(page), label).toBe(true);
+      const rank = section(page, 'popular').locator('[data-chart-rank]').first();
+      const paint = await rank.evaluate((element) => {
+        const style = getComputedStyle(element);
+        const body = getComputedStyle(document.body);
+        return { stroke: style.webkitTextStrokeColor, ink: body.color };
+      });
+      expect(paint.stroke, label).toBe(paint.ink);
+      for (const genre of await page
+        .getByTestId('discover-genres')
+        .locator('button > span')
+        .all()) {
+        await genre.scrollIntoViewIfNeeded();
+        expect(await worstContrast(page, genre), label).toBeGreaterThanOrEqual(3);
+      }
+      await shot(page, `theme-${theme.replaceAll(/[^a-z]+/gi, '-')}-${mode}`);
+    }
+  }
+});
