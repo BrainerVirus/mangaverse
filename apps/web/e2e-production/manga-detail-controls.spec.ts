@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet } from './helpers.js';
+import { MANGADEX_APP_MANGA_ID, test, waitForPingQuiet, ONE_TITLE_GRID } from './helpers.js';
 
 /** Overflow actions render as a menu on a fine pointer and as sheet rows on a phone. */
 function overflowAction(page: Page, name: string) {
@@ -102,7 +102,7 @@ for (const width of [390, 1440]) {
     await page.getByRole('button', { name: 'Add to library' }).click();
     await expect(page.getByText('In library')).toBeVisible();
     await waitForPingQuiet(page);
-    await page.goto('/library');
+    await page.goto(ONE_TITLE_GRID);
     const cardCover = page.locator('[data-manga-card] img[data-cover-url]').first();
     await expect(cardCover).toHaveAttribute('src', /^blob:/);
     await expect(cardCover).toHaveAttribute(
