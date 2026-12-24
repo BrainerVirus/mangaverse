@@ -103,8 +103,10 @@ for (const theme of THEMES) {
             .first()
             .locator('xpath=ancestor::*[@data-page-container][1]');
           await expect(frame).toHaveCount(1);
+          // Discover lines up with its poster's text, 48px in (§7.4.1).
+          const desktopPadding = route.path === '/discover' ? '48px' : '32px';
           const expectedPadding =
-            viewport.width < 600 ? '16px' : viewport.width < 1100 ? '24px' : '32px';
+            viewport.width < 600 ? '16px' : viewport.width < 1100 ? '24px' : desktopPadding;
           await expect(frame).toHaveCSS('padding-left', expectedPadding);
         }
 
