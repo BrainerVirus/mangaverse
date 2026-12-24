@@ -1833,6 +1833,19 @@
   mask-image: radial-gradient(ellipse at center, #000 55%, transparent 100%);
 }
 
+/* DESIGN.md §2.3 — a solid bar pinned over scrolling content. It clips the screen-fixed
+   `AmbientBackdrop` it holds to its own box, so its fill is always the slice of the canvas it
+   covers: the wash runs through it unbroken, pinned or at rest. The controls after it keep its
+   height (`--pinned-bar-height`, measured by the bar) clear when focus scrolls them into view. */
+@utility canvas-strip {
+  background-color: var(--background);
+  clip-path: inset(0);
+
+  & ~ * :is(a, button, input, [tabindex]) {
+    scroll-margin-top: var(--pinned-bar-height, 0px);
+  }
+}
+
 /* DESIGN.md §2.5 — the opaque resolution. The low-end profile, the in-app Transparency setting,
    a missing `backdrop-filter` and `prefers-reduced-transparency` all resolve every tier to the
    opaque token its level names, keeping the hierarchy. Unlayered on purpose: these rules must win

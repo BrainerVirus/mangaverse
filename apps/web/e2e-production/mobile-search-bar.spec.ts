@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
-import { fixturesDir, test } from './helpers.js';
+import { fixturesDir, settledBox, stubCapableHardware, test, waitForPingQuiet } from './helpers.js';
 import { routeMangaDex } from './mangadex-route.js';
 
 // #839: on a phone the search field has the full width, and Filters and Save search their own row.
@@ -55,7 +55,7 @@ async function applyTextSize(page: Page, textSize: TextSize): Promise<void> {
       for (const sheet of document.styleSheets) visit(sheet.cssRules);
     });
     // The rewrite is worth nothing if a label keeps its size.
-    await expect(page.locator('.sticky > button').first()).toHaveCSS('font-size', '28px');
+    await expect(page.locator('.sticky button').first()).toHaveCSS('font-size', '28px');
   }
 }
 
@@ -72,7 +72,9 @@ function readBar(page: Page) {
       const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
       return { left, right, top, bottom, width, height };
     };
-    const buttons = [...bar.querySelectorAll<HTMLElement>(':scope > button')];
+    const buttons = [...bar.querySelectorAll<HTMLElement>('button')].filter(
+      (button) => !input.parentElement!.contains(button),
+    );
     return {
       region: box(region),
       field: box(input),
@@ -132,7 +134,13 @@ async function watchPositions(page: Page): Promise<void> {
       const input = document.querySelector<HTMLElement>('[data-testid="search-input"]');
       const bar = input?.closest<HTMLElement>('.sticky');
       if (input !== null && bar != null) {
-        const place = [input, bar, ...bar.querySelectorAll(':scope > button')].map((element) => {
+        const place = [
+          input,
+          bar,
+          ...[...bar.querySelectorAll('button')].filter(
+            (button) => !input.parentElement!.contains(button),
+          ),
+        ].map((element) => {
           const { x, y, width, height } = element.getBoundingClientRect();
           return [x, y, width, height].map((value) => Math.round(value * 10) / 10).join(',');
         });
@@ -150,15 +158,15 @@ function positions(page: Page): Promise<unknown> {
 }
 
 /** Twelve titles for any query, answered only once `until` settles. */
-async function serveResults(page: Page, until?: Promise<void>): Promise<void> {
+async function serveResults(page: Page, until?: Promise<void>, total = 12): Promise<void> {
   const search = JSON.parse(readFileSync(`${fixturesDir}/search.json`, 'utf8')) as {
     data: { id: string; attributes: Record<string, unknown> }[];
     total: number;
   };
   const base = search.data[0]!;
-  search.data = Array.from({ length: 12 }, (_, index) => ({
+  search.data = Array.from({ length: total }, (_, index) => ({
     ...base,
-    id: `dc332d04-d3b0-413c-a767-70f5e451b0${10 + index}`,
+    id: `dc332d04-d3b0-413c-a767-70f5e451b${100 + index}`,
     attributes: {
       ...base.attributes,
       title: { en: `The Clockwork Academy ${index + 1}` },
@@ -362,6 +370,184 @@ test('Given a scrolled result list, Then the field and its actions stay in reach
   expect(strip.leaks).toEqual([]);
   expect(strip.colour).toBe(strip.pageColour);
   await shot(page, '390-scrolled');
+});
+
+/** The average colour of small samples of a screenshot, read by the page's own PNG decoder. */
+async function sampleColours(
+  page: Page,
+  points: readonly (readonly [x: number, y: number])[],
+): Promise<number[][]> {
+  const image = (await page.screenshot({ scale: 'css' })).toString('base64');
+  return page.evaluate(
+    async ({ image: data, points: at }) => {
+      const bytes = Uint8Array.from(atob(data), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(bitmap, 0, 0);
+      return at.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data].slice(0, 3));
+    },
+    { image, points },
+  );
+}
+
+const furthest = (left: readonly number[], right: readonly number[]) =>
+  Math.max(...left.map((channel, index) => Math.abs(channel - right[index]!)));
+
+for (const mode of ['Light', 'Dark'] as const) {
+  test(`Given the Minimal theme in ${mode}, When the bar rests and when it is pinned, Then the page wash runs through it unbroken @webkit`, async ({
+    page,
+    quickOnboarding,
+    mockMangaDex,
+  }) => {
+    await stubCapableHardware(page);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await serveResults(page);
+    await page.goto('/theme');
+    await page.getByRole('button', { name: 'Select Minimal theme' }).click();
+    await page
+      .getByRole('radiogroup', { name: 'Color mode' })
+      .getByRole('radio', { name: mode, exact: true })
+      .click();
+    await expect(page.locator('html')).toHaveAttribute('data-wash', 'on');
+    await expect(page.locator('html')).toHaveClass(
+      mode === 'Dark' ? /\bdark\b/ : /^(?!.*\bdark\b).*$/,
+    );
+    await waitForPingQuiet(page);
+
+    await openSearch(page);
+    await expect(page.locator('html')).toHaveAttribute('data-glass', 'full');
+    await expect(page.locator('main [data-ambient-backdrop]')).toBeVisible();
+    // Past the wash's own entrance and the route's.
+    await page.waitForTimeout(1_000);
+    await shot(page, `minimal-${mode.toLowerCase()}-empty`);
+    const bar = (await page.locator('.canvas-strip').boundingBox())!;
+    // In the gutters, where the wash is strongest, across the strip's top and bottom edges.
+    const gutters = [4, 386];
+    const edges = [bar.y, bar.y + bar.height].flatMap((edge) =>
+      gutters.flatMap((x) => [
+        [x, Math.round(edge) - 2] as const,
+        [x, Math.round(edge) + 2] as const,
+      ]),
+    );
+    const across = await sampleColours(page, edges);
+    for (let index = 0; index < across.length; index += 2) {
+      expect(
+        furthest(across[index]!, across[index + 1]!),
+        `seam at ${edges[index]!.join(',')}: ${across[index]!.join()} | ${across[index + 1]!.join()}`,
+      ).toBeLessThanOrEqual(4);
+    }
+    // The wash is really there: the gutter is not the flat page colour.
+    const flat = await page.evaluate(() =>
+      (getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g) ?? [])
+        .slice(0, 3)
+        .map(Number),
+    );
+    expect(furthest(across[0]!, flat)).toBeGreaterThan(8);
+
+    // Pinned, the strip shows what the canvas shows at that height, not the page colour.
+    await field(page).fill('the');
+    await expect(page.getByTestId('search-results-grid')).toBeVisible({ timeout: 30_000 });
+    await field(page).blur();
+    await page.locator('[data-manga-card]').nth(6).scrollIntoViewIfNeeded();
+    await page.locator('#main-content').evaluate((main) => {
+      main.scrollTop = 500;
+    });
+    await page.waitForTimeout(600);
+    await shot(page, `minimal-${mode.toLowerCase()}-scrolled`);
+    const pinned = (await page.locator('.canvas-strip').boundingBox())!;
+    const bottom = Math.round(pinned.y + pinned.height);
+    const points = gutters.flatMap((x) => [[x, bottom - 2] as const, [x, bottom + 2] as const]);
+    const stuck = await sampleColours(page, points);
+    for (let index = 0; index < stuck.length; index += 2) {
+      expect(
+        furthest(stuck[index]!, stuck[index + 1]!),
+        `pinned seam at ${points[index]!.join(',')}: ${stuck[index]!.join()} | ${stuck[index + 1]!.join()}`,
+      ).toBeLessThanOrEqual(4);
+    }
+  });
+}
+
+async function expectClearOfBar(page: Page, target: Locator, where: string): Promise<void> {
+  await expect(target, where).toBeFocused();
+  await expect
+    .poll(
+      async () => {
+        const bar = (await page.locator('.canvas-strip').boundingBox())!;
+        const box = (await target.boundingBox())!;
+        return Math.round(box.y - (bar.y + bar.height));
+      },
+      { message: `${where}: focus starts below the bar` },
+    )
+    .toBeGreaterThanOrEqual(-1);
+}
+
+// 60 results are windowed; 12 are plain. Each brings a card into view its own way.
+for (const total of [12, 60]) {
+  for (const textSize of ['normal', '200% text'] as const) {
+    test(`Given ${total} results and ${textSize} size, When the arrows go down and back up, Then focus never stops under the bar and typing never scrolls @webkit`, async ({
+      page,
+      quickOnboarding,
+      mockMangaDex,
+    }) => {
+      await serveResults(page, undefined, total);
+      await openSearch(page, '?q=the');
+      await applyTextSize(page, textSize);
+      const card = (index: number) => page.locator(`[data-roving-index="${index}"]`);
+      await expect(card(0)).toBeVisible({ timeout: 30_000 });
+      // The cards rise into place first; a key pressed mid-flight lands a few pixels off.
+      await settledBox(card(3));
+      await card(0).focus();
+      for (let index = 2; index <= 10; index += 2) {
+        await page.keyboard.press('ArrowDown');
+        await expect(card(index)).toBeFocused();
+      }
+      for (let index = 8; index >= 2; index -= 2) {
+        await page.keyboard.press('ArrowUp');
+        await expectClearOfBar(page, card(index), `card ${index}`);
+      }
+
+      // The pinned field itself is always in view: using it must not scroll the page.
+      const main = page.locator('#main-content');
+      await main.evaluate((element) => {
+        element.scrollTop = 600;
+      });
+      await field(page).tap();
+      expect(await main.evaluate((element) => element.scrollTop), 'after the tap').toBe(600);
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.type('n');
+      await expect(field(page)).toHaveValue('then');
+      await page.waitForTimeout(300);
+      expect(await main.evaluate((element) => element.scrollTop)).toBe(600);
+    });
+  }
+}
+
+test('Given the field in use, When a rotation crosses 600px and back, Then it keeps focus, its text and the reserved height fits the layout @webkit', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await serveResults(page);
+  await openSearch(page);
+  await field(page).tap();
+  await field(page).fill('the');
+  const reserved = () =>
+    page
+      .locator('[data-roving-index="0"]')
+      .evaluate((card) => Number.parseFloat(getComputedStyle(card).scrollMarginTop));
+  await expect(page.locator('[data-roving-index="0"]')).toBeVisible({ timeout: 30_000 });
+  expect(await reserved()).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.getByTestId('search-bar')).toHaveAttribute('data-glass-tier', 'regular');
+  await expect(field(page)).toBeFocused();
+  expect(await reserved()).toBe(0);
+  await page.keyboard.type('n');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.canvas-strip')).toBeVisible();
+  await expect(field(page)).toBeFocused();
+  await expect(field(page)).toHaveValue('then');
 });
 
 test.describe('from the tablet class up', () => {

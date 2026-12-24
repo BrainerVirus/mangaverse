@@ -3,6 +3,7 @@ import { msg, plural } from '@lingui/core/macro';
 import { useLingui } from '@lingui/react/macro';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import {
+  AmbientBackdrop,
   Input,
   LoadingState,
   PageContainer,
@@ -1337,6 +1338,25 @@ function FiltersButton({
 }
 
 /**
+ * Keeps keyboard focus out from under the pinned phone bar: `canvas-strip` gives every control
+ * below it this scroll margin. It is the bar's real height, which grows when large text or a long
+ * label wraps the actions. Scroll padding on the page would also count the pinned field as hidden,
+ * and typing in it would then jump the results to the top.
+ */
+function measurePinnedBar(bar: HTMLDivElement | null) {
+  const page = bar?.parentElement ?? null;
+  if (bar === null || page === null) return undefined;
+  const update = () => page.style.setProperty('--pinned-bar-height', `${bar.offsetHeight}px`);
+  update();
+  const observer = new ResizeObserver(update);
+  observer.observe(bar);
+  return () => {
+    observer.disconnect();
+    page.style.removeProperty('--pinned-bar-height');
+  };
+}
+
+/**
  * The sticky search bar: the query field, the narrow-screen Filters button with its active
  * count, and Save search. Enter (or ↓) moves into the results; Escape clears the query.
  * Typing itself searches as before — Enter never waits on a submit.
@@ -1415,29 +1435,31 @@ function SearchQueryRow({
 
   // The glass bar itself is not the sticky wrapper, and the save dialog never sits inside
   // it: a thick-glass dialog inside regular glass breaks the blur-nesting budget (§2.5).
-  // On a phone the bar is a solid strip of the page colour, edge to edge, so covers never show
-  // around or between the controls. Its padding is taken back by the margins: nothing moves.
-  // The dialog keeps its place in the tree in both layouts, so a rotation keeps its draft.
+  // On a phone there is no glass: the bar is a solid strip of the canvas, edge to edge, so covers
+  // never show around or between the controls. Its margins take its padding back: nothing moves.
+  // Every control keeps its place in the tree in both layouts, so a rotation keeps the field's
+  // focus and the save dialog's draft.
   return (
     <div
+      ref={phone ? measurePinnedBar : undefined}
+      data-no-top-fade={phone ? '' : undefined}
       className={cn(
         'sticky top-0 z-10 flex flex-wrap items-center gap-2',
-        phone && '-mx-4 -my-2 gap-y-2.5 bg-background px-4 py-2',
+        phone && 'canvas-strip -mx-4 -my-2 gap-y-2.5 px-4 py-2',
       )}
     >
-      {phone ? (
-        <>
+      {phone ? <AmbientBackdrop /> : null}
+      <GlassSurface
+        level="regular"
+        bare={phone}
+        data-testid="search-bar"
+        className="min-w-0 flex-1 basis-48"
+      >
+        <div className={phone ? 'contents' : 'flex items-center gap-2 p-2'}>
           {field}
           {filtersButton}
-        </>
-      ) : (
-        <GlassSurface level="regular" data-testid="search-bar" className="min-w-0 flex-1 basis-48">
-          <div className="flex items-center gap-2 p-2">
-            {field}
-            {filtersButton}
-          </div>
-        </GlassSurface>
-      )}
+        </div>
+      </GlassSurface>
       {phone || hasQuery ? (
         <SaveSearchDialog canSave={hasQuery} phone={phone} onSave={onSaveSearch} />
       ) : null}
