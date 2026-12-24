@@ -650,8 +650,12 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   - **Text keeps the theme's own contrast over any cover.** On a phone the cover fades into the solid
     page colour, where the text stands; wider, `poster-hero-fade` leaves the page colour under all of
     it. In order: the section's name, a title of at most two lines (it opens the title page), one line
-    of numbers (score, chapter count; empty but kept when the source gives none), then "Read ch. 1"
+    of numbers (score, chapter count; the line is kept while they are missing), then "Read ch. 1"
     or "Continue" and the library heart, 48px each. The button fills the row on a phone.
+  - **A source whose lists give no chapter count is asked for the poster on screen**, once the
+    lists and their scores have settled: the title's own chapter request, kept on the device, so "Read ch. 1" opens at once.
+  - **The page's gutter is 48px at desktop** (`PageContainer variant="poster"`), for the poster's text
+    and every section under it, so they share one edge.
   - **"Read ch. 1" goes straight to the reader.** Chapters not on the device yet are asked for once,
     with a spinner in place of the play mark; with no chapter to open, the title page opens and says
     why.
@@ -697,6 +701,8 @@ of far roofs, a pavement and the shops, all in theme tokens, from edge to edge o
   on a phone, 24px from the bottom from the tablet class. It is the page's last block, `sticky`, so
   the end of the page always has room for it and the last row is never under it.
 - It wears the theme's colour: a 1px ring in `--progress-fill` (3:1) and a soft glow of the primary.
+- "More in the store" is written in `--accent-text`: `--progress-fill` where it reads at 4.5:1, else
+  the same hue at the nearest lightness that does.
 - The list opens upward (280px, 52px rows, 10px above the pill) over a dimmed page. The current choice
   has a filled initial and a check. "More in the store" is the last row and never scrolls away.
 - **Above five choices** a search field joins at the bottom and the list scrolls above it. A mouse

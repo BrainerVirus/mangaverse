@@ -6,7 +6,7 @@ import type { MangaId } from '@app/shared';
 import type { LocalDataHandle } from '@/data/local-data-handle';
 import { fetchStartChapter } from '@/features/library';
 import { readerSessionState } from '../lib/navigation-history.js';
-import { refreshMangaDetailForRoute } from './manga-detail-refresh.js';
+import { mangaDetailRefreshQueryOptions } from './manga-detail-refresh.js';
 
 /**
  * Opens a title in the reader from a page that only knows its name and cover: at the chapter last
@@ -35,7 +35,11 @@ export function useStartReading(db: LocalDataHandle | null): {
     const find = async () => {
       const saved = await fetchStartChapter(db, mangaId);
       if (saved !== undefined) return saved;
-      await refreshMangaDetailForRoute(db, queryClient, mangaId);
+      // Joins the poster's own chapter request when that one is still running.
+      await queryClient.fetchQuery({
+        ...mangaDetailRefreshQueryOptions(db, queryClient, mangaId),
+        staleTime: 0,
+      });
       return fetchStartChapter(db, mangaId);
     };
     void find()

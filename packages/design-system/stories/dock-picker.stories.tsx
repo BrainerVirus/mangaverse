@@ -60,7 +60,8 @@ export const Search: Story = {
   play: async ({ canvasElement }) => {
     const list = await openList(canvasElement);
     await userEvent.type(list.getByRole('searchbox'), 'sen');
-    await expect(list.getByRole('button', { name: 'Señal' })).toBeVisible();
+    // The list fades in as it rises.
+    await waitFor(() => expect(list.getByRole('button', { name: 'Señal' })).toBeVisible());
     await expect(list.queryByRole('button', { name: 'Tanuki' })).toBeNull();
   },
 };
@@ -73,6 +74,6 @@ export const ReducedMotion: Story = {
   },
   play: async ({ canvasElement }) => {
     await openList(canvasElement);
-    await expect(screen.getByRole('dialog', { name: 'Source' })).toBeVisible();
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Source' })).toBeVisible());
   },
 };

@@ -51,7 +51,7 @@ export interface PageHeaderProps {
 
 /** Takes back `PageContainer`'s gutters down to the art's own 12px, without moving what follows. */
 const ART_ROW =
-  'pointer-events-none relative top-1 z-10 -mx-1 flex h-11 items-center gap-3 tablet:-top-1 tablet:-mx-3 desktop:-top-3 desktop:-mx-5';
+  'pointer-events-none relative top-1 z-10 -mx-1 flex h-11 items-center gap-3 tablet:-top-1 tablet:-mx-3 desktop:-top-3 desktop:-mx-9';
 
 function ArtHeader({ title, actions, className }: PageHeaderProps) {
   const accessory = React.use(PageHeaderAccessoryContext);

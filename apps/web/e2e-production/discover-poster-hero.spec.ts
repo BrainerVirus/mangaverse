@@ -475,16 +475,25 @@ test('Given 600px and wider, Then the art stands on the right, the text on the l
     const slide = slides(page).first();
     const frame = await settledBox(slide);
     expect(frame).toMatchObject({ x: main.x, y: 0, height: 480 });
-    expect(frame.x + frame.width).toBe(viewport.width);
+    // To the page's own edge: a system scrollbar may stand after it.
+    const right = main.x + (await page.locator('main').evaluate((element) => element.clientWidth));
+    expect(frame.x + frame.width).toBe(right);
     const art = await settledBox(slide.locator('[data-poster-art="large"]'));
     expect(art.width).toBeCloseTo(frame.width * 0.58, 0);
-    expect(art.x + art.width).toBeCloseTo(viewport.width, 0);
+    expect(art.x + art.width).toBeCloseTo(right, 0);
     const title = await settledBox(slide.getByRole('heading', { level: 2 }));
     expect(title.x + title.width).toBeLessThan(frame.x + frame.width * 0.59);
+    // The mockup's text edge: 24px, and 48px from the desktop class, with the headings under it.
+    const edge = main.x + (viewport.width >= 1100 ? 48 : 24);
+    expect(title.x).toBe(edge);
+    const heading = page.locator('main').getByRole('heading', { level: 2, name: 'Latest updates' });
+    expect((await settledBox(heading)).x).toBe(edge);
+    expect((await settledBox(page.getByRole('heading', { level: 1 }))).x).toBe(main.x + 12);
+    await expect(slide.locator('[data-chapter-count]')).toBeVisible();
     const read = await settledBox(slide.getByRole('button', { name: 'Read ch. 1' }));
     expect(read.width).toBeLessThan(200);
     expect(Math.round(read.y + read.height)).toBe(480 - 36);
-    expect(await pageWidths(page)).toEqual({ page: viewport.width, main: Math.round(main.width) });
+    expect(await pageWidths(page)).toEqual({ page: viewport.width, main: right - main.x });
     await shot(page, `wide-${viewport.width}`);
   }
   expect(await readShifts(page)).toEqual([]);

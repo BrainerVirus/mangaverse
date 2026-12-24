@@ -3,7 +3,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   toLibraryEntryId,
   toMangaId,
@@ -98,17 +99,19 @@ function pageData(
 
 function renderPage(props: Partial<Parameters<typeof DiscoverPage>[0]> = {}) {
   return render(
-    <DiscoverPage
-      data={pageData([{ id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] }])}
-      selectedProviderId="p"
-      expandedSection={null}
-      isLoading={false}
-      onSelectProvider={() => {}}
-      onOpenManga={() => {}}
-      onSeeAllSection={() => {}}
-      onBackFromSection={() => {}}
-      {...props}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <DiscoverPage
+        data={pageData([{ id: 'latest', title: 'Latest', status: 'ok', results: [MANGA] }])}
+        selectedProviderId="p"
+        expandedSection={null}
+        isLoading={false}
+        onSelectProvider={() => {}}
+        onOpenManga={() => {}}
+        onSeeAllSection={() => {}}
+        onBackFromSection={() => {}}
+        {...props}
+      />
+    </QueryClientProvider>,
   );
 }
 
@@ -264,6 +267,24 @@ describe('Discover on a phone', () => {
     const facts = document.querySelector('[data-poster-facts]');
     expect(facts).toHaveTextContent('142 ch.');
     expect(facts).not.toHaveTextContent('Provider');
+  });
+
+  it('Given a source whose lists give no count, Then only the poster on screen asks, and the line shows the answer', async () => {
+    const asked: string[] = [];
+    renderPage({
+      data: trending,
+      loadedChapters: (mangaId) => ({
+        queryKey: ['loaded-chapters', mangaId],
+        queryFn: () => {
+          asked.push(mangaId);
+          return Promise.resolve(37);
+        },
+      }),
+    });
+    await waitFor(() =>
+      expect(document.querySelector('[data-poster-facts]')).toHaveTextContent('37 ch.'),
+    );
+    expect(asked).toEqual([titles[0]!.id]);
   });
 
   it('Given the poster leads, Then the search button lies over it; a "See all" page has none', () => {

@@ -112,3 +112,9 @@ export async function fetchStartChapter(
     nextUnreadChapter(chapters, undefined, { languages, mappingId, lastReadChapterId: undefined })
   );
 }
+
+/** How many chapters are saved for a title: one per number, however many languages it comes in. */
+export async function countLoadedChapters(db: LocalDataHandle, mangaId: MangaId): Promise<number> {
+  const chapters = await listChaptersForManga(db, mangaId);
+  return new Set(chapters.map((chapter) => chapter.index)).size;
+}

@@ -51,7 +51,9 @@ for (const { name, viewport, bottom } of [
     expect(rest.height).toBe(48);
     expect(rest.width).toBeGreaterThanOrEqual(170);
     expect(viewport.height - rest.y - rest.height).toBeCloseTo(bottom, 0);
-    expect(rest.x + rest.width / 2).toBeCloseTo(main.x + main.width / 2, 0);
+    // Without the system scrollbar, where there is one.
+    const width = await page.locator('main').evaluate((element) => element.clientWidth);
+    expect(rest.x + rest.width / 2).toBeCloseTo(main.x + width / 2, 0);
     await shot(page, `${name}-closed`);
 
     await pill(page).click();

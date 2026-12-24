@@ -70,6 +70,7 @@ export {
 export {
   fetchMangaDetail,
   fetchNextUnreadChapter,
+  countLoadedChapters,
   fetchStartChapter,
 } from './fetch-manga-detail.js';
 export {

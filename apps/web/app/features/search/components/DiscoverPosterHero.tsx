@@ -1,5 +1,6 @@
 import { useId, useReducer, useRef, type ReactNode, type UIEvent } from 'react';
 import { useLingui } from '@lingui/react/macro';
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { getDefaultProviderId, largeCoverCacheId, useCoverObjectUrl } from '@app/cache';
 import { Button, cn, Skeleton } from '@app/design-system';
 import { getReducedMotionPreference, togglePop } from '@app/design-system/motion';
@@ -19,7 +20,8 @@ import { MAX_POSTERS } from './discover-shapes.js';
  * from the screen (`poster-hero-height`), never from the cover or the text, so nothing under it
  * moves as they arrive.
  */
-const FRAME = 'relative -mx-4 -mt-19 tablet:-mx-6 tablet:-mt-21 desktop:-mx-8 desktop:-mt-23';
+const FRAME =
+  'relative -mx-4 -mt-19 tablet:-mx-6 tablet:-mt-21 desktop:-mx-12 desktop:-mt-23 desktop:mb-2';
 const SLIDE =
   'poster-hero-height relative isolate flex w-full shrink-0 flex-col justify-end overflow-hidden pt-19';
 
@@ -32,7 +34,7 @@ function PosterCopy({ children }: { readonly children: ReactNode }) {
   return (
     <div
       data-poster-copy=""
-      className="relative flex min-w-0 flex-col gap-2 bg-background px-4 pb-3 tablet:w-7/12 tablet:bg-transparent tablet:px-6 tablet:pb-9 desktop:px-8"
+      className="relative flex min-w-0 flex-col gap-2.5 bg-background px-4 pb-3 tablet:w-7/12 tablet:bg-transparent tablet:px-6 tablet:pb-9 desktop:ps-12"
     >
       <span
         aria-hidden="true"
@@ -110,11 +112,30 @@ function PosterArt({
   );
 }
 
+/** How many chapters a title has once they are loaded, for a source whose lists do not say. */
+export type LoadedChaptersOptions = UseQueryOptions<number | null>;
+
+/** Asks only for the poster on screen; the number stays once it is known. */
+function LoadedPosterNumbers({
+  communityScore,
+  options,
+  enabled,
+}: {
+  readonly communityScore: number | undefined;
+  readonly options: LoadedChaptersOptions;
+  readonly enabled: boolean;
+}) {
+  const { data } = useQuery({ ...options, enabled: enabled && options.enabled !== false });
+  return <PosterNumbers communityScore={communityScore} chapterCount={data ?? undefined} />;
+}
+
 function PosterSlide({
   manga,
   label,
   largeUrl,
   near,
+  active,
+  loadedChapters,
   saved,
   starting,
   onOpen,
@@ -125,6 +146,8 @@ function PosterSlide({
   readonly label: string;
   readonly largeUrl: string | undefined;
   readonly near: boolean;
+  readonly active: boolean;
+  readonly loadedChapters: ((mangaId: MangaId) => LoadedChaptersOptions) | undefined;
   readonly saved: boolean;
   readonly starting: boolean;
   readonly onOpen: () => void;
@@ -164,9 +187,17 @@ function PosterSlide({
         </h2>
         {/* Always one line high: a score can arrive after the title, and moves nothing. */}
         <p data-poster-facts="" className="type-poster-meta h-lh truncate text-foreground">
-          <PosterNumbers communityScore={score} chapterCount={manga.chapterCount} />
+          {manga.chapterCount === undefined && loadedChapters !== undefined ? (
+            <LoadedPosterNumbers
+              communityScore={score}
+              options={loadedChapters(manga.id)}
+              enabled={active}
+            />
+          ) : (
+            <PosterNumbers communityScore={score} chapterCount={manga.chapterCount} />
+          )}
         </p>
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex items-center gap-2">
           {onRead === undefined ? null : (
             <Button
               type="button"
@@ -241,6 +272,7 @@ export function DiscoverPosterHero({
   largeCoverUrl,
   libraryMangaIds,
   startingMangaId,
+  loadedChapters,
   onOpenManga,
   onStartReading,
   onResultAction,
@@ -251,6 +283,7 @@ export function DiscoverPosterHero({
   readonly libraryMangaIds: ReadonlySet<MangaId> | undefined;
   /** The title whose chapters are being looked up after a tap on its button. */
   readonly startingMangaId: MangaId | undefined;
+  readonly loadedChapters: ((mangaId: MangaId) => LoadedChaptersOptions) | undefined;
   readonly onOpenManga: (mangaId: MangaId) => void;
   readonly onStartReading: ((mangaId: MangaId) => void) | undefined;
   readonly onResultAction: ((manga: MangaIdentity, action: string) => void) | undefined;
@@ -289,6 +322,8 @@ export function DiscoverPosterHero({
             label={sectionTitle}
             largeUrl={largeCoverUrl?.(manga)}
             near={index <= position.reached + 1}
+            active={index === active}
+            loadedChapters={loadedChapters}
             saved={libraryMangaIds?.has(manga.id) ?? false}
             starting={startingMangaId === manga.id}
             onOpen={() => onOpenManga(manga.id)}
@@ -348,7 +383,7 @@ export function DiscoverPosterHeroSkeleton() {
           <Skeleton className="h-7 w-3/4" />
           <Skeleton className="h-7 w-1/2" />
           <Skeleton className="h-4.5 w-24" />
-          <div className="flex gap-2 pt-1">
+          <div className="flex gap-2">
             <Skeleton className="h-12 flex-1 tablet:max-w-34" />
             <Skeleton className="size-12" />
           </div>

@@ -67,6 +67,7 @@ import {
 import { useChapterNewsOf, useCommunityScores } from '../queries/source-numbers.js';
 import { savedExpandedSection } from '../queries/saved-expanded-section.js';
 import { useHeldFailures } from '../queries/use-held-failures.js';
+import { loadedChaptersQueryOptions } from '../queries/loaded-chapters.js';
 import { useStartReading } from '../queries/use-start-reading.js';
 import type { DiscoverProviderDescriptor } from '../queries/provider-discover.js';
 import { getProviderBinding } from '../lib/provider-registry.js';
@@ -776,7 +777,7 @@ function useDiscoverFeed(
   const listsSettled = listing
     ? !expanded.fetching
     : sectionQueries.length > 0 && sectionQueries.every((query) => !query.isFetching);
-  useCommunityScores(db, posterTitles, providerEnabled && listsSettled);
+  const scoresSettled = useCommunityScores(db, posterTitles, providerEnabled && listsSettled);
   const latest = data?.providers
     .find((provider) => provider.providerId === activeProviderId)
     ?.sections.find((section) => section.id === 'latest');
@@ -789,6 +790,7 @@ function useDiscoverFeed(
 
   return {
     ...sources,
+    scoresSettled,
     account,
     providerEnabled,
     activeProviderId,
@@ -922,6 +924,15 @@ function LocalizedDiscoverRoute() {
         largeCoverUrl={largeCoverUrl}
         onStartReading={startReading}
         startingMangaId={startingMangaId}
+        // The count follows the score on its line, so it waits for it: a later score would push it.
+        loadedChapters={
+          db === null
+            ? undefined
+            : (mangaId) => ({
+                ...loadedChaptersQueryOptions(db, queryClient, mangaId),
+                enabled: feed.scoresSettled,
+              })
+        }
         onOpenSearch={() => void navigate({ to: '/search' })}
         onResultAction={(manga, action) =>
           cardActions.runAction(manga, action, libraryEntries?.get(manga.id))

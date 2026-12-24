@@ -44,7 +44,11 @@ import { useInfiniteScrollSentinel } from '../hooks/use-infinite-scroll-sentinel
 import type { ProviderSessionFailure } from '../session-state.js';
 import { SignInPrompt } from './SignInPrompt.js';
 import { VirtualSearchGrid } from './VirtualSearchGrid.js';
-import { DiscoverPosterHero, DiscoverPosterHeroSkeleton } from './DiscoverPosterHero.js';
+import {
+  DiscoverPosterHero,
+  DiscoverPosterHeroSkeleton,
+  type LoadedChaptersOptions,
+} from './DiscoverPosterHero.js';
 import {
   DiscoverGenres,
   DiscoverPhoneHeading,
@@ -178,6 +182,8 @@ export interface DiscoverPageProps {
   onStartReading?: (mangaId: MangaId) => void;
   /** The title `onStartReading` is still looking up. */
   startingMangaId?: MangaId | undefined;
+  /** Counts the chapters of the poster on screen, for a source whose lists do not say. */
+  loadedChapters?: ((mangaId: MangaId) => LoadedChaptersOptions) | undefined;
   /** The search button over the poster. */
   onOpenSearch?: () => void;
   /** Library membership for result-card badges. */
@@ -1107,6 +1113,7 @@ function LocalizedDiscoverPage({
   largeCoverUrl,
   onStartReading,
   startingMangaId,
+  loadedChapters,
   onOpenSearch,
   libraryMangaIds,
   libraryEntries,
@@ -1178,7 +1185,7 @@ function LocalizedDiscoverPage({
   return (
     <LibraryEntriesProvider entries={libraryEntries}>
       <div className={cn('flex flex-col', dock && 'dock-page')}>
-        <PageContainer>
+        <PageContainer variant={posterLeads ? 'poster' : 'wide'}>
           <div className="flex items-start gap-6">
             <section
               aria-label={t({ id: 'discover.title', message: 'Discover' })}
@@ -1265,6 +1272,7 @@ function LocalizedDiscoverPage({
                     largeCoverUrl={largeCoverUrl}
                     onStartReading={onStartReading}
                     startingMangaId={startingMangaId}
+                    loadedChapters={loadedChapters}
                     {...(libraryMangaIds === undefined ? {} : { libraryMangaIds })}
                     onSeeAllSection={onSeeAllSection}
                     onBackFromSection={onBackFromSection}
@@ -1461,6 +1469,7 @@ function DiscoverBrowserSurface({
   largeCoverUrl,
   onStartReading,
   startingMangaId,
+  loadedChapters,
   notices,
 }: PosterPanelProps & {
   browserRef: Ref<HTMLDivElement>;
@@ -1491,6 +1500,7 @@ function DiscoverBrowserSurface({
       largeCoverUrl={largeCoverUrl}
       onStartReading={onStartReading}
       startingMangaId={startingMangaId}
+      loadedChapters={loadedChapters}
       notices={notices}
       browserRef={browserRef}
       offline={offline}
@@ -1548,6 +1558,7 @@ interface PosterProps {
   readonly largeCoverUrl: DiscoverPageProps['largeCoverUrl'] | undefined;
   readonly onStartReading: DiscoverPageProps['onStartReading'] | undefined;
   readonly startingMangaId: MangaId | undefined;
+  readonly loadedChapters: DiscoverPageProps['loadedChapters'];
 }
 
 interface PosterPanelProps extends PosterProps {
@@ -1564,6 +1575,7 @@ function DiscoverSpotlightSlot({
   largeCoverUrl,
   onStartReading,
   startingMangaId,
+  loadedChapters,
   quietNote,
 }: Omit<PosterProps, 'phone'> & {
   /** The calm note, when the empty poster frame carries it. */
@@ -1595,6 +1607,7 @@ function DiscoverSpotlightSlot({
       largeCoverUrl={largeCoverUrl}
       libraryMangaIds={libraryMangaIds}
       startingMangaId={startingMangaId}
+      loadedChapters={loadedChapters}
       onOpenManga={onOpenManga}
       onStartReading={onStartReading}
       onResultAction={onResultAction}
@@ -1646,6 +1659,7 @@ function DiscoverRailSections({
   largeCoverUrl,
   onStartReading,
   startingMangaId,
+  loadedChapters,
   notices,
 }: PosterPanelProps & {
   provider: DiscoverProviderFeed;
@@ -1700,6 +1714,7 @@ function DiscoverRailSections({
           largeCoverUrl={largeCoverUrl}
           onStartReading={onStartReading}
           startingMangaId={startingMangaId}
+          loadedChapters={loadedChapters}
           quietNote={noteOnPoster ? quietNote : null}
           onOpenManga={onOpenManga}
           {...(onResultAction === undefined ? {} : { onResultAction })}
@@ -1890,6 +1905,7 @@ function DiscoverProviderPanel({
   largeCoverUrl,
   onStartReading,
   startingMangaId,
+  loadedChapters,
   notices,
 }: PosterPanelProps & {
   offline: boolean;
@@ -1946,6 +1962,7 @@ function DiscoverProviderPanel({
       largeCoverUrl={largeCoverUrl}
       onStartReading={onStartReading}
       startingMangaId={startingMangaId}
+      loadedChapters={loadedChapters}
       notices={notices}
       provider={provider}
       offline={offline}
@@ -1989,6 +2006,7 @@ function DiscoverProviderBrowser({
   largeCoverUrl,
   onStartReading,
   startingMangaId,
+  loadedChapters,
   notices,
 }: PosterPanelProps & {
   browserRef: Ref<HTMLDivElement>;
@@ -2020,6 +2038,7 @@ function DiscoverProviderBrowser({
         largeCoverUrl={largeCoverUrl}
         onStartReading={onStartReading}
         startingMangaId={startingMangaId}
+        loadedChapters={loadedChapters}
         notices={notices}
         provider={activeProvider}
         isExpandedView={isExpandedView}

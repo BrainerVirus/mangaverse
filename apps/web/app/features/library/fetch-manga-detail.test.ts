@@ -12,6 +12,7 @@ import { toChapterId, toMangaId, toProviderId } from '@app/shared';
 import {
   fetchMangaDetail,
   fetchNextUnreadChapter,
+  countLoadedChapters,
   fetchStartChapter,
 } from './fetch-manga-detail.js';
 
@@ -92,6 +93,8 @@ describe('fetchMangaDetail', () => {
     await addLibraryEntry(db, { mangaId, status: 'reading' });
     expect((await fetchNextUnreadChapter(db, mangaId))?.id).toBe(toChapterId('unread-ch-1'));
     expect((await fetchStartChapter(db, mangaId))?.id).toBe(toChapterId('unread-ch-1'));
+    expect(await countLoadedChapters(db, mangaId)).toBe(3);
+    expect(await countLoadedChapters(db, toMangaId('missing-title'))).toBe(0);
 
     await upsertChapterReadState(db, {
       chapterId: toChapterId('unread-ch-1'),

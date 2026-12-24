@@ -178,18 +178,20 @@ function Wisp({ shape }: { readonly shape: WispShape }) {
   );
 }
 
-/** The option's first letter in a disc; a filled one is the current choice. */
+/**
+ * The option's first letter in a disc; a filled one is the current choice. Drawn by CSS, so the
+ * control's text stays exactly the option's name.
+ */
 function Initial({ label, current }: { readonly label: string; readonly current: boolean }) {
   return (
     <span
       aria-hidden="true"
+      data-initial={Array.from(label.trim())[0]?.toLocaleUpperCase()}
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-badge type-label font-bold',
+        'dock-initial grid size-8 shrink-0 place-items-center rounded-badge type-label font-bold',
         current ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground',
       )}
-    >
-      {Array.from(label.trim())[0]?.toLocaleUpperCase()}
-    </span>
+    />
   );
 }
 
@@ -266,7 +268,7 @@ function DockList({
                 <Initial label={option.label} current={current} />
                 <span className="min-w-0 flex-1 wrap-anywhere">{option.label}</span>
                 {current ? (
-                  <Check aria-hidden="true" className="size-4 shrink-0 text-progress-fill" />
+                  <Check aria-hidden="true" className="size-4 shrink-0 text-accent-text" />
                 ) : null}
               </button>
             </li>
@@ -283,8 +285,8 @@ function DockList({
           className={cn(ROW, 'shrink-0 border-t border-border')}
           onClick={onAction}
         >
-          <Plus aria-hidden="true" className="size-4 shrink-0 text-progress-fill" />
-          <span className="min-w-0 flex-1 dock-accent-text wrap-anywhere">{action.label}</span>
+          <Plus aria-hidden="true" className="size-4 shrink-0 text-accent-text" />
+          <span className="min-w-0 flex-1 text-accent-text wrap-anywhere">{action.label}</span>
         </button>
       )}
       {options.length > SEARCH_ABOVE ? (

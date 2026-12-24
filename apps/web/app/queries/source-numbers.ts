@@ -108,14 +108,15 @@ async function askForScores(
 
 /**
  * Loads the scores of the titles on screen once their lists have settled (`ready`). It has no
- * loading or error state: `ResultCard` reads each score from the store when there is one.
+ * loading or error state: `ResultCard` reads each score from the store when there is one. Returns
+ * whether every source has answered, or refused: what follows a score on its line waits for that.
  */
 export function useCommunityScores(
   db: AppDrizzleDb | null,
   mangas: readonly MangaIdentity[] | undefined,
   ready: boolean,
-): void {
-  useQueries({
+): boolean {
+  const sources = useQueries({
     queries: [...titlesBySource(mangas ?? [])].map(([providerId, ids]) => ({
       queryKey: ['community-scores', providerId, ids],
       queryFn: () => loadCommunityScores(db!, providerId, ids),
@@ -126,6 +127,7 @@ export function useCommunityScores(
       meta: { feedback: { surface: 'inline' as const }, providerNetwork: true },
     })),
   });
+  return ready && sources.every((source) => !source.isPending);
 }
 
 /** The chapters that just came out, for the titles shown. Silent, like the scores. */
