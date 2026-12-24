@@ -163,6 +163,31 @@ describe('CachedCoverImage', () => {
     act(() => root.unmount());
   });
 
+  it('Given a card whose cover format is refused, Then the notice gives the reason without the title', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(
+      ok({ data: new Uint8Array([0xff, 0x0a, 0x00, 0x01]).buffer, mimeType: 'image/jxl' }),
+    );
+    await act(async () => {
+      root.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedMangaCard manga={KURO} />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+    });
+    await flush();
+
+    const label = container.querySelector('[data-cover-failure]')?.getAttribute('aria-label');
+    expect(label).toContain("This image uses a format this device can't display.");
+    expect(label).not.toContain('Kuro');
+    act(() => root.unmount());
+  });
+
   it('Given Spanish, When a cover format is refused, Then the typed format message renders from the catalog', async () => {
     await activateLocale('es');
     const container = document.createElement('div');
