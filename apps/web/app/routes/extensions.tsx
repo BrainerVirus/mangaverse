@@ -19,7 +19,7 @@ const extensionsSearchSchema = z.object({
   reinstall: z.string().min(1).max(256).optional().catch(undefined),
   /** Store: the source whose details are open. */
   source: z.string().min(1).max(256).optional().catch(undefined),
-  /** Store: `list` asks for the directory, the only view until the street exists. */
+  /** Store: `list` asks for the plain list instead of the street. */
   view: z.literal('list').optional().catch(undefined),
 });
 

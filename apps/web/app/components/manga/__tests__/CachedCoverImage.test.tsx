@@ -7,11 +7,23 @@ import {
   CoverCacheProvider,
   resetByteFetchScheduler,
 } from '@app/cache';
-import { ok } from '@app/shared';
+import { ok, type MangaIdentity } from '@app/shared';
 import { createImageCacheFixture, imageBytes } from '@/__tests__/fixtures/image-cache.js';
 import { LocaleScope } from '@/i18n/LocaleScope';
 import { activateLocale } from '@/i18n/runtime';
 import { CachedCoverImage } from '../CachedCoverImage.js';
+import { CachedMangaCard } from '../CachedMangaCard.js';
+
+const KURO = {
+  id: 'm',
+  canonicalTitle: 'Kuro',
+  contentRating: 'safe',
+  status: 'ongoing',
+  tags: [],
+  providerMappings: [{ id: 'map', providerId: 'p', providerMangaId: 'x' }],
+  defaultProviderMappingId: 'map',
+  coverImageUrl: 'https://uploads.mangadex.org/covers/down.jpg',
+} as unknown as MangaIdentity;
 
 class MockIntersectionObserver {
   static instances: MockIntersectionObserver[] = [];
@@ -148,6 +160,31 @@ describe('CachedCoverImage', () => {
       "This image uses a format this device can't display.",
     );
     expect(container.querySelector('img')).toBeNull();
+    act(() => root.unmount());
+  });
+
+  it('Given a card whose cover format is refused, Then the notice gives the reason without the title', async () => {
+    vi.stubGlobal('IntersectionObserver', undefined);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const { db, adapter, fetchBytes } = await createImageCacheFixture();
+    fetchBytes.mockResolvedValue(
+      ok({ data: new Uint8Array([0xff, 0x0a, 0x00, 0x01]).buffer, mimeType: 'image/jxl' }),
+    );
+    await act(async () => {
+      root.render(
+        <LocaleScope>
+          <CoverCacheProvider db={db} adapter={adapter}>
+            <CachedMangaCard manga={KURO} />
+          </CoverCacheProvider>
+        </LocaleScope>,
+      );
+    });
+    await flush();
+
+    const label = container.querySelector('[data-cover-failure]')?.getAttribute('aria-label');
+    expect(label).toContain("This image uses a format this device can't display.");
+    expect(label).not.toContain('Kuro');
     act(() => root.unmount());
   });
 
@@ -356,4 +393,72 @@ describe('CachedCoverImage', () => {
     act(() => root.unmount());
     vi.useRealTimers();
   });
+
+  it.each([
+    ['loaded', imageBytes()],
+    ['failed', ok(undefined)],
+  ] as const)(
+    'Given a card whose cover is %s, Then its button says the title once',
+    async (state, bytes) => {
+      vi.stubGlobal('IntersectionObserver', undefined);
+      const container = document.createElement('div');
+      document.body.append(container);
+      const root = createRoot(container);
+      const { db, adapter, fetchBytes, createObjectUrl } = await createImageCacheFixture();
+      fetchBytes.mockResolvedValue(bytes);
+      createObjectUrl.mockResolvedValue(ok('blob:cover'));
+      await act(async () => {
+        root.render(
+          <LocaleScope>
+            <CoverCacheProvider db={db} adapter={adapter}>
+              <CachedMangaCard manga={KURO} />
+            </CoverCacheProvider>
+          </LocaleScope>,
+        );
+      });
+      await flush();
+
+      const cover = container.querySelector('[data-cached-cover]')!;
+      expect(cover.querySelector('img') !== null).toBe(state === 'loaded');
+      expect(cover.querySelector('[data-cover-initial]') !== null).toBe(state === 'failed');
+      expect(cover.closest('button')).toHaveAccessibleName('Kuro');
+      act(() => root.unmount());
+      container.remove();
+    },
+  );
+
+  it.each([
+    ['grid', true],
+    ['rail', true],
+    ['cover', false],
+    ['tile', false],
+    ['line', false],
+  ] as const)(
+    'Given a failed cover on a %s card, Then the initial fills the cover box, lifted only over a fade: %s',
+    async (variant, lifted) => {
+      vi.stubGlobal('IntersectionObserver', undefined);
+      const container = document.createElement('div');
+      const root = createRoot(container);
+      const { db, adapter, fetchBytes } = await createImageCacheFixture();
+      fetchBytes.mockResolvedValue(ok(undefined));
+      await act(async () => {
+        root.render(
+          <LocaleScope>
+            <CoverCacheProvider db={db} adapter={adapter}>
+              <CachedMangaCard manga={KURO} variant={variant} />
+            </CoverCacheProvider>
+          </LocaleScope>,
+        );
+      });
+      await flush();
+
+      const card = container.querySelector('[data-manga-cover] [data-cover-initial]');
+      expect(card?.textContent).toBe('K');
+      expect(card).toHaveClass('h-full', 'w-full');
+      const box = card!.closest('[data-cached-cover]')!;
+      expect(box).toHaveClass('h-full', 'w-full');
+      expect(box.classList.contains('cover-initial-rise-60')).toBe(lifted);
+      act(() => root.unmount());
+    },
+  );
 });

@@ -1,6 +1,6 @@
 import { Button, ListRow, Skeleton } from '@app/design-system';
 import { useLingui } from '@lingui/react/macro';
-import { Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 
 import { selectMainAction, type StoreActions } from '../model/store-actions.js';
 import type { StoreSource } from '../model/store-source.js';
@@ -14,8 +14,9 @@ import { ACTION_LABELS } from './store-labels.js';
  * in a very narrow row the button goes below, so the name has it too.
  */
 const ROW = '@container relative';
-const ROW_CONTENT = 'flex min-h-28 items-center gap-3 @xs:min-h-16';
-const NAMES = 'flex w-full min-w-0 flex-col gap-0.5 @xs:w-auto @xs:flex-1';
+const ROW_CONTENT = 'flex min-h-28 items-center gap-3 @xs:min-h-22 @sm:min-h-16';
+/** Between the two widths only the name is beside the button; the other lines go under both. */
+const NAMES = 'flex w-full min-w-0 flex-col gap-0.5 @xs:contents @sm:flex @sm:w-auto @sm:flex-1';
 
 /** The button for what the source can do now, or nothing. */
 export function SourceActionButton({
@@ -35,7 +36,8 @@ export function SourceActionButton({
   const main = selectMainAction(source, offline);
   if (main === null) return null;
   const label = i18n._(ACTION_LABELS[main.name]);
-  const isQuiet = main.name === 'explore' || main.name === 'manage';
+  // In a row of the list it repeats on every line, so it stays quiet there.
+  const isQuiet = main.name === 'manage' || (main.name === 'explore' && size === 'sm');
   return (
     <Button
       type="button"
@@ -65,6 +67,11 @@ export function SourceRow({
   readonly busy: boolean;
 }) {
   const copy = useShopCopy(source);
+  // Beside open details another source takes their place, so Back still closes them.
+  const isReplacing = useSearch({
+    strict: false,
+    select: (search) => search.source !== undefined,
+  });
   const status = [copy.sign ?? copy.install, copy.plaque].filter((part) => part !== null);
   return (
     <ListRow as="li" tone="card" padding="md" className={ROW} data-source={source.id}>
@@ -74,15 +81,21 @@ export function SourceRow({
           <div className={NAMES}>
             <Link
               to="/extensions"
-              search={{ source: source.id }}
-              state={(previous) => ({ ...previous, navigationOpener: 'extensions' })}
+              search={(previous) => ({ view: previous.view, source: source.id })}
+              replace={isReplacing}
+              state={(previous) =>
+                isReplacing ? previous : { ...previous, navigationOpener: 'extensions' }
+              }
               resetScroll={false}
               aria-label={copy.label}
-              className="type-label truncate after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              className="type-label min-w-0 truncate @xs:flex-1 @sm:flex-none after:absolute after:inset-0 after:rounded-control hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {source.name}
             </Link>
-            <p aria-hidden="true" className="type-meta truncate text-muted-foreground">
+            <p
+              aria-hidden="true"
+              className="type-meta truncate text-muted-foreground @xs:order-1 @xs:w-full @sm:order-none @sm:w-auto"
+            >
               {[copy.kind, copy.languages].filter((part) => part !== null).join(' · ') || '—'}
             </p>
           </div>

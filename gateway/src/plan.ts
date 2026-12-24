@@ -35,6 +35,8 @@ const PLAN_LIMITS = {
   urlLength: 4096,
   headerLength: 512,
   languageValues: 16,
+  /** Any other repeated parameter, such as a page of title ids; `urlLength` bounds it too. */
+  repeatedValues: 100,
   maxBytes: 32 * 1024 * 1024,
   minBytes: 1,
   maxTimeoutMs: 30_000,
@@ -44,6 +46,8 @@ const PLAN_LIMITS = {
 
 const WIRE_LANGUAGE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
 const PLACEHOLDER = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
+/** A reviewed template names its language values `{language}` or `{translatedLanguage}`. */
+const LANGUAGE_PLACEHOLDER = /\{[A-Za-z0-9_]*language\}/i;
 const PLACEHOLDER_ANY = /\{[A-Za-z_][A-Za-z0-9_]*\}/g;
 const WILDCARD_SEGMENT = /^\{\*([A-Za-z_][A-Za-z0-9_]*)\}$/;
 const DOMAIN_PATTERN =
@@ -76,6 +80,8 @@ const CONSTRAINT_RANK: Readonly<Record<PlanConstraint, number>> = {
 export interface QueryGrant {
   readonly literalValues: readonly string[];
   readonly dynamic: boolean;
+  /** Carries language codes, so it keeps the lower language bound. */
+  readonly language: boolean;
 }
 
 export interface LanguageConstraint {
@@ -176,8 +182,11 @@ function decodeQueryPart(value: string): string {
   return new URLSearchParams(`v=${value}`).get('v') ?? '';
 }
 
-function queryGrantMap(query: string): Map<string, { literalValues: string[]; dynamic: boolean }> {
-  const grants = new Map<string, { literalValues: string[]; dynamic: boolean }>();
+function queryGrantMap(query: string): Map<string, QueryGrant> {
+  const grants = new Map<
+    string,
+    { literalValues: string[]; dynamic: boolean; language: boolean }
+  >();
   if (query.length === 0) return grants;
   for (const part of query.split('&')) {
     if (part.length === 0) continue;
@@ -188,7 +197,8 @@ function queryGrantMap(query: string): Map<string, { literalValues: string[]; dy
       throw new Error('a query parameter name may not be templated');
     }
     const name = decodeQueryPart(rawName);
-    const existing = grants.get(name) ?? { literalValues: [], dynamic: false };
+    const existing = grants.get(name) ?? { literalValues: [], dynamic: false, language: false };
+    if (LANGUAGE_PLACEHOLDER.test(rawValue)) existing.language = true;
     if (rawValue.includes('{')) existing.dynamic = true;
     else existing.literalValues.push(decodeQueryPart(rawValue));
     grants.set(name, existing);
@@ -370,7 +380,7 @@ function languageFrom(
       },
     };
   }
-  query.set(queryParam, { literalValues: [], dynamic: true });
+  query.set(queryParam, { literalValues: [], dynamic: true, language: true });
   return {
     ok: true,
     value: {
@@ -1132,7 +1142,9 @@ function validateSinglePlanIntent(
     const grant = plan.query.get(name);
     if (grant === undefined) return denied('query', 'A query parameter is not declared.');
     const values = queryValues(url, name);
-    if (values.length > PLAN_LIMITS.languageValues) {
+    if (
+      values.length > (grant.language ? PLAN_LIMITS.languageValues : PLAN_LIMITS.repeatedValues)
+    ) {
       return denied('query', 'A query parameter has too many values.');
     }
     if (!grant.dynamic) {

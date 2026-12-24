@@ -67,6 +67,8 @@ const MOVED: ReadonlyMap<string, 'changed' | 'gone'> = new Map([
   [CHANGED, 'changed'],
   ['extensions.source.paused', 'gone'],
   ['extensions.source.catalog_expired', 'gone'],
+  // The list on screen offered it here, so it expired or changed while the review was open.
+  ['extensions.recipe.desktop_only', 'gone'],
   [GONE, 'gone'],
 ]);
 

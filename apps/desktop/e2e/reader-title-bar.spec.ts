@@ -18,7 +18,7 @@ const dbPackageRoot = join(desktopRoot, '../../packages/db');
 const fixturesDir = join(desktopRoot, '../../packages/extensions/src/mangadex/fixtures');
 const electronPath = createRequire(import.meta.url)('electron') as unknown as string;
 const MANGADEX_MANGA_ID = 'dc332d04-d3b0-413c-a767-70f5e451b031';
-const CHAPTER_BUTTON = /Ch\. 1 - The Summoner/;
+const CHAPTER_BUTTON = /Chapter 1 · The Summoner/;
 /** The room `READER_CHROME_INSETS.top` keeps for the chrome's top row above the page tap zones. */
 const CHROME_TOP_INSET = 96;
 /** Long enough to measure the stage while the chapter's pages are still on their way. */

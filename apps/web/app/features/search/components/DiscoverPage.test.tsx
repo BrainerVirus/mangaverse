@@ -170,6 +170,68 @@ describe('Discover on a phone', () => {
     expect(onResultAction).toHaveBeenLastCalledWith(titles[0], 'add-to-library');
   });
 
+  it('Given every kind of section, Then they come in the phone’s order, each in its own shape, and open, save and name their titles', () => {
+    const onSeeAllSection = vi.fn<(providerId: string, sectionId: string) => void>();
+    const onOpenManga = vi.fn<(mangaId: MangaIdentity['id']) => void>();
+    const onResultAction = vi.fn<(manga: MangaIdentity, action: string) => void>();
+    const many = Array.from({ length: 16 }, (_, index) => ({
+      ...MANGA,
+      id: toMangaId(`many-${index}`),
+      canonicalTitle: `Many ${index}`,
+    }));
+    renderPage({
+      data: {
+        providers: pageData(
+          ['trending', 'popular', 'finished', 'latest'].map((id) => ({
+            id,
+            title: id,
+            status: 'ok' as const,
+            results: many,
+          })),
+        ).providers.map((provider) => ({
+          ...provider,
+          genres: [{ id: 'genre-action', title: 'Action' }],
+        })),
+      },
+      onSeeAllSection,
+      onOpenManga,
+      onResultAction,
+    });
+    const cards = (id: string) =>
+      Array.from(
+        screen.getByTestId(`discover-section-${id}`).querySelectorAll('[data-manga-card]'),
+      ).map((card) => card.getAttribute('data-density'));
+    expect(
+      screen
+        .getAllByRole('heading', { level: 2 })
+        .flatMap((heading) => (heading.id ? [heading.textContent] : []))
+        .slice(-5),
+    ).toEqual([
+      'New chapters',
+      'Most read',
+      'Browse by genre',
+      'Finished: read in one go',
+      'trending',
+    ]);
+    expect(cards('latest')).toEqual(Array(3).fill('line'));
+    expect(cards('popular')).toEqual(Array(5).fill('cover'));
+    expect(cards('finished')).toEqual(Array(8).fill('tile'));
+    expect(cards('trending')).toHaveLength(16);
+
+    const chart = within(screen.getByRole('list', { name: 'Most read' })).getAllByRole('listitem');
+    expect(chart[1]).toHaveTextContent('2.');
+    const wall = screen.getByRole('list', { name: 'Finished: read in one go' });
+    fireEvent.click(within(wall).getByRole('button', { name: 'Many 3' }));
+    expect(onOpenManga).toHaveBeenLastCalledWith(many[3]!.id);
+    expect(
+      within(wall).getByRole('button', { name: 'More actions for Many 3' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Action' }));
+    expect(onSeeAllSection.mock.lastCall?.[1]).toBe('genre-action');
+    fireEvent.click(screen.getByRole('button', { name: 'Most read' }));
+    expect(onSeeAllSection.mock.lastCall?.[1]).toBe('popular');
+  });
+
   it('Given one title, Then there are no position dots', () => {
     renderPage({ data: pageData([{ id: 'trending', title: 'Trending', results: [MANGA] }]) });
     expect(screen.queryByRole('button', { name: /^Show title/ })).toBeNull();
@@ -207,7 +269,7 @@ describe('Discover on a phone', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     fireEvent.click(within(note).getByRole('button', { name: 'Retry' }));
-    expect(onRetrySection.mock.calls).toEqual([['trending'], ['latest']]);
+    expect(onRetrySection.mock.calls).toEqual([['latest'], ['trending']]);
   });
 
   it('Given every section failed, Then there is no poster and the page keeps its ordinary header', () => {
@@ -528,7 +590,10 @@ describe('Discover page composition', () => {
   it('Given the feed is loading, Then each section skeleton is a horizontal rail and one polite status names the provider', () => {
     const { container } = renderPage({ data: undefined, isLoading: true });
     const loading = container.querySelector('[data-discover-loading]');
-    const rails = loading?.querySelectorAll('[data-testid="discover-grid-skeleton"]') ?? [];
+    // The wide screen's five rails; the phone's own shapes sit beside them, hidden there.
+    const rails = Array.from(
+      loading?.querySelectorAll('[data-testid="discover-grid-skeleton"] [data-rail]') ?? [],
+    ).filter((rail) => rail.closest('.tablet\\:hidden') === null);
     expect(rails).toHaveLength(5);
     for (const rail of rails) {
       const items = rail.querySelectorAll('[data-slot="rail-item"]');
@@ -751,14 +816,29 @@ describe('DiscoverPage failure surfaces', () => {
     expect(within(alert).getByText('check p Provider')).toBeInTheDocument();
   });
 
-  it('Given a section is empty, Then it says so instead of disappearing', () => {
+  it('Given one section is empty, Then it leaves no heading and the others stay', () => {
     renderPage({
-      data: pageData([{ id: 'latest', title: 'Latest', status: 'empty' }]),
+      data: pageData([
+        { id: 'latest', title: 'Latest', status: 'empty' },
+        { id: 'popular', title: 'Popular', status: 'ok', results: [MANGA] },
+      ]),
     });
 
-    expect(screen.getByTestId('discover-section-latest-empty')).toHaveTextContent(
-      'Nothing here yet.',
-    );
+    expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Popular' })).toBeInTheDocument();
+    expect(screen.queryByText('Nothing here yet.')).toBeNull();
+  });
+
+  it('Given every section is empty, Then the page says so once instead of staying blank', () => {
+    renderPage({
+      data: pageData([
+        { id: 'latest', title: 'Latest', status: 'empty' },
+        { id: 'popular', title: 'Popular', status: 'empty' },
+      ]),
+    });
+
+    expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
+    expect(screen.getAllByText('Nothing here yet.')).toHaveLength(1);
   });
 
   it('Given settings fail, Then content still renders with a settings Retry', () => {
@@ -995,7 +1075,7 @@ describe('DiscoverPage branch coverage', () => {
     expect(within(spotlight).getByRole('button', { name: 'In library' })).toBeDisabled();
     expect(within(spotlight).getByText('One')).toBeInTheDocument();
     expect(within(spotlight).getByText('A synopsis')).toBeInTheDocument();
-    expect(screen.getByTestId('discover-section-latest-empty')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Latest' })).toBeNull();
     unmount();
 
     renderPage({

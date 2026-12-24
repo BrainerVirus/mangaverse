@@ -160,7 +160,12 @@ export function createRecipeIdentityMapping(
     toSearchIdentities: (items) =>
       items.map((item) => {
         const manga = baseManga(String(item.providerMangaId), item.title);
-        return item.coverUrl !== undefined ? { ...manga, coverImageUrl: item.coverUrl } : manga;
+        return {
+          ...manga,
+          ...(item.coverUrl !== undefined ? { coverImageUrl: item.coverUrl } : {}),
+          ...(item.communityScore !== undefined ? { communityScore: item.communityScore } : {}),
+          ...(item.chapterCount !== undefined ? { chapterCount: item.chapterCount } : {}),
+        };
       }),
     toMangaDetailData: (providerMangaId, details, chapters) => {
       const canonicalTitle = details.titles[0]?.value ?? 'Untitled';

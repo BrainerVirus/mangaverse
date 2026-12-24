@@ -823,3 +823,35 @@ test('@webkit Given a phone, When a title is added, Then the toast leaves the re
     await shot(page, `toast-${viewport.width}`);
   }
 });
+
+test('@webkit Given a source that scores its titles, When one is opened directly, Then its score leads the source line', async ({
+  page,
+  quickOnboarding,
+  mockMangaDex,
+}) => {
+  await dismissInstallStrip(page);
+  await page.setViewportSize(PHONE);
+  await serveCover(page, artCover());
+  await routeMangaDex(page, 'statistics', async (route, target) => {
+    const ids = new URL(target).searchParams.getAll('manga[]');
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        result: 'ok',
+        statistics: Object.fromEntries(
+          ids.map((id) => [id, { rating: { average: 9, bayesian: 8.71 } }]),
+        ),
+      }),
+    });
+  });
+  await openTitle(page);
+  const line = page.locator('[data-detail-summary] > p');
+  await expect(line.locator('[data-community-score]')).toContainText('8.7');
+  const [score, source] = [
+    await box(line.locator('[data-community-score]')),
+    await box(page.locator('[data-detail-source]')),
+  ];
+  expect(source.x).toBeGreaterThan(score.x + score.width);
+  expect(source.height).toBeGreaterThan(0);
+});

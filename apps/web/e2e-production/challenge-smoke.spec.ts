@@ -370,7 +370,9 @@ test('Given the account gate, When a signed-out deep link is opened, Then only t
       .poll(
         async () => {
           const first = calls.count;
-          await page.waitForTimeout(400);
+          // MangaDex takes five requests a second and a phone asks for six sections, so the last
+          // one leaves up to a second after the others: a shorter quiet window would miss it.
+          await page.waitForTimeout(1_500);
           if (calls.count !== first) return -1;
           settled = first - before;
           return settled;

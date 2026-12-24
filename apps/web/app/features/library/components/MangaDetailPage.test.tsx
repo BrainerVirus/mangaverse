@@ -984,6 +984,25 @@ describe('MangaDetailPage', () => {
     expect(container.querySelector('[data-detail-title-toggle]')).toBeNull();
   });
 
+  it('Given a phone, Then the score and chapter count lead the source line, only when known', () => {
+    const page = (numbers: { communityScore?: number; chapterCount?: number }) => (
+      <MangaDetailPage
+        mangaId={MANGA_ID}
+        data={makeDetail({ manga: { ...makeDetail().manga, ...numbers } })}
+        isLoading={false}
+        isError={false}
+        onOpenChapter={() => {}}
+      />
+    );
+    const { container, rerender } = render(page({}));
+    const line = () => container.querySelector('[data-detail-summary] > p')!;
+    expect(line().querySelector('[data-poster-numbers]')).toBeNull();
+    rerender(page({ communityScore: 8.71, chapterCount: 142 }));
+    expect(line()).toHaveTextContent('Rated 8.7 out of 10');
+    expect(line()).toHaveTextContent('Chapters: 142');
+    expect(line().lastElementChild).toHaveAttribute('data-detail-source');
+  });
+
   it('Given a phone, Then Share and the menu are on the bar and the filled heart takes a saved title out', () => {
     const onUnheart = vi.fn<() => void>();
     const share = vi.fn<(data: ShareData) => Promise<void>>(async () => {});

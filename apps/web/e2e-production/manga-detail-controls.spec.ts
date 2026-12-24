@@ -103,7 +103,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByText('In library')).toBeVisible();
     await waitForPingQuiet(page);
     await page.goto('/library');
-    const cardCover = page.locator(`img[alt="${TITLE}"]`).first();
+    const cardCover = page.locator('[data-manga-card] img[data-cover-url]').first();
     await expect(cardCover).toHaveAttribute('src', /^blob:/);
     await expect(cardCover).toHaveAttribute(
       'data-cover-url',

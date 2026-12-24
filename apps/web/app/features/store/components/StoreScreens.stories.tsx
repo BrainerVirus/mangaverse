@@ -163,6 +163,7 @@ const details = (source: (typeof SOURCES)[number]): Story => ({
   render: () => (
     <SourceDetails
       open
+      docked={false}
       source={source}
       facts={FACTS}
       alternatives={source.notRespondingSince === null ? [] : [SHOP_STATES.available]}

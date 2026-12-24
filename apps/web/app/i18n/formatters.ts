@@ -4,10 +4,16 @@ import { activeLocale } from './runtime.js';
 function createFormatters(locale: string) {
   return {
     date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }),
+    /** Where the year does not fit and is clear anyway. */
+    day: new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }),
     timestamp: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }),
     number: new Intl.NumberFormat(locale),
     hours: new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'short' }),
     days: new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'short' }),
+    score: new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }),
     relative: new Intl.RelativeTimeFormat(locale),
     list: new Intl.ListFormat(locale),
     collator: new Intl.Collator(locale, { numeric: true }),

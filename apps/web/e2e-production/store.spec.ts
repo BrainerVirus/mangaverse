@@ -266,7 +266,7 @@ test('Given the nightly store, a reader finds, installs and updates a source', a
 }) => {
   const fixture = await openFixtureStore(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await expect(store(page)).toHaveAttribute('data-store-state', 'open', { timeout: 30_000 });
 
   await test.step('every state has its words and only what it can do', async () => {
@@ -399,7 +399,7 @@ test('Given no saved list, a refusal is a calm page that can try again', async (
   const fixture = await openFixtureStore(page);
   fixture.state.answer = 'fail';
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await expect(page.getByRole('heading', { name: 'The store did not open' })).toBeVisible({
     timeout: 30_000,
   });
@@ -417,7 +417,7 @@ test('Given an open review, a new list never changes what the reader confirms', 
 }) => {
   const fixture = await openFixtureStore(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await isOpen(page);
   const refresh = await reloadWithRefreshUnderWay(page, fixture);
   const old = fixture.state.sources[0]!;
@@ -457,7 +457,7 @@ test('Given a source withdrawn during its review, it says so until the reader cl
   noServiceWorker,
 }) => {
   const fixture = await openFixtureStore(page);
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await isOpen(page);
   const refresh = await reloadWithRefreshUnderWay(page, fixture);
   await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
@@ -481,7 +481,7 @@ test('Given a review, Back closes it first, from a row and from the details', as
 }) => {
   await openFixtureStore(page);
   await page.goto('/library');
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await isOpen(page);
   const install = page.getByRole('button', { name: 'Install Kumo Scans' });
 
@@ -505,6 +505,15 @@ test('Given a review, Back closes it first, from a row and from the details', as
   await page.goBack();
   await expect(details(page)).toBeHidden();
   await expect(page).toHaveURL(/\/extensions(\?|$)/);
+
+  // A reload drops an open review, and Back then leaves the store at the first try.
+  await install.click();
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+  await page.reload();
+  await isOpen(page);
+  await expect(review(page)).toBeHidden();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/library/);
 });
 
 test('Given a source that is ahead of the list, the reader reviews it again', async ({
@@ -512,7 +521,7 @@ test('Given a source that is ahead of the list, the reader reviews it again', as
   noServiceWorker,
 }) => {
   const fixture = await openFixtureStore(page);
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await isOpen(page);
   const address = String(fixture.state.sources[0]!.bundleUrl);
   await fixture.publish({ version: '1.1.0' });
@@ -543,7 +552,7 @@ test('Given an expired list, an installed source is still from MangaVerse', asyn
   const fixture = await openFixtureStore(page);
   fixture.state.extra = { expiresAt: new Date(Date.now() + 3_600_000).toISOString() };
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await isOpen(page);
   await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
   await review(page).getByRole('button', { name: 'Install' }).click();
@@ -564,7 +573,7 @@ test('Given a session that ended, Refresh asks the reader to sign in', async ({
   noServiceWorker,
 }) => {
   await openFixtureStore(page);
-  await page.goto('/extensions');
+  await page.goto('/extensions?view=list');
   await isOpen(page);
   await page.route('**/rest/v1/rpc/*', (route) =>
     route.fulfill({
@@ -584,27 +593,37 @@ test('Given a session that ended, Refresh asks the reader to sign in', async ({
   await shot(page, 'session-ended');
 });
 
-test('Given Spanish, no name or status is cut in the list', async ({ page, noServiceWorker }) => {
-  await openFixtureStore(page);
-  await page.goto('/settings/app');
-  await page.getByRole('combobox', { name: 'Locale' }).click();
-  await page.getByRole('option', { name: 'Spanish' }).click();
-  await expect(page.getByRole('combobox', { name: 'Idioma de la aplicación' })).toBeVisible();
-  for (const width of [320, 390, 834, 1440]) {
-    await page.setViewportSize({ width, height: 844 });
-    await page.goto('/extensions');
-    await isOpen(page);
-    await expect(store(page).getByText('Requiere una app más nueva')).toBeVisible();
-    const cut = await page
-      .locator('[data-source] a, [data-source] p')
-      .evaluateAll((lines) =>
-        lines.filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent),
-      );
-    expect(cut, `at ${width}px`).toEqual([]);
-    await expectNoSidewaysScroll(page);
-    await shot(page, `es-list-${width}`);
-  }
-});
+for (const [locale, option, label, tooNew] of [
+  ['es', 'Spanish', 'Idioma de la aplicación', 'Requiere una app más nueva'],
+  ['ja', 'Japanese', null, '新しいアプリが必要'],
+] as const)
+  test(`Given ${option}, no name or status is cut in the list`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await page.goto('/settings/app');
+    await page.getByRole('combobox', { name: 'Locale' }).click();
+    await page.getByRole('option', { name: option }).click();
+    if (label !== null) await expect(page.getByRole('combobox', { name: label })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    for (const width of [320, 390, 834, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/extensions?view=list');
+      await isOpen(page);
+      await expect(store(page).getByText(tooNew)).toBeVisible();
+      const cut = await page
+        .locator('[data-source] a, [data-source] p')
+        .evaluateAll((lines) =>
+          lines
+            .filter((line) => line.scrollWidth > line.clientWidth)
+            .map((line) => line.textContent),
+        );
+      expect(cut, `at ${width}px`).toEqual([]);
+      await expectNoSidewaysScroll(page);
+      await shot(page, `${locale}-list-${width}`);
+    }
+  });
 
 for (const width of [320, 390, 834]) {
   test(`Given a ${width}px screen, the store and its panels fit and never jump`, async ({
@@ -623,7 +642,7 @@ for (const width of [320, 390, 834]) {
         }
       }).observe({ type: 'layout-shift', buffered: true });
     });
-    await page.goto('/extensions');
+    await page.goto('/extensions?view=list');
     await expect(store(page)).toHaveAttribute('data-store-state', 'open', { timeout: 30_000 });
     await expectNoSidewaysScroll(page);
     await shot(page, `list-${width}`);
@@ -642,3 +661,556 @@ for (const width of [320, 390, 834]) {
     await shot(page, `review-${width}`);
   });
 }
+
+const dock = (page: Page) => page.getByTestId('street-dock');
+const atShop = (page: Page, name: string) =>
+  expect(dock(page).getByRole('heading', { name, exact: true })).toBeVisible();
+const shop = (page: Page, name: RegExp) =>
+  page.getByTestId('street-road').getByRole('button', { name });
+const quickLook = (page: Page) => page.getByTestId('source-quick-look');
+
+/** Every layout shift that no input explains, from the first paint on. */
+async function watchShifts(page: Page) {
+  await page.addInitScript(() => {
+    const shifts: number[] = [];
+    Object.assign(globalThis, { storeShifts: shifts });
+    new PerformanceObserver((list) => {
+      for (const item of list.getEntries()) {
+        const shift = item as PerformanceEntry & { value: number; hadRecentInput: boolean };
+        if (!shift.hadRecentInput) shifts.push(shift.value);
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  return () =>
+    page.evaluate(() =>
+      (globalThis as unknown as { storeShifts: number[] }).storeShifts.reduce(
+        (total, value) => total + value,
+        0,
+      ),
+    );
+}
+
+for (const width of [320, 390, 834, 1440]) {
+  test(`Given a ${width}px screen, the street is walked, fits and never jumps`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await page.setViewportSize({ width, height: 900 });
+    const shifted = await watchShifts(page);
+    await page.goto('/extensions');
+    await isOpen(page);
+    await atShop(page, 'MangaDex');
+    await expect(store(page).getByText(/^6 sources/)).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await shot(page, `street-${width}`);
+
+    const top = await dock(page).evaluate((element) => element.getBoundingClientRect());
+    await dock(page).getByRole('button', { name: 'Next shop' }).click();
+    await expect(dock(page).getByRole('heading', { name: 'MangaDex' })).toBeHidden();
+    // The reader's own scroll, with no button.
+    const road = page.getByTestId('street-road');
+    await road.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
+    await atShop(page, 'Volga Read');
+    await expect(shop(page, /^Volga Read/)).toBeInViewport({ ratio: 0.99 });
+    await shot(page, `street-end-${width}`);
+    const after = await dock(page).evaluate((element) => element.getBoundingClientRect());
+    expect([after.y, after.height]).toEqual([top.y, top.height]);
+    await page.getByRole('button', { name: 'English 3' }).click();
+    await expect(shop(page, /^MangaDex/)).toBeInViewport({ ratio: 0.9 });
+    await atShop(page, 'MangaDex');
+    expect(await shifted()).toBeLessThan(0.02);
+
+    for (const button of await dock(page).getByRole('button').all()) {
+      const box = await button.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
+  });
+}
+
+test('Given the street, the keyboard does all of it and Back returns to the shop', async ({
+  page,
+  noServiceWorker,
+}) => {
+  await openFixtureStore(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/extensions');
+  await isOpen(page);
+
+  await shop(page, /^MangaDex/).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(shop(page, /^Faro Comics/)).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(shop(page, /^Kumo Scans/)).toBeFocused();
+  await atShop(page, 'Kumo Scans');
+
+  await page.keyboard.press('Space');
+  await expect(quickLook(page)).toContainText('Everything about kumo.');
+  await expect(shop(page, /^Kumo Scans/)).toBeInViewport({ ratio: 0.99 });
+  await shot(page, 'quick-look-1440');
+  await page.keyboard.press('Escape');
+  await expect(quickLook(page)).toBeHidden();
+  await expect(shop(page, /^Kumo Scans/)).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(details(page)).toBeVisible();
+  await expect(page).toHaveURL(/source=kumo/);
+  await details(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+  await page.goBack();
+  await expect(review(page)).toBeHidden();
+  await expect(details(page)).toBeVisible();
+  await page.goBack();
+  await expect(details(page)).toBeHidden();
+  await atShop(page, 'Kumo Scans');
+
+  await dock(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+  await expect(review(page)).toContainText('kumo-1.0.0.json');
+  await review(page).getByRole('button', { name: 'Install' }).click();
+  await expect(dock(page).getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await atShop(page, 'Kumo Scans');
+
+  // The list follows the street, so "/" finds its search and does not leave the store.
+  await expect(review(page)).toBeHidden();
+  await shot(page, 'street-installed-1440');
+  await page.keyboard.press('/');
+  await expect(page.getByRole('searchbox', { name: 'Find a source' })).toBeFocused();
+
+  await page.getByRole('link', { name: 'List', exact: true }).click();
+  await expect(page).toHaveURL(/view=list/);
+  await expect(page.getByTestId('store-street')).toHaveCount(0);
+  await shot(page, 'list-only-1440');
+  await page.getByRole('link', { name: /^Volga Read/ }).click();
+  await details(page).getByRole('button', { name: 'See it on the street' }).click();
+  await atShop(page, 'Volga Read');
+  await expect(shop(page, /^Volga Read/)).toBeInViewport({ ratio: 0.9 });
+  await expect(details(page)).toBeHidden();
+
+  // The next visit starts at the start of the same street.
+  await page.reload();
+  await isOpen(page);
+  await atShop(page, 'Kumo Scans');
+});
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('Given a hold, a shop is looked at; a tap opens it; buttons are big enough', async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await page.goto('/extensions');
+    await isOpen(page);
+    const mangadex = shop(page, /^MangaDex/);
+    const box = (await mangadex.boundingBox())!;
+    const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await expect(quickLook(page)).toBeVisible();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(quickLook(page)).toBeInViewport({ ratio: 1 });
+    await expect(details(page)).toBeHidden();
+    await shot(page, 'quick-look-390');
+    await page.keyboard.press('Escape');
+    await expect(quickLook(page)).toBeHidden();
+
+    const sizes = await store(page)
+      .getByRole('button')
+      .evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { width, height } = button.getBoundingClientRect();
+          return Math.min(width, height);
+        }),
+      );
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+
+    // A real swipe walks to a neighbour and stops with it in the middle.
+    // Sent move by move: on Linux, Chromium's `synthesizeScrollGesture` sends no moves at all.
+    const finger = (type: 'touchStart' | 'touchMove', x: number) =>
+      touch.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: point.y }] });
+    await finger('touchStart', 300);
+    for (let x = 290; x >= 60; x -= 10) await finger('touchMove', x);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect(dock(page).getByRole('heading', { name: 'MangaDex' })).toBeHidden();
+    await expect
+      .poll(() =>
+        page.getByTestId('street-road').evaluate((road) => {
+          const middle = road.clientWidth / 2;
+          const gaps = [...road.querySelectorAll('[data-stop]')].map((stop) => {
+            const { left, width } = stop.getBoundingClientRect();
+            return Math.abs(left + width / 2 - middle);
+          });
+          return Math.min(...gaps);
+        }),
+      )
+      .toBeLessThan(2);
+    await shot(page, 'street-swiped-390');
+    const name = await dock(page).getByRole('heading').textContent();
+    await shop(page, new RegExp(`^${name}`)).tap();
+    await expect(details(page)).toContainText(name!);
+  });
+});
+
+/** The dock's buttons and the street jumps that the bottom bar covers, or that need a scroll. */
+const hiddenByTheBar = (page: Page) =>
+  page.evaluate(() => {
+    const bar = document.querySelector('[data-mobile-bottom-nav]')!.getBoundingClientRect().top;
+    const controls = [
+      ...document.querySelectorAll('[data-testid=street-dock] button'),
+      ...document.querySelectorAll('nav[aria-label=Streets] :is(button, a)'),
+    ];
+    return controls
+      .filter((control) => control.getBoundingClientRect().bottom > bar)
+      .map((control) => control.getAttribute('aria-label') ?? control.textContent);
+  });
+/** The page itself has nothing to scroll: the street took exactly the room that was left. */
+const scrollRoom = (page: Page) =>
+  page.getByRole('main').evaluate((main) => main.scrollHeight - main.clientHeight);
+const boxOf = (page: Page, testId: string) =>
+  page.getByTestId(testId).evaluate((element) => {
+    const { y, height } = element.getBoundingClientRect();
+    return [Math.round(y), Math.round(height)];
+  });
+
+test.describe('on a short phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  for (const [width, height, tall] of [
+    [390, 844, 480],
+    [390, 664, 300],
+    [360, 640, 280],
+    [320, 568, 200],
+  ] as const) {
+    const size = `${width}x${height}`;
+    test(`Given ${size}, everything a shop offers is over the bottom bar without scrolling`, async ({
+      page,
+      noServiceWorker,
+    }) => {
+      await openFixtureStore(page);
+      await page.setViewportSize({ width, height });
+      const shifted = await watchShifts(page);
+      await page.goto('/extensions');
+      await isOpen(page);
+      const box = await boxOf(page, 'street-dock');
+      // The street has the room that is left, not only its minimum.
+      expect((await boxOf(page, 'street-road'))[1]).toBeGreaterThan(tall);
+      for (const name of ['MangaDex', 'Faro Comics', 'Nube Toons', 'Volga Read']) {
+        while (!(await dock(page).getByRole('heading', { name, exact: true }).isVisible())) {
+          const before = await dock(page).getByRole('heading').textContent();
+          await dock(page)
+            .getByRole('button', { name: 'Next shop' })
+            .evaluate((button: HTMLElement) => button.click());
+          await expect(dock(page).getByRole('heading')).not.toHaveText(before!);
+        }
+        expect(await hiddenByTheBar(page), name).toEqual([]);
+        const cut = await dock(page)
+          .locator('h2, p')
+          .evaluateAll((lines) =>
+            lines.filter((l) => l.scrollWidth > l.clientWidth + 1).map((l) => l.textContent),
+          );
+        // At 360px the street keeps its height, so the longest state may shorten the facts there.
+        if (width !== 360) expect(cut, name).toEqual([]);
+        expect(await boxOf(page, 'street-dock')).toEqual(box);
+      }
+      await expect(shop(page, /^Volga Read/)).toBeInViewport({ ratio: 0.99 });
+      const drawing = await shop(page, /^Volga Read/)
+        .locator('svg')
+        .first()
+        .evaluate((svg) => {
+          const { width: across, height: up } = svg.getBoundingClientRect();
+          return across / up;
+        });
+      expect(drawing).toBeCloseTo(350 / 440, 2);
+      await expectNoSidewaysScroll(page);
+      await shot(page, `short-${size}`);
+
+      const scene = await boxOf(page, 'street-road');
+      await page.context().setOffline(true);
+      await expect(store(page).getByText(/^Offline, list from/)).toBeVisible();
+      expect(await boxOf(page, 'street-dock')).toEqual(box);
+      expect(await boxOf(page, 'street-road')).toEqual(scene);
+      expect(await hiddenByTheBar(page)).toEqual([]);
+      // The whole note is read, on the narrowest phone too.
+      expect(
+        await store(page)
+          .getByText(/^Offline, list from/)
+          .evaluate((note) => note.scrollHeight - note.clientHeight),
+      ).toBeLessThanOrEqual(1);
+      await shot(page, `short-${size}-offline`);
+      await page.context().setOffline(false);
+      expect(await shifted()).toBeLessThan(0.02);
+      expect(await scrollRoom(page)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  for (const [width, height, kind] of [
+    [390, 844, 'ios'],
+    [390, 664, 'ios'],
+    [360, 640, 'prompt'],
+  ] as const) {
+    test(`Given the ${kind} install strip at ${width}x${height}, the dock still clears the bar`, async ({
+      page,
+      noServiceWorker,
+    }) => {
+      await openFixtureStore(page);
+      await page.setViewportSize({ width, height });
+      if (kind === 'ios') {
+        await page.addInitScript(() =>
+          Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone)' }),
+        );
+      }
+      await page.goto('/extensions');
+      await isOpen(page);
+      if (kind === 'prompt') {
+        await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')));
+      }
+      const strip = page.locator('[data-app-notices]').getByRole('button', { name: 'Not now' });
+      await expect(strip).toBeVisible();
+      await dock(page).getByRole('button', { name: 'Next shop' }).click();
+      await atShop(page, 'Faro Comics');
+      expect(await hiddenByTheBar(page)).toEqual([]);
+      await shot(page, `strip-${width}x${height}`);
+      await strip.click();
+      await expect(strip).toBeHidden();
+      await expect(shop(page, /^Faro Comics/)).toBeInViewport({ ratio: 0.99 });
+      await atShop(page, 'Faro Comics');
+      expect(await hiddenByTheBar(page)).toEqual([]);
+    });
+  }
+});
+
+for (const width of [1100, 1440]) {
+  test(`Given details at ${width}px, the street beside them stays usable`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/library');
+    await page.goto('/extensions');
+    await isOpen(page);
+    await shop(page, /^MangaDex/).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(shop(page, /^Faro Comics/)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(details(page)).toContainText('The site is moving.');
+    await expect(details(page)).not.toHaveAttribute('aria-modal', 'true');
+    await expect(details(page).locator(':focus')).toHaveCount(1);
+    await expect(details(page)).toBeInViewport({ ratio: 1 });
+
+    // Nothing of the street is under the panel.
+    const edge = (await details(page).boundingBox())!.x;
+    for (const testId of ['street-road', 'street-dock']) {
+      const { x, width: across } = (await page.getByTestId(testId).boundingBox())!;
+      expect(x + across, testId).toBeLessThanOrEqual(edge);
+    }
+    // Nor is anything of the narrower page cut.
+    const note = store(page).getByText(/^6 sources/);
+    expect(await note.evaluate((line) => line.scrollHeight - line.clientHeight)).toBeLessThan(2);
+    await shot(page, `docked-details-${width}`);
+
+    // Walking keeps them open; another shop takes their place, and Back still closes them.
+    await dock(page).getByRole('button', { name: 'Next shop' }).click();
+    await dock(page).getByRole('button', { name: 'Next shop' }).click();
+    await atShop(page, 'Kumo Scans');
+    await expect(details(page)).toContainText('Everything about kumo.');
+    await shop(page, /^Kumo Scans/).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect(details(page)).not.toContainText('Everything about kumo.');
+    await expect(shop(page, /^Kumo Scans/)).not.toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(quickLook(page)).toBeHidden();
+    await expect(details(page)).not.toContainText('Everything about kumo.');
+    await page.getByRole('link', { name: /^Kumo Scans/ }).click();
+    await expect(details(page)).toContainText('Everything about kumo.');
+
+    // A review from the street takes the screen alone and gives the details back.
+    await atShop(page, 'Kumo Scans');
+    await dock(page).getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await expect(review(page).getByRole('button', { name: 'Install' })).toBeEnabled();
+    await expect(details(page)).toBeHidden();
+    await page.goBack();
+    await expect(review(page)).toBeHidden();
+    await expect(details(page)).toContainText('Everything about kumo.');
+
+    await page.goBack();
+    await expect(details(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/extensions(\?|$)/);
+    await expect(page).not.toHaveURL(/source=/);
+    await atShop(page, 'Kumo Scans');
+    await shop(page, /^Kumo Scans/).focus();
+    await page.keyboard.press('Enter');
+    await expect(details(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
+    await expect(shop(page, /^Kumo Scans/)).toBeFocused();
+
+    // Escape closes them from the street too.
+    await shop(page, /^Kumo Scans/).click();
+    await expect(details(page)).toBeVisible();
+    await shop(page, /^Kumo Scans/).focus();
+    await page.keyboard.press('Escape');
+    await expect(details(page)).toBeHidden();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/library/);
+  });
+}
+
+async function speak(page: Page, option: string, locale: string) {
+  await page.goto('/settings/app');
+  await page.getByRole('combobox', { name: 'Locale' }).click();
+  await page.getByRole('option', { name: option }).click();
+  // Saved, not only shown: a page that opens anew speaks it.
+  await expect(async () => {
+    await page.waitForTimeout(500);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', locale, { timeout: 5000 });
+  }).toPass({ timeout: 40_000 });
+}
+/** The shop in the middle of a phone's street. */
+const centredShop = (page: Page) =>
+  page.getByTestId('street-road').evaluate((road) => {
+    const middle = road.getBoundingClientRect().left + road.clientWidth / 2;
+    const gapOf = (stop: Element) => {
+      const { left, width } = stop.getBoundingClientRect();
+      return Math.abs(left + width / 2 - middle);
+    };
+    const [first] = [...road.querySelectorAll('[data-stop]')].sort((a, b) => gapOf(a) - gapOf(b));
+    const name = (
+      first!.querySelector('button')!.getAttribute('aria-label') ??
+      first!.querySelector('button .sr-only')!.textContent!
+    ).split(',')[0]!;
+    return gapOf(first!) < 3 ? name : `between shops, near ${name}`;
+  });
+
+for (const [option, locale, arches] of [
+  ['German', 'de', 3],
+  ['Japanese', 'ja', 3],
+] as const) {
+  test(`Given ${option}, the shop in the middle is the one of the dock at every step`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    await openFixtureStore(page);
+    await speak(page, option, locale);
+    await page.setViewportSize({ width: 390, height: 664 });
+    // The reader's language arrives after the street is there, and can add an arch.
+    await page.goto('/extensions');
+    await isOpen(page);
+    await expect(page.locator('html')).toHaveAttribute('lang', locale);
+    // Its own street, English and the rest.
+    await expect(page.getByTestId('street-road').getByRole('list')).toHaveCount(arches);
+    const title = dock(page).getByRole('heading');
+    const steps = dock(page).getByRole('button').filter({ hasNotText: /./ });
+    const seen: string[] = [];
+    for (;;) {
+      const name = (await title.textContent())!;
+      await expect.poll(() => centredShop(page)).toBe(name);
+      // It stays so: nothing that arrives later moves one without the other.
+      await page.waitForTimeout(300);
+      expect(await centredShop(page)).toBe(await title.textContent());
+      seen.push(name);
+      if ((await steps.last().getAttribute('aria-disabled')) === 'true') break;
+      await steps.last().click();
+      await expect(title).not.toHaveText(name);
+    }
+    expect(new Set(seen).size).toBe(6);
+    await shot(page, `walk-${locale}-390`);
+  });
+}
+
+for (const [option, locale] of [
+  ['English', 'en'],
+  ['German', 'de'],
+  ['French', 'fr'],
+] as const) {
+  test(`Given ${option}, a notice and no connection, the street's header keeps every part`, async ({
+    page,
+    noServiceWorker,
+  }) => {
+    const fixture = await openFixtureStore(page);
+    await page.goto('/extensions?view=list');
+    await isOpen(page);
+    await page.getByRole('button', { name: 'Install Kumo Scans' }).click();
+    await review(page).getByRole('button', { name: 'Install' }).click();
+    await expect(page.getByRole('button', { name: 'Explore Kumo Scans' })).toBeVisible({
+      timeout: 20_000,
+    });
+    await fixture.publish({ version: '1.1.0', domains: ['kumo.example.org', 'more.example.org'] });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Review Kumo Scans' })).toBeVisible({
+      timeout: 20_000,
+    });
+    if (locale !== 'en') await speak(page, option, locale);
+    await page.goto('/extensions');
+    await isOpen(page);
+    const header = store(page).locator('[data-page-header]');
+    const titleTops: Record<number, number> = {};
+    for (const connection of ['online', 'offline']) {
+      await page.context().setOffline(connection === 'offline');
+      if (connection === 'offline') await expect(header).toContainText(/(offline|hors ligne).*\d/i);
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 700 });
+        await expect(header.getByRole('button')).toHaveAccessibleName(/^1 /);
+        const cut = await header.evaluate((element, right) => {
+          const parts = [...element.querySelectorAll('h1, p, button, a')];
+          return parts
+            .filter((part) => {
+              const box = part.getBoundingClientRect();
+              const isSpilled = part.matches('h1, p') && part.scrollWidth > part.clientWidth + 1;
+              const isTall = part.matches('p') && part.scrollHeight > part.clientHeight + 1;
+              return isSpilled || isTall || box.right > right || box.width < 24;
+            })
+            .map((part) => part.textContent);
+        }, width);
+        // The title stays where it is, and the note ends over the street's box.
+        const [titleTop, noteEnd, streetTop] = await page.evaluate(() => {
+          const boxOfPart = (selector: string) =>
+            document.querySelector(selector)!.getBoundingClientRect();
+          return [
+            boxOfPart('[data-page-header] h1').top,
+            boxOfPart('[data-page-header] p').bottom,
+            boxOfPart('[data-page-fill]').top,
+          ] as const;
+        });
+        expect(titleTop).toBe((titleTops[width] ??= titleTop));
+        expect(noteEnd).toBeLessThanOrEqual(streetTop);
+        await shot(page, `header-${locale}-${width}-${connection}`);
+        expect(cut, `${connection} at ${width}px`).toEqual([]);
+      }
+    }
+    await page.context().setOffline(false);
+  });
+}
+
+test('Given reduced motion, the street arrives at once and the far roofs stay still', async ({
+  page,
+  noServiceWorker,
+}) => {
+  await openFixtureStore(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/extensions');
+  await isOpen(page);
+  const road = page.getByTestId('street-road');
+  const before = await road.evaluate((element) => element.scrollLeft);
+  const positions = await page
+    .getByRole('button', { name: 'More languages 3' })
+    .evaluate((button: HTMLElement) => {
+      button.click();
+      const element = document.querySelector('[data-testid=street-road]')!;
+      return element.scrollLeft;
+    });
+  expect(positions).toBeGreaterThan(before);
+  await atShop(page, 'Kumo Scans');
+  const moved = await store(page)
+    .locator('svg[preserveAspectRatio=none]')
+    .evaluateAll((layers) =>
+      layers.map((layer) => new DOMMatrix(getComputedStyle(layer).transform).m41),
+    );
+  expect(moved).toEqual([0, 0]);
+});

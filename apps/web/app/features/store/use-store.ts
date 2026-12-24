@@ -18,6 +18,7 @@ import { useLocalDb, useLocalDbStatus } from '@/providers/local-db-provider.js';
 import { sourceCatalogQueryOptions } from '@/queries/catalog-query-options.js';
 import { appSettingsQueryOptions } from '@/queries/settings-query-options.js';
 
+import { loadLastStreet } from './model/last-street.js';
 import { selectStorePage, visibleWhenSignedOut } from './model/store-page.js';
 import { buildStoreSources, type StoreSource } from './model/store-source.js';
 
@@ -30,10 +31,11 @@ function storeDeviceQueryOptions(db: LocalDataHandle) {
     queryKey: [...extensionsQueryKeys.all, 'store'],
     queryFn: async () => {
       const installed = await readInstalledExtensions(db);
-      const [lifecycles, statuses, updates] = await Promise.all([
+      const [lifecycles, statuses, updates, lastStreet] = await Promise.all([
         loadInstallLifecycles({ db }, installed),
         loadSourceStatuses(db),
         compareInstalledWithCatalog({ db }),
+        loadLastStreet(db),
       ]);
       if (!lifecycles.ok) throw lifecycles.error;
       return {
@@ -41,6 +43,7 @@ function storeDeviceQueryOptions(db: LocalDataHandle) {
         lifecycles: lifecycles.value,
         statuses,
         updates: new Map(updates.map((check) => [check.providerId, check])),
+        lastStreet,
         readAt: Date.now(),
       };
     },
@@ -153,6 +156,7 @@ export function useStore() {
     installed: device.data?.installed ?? [],
     updates: device.data?.updates,
     settings: settings.data?.settings,
+    lastStreet: device.data?.lastStreet ?? null,
   };
 }
 

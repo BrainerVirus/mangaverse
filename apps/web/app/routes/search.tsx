@@ -52,6 +52,7 @@ import {
   searchProviderQueryOptions,
   searchProvidersQueryOptions,
 } from '../queries/search-query-options.js';
+import { useCommunityScores } from '../queries/source-numbers.js';
 import {
   refreshRecentSearches,
   refreshRecentSearchesAfterWrite,
@@ -550,6 +551,7 @@ function SearchRouteContent({ initialViewState }: { readonly initialViewState: S
     filters: deferredViewState.filters,
     explicitContent,
   });
+  useCommunityScores(db, providerFetching ? undefined : data?.results, dbReady);
 
   const handleViewStateChange = (
     next: SearchViewState,

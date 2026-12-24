@@ -106,6 +106,7 @@ import {
 import { saveFeedback } from '../lib/feedback.js';
 import { readerSessionState } from '../lib/navigation-history.js';
 import { failureMessage } from '../lib/app-feedback.js';
+import { useCommunityScores } from '../queries/source-numbers.js';
 import { appSettingsQueryOptions } from '../queries/settings-query-options.js';
 import { providerQueryScopeKey } from '../lib/provider-query-scope.js';
 import { useOnlineStatus } from '../lib/use-online-status.js';
@@ -446,6 +447,15 @@ function useTitleChapters({
   };
 }
 
+/** Behind the title's own refresh (`ready`): the score is an extra, silent when it cannot load. */
+function useTitleScore(
+  db: ReturnType<typeof useLocalDb>,
+  data: MangaDetailData | null | undefined,
+  ready: boolean,
+): void {
+  useCommunityScores(db, data ? [data.manga] : undefined, ready);
+}
+
 /** Route model + element; the component above only publishes the result. */
 function useMangaDetailRouteElement() {
   const { t } = useLingui();
@@ -473,6 +483,7 @@ function useMangaDetailRouteElement() {
 
   const data = localDetailQuery.data;
   const hasLocalDetail = data !== undefined && data !== null;
+  useTitleScore(db, data, ready && !detailRefreshQuery.isFetching);
   const awaitingFirstDetail =
     ready && canRefreshMangaDetail(mangaId) && !hasLocalDetail && detailRefreshQuery.isFetching;
   const detailFailed =

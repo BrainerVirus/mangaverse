@@ -81,6 +81,8 @@ import {
 } from '@app/shared';
 import { chaptersForMapping, continueInOtherLanguage, readChapterIds } from '../chapter-list.js';
 import { chapterLabel } from '../chapter-label.js';
+import { PosterNumbers } from '@/components/manga/manga-card';
+import { useCommunityScore } from '@/stores/useSourceNumbersStore.js';
 import { chapterRows, firstChapterRow, type ChapterRow } from '../chapter-rows.js';
 import { shareTitle } from '@/lib/share-title.js';
 import { userFailureMessage } from '../failure-message.js';
@@ -723,18 +725,13 @@ function MangaTitleBlock({
   // The source name resolves from the provider list a moment after the title: its line keeps its
   // height meanwhile, so the title and everything under it never drop.
   const source =
-    sourceLine !== '' || sourceExpected ? (
-      <p
-        data-detail-source=""
-        className={cn(
-          'min-h-lh',
-          phone ? 'truncate type-detail-facts' : 'type-eyebrow text-muted-foreground',
-        )}
-      >
+    !phone && (sourceLine !== '' || sourceExpected) ? (
+      <p data-detail-source="" className="type-eyebrow min-h-lh text-muted-foreground">
         {sourceLine}
       </p>
     ) : null;
   const heading = <DetailTitle title={manga.canonicalTitle} setNode={setTitleNode} />;
+  const lateScore = useCommunityScore(manga.id);
 
   if (phone) {
     return (
@@ -746,7 +743,16 @@ function MangaTitleBlock({
       >
         <DetailTitleFade />
         {heading}
-        {source}
+        {/* The numbers only when the source gave them; the line keeps its height either way. */}
+        <p className="flex min-h-lh items-center gap-2.5 type-detail-facts">
+          <PosterNumbers
+            communityScore={manga.communityScore ?? lateScore}
+            chapterCount={manga.chapterCount}
+          />
+          <span data-detail-source="" className="min-h-lh min-w-0 flex-1 truncate">
+            {sourceLine}
+          </span>
+        </p>
       </div>
     );
   }

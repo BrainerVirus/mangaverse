@@ -616,9 +616,9 @@ jobs:
       (github.event_name == 'push' ||
        contains(github.event.pull_request.labels.*.name, 'e2e:full'))
     runs-on: ubuntu-24.04
-    # One job: ~6.3 min of tests plus the same ~1 min container/install overhead as a
-    # shard. 20 minutes leaves room for a cold install and the retry the PR label allows.
-    timeout-minutes: 20
+    # One job: ~20 min of tests (83 on 2026-12-24, one worker) plus ~1 min of container and
+    # install. 30 minutes leaves room for a cold install and the retry the PR label allows.
+    timeout-minutes: 30
     # Same pinned image and check as the shards: the checks job asserts ci.yml's tag
     # equals the resolved @playwright/test version, and this job reuses it.
     container:
