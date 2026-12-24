@@ -131,8 +131,23 @@ function LocalizedVirtualSearchGrid({
     },
     ...(isVirtualized
       ? {
-          scrollToIndex: (index: number) =>
-            virtualizer.scrollToIndex(Math.floor(index / Math.max(1, columnCount))),
+          scrollToIndex: (index: number) => {
+            const row = Math.floor(index / Math.max(1, columnCount));
+            // The virtualizer does not know the pinned phone search bar, so a row above the
+            // window stops below that bar here.
+            const pinned =
+              containerRef.current === null
+                ? 0
+                : Number.parseFloat(
+                    getComputedStyle(containerRef.current).getPropertyValue('--pinned-bar-height'),
+                  ) || 0;
+            const top = scrollMargin + row * (estimateRowSize + rowGap) - pinned;
+            if (pinned > 0 && top < (virtualizer.scrollOffset ?? 0)) {
+              virtualizer.scrollToOffset(Math.max(0, top));
+            } else {
+              virtualizer.scrollToIndex(row);
+            }
+          },
         }
       : {}),
   });

@@ -386,7 +386,10 @@ for (const theme of THEMES) {
           'aria-hidden',
           'true',
         );
-        await expect(page.getByRole('button', { name: 'Clear search' })).toBeVisible();
+        // On a phone the search field has a clear button of the same name.
+        await expect(
+          page.locator('[data-slot="status-page"]').getByRole('button', { name: 'Clear search' }),
+        ).toBeVisible();
         await expectNoOverflow(page, `no-results ${where}`);
         await expectTextContrast(page, `no-results ${where}`);
         await capture(
