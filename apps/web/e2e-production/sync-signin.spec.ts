@@ -310,6 +310,13 @@ test('Given an encrypted account, When a device that holds the key syncs, Then o
 }) => {
   const claims = Buffer.from(JSON.stringify({ session_id: 'sess-here' })).toString('base64url');
   const supabase = await fakeSupabase(page, { accessToken: `e30.${claims}.x` });
+  // The onboarding account is not encrypted. It is signed out before the server changes, so no
+  // pass that began with the old answers can still be sending.
+  await addOneTitle(page);
+  await page.goto('/settings/app');
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 30_000 });
+
   const other = await otherDevice(supabase.userId);
   const PHONE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const phoneName = await other.seal(PHONE, {
@@ -368,10 +375,6 @@ test('Given an encrypted account, When a device that holds the key syncs, Then o
     },
   );
 
-  await addOneTitle(page);
-  await page.goto('/settings/app');
-  await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByLabel('Email')).toBeVisible({ timeout: 30_000 });
   await holdAccountKey(page, supabase.userId, other.accountKey);
   await signIn(page);
 
